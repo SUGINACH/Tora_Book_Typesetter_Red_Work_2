@@ -477,9 +477,60 @@ function stampSimanBands(pages, settings, measure, stamped) {
   return placed;
 }
 
+// **W-8 (29.11, REQ-ORN-08) — רקעי עמודים במנוע המאוחד:** תכנון הרקעים
+// (מחלקת-עמוד + inset מ"מ + תמונה/טקסטורה) נעשה כאן — באותו SSOT של המורשת
+// (planBackground מ-page-decorations) — אך מוטבע כחוזה עיטור גיאומטרי מלא
+// (x/y/w/h + zOrder שלילי) ב-page.decorations, כך ששלושת ההקרנות
+// (DOM חי / HTML עצמאי / PDF) צורכות את אותה החלטה מה-PageModel בלבד.
+// ההפניות נפתרות כאן פעם אחת (asset-registry — רשום גם ב-Worker): הפניית
+// imud:<collection>:<id> הופכת ל-data-URI בזמן התכנון; data:/URL עוברים כמו שהם.
+// שערי הספר (shaar-main/sub/back) אינם מקבלים רקע-עמוד — להם מנגנון העיצובים
+// שלהם (parity עם הענף ה-default של planDecorations במורשת).
+const { planBackground } = require('../decoration/page-decorations');
+const { resolveAssetRef } = require('../decoration/asset-registry');
+
+function stampPageBackgrounds(pages, settings) {
+  // יציאה מוקדמת — אין אף רקע מוגדר (ברירת המחדל של שני שדות התוכן: ריק)
+  if (!(settings['background-image'] || '') && !(settings['background-texture'] || '')) return 0;
+  let placed = 0;
+  for (const page of pages) {
+    if (!page || !page.template) continue;
+    if (page.type === 'shaar-main' || page.type === 'shaar-sub' || page.type === 'shaar-back') continue;
+    const bg = planBackground(page, settings); // SSOT: התאמת מחלקה + inset (מ"מ→px)
+    if (!bg) continue; // הרקע שייך למחלקת-עמוד אחרת (background-page-type)
+    const tpl = page.template;
+    const inset = Math.max(0, Math.round(bg.insetPx));
+    const w = Math.max(1, tpl.width - inset * 2);
+    const h = Math.max(1, tpl.height - inset * 2);
+    const mk = (slot, zOrder, ref) => {
+      const resolved = resolveAssetRef(ref);
+      return {
+        slot, kind: slot,
+        x: inset, y: inset, w, h,
+        image: (resolved && resolved.uri) || ref, // imud:←data-URI; ערך קיים כמו שהוא
+        zOrder, // שלילי — מתחת לכל דיו אחר (גם ב-DOM וגם: רסטרים נצבעים ראשונים ב-PDF)
+        source: 'page-background'
+      };
+    };
+    const fresh = [];
+    if (bg.image) fresh.push(mk('page-background', -12, bg.image));
+    if (bg.texture) fresh.push(mk('page-texture', -11, bg.texture)); // הטקסטורה מעל התמונה
+    if (fresh.length) {
+      page.decorations = Array.isArray(page.decorations) ? page.decorations : [];
+      page.decorations.unshift(...fresh); // ראשונים במערך = סדר ציור עקבי בהקרנות
+      placed += fresh.length;
+    }
+  }
+  return placed;
+}
+
 function stampStructuralGeometry(pages, settings, measure) {
-  const stamped = { toc: 0, shaar: 0, header: 0, folio: 0, lanes: 0, endnoteTitle: 0, gateDesign: 0, siman: 0 };
+  const stamped = { toc: 0, shaar: 0, header: 0, folio: 0, lanes: 0, endnoteTitle: 0, gateDesign: 0, siman: 0, pageBackground: 0 };
   const { planGateDesign } = require('../decoration/gate-design');
+  // **W-8:** רקעי העמודים מוטבעים ראשונים — לפני כל עיטור אחר — כך שהם גם
+  // ראשונים ברשימת העיטורים של כל עמוד (סדר ההמערך = סדר הציור בהקרנות;
+  // ה-zOrder השלילי מבטיח את השכבה גם מול עיטורים ללא zOrder).
+  stamped.pageBackground = stampPageBackgrounds(pages, settings);
   stampSimanBands(pages, settings, measure, stamped);
   for (const page of pages) {
     if (stampTocLayout(page, settings, measure)) stamped.toc++;
@@ -502,6 +553,6 @@ function stampStructuralGeometry(pages, settings, measure) {
 }
 
 module.exports = {
-  stampStructuralGeometry,
+  stampStructuralGeometry, stampPageBackgrounds,
   stampTocLayout, stampShaarLayout, stampHeaderSlots, stampFolioGeometry, stampFootnoteLanes, stampEndnoteHeading
 };

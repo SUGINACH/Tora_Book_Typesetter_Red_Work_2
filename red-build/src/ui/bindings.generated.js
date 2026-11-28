@@ -3183,7 +3183,7 @@ const BINDINGS = [
     "min": null,
     "max": null,
     "step": null,
-    "note": "REQ-ORN-08: נתמך במקרין Legacy בלבד; חיבור לרקעי PageModel/HTML/PDF עדיין פתוח — חסום בפרופיל Unified כדי למנוע שינוי ללא השפעה"
+    "note": "REQ-ORN-08: מחלקת העמוד שעליה חל הרקע. W-8 (29.11): מחובר למנוע המאוחד דרך stampPageBackgrounds → PageModel → DOM/HTML/PDF"
   },
   {
     "id": "background-image",
@@ -3197,7 +3197,7 @@ const BINDINGS = [
     "min": null,
     "max": null,
     "step": null,
-    "note": "Legacy-only כרגע; אין עדיין PageModel background decoration תואם DOM/HTML/PDF — חסום בפרופיל Unified"
+    "note": "REQ-ORN-08: תמונת רקע (data-URI / הפנית imud: / URL). W-8 (29.11): עיטור page-background ב-PageModel — מוצג ב-DOM וב-HTML ומוטמע ל-PDF כרסטר JPEG (svg-raster)"
   },
   {
     "id": "background-texture",
@@ -3211,7 +3211,7 @@ const BINDINGS = [
     "min": null,
     "max": null,
     "step": null,
-    "note": "Legacy-only כרגע; אין עדיין PageModel texture decoration תואם DOM/HTML/PDF — חסום בפרופיל Unified"
+    "note": "REQ-ORN-08: טקסטורת רקע מעל תמונת הרקע. W-8 (29.11): עיטור page-texture ב-PageModel — אותם שלושה יעדים"
   },
   {
     "id": "background-inset-mm",
@@ -3225,7 +3225,7 @@ const BINDINGS = [
     "min": 0,
     "max": 30,
     "step": null,
-    "note": "Legacy-only כרגע; inset ייכנס ל-PageModel יחד עם תמונת/טקסטורת הרקע — חסום בפרופיל Unified"
+    "note": "REQ-ORN-08: שקיעת הרקע מכל שולי העמוד (מ״מ→px בתכנון). W-8 (29.11): נכנס לגיאומטריית עיטור הרקע ב-PageModel"
   },
   {
     "id": "imud-shaar-main",

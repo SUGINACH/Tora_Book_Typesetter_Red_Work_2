@@ -674,7 +674,19 @@ function createApp(doc, opts = {}) {
         status.setNotice('ייצוא PDF דורש גופן TTF — לגופן שנבחר לא נמצא קובץ מוטמע. נא לבחור גופן מהסט המוטמע או לטעון TTF.');
         return { ok: false, reason: 'no-embedded-font' };
       }
-      const res = await engine.requestExport({ kind: 'pdf', text, settings, fontBytes: font.bytes, fontName: font.name });
+      // **W-8 (29.11):** רקעי עמודים מסוג SVG — ה-Worker אינו יכול לפענח SVG
+      // (createImageBitmap כושל ב-Chromium) — הריסטוריזציה נעשית כאן, בתהליך
+      // הראשי (HTMLImageElement), ומועברת ל-Worker בתוך הבקשה. רקעי רסטר
+      // (PNG/JPEG) מרוסטרים ב-Worker כרגיל. כישלון ⇒ נפילה לווקטור המתועד.
+      let svgRasters = null;
+      if (pageModelObj) {
+        try {
+          const { rasterizeSvgBackgroundInks } = require('../engine/output/svg-raster');
+          svgRasters = await rasterizeSvgBackgroundInks(pageModelObj);
+          if (!svgRasters || !Object.keys(svgRasters).length) svgRasters = null;
+        } catch (e) { svgRasters = null; }
+      }
+      const res = await engine.requestExport({ kind: 'pdf', text, settings, fontBytes: font.bytes, fontName: font.name, svgRasters });
       if (opts.onExportFile) opts.onExportFile('pdf', res.bytes, 'book.pdf');
       const fbNote = font.fallbackFor
         ? ` (הגופן «${font.fallbackFor}» אינו בספרייה — הוטמע «${font.name}» במקומו)`

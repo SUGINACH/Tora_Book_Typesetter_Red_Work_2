@@ -132,8 +132,28 @@ async function handleExportRequest(msg, post) {
         const { rasterizeModelDecorations } = require('../engine/output/svg-raster');
         rasters = await rasterizeModelDecorations(_lastTypesetResult.pageModel);
       } catch (e) { /* ריסטוריזציה כשלה — ייצוא וקטורי כמו קודם */ }
+      // **W-8 (29.11):** מיזוג רסטרים שחושבו בתהליך הראשי — רקעי עמודים מסוג
+      // SVG. ב-Chromium, ‏createImageBitmap אינו מפענח Blob של SVG וב-Worker
+      // אין HTMLImageElement — לכן ה-UI מרסטר אותם שם (svgUriToJpegViaImage)
+      // ומעביר בבקשה. המיזוג אינו דורס רסטר שהצליח כאן (סביבות שתומכות).
+      if (msg.svgRasters && typeof msg.svgRasters === 'object') {
+        if (!rasters) rasters = new Map();
+        for (const key of Object.keys(msg.svgRasters)) {
+          const r = msg.svgRasters[key];
+          if (r && r.jpeg && !rasters.get(key)) rasters.set(key, r);
+        }
+      }
       const res = exportPdfFromModel(_lastTypesetResult.pageModel, msg.settings, u8, msg.fontName, rasters ? { rasters } : {});
       if (!res.ok) { post({ type: 'export-result', jobId: msg.jobId, kind: 'pdf', ok: false, error: res.error }); return; }
+      // **W-8 אבחון:** סטטיסטיקת רסטרים בפועל בתוך info (לא בהודעת משתמש) —
+      // אבחון פערי דיו DOM↔PDF בלי השתקה שקטה; לא חוזה ממשק.
+      try {
+        const decoTotal = _lastTypesetResult.pageModel.pages.reduce((s, p) => s + ((p.decorations || []).length), 0);
+        const imgDecos = _lastTypesetResult.pageModel.pages.reduce((s, p) => s + ((p.decorations || []).filter(d => d && d.ink && d.ink.type === 'image').length), 0);
+        const withImageField = _lastTypesetResult.pageModel.pages.reduce((s, p) => s + ((p.decorations || []).filter(d => d && d.image).length), 0);
+        res.info = res.info || {};
+        res.info.w8 = `deco=${decoTotal} inkImage=${imgDecos} imageField=${withImageField} rasters=${rasters ? rasters.size : 0} mainSvg=${msg.svgRasters ? Object.keys(msg.svgRasters).length : 0}`;
+      } catch (e) { /* אבחון בלבד */ }
       post({ type: 'export-result', jobId: msg.jobId, kind: 'pdf', ok: true, bytes: new Uint8Array(res.bytes), info: res.info || null });
       return;
     }

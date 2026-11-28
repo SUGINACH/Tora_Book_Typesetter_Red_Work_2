@@ -233,10 +233,10 @@ const registry = [
   K('shaar-sub-image', 'string', '', P.THEMES, 'inp-shaar-sub-img', ['decoration/page-decorations'], 'fx:shaar-sub-img'),
   K('shaar-back-enabled', 'bool', true, P.THEMES, 'chk-shaar-back', ['decoration/page-decorations', 'decoration/shaar-pages'], 'fx:shaar-back', { note: 'PT-03: 4 מקטעים עצמאיים; כיבוי ראשי מבטל את כולם' }),
   // REQ-ORN-08: פאנל רקעים מוזג לתוך נושאים — 3 סוגי עמודים + color/texture/image + insets מ"מ
-  K('background-page-type', 'enum', 'regular', P.THEMES, 'sel-bg-page-type', ['decoration/page-decorations'], 'fx:bg-page-type', { enum: ['regular', 'preface-open', 'sign-open'], unifiedSupport: false, note: 'REQ-ORN-08: נתמך במקרין Legacy בלבד; חיבור לרקעי PageModel/HTML/PDF עדיין פתוח — חסום בפרופיל Unified כדי למנוע שינוי ללא השפעה' }),
-  K('background-image', 'string', '', P.THEMES, 'inp-bg-image', ['decoration/page-decorations'], 'fx:bg-image', { unifiedSupport: false, note: 'Legacy-only כרגע; אין עדיין PageModel background decoration תואם DOM/HTML/PDF — חסום בפרופיל Unified' }),
-  K('background-texture', 'string', '', P.THEMES, 'inp-bg-texture', ['decoration/page-decorations'], 'fx:bg-texture', { unifiedSupport: false, note: 'Legacy-only כרגע; אין עדיין PageModel texture decoration תואם DOM/HTML/PDF — חסום בפרופיל Unified' }),
-  K('background-inset-mm', 'number', 0, P.THEMES, 'rng-bg-inset', ['decoration/page-decorations'], 'fx:bg-inset', { min: 0, max: 30, unifiedSupport: false, note: 'Legacy-only כרגע; inset ייכנס ל-PageModel יחד עם תמונת/טקסטורת הרקע — חסום בפרופיל Unified' }),
+  K('background-page-type', 'enum', 'regular', P.THEMES, 'sel-bg-page-type', ['decoration/page-decorations', 'layout/structural-stamps'], 'fx:bg-page-type', { enum: ['regular', 'preface-open', 'sign-open'], note: 'REQ-ORN-08: מחלקת העמוד שעליה חל הרקע. W-8 (29.11): מחובר למנוע המאוחד דרך stampPageBackgrounds → PageModel → DOM/HTML/PDF' }),
+  K('background-image', 'string', '', P.THEMES, 'inp-bg-image', ['decoration/page-decorations', 'layout/structural-stamps'], 'fx:bg-image', { note: 'REQ-ORN-08: תמונת רקע (data-URI / הפנית imud: / URL). W-8 (29.11): עיטור page-background ב-PageModel — מוצג ב-DOM וב-HTML ומוטמע ל-PDF כרסטר JPEG (svg-raster)' }),
+  K('background-texture', 'string', '', P.THEMES, 'inp-bg-texture', ['decoration/page-decorations', 'layout/structural-stamps'], 'fx:bg-texture', { note: 'REQ-ORN-08: טקסטורת רקע מעל תמונת הרקע. W-8 (29.11): עיטור page-texture ב-PageModel — אותם שלושה יעדים' }),
+  K('background-inset-mm', 'number', 0, P.THEMES, 'rng-bg-inset', ['decoration/page-decorations', 'layout/structural-stamps'], 'fx:bg-inset', { min: 0, max: 30, note: 'REQ-ORN-08: שקיעת הרקע מכל שולי העמוד (מ״מ→px בתכנון). W-8 (29.11): נכנס לגיאומטריית עיטור הרקע ב-PageModel' }),
 
   // ---- נכסי הפרויקט המקורי IMUD_TORANI (03.11, EXT-14 — הטמעה) ----
   // הערכים הם הפניות 'imud:<collection>:<id>' — נפתרות בזמן רינדור דרך asset-registry.

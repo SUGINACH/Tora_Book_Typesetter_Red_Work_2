@@ -163,11 +163,13 @@ class WorkerEngineClient {
     });
   }
 
-  /** **03.11:** בקשת ייצוא PDF/ZIP במנוע המלא שב־Worker. bytes חוזר כ-Uint8Array. */
-  requestExport({ kind, text, settings, fontBytes, fontName, extensions }) {
+  /** **03.11:** בקשת ייצוא PDF/ZIP במנוע המלא שב־Worker. bytes חוזר כ-Uint8Array.
+   * **W-8 (29.11):** svgRasters — מפת רסטרים 'p<page>#<deco>' שחושבה בתהליך
+   * הראשי (רקעי SVG — ה-Worker אינו יכול לפענח SVG ב-Chromium). */
+  requestExport({ kind, text, settings, fontBytes, fontName, extensions, svgRasters }) {
     this._maybeReplayRegistrations(); // **S70 (R8-M2):** הייצוא מודד כמו העימוד — גופנים חייבים להיות רשומים
     const { jobId, promise } = this._newPendingJob('export');
-    this.transport.post({ type: 'export-request', jobId, kind, text, settings, fontBytes: fontBytes || null, fontName: fontName || null, extensions: extensions || null });
+    this.transport.post({ type: 'export-request', jobId, kind, text, settings, fontBytes: fontBytes || null, fontName: fontName || null, extensions: extensions || null, svgRasters: svgRasters || null });
     return promise;
   }
 
