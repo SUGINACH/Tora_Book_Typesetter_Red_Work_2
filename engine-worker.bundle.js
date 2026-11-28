@@ -1,6 +1,6 @@
 // ui/engine-worker.bundle.js — **נוצר אוטומטית** ע"י tools/build-worker-bundle.js (אין לערוך ידנית)
 // חבילת ה־Worker (המנוע המלא — אין לטעון בחוט ה־UI)
-// מודולים: 101 · בלי חותמות זמן (דטרמיניזם)
+// מודולים: 103 · בלי חותמות זמן (דטרמיניזם)
 'use strict';
 
 var __crypto = (function () {
@@ -308,6 +308,7 @@ var __paths = {
   "src/engine/core/pipeline.js|../model/adapter": "src/engine/model/adapter.js",
   "src/engine/core/pipeline.js|../parser/bracket-scanner": "src/engine/parser/bracket-scanner.js",
   "src/engine/core/pipeline.js|../typography/measure-api": "src/engine/typography/measure-api.js",
+  "src/engine/core/pipeline.js|../typography/shaping-provider": "src/engine/typography/shaping-provider.js",
   "src/engine/core/pipeline.js|../typography/dropword": "src/engine/typography/dropword.js",
   "src/engine/core/pipeline.js|../line/pipeline-bridge": "src/engine/line/pipeline-bridge.js",
   "src/engine/core/pipeline.js|../line/line-items": "src/engine/line/line-items.js",
@@ -373,6 +374,8 @@ var __paths = {
   "src/engine/typography/font-resolver.js|./measure-api": "src/engine/typography/measure-api.js",
   "src/engine/typography/font-resolver.js|./measure-api": "src/engine/typography/measure-api.js",
   "src/engine/typography/font-resolver.js|./measure-api": "src/engine/typography/measure-api.js",
+  "src/engine/typography/shaping-provider.js|./text-item-shaping-plan": "src/engine/typography/text-item-shaping-plan.js",
+  "src/engine/typography/shaping-provider.js|./font-resolver": "src/engine/typography/font-resolver.js",
   "src/engine/line/pipeline-bridge.js|./line-items": "src/engine/line/line-items.js",
   "src/engine/line/pipeline-bridge.js|./line-model": "src/engine/line/line-model.js",
   "src/engine/line/pipeline-bridge.js|../notes/markers": "src/engine/notes/markers.js",
@@ -724,6 +727,12 @@ function createEngineWorkerMain(post, options = {}) {
   const getTypographyRuntime = typeof options.getTypographyRuntime === 'function'
     ? options.getTypographyRuntime : () => null;
   const requireTypographyRuntime = options.requireTypographyRuntime === true;
+  // **TYP-SHAPING-01 (Stage C, 29.11):** מצב measure-impl='shaped' דורש את
+  // ה-runtime בפועל; כשה-Worker מספק מטעין (ensureTypographyRuntime), טעינת
+  // ה-WASM מתבצעת לפני הרצת העבודה — פעם אחת, ואז סינכרונית כרגיל.
+  const ensureTypographyRuntime = typeof options.ensureTypographyRuntime === 'function'
+    ? options.ensureTypographyRuntime
+    : null;
   return function onMessage(msg) {
     try {
       validateRequest(msg);
@@ -743,6 +752,7 @@ function createEngineWorkerMain(post, options = {}) {
     if (msg.type === 'register-assets') { handleRegisterAssets(msg, post); return; }
     if (msg.type === 'export-request') { handleExportRequest(msg, post); return; }
     const jobId = msg.jobId;
+    const runTypesetJob = () => {
     try {
       // **שלב 3 (§3.1-2):** נכסי מסמך שהועברו בפרוטוקול — נבנים ל-AssetResolver בצד ה-Worker
       // (זהות תוכן מאומתת מחדש מהבתים; אין גישה למערכת הקבצים ואין נתיבים מקומיים).
@@ -793,6 +803,29 @@ function createEngineWorkerMain(post, options = {}) {
         message: e && e.message ? e.message : String(e)
       });
     }
+    };
+    // **TYP-SHAPING-01 (Stage C):** shaped דורש runtime — טעינה חד-פעמית לפני הרצה.
+    // בלי מטעין (בדיקות/Node in-process) נופלים לבדיקת החוזה בגוף העבודה — שגיאה
+    // מפורשת typography-runtime-not-initialized, לא פילבק שקט.
+    if (msg.settings && msg.settings['measure-impl'] === 'shaped' &&
+        !getTypographyRuntime() && ensureTypographyRuntime) {
+      Promise.resolve().then(ensureTypographyRuntime)
+        .then(() => {
+          // ביטול שהגיע בזמן טעינת ה-runtime — העבודה נזרקת לפני הרצת המנוע
+          if (cancelledJobs.has(jobId)) { cancelledJobs.delete(jobId); return; }
+          runTypesetJob();
+        })
+        .catch((e) => {
+          if (cancelledJobs.has(jobId)) { cancelledJobs.delete(jobId); return; }
+          post({
+            type: 'typeset-error', jobId,
+            code: (e && e.code) ? e.code : 'typography-runtime-init-failed',
+            message: (e && e.message) ? e.message : String(e)
+          });
+        });
+      return;
+    }
+    runTypesetJob();
   };
 }
 
@@ -815,12 +848,16 @@ function bootWorkerContext(ctx, options = {}) {
   // אינטגרציית ShapedRun end-to-end, ה-runtime אינו שער חובה בנתיב
   // ה-worker הפעיל: כישלון טעינת WASM/נכסים לא יחסום עימוד. ה-runtime עדיין
   // נטען ומאומת דרך הודעת `typography-runtime-init` המפורשת, ומועבר ל-typeset
-  // רק אם אותחל. **בהשלמת האינטגרציה (itemization לפני פיצול, ShapedRun ב-
-  // LineModel/PageModel, הקרנות GID) — להחזיר את הדגל ל-true.**
+  // רק אם אותחל. **עדכון 29.11 (שלב C של TYP-SHAPING-01):** האינטגרציה החלה —
+  // measure-impl='shaped' צורך את ה-runtime בפועל (itemization לפני הפיצול
+  // + רוחב מגליפים לשבירה) וה-Worker טוען אותו אוטומטית לפני העבודה. הדגל
+  // הגלובלי נשאר false עד השלמת שלבים D–F (re-shape שפת שורה, גליפים ב-PageModel,
+  // הקרנות GID) — אז יוחזר ל-true.
   const REQUIRES_SHAPING_RUNTIME_IN_ACTIVE_PATH = false;
   const handler = createEngineWorkerMain(post, {
     getTypographyRuntime: () => typographyRuntime,
     requireTypographyRuntime: isRealWorkerContext && REQUIRES_SHAPING_RUNTIME_IN_ACTIVE_PATH,
+    ensureTypographyRuntime: () => ensureTypographyRuntime(),
     ...(typeof options.typeset === 'function' ? { typeset: options.typeset } : {}),
     ...(typeof options.serializeResult === 'function' ? { serializeResult: options.serializeResult } : {})
   });
@@ -987,6 +1024,7 @@ const { buildDocumentModel } = require('../model/document-model');
 const { modelToTokens } = require('../model/adapter');
 const { scanBrackets } = require('../parser/bracket-scanner');
 const { MeasureAPI, resolveMeasureImpl } = require('../typography/measure-api');
+const { createShapingProvider } = require('../typography/shaping-provider');
 const { applyDropWord } = require('../typography/dropword');
 // **שלב 4 מקטע ב׳ (הוראה §§9-10):** מסלול השורות הקנוני — הגשר המרכזי היחיד
 // (DocumentModel → LineItems → מדידה יחידה → LineModel → תצוגה נגזרת). ארבע
@@ -1201,6 +1239,28 @@ function typeset(rawText, settingsIn, env = {}) {
   // ('font-metrics') המטריקות מדויקות והכפלה הייתה מנפחת רוחבים ומסיטה
   // תקציבי הערות. הצרכנים (footnote-budget/endnote-pages/projector)
   // בודקים את measure.impl ומדלגים על הפקטור ב-impl B.
+  // **TYP-SHAPING-01 (Stage C, 29.11) — shaping לפני שבירת השורות (אופט-אין):**
+  // measure-impl='shaped' מפעיל את ה-runtime הנעול (Unicode 18 + HarfBuzz)
+  // לחידת כל פריט טקסט לפני הפיצול למילים; רוחב השבירה הוא סכום התקדמויות
+  // הגליפים (shapedRef דרך measureItem — מקור מדידה אחד). ברירת המחדל
+  // ('table') אינה מושפעת כלל: אין ספק, אין shapedRef, פלט זהה-ביטים.
+  let shapingProvider = null;
+  if (api.impl === 'shaped') {
+    const shapedRuntime = env.typographyRuntime;
+    if (!shapedRuntime || !shapedRuntime.unicode || typeof shapedRuntime.createShaper !== 'function') {
+      const error = new Error("measure-impl='shaped' דורש את ה-runtime הנעול (Unicode 18 + HarfBuzz) — אתחול דרך typography-runtime-init או ב-Worker החי");
+      error.code = 'typography-runtime-not-initialized';
+      throw error;
+    }
+    shapingProvider = createShapingProvider({
+      runtime: shapedRuntime,
+      direction: 'rtl',
+      defaultFamily: settings['body-font'] || null
+    });
+    eventLog.emit('measure', 'shaped-measurement-active', {
+      impl: 'shaped-v1', direction: 'rtl', defaultFamily: settings['body-font'] || null
+    });
+  }
   const measureWithImpl = (t, s) => api.measureTextWidth(t, s);
   measureWithImpl.impl = api.impl;
   // **שלב 3 (§3.1-2) → מקטע ב׳ (הוראה §6):** נכסי המסמך שהגיעו מה-Worker
@@ -1328,7 +1388,7 @@ function typeset(rawText, settingsIn, env = {}) {
       const hBuilt = layoutModelBlock(blockById.get(t.blockId), {
         settings, kind: 'heading', level: t.level, widthPx: wLimit,
         lineHeightPx: headingLineHeightPx,
-        measureCtx: { assetResolver: docAssets, measure: api }
+        measureCtx: { assetResolver: docAssets, measure: api, shapingProvider }
       });
       const lines = hBuilt.view;
       for (const d of (hBuilt.diagnostics || [])) {
@@ -1392,7 +1452,7 @@ function typeset(rawText, settingsIn, env = {}) {
         settings, kind: 'paragraph', widthPx: w,
         lineHeightPx: api.lineHeightPx(null),
         runts: settings['runt-min-width-pct'],
-        measureCtx: { assetResolver: docAssets, measure: api }
+        measureCtx: { assetResolver: docAssets, measure: api, shapingProvider }
       });
       const lines = enBuilt.view;
       for (const d of (enBuilt.diagnostics || [])) {
@@ -1468,7 +1528,7 @@ function typeset(rawText, settingsIn, env = {}) {
           payload: { markerText: fnMark, noteRef: `fnstyle:${t.id}` },
           constraints: { atomic: true, participates: 'inline', splittable: 'never', bindToNeighbor: true }
         }],
-        measureCtx: { assetResolver: docAssets, measure: api }
+        measureCtx: { assetResolver: docAssets, measure: api, shapingProvider }
       });
       const fnLines = fnBuilt.view;
       const fnBlk = {
@@ -1613,7 +1673,7 @@ function typeset(rawText, settingsIn, env = {}) {
       ...(h0BaseStyle ? { baseStyle: h0BaseStyle, parenContextSizePt: h0BodySizePt } : {}),
       runts: settings['runt-min-width-pct'],
       notesByRef, customStyles,
-      measureCtx: { assetResolver: docAssets, measure: api },
+      measureCtx: { assetResolver: docAssets, measure: api, shapingProvider },
       ...(winSpec ? { window: winSpec } : {})
     });
     const lines = built.view;
@@ -2511,6 +2571,12 @@ function typeset(rawText, settingsIn, env = {}) {
     validation: pageModelResult.validation.summary
   });
 
+  // **TYP-SHAPING-01 (Stage C):** סיכום ה-shaping בפועל — אירוע מפורש
+  // (אין שקר-שקט): אפס פריטים מעוצבים תחת impl='shaped' היא תקלה.
+  if (shapingProvider) {
+    eventLog.emit('measure', 'shaped-measurement-summary', shapingProvider.stats());
+  }
+
   return {
     metadata, tokens, pages, ledger, events: eventLog,
     toc, numbers,
@@ -2867,7 +2933,7 @@ const registry = [
   K('debounce-light-change-ms', 'number', 350, P.ADVANCED, 'rng-debounce-ms', ['ui/retypeset-policy'], 'fx:debounce', { min: 50, max: 2000, step: 50, note: 'REQ-UI-02: ריכוז שינויים קלים (רקע/נושא/שער) לפני רינדור מחדש — 350–400ms לפי Spec §5.3' }),
 
   // ---- ייצוא ומדידה (EXPORT — S12; REQ-EXP-01..04, REQ-LB-01 impl B, D-18) ----
-  K('measure-impl', 'enum', 'table', P.ADVANCED, 'sel-measure-impl', ['typography/measure-api', 'core/pipeline'], 'fx:measure-impl', { enum: ['table', 'font-metrics'], note: 'S12 D-72: מימוש מדידה — table = טבלאות מכוילות (ברירת מחדל); font-metrics = טבלאות אמת מגופן רשום (hmtx/cmap/kern/GPOS). שקילות שבירות מוכחת על הקורפוס הקנוני לפני החלפת ברירת מחדל.' }),
+  K('measure-impl', 'enum', 'table', P.ADVANCED, 'sel-measure-impl', ['typography/measure-api', 'core/pipeline'], 'fx:measure-impl', { enum: ['table', 'font-metrics', 'shaped'], note: 'S12 D-72: מימוש מדידה — table = טבלאות מכוילות (ברירת מחדל); font-metrics = טבלאות אמת מגופן רשום (hmtx/cmap/kern/GPOS); shaped (TYP-SHAPING-01 שלב C, אופט-אין) = shaping מלא (HarfBuzz/Unicode 18) לפני שבירת השורות — רוחב מסכום התקדמויות גליפים; דורש גופנים רשומים ואתחול runtime. שקילות שבירות מוכחה על הקורפוס הקנוני לפני החלפת ברירת מחדל.' }),
   K('pdf-crop-marks', 'bool', false, P.ADVANCED, 'chk-crop-marks', ['output/pdf-writer'], 'fx:crop-marks', { note: 'REQ-EXP-03: סימני חיתוך מחוץ לתבנית החיתוך (TrimBox) בייצוא PDF' }),
   K('export-bleed-mm', 'number', 3, P.ADVANCED, 'rng-bleed-mm', ['output/pdf-writer'], 'fx:bleed-mm', { min: 0, max: 6, note: 'REQ-EXP-03: דם הדפסה (BleedBox) במ״מ סביב החיתוך' }),
   K('export-html-page-rules', 'bool', true, P.EXPORT, 'chk-html-page-rules', ['output/html-export'], 'fx:html-page-rules', { note: 'REQ-EXP-02: כללי @page (גודל עמוד מהרישום) בייצוא HTML עצמאי — מדפיס מדויק' }),
@@ -5470,7 +5536,12 @@ function clearRegisteredFonts() {
 class MeasureAPI {
   constructor(settings, impl = 'table') {
     this.settings = settings;
-    this.impl = impl === 'font-metrics' ? 'font-metrics' : 'table'; // 'table' | 'font-metrics'
+    this.impl = impl === 'shaped' ? 'shaped' : (impl === 'font-metrics' ? 'font-metrics' : 'table'); // 'table' | 'font-metrics' | 'shaped'
+    // **TYP-SHAPING-01:** 'shaped' מפנים לאותה מדידת פר-גופן של font-metrics
+    // (hmtx/cmap/kern) לכל מה שאינו פריט-מילה מעוצב — glue, אסימונים, מדידות
+    // צד (footnote-budget וכו'). ההבחנה בין shaped ל-font-metrics קיימת רק
+    // ב-measureItem (צריכת shapedRef) ובסימון api.impl.
+    this._metricsImpl = this.impl === 'shaped' ? 'font-metrics' : this.impl;
     this.fontProfileName = null;
     this.fontProfile = null;
     this.fontFactor = 1;
@@ -5479,7 +5550,7 @@ class MeasureAPI {
     // **Iteration-006 (RC-M4):** חוזה הצבת הסימנים המשולבים של הרינדור שהכין
     // הקורא הזה — 'combined' (הדפדפן/GPOS) או ברירת המחדל hmtx (המורשת).
     this._marksCombined = !!(settings && settings['_marks-advance'] === 'combined');
-    if (this.impl === 'font-metrics') this._bindProfile();
+    if (this._metricsImpl === 'font-metrics') this._bindProfile();
   }
 
   /** **ביקורת בטיחות 20.11 (U-14) — חסימת מטמון המחרורות:** מופעי ה-family/fallback
@@ -5509,7 +5580,7 @@ class MeasureAPI {
       this.fontFactor = FONT_PROFILES[name] || 1;
     } else {
       // לא נרשם גופן — מימוש B נופל בשקיפות לטבלה (מדידה עקבית, לא כשל שקט)
-      this.impl = 'table';
+      this._metricsImpl = 'table';
       this.stats.fontFallbacks++;
     }
   }
@@ -5528,7 +5599,7 @@ class MeasureAPI {
    * עם advance=0" (אפס אמיתי).
    */
   _charEm(ch) {
-    if (this.impl === 'font-metrics' && this.fontProfile) {
+    if (this._metricsImpl === 'font-metrics' && this.fontProfile) {
       const gid = fm.glyphIdOf(this.fontProfile, ch);
       if (gid !== 0 && gid < this.fontProfile.numGlyphs) {
         // ממופה בגופן — רוחב hmtx אמיתי (כולל 0 לניקוד)
@@ -5564,7 +5635,7 @@ class MeasureAPI {
    *    חמשת הסימנים; WINDOW_WRONG_SIDE p613-614 באודיט החי). בפרופיל זה
    *    תו ממופה שהוא סימן משולב (Mn) נמדד תמיד ב-0. */
   _isMappedMark(ch) {
-    if (this.impl !== 'font-metrics' || !this.fontProfile) return false;
+    if (this._metricsImpl !== 'font-metrics' || !this.fontProfile) return false;
     const gid = fm.glyphIdOf(this.fontProfile, ch);
     if (!(gid !== 0 && gid < this.fontProfile.numGlyphs)) return false;
     if (fm.advanceUnitsOf(this.fontProfile, ch) === 0) return true;
@@ -5588,7 +5659,7 @@ class MeasureAPI {
 
   /** קרנינג בין תווים סמוכים ב־em (מימוש A: 0 תמיד — כמו S1–S11). */
   _kernEm(a, b) {
-    if (this.impl === 'font-metrics' && this.fontProfile) {
+    if (this._metricsImpl === 'font-metrics' && this.fontProfile) {
       const k = fm.kernUnitsOf(this.fontProfile, a, b);
       if (k !== 0) return (k / this.fontProfile.unitsPerEm) * this.fontFactor;
     }
@@ -5601,7 +5672,7 @@ class MeasureAPI {
    */
   measureTextWidth(text, sizePt = null, trackingEm = DEFAULT_TRACKING) {
     const size = this._fontSpec(sizePt);
-    const key = `${this.impl}|${this.fontProfileName || ''}|${size}|${trackingEm}|${text}`;
+    const key = `${this._metricsImpl}|${this.fontProfileName || ''}|${size}|${trackingEm}|${text}`;
     this.stats.calls++;
     if (this.cache.has(key)) { this.stats.hits++; return this.cache.get(key); }
     const str = String(text);
@@ -5627,7 +5698,7 @@ class MeasureAPI {
    * משמש את יישור המילה הראשונה (dropword) במקום הקירוב הקבוע.
    */
   capHeightEm() {
-    if (this.impl === 'font-metrics' && this.fontProfile) {
+    if (this._metricsImpl === 'font-metrics' && this.fontProfile) {
       return fm.capHeightEmOf(this.fontProfile) * this.fontFactor;
     }
     return 0.7; // הקירוב ההיסטורי (תיעוד dropword CSS)
@@ -5636,13 +5707,13 @@ class MeasureAPI {
   /** **S12 (parity גיאומטרי):** ascent/descent ב־em — מפרופיל הגופן (hhea)
    * כשנטען, אחרת הפרופיל המכויל (0.80/0.20 — תואם קו הבסיס ההיסטורי). */
   ascentEm() {
-    if (this.impl === 'font-metrics' && this.fontProfile) {
+    if (this._metricsImpl === 'font-metrics' && this.fontProfile) {
       return (this.fontProfile.ascender / this.fontProfile.unitsPerEm) * this.fontFactor;
     }
     return 0.80;
   }
   descentEm() {
-    if (this.impl === 'font-metrics' && this.fontProfile) {
+    if (this._metricsImpl === 'font-metrics' && this.fontProfile) {
       return Math.abs(this.fontProfile.descender / this.fontProfile.unitsPerEm) * this.fontFactor;
     }
     return 0.20;
@@ -5700,6 +5771,10 @@ MeasureAPI.forFamily = function forFamily(family, settings) {
  * real-book-matrix.json) ועד 17% בקורפוס הגדול (794 מול 678). ההעדפה
  * בטוחה: MeasureAPI נופל בשקיפות לטבלה כשאין גופן (_bindProfile). */
 function resolveMeasureImpl(settings) {
+  // **TYP-SHAPING-01 (Stage C, 29.11):** 'shaped' — רוחב לשבירה מתוצאת shaping
+  // מלאה (HarfBuzz) דרך shapedRef על פריט-המילה; המימוש הבסיסי לפר-גופן
+  // (glue/ascent וכו') הוא font-metrics. אופט-אין בלבד — ברירת המחדל לא השתנתה.
+  if (settings && settings['measure-impl'] === 'shaped') return 'shaped';
   if (settings && settings['measure-impl'] === 'font-metrics') return 'font-metrics';
   const name = settings && settings['body-font'];
   if (name && registeredFonts.has(name)) return 'font-metrics';
@@ -6023,6 +6098,82 @@ function measureItem(item, style, ctx) {
       let advance = 0;
       let ascentEmMax = 0, descentEmMax = 0;
       const diagnostics = [];
+      // **TYP-SHAPING-01 (Stage C, 29.11) — מקור מדידה אחד:** פריט-מילה שנשבר
+      // מפריט מעוצב (splitTextItem ב-line-items) נושא shapedRef — סכומי
+      // התקדמויות גליפים לכל fragment (קואורדינטות מסמך; הספק —
+      // shaping-provider). כאן נצרך החוזה: אין מדידת מחרוזת שנייה אחרי
+      // ה-shaping; זהות הגופן מאומתת מול ה-resolver לפני הסכימה (PR #22).
+      const shapedRef = item.payload && item.payload.shapedRef ? item.payload.shapedRef : null;
+      if (shapedRef) {
+        const implName = (ctx && ctx.measure && ctx.measure.impl) || null;
+        let shapedError = null;
+        if (implName !== 'shaped') {
+          shapedError = { ok: false, code: 'shaped-ref-requires-shaped-impl', itemId: item.id,
+            message: "נמצא shapedRef בפריט אך מימוש המדידה אינו 'shaped' — אין מקור מדידה כפול" };
+        } else if (shapedRef.impl !== 'shaped-v1' || !Array.isArray(shapedRef.runs) || shapedRef.runs.length !== runs.length) {
+          shapedError = { ok: false, code: 'shaped-ref-invalid', itemId: item.id,
+            message: 'shapedRef פגום או לא תואם את מספר הריצות של הפריט' };
+        }
+        let shapedGlyphs = 0;
+        if (!shapedError) {
+          const sizePxForUnits = ptToPx(sizePt);
+          for (let ri = 0; ri < runs.length && !shapedError; ri++) {
+            const run = runs[ri];
+            const entry = shapedRef.runs[ri];
+            if (entry.glyphCount === 0 && entry.fontId == null) {
+              // פרוסה ללא גליפים (למשל תווי בקרה בלבד) — אפס, כמו בנתיב הקיים
+              segments.push({ fontId: null, text: run.text, advancePx: 0, family: null, source: 'shaped', glyphCount: 0 });
+              continue;
+            }
+            const res = fontResolver.resolveFontById(entry.fontId);
+            if (!res || !res.ok || !res.record || res.record.sourceHash !== entry.sourceHash) {
+              shapedError = { ok: false, code: 'shaped-font-unresolved', itemId: item.id,
+                message: `הגופן המעצב ${entry.fontId} אינו רשום עוד או שזהותו השתנתה` };
+              break;
+            }
+            if (!Number.isFinite(entry.unitsPerEm) || entry.unitsPerEm <= 0) {
+              shapedError = { ok: false, code: 'shaped-ref-invalid', itemId: item.id,
+                message: 'shapedRef ללא unitsPerEm תקין' };
+              break;
+            }
+            const fApi = MeasureAPI.forFontId(entry.fontId, { 'body-font-size-pt': sizePt });
+            if (!fApi) {
+              shapedError = { ok: false, code: 'shaped-font-unresolved', itemId: item.id,
+                message: `לא נמצאו מטריקות לגופן המעצב ${entry.fontId}` };
+              break;
+            }
+            const w = entry.advanceUnits * (sizePxForUnits / entry.unitsPerEm);
+            segments.push({ fontId: entry.fontId, text: run.text, advancePx: w,
+              family: fApi.fontProfileName, source: 'shaped', glyphCount: entry.glyphCount });
+            ascentEmMax = Math.max(ascentEmMax, fApi.ascentEm());
+            descentEmMax = Math.max(descentEmMax, fApi.descentEm());
+            advance += w;
+            shapedGlyphs += entry.glyphCount;
+          }
+        }
+        if (shapedError) {
+          out = shapedError;
+        } else {
+          if (advanceFactor !== 1) {
+            advance *= advanceFactor;
+            for (const s of segments) s.advancePx *= advanceFactor;
+          }
+          const sizePx = ptToPx(sizePt);
+          out = {
+            ok: true, kind: 'text', itemId: item.id,
+            unit: 'px', direction: dir, language: lang,
+            advance, width: advance,
+            inkBounds: { left: 0, right: advance, top: -ascentEmMax * sizePx, bottom: descentEmMax * sizePx, source: 'shaped-advance' },
+            ascent: ascentEmMax * sizePx, descent: descentEmMax * sizePx,
+            baseline: ascentEmMax * sizePx,
+            height: sizePx * lineHeight,
+            segments,
+            breakOpportunities: _textBreaks(runs),
+            diagnostics,
+            shaped: { impl: 'shaped-v1', glyphs: shapedGlyphs }
+          };
+        }
+      } else {
       for (let ri = 0; ri < runs.length; ri++) {
         const run = runs[ri];
         const fontId = (style && style.fontIds && style.fontIds[ri]) || (style && style.fontIds && style.fontIds[0]) || null;
@@ -6080,6 +6231,7 @@ function measureItem(item, style, ctx) {
         breakOpportunities: _textBreaks(runs),
         diagnostics
       };
+      } // סוף הנתיב הרגיל (ללא shapedRef)
     }
   } else if (kind === 'image') {
     const ar = ctx && ctx.assetResolver;
@@ -7905,6 +8057,849 @@ module.exports = {
 };
 
 };
+__modules["src/engine/typography/shaping-provider.js"] = function (require, module, exports) {
+// red-build/src/engine/typography/shaping-provider.js
+// TYP-SHAPING-01 — Stage C (חלקי): shaping לפני שבירת השורות.
+// הגשר בין ה-runtime הנעול (Unicode 18 + HarfBuzz) לבין מסלול העימוד
+// החי: itemization+shaping ברמת הפריט (לפני splitTextItem), ואז פרוסות
+// advance קומפקטיות לכל fragment של מילה — measureItem הוא הצרכן הקנוני
+// (מקור מדידה אחד; אין מדידה שנייה אחרי ה-shaping).
+//
+// חוזה: כשmeasure-impl='shaped' הרוחב לשבירה הוא סכום התקדמויות הגליפים
+// (unitsPerEm של הגופן שפענח את ה-cluster). שלבים D–F (re-shape שפת שורה,
+// גליפים ב-PageModel, הקרנות GID) עדיין פתוחים ומתועדים ב-ISSUE_REGISTRY.
+'use strict';
+
+const { createTextItemShapingPlan } = require('./text-item-shaping-plan');
+const fontResolver = require('./font-resolver');
+
+const SHAPED_REF_IMPL = 'shaped-v1';
+
+/** מדיניות שפה/פיצ'רים מפורשת לכל כתב (חוזה התוכנית: אין ניחוש; כתב
+ * שאין לו מדיניות נכשל במפורש ב-createTextItemShapingPlan). עברית ולטינית
+ * מכסות את קורפוס המוצר; כתב נוסף ייכשל עם missing-script-language מאובחן. */
+const DEFAULT_LANGUAGE_BY_SCRIPT = Object.freeze({ Hebr: 'he', Latn: 'en' });
+const DEFAULT_FEATURES_BY_SCRIPT = Object.freeze({
+  Hebr: Object.freeze([
+    Object.freeze({ tag: 'kern', value: 1 }),
+    Object.freeze({ tag: 'mark', value: 1 }),
+    Object.freeze({ tag: 'mkmk', value: 1 }),
+    Object.freeze({ tag: 'rlig', value: 1 })
+  ]),
+  Latn: Object.freeze([
+    Object.freeze({ tag: 'kern', value: 1 }),
+    Object.freeze({ tag: 'liga', value: 1 }),
+    Object.freeze({ tag: 'clig', value: 1 })
+  ])
+});
+
+function fail(code, message) {
+  const error = new Error(message);
+  error.code = code;
+  throw error;
+}
+
+/** גבול חוקי לפרוסת fragment: אסור שיחתוך EGC (בסיס+ניקוד). גבול חוקי =
+ * לא בתוך אף גרפמה באופן מחמיר (ראשית גרפמה, סוף גרפמה, או מחוץ לטווח). */
+function boundarySplitsGrapheme(boundary, graphemeStartsSorted, graphemesByStart) {
+  // הגרפמה האחרונה שמתחילה בגבול או לפניו: אם היא מסתיימת אחריו — הגבול חותך אותה.
+  let lo = 0, hi = graphemeStartsSorted.length - 1, idx = -1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    if (graphemeStartsSorted[mid] <= boundary) { idx = mid; lo = mid + 1; }
+    else hi = mid - 1;
+  }
+  if (idx < 0) return false; // לפני הגרפמה הראשונה — חוקי (רווחים מובילים וכד')
+  const g = graphemesByStart.get(graphemeStartsSorted[idx]);
+  return boundary > g.start && boundary < g.end;
+}
+
+/**
+ * createShapingProvider — יוצר ספק shaping לפריטי טקסט.
+ * @param {object} options
+ *   runtime      — פלט loadProductionTypographyRuntime (חובה; נעול ומאומת)
+ *   direction    — 'rtl' | 'ltr' (בסיס הפסקה; ברירת מחדל 'rtl' — המוצר)
+ *   defaultFamily — משפחת ברירת המחדל לריצות ללא fontFamily (גוף הטקסט)
+ *   languageByScript / featuresByScript / variationAxesByFontId — מדיניות מפורשת
+ */
+function createShapingProvider(options = {}) {
+  const runtime = options.runtime;
+  if (!runtime || !runtime.unicode || typeof runtime.unicode.resolve !== 'function' ||
+      typeof runtime.createShaper !== 'function') {
+    fail('invalid-shaping-runtime', 'A pinned, verified typography runtime is required to create a shaping provider');
+  }
+  const direction = options.direction === 'ltr' ? 'ltr' : 'rtl';
+  if (options.direction != null && options.direction !== 'ltr' && options.direction !== 'rtl') {
+    fail('invalid-base-direction', 'Base direction must be ltr or rtl');
+  }
+  const defaultFamily = options.defaultFamily == null ? null : String(options.defaultFamily);
+  const languageByScript = options.languageByScript || DEFAULT_LANGUAGE_BY_SCRIPT;
+  const featuresByScript = options.featuresByScript || DEFAULT_FEATURES_BY_SCRIPT;
+  // צירי וריאציה: ברירת המחדל הדטרמיניסטית לכל גופן היא "אין צירים מופעלים"
+  // (האינסטנס הסטטי/ברירת המחדל של הפנים). החוזה של התוכנית דורש מערך מפורש
+  // לכל fontId — ה-Proxy מספק אותו בלי למנות רישומים; מי שמפעיל וריאציות
+  // יספק מפה מפורשת (עדכניות הצירים תיבדק מול getAxisInfos בחוזה).
+  const variationAxesByFontId = options.variationAxesByFontId || new Proxy(Object.create(null), {
+    get(target, key) {
+      return key in target ? target[key] : [];
+    }
+  });
+
+  const shaper = runtime.createShaper(fontResolver);
+  if (!shaper || typeof shaper.shapeTextItemPlan !== 'function') {
+    fail('invalid-shaper', 'runtime.createShaper did not return a usable shaper');
+  }
+
+  const stats = {
+    items: 0, scriptRuns: 0, glyphs: 0, fragments: 0,
+    fragmentGlyphs: 0, fragmentAdvanceUnits: 0
+  };
+  const shapedByItem = new Map();
+
+  /** מעצב פריט טקסט שלם (לפני הפיצול למילים) ומחזיר רשומה קפואה לשימוש
+   *  boxItemFor. כישלון — exception עם קוד (אין פילבק שקט; הפריט לא נמדד
+   *  במקור אחר). styleHints.familyOverride — כותרות (familyOverridesRuns):
+   *  כל הגרפמות נפענחות בגופן הרמה, כמו המדידה והתצוגה (S4.26). */
+  function shapeTextItem(item, styleHints = {}) {
+    if (!item || item.kind !== 'text' || !item.payload || !Array.isArray(item.payload.runs) ||
+        !item.payload.runs.length) {
+      fail('shaping-item-invalid', 'shapeTextItem accepts a non-empty canonical TextItem');
+    }
+    const cached = shapedByItem.get(item);
+    if (cached) return cached;
+
+    const familyOverride = styleHints.familyOverride == null
+      ? null : String(styleHints.familyOverride);
+    const plan = createTextItemShapingPlan(item, {
+      bidiRuntime: runtime.unicode,
+      fontResolver,
+      direction,
+      defaultFamily: styleHints.defaultFamily || defaultFamily || null,
+      familyOverride,
+      languageByScript,
+      featuresByScript,
+      variationAxesByFontId
+    });
+    const shaped = shaper.shapeTextItemPlan(plan);
+
+    // אינדקס גרפמות לבדיקת חוקיות גבולות פרוסות (איסור חיתוך EGC).
+    const graphemesByStart = new Map();
+    for (const run of shaped.shapedRuns) {
+      for (const g of run.graphemes) {
+        if (!graphemesByStart.has(g.start)) graphemesByStart.set(g.start, { start: g.start, end: g.end });
+      }
+    }
+    const graphemeStartsSorted = Array.from(graphemesByStart.keys()).sort((a, b) => a - b);
+
+    let glyphTotal = 0;
+    for (const run of shaped.shapedRuns) glyphTotal += run.glyphs.length;
+    stats.items++;
+    stats.scriptRuns += shaped.shapedRuns.length;
+    stats.glyphs += glyphTotal;
+
+    const record = Object.freeze({
+      shaped,
+      graphemeStartsSorted: Object.freeze(graphemeStartsSorted),
+      graphemesByStart
+    });
+    shapedByItem.set(item, record);
+    return record;
+  }
+
+  /** פרוסות advance לכל fragment של מילה: רוחב הגליפים שה-cluster שלהם בטווח
+   *  ה-doc של ה-fragment. הפלט קומפקטי בכוונה (מספרים + זהויות גופן) —
+   *  הוא נכנס ל-payload של פריט-המילה ולכן למפתח מטמון המדידה. */
+  function shapedRefForFragments(record, fragments) {
+    if (!record || !record.shaped || !Array.isArray(fragments) || !fragments.length) {
+      fail('shaped-ref-input-invalid', 'A shaped item record and a non-empty fragment list are required');
+    }
+    const runsOut = new Array(fragments.length);
+    for (let k = 0; k < fragments.length; k++) {
+      const f = fragments[k];
+      if (!Number.isFinite(f.docStart) || !Number.isFinite(f.docEnd) || f.docEnd < f.docStart) {
+        fail('shaped-fragment-range-invalid', 'Fragment document range is invalid');
+      }
+      // חוקיות: אף גבול אינו חותך גרפמה (base/mark נשארים יחד באותה פרוסה).
+      if (boundarySplitsGrapheme(f.docStart, record.graphemeStartsSorted, record.graphemesByStart) ||
+          boundarySplitsGrapheme(f.docEnd, record.graphemeStartsSorted, record.graphemesByStart)) {
+        fail('shaped-fragment-splits-grapheme',
+          'Fragment boundary [' + f.docStart + ',' + f.docEnd + ') splits an extended grapheme cluster');
+      }
+      let advanceUnits = 0;
+      let glyphCount = 0;
+      let font = null;
+      for (const run of record.shaped.shapedRuns) {
+        for (const glyph of run.glyphs) {
+          if (glyph.cluster >= f.docStart && glyph.cluster < f.docEnd) {
+            advanceUnits += glyph.xAdvance;
+            glyphCount++;
+            if (font === null) font = run.font;
+            else if (font.fontId !== run.font.fontId || font.sourceHash !== run.font.sourceHash) {
+              fail('shaped-fragment-font-mixed',
+                'Fragment [' + f.docStart + ',' + f.docEnd + ') mixes shaped fonts (' +
+                font.fontId + ' + ' + run.font.fontId + ') — per-glyph font fallback is not implemented');
+            }
+          }
+        }
+      }
+      runsOut[k] = {
+        fontId: font ? font.fontId : null,
+        sourceHash: font ? font.sourceHash : null,
+        unitsPerEm: font ? font.unitsPerEm : null,
+        advanceUnits,
+        glyphCount
+      };
+      stats.fragmentGlyphs += glyphCount;
+      stats.fragmentAdvanceUnits += advanceUnits;
+    }
+    stats.fragments += fragments.length;
+    return { impl: SHAPED_REF_IMPL, runs: runsOut };
+  }
+
+  /** רשומת ה-shaping שכבר חושבה לפריט (null אם לא עוצב) — לשימוש boxItemFor. */
+  function shapedRecordFor(item) {
+    return shapedByItem.get(item) || null;
+  }
+
+  return Object.freeze({
+    SHAPED_REF_IMPL,
+    shapeTextItem,
+    shapedRecordFor,
+    shapedRefForFragments,
+    stats: () => Object.freeze({ ...stats })
+  });
+}
+
+module.exports = {
+  SHAPED_REF_IMPL,
+  DEFAULT_LANGUAGE_BY_SCRIPT,
+  DEFAULT_FEATURES_BY_SCRIPT,
+  createShapingProvider
+};
+
+};
+__modules["src/engine/typography/text-item-shaping-plan.js"] = function (require, module, exports) {
+// red-build/src/engine/typography/text-item-shaping-plan.js
+// Paragraph-level itemization + font/style run projection, before word splitting.
+'use strict';
+
+const PLAN_VERSION = 'text-item-shaping-plan-v3-source-map';
+
+function fail(code, message) {
+  const error = new TypeError(message);
+  error.code = code;
+  throw error;
+}
+
+function isRecord(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+}
+
+function requireRecord(value, code, label) {
+  if (!isRecord(value)) fail(code, label + ' must be a plain object');
+  return value;
+}
+
+function requireString(value, code, label) {
+  if (typeof value !== 'string' || !value.length) fail(code, label + ' must be a non-empty string');
+  return value;
+}
+
+function requireRange(value, label, minimum = 0) {
+  if (!Number.isSafeInteger(value) || value < minimum) fail('invalid-source-range', label + ' is invalid');
+  return value;
+}
+
+function normalizeFeatures(value, script) {
+  if (!Array.isArray(value)) {
+    fail('missing-script-features', 'An explicit feature array (possibly []) is required for Script ' + script);
+  }
+  const seen = new Set();
+  return value.map((feature, index) => {
+    requireRecord(feature, 'invalid-open-type-feature', 'featuresByScript.' + script + '[' + index + ']');
+    const tag = requireString(feature.tag, 'invalid-open-type-feature', 'feature.tag');
+    if (!/^[A-Za-z0-9]{4}$/.test(tag) || seen.has(tag)) {
+      fail('invalid-open-type-feature', 'OpenType feature tag must be unique and exactly four ASCII characters');
+    }
+    seen.add(tag);
+    if (!Number.isFinite(feature.value)) {
+      fail('invalid-open-type-feature', 'OpenType feature value must be finite');
+    }
+    return { tag, value: feature.value };
+  });
+}
+
+function normalizeAxes(value, fontId) {
+  if (!Array.isArray(value)) {
+    fail('missing-variation-axes', 'An explicit variation-axis array (possibly []) is required for font ' + fontId);
+  }
+  const seen = new Set();
+  return value.map((axis, index) => {
+    requireRecord(axis, 'invalid-variation-axis', 'variationAxesByFontId.' + fontId + '[' + index + ']');
+    const tag = requireString(axis.tag, 'invalid-variation-axis', 'variation axis tag');
+    if (!/^[A-Za-z0-9]{4}$/.test(tag) || seen.has(tag) || !Number.isFinite(axis.value)) {
+      fail('invalid-variation-axis', 'Variation axes require unique four-character tags and finite values');
+    }
+    seen.add(tag);
+    return { tag, value: axis.value };
+  });
+}
+
+function normalizeStyleRuns(item, text, sourceRange) {
+  const input = item.payload && item.payload.runs;
+  if (!Array.isArray(input) || !input.length) {
+    fail('text-item-no-style-runs', 'TextItem must contain one or more inline style/font runs');
+  }
+  if (!isRecord(input[0])) fail('invalid-inline-style-run', 'payload.runs[0] must be a plain object');
+  const firstSourceStart = input[0].sourceStart == null
+    ? 0 : requireRange(input[0].sourceStart, 'run.sourceStart');
+  const documentBase = sourceRange.start - firstSourceStart;
+  let localCursor = 0;
+  let previousSourceEnd = firstSourceStart;
+  const normalized = input.map((entry, index) => {
+    const run = requireRecord(entry, 'invalid-inline-style-run', 'payload.runs[' + index + ']');
+    if (typeof run.text !== 'string') fail('invalid-inline-style-run-text', 'Inline style run text must be a string');
+    const runText = run.text;
+    if (!runText.length) fail('empty-inline-style-run', 'Empty inline style runs are not valid in a TextItem');
+    const sourceStart = run.sourceStart == null
+      ? previousSourceEnd : requireRange(run.sourceStart, 'run.sourceStart');
+    const sourceEnd = run.sourceEnd == null
+      ? sourceStart + runText.length : requireRange(run.sourceEnd, 'run.sourceEnd', 1);
+    if (sourceStart < previousSourceEnd || sourceEnd - sourceStart !== runText.length ||
+        text.slice(localCursor, localCursor + runText.length) !== runText) {
+      fail('inline-style-source-partition',
+        'Inline style runs must form an ordered local-text partition with monotone, length-preserving source ranges');
+    }
+    const localStart = localCursor;
+    const localEnd = localStart + runText.length;
+    const absoluteStart = documentBase + sourceStart;
+    const absoluteEnd = documentBase + sourceEnd;
+    if (absoluteStart < sourceRange.start || absoluteEnd > sourceRange.end) {
+      fail('inline-style-source-outside-item',
+        'Inline style source range falls outside the TextItem source envelope at run ' + index);
+    }
+    localCursor = localEnd;
+    previousSourceEnd = sourceEnd;
+    return {
+      index, localStart, localEnd,
+      sourceRange: { start: absoluteStart, end: absoluteEnd },
+      text: runText,
+      fontFamily: run.fontFamily == null ? null : requireString(run.fontFamily, 'invalid-font-family', 'fontFamily')
+    };
+  });
+  if (localCursor !== text.length) {
+    fail('inline-style-incomplete-coverage', 'Inline style runs do not cover TextItem.text');
+  }
+  return normalized;
+}
+
+function mapLocalRangeToSourceSegments(styleRuns, localStart, localEnd) {
+  if (!Number.isSafeInteger(localStart) || !Number.isSafeInteger(localEnd) ||
+      localStart < 0 || localEnd <= localStart) {
+    fail('invalid-local-source-map-range', 'Local source-map range must be a non-empty UTF-16 range');
+  }
+  const mapped = [];
+  let expectedLocal = localStart;
+  for (const run of styleRuns) {
+    const start = Math.max(localStart, run.localStart);
+    const end = Math.min(localEnd, run.localEnd);
+    if (end <= start) continue;
+    if (start !== expectedLocal) {
+      fail('incomplete-local-source-map', 'Inline style runs leave a local source-map gap at ' + expectedLocal);
+    }
+    const sourceStart = run.sourceRange.start + (start - run.localStart);
+    const sourceEnd = run.sourceRange.start + (end - run.localStart);
+    const previous = mapped[mapped.length - 1];
+    if (previous && previous.localRange.end === start && previous.sourceRange.end === sourceStart) {
+      previous.localRange.end = end;
+      previous.sourceRange.end = sourceEnd;
+      previous.styleRunIndexes.push(run.index);
+    } else {
+      mapped.push({
+        localRange: { start, end },
+        sourceRange: { start: sourceStart, end: sourceEnd },
+        styleRunIndexes: [run.index]
+      });
+    }
+    expectedLocal = end;
+  }
+  if (expectedLocal !== localEnd) {
+    fail('incomplete-local-source-map', 'Inline style runs do not map the complete local range');
+  }
+  return mapped;
+}
+
+function codePointForScalarRange(text, start, end, label) {
+  if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) ||
+      start < 0 || end <= start || end > text.length) {
+    fail('invalid-grapheme-scalar-partition', label + ' has an invalid UTF-16 scalar range');
+  }
+  const codePoint = text.codePointAt(start);
+  const expectedWidth = codePoint > 0xFFFF ? 2 : 1;
+  if (end - start !== expectedWidth) {
+    fail('invalid-grapheme-scalar-partition', label + ' does not describe exactly one Unicode scalar');
+  }
+  const scalarText = text.slice(start, end);
+  if (scalarText.length !== expectedWidth ||
+      (expectedWidth === 2 && !(scalarText.charCodeAt(0) >= 0xD800 && scalarText.charCodeAt(0) <= 0xDBFF &&
+        scalarText.charCodeAt(1) >= 0xDC00 && scalarText.charCodeAt(1) <= 0xDFFF)) ||
+      (expectedWidth === 1 && scalarText.charCodeAt(0) >= 0xD800 && scalarText.charCodeAt(0) <= 0xDFFF)) {
+    fail('invalid-grapheme-scalar-partition', label + ' contains an invalid or split UTF-16 scalar');
+  }
+  return codePoint;
+}
+
+function requiredCodePointsForGrapheme(text, grapheme, graphemeIndex) {
+  if (!Array.isArray(grapheme.scalars) || !grapheme.scalars.length) {
+    fail('missing-grapheme-scalars',
+      'Unicode itemizer must provide scalar-level Default_Ignorable_Code_Point data for EGC ' + graphemeIndex);
+  }
+  const required = [];
+  let expected = grapheme.start;
+  for (let scalarIndex = 0; scalarIndex < grapheme.scalars.length; scalarIndex++) {
+    const scalar = grapheme.scalars[scalarIndex];
+    if (!scalar || scalar.start !== expected || !Number.isSafeInteger(scalar.end) ||
+        scalar.end <= scalar.start || scalar.end > grapheme.end ||
+        typeof scalar.isDefaultIgnorable !== 'boolean') {
+      fail('invalid-grapheme-scalar-partition',
+        'Unicode scalar records are not an exact contiguous partition of EGC ' + graphemeIndex +
+        ' at scalar ' + scalarIndex);
+    }
+    const codePoint = codePointForScalarRange(
+      text, scalar.start, scalar.end, 'EGC ' + graphemeIndex + ' scalar ' + scalarIndex
+    );
+    if (scalar.isDefaultIgnorable !== true) required.push(codePoint);
+    expected = scalar.end;
+  }
+  if (expected !== grapheme.end) {
+    fail('invalid-grapheme-scalar-partition',
+      'Unicode scalar records do not cover the complete EGC ' + graphemeIndex);
+  }
+  return required;
+}
+
+function validateItemization(text, result) {
+  if (!result || result.text !== text || result.utf16Length !== text.length ||
+      !Array.isArray(result.graphemes) || !Array.isArray(result.scriptRuns) ||
+      !Array.isArray(result.sourceRuns) || !Array.isArray(result.nonShapingRuns)) {
+    fail('invalid-itemizer-result', 'Canonical Unicode itemizer returned an incomplete or mismatched result');
+  }
+  let expected = 0;
+  for (let index = 0; index < result.graphemes.length; index++) {
+    const g = result.graphemes[index];
+    if (!g || g.start !== expected || !Number.isSafeInteger(g.end) || g.end <= g.start ||
+        g.end > text.length || g.text !== text.slice(g.start,g.end) || typeof g.shapeable !== 'boolean') {
+      fail('invalid-grapheme-partition', 'Itemizer graphemes are not an exact contiguous UTF-16 partition at index ' + index);
+    }
+    requiredCodePointsForGrapheme(text, g, index);
+    if (g.shapeable && (g.containsBidiControl || g.isBidiControl)) {
+      fail('invalid-shapeable-bidi-control', 'Bidi_Control grapheme cannot be shapeable');
+    }
+    expected = g.end;
+  }
+  if (!result.graphemes.length || expected !== text.length) {
+    fail('incomplete-grapheme-coverage', 'Itemizer graphemes do not cover the complete TextItem');
+  }
+  expected = 0;
+  const projectedShape = [], projectedNonShaping = [];
+  for (let index=0; index<result.sourceRuns.length; index++) {
+    const run=result.sourceRuns[index];
+    if (!run || run.start!==expected || !Number.isSafeInteger(run.end) ||
+        run.end<=run.start || run.end>text.length || run.text!==text.slice(run.start,run.end)) {
+      fail('invalid-source-partition', 'Itemizer sourceRuns are not a lossless contiguous partition at index '+index);
+    }
+    if (run.kind==='shape') projectedShape.push(run);
+    else if (['bidi-control','non-shaping-bidi-mixed','unresolved'].includes(run.kind)) projectedNonShaping.push(run);
+    else fail('invalid-source-run-kind','Itemizer returned an unknown source run kind: '+run.kind);
+    expected=run.end;
+  }
+  if (expected!==text.length) fail('incomplete-source-coverage','Itemizer sourceRuns do not cover the complete TextItem');
+  if (projectedNonShaping.length!==result.nonShapingRuns.length) {
+    fail('non-shaping-run-projection-mismatch','nonShapingRuns must be the non-shape projection of sourceRuns');
+  }
+  for(let i=0;i<projectedNonShaping.length;i++){
+    const a=projectedNonShaping[i],b=result.nonShapingRuns[i];
+    if(!b||a.start!==b.start||a.end!==b.end||a.kind!==b.kind||a.text!==b.text)
+      fail('non-shaping-run-projection-mismatch','nonShapingRuns differ from sourceRuns at index '+i);
+  }
+  const covered=new Set();
+  let previousEnd=0;
+  for(let index=0;index<result.scriptRuns.length;index++){
+    const r=result.scriptRuns[index];
+    if(!r||!Number.isSafeInteger(r.start)||!Number.isSafeInteger(r.end)||
+       r.start<previousEnd||r.end<=r.start||r.end>text.length||
+       !/^[A-Za-z]{4}$/.test(r.script||'')||
+       !['ltr','rtl'].includes(r.direction)||
+       !Number.isSafeInteger(r.bidiLevel)||r.bidiLevel<0||
+       ((r.bidiLevel%2===1)!==(r.direction==='rtl'))||
+       !Number.isSafeInteger(r.graphemeStart)||!Number.isSafeInteger(r.graphemeEnd)||
+       r.graphemeStart<0||r.graphemeEnd<=r.graphemeStart||r.graphemeEnd>result.graphemes.length||
+       r.text!==text.slice(r.start,r.end)||
+       result.graphemes[r.graphemeStart].start!==r.start||
+       result.graphemes[r.graphemeEnd-1].end!==r.end){
+      fail('invalid-script-run','Itemizer ScriptRun has an invalid source, Script, direction or Bidi range at index '+index);
+    }
+    for(let gi=r.graphemeStart;gi<r.graphemeEnd;gi++){
+      const g=result.graphemes[gi];
+      if(!g.shapeable||g.containsBidiControl||g.isBidiControl||covered.has(gi))
+        fail('non-shapeable-in-script-run','Non-shapeable or duplicate grapheme entered ScriptRun '+index);
+      covered.add(gi);
+    }
+    previousEnd=r.end;
+  }
+  for(let i=0;i<result.graphemes.length;i++){
+    if(result.graphemes[i].shapeable!==covered.has(i))
+      fail('script-run-coverage-mismatch','ScriptRuns do not cover exactly the shapeable EGCs; grapheme '+i);
+  }
+  if(projectedShape.length!==result.scriptRuns.length)
+    fail('script-run-projection-mismatch','scriptRuns must be the shape projection of sourceRuns');
+  for(let i=0;i<projectedShape.length;i++){
+    const a=projectedShape[i],b=result.scriptRuns[i];
+    if(a.start!==b.start||a.end!==b.end||a.text!==b.text||
+       a.script!==b.script||a.direction!==b.direction||a.bidiLevel!==b.bidiLevel||
+       a.graphemeStart!==b.graphemeStart||a.graphemeEnd!==b.graphemeEnd)
+      fail('script-run-projection-mismatch','scriptRuns differ from sourceRuns at index '+i);
+  }
+}
+
+function deepFreeze(value, seen = new Set()) {
+  if (!value || typeof value !== 'object' || seen.has(value)) return value;
+  seen.add(value);
+  for (const key of Object.keys(value)) deepFreeze(value[key], seen);
+  return Object.freeze(value);
+}
+
+/**
+ * Build the paragraph-level shaping plan before splitTextItem.
+ * No glyph metrics are generated here. The output is the deterministic,
+ * source-mapped plan consumed by the initialized HarfBuzz runtime.
+ */
+function createTextItemShapingPlan(item, options = {}) {
+  requireRecord(item, 'invalid-text-item', 'TextItem');
+  if (item.kind !== 'text') fail('invalid-text-item-kind', 'Shaping plan accepts only TextItem');
+  const bidiRuntime = options.bidiRuntime;
+  if (!bidiRuntime || typeof bidiRuntime.resolve !== 'function' ||
+      typeof bidiRuntime.itemizeScripts !== 'function') {
+    fail('missing-unicode-runtime', 'Pinned Bidi/Grapheme runtime is required');
+  }
+  const fontResolver = options.fontResolver;
+  if (!fontResolver || typeof fontResolver.resolveFontForGrapheme !== 'function') {
+    fail('missing-font-resolver', 'Canonical fontResolver with whole-grapheme coverage resolution is required');
+  }
+
+  const runs = item.payload && item.payload.runs;
+  const text = Array.isArray(runs) ? runs.map((run) => String(run.text == null ? '' : run.text)).join('') : '';
+  if (!text.length) fail('empty-text-item', 'TextItem has no shaping text');
+  const source = requireRecord(item.sourceRange, 'invalid-text-item-source-range', 'TextItem.sourceRange');
+  const sourceStart = requireRange(source.start, 'TextItem.sourceRange.start');
+  const sourceEnd = requireRange(source.end, 'TextItem.sourceRange.end', 1);
+  if (sourceEnd <= sourceStart) {
+    fail('text-item-source-length-mismatch', 'TextItem sourceRange must be a non-empty document UTF-16 envelope');
+  }
+
+  const styleRuns = normalizeStyleRuns(item, text, source);
+  const sourceSegments = styleRuns.map((run) => ({
+    localRange: { start: run.localStart, end: run.localEnd },
+    sourceRange: { ...run.sourceRange },
+    styleRunIndexes: [run.index]
+  }));
+  const mapLocalRange = (start, end) => mapLocalRangeToSourceSegments(styleRuns, start, end);
+  const direction = options.direction;
+  if (direction !== 'ltr' && direction !== 'rtl') {
+    fail('missing-base-direction', 'Base paragraph direction must be explicit (ltr or rtl)');
+  }
+  // **TYP-SHAPING-01 (Stage C, 29.11):** familyOverride — כותרות המוצר נמדדות
+  // ומוצגות בגופן הרמה (S4.26; line-items wordStyleFor/familyOverridesRuns).
+  // כשהאפשרות ניתנת, כל גרפמה נפענחת במשפחה זו — ה-shaping, המדידה והתצוגה
+  // באותו גופן (מקור אחד; אין מדידה בגופן אחד ועיצוב באחר).
+  const familyOverride = options.familyOverride == null
+    ? null
+    : requireString(options.familyOverride, 'invalid-family-override', 'options.familyOverride');
+  const languageByScript = requireRecord(options.languageByScript, 'missing-script-languages', 'languageByScript');
+  const featuresByScript = requireRecord(options.featuresByScript, 'missing-script-features', 'featuresByScript');
+  const variationAxesByFontId = requireRecord(options.variationAxesByFontId, 'missing-variation-axes', 'variationAxesByFontId');
+  const faceIndexByFontId = options.faceIndexByFontId == null
+    ? Object.create(null)
+    : requireRecord(options.faceIndexByFontId, 'invalid-face-index-map', 'faceIndexByFontId');
+  const fallbacksByFamily = options.fallbacksByFamily == null
+    ? Object.create(null)
+    : requireRecord(options.fallbacksByFamily, 'invalid-font-fallback-map', 'fallbacksByFamily');
+  const resolved = bidiRuntime.resolve(text, direction);
+  const itemization = bidiRuntime.itemizeScripts(text, resolved);
+  validateItemization(text, itemization);
+
+  // Validate all shaping policies before resolving or opening font faces.
+  // A malformed/missing language/feature policy must fail independently of
+  // whether the requested font is installed in this runtime.
+  const shapingConfigByScript = new Map();
+  for (const scriptRun of itemization.scriptRuns) {
+    if (!shapingConfigByScript.has(scriptRun.script)) {
+      const language = languageByScript[scriptRun.script];
+      if (typeof language !== 'string' || !language.trim()) {
+        fail('missing-script-language', 'No explicit language provided for Script ' + scriptRun.script);
+      }
+      shapingConfigByScript.set(scriptRun.script, {
+        language,
+        features: normalizeFeatures(featuresByScript[scriptRun.script], scriptRun.script)
+      });
+    }
+  }
+
+  const graphemeStyleIndexes = itemization.graphemes.map((grapheme, graphemeIndex) => {
+    const matches = styleRuns.filter((run) => run.localStart <= grapheme.start && grapheme.end <= run.localEnd);
+    if (matches.length !== 1) {
+      const overlaps = styleRuns.filter((run) => run.localStart < grapheme.end && grapheme.start < run.localEnd);
+      if (overlaps.length > 1) {
+        fail('style-boundary-splits-grapheme',
+          'Inline font/style boundary falls inside extended grapheme ' + graphemeIndex +
+          ' [' + grapheme.start + ',' + grapheme.end + ')');
+      }
+      fail('grapheme-without-font-run','Extended grapheme ' + graphemeIndex + ' is not covered by exactly one inline style run');
+    }
+    return matches[0].index;
+  });
+  const graphemeSourceRanges = itemization.graphemes.map((grapheme, graphemeIndex) => {
+    const mapped = mapLocalRange(grapheme.start, grapheme.end);
+    if (mapped.length !== 1) {
+      fail('grapheme-source-range-discontiguous',
+        'A single EGC must map to one contiguous document source range; grapheme ' + graphemeIndex);
+    }
+    return {
+      localRange: { start: grapheme.start, end: grapheme.end },
+      sourceRange: { ...mapped[0].sourceRange },
+      styleRunIndexes: mapped[0].styleRunIndexes.slice()
+    };
+  });
+
+  // Resolve each shapeable EGC independently. A font transition may occur only
+  // between EGCs; no base/mark/ZWJ sequence is ever split to satisfy cmap.
+  const resolvedGraphemeFonts = new Array(itemization.graphemes.length).fill(null);
+  for (let graphemeIndex = 0; graphemeIndex < itemization.graphemes.length; graphemeIndex++) {
+    const grapheme = itemization.graphemes[graphemeIndex];
+    if (!grapheme.shapeable) continue;
+    const styleRunIndex = graphemeStyleIndexes[graphemeIndex];
+    const styleRun = styleRuns[styleRunIndex];
+    const requestedFamily = familyOverride || styleRun.fontFamily || options.defaultFamily || null;
+    const configuredFallbacks = requestedFamily == null ? null : fallbacksByFamily[requestedFamily];
+    if (configuredFallbacks != null && !Array.isArray(configuredFallbacks)) {
+      fail('invalid-font-fallback-map', 'Fallbacks for family ' + requestedFamily + ' must be an ordered array');
+    }
+    const fallbacks = configuredFallbacks || [];
+    const coverageCodePoints = requiredCodePointsForGrapheme(text, grapheme, graphemeIndex);
+    const resolution = fontResolver.resolveFontForGrapheme(requestedFamily, coverageCodePoints, {
+      defaultFamily: options.defaultFamily || null,
+      fallbacks
+    });
+    if (!resolution.ok || !resolution.record || !resolution.record.font ||
+        !resolution.record.font.bytes || !resolution.record.font.bytes.length) {
+      fail('font-unavailable-for-grapheme',
+        'No registered font covers every required scalar in EGC ' + graphemeIndex +
+        ' [' + graphemeSourceRanges[graphemeIndex].sourceRange.start + ',' + graphemeSourceRanges[graphemeIndex].sourceRange.end + '): ' +
+        (resolution.message || 'font bytes are unavailable'));
+    }
+    const fontId = requireString(resolution.fontId, 'invalid-resolved-font', 'resolved fontId');
+    const sourceHash = requireString(resolution.record.sourceHash, 'missing-font-source-hash', 'resolved font SHA-256');
+    if (!/^[0-9a-f]{64}$/i.test(sourceHash)) {
+      fail('invalid-font-source-hash', 'Resolved font sourceHash must be a 64-character SHA-256');
+    }
+    const unitsPerEm = requireRange(resolution.record.unitsPerEm, 'resolved font unitsPerEm', 1);
+    if (resolution.record.font.unitsPerEm !== unitsPerEm) {
+      fail('font-units-per-em-mismatch', 'FontResolver record and parsed font UPEM disagree for ' + fontId);
+    }
+    const variationAxes = normalizeAxes(variationAxesByFontId[fontId], fontId);
+    const faceIndex = faceIndexByFontId[fontId] == null
+      ? 0 : requireRange(faceIndexByFontId[fontId], 'faceIndexByFontId.' + fontId);
+    resolvedGraphemeFonts[graphemeIndex] = {
+      localRange: graphemeSourceRanges[graphemeIndex].localRange,
+      sourceRange: graphemeSourceRanges[graphemeIndex].sourceRange,
+      styleRunIndex,
+      requestedFamily,
+      fontId,
+      sourceHash: sourceHash.toLowerCase(),
+      faceIndex,
+      unitsPerEm,
+      variationAxes,
+      coverageCodePoints,
+      fallbackUsed: resolution.fallbackUsed === true,
+      fallbackChain: resolution.fallbackChain || [],
+      diagnostics: resolution.diagnostics || []
+    };
+  }
+
+  const plannedRuns = [];
+  for (let scriptRunIndex = 0; scriptRunIndex < itemization.scriptRuns.length; scriptRunIndex++) {
+    const scriptRun = itemization.scriptRuns[scriptRunIndex];
+    const shapingConfig = shapingConfigByScript.get(scriptRun.script);
+    const language = shapingConfig.language;
+    const features = shapingConfig.features;
+    let group = null;
+    const flush = () => {
+      if (!group) return;
+      const first = resolvedGraphemeFonts[group.graphemeStart];
+      const last = resolvedGraphemeFonts[group.graphemeEnd - 1];
+      const localStart = first.localRange.start;
+      const localEnd = last.localRange.end;
+      const absoluteStart = first.sourceRange.start;
+      const absoluteEnd = last.sourceRange.end;
+      plannedRuns.push({
+        id: item.id + '#shape:' + absoluteStart + '-' + absoluteEnd + ':' + group.fontId,
+        sourceRange: {
+          coordinateSpace: 'document-utf16',
+          start: absoluteStart,
+          end: absoluteEnd,
+          ...(source.docId != null ? { docId: source.docId } : {}),
+          ...(source.blockId != null ? { blockId: source.blockId } : {}),
+          itemId: item.id
+        },
+        styleRunIndexes: group.styleRunIndexes.slice(),
+        localRange: { start: localStart, end: localEnd },
+        text: text.slice(localStart, localEnd),
+        script: scriptRun.script,
+        language,
+        direction: scriptRun.direction,
+        bidiLevel: scriptRun.bidiLevel,
+        bot: localStart === 0,
+        eot: localEnd === text.length,
+        graphemeStart: group.graphemeStart,
+        graphemeEnd: group.graphemeEnd,
+        graphemes: Array.from({ length: group.graphemeEnd - group.graphemeStart }, (_, index) => {
+          const graphemeIndex = group.graphemeStart + index;
+          const grapheme = itemization.graphemes[graphemeIndex];
+          const resolved = resolvedGraphemeFonts[graphemeIndex];
+          return {
+            start: resolved.sourceRange.start,
+            end: resolved.sourceRange.end,
+            localRange: { ...resolved.localRange },
+            text: grapheme.text,
+            coverageCodePoints: resolved.coverageCodePoints.slice()
+          };
+        }),
+        font: {
+          fontId: group.fontId,
+          sourceHash: group.sourceHash,
+          faceIndex: group.faceIndex,
+          unitsPerEm: group.unitsPerEm,
+          variationAxes: group.variationAxes
+        },
+        features,
+        fallbackUsed: group.fallbackUsed,
+        fallbackChains: group.fallbackChains
+      });
+      group = null;
+    };
+    for (let graphemeIndex = scriptRun.graphemeStart; graphemeIndex < scriptRun.graphemeEnd; graphemeIndex++) {
+      const resolvedFont = resolvedGraphemeFonts[graphemeIndex];
+      if (!resolvedFont) fail('missing-font-for-shapeable-grapheme',
+        'A shapeable grapheme has no resolved font identity at index ' + graphemeIndex);
+      const canMerge = group &&
+        group.graphemeEnd === graphemeIndex &&
+        group.lastSourceEnd === resolvedFont.sourceRange.start &&
+        group.fontId === resolvedFont.fontId &&
+        group.sourceHash === resolvedFont.sourceHash &&
+        group.faceIndex === resolvedFont.faceIndex &&
+        JSON.stringify(group.variationAxes) === JSON.stringify(resolvedFont.variationAxes);
+      if (!canMerge) {
+        flush();
+        group = {
+          styleRunIndexes: [resolvedFont.styleRunIndex],
+          fontId: resolvedFont.fontId,
+          sourceHash: resolvedFont.sourceHash,
+          faceIndex: resolvedFont.faceIndex,
+          unitsPerEm: resolvedFont.unitsPerEm,
+          variationAxes: resolvedFont.variationAxes,
+          fallbackUsed: resolvedFont.fallbackUsed,
+          fallbackChains: resolvedFont.fallbackUsed ? [resolvedFont.fallbackChain] : [],
+          graphemeStart: graphemeIndex,
+          graphemeEnd: graphemeIndex + 1,
+          lastSourceEnd: resolvedFont.sourceRange.end
+        };
+      } else {
+        group.graphemeEnd = graphemeIndex + 1;
+        group.lastSourceEnd = resolvedFont.sourceRange.end;
+        if (!group.styleRunIndexes.includes(resolvedFont.styleRunIndex)) {
+          group.styleRunIndexes.push(resolvedFont.styleRunIndex);
+        }
+        if (resolvedFont.fallbackUsed) group.fallbackUsed = true;
+        if (resolvedFont.fallbackUsed &&
+            !group.fallbackChains.some((chain) => JSON.stringify(chain) === JSON.stringify(resolvedFont.fallbackChain))) {
+          group.fallbackChains.push(resolvedFont.fallbackChain);
+        }
+      }
+    }
+    flush();
+  }
+
+  const diagnostics = [];
+  for (let graphemeIndex = 0; graphemeIndex < resolvedGraphemeFonts.length; graphemeIndex++) {
+    const resolvedFont = resolvedGraphemeFonts[graphemeIndex];
+    if (resolvedFont && resolvedFont.fallbackUsed) {
+      const grapheme = itemization.graphemes[graphemeIndex];
+      diagnostics.push({
+        code: 'font-fallback',
+        itemId: item.id,
+        styleRunIndex: resolvedFont.styleRunIndex,
+        graphemeRange: { ...resolvedFont.sourceRange },
+        graphemeText: grapheme.text,
+        requiredCodePoints: resolvedFont.coverageCodePoints,
+        requestedFamily: resolvedFont.requestedFamily,
+        fontId: resolvedFont.fontId,
+        fallbackChain: resolvedFont.fallbackChain
+      });
+    }
+  }
+  const projectSourceRun = (run) => ({
+    ...run,
+    sourceRanges: mapLocalRange(run.start, run.end).map((segment) => ({
+      localRange: { ...segment.localRange },
+      sourceRange: { ...segment.sourceRange }
+    }))
+  });
+  const nonShapingRuns = itemization.nonShapingRuns.map(projectSourceRun);
+  const sourceRuns = itemization.sourceRuns.map(projectSourceRun);
+
+  return deepFreeze({
+    kind: 'TextItemShapingPlan',
+    version: PLAN_VERSION,
+    itemId: item.id,
+    text,
+    sourceRange: { ...source, coordinateSpace: 'document-utf16' },
+    sourceSegments,
+    unicodeVersion: itemization.unicodeVersion,
+    direction,
+    graphemes: itemization.graphemes.map((grapheme, index) => ({
+      start: graphemeSourceRanges[index].sourceRange.start,
+      end: graphemeSourceRanges[index].sourceRange.end,
+      localRange: { ...graphemeSourceRanges[index].localRange },
+      text: grapheme.text,
+      script: grapheme.script || null,
+      status: grapheme.status,
+      direction: grapheme.direction || null,
+      bidiLevel: grapheme.bidiLevel,
+      shapeable: grapheme.shapeable === true,
+      containsBidiControl: !!grapheme.containsBidiControl,
+      isBidiControl: !!grapheme.isBidiControl,
+      coverageCodePoints: requiredCodePointsForGrapheme(text, grapheme, index),
+      font: resolvedGraphemeFonts[index]
+        ? {
+            fontId: resolvedGraphemeFonts[index].fontId,
+            sourceHash: resolvedGraphemeFonts[index].sourceHash,
+            faceIndex: resolvedGraphemeFonts[index].faceIndex,
+            variationAxes: resolvedGraphemeFonts[index].variationAxes
+          }
+        : null
+    })),
+    scriptRuns: plannedRuns,
+    nonShapingRuns,
+    sourceRuns,
+    diagnostics
+  });
+}
+
+module.exports = { PLAN_VERSION, createTextItemShapingPlan };
+
+};
 __modules["src/engine/typography/dropword.js"] = function (require, module, exports) {
 // src/engine/typography/dropword.js — First-word decoration (REQ-LB-05, T1 S3.4)
 // נכתב מאפס לפי המפרט: ארבעה מצבים, אורך 1–2 מילים, sog threshold, יישור cap-top.
@@ -8627,6 +9622,11 @@ function buildContainerSequence(cont, ctx = {}, opts = {}) {
     baseStyle: cont.baseStyle || null,
     wordStyleOf: typeof cont.wordStyleOf === 'function' ? cont.wordStyleOf : null
   };
+  // **TYP-SHAPING-01 (Stage C, 29.11):** ספק shaping פעיל רק תחת
+  // measure-impl='shaped' (ה-pipeline בונה ומזרים דרך ctx). ברירת המחדל —
+  // null: אין itemization, אין shapedRef, פלט זהה-ביטים לקודם.
+  const shapingProvider = ctx.shapingProvider || null;
+  if (shapingProvider) env.__shapingProvider = shapingProvider;
   const items = (cont.items || []).length ? cont.items : [];
   if (!items.length) return null;
 
@@ -8635,6 +9635,15 @@ function buildContainerSequence(cont, ctx = {}, opts = {}) {
   const rejected = [];
   for (const it of items) {
     if (it.kind === 'text') {
+      // **TYP-SHAPING-01 (Stage A+C):** itemization+shaping לפני הפיצול למילים
+      // (נקודת ההכנסה הקנונית של החוזה). כישלון — exception מקודד שעולה ל-typeset
+      // (אין פילבק שקט למדידה אחרת). familyOverride — כותרות (S4.26).
+      if (shapingProvider && it.payload && Array.isArray(it.payload.runs) && it.payload.runs.length) {
+        shapingProvider.shapeTextItem(it, {
+          defaultFamily: (env.base && env.base.defaultFamily) || null,
+          familyOverride: (env.baseStyle && env.baseStyle.familyOverridesRuns && env.baseStyle.family) || null
+        });
+      }
       splitTextItem(it, env, boxes, rejected);
     } else if (it.kind === 'noteMarker' || it.kind === 'image' || it.kind === 'atomicToken' || it.kind === 'anchor' || it.kind === 'glue' || it.kind === 'penalty' || (it.kind && (it.kind === 'custom' || it.kind.startsWith('custom:')))) {
       boxes.push({ source: it, word: null, joinedToPrev: false });
@@ -8807,7 +9816,17 @@ function boxItemFor(b, env) {
     const wordItemId = `${src.id}#w@${docStart}-${docEnd}`;
     const runsPayload = b.word.fragments.map((f) => ({ text: f.text, fontFamily: f.fontFamily || (style && style.family) || undefined }));
     const measureStyle = wordStyleFor(style, b.word.fragments);
-    const m = measuredVia({ id: wordItemId, kind: 'text', payload: { runs: runsPayload } }, measureStyle, env);
+    // **TYP-SHAPING-01 (Stage C):** פרוסות ה-shaping של המילה מצורפות לפריט
+    // ונצרכות על ידי measureItem בלבד (מקור מדידה אחד; שום רוחב אינו
+    // מחושב כאן). ללא ספק/רשומה — הפריט נשאר בדיוק כפי שהיה.
+    const wordPayload = { runs: runsPayload };
+    if (env.__shapingProvider) {
+      const shapedRec = env.__shapingProvider.shapedRecordFor(src);
+      if (shapedRec) {
+        wordPayload.shapedRef = env.__shapingProvider.shapedRefForFragments(shapedRec, b.word.fragments);
+      }
+    }
+    const m = measuredVia({ id: wordItemId, kind: 'text', payload: wordPayload }, measureStyle, env);
     const fragments = b.word.fragments.map((f, k) => ({
       itemId: wordItemId,
       runIndex: f.runIndex,
@@ -14639,7 +15658,7 @@ function scrubNoteText(s) {
  */
 function measureContextFor(kind, settings, opts = {}, measure = null) {
   const bodyPt = Number(settings['body-font-size-pt']) || 14;
-  const implB = measure && measure.impl === 'font-metrics';
+  const implB = measure && (measure.impl === 'font-metrics' || measure.impl === 'shaped');
   if (kind === NOTE_KINDS.FOOTNOTE) {
     // היסטורי (noteMetrics, שלב 5): 0.8× הגוף, פיץ' 1.25 — כמו המרזב בשני הרנדרים.
     const sizePt = bodyPt * 0.8;
