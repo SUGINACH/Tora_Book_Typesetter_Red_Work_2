@@ -1,8 +1,8 @@
 {
  "profile": "unified",
  "branch": "fix/pdf-header-baseline-20261127",
- "commit": "01e349b",
+ "commit": "48aa513",
  "builtAt": "2026-11-29T00:00:00Z",
  "mode": "manual-gh-pages-deploy-no-workflows",
- "note": "W-8 (29.11): רקעי עמודים בשלושת היעדים DOM/HTML/PDF — מחלקות regular/preface-open/sign-open, inset מ״מ, תמונה + טקסטורה, דה-דופליקציית רסטרים, SVG בתהליך הראשי. ניטרליות ברירת-מחדל זהה-ביטית (437be161)."
+ "note": "TYP-SHAPING-01 שלב C (29.11, אופט-אין): shaping מלא (Unicode 18 + HarfBuzz) לפני שבירת השורות דרך measure-impl=shaped — רוחב מסכום התקדמויות גליפים (shapedRef; מקור מדידה אחד); ברירת המחדל table לא השתנתה (4de318ca חי). shaped: 77a43a5c דטרמיניסטי, תוכן נשמר, 404 עמ׳."
 }
