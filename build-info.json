@@ -1,8 +1,8 @@
 {
  "profile": "unified",
  "branch": "fix/pdf-header-baseline-20261127",
- "commit": "7f580ac",
+ "commit": "01e349b",
  "builtAt": "2026-11-29T00:00:00Z",
  "mode": "manual-gh-pages-deploy-no-workflows",
- "note": "S75 body-first הובל למנוע המאוחד (משימה 5/§27.1.5): הגוף ממלא תמיד, המרזב בחלל שמתחת עד תקרה יחסית 50%, רצפת התחלות, המשכים במקביל. נתיב legacy קפוא וזהה-ביטים לקודם. legacy==pre-port (sha256 c5ccb874), body-first דטרמיניסטי (fa85f716), very_long 677 עמ'."
+ "note": "W-8 (29.11): רקעי עמודים בשלושת היעדים DOM/HTML/PDF — מחלקות regular/preface-open/sign-open, inset מ״מ, תמונה + טקסטורה, דה-דופליקציית רסטרים, SVG בתהליך הראשי. ניטרליות ברירת-מחדל זהה-ביטית (437be161)."
 }
