@@ -164,6 +164,7 @@ DOM ✓, HTML ✓, **PDF ✓** דרך רסטר: svgNeedsRaster → JPEG (DCTDeco
 | S74 הצמדה ב-y | **ARTIFACT_VERIFIED (28.11 — קורלציות 0.86–0.98, ToraWin מוטמע)** |
 | S75 body-first | הושלם (29.11, 7f580ac) — LIVE_VERIFIED+ARTIFACT_VERIFIED; legacy קפוא ביט-לביט |
 | W-8 רקעי עמודים בשלושת היעדים | הושלם ונפרס (29.11 — ‏01e349b; ‏deploy a89b04b) — ARTIFACT_VERIFIED + LIVE_VERIFIED; ‏d7ae8708 ×5 (החמישית מביטים חיים) |
+| TYP-SHAPING-01 שלב C — shaping לפני שבירת השורות | מומש ונפרס (29.11 — ‏48aa513; ‏gh-pages 845954d; אופט-אין measure-impl=shaped) — shapedRef מקור מדידה יחיד; ברירת מחדל זהה-ביטית (4de318ca חי); shaped דטרמיניסטי (77a43a5c חי=מקומי); שלבים D–F פתוחים ברישום |
 | תמונות inline: DOM/HTML ✓ PDF ✗ | SOURCE_CONNECTED |
 | נכסי תמונה: אין כניסת מוצר | SOURCE_CONNECTED |
 | DOCX תמונות: לא נתמך בקלט | SOURCE_CONNECTED |
