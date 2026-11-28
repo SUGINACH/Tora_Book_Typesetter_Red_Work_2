@@ -167,7 +167,12 @@ describe('S12.1-5 — שכבת מדידה מתמטית: פרנסר גופנים 
     assertEq(apiTable.capHeightEm(), 0.7, 'מימוש A — קירוב היסטורי');
     // בלי גופן רשום: מימוש B נופל בשקיפות לטבלה (מדידה עקבית, לא כשל שקט)
     const apiNoFont = new MeasureAPI(s, 'font-metrics');
-    assertEq(apiNoFont.impl, 'table', 'נפילה שקופה מתועדת');
+    // **TYP-SHAPING-01 (29.11):** ‏impl משקף את המצב המבוקש (table/font-metrics/shaped);
+    // הנפילה בפועל לטבלה נרשמת ב-_metricsImpl (שכבת המדידה פר-גופן) ונספרת
+    // בסטטיסטיקה — מדידה עקבה, לא כשל שקט. ההפרדה דרושה כדי שמצב 'shaped'
+    // לא יאבד את זהותו בנפילת הפרופיל (measureItem בודק impl==='shaped').
+    assertEq(apiNoFont._metricsImpl, 'table', 'נפילה שקופה מתועדת (שכבת פר-גופן)');
+    assertEq(apiNoFont.impl, 'font-metrics', 'impl נשאר המצב המבוקש');
     assert(apiNoFont.stats.fontFallbacks >= 1, 'הנפילה נספרת');
     // עם הפיקסטשור (רוחבים = טבלה ×1000 בדיוק): אותה מדידה
     const reg = registerFont('פיקסטשור', bytes);

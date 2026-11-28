@@ -139,7 +139,12 @@ function clearRegisteredFonts() {
 class MeasureAPI {
   constructor(settings, impl = 'table') {
     this.settings = settings;
-    this.impl = impl === 'font-metrics' ? 'font-metrics' : 'table'; // 'table' | 'font-metrics'
+    this.impl = impl === 'shaped' ? 'shaped' : (impl === 'font-metrics' ? 'font-metrics' : 'table'); // 'table' | 'font-metrics' | 'shaped'
+    // **TYP-SHAPING-01:** 'shaped' מפנים לאותה מדידת פר-גופן של font-metrics
+    // (hmtx/cmap/kern) לכל מה שאינו פריט-מילה מעוצב — glue, אסימונים, מדידות
+    // צד (footnote-budget וכו'). ההבחנה בין shaped ל-font-metrics קיימת רק
+    // ב-measureItem (צריכת shapedRef) ובסימון api.impl.
+    this._metricsImpl = this.impl === 'shaped' ? 'font-metrics' : this.impl;
     this.fontProfileName = null;
     this.fontProfile = null;
     this.fontFactor = 1;
@@ -148,7 +153,7 @@ class MeasureAPI {
     // **Iteration-006 (RC-M4):** חוזה הצבת הסימנים המשולבים של הרינדור שהכין
     // הקורא הזה — 'combined' (הדפדפן/GPOS) או ברירת המחדל hmtx (המורשת).
     this._marksCombined = !!(settings && settings['_marks-advance'] === 'combined');
-    if (this.impl === 'font-metrics') this._bindProfile();
+    if (this._metricsImpl === 'font-metrics') this._bindProfile();
   }
 
   /** **ביקורת בטיחות 20.11 (U-14) — חסימת מטמון המחרורות:** מופעי ה-family/fallback
@@ -178,7 +183,7 @@ class MeasureAPI {
       this.fontFactor = FONT_PROFILES[name] || 1;
     } else {
       // לא נרשם גופן — מימוש B נופל בשקיפות לטבלה (מדידה עקבית, לא כשל שקט)
-      this.impl = 'table';
+      this._metricsImpl = 'table';
       this.stats.fontFallbacks++;
     }
   }
@@ -197,7 +202,7 @@ class MeasureAPI {
    * עם advance=0" (אפס אמיתי).
    */
   _charEm(ch) {
-    if (this.impl === 'font-metrics' && this.fontProfile) {
+    if (this._metricsImpl === 'font-metrics' && this.fontProfile) {
       const gid = fm.glyphIdOf(this.fontProfile, ch);
       if (gid !== 0 && gid < this.fontProfile.numGlyphs) {
         // ממופה בגופן — רוחב hmtx אמיתי (כולל 0 לניקוד)
@@ -233,7 +238,7 @@ class MeasureAPI {
    *    חמשת הסימנים; WINDOW_WRONG_SIDE p613-614 באודיט החי). בפרופיל זה
    *    תו ממופה שהוא סימן משולב (Mn) נמדד תמיד ב-0. */
   _isMappedMark(ch) {
-    if (this.impl !== 'font-metrics' || !this.fontProfile) return false;
+    if (this._metricsImpl !== 'font-metrics' || !this.fontProfile) return false;
     const gid = fm.glyphIdOf(this.fontProfile, ch);
     if (!(gid !== 0 && gid < this.fontProfile.numGlyphs)) return false;
     if (fm.advanceUnitsOf(this.fontProfile, ch) === 0) return true;
@@ -257,7 +262,7 @@ class MeasureAPI {
 
   /** קרנינג בין תווים סמוכים ב־em (מימוש A: 0 תמיד — כמו S1–S11). */
   _kernEm(a, b) {
-    if (this.impl === 'font-metrics' && this.fontProfile) {
+    if (this._metricsImpl === 'font-metrics' && this.fontProfile) {
       const k = fm.kernUnitsOf(this.fontProfile, a, b);
       if (k !== 0) return (k / this.fontProfile.unitsPerEm) * this.fontFactor;
     }
@@ -270,7 +275,7 @@ class MeasureAPI {
    */
   measureTextWidth(text, sizePt = null, trackingEm = DEFAULT_TRACKING) {
     const size = this._fontSpec(sizePt);
-    const key = `${this.impl}|${this.fontProfileName || ''}|${size}|${trackingEm}|${text}`;
+    const key = `${this._metricsImpl}|${this.fontProfileName || ''}|${size}|${trackingEm}|${text}`;
     this.stats.calls++;
     if (this.cache.has(key)) { this.stats.hits++; return this.cache.get(key); }
     const str = String(text);
@@ -296,7 +301,7 @@ class MeasureAPI {
    * משמש את יישור המילה הראשונה (dropword) במקום הקירוב הקבוע.
    */
   capHeightEm() {
-    if (this.impl === 'font-metrics' && this.fontProfile) {
+    if (this._metricsImpl === 'font-metrics' && this.fontProfile) {
       return fm.capHeightEmOf(this.fontProfile) * this.fontFactor;
     }
     return 0.7; // הקירוב ההיסטורי (תיעוד dropword CSS)
@@ -305,13 +310,13 @@ class MeasureAPI {
   /** **S12 (parity גיאומטרי):** ascent/descent ב־em — מפרופיל הגופן (hhea)
    * כשנטען, אחרת הפרופיל המכויל (0.80/0.20 — תואם קו הבסיס ההיסטורי). */
   ascentEm() {
-    if (this.impl === 'font-metrics' && this.fontProfile) {
+    if (this._metricsImpl === 'font-metrics' && this.fontProfile) {
       return (this.fontProfile.ascender / this.fontProfile.unitsPerEm) * this.fontFactor;
     }
     return 0.80;
   }
   descentEm() {
-    if (this.impl === 'font-metrics' && this.fontProfile) {
+    if (this._metricsImpl === 'font-metrics' && this.fontProfile) {
       return Math.abs(this.fontProfile.descender / this.fontProfile.unitsPerEm) * this.fontFactor;
     }
     return 0.20;
@@ -369,6 +374,10 @@ MeasureAPI.forFamily = function forFamily(family, settings) {
  * real-book-matrix.json) ועד 17% בקורפוס הגדול (794 מול 678). ההעדפה
  * בטוחה: MeasureAPI נופל בשקיפות לטבלה כשאין גופן (_bindProfile). */
 function resolveMeasureImpl(settings) {
+  // **TYP-SHAPING-01 (Stage C, 29.11):** 'shaped' — רוחב לשבירה מתוצאת shaping
+  // מלאה (HarfBuzz) דרך shapedRef על פריט-המילה; המימוש הבסיסי לפר-גופן
+  // (glue/ascent וכו') הוא font-metrics. אופט-אין בלבד — ברירת המחדל לא השתנתה.
+  if (settings && settings['measure-impl'] === 'shaped') return 'shaped';
   if (settings && settings['measure-impl'] === 'font-metrics') return 'font-metrics';
   const name = settings && settings['body-font'];
   if (name && registeredFonts.has(name)) return 'font-metrics';
@@ -692,6 +701,82 @@ function measureItem(item, style, ctx) {
       let advance = 0;
       let ascentEmMax = 0, descentEmMax = 0;
       const diagnostics = [];
+      // **TYP-SHAPING-01 (Stage C, 29.11) — מקור מדידה אחד:** פריט-מילה שנשבר
+      // מפריט מעוצב (splitTextItem ב-line-items) נושא shapedRef — סכומי
+      // התקדמויות גליפים לכל fragment (קואורדינטות מסמך; הספק —
+      // shaping-provider). כאן נצרך החוזה: אין מדידת מחרוזת שנייה אחרי
+      // ה-shaping; זהות הגופן מאומתת מול ה-resolver לפני הסכימה (PR #22).
+      const shapedRef = item.payload && item.payload.shapedRef ? item.payload.shapedRef : null;
+      if (shapedRef) {
+        const implName = (ctx && ctx.measure && ctx.measure.impl) || null;
+        let shapedError = null;
+        if (implName !== 'shaped') {
+          shapedError = { ok: false, code: 'shaped-ref-requires-shaped-impl', itemId: item.id,
+            message: "נמצא shapedRef בפריט אך מימוש המדידה אינו 'shaped' — אין מקור מדידה כפול" };
+        } else if (shapedRef.impl !== 'shaped-v1' || !Array.isArray(shapedRef.runs) || shapedRef.runs.length !== runs.length) {
+          shapedError = { ok: false, code: 'shaped-ref-invalid', itemId: item.id,
+            message: 'shapedRef פגום או לא תואם את מספר הריצות של הפריט' };
+        }
+        let shapedGlyphs = 0;
+        if (!shapedError) {
+          const sizePxForUnits = ptToPx(sizePt);
+          for (let ri = 0; ri < runs.length && !shapedError; ri++) {
+            const run = runs[ri];
+            const entry = shapedRef.runs[ri];
+            if (entry.glyphCount === 0 && entry.fontId == null) {
+              // פרוסה ללא גליפים (למשל תווי בקרה בלבד) — אפס, כמו בנתיב הקיים
+              segments.push({ fontId: null, text: run.text, advancePx: 0, family: null, source: 'shaped', glyphCount: 0 });
+              continue;
+            }
+            const res = fontResolver.resolveFontById(entry.fontId);
+            if (!res || !res.ok || !res.record || res.record.sourceHash !== entry.sourceHash) {
+              shapedError = { ok: false, code: 'shaped-font-unresolved', itemId: item.id,
+                message: `הגופן המעצב ${entry.fontId} אינו רשום עוד או שזהותו השתנתה` };
+              break;
+            }
+            if (!Number.isFinite(entry.unitsPerEm) || entry.unitsPerEm <= 0) {
+              shapedError = { ok: false, code: 'shaped-ref-invalid', itemId: item.id,
+                message: 'shapedRef ללא unitsPerEm תקין' };
+              break;
+            }
+            const fApi = MeasureAPI.forFontId(entry.fontId, { 'body-font-size-pt': sizePt });
+            if (!fApi) {
+              shapedError = { ok: false, code: 'shaped-font-unresolved', itemId: item.id,
+                message: `לא נמצאו מטריקות לגופן המעצב ${entry.fontId}` };
+              break;
+            }
+            const w = entry.advanceUnits * (sizePxForUnits / entry.unitsPerEm);
+            segments.push({ fontId: entry.fontId, text: run.text, advancePx: w,
+              family: fApi.fontProfileName, source: 'shaped', glyphCount: entry.glyphCount });
+            ascentEmMax = Math.max(ascentEmMax, fApi.ascentEm());
+            descentEmMax = Math.max(descentEmMax, fApi.descentEm());
+            advance += w;
+            shapedGlyphs += entry.glyphCount;
+          }
+        }
+        if (shapedError) {
+          out = shapedError;
+        } else {
+          if (advanceFactor !== 1) {
+            advance *= advanceFactor;
+            for (const s of segments) s.advancePx *= advanceFactor;
+          }
+          const sizePx = ptToPx(sizePt);
+          out = {
+            ok: true, kind: 'text', itemId: item.id,
+            unit: 'px', direction: dir, language: lang,
+            advance, width: advance,
+            inkBounds: { left: 0, right: advance, top: -ascentEmMax * sizePx, bottom: descentEmMax * sizePx, source: 'shaped-advance' },
+            ascent: ascentEmMax * sizePx, descent: descentEmMax * sizePx,
+            baseline: ascentEmMax * sizePx,
+            height: sizePx * lineHeight,
+            segments,
+            breakOpportunities: _textBreaks(runs),
+            diagnostics,
+            shaped: { impl: 'shaped-v1', glyphs: shapedGlyphs }
+          };
+        }
+      } else {
       for (let ri = 0; ri < runs.length; ri++) {
         const run = runs[ri];
         const fontId = (style && style.fontIds && style.fontIds[ri]) || (style && style.fontIds && style.fontIds[0]) || null;
@@ -749,6 +834,7 @@ function measureItem(item, style, ctx) {
         breakOpportunities: _textBreaks(runs),
         diagnostics
       };
+      } // סוף הנתיב הרגיל (ללא shapedRef)
     }
   } else if (kind === 'image') {
     const ar = ctx && ctx.assetResolver;

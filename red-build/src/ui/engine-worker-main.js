@@ -176,6 +176,12 @@ function createEngineWorkerMain(post, options = {}) {
   const getTypographyRuntime = typeof options.getTypographyRuntime === 'function'
     ? options.getTypographyRuntime : () => null;
   const requireTypographyRuntime = options.requireTypographyRuntime === true;
+  // **TYP-SHAPING-01 (Stage C, 29.11):** מצב measure-impl='shaped' דורש את
+  // ה-runtime בפועל; כשה-Worker מספק מטעין (ensureTypographyRuntime), טעינת
+  // ה-WASM מתבצעת לפני הרצת העבודה — פעם אחת, ואז סינכרונית כרגיל.
+  const ensureTypographyRuntime = typeof options.ensureTypographyRuntime === 'function'
+    ? options.ensureTypographyRuntime
+    : null;
   return function onMessage(msg) {
     try {
       validateRequest(msg);
@@ -195,6 +201,7 @@ function createEngineWorkerMain(post, options = {}) {
     if (msg.type === 'register-assets') { handleRegisterAssets(msg, post); return; }
     if (msg.type === 'export-request') { handleExportRequest(msg, post); return; }
     const jobId = msg.jobId;
+    const runTypesetJob = () => {
     try {
       // **שלב 3 (§3.1-2):** נכסי מסמך שהועברו בפרוטוקול — נבנים ל-AssetResolver בצד ה-Worker
       // (זהות תוכן מאומתת מחדש מהבתים; אין גישה למערכת הקבצים ואין נתיבים מקומיים).
@@ -245,6 +252,29 @@ function createEngineWorkerMain(post, options = {}) {
         message: e && e.message ? e.message : String(e)
       });
     }
+    };
+    // **TYP-SHAPING-01 (Stage C):** shaped דורש runtime — טעינה חד-פעמית לפני הרצה.
+    // בלי מטעין (בדיקות/Node in-process) נופלים לבדיקת החוזה בגוף העבודה — שגיאה
+    // מפורשת typography-runtime-not-initialized, לא פילבק שקט.
+    if (msg.settings && msg.settings['measure-impl'] === 'shaped' &&
+        !getTypographyRuntime() && ensureTypographyRuntime) {
+      Promise.resolve().then(ensureTypographyRuntime)
+        .then(() => {
+          // ביטול שהגיע בזמן טעינת ה-runtime — העבודה נזרקת לפני הרצת המנוע
+          if (cancelledJobs.has(jobId)) { cancelledJobs.delete(jobId); return; }
+          runTypesetJob();
+        })
+        .catch((e) => {
+          if (cancelledJobs.has(jobId)) { cancelledJobs.delete(jobId); return; }
+          post({
+            type: 'typeset-error', jobId,
+            code: (e && e.code) ? e.code : 'typography-runtime-init-failed',
+            message: (e && e.message) ? e.message : String(e)
+          });
+        });
+      return;
+    }
+    runTypesetJob();
   };
 }
 
@@ -267,12 +297,16 @@ function bootWorkerContext(ctx, options = {}) {
   // אינטגרציית ShapedRun end-to-end, ה-runtime אינו שער חובה בנתיב
   // ה-worker הפעיל: כישלון טעינת WASM/נכסים לא יחסום עימוד. ה-runtime עדיין
   // נטען ומאומת דרך הודעת `typography-runtime-init` המפורשת, ומועבר ל-typeset
-  // רק אם אותחל. **בהשלמת האינטגרציה (itemization לפני פיצול, ShapedRun ב-
-  // LineModel/PageModel, הקרנות GID) — להחזיר את הדגל ל-true.**
+  // רק אם אותחל. **עדכון 29.11 (שלב C של TYP-SHAPING-01):** האינטגרציה החלה —
+  // measure-impl='shaped' צורך את ה-runtime בפועל (itemization לפני הפיצול
+  // + רוחב מגליפים לשבירה) וה-Worker טוען אותו אוטומטית לפני העבודה. הדגל
+  // הגלובלי נשאר false עד השלמת שלבים D–F (re-shape שפת שורה, גליפים ב-PageModel,
+  // הקרנות GID) — אז יוחזר ל-true.
   const REQUIRES_SHAPING_RUNTIME_IN_ACTIVE_PATH = false;
   const handler = createEngineWorkerMain(post, {
     getTypographyRuntime: () => typographyRuntime,
     requireTypographyRuntime: isRealWorkerContext && REQUIRES_SHAPING_RUNTIME_IN_ACTIVE_PATH,
+    ensureTypographyRuntime: () => ensureTypographyRuntime(),
     ...(typeof options.typeset === 'function' ? { typeset: options.typeset } : {}),
     ...(typeof options.serializeResult === 'function' ? { serializeResult: options.serializeResult } : {})
   });

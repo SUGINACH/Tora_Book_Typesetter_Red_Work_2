@@ -11,11 +11,11 @@ const SRC_ROOT = path.join(__dirname, '..', '..', 'src');
 describe('registry self-validation', () => {
   it('Unified support status is explicit for settings not yet projected from PageModel', () => {
     const defs = getSettingDefs();
-    for (const id of ['background-page-type', 'background-image', 'background-texture', 'background-inset-mm']) {
-      const row = defs.find(r => r.id === id);
-      assert(row && row.unifiedSupport === false, id + ': unifiedSupport=false is required until PageModel projection exists');
-    }
-    for (const id of ['body-last-line-align', 'footnote-separator-rule']) {
+    // **W-8 (29.11, 01e349b):** מפתחות הרקע חוברו למנוע המאוחד (structural-stamps
+    // ב-PageModel; DOM/HTML/PDF) — unifiedSupport הוסר. הם עברו לרשימת
+    // "אסור סימון כ לא-נתמך" יחד עם שאר ההגדרות המחוברות.
+    for (const id of ['body-last-line-align', 'footnote-separator-rule',
+      'background-page-type', 'background-image', 'background-texture', 'background-inset-mm']) {
       const row = defs.find(r => r.id === id);
       assert(row && row.unifiedSupport !== false, id + ': supported PageModel effect must not be marked unavailable');
     }

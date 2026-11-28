@@ -210,6 +210,11 @@ function buildContainerSequence(cont, ctx = {}, opts = {}) {
     baseStyle: cont.baseStyle || null,
     wordStyleOf: typeof cont.wordStyleOf === 'function' ? cont.wordStyleOf : null
   };
+  // **TYP-SHAPING-01 (Stage C, 29.11):** ספק shaping פעיל רק תחת
+  // measure-impl='shaped' (ה-pipeline בונה ומזרים דרך ctx). ברירת המחדל —
+  // null: אין itemization, אין shapedRef, פלט זהה-ביטים לקודם.
+  const shapingProvider = ctx.shapingProvider || null;
+  if (shapingProvider) env.__shapingProvider = shapingProvider;
   const items = (cont.items || []).length ? cont.items : [];
   if (!items.length) return null;
 
@@ -218,6 +223,15 @@ function buildContainerSequence(cont, ctx = {}, opts = {}) {
   const rejected = [];
   for (const it of items) {
     if (it.kind === 'text') {
+      // **TYP-SHAPING-01 (Stage A+C):** itemization+shaping לפני הפיצול למילים
+      // (נקודת ההכנסה הקנונית של החוזה). כישלון — exception מקודד שעולה ל-typeset
+      // (אין פילבק שקט למדידה אחרת). familyOverride — כותרות (S4.26).
+      if (shapingProvider && it.payload && Array.isArray(it.payload.runs) && it.payload.runs.length) {
+        shapingProvider.shapeTextItem(it, {
+          defaultFamily: (env.base && env.base.defaultFamily) || null,
+          familyOverride: (env.baseStyle && env.baseStyle.familyOverridesRuns && env.baseStyle.family) || null
+        });
+      }
       splitTextItem(it, env, boxes, rejected);
     } else if (it.kind === 'noteMarker' || it.kind === 'image' || it.kind === 'atomicToken' || it.kind === 'anchor' || it.kind === 'glue' || it.kind === 'penalty' || (it.kind && (it.kind === 'custom' || it.kind.startsWith('custom:')))) {
       boxes.push({ source: it, word: null, joinedToPrev: false });
@@ -390,7 +404,17 @@ function boxItemFor(b, env) {
     const wordItemId = `${src.id}#w@${docStart}-${docEnd}`;
     const runsPayload = b.word.fragments.map((f) => ({ text: f.text, fontFamily: f.fontFamily || (style && style.family) || undefined }));
     const measureStyle = wordStyleFor(style, b.word.fragments);
-    const m = measuredVia({ id: wordItemId, kind: 'text', payload: { runs: runsPayload } }, measureStyle, env);
+    // **TYP-SHAPING-01 (Stage C):** פרוסות ה-shaping של המילה מצורפות לפריט
+    // ונצרכות על ידי measureItem בלבד (מקור מדידה אחד; שום רוחב אינו
+    // מחושב כאן). ללא ספק/רשומה — הפריט נשאר בדיוק כפי שהיה.
+    const wordPayload = { runs: runsPayload };
+    if (env.__shapingProvider) {
+      const shapedRec = env.__shapingProvider.shapedRecordFor(src);
+      if (shapedRec) {
+        wordPayload.shapedRef = env.__shapingProvider.shapedRefForFragments(shapedRec, b.word.fragments);
+      }
+    }
+    const m = measuredVia({ id: wordItemId, kind: 'text', payload: wordPayload }, measureStyle, env);
     const fragments = b.word.fragments.map((f, k) => ({
       itemId: wordItemId,
       runIndex: f.runIndex,

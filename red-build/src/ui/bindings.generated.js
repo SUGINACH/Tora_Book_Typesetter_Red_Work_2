@@ -3928,12 +3928,13 @@ const BINDINGS = [
     "def": "table",
     "enum": [
       "table",
-      "font-metrics"
+      "font-metrics",
+      "shaped"
     ],
     "min": null,
     "max": null,
     "step": null,
-    "note": "S12 D-72: מימוש מדידה — table = טבלאות מכוילות (ברירת מחדל); font-metrics = טבלאות אמת מגופן רשום (hmtx/cmap/kern/GPOS). שקילות שבירות מוכחת על הקורפוס הקנוני לפני החלפת ברירת מחדל."
+    "note": "S12 D-72: מימוש מדידה — table = טבלאות מכוילות (ברירת מחדל); font-metrics = טבלאות אמת מגופן רשום (hmtx/cmap/kern/GPOS); shaped (TYP-SHAPING-01 שלב C, אופט-אין) = shaping מלא (HarfBuzz/Unicode 18) לפני שבירת השורות — רוחב מסכום התקדמויות גליפים; דורש גופנים רשומים ואתחול runtime. שקילות שבירות מוכחה על הקורפוס הקנוני לפני החלפת ברירת מחדל."
   },
   {
     "id": "pdf-crop-marks",

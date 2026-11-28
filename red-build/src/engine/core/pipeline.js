@@ -36,6 +36,7 @@ const { buildDocumentModel } = require('../model/document-model');
 const { modelToTokens } = require('../model/adapter');
 const { scanBrackets } = require('../parser/bracket-scanner');
 const { MeasureAPI, resolveMeasureImpl } = require('../typography/measure-api');
+const { createShapingProvider } = require('../typography/shaping-provider');
 const { applyDropWord } = require('../typography/dropword');
 // **שלב 4 מקטע ב׳ (הוראה §§9-10):** מסלול השורות הקנוני — הגשר המרכזי היחיד
 // (DocumentModel → LineItems → מדידה יחידה → LineModel → תצוגה נגזרת). ארבע
@@ -250,6 +251,28 @@ function typeset(rawText, settingsIn, env = {}) {
   // ('font-metrics') המטריקות מדויקות והכפלה הייתה מנפחת רוחבים ומסיטה
   // תקציבי הערות. הצרכנים (footnote-budget/endnote-pages/projector)
   // בודקים את measure.impl ומדלגים על הפקטור ב-impl B.
+  // **TYP-SHAPING-01 (Stage C, 29.11) — shaping לפני שבירת השורות (אופט-אין):**
+  // measure-impl='shaped' מפעיל את ה-runtime הנעול (Unicode 18 + HarfBuzz)
+  // לחידת כל פריט טקסט לפני הפיצול למילים; רוחב השבירה הוא סכום התקדמויות
+  // הגליפים (shapedRef דרך measureItem — מקור מדידה אחד). ברירת המחדל
+  // ('table') אינה מושפעת כלל: אין ספק, אין shapedRef, פלט זהה-ביטים.
+  let shapingProvider = null;
+  if (api.impl === 'shaped') {
+    const shapedRuntime = env.typographyRuntime;
+    if (!shapedRuntime || !shapedRuntime.unicode || typeof shapedRuntime.createShaper !== 'function') {
+      const error = new Error("measure-impl='shaped' דורש את ה-runtime הנעול (Unicode 18 + HarfBuzz) — אתחול דרך typography-runtime-init או ב-Worker החי");
+      error.code = 'typography-runtime-not-initialized';
+      throw error;
+    }
+    shapingProvider = createShapingProvider({
+      runtime: shapedRuntime,
+      direction: 'rtl',
+      defaultFamily: settings['body-font'] || null
+    });
+    eventLog.emit('measure', 'shaped-measurement-active', {
+      impl: 'shaped-v1', direction: 'rtl', defaultFamily: settings['body-font'] || null
+    });
+  }
   const measureWithImpl = (t, s) => api.measureTextWidth(t, s);
   measureWithImpl.impl = api.impl;
   // **שלב 3 (§3.1-2) → מקטע ב׳ (הוראה §6):** נכסי המסמך שהגיעו מה-Worker
@@ -377,7 +400,7 @@ function typeset(rawText, settingsIn, env = {}) {
       const hBuilt = layoutModelBlock(blockById.get(t.blockId), {
         settings, kind: 'heading', level: t.level, widthPx: wLimit,
         lineHeightPx: headingLineHeightPx,
-        measureCtx: { assetResolver: docAssets, measure: api }
+        measureCtx: { assetResolver: docAssets, measure: api, shapingProvider }
       });
       const lines = hBuilt.view;
       for (const d of (hBuilt.diagnostics || [])) {
@@ -441,7 +464,7 @@ function typeset(rawText, settingsIn, env = {}) {
         settings, kind: 'paragraph', widthPx: w,
         lineHeightPx: api.lineHeightPx(null),
         runts: settings['runt-min-width-pct'],
-        measureCtx: { assetResolver: docAssets, measure: api }
+        measureCtx: { assetResolver: docAssets, measure: api, shapingProvider }
       });
       const lines = enBuilt.view;
       for (const d of (enBuilt.diagnostics || [])) {
@@ -517,7 +540,7 @@ function typeset(rawText, settingsIn, env = {}) {
           payload: { markerText: fnMark, noteRef: `fnstyle:${t.id}` },
           constraints: { atomic: true, participates: 'inline', splittable: 'never', bindToNeighbor: true }
         }],
-        measureCtx: { assetResolver: docAssets, measure: api }
+        measureCtx: { assetResolver: docAssets, measure: api, shapingProvider }
       });
       const fnLines = fnBuilt.view;
       const fnBlk = {
@@ -662,7 +685,7 @@ function typeset(rawText, settingsIn, env = {}) {
       ...(h0BaseStyle ? { baseStyle: h0BaseStyle, parenContextSizePt: h0BodySizePt } : {}),
       runts: settings['runt-min-width-pct'],
       notesByRef, customStyles,
-      measureCtx: { assetResolver: docAssets, measure: api },
+      measureCtx: { assetResolver: docAssets, measure: api, shapingProvider },
       ...(winSpec ? { window: winSpec } : {})
     });
     const lines = built.view;
@@ -1559,6 +1582,12 @@ function typeset(rawText, settingsIn, env = {}) {
     contentHash: pageModelResult.model.contentHash.slice(0, 16),
     validation: pageModelResult.validation.summary
   });
+
+  // **TYP-SHAPING-01 (Stage C):** סיכום ה-shaping בפועל — אירוע מפורש
+  // (אין שקר-שקט): אפס פריטים מעוצבים תחת impl='shaped' היא תקלה.
+  if (shapingProvider) {
+    eventLog.emit('measure', 'shaped-measurement-summary', shapingProvider.stats());
+  }
 
   return {
     metadata, tokens, pages, ledger, events: eventLog,

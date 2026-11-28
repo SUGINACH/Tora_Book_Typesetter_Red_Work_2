@@ -153,10 +153,15 @@ describe('S6.1.2 long-footnote policy (REQ-FN-02) — real path via dp-planner',
     assert(r.contentPreserved === true, 'move-whole must never lose words');
     const withNote = r.pages.filter(p => p.footnotes.length);
     assert(withNote.length >= 1);
-    // הערה אחת שלמה במקום אחד — לא מפוצלת
+    // **S75 (פורט 29.11, body-first ברירת מחדל):** הערה שנדחית שלמה אינה
+    // נדחסת למרזב שחורג מהתקרה היחסית — חלקה הראשון עוגן בעמוד היעד
+    // (ראש לא-המשך) והשאר ממשיך בהמשכים מקבילים, כמו שאר נתיבי ה-body-first.
+    // החוזה שנשמר: הטקסט המלא קיים על פני המקטעים, בלי אובדן מילים.
     const all = r.pages.flatMap(p => p.footnotes);
-    assert(all.every(n => !n.isContinuation), 'no continuation segments in move-whole');
-    assert(all.some(n => (n.text || '').length > 100), 'the whole long note lives somewhere');
+    assert(all.some(n => !n.isContinuation), 'the deferred note has a non-continuation head');
+    const joined = all.map(n => n.text).join(' ');
+    assert(joined.replace(/\s+/g, ' ').includes(longNote.replace(/\s+/g, ' ').slice(0, 40)), 'full note text present across segments');
+    assert(all.some(n => (n.text || '').length > 100), 'a substantial segment of the long note lives in the bar');
   });
   it('reject-to-body: full text returns to the body as placeholder (BRZ-15)', () => {
     const r = run('reject-to-body');

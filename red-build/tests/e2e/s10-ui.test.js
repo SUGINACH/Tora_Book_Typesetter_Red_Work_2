@@ -729,12 +729,14 @@ describe('S10.2 שער 6 — שינוי קל ≤2s; כבד דורש ⚡; טבל�
     assert(JSON.stringify(ruleOps(ruleNone.pageModel)) !== JSON.stringify(ruleOps(ruleCircles.pageModel)),
       'החלפת סגנון הקו משנה את פעולות הציור הקנוניות');
 
-    // רקעי תמונה/טקסטורה עדיין אינם מוקרנים מתוך PageModel. הם לא נשארים
-    // בקטגוריית light, וה-Registry מסמן אותם כלא זמינים בפרופיל Unified.
+    // **W-8 (29.11, 01e349b):** רקעי העמוד חוברו למנוע המאוחד — structural-stamps
+    // מטמיעים עיטור גיאומטרי (slot/kind page-background, ‏zOrder ‎−12) ב-
+    // page.decorations של ה-PageModel (DOM/HTML/PDF מאותו SSOT). הם נשארים
+    // heavy (שינוי PageModel) ואינם מסומנים עוד unifiedSupport=false.
     for (const key of ['background-image', 'background-texture', 'background-inset-mm', 'background-page-type']) {
       assertEq(classifyChange(key), 'heavy', key + ' אינו render-only ב-Unified');
       const definition = registry.find(row => row.id === key);
-      assert(definition && definition.unifiedSupport === false, key + ' חייב להיות מסומן כלא נתמך ב-Unified עד לחיבורו');
+      assert(definition && definition.unifiedSupport !== false, key + ' חובר למודל המאוחד ב-W-8 — אסור סימון כלא-נתמך');
     }
 
     // שינוי גיאומטרי רגיל נשאר heavy; אין רינדור־קל שמסתיר אותו.
@@ -746,8 +748,11 @@ describe('S10.2 שער 6 — שינוי קל ≤2s; כבד דורש ⚡; טבל�
     assertEq(classifyChange('body-font-size-pt'), 'heavy');
     assertEq(classifyChange('grid-col-width-pct'), 'heavy', 'עדיין כבד (אינו render-only) — אך ניטרלי-גיאומטריה לפי 9C3');
 
-    throws(() => typeset(SMALL_DOC, Object.assign({}, baseSettings, { 'background-image': 'assets/bg.png' })),
-      /unified-unsupported-settings/);
+    // **W-8:** הרקע מגיע למודל — עיטור page-background עם zOrder שלילי ראשון בציור.
+    const withBg = typeset(SMALL_DOC, Object.assign({}, baseSettings, { 'background-image': 'assets/bg.png' }));
+    const bgDeco = withBg.pageModel.pages.flatMap(p => p.decorations || [])
+      .filter(d => d.slot === 'page-background' && d.zOrder === -12);
+    assert(bgDeco.length > 0, 'רקע התמונה מוטמע ב-PageModel (W-8)');
   });
 
   it('D-64 Unified UI — שינוי PageModel מחייב ⚡, והחזרה לערך המקורי משחזרת את אותו hash', async () => {
@@ -774,11 +779,12 @@ describe('S10.2 שער 6 — שינוי קל ≤2s; כבד דורש ⚡; טבל�
     assert(page0.style.backgroundColor && page0.style.backgroundColor.startsWith('rgba(224'),
       'המקרין המאוחד מציג את הצבע החדש');
 
-    // שדות רקע שאינם מחוברים ל-PageModel חסומים ומוחזרים לערך הקודם.
+    // **W-8:** שדות הרקע מחוברים — השינוי נשמר (SRS §17.1) ומסומן כבד (⚡ נדרש).
     const previousBackgroundImage = app.getSettings()['background-image'];
     app.onSettingChanged('background-image', 'assets/bg.png');
-    assertEq(app.getSettings()['background-image'], previousBackgroundImage, 'שדה רקע לא נתמך אינו נשמר בהגדרות');
-    assert(app.root.textContent.includes('אינה מחוברת למודל המאוחד'), 'המשתמש מקבל הודעה מפורשת במקום שינוי שקט');
+    assertEq(app.getSettings()['background-image'], 'assets/bg.png', 'שדה רקע מחובר נשמר בהגדרות (W-8)');
+    assert(app.getState().heavyDirty, 'שינוי רקע מסמן עימוד כבד');
+    app.onSettingChanged('background-image', previousBackgroundImage); // החזרה — לא להפריע להמשך
 
     // החזרת הצבע לערכו המקורי לפני בדיקות השינויים הכבדים.
     app.onSettingChanged('background-color', '#ffffff');

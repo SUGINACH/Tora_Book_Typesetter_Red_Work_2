@@ -66,7 +66,7 @@ function scrubNoteText(s) {
  */
 function measureContextFor(kind, settings, opts = {}, measure = null) {
   const bodyPt = Number(settings['body-font-size-pt']) || 14;
-  const implB = measure && measure.impl === 'font-metrics';
+  const implB = measure && (measure.impl === 'font-metrics' || measure.impl === 'shaped');
   if (kind === NOTE_KINDS.FOOTNOTE) {
     // היסטורי (noteMetrics, שלב 5): 0.8× הגוף, פיץ' 1.25 — כמו המרזב בשני הרנדרים.
     const sizePt = bodyPt * 0.8;

@@ -329,6 +329,13 @@ function createTextItemShapingPlan(item, options = {}) {
   if (direction !== 'ltr' && direction !== 'rtl') {
     fail('missing-base-direction', 'Base paragraph direction must be explicit (ltr or rtl)');
   }
+  // **TYP-SHAPING-01 (Stage C, 29.11):** familyOverride — כותרות המוצר נמדדות
+  // ומוצגות בגופן הרמה (S4.26; line-items wordStyleFor/familyOverridesRuns).
+  // כשהאפשרות ניתנת, כל גרפמה נפענחת במשפחה זו — ה-shaping, המדידה והתצוגה
+  // באותו גופן (מקור אחד; אין מדידה בגופן אחד ועיצוב באחר).
+  const familyOverride = options.familyOverride == null
+    ? null
+    : requireString(options.familyOverride, 'invalid-family-override', 'options.familyOverride');
   const languageByScript = requireRecord(options.languageByScript, 'missing-script-languages', 'languageByScript');
   const featuresByScript = requireRecord(options.featuresByScript, 'missing-script-features', 'featuresByScript');
   const variationAxesByFontId = requireRecord(options.variationAxesByFontId, 'missing-variation-axes', 'variationAxesByFontId');
@@ -393,7 +400,7 @@ function createTextItemShapingPlan(item, options = {}) {
     if (!grapheme.shapeable) continue;
     const styleRunIndex = graphemeStyleIndexes[graphemeIndex];
     const styleRun = styleRuns[styleRunIndex];
-    const requestedFamily = styleRun.fontFamily || options.defaultFamily || null;
+    const requestedFamily = familyOverride || styleRun.fontFamily || options.defaultFamily || null;
     const configuredFallbacks = requestedFamily == null ? null : fallbacksByFamily[requestedFamily];
     if (configuredFallbacks != null && !Array.isArray(configuredFallbacks)) {
       fail('invalid-font-fallback-map', 'Fallbacks for family ' + requestedFamily + ' must be an ordered array');
