@@ -5615,3 +5615,78 @@ cache-buster, worklog W-9) נותרו בלתי-דחופים בשל אימות gi
 
 W-10 (חוב בדיקות), ‏TYP-SHAPING-01 (ShapedRun end-to-end), שארית המורשת
 בבאנדל ה-Worker, ‏SHAAR-RASTER-01 (הכרעה), ‏P-2 (הכרעה).
+
+
+## 2026-11-29 (המשך §27.1) — TYP-SHAPING-01 שלב C: shaping לפני שבירת השורות במסלול המוצר (אופט-אין, measure-impl='shaped')
+
+הקשר: TYP-SHAPING-01 — "החסם הארכיטקטוני". הרישום דרש "שילוב ShapedRun/ShapedGlyph
+ב-LineBreaker, PageModel, DOM/HTML/PDF ובדיקות end-to-end". שלב C (המדידה) הושלם
+בסשן זה ונפרס לחי; שלבים D–F (re-shape שפת שורה, גליפים ב-PageModel, הקרנות GID)
+נותרים פתוחים. בסיס 618cdb7; קומיטים 48aa513 (feat) + 5af60d2 (cache-buster);
+פריסה חיה 845954d (ASSET_VERSION 2026-11-29-typs1c).
+
+### המימוש (חוזה PRODUCTION_SHAPEDRUN_INTEGRATION_CONTRACT_2026-11-25 — נקודת ההכנסה הקנונית)
+
+- **shaping-provider.js (חדש):** ספק אחד לכל typeset — מריץ itemization+plan+shape
+  (‏Unicode 18 + HarfBuzz 1.6.4 נעולים, SHA-256 מאומת) לכל פריט טקסט לפני
+  splitTextItem (שלב A בחוזה); מפיק shapedRef קומפקטי לכל fragment: ‏{fontId,
+  sourceHash, upem, advanceUnits, glyphCount} — קואורדינטות מסמך; ללא מערכי
+  גליפים במפתח מטמון המדידה. שומרים קשיחים: אין חיתוך גרפמה (EGC) בגבול
+  פרוסה, אין פרוסה המערבבת גופנים (אבחון מקודד — פילבק פר-גליף שייך לשלב F).
+- **measure-api:** מימוש 'shaped' — ‏measureItem צורך shapedRef כמקור המדידה
+  **היחיד** (רוחב = Σ advanceUnits × ptToPx/upem; זהות גופן מאומתת מול
+  ה-resolver — ‏PR #22); impl לא-'shaped' עם shapedRef ⇒ כשל מפורש
+  (shaped-ref-requires-shaped-impl — אין מקור כפול). שכבת פר-גופן נפרדת
+  (_metricsImpl=font-metrics) ל-glue/אסימונים/מדידות צד. resolveMeasureImpl
+  מחזיר 'shaped' מפורש.
+- **line-items:** הספק זורם דרך ctx; ‏shapedRef מוצמד לפריט-המילה ב-boxItemFor
+  בלבד; familyOverride לכותרות (S4.26 — גופן הרמה לכל הגרפמות; הרחבה קטנה
+  ב-text-item-shaping-plan). בלי ספק — אפס שינוי בפריטים, פלט זהה-ביטים.
+- **Worker:** ‏measure-impl='shaped' מטעין את ה-runtime בטעינה עצלה חד-פעמית
+  (הבטחה משותפת) לפני הרצת העבודה + בדיקת ביטול מוקדמת בזמן האתחול. הדגל
+  הגלובלי REQUIRES_SHAPING_RUNTIME_IN_ACTIVE_PATH נשאר false (שער §27.1.3 —
+  table/font-metrics אינן דורשות runtime); ההערה עודכנה: האינטגרציה החלה.
+- **רישום:** ‏measure-impl enum += ‏'shaped' (ברירת מחדל 'table' לא השתנתה);
+  bindings חודשו; הקטלוג עודכן (data.json + html) באותו הקומיט לפי כלל הגבולות §0.
+- **pipeline:** אירועים מפורשים shaped-measurement-active/-summary (מוני
+  פריטים/ריצות/גליפים/פרוסות) — אין שקר-שקט; בלי runtime ⇒ שגיאה מקודדת.
+
+### הוכחות
+
+- **בדיקות (חדשות):** shaping-provider.test.js 4/4 — רישום enum; צריכת shapedRef
+  במדידה (נוסחה מדויקת + שקילות font-metrics לגופן סטטי); שומרים (impl שגוי/
+  חיתוך גרפמה/גופן מעורב); ‏typeset מלא: דטרמיניזם, אופט-אין, שגיאה מפורשת בלי
+  runtime. worker-runtime-init.test.js — נמצא שמעולם לא רץ (חסר report(); רץ 0
+  בדיקות בשקט!) — תוקן, הותאם להכרעת §27.1.3 + מסלולי shaped (6/6, כולל
+  ביטול-בזמן-אתחול). הבאנדלים דטרמיניסטיים (app 05da75e8, worker f83dec0f).
+- **חי (אתר חי 845954d + הגשה מקומית של אותם ביטים):** ברירת מחדל — מסמך בדיקה
+  קבוע 404 עמ': ‏**hash 4de318ca — זהה לפני השינוי** (נייטרליות מוחלטת; 8.6–8.7
+  שנ'). ‏shaped — ‏**hash 77a43a5c** (ה-shaping שינה החלטות שבירה אמיתיות מול
+  הטבלאות המכוילות), ‏דטרמיניסטי בין סשנים/סביבות, ‏שימור ✓, ‏404 עמ',
+  ‏22.7–26.9 שנ' (כולל טעינת WASM ~0.6MB + עיצוב כל פריט). ייצוא PDF מהמודל
+  המעוצב: 404 עמ', גופנים מוטמעים, עברית נחלצת (typ_shaped_LIVE_export.pdf,
+  sha256 0a9b0bee). אפס שגיאות קונסולה.
+- **מדידת הפער (חי):** ‏shaped==font-metrics בדיוק מלא לגופני הקטלוג הסטטיים
+  (David/FrankRuhl — אין קרנינג זוגי, ניקוד אפס-התקדמות בשני הנתיבים); ההבדל
+  מול ברירת המחדל (table) מקורו בקירוב הטבלאות — בדיוק הכיוון שה-shaping
+  נועד לתקן.
+
+### חוב בדיקות שהתגלה בסשן זה (קיים; לא משינוי זה — הוכח ב-A/B stash)
+
+הרצת הסוויטה המלאה חשפה **53 כשלי נעילות/בסיס קיימים** מסשני S75+W-8 שלא
+הריצו את הסוויטה המלאה: s5-corpus ×2 (בסיס iteration-005 מיושן תחת body-first —
+38 מול 37 עמ' בקנוני; very_long: ‏103 בלוקים עם שינוי תוכן-מילים מול הבסיס,
+contentPreserved=true), ‏s65/s67/s69/s9b/s9h/s9i/s9j/s9k/s74 + קבוצות FX-6/שלב 6/
+שלב 8/D-108/s15/s24 — נעילות hash מלפני S75 (80f9ed6c וכו'). תוקנו בסשן זה רק
+בדיקות מיושנות שהפריעו להבנת המצב: registry-integration + s10-ui ×2 (עדכניות
+מול W-8), ‏s5-s6 move-whole (מול S75), ‏s12 S12.1-5 (מול החוזה החדש). **חידוש
+הבסיסים (בדפוס D-91: סיווג מלא + תיעוד) נרשם כחוב פתוח.**
+
+### פתוח (שלבי D–F של TYP-SHAPING-01)
+
+- D: re-shape שפת שורה (BOT/EOT) + סדר חזותי UAX#9 בשורה + מדיניות התכנסות.
+- E: גליפים ומפת מקור ב-LineModel/PageModel (חוזה שלב E).
+- F: הקרנות GID ב-DOM/HTML/PDF (subsetting לפי GID, ‏ToUnicode/ActualText,
+  ציור ממוקם) + parity מקצה לקצה. עד אז ה-DOM ממשיך לעצב מחדש בדפדפן
+  (מגבלה מתועדת — המדידה המעוצבת זורמת לשבירה בלבד).
+- חידוש בסיסי קורפוס/נעילות מסשני S75/W-8 (53 כשלים).

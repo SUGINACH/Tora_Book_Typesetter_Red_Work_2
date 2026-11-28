@@ -611,7 +611,7 @@ audits/MEASURE_API_SAFETY_U11_U14_2026-11-20.md, audits/U15_HEADING_ALIGNMENT_20
 |---|---|---|---|---|
 | FNT-CFF-GEO-01 | גבוהה | **פתוח — סקירה גאומטרית** | Artifact v5 על ee5973e בדק 47 outlier fonts ב-137 Raster samples: 47 overall, 47 Hebrew-base, 43 Hebrew-mark; אפס failures או missing. IoU minima: 0.978857 (Skechers U+0035), 0.983736 (Kedem-Sans U+05D8), 0.982143 (Mixtape U+05BC). 130/137 images שונות פיקסלית. הדגימות נבחרות לפי max bounds delta בכל קטגוריה; לא כל 22,169 glyphs נבדקו. | סקירה ידנית ממוקדת של החריגים; הרחבת דגימות לפי ראיות; החלטה מתועדת. אין לשנות MAX_ERR_EM או לאשר המרה גורפת על בסיס ממוצע/חציון. דוח: audits/CFF_GEOMETRY_AND_LSB_REVIEW_2026-11-24.md |
 | FNT-CFF-APPROVAL-01 | חוסם הפעלה גורפת | **פתוח — אין אישור mass conversion** | 380/380 המרות עברו מבחני מבנה/Runtime, אך אלה אינם מוכיחים נאמנות גאומטרית לכל glyph. הדוח משאיר manualReviewRequired=true ו-massConversionApproved=false. | להשלים בחינה מבוססת ראיות; לבנות pipeline+manifest דטרמיניסטיים; לבצע end-to-end validation לפני הפעלת התוצרים בקטלוג. |
-| TYP-SHAPING-01 | גבוהה | **פתוח — runtime, WOFF2 normalization ו-CFF vector proof הוכחו; חוזה מנוע חסר** | HarfBuzzJS 1.6.4 ב-Node+classic Worker: exactNodeParity על 15 streams/617 glyph instances. 7 SFNT מקוריים ו-4 normalized SFNT עם כיסוי עברי/ניקוד מלא; 4 raw WOFF2 unsupported. שלושה CFF SFNT נבדקו לכל GID: 852/852 vector operation+coordinate matches מול fontTools אחרי נרמול explicit zero-length close segments; max coordinate delta=0; 0 mismatches. | חוזה ShapedRun/ShapedGlyph; shaping לפני line-break; normalization pipeline קנוני ל-WOFF2; CFF-capable PDF embedding/subsetting; render/export parity מקצה לקצה. דוח: audits/SHAPING_CONTRACT_GAP_2026-11-24.md; run 45451884094 / artifact 14948224078 |
+| TYP-SHAPING-01 | גבוהה | **פתוח — שלב C הושלם ונפרס לחי (29.11, 48aa513): shaping לפני שבירת השורות דרך measure-impl='shaped' (אופט-אין) — shapedRef מקור מדידה יחיד; שלבים D–F חסרים** | HarfBuzzJS 1.6.4 ב-Node+classic Worker: exactNodeParity על 15 streams/617 glyph instances. 7 SFNT מקוריים ו-4 normalized SFNT עם כיסוי עברי/ניקוד מלא; 4 raw WOFF2 unsupported. שלושה CFF SFNT נבדקו לכל GID: 852/852 vector operation+coordinate matches מול fontTools אחרי נרמול explicit zero-length close segments; max coordinate delta=0; 0 mismatches. | חוזה ShapedRun/ShapedGlyph; shaping לפני line-break; normalization pipeline קנוני ל-WOFF2; CFF-capable PDF embedding/subsetting; render/export parity מקצה לקצה. דוח: audits/SHAPING_CONTRACT_GAP_2026-11-24.md; run 45451884094 / artifact 14948224078 |
 | LAYOUT-F7-FRAGMENT-GAP-01 | גבוהה | **פתוח — ממתין ליציבות גופנים ו-shaping** | legacy-imud-flow מצמיד 7px לכל fragment של פסקה, גם ל-p-cut; DP pushLines מצמיד block gap רק לשורה הראשונה של קריאת בלוק, מדכא בראש טור/עמוד, ו-split שולח קטעים לקריאות נפרדות. יש להכריע האם gap הוא סמנטיקה של בלוק, fragment או פתיחת זרימה — לא לכפות 7px או מספר עמודים. | לחקור progress/fragment contract, findSplit/maxFit וגבולות split; להגדיר כלל יחיד לפי תחילת/המשך fragment ומצב הטור/עמוד; לבדוק פסקאות מפוצלות ולא מפוצלות בלי חריג מקומי. אין שינוי עד להשלמת שלבי הגופנים וה-shaping. |
 
 
@@ -709,7 +709,32 @@ conversion approval: מדובר בשלושה CFF fixtures בלבד, והוכחת
 אינה הוכחת PDF CFF embedding/subsetting.
 
 TYP-SHAPING-01 נשאר פתוח עד שילוב ShapedRun/ShapedGlyph ב-LineBreaker,
-PageModel, DOM/HTML/PDF ובדיקות end-to-end. פרטים מלאים בדוח
+PageModel, DOM/HTML/PDF ובדיקות end-to-end.
+
+### TYP-SHAPING-01 — שלב C במסלול המוצר (29.11.2026, ‏48aa513; ‏פריסה חיה 845954d)
+
+שלב C של החוזה (PRODUCTION_SHAPEDRUN_INTEGRATION_CONTRACT_2026-11-25) מומש
+ונפרס: itemization+shaping (Unicode 18 + HarfBuzz נעולים) לכל פריט לפני
+הפיצול למילים (שלב A), ורוחב השבירה מסכום התקדמויות הגליפים דרך shapedRef
+— measureItem הוא הצרכן הקנוני היחיד (אין מדידה שנייה אחרי ה-shaping).
+אופט-אין בלבד (measure-impl='shaped'; ברירת המחדל table זהה-ביטים — הוכח חי:
+4de318ca לפני ואחרי). הוכחות: בדיקות 4/4 חדשות + ‏worker-runtime-init 6/6;
+חי: shaped 77a43a5c דטרמיניסטי, ‏404 עמ', ‏שימור ✓, ‏PDF תקין; שקילות מלאה
+מול font-metrics לגופנים סטטיים. **נותרו פתוחים:** שלב D (re-shape שפת שורה
+BOT/EOT + סדר חזותי), ‏שלב E (גליפים ב-LineModel/PageModel), ‏שלב F (הקרנות
+GID ב-DOM/HTML/PDF, ‏subsetting לפי GID, ‏ToUnicode/ActualText) — עד השלמתם
+ה-DOM ממשיך לעצב בדפדפן (מגבלה מתועדת); הדגל הגלובלי
+REQUIRES_SHAPING_RUNTIME_IN_ACTIVE_PATH נשאר false.
+
+### חוב בדיקות — נעילות מיושנות מסשני S75+W-8 (29.11.2026; נמצא בסשן שלב C)
+
+הרצת הסוויטה המלאה (לא הורצה בסשני S75/W-8) חשפה 53 כשלי נעילות קיימים:
+בסיס iteration-005 של s5-corpus מיושן תחת body-first (קנוני 38 מול 37 עמ';
+very_long 103 בלוקים עם שינוי תוכן-מילים מול הבסיס — contentPreserved=true
+בשני הקורפוסים), ונעילות hash מלפני S75 ב-s65/s67/s69/s9b/s9h/s9i/s9j/s9k/
+s74 + ‏FX-6/שלב 6/שלב 8/D-108/s15/s24. הוכח שאינם משינוי שלב C (‏A/B stash על
+השרשרת המלאה: 55 בלעדיו, 53 איתו אחרי תיקוני בדיקות מיושנות בלבד). חידוש
+הבסיסים — בדפוס D-91 (סיווג כל בלוק שהשתנה + תיעוד החידוש בארטיפקט) — פתוח. פרטים מלאים בדוח
 audits/SHAPING_CONTRACT_GAP_2026-11-24.md.
 
 
