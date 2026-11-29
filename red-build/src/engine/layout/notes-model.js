@@ -32,6 +32,9 @@
  * המטריקות מדויקות והכפלה מנפחת (S70/R7-M4) — measureContextFor מכבה אותו שם.
  */
 const { SZ_CORE } = require('../core/imud-geometry');
+// **P1 (D-107ג — תמונות בהערות שוליים תחתונות):** הפרסר הקנוני של ה-marker —
+// אותה הגדרת תחביר כמו בגוף (אין מנוע/פרסר שני).
+const { parseImagePayload } = require('../parser/inline-content');
 const NOTE_FONT_FACTORS = { 'David HB': 1.06, 'David': 1.04, 'Narkisim': 1.10, 'Nachlieli': 0.96, 'Alef': 1.02, 'Rubin': 1.05 };
 const SIDE_NOTE_FONT_FACTORS = { 'David HB': 1.06, 'David': 1.04, 'Narkisim': 1.10, 'Nachlieli': 0.96, 'Alef': 1.02, 'Rubin': 1.05 };
 
@@ -142,24 +145,49 @@ function measureContextFor(kind, settings, opts = {}, measure = null) {
  * @param {number} spaceW — רוחב הרווח בהקשר (כבר מחושב — מודדים פעם אחת)
  * @returns {{rows:Array}} שורות {wFrom,wTo,widthPx,wordW[]}
  */
-function wrapNoteWords(words, ctx, measure, prefixW, spaceW) {
+function wrapNoteWords(words, ctx, measure, prefixW, spaceW, imageUnits) {
   const r3 = (v) => Math.round(v * 1000) / 1000;
   const rows = [];
   let rowW = Math.min(prefixW, ctx.widthPx); // קידומת בפינת השורה הראשונה
   let wFrom = 0;
   let rowWordW = [];
+  // **P1 (29.11 — D-107ג):** תמונה בהערה = יחידת תוכן אטומה — שורה משלה
+  // (גובה התמונה, לא פיץ' הטקסט), אינה מתחלקת עם מילים ואינה מתפצלת.
+  // המילה (ה-marker) נשארת בטווח השורה לחשבונאות (wordW=0 — לא מצוירת).
+  const flushRow = (wTo) => {
+    rows.push({ wFrom, wTo, widthPx: r3(rowW), wordW: rowWordW });
+    rowW = 0; rowWordW = [];
+  };
+  const IMG_ROW_PAD = 2; // px — נשימה מינימלית מעל/מתחת לתמונה בשורתה
   for (let i = 0; i < words.length; i++) {
+    const unit = imageUnits ? imageUnits.get(i) : null;
+    if (unit) {
+      if (rowW > 0 || rowWordW.length) flushRow(i);
+      rows.push({
+        wFrom: i, wTo: i + 1, widthPx: r3(unit.w), wordW: [0],
+        h: r3(unit.h + 2 * IMG_ROW_PAD), image: { resourcePath: unit.resourcePath, assetId: unit.assetId, w: r3(unit.w), h: r3(unit.h) }
+      });
+      wFrom = i + 1;
+      rowW = 0; rowWordW = [];
+      continue;
+    }
     const ww = measure(words[i], ctx.sizePt) * ctx.factor;
     const addW = (rowW > 0 ? spaceW : 0) + ww;
     if (rowW + addW > ctx.widthPx && rowW > 0) {
-      rows.push({ wFrom, wTo: i, widthPx: r3(rowW), wordW: rowWordW });
+      flushRow(i);
       wFrom = i; rowW = ww; rowWordW = [r3(ww)];
     } else {
       rowW += addW;
       rowWordW.push(r3(ww));
     }
   }
-  rows.push({ wFrom, wTo: words.length, widthPx: r3(rowW), wordW: rowWordW });
+  if (rowW > 0 || rowWordW.length || wFrom < words.length) {
+    rows.push({ wFrom, wTo: words.length, widthPx: r3(rowW), wordW: rowWordW });
+  } else if (rows.length && rows[rows.length - 1].wTo === words.length && rows[rows.length - 1].image) {
+    // השורה האחרונה היא שורת-תמונה שנסגרה — אין שורת-זנב ריקה
+  } else if (wFrom < words.length) {
+    rows.push({ wFrom, wTo: words.length, widthPx: r3(rowW), wordW: rowWordW });
+  }
   return { rows };
 }
 
@@ -193,6 +221,33 @@ function stampNote(note, settings, measure, kind, opts = {}) {
   _stampStats.calls.push(`${ctx.kind}:${note.noteId || note.tokenId || ''}#${note.noteIndex != null ? note.noteIndex : ''}`);
   const text = scrubNoteText(note.text);
   const words = text.split(/\s+/).filter(Boolean);
+  // **P1 (29.11 — D-107ג):** תמונות בהערות-שוליים תחתונות בלבד. ה-marker
+  // (מילה בפני עצמה — אין רווחים בתוכו) נפרס בפרסר הקנוני (parseImagePayload —
+  // אין הגדרת תחביר שנייה), נמדד מהבתים דרך measure.imageMeta (מוזרם מה-pipeline
+  // מה-AssetResolver — מקור בתים אחד) ומוצב כשורת-תמונה אטומה. רוחב: מינימום
+  // (טבעי, רוחב הנתיב) — widthPct מהסיומת יחסי לנתיב כמו בגוף; יחס נשמר.
+  // מטא-כושל/לא זמין ⇒ ה-marker נשאר טקסט רגיל (עקבי עם נתיב הגוף:
+  // image-unresolved-text-fallback — גלוי, לא היעלמות שקטה). הערות-צד/סיום —
+  // מחוץ לתחולת D-107ג: אין imageMeta, ההתנהגות ההיסטורית מילולית.
+  let imageUnits = null;
+  if (kind === NOTE_KINDS.FOOTNOTE && words.length && typeof measure === 'function' && typeof measure.imageMeta === 'function') {
+    for (let i = 0; i < words.length; i++) {
+      const w = words[i];
+      if (w.length < 5 || w.charCodeAt(0) !== 0x23 || w.charCodeAt(w.length - 1) !== 0x23) continue;
+      let parsed = null;
+      try { parsed = parseImagePayload(w.slice(1, -1)); } catch (e) { parsed = null; }
+      if (!parsed || !parsed.ok) continue;
+      let meta = null;
+      try { meta = measure.imageMeta(parsed.resourcePath); } catch (e) { meta = null; }
+      if (!meta || !meta.ok || !(meta.aspectRatio > 0)) continue;
+      const pct = parsed.widthPct != null ? Math.min(100, Math.max(1, parsed.widthPct)) / 100 : 1;
+      const naturalW = Number.isFinite(meta.displayWidth) && meta.displayWidth > 0 ? meta.displayWidth : meta.width;
+      const wPx = Math.max(8, Math.min(naturalW || ctx.widthPx, ctx.widthPx * pct));
+      const hPx = wPx / meta.aspectRatio;
+      if (!imageUnits) imageUnits = new Map();
+      imageUnits.set(i, { resourcePath: parsed.resourcePath, assetId: meta.assetId || null, w: wPx, h: hPx });
+    }
+  }
   // **תיקון H7 (29.11):** כל מדידה כאן עוברת את משפחת ההקשר (ctx.fontName) —
   // מודד פר-משפחה בצד ה-pipeline (דפוס ה-TOC). משפחה **רשומה** ⇒ מטריקות
   // אמת של גופן הרינדור והפקטור מנוטרל (mCtx.factor=1 — המדידה היא הדיו);
@@ -217,18 +272,27 @@ function stampNote(note, settings, measure, kind, opts = {}) {
   const cmGlyphW = cmTxt ? mFam(cmTxt, mCtx.sizePt) * mCtx.factor : 0;
   const counterMarkW = cmTxt ? cmGlyphW + spaceW : 0;
   const prefixW = contMarkW + markerW + counterMarkW;
-  const { rows } = wrapNoteWords(words, mCtx, mFam, prefixW, spaceW);
+  const { rows } = wrapNoteWords(words, mCtx, mFam, prefixW, spaceW, imageUnits);
   note.noteRows = rows;
   note.noteWords = words;
-  note.heightPx = Math.round(rows.length * ctx.lineH * 1000) / 1000;
+  // **P1 (D-107ג):** גובה ההערה = סכום גבהי השורות — שורת טקסט בפיץ' שלה,
+  // שורת-תמונה בגובה התמונה (+ריפוד). בלי תמונות — הנוסחה ההיסטורית
+  // מילולית (rows.length×lineH — אריתמטיקה זהה, A/B זהה-ביטים).
+  note.heightPx = imageUnits
+    ? Math.round(rows.reduce((s, row) => s + (row.h != null ? row.h : ctx.lineH), 0) * 1000) / 1000
+    : Math.round(rows.length * ctx.lineH * 1000) / 1000;
   note.linesCount = rows.length;
   note.lineH = ctx.lineH;
+  if (imageUnits) {
+    // תיעוד חותמת: הערה עם תמונות — לדוחות/לאבחון (מנייה גלויה, לא שקט)
+    note.imageCount = imageUnits.size;
+  }
   note.markerW = markerW ? Math.round(markerW * 1000) / 1000 : 0;
   note.markerGlyphW = mkGlyphW ? Math.round(mkGlyphW * 1000) / 1000 : 0;
   note.contMarkW = contMarkW ? Math.round(contMarkW * 1000) / 1000 : 0;
   note.counterMarkW = counterMarkW ? Math.round(counterMarkW * 1000) / 1000 : 0;
   note.spaceW = Math.round(spaceW * 1000) / 1000;
-  note.stampCtx = { kind: ctx.kind, sizePt: ctx.sizePt, widthPx: ctx.widthPx, lineH: ctx.lineH, factor: mCtx.factor, ...(fam ? { fontName: fam } : {}), ...(famReal ? { familyMetrics: true } : {}) };
+  note.stampCtx = { kind: ctx.kind, sizePt: ctx.sizePt, widthPx: ctx.widthPx, lineH: ctx.lineH, factor: mCtx.factor, ...(fam ? { fontName: fam } : {}), ...(famReal ? { familyMetrics: true } : {}), ...(imageUnits ? { hasImages: true } : {}) };
   return note;
 }
 

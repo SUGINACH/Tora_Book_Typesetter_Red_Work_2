@@ -314,6 +314,14 @@ function typeset(rawText, settingsIn, env = {}) {
   // גישה לצרכני החותמות (notes-model): אילו משפחות רשומות בפועל — משפחה
   // רשומה מנטרלת את פקטור הקירוב (המדידה היא מטריקות אמת).
   measureWithImpl.registeredFamilies = _registeredFamilies;
+  // **P1 (29.11 — D-107ג, תמונות בהערות שוליים תחתונות):** מטא-נתוני נכס
+  // (מידות טבעיות/aspect/assetId) מה-resolver היחיד — stampNote צורך אותם
+  // לפריסת שורת-התמונה בהערה (אותם בתים שמודדים ומטמיעים בגוף; אין מקור שני).
+  measureWithImpl.imageMeta = docAssets && typeof docAssets.measure === 'function'
+    ? (ref) => {
+        try { return docAssets.measure(ref); } catch (e) { return null; }
+      }
+    : null;
   // **שלב 3 (§3.1-2) → מקטע ב׳ (הוראה §6):** נכסי המסמך שהגיעו מה-Worker
   // כבר חוברו לבניית המודל וזורמים למדידה דרך ctx.assetResolver של הגשר
   // (אותן זהויות בדיוק). האירוע מתעד את הקליטה; אין עוד צריכה תלוית-סביבה.

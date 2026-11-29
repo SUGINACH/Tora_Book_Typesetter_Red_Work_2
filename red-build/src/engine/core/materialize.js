@@ -623,7 +623,43 @@ function projectStampedRows(n, x, w, yTop, opts) {
   const sizePx = sizePt * (96 / 72);
   const half = Math.max(0, (lineH - (ascent + descent) * sizePx) / 2);
   const flat = [];
+  // **P1 (D-107ג — תמונות בהערות):** גובה פר-שורה — שורת-תמונה בגובהה (התמונה
+  // ממורכזת ברוחב התיבה; ה-marker אינו מצויר — נספר בטקסט לחשבונאות בלבד);
+  // שורת טקסט בפיץ' — מיקום השורות שאחרי התמונה מוסט בהתאם. עד לשורת-התמונה
+  // הראשונה (ובכל הערה ללא תמונות) — הנוסחה ההיסטורית מילולית (li×lineH).
+  const rowHOf = (row) => (row.h != null ? row.h : lineH);
+  const rimg = (v) => Math.round(v * 1000) / 1000;
+  const images = [];
+  const rowYs = [];
+  let acc = 0;
+  let seenImage = false;
+  for (let li = 0; li < rows.length; li++) {
+    if (!seenImage) {
+      rowYs.push(yTop + pad + li * lineH);
+    } else {
+      acc += rowHOf(rows[li - 1]);
+      rowYs.push(yTop + pad + acc);
+    }
+    if (rows[li].image) seenImage = true;
+  }
+  const totalH = seenImage
+    ? rowYs.length ? (rowYs[rowYs.length - 1] - (yTop + pad) + rowHOf(rows[rows.length - 1])) : 0
+    : rows.length * lineH;
   const lineRecs = rows.map((row, li) => {
+    const rowH = rowHOf(row);
+    const y = rowYs[li];
+    if (row.image) {
+      const im = row.image;
+      const iw = Math.min(im.w, gw);
+      const ih = im.h * (iw / (im.w || 1));
+      const ix = gx + (gw - iw) / 2;
+      images.push({
+        resourcePath: im.resourcePath, assetId: im.assetId || null,
+        x: rimg(ix), y: rimg(y + (rowH - ih) / 2), w: rimg(iw), h: rimg(ih),
+        lineIndex: li
+      });
+      return { y, h: rowH, baselineY: y + rowH, words: [], image: im };
+    }
     const isLast = li === rows.length - 1;
     const toks = [];
     if (li === 0) for (const p of prefix) toks.push(p);
@@ -644,7 +680,6 @@ function projectStampedRows(n, x, w, yTop, opts) {
     const leftAlign = opts.align === 'left';
     let gapW = spaceW;
     if (!centerAlign && !isLast && gaps > 0 && sumW + gaps * spaceW < gw) gapW = (gw - sumW) / gaps;
-    const y = yTop + pad + li * lineH;
     const baselineY = y + half + ascent * sizePx;
     const wds = [];
     // RTL — מימין לשמאל; מרוכז: רוחבי החותמת כוללים רווח עוקב לכל מילה — הרווח
@@ -663,12 +698,14 @@ function projectStampedRows(n, x, w, yTop, opts) {
       flat.push(wd);
       cursor -= gapW;
     }
-    return { y, h: lineH, baselineY, words: wds };
+    return { y, h: rowH, baselineY, words: wds };
   });
   return {
     lines: lineRecs, words: flat, lineCount: rows.length, firstTop: yTop,
     firstBaseline: lineRecs.length ? lineRecs[0].baselineY : yTop,
-    h: rows.length * lineH
+    // בלי תמונות — הנוסחה ההיסטורית מילולית (rows.length×lineH; A/B זהה-ביטים)
+    h: totalH,
+    ...(images.length ? { images } : {})
   };
 }
 
@@ -749,7 +786,10 @@ function projectFootnoteGutter(page, settings, measure, out, production) {
           y: rec.firstTop, x: laneX[li], w: laneW,
           marker: scrubPUAText(String(n.marker || '')),
           text: scrubPUAText(String(n.text || '').replace(/\uE000/g, ' ')),
-          words: rec.words, baselineY: rec.firstBaseline, h: Math.max(n.heightPx || 0, rec.h)
+          words: rec.words, baselineY: rec.firstBaseline, h: Math.max(n.heightPx || 0, rec.h),
+          // **P1 (D-107ג):** תמונות ההערה בגיאומטריה סופית — עולות למודל העמוד
+          // ומוקרנות בשלושת הנתיבים מאותה גיאומטריה (כמו תמונות הגוף).
+          ...(rec.images && rec.images.length ? { images: rec.images } : {})
         });
         inkTop = Math.min(inkTop, rec.firstTop);
       }
@@ -1120,7 +1160,27 @@ function projectLine(ln, colX, y, colW, settings, measure, align, production) {
     if (parenSet && parenSet.has(i)) s = parenAbsPt != null ? parenAbsPt : s * parenScale;
     return s;
   };
-  const words = (ln.words || []).map(w => scrubPUAText(String(w).replace(/\u00A0/g, ' '))).filter(Boolean);
+  // **P1 (D-107ג — מילות-תמונה אינן דיו, 29.11):** ה-marker של תמונה הוא
+  // תחביר, לא תוכן נראה — הדיו הוא התמונה עצמה (pmr-img ב-DOM; XObject
+  // ב-PDF). עד כאן הוקרן ה-marker כמילת טקסט גולמית בפלט לצד התמונה
+  // (inline: על גבי התמונה; float: K פעמים בשורות העטיפה). מדיניות:
+  // inline/centered — המילה נשמרת בהקרנה (x/w משמשים את page-model לגיאומטריית
+  // התמונה) ומסומנת img=true — המקרינים (DOM/PDF/HTML) מדלגים על ציורה;
+  // float — מושמטת מההקרנה כליל (מחוץ לזרימה; הגיאומטריה מה-floatArea;
+  // החשבונאות בוצעה בשורות התוכנית — outWordsOfAll קורא אותן שם).
+  const lmImgs = ln.lineModel || null;
+  const imgWordTexts = new Set();
+  const floatWordTexts = new Set();
+  if (lmImgs) {
+    for (const f of (lmImgs.fragments || [])) {
+      if (f && f.kind === 'image' && f.sourceText != null) imgWordTexts.add(f.sourceText);
+    }
+    for (const fa of (lmImgs.floatAreas || [])) {
+      if (fa && fa.sourceText != null) floatWordTexts.add(fa.sourceText);
+    }
+  }
+  const words = (ln.words || []).map(w => scrubPUAText(String(w).replace(/\u00A0/g, ' '))).filter(Boolean)
+    .filter(w => !floatWordTexts.has(w));
   // **שלב 8 (§4.6 — הסרת חישוב כפול):** רוחבי המילים נצרכים מה-LineModel
   // (measuredAdvance של הפרגמנטים — מדידת השבירה היחידה, בגופן האמיתי של
   // השורה). בעבר נמדדו כאן שוב בגוף הטקסט — כולל כותרות שנמדדו בגוף הגוף
@@ -1340,7 +1400,11 @@ function projectLine(ln, colX, y, colW, settings, measure, align, production) {
         // **S68:** סמן גודל פר-מילה רק כשהוא שונה מגודל השורה — שורות רגילות
         // (ברירת מחדל, בלי סוגריים/סגנון) נשארות בדיוק כפי שהיו (נייטרליות).
         const sgWhole = shapedOfBoxes((frags || []).filter((f2) => (f2.kind || 'text') === 'text').map((f2) => f2.itemId));
-        emitWord(words[i], widths[i], eff, sgWhole ? { sg: sgWhole } : null);
+        // **P1 (D-107ג):** מילת-תמונה — מסומנת img; לא מצוירת (הדיו = התמונה)
+        emitWord(words[i], widths[i], eff, {
+          ...(sgWhole ? { sg: sgWhole } : {}),
+          ...(imgWordTexts.has(words[i]) ? { img: true } : {})
+        });
       }
     }
     // **U-16:** רווח חי רק בין מילים ששתיהן גלויות (מילת-כיוון נבלעה בשכנה)

@@ -87,7 +87,9 @@ function _imagePayloadWithAssets(run, assets) {
     base.naturalWidth = m.width;
     base.naturalHeight = m.height;
     base.aspectRatio = m.aspectRatio;
-    base.fit = { policy: base.widthPct != null ? 'width-pct' : 'natural', orientation: m.orientation, format: m.format, displayWidth: m.displayWidth, displayHeight: m.displayHeight };
+    // **P1 (D-107ג — 29.11):** widthPct בחותמת ה-fit — ערך הצהרתי (הרוחב
+    // שנדרש במקור); מאפשר אבחון/אימות של הרוחב בפועל מול ההצהרה.
+    base.fit = { policy: base.widthPct != null ? 'width-pct' : 'natural', ...(base.widthPct != null ? { widthPct: base.widthPct } : {}), orientation: m.orientation, format: m.format, displayWidth: m.displayWidth, displayHeight: m.displayHeight };
     base.resolution = { stage: 3, resolved: true, measuredFrom: 'bytes' };
   }
   // כישלון המדידה נשאר ב-pending + האבחן יוקשר בשדה diagnostics של הפריט מחוץ לפונקציה זו (השורה בקיוץ הישן נשמרת בבניה ללא resolver)

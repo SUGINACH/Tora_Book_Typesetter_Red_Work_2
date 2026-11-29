@@ -130,7 +130,7 @@ function createApp(doc, opts = {}) {
       docAssetBytes.set(resourcePath, bytes);
       editor.insertAtCursor(`#${resourcePath}.c50#`);
       text = editor.getText();
-      status.setNotice(`התמונה נוספה: ${resourcePath} (${(bytes.length / 1024).toFixed(1)}KB) — ממורכזת ברוחב 50%. תחביר: #נתיב.r80# = רוחב 80% ימין; .l/.c/.r = צד`);
+      status.setNotice(`התמונה נוספה: ${resourcePath} (${(bytes.length / 1024).toFixed(1)}KB) — ממורכזת ברוחב 50%. תחביר: #נתיב.50# = inline ברוחב 50%; #נתיב.r80# = צף 80% ימין; #נתיב.l30# = צף 30% שמאל; #נתיב# = inline בגודל טבעי; .l/.c/.r = צד, המספר = % מרוחב הטור`);
       onDocumentAction('insert-text', text); // נתיב מסמך מפורש — עימוד מידי
     } catch (e) {
       status.setNotice('הוספת תמונה נכשלה: ' + (e && e.message ? e.message : String(e)));
@@ -846,10 +846,20 @@ function createApp(doc, opts = {}) {
 
   // ================= S11: ייבוא DOCX + החלת המלצות =================
 
-  /** ייבוא קובץ DOCX (בתים) — המרה במקור היחיד; סירוב פורמט = הודעה עברית בלי קריסה (חוק 14). */
+  /** ייבוא קובץ DOCX (בתים) — המרה במקור היחיד; סירוב פורמט = הודעה עברית בלי קריסה (חוק 14).
+   * **P1 (ייבוא תמונות DOCX — D-107ג):** הנכסים שחולצו מה-medialibrary נרשמים בשני
+   * המאגרים (resolver לעימוד/ייצוא + מפת בתים לתצוגה/HTML) **לפני** פתיחת הטקסט —
+   * העימוד המיידי של 'open' רואה אותם. פתיחת ייבוא חדשה מחליפה את נכסי המסמך
+   * (אין השארות מהמסמך הקודם) — אותו דפוס כמו openProjectZipFile. */
   function importDocxFile(bytes, fileName) {
     const res = importDocx(bytes, fileName);
     if (res.ok) {
+      if (Array.isArray(res.assets) && res.assets.length) {
+        setDocumentAssets(res.assets);
+      } else {
+        // ייבוא ללא תמונות — ניקוי נכסי המסמך הקודם (המסמך מוחלף כולו)
+        try { docAssetBytes.clear(); docAssetResolver = new AssetResolver(); } catch (e) { /* best-effort */ }
+      }
       onDocumentAction('open', res.text); // נתיב מיידי (progress מוצג)
       status.setNotice(res.message);
     } else {

@@ -342,6 +342,28 @@ function buildPageModel(result, opts = {}) {
       });
     });
 
+    // **P1 (D-107ג — תמונות בהערות שוליים תחתונות):** תמונות ההערות נכנסות לאותו
+    // מלאי (placement 'footnote') — ה-DOM וה-PDF מציירים את pg.images כולו,
+    // כך שההערות זוכות לאותו מסלול הטמעה/פתרון כמו תמונות הגוף (docImages).
+    for (const fn of footnotes) {
+      for (const im of (fn.images || [])) {
+        if (im.x == null || im.y == null) {
+          diagnostics.push({ kind: 'page-model-note-image-without-geometry', note: fn.noteId || null, page: page.index });
+          continue;
+        }
+        images.push({
+          itemId: null, placement: 'footnote',
+          noteId: fn.noteId || null,
+          side: null, align: 'center',
+          assetId: im.assetId != null ? im.assetId : null,
+          resourcePath: im.resourcePath != null ? im.resourcePath : null,
+          x: im.x, y: im.y, w: im.w, h: im.h,
+          lineId: null,
+          resolved: im.assetId != null ? (assetIds ? assetIds.has(im.assetId) : false) : false
+        });
+      }
+    }
+
     return {
       index: page.index,
       type: page.type,
@@ -537,6 +559,10 @@ function placeLine(pl, srcLine, where) {
       ...(wd.baselineY != null ? { baselineY: r2(wd.baselineY) } : {}),
       ...(wd.color != null ? { color: wd.color } : {}),
       ...(wd.mk ? { mk: true } : {}),
+      // **P1 (D-107ג — מילת-תמונה):** הדגל עולה למודל — המקרינים (DOM/PDF/
+      // HTML) מדלגים על ציור הטקסט; הדיו הוא התמונה עצמה. המילה נשמרת
+      // לגיאומטריה (page-model אוכל את x/w לתיבת התמונה) ולחשבונאות.
+      ...(wd.img ? { img: true } : {}),
       // **TYP-SHAPING-01 שלב E:** רשומת ה-glyph המעוצבת של המילה (אופט-אין —
       // נוכחת רק תחת measure-impl='shaped'; נצרכת ע"י כותב ה-PDF, שלב F)
       ...(wd.sg ? { sg: wd.sg } : {})
@@ -580,6 +606,17 @@ function notePlacement(n, proj, where) {
       ...(wd.color != null ? { color: wd.color } : {}),
       ...(wd.mk ? { mk: true } : {})
     })) : [],
+    // **P1 (D-107ג — תמונות בהערות שוליים):** גיאומטריה סופית מההקרנה — עולה
+    // גם למלאי התמונות של העמוד (placement 'footnote') כך ששלושת המקרינים
+    // מציירים מאותו מקור (כמו תמונות הגוף/הצפים).
+    images: proj && Array.isArray(proj.images) && proj.images.length
+      ? proj.images.map(im => ({
+          x: r2(im.x), y: r2(im.y), w: r2(im.w), h: r2(im.h),
+          resourcePath: im.resourcePath || null,
+          assetId: im.assetId || null,
+          lineIndex: im.lineIndex != null ? im.lineIndex : null
+        }))
+      : [],
     ...where
   };
 }

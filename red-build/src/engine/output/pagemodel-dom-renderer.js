@@ -273,6 +273,10 @@ function renderModelLine(ml, doc, relX, relY, sctx) {
   // ספירת נפח (רצפת האודיט), העתקה ונגישות. הרווח אינו נראה.
   let firstWord = true;
   for (const wd of (ml.words || [])) {
+    // **P1 (D-107ג — מילות-תמונה אינן דיו):** ה-marker אינו מצויר כטקסט —
+    // הדיו הוא התמונה (.pmr-img ממלאי העמוד). המילה נשארת במודל לגיאומטריה
+    // ולחשבונאות בלבד.
+    if (wd.img) continue;
     if (!firstWord && typeof doc.createTextNode === 'function') el.appendChild(doc.createTextNode(' '));
     firstWord = false;
     const span = doc.createElement('span');

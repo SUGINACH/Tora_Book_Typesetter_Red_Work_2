@@ -263,7 +263,18 @@ function layoutModelBlock(blk, spec) {
     : null;
   const sequence = buildContainerSequence(
     { id: blk.id, kind: spec.kind, items, item0Kind: items[0] ? items[0].kind : 'text', baseStyle, wordStyleOf },
-    Object.assign({ settings }, spec.measureCtx || {}),
+    Object.assign(
+      { settings },
+      spec.measureCtx || {},
+      // **P1 DOCX-images (29.11):** מיכל שמכיל פריטי תמונה מקבל אילוץ רוחב
+      // זמין (רוחב השורה של הבלוק) — הקשר המדידה היחיד שבו widthPct מופעל
+      // (measure-api: רק כשהרוחב הוצהר במפורש). מיכל בלי תמונות מקבל ctx
+      // זהה לקודם (אין constraints) — הנתיב ההיסטורי ומפתחות המטמון זהים,
+      // פלט ברירת המחדל זהה-ביטים.
+      (items.some((it) => it && it.kind === 'image') && Number.isFinite(spec.widthPx))
+        ? { constraints: { availableWidthPx: spec.widthPx } }
+        : null
+    ),
     { semantic }
   );
   if (!sequence) {

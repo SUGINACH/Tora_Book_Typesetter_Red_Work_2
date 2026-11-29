@@ -856,12 +856,19 @@ function measureItem(item, style, ctx) {
       if (!m) {
         out = { ok: false, code: (lastFail && lastFail.code) || 'asset-measure-failed', message: (lastFail && lastFail.message) || 'מדידת הנכס נכשלה', assetId: item.payload && item.payload.assetId };
       } else {
-        // fit/scale מהאילוצים (§3.1-4): widthPct מרוחב זמין; יחס-גובה נשמר תמיד
+        // fit/scale מהאילוצים (§3.1-4): widthPct מרוחב זמין; יחס-גובה נשמר תמיד.
+        // **P1 DOCX-images (29.11, שורש):** רוחב מופעל רק כשהמשתמש/המקור הצהיר
+        // אותו במפורש (suffix .c50/.l30/.r30 וכו'); בלי הצהרה — הגודל הטבעי
+        // (התנהגות המוצר שהוכחה ב-D-121). בעבר חסר הצהרה ⇒ 100% מהרוחב
+        // הזמין, אך ה-ctx לא קיבל לעולם availableWidthPx ⇒ המספר בסיומת
+        // לא השפיע על הגיאומטריה בפועל (ההבטחה "רוחב 50%" בהודעת ההוספה
+        // לא מומשה). עכשיו: ה-pipeline מזרים availableWidthPx למיכלים עם
+        // תמונות (pipeline-bridge) וההצהרה המפורשת חלה; בלי הצהרה — טבעי.
         const cons = (ctx && ctx.constraints) || {};
         const available = Number.isFinite(cons.availableWidthPx) ? cons.availableWidthPx : null;
-        const widthPct = item.payload && Number.isFinite(item.payload.widthPct) ? item.payload.widthPct : 100;
+        const widthPct = item.payload && Number.isFinite(item.payload.widthPct) ? item.payload.widthPct : null;
         let displayW;
-        if (available != null) displayW = available * (widthPct / 100);
+        if (widthPct != null && available != null) displayW = available * (widthPct / 100);
         else displayW = m.displayWidth;
         const displayH = displayW / m.aspectRatio;
         out = {
@@ -871,7 +878,7 @@ function measureItem(item, style, ctx) {
           inkBounds: { left: 0, right: displayW, top: 0, bottom: displayH, source: 'asset-bounds' },
           ascent: 0, descent: 0, baseline: displayH,
           natural: { width: m.width, height: m.height, aspectRatio: m.aspectRatio, orientation: m.orientation, format: m.format },
-          fit: { policy: widthPct !== 100 ? 'width-pct' : 'natural', widthPct, availableWidthPx: available, scaled: displayW !== m.displayWidth },
+          fit: { policy: widthPct != null ? 'width-pct' : 'natural', widthPct, availableWidthPx: available, scaled: displayW !== m.displayWidth },
           breakOpportunities: [], // אטום — אין שבירה בתוך תמונה
           placement: { participates: (item.constraints && item.constraints.participates) || 'inline', align: (item.payload && item.payload.align) || 'center', wrap: (item.constraints && item.constraints.wrap) || 'none' },
           diagnostics: []

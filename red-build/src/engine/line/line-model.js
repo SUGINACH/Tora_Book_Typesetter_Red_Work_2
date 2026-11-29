@@ -372,8 +372,14 @@ function assembleLine(items, cut, maxWidthPx, wrap, opts, policy, sequence, line
 
   // ── אזורי תמונה צפה לשורה זו (§3.3): זהות, צד, ממדים ועוגן — חלק ממודל
   // השורה והאילוצים שלה; הפרדה מפורשת בין תיבת הטקסט לאזור התמונה.
+  // **P1 (D-107ג — תיקון שורש 29.11):** האזור נרשם בשורת העוגן בלבד (שורת
+  // הפתיחה של המקטע) — בעבר נרשם בכל K השורות שהתמונה חובקת ⇒ המלאי
+  // (assets/words) נשכפל K פעמים: מילת ה-marker נספרה K פעמים בחשבונאות
+  // השימור (contentPreserved=false) והוצבה בכל שורה. הגיאומטריה של הצף
+  // נקבעת מהאזור בשורת העוגן (y=ראש הצף); wrap.linesSpanned ממשיך לתאר
+  // את היקף אילוץ הרוחב (מנגנון ה-wrap אינו נוגע — הוא חי ב-layoutSequence).
   const floatAreas = [];
-  if (wrap && lineIdxInSeg < wrap.linesSpanned) {
+  if (wrap && lineIdxInSeg === 0) {
     const f = wrap.float;
     floatAreas.push({
       itemId: f.itemId, sourceItemId: f.sourceItemId, side: f.side,
