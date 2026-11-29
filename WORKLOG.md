@@ -34,6 +34,10 @@
 
 הערות pipeline.js הסותרות על S75 נוקו (הישנות נמחקו — הפורט הושלם); תאריכי D-118..D-121 תוקנו ל-29.11 (זמן ביצוע אמיתי; ללא שינוי תוכן ההכרעות); Erratum נוסף לרשומת שלב C; ISSUE_REGISTRY עודכן (Stage G — תוקן; D-121 — הושלם; mixed-font — סריקה; CFF — מגבלה מדויקת; השאר פתוחים כנדרש).
 
+### פריסה ואימות חי (הושלם)
+
+**ענף fix:** `ed8b6ec..ed07e0b` נדחף ל-origin (8 קומיטים: e2fb56e cleanup, d2610fd Stage-G+TOC, 3280870 D-121, 8d15343 H7+align+sweep, 1c2371c docs, 7783343+ed07e0b deploy). **main:** עותק התוכנית סומן כטיוטה/מיושן ב-47b20c1 (§9.6 — כרזת כותרת בלבד; תוכן ההחלטות לא נגע). **gh-pages:** `72d2fe6..2bd0829` — 4 קבצים השתנו (index.html, app.bundle.js, engine-worker.bundle.js, build-info.json); styles.css ו-_vl.txt זהים-ביטים גם קודם (md5 נבדק לפני ההעתקה — לא נוגעו). **ASSET_VERSION** ‏`2026-11-29-p0-p1` ×3 ב-index (מועד פריסה אמיתי; תוקן מהקדימה של 30.11 בגרסאות קודמות). **אימות חי מהאתר:** build-info — commit `7783343`, builtAt `2026-11-29T21:46:04Z` (=23:46 שעון ישראל), mode=manual; **app.bundle.js + engine-worker.bundle.js md5 זהים-ביטים לבנייה המקומית** (BUNDLE_BYTES_VERIFIED); ‏\_vl.txt md5 זהה (1d944dcf). אין workflows — פריסה ידנית כמקודם.
+
 ### פתוח (נשמר פתוח במפורש — לא להציג כסגור)
 
 P-2 (מול 9C.3 — אין benchmark לפי האיסור); W-10 (חוב נעילות היסטורי — לא נבדק מחדש); SHAAR-RASTER-01 (IMUD SVG מורכב); CFF (מדידה+shaping עובדים; outline/embedding לא); תמונות בהערות/wrap-around/DOCX; ברירת מחדל measure-impl נשארת table (ללא אישור משתמש); S74-y — מדווח בלבד; Production — לא מאושר (דורש קבלת משתמש מפורשת).
