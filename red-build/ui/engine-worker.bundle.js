@@ -10534,7 +10534,16 @@ function layoutSequence(sequence, opts = {}) {
         while (fillFrom < ex.kept.length && ex.kept[fillFrom].role === 'glue' && !ex.kept[fillFrom].internal) fillFrom++;
       }
       windowPreLines = preCount;
-      if (fillFrom >= ex.kept.length) continue;
+      if (fillFrom >= ex.kept.length) {
+        // **P1-images (29.11 — אובדן שורות במקטע שנצרך כולו; פגם קדום שנמצא
+        // באימות):** הגרידי מילא את כל המקטע (למשל מקטע הטקסט הקצר שלפני
+        // תמונה ממורכזת בפסקת-חלון) — ה-continue דילג על lines.push ושורות
+        // החלון שנאספו אבדו כליל (אובדן תוכן; התגלה כ-contentPreserved=false
+        // עם תמונה לא-פתורה בפרופיל IMUD, קיים גם בעץ 5da246d). עכשיו:
+        // השורות שנאספו נדחפות לפני המעבר למקטע הבא.
+        lines.push(...segLines);
+        continue;
+      }
       ex.kept.splice(0, fillFrom);
     }
     // **Iteration-003:** אילוץ החלון משולב במנגנון האילוץ הפר-שורה של הצפות

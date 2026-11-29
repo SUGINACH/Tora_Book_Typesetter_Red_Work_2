@@ -173,6 +173,9 @@ function createApp(doc, opts = {}) {
    */
   async function openProjectZipFile(bytes, fileName) {
     try {
+      // **P1 (29.11):** נרמול הגנתי — ArrayBuffer גולמי (קריאות חיצוניות/בדיקות
+      // חיות) הופך ל-Uint8Array; המוצר עצמו מעביר Uint8Array מ-pickBinaryFile.
+      if (bytes instanceof ArrayBuffer) bytes = new Uint8Array(bytes);
       if (!bytes || !bytes.length) { status.setNotice('פתיחת הפרויקט נכשלה: הקובץ ריק'); return false; }
       status.setEngineState('working', { label: 'פותח פרויקט…' });
       const res = await engine.requestImportProject({ bytes });
