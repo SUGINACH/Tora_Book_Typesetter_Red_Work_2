@@ -150,6 +150,25 @@ function typeset(rawText, settingsIn, env = {}) {
   settings['_marks-advance'] = 'combined';
   const eventLog = new EventLog(settings['trace-verbosity'] || 'standard'); // נצרך בפועל (P0-5)
   const ledger = new Ledger();
+  // **D-119 (30.11 — הכרעת משתמש #2: "קודם תהיה בחירה ברורה של הגופן (או נפילה
+  // לברירת מחדל), והמדידות יעשו רק אחרי זה!"):** שלב החלטת-הגופן מקדים את כל
+  // מדידה. כל תפקיד-גופן נפתר למשפחה קונקרטית רשומה; גופן שאינו רשום נופל
+  // לברירת המחדל בשרשרת מפורשת — ולא בשקט לטבלאות קירוב. ההחלטה מוחלת על
+  // מדידה+תצוגה+ייצוא כאחד (תצוגה=ייצוא מאותה בחירה), ומתועדת באירוע גלוי
+  // fonts-resolved (כולל כל נפילה). טהור — לא רושם גופנים ולא מודד כלום.
+  const fontDecision = require('../typography/font-resolution').resolveTypographyFonts(settings);
+  for (const _k of Object.keys(fontDecision.settings)) settings[_k] = fontDecision.settings[_k];
+  eventLog.emit('measure', 'fonts-resolved', {
+    rule: 'resolve-before-measure (D-119)',
+    roles: fontDecision.report.roles,
+    resolvedInline: fontDecision.report.resolvedInline,
+    resolvedCount: fontDecision.report.resolvedCount,
+    fallbackCount: fontDecision.report.fallbacks.length,
+    unresolvedCount: fontDecision.report.unresolved.length,
+    anyRegistered: fontDecision.report.anyRegistered,
+    fallbacks: fontDecision.report.fallbacks,
+    unresolved: fontDecision.report.unresolved.map(u => ({ key: u.key, reason: u.reason }))
+  });
   const notesMode = settings['note-placement-mode'];
   const parenScale = Number(settings['paren-style-scale']) || 1;
   // **S75 (בקשה 1) — מנוע יחיד (2ae45b9+) + W-4 (F-2.2, 27.11):** מצב הצבת

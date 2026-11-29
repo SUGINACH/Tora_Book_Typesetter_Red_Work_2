@@ -84,14 +84,24 @@ function toBareGematria(n) {
   return str;
 }
 
+/** **D-118 (30.11 — הכרעת משתמש #1: "מיספור עמודים\הערות עם\ללא גרשיים —
+ *  2 אפשרויות לבחירה בלוח ההגדרות; ברירת מחדל = ללא גרשיים"):** ההגדרה
+ *  gematria-geresh ('none'|'geresh', ברירת מחדל 'none') שולטת בפורמט הגימטריה
+ *  של הגיליון/תוויות ה-TOC **ושל סמני ההערות** (notes/markers) כאחד.
+ *  'none' (ברירת המחדל) = D-108 בדיוק — גימטריה חשופה, זהה-ביטים למצב
+ *  שקדם להגדרה. 'geresh' = מוסכמת הגרש/גרשיים הקנונית (toHebrewNumber,
+ *  D-37: א׳, כ״א, ה׳תש״ב) — הפורמט הישן של D-31/D-37 חוזר כבחירה מפורשת. */
 function formatPageNumber(value, settings) {
+  const withGeresh = !!(settings && settings['gematria-geresh'] === 'geresh');
   switch (settings['page-num-format']) {
     case 'decimal': return String(value);
     // **D-108:** מספר עמוד מוצג בגימטריה חשופה בלבד — הן הפורמט העברי
     // (ברירת המחדל; 'gematria' של ערכות IMUD נופל לכאן) והן חלק המספר
     // של daf-hebrew. אין גרש/גרשיים/מפריד בשום פוליו ובשום תווית TOC.
-    case 'daf-hebrew': return `דף ${toBareGematria(value)}`;
-    default: return toBareGematria(value);
+    // **D-118:** gematria-geresh='geresh' מוסיף את מוסכמת הגרש (D-37)
+    // כבחירה מפורשת של המשתמש — ברירת המחדל נשארת חשופה בדיוק.
+    case 'daf-hebrew': return `דף ${withGeresh ? toHebrewNumber(value) : toBareGematria(value)}`;
+    default: return withGeresh ? toHebrewNumber(value) : toBareGematria(value);
   }
 }
 

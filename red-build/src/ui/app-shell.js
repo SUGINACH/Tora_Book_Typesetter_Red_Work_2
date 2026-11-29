@@ -27,6 +27,10 @@ const { WorkerEngineClient, RESTART_ERROR } = require('./worker-client');
 const { classifyChange, getDebounceMs, policyTable } = require('./retypeset-policy');
 const { receivePageModel } = require('./page-model-transport'); // **שלב 8 פרוסה 2 (§4.3):** קליטת PageModel מעבר לגבול ה-Worker
 const { buildCaretMap } = require('./caret-map');
+// **D-121 (הכרעות #4+#5 — תמונות מסמך):** נכסי התמונות שהוסיף המשתמש
+// חיים בתהליך הראשי (מקור בתים אחד) ומועברים לעימוד/ייצוא דרך ה-resolver
+// הקנוני (transport מאומת זהות-תוכן; זהה נכס = אותו assetId במודל וב-PDF).
+const { AssetResolver } = require('../engine/assets/asset-resolver');
 
 const TABS = [
   { id: 'editor', label: '✍️ עורך' },
@@ -67,6 +71,71 @@ function createApp(doc, opts = {}) {
   let result = null;            // תוצאה מסוריאליזת פרוטוקול (D-65)
   let pageModelObj = null;      // **שלב 8 פרוסה 2 (§4.4):** PageModel שהתקבל מה-Worker — מאומת וקפוא מחדש
   const engineProfile = 'unified'; // **מנוע יחיד (2ae45b9):** אין עוד פרופיל legacy — קבוע לכל התוצאות
+  // ==================== D-121 (הכרעות #4+#5 — תמונות מסמך) ====================
+  // מאגר נכסי-התמונה של המסמך הנוכחי (resourcePath → bytes). הבתים מועברים
+  // עם כל requestTypeset (AssetResolver — אותם בתים מודדים ומוטמעים ב-PDF),
+  // והתצוגה/ייצוא ה-HTML פותרים אותם ל-data:URI מאותו מקור — מקור בתים אחד.
+  const docAssetBytes = new Map(); // resourcePath → Uint8Array
+  let docAssetResolver = new AssetResolver();
+  function resolveDocumentAssetUri(ref) {
+    try {
+      const b = docAssetBytes.get(String(ref));
+      if (!b || !b.length) return null;
+      const m = /\.([a-z0-9]+)$/i.exec(String(ref));
+      const ext = m ? m[1].toLowerCase() : '';
+      const mime = ext === 'png' ? 'image/png' : (ext === 'jpg' || ext === 'jpeg') ? 'image/jpeg' : 'application/octet-stream';
+      let bin = '';
+      const u8 = b instanceof Uint8Array ? b : new Uint8Array(b);
+      const CH = 0x8000;
+      for (let i = 0; i < u8.length; i += CH) bin += String.fromCharCode.apply(null, u8.subarray(i, i + CH));
+      return `data:${mime};base64,${btoa(bin)}`;
+    } catch (e) { return null; }
+  }
+  /** שם בטוח וייחודי תחת images/ (שימור שם המשתמש; מניעת התנגשות ודריסה). */
+  function uniqueImageResourcePath(fileName) {
+    const safeBase = String(fileName || 'image')
+      .replace(/\.[a-z0-9]+$/i, '')
+      .replace(/[\s\\/]+/g, '-')
+      .replace(/[^A-Za-z0-9א-ת._-]+/g, '')
+      .replace(/^[-.]+|[-.]+$/g, '') || 'image';
+    const ext = (/\.([a-z0-9]+)$/i.exec(String(fileName || '')) || [null, 'png'])[1].toLowerCase();
+    let candidate = `images/${safeBase}.${ext}`;
+    let n = 2;
+    while (docAssetBytes.has(candidate)) { candidate = `images/${safeBase}-${n}.${ext}`; n++; }
+    return candidate;
+  }
+  /**
+   * **D-121 (הכרעה #5 — יכולת הוספת תמונות):** קליטת קובץ תמונה מהעורך —
+   * קריאת בתים, נתיב בטוח, רישום בשני המאגרים (resolver לעימוד/ייצוא +
+   * מפת הבתים לתצוגה/HTML) והזרקת התחביר הקנוני `#images/<name>.c50#`
+   * (מרכז, 50% מרוחב הטור) במקום הסמן — התמונה מעומדת מיד דרך פעולת
+   * המסמך המפורשת (insert-text) בכל הנתיבים הקיימים.
+   */
+  async function onAddImageFile(file) {
+    try {
+      const name = file && file.name ? file.name : '';
+      const m = /\.(png|jpe?g)$/i.exec(name);
+      if (!m) {
+        status.setNotice('הוספת תמונה נכשלה: פורמט נתמך הוא PNG או JPG/JPEG בלבד');
+        return;
+      }
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      if (!bytes.length) { status.setNotice('הוספת תמונה נכשלה: הקובץ ריק'); return; }
+      const resourcePath = uniqueImageResourcePath(name);
+      const added = docAssetResolver.addBytes(resourcePath, bytes);
+      if (!added || added.ok === false) {
+        status.setNotice('הוספת תמונה נכשלה: ' + (added && added.message ? added.message : 'נכס לא חוקי'));
+        return;
+      }
+      docAssetBytes.set(resourcePath, bytes);
+      editor.insertAtCursor(`#${resourcePath}.c50#`);
+      text = editor.getText();
+      status.setNotice(`התמונה נוספה: ${resourcePath} (${(bytes.length / 1024).toFixed(1)}KB) — ממורכזת ברוחב 50%. תחביר: #נתיב.r80# = רוחב 80% ימין; .l/.c/.r = צד`);
+      onDocumentAction('insert-text', text); // נתיב מסמך מפורש — עימוד מידי
+    } catch (e) {
+      status.setNotice('הוספת תמונה נכשלה: ' + (e && e.message ? e.message : String(e)));
+    }
+  }
   let caretMapObj = null;
   let lightDirty = false, heavyDirty = false;
   let typesetGen = 0; // **S5.2 (5):** דור עימוד — מונה תוצאות שהושלמו; חוזה: st.gen (אודיט חי בוחן שינוי)
@@ -170,7 +239,10 @@ function createApp(doc, opts = {}) {
     // **פער 1 (S6.1):** מסמכי בדיקה — הזרקה דרך פעולת מסמך מפורשת (F-06)
     onGenerateTestDocument: (mode) => onGenerateTestDocument(mode),
     // **D-117-ב:** הקובץ הגדול — הורדה ופתיחה דרך פעולת מסמך מפורשת ('open')
-    onOpenVeryLongDocument: () => onOpenVeryLongDocument()
+    onOpenVeryLongDocument: () => onOpenVeryLongDocument(),
+    // **D-121 (הכרעה #5 — יכולת הוספת תמונות למסמך):** העורך מציג את הכפתור;
+    // הלוגיקה (קריאת בתים, נתיב בטוח, רישום נכס, הזרקת התחביר) ב-app-shell.
+    onRequestImageImport: (file) => onAddImageFile(file)
   });
 
   const settingsPanel = buildSettingsTab(doc, {
@@ -280,6 +352,9 @@ function createApp(doc, opts = {}) {
     // החיה מציירת GID-ים מהמודל (מתארי גליף) במקום shaping של הדפדפן.
     shapedGlyphs: (opts.imudLibrary && typeof opts.imudLibrary.shapedFontProvider === 'function')
       ? opts.imudLibrary.shapedFontProvider() : null,
+    // **D-121 (הכרעה #4):** פותר נכסי-תמונה של המסמך (resourcePath → data:URI)
+    // למקרין התצוגה — אותם בתים שנשלחים לעימוד/ייצוא (מקור בתים אחד).
+    resolveDocumentAsset: (ref) => resolveDocumentAssetUri(ref),
     // **פרוסה 3 (§2.3/§2.6-5):** שגיאת פרופיל ודיאגנוסטיקות מקרין המודל — גלויות
     // בפס המצב (אין השתקה; שום פריט לא נעלם בשקט).
     onProfileError: (msg) => status.setNotice('שגיאת תצוגה: ' + msg),
@@ -476,6 +551,9 @@ function createApp(doc, opts = {}) {
       const started = perf.now();
       const req = engine.requestTypeset({
         text, settings,
+        // **D-121 (הכרעה #4):** נכסי התמונות של המסמך — אותם בתים שהתצוגה
+        // מציגה וה-PDF מטמיע (transport מאומת זהות-תוכן בצד ה-Worker).
+        assets: docAssetResolver,
         onProgress: (m) => status.setEngineState('working', m) // "עמוד X מתוך Y"
       });
       const jobId = req && req.jobId ? req.jobId : null; // **S1-ה/U-2:** מזהה הריצה לתצוגה
@@ -551,6 +629,10 @@ function createApp(doc, opts = {}) {
       try { if (engine && typeof engine.cancel === 'function') engine.cancel(); } catch (e) { /* best-effort */ }
       text = '';
       editor.setText('');
+      // **D-121 (הכרעה #4):** ניקוי המסמך מנקה גם את נכסי התמונות שלו
+      // (נכסים ללא מסמך = זיכרון תקוע; ההפרדה לפי מסמך תיעשה בשמירת
+      // פרויקט). היעדר ניקוי היה משאיר בתים לנצח בעורך ריק.
+      try { docAssetBytes.clear(); docAssetResolver = new AssetResolver(); } catch (e) { /* best-effort */ }
       result = null;
       pageModelObj = null; // **פרוסה 2:** ניקוי המודל עם המסמך (engineProfile קבוע — המנוע היחיד הוא המאוחד)
       caretMapObj = null;
@@ -563,9 +645,10 @@ function createApp(doc, opts = {}) {
       status.setRunInfo({}); // **S1-ה/U-2:** ניקוי המסמך מרוקן גם את מידע הריצה
       return;
     }
-    if (action === 'paste' || action === 'import-txt' || action === 'open') {
+    if (action === 'paste' || action === 'import-txt' || action === 'open' || action === 'insert-text') {
       text = String(payload != null ? payload : '');
-      editor.setText(text);
+      // insert-text (D-121): הטקסט כבר הוזרק לעורך במקום הסמן — רק סנכרון.
+      if (action !== 'insert-text') editor.setText(text);
       onExplicitRetypeset(); // פעולת מסמך מפורשת — נתיב מיידי (progress מוצג)
     }
   }
@@ -804,6 +887,9 @@ function createApp(doc, opts = {}) {
         }
         const html = exportHtmlFromModel(pageModelObj, settings, doc, {
           title: (result.metadata && result.metadata['ספר']) || 'ספר',
+          // **D-121 (הכרעה #4):** פותר נכסי-תמונה ל-data:URI מוטמע — ה-HTML
+          // העצמאי offline שלם (תמונות המסמך מוטמעות בתוך הקובץ).
+          resolveDocumentAsset: (ref) => resolveDocumentAssetUri(ref),
           fontCss,
           // **שלב G (29.11 — TYP-SHAPING-01):** אותו ספק גופנים מעוצבים כמו התצוגה
           // החיה — ה-HTML המיוצא מקרין את אותם GID-ים/מיקומים מאותו PageModel.

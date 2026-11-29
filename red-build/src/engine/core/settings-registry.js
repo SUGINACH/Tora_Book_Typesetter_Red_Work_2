@@ -44,6 +44,13 @@ const registry = [
   K('h2-top-offset', 'number', 33, P.GRID, 'rng-h2-top-offset', ['layout/page-templates'], 'fx:h2-top-offset', { note: 'PT-05: מרחק עליון נפרד H2' }),
   K('column-divider-style', 'enum', 'none', P.GRID, 'sel-col-divider', ['decoration/dividers'], 'fx:col-divider', { enum: ['none', 'thin', 'dashed', 'double'], note: 'גובה = Math.min(שני הטורים) − 8px' }),
   K('page-num-format', 'enum', 'hebrew', P.GRID, 'sel-page-num-format', ['decoration/folio'], 'fx:folio-format', { enum: ['hebrew', 'decimal', 'daf-hebrew'] }),
+  // **D-118 (30.11 — הכרעת משתמש #1: "מיספור עמודים\הערות עם\ללא גרשיים, אלו
+  // 2 אפשרויות לבחירה בלוח ההגדרות. ברירת מחדל = ללא גרשיים"):** גרש במספור
+  // הגימטריה — הן בגיליון ובתוויות ה-TOC (folio.formatPageNumber) והן בסמני
+  // ההערות (markers.markerForSettings) — הגדרה אחת לשתי המערכות. 'none'
+  // (ברירת מחדל) = D-108 בדיוק (גימטריה חשופה; אפס שינוי); 'geresh' = מוסכמת
+  // הגרש/גרשיים הקנונית (D-37: א׳, כ״א, ה׳תש״ב).
+  K('gematria-geresh', 'enum', 'none', P.GRID, 'sel-gematria-geresh', ['decoration/folio', 'notes/markers'], 'fx:gematria-geresh', { enum: ['none', 'geresh'], note: 'D-118: גרשיים במספור גימטריה — גיליון וסמני הערות כאחד; none = גימטריה חשופה (D-108, ברירת המחדל), geresh = א׳/כ״א/ה׳תש״ב' }),
   // **S9 (D-61):** square/circle = מסגרות CSS (badge); parenthesis/squares = סוגריים טקסטואליים —
   // הפרדה נאמנה ל־V1 (page-num-frame-box/circle CSS) ול־Mapping פנייה 2 (parens/squares טקסט).
   K('page-num-frame', 'enum', 'none', P.GRID, 'sel-page-num-frame', ['decoration/folio'], 'fx:folio-frame', { enum: ['none', 'circle', 'square', 'parenthesis', 'squares', 'floral', 'diamond'] }),
@@ -130,7 +137,17 @@ const registry = [
   K('header-opening-center-source', 'enum', 'book-name', P.HEADERS, 'sel-ho-center', ['decoration/headers-builder'], 'fx:ho-center', { enum: HDR_SOURCES }),
   K('header-opening-left-source', 'enum', 'none', P.HEADERS, 'sel-ho-left', ['decoration/headers-builder'], 'fx:ho-left', { enum: HDR_SOURCES }),
   ...['recto', 'verso'].flatMap(side => ['right', 'center', 'left'].flatMap(pos => [
-    K(`header-${side}-${pos}-align`, 'enum', pos === 'right' ? 'right' : pos === 'left' ? 'left' : 'center', P.HEADERS, `sel-h${side[0]}${pos}-align`, ['decoration/headers-builder'], `fx:${side}-${pos}-align`, { enum: ['right', 'center', 'left'] }),
+    // **D-120 (30.11 — הכרעת משתמש #3: "4 מצבי יישור בלוח ההגדרות ובמנוע
+    // העמוד: 1. ימין 2. שמאל 3. מרכז (ברירת מחדל) 4. כותרות בצד ימין =
+    // ישור לשמאל, כותרות בצד שמאל = יישור לימין"):** עד כאן היישור היה
+    // נטען אך ללא השפעה (x נגזר מהמיקום בלבד; הספאן ברוחב הטקסט). כעת
+    // לכל סלוט 4 מצבים אמיתיים בתוך תיבת הסלוט (עוגן הסלוט ± רוחב
+    // header-{side}-{pos}-width-pct): 'right'/'left'/'center'/'mirror'.
+    // 'mirror' = יישור לפי הצד: סלוט ימין⇒שמאל, סלוט שמאל⇒ימין, מרכז⇒מרכז.
+    // ברירת המחדל 'center' שקולה זהה-ביטים למצב שקדם להגדרה (הטקסט ממורכז
+    // על עוגן הסלוט — RC-F1/גיאומטריית הייחוס בפרופיל IMUD, והנוסחאות
+    // הקיימות בפרופיל DP).
+    K(`header-${side}-${pos}-align`, 'enum', 'center', P.HEADERS, `sel-h${side[0]}${pos}-align`, ['decoration/headers-builder', 'layout/structural-stamps', 'core/materialize', 'output/pagemodel-dom-renderer'], `fx:${side}-${pos}-align`, { enum: ['right', 'center', 'left', 'mirror'], note: 'D-120: יישור הטקסט בתוך תיבת הסלוט; mirror = ימין⇒שמאל, שמאל⇒ימין (לפי צד הסלוט); ברירת מחדל center' }),
     K(`header-${side}-${pos}-width-pct`, 'number', 33, P.HEADERS, `rng-h${side[0]}${pos}-width`, ['decoration/headers-builder'], `fx:${side}-${pos}-width`, { min: 5, max: 90 }),
     // **S9 (D-61):** גופן/גודל/טקסט מותאם לכל סלוט — עצמאות מלאה (bc7892f locked forever)
     K(`header-${side}-${pos}-font`, 'font', 'David HB', P.HEADERS, `sel-h${side[0]}${pos}-font`, ['decoration/headers-builder'], `fx:${side}-${pos}-font`),

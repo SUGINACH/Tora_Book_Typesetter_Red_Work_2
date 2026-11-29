@@ -528,7 +528,16 @@ function renderModelPage(mp, settings, doc, opts = {}) {
     el.style.left = `${px2(im.x)}px`; el.style.top = `${px2(im.y)}px`;
     el.style.width = `${px2(im.w)}px`; el.style.height = `${px2(im.h)}px`;
     const ref = im.resourcePath || null;
-    const uri = ref ? (resolveAssetRef(ref) || {}).uri : null;
+    // **D-121 (הכרעה #4 — תמונות מסמך):** הפניות של נכסי-מסמך (נתיב יחסי,
+    // למשל images/pic.png) נפתרות ל-data:URI דרך פותר הנכסים של הקורא
+    // (התצוגה החיה: מאגר נכסי המסמך של האפליקציה; ייצוא HTML: אותם בתים)
+    // — ולא כ-URL יחסי שבור שהיה נכשל בטעינה. הפניות imud: נשארות ב-resolver
+    // העיטורים (asset-registry). לא נפתר ⇒ אבחון גלוי (asset-missing).
+    let uri = null;
+    if (ref) {
+      if (ref.startsWith('imud:')) uri = (resolveAssetRef(ref) || {}).uri || null;
+      else if (typeof (opts.resolveDocumentAsset) === 'function') uri = opts.resolveDocumentAsset(ref) || null;
+    }
     if (uri) {
       el.style.backgroundImage = `url("${uri}")`;
       el.style.backgroundSize = '100% 100%';

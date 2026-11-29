@@ -86,7 +86,12 @@ function exportHtmlFromModel(model, settings, doc, meta = {}) {
     // **שלב G (29.11 — TYP-SHAPING-01):** ספק הגופנים המעוצבים עובר למקרין —
     // מילים עם רשומות sg (measure-impl='shaped') מוקרנות כאן גם הן ממתארי
     // הגליף (GID) ולא דרך textContent שהדפדפן מעצב מחדש — תצוגה=ייצוא=PDF.
-    pagesHtml.push(elementOuterHtml(renderModelPage(mp, settings, doc, { tocLinks, shapedGlyphs: meta.shapedGlyphs || null })));
+    // **D-121 (הכרעה #4 — תמונות מסמך):** פותר נכסי-תמונה לייצוא ה-HTML
+    // (resourcePath → data:URI מהבתים שבידי הקורא — offline שלם).
+    pagesHtml.push(elementOuterHtml(renderModelPage(mp, settings, doc, {
+      tocLinks, shapedGlyphs: meta.shapedGlyphs || null,
+      resolveDocumentAsset: typeof meta.resolveDocumentAsset === 'function' ? meta.resolveDocumentAsset : null
+    })));
   }
   const sizeMm = pageMmOf(settings);
   const pageRules = settings['export-html-page-rules'] !== false
@@ -153,6 +158,9 @@ function exportPdfFromModel(model, settingsIn, fontBytes, fontName, opts = {}) {
     const pages = model.pages.map(mp => ({
       width: mp.geometry.width, height: mp.geometry.height,
       type: mp.type,
+      // **D-121 (הכרעה #4 — תמונות מסמך):** תמונות ה-inline מהמודל (מיקום
+      // סופי + assetId) — הכותב מטמיע ומצייר לפי מפת docImages (assetId→JPEG).
+      images: mp.images || [],
       spanning: mp.spanning ? { lines: mp.lines.filter(l => l.area === 'spanning') } : null,
       // **Iteration-001 (legacy parity):** רשומות-צל (h3band-shadow) הן רזרבציות
       // מתוכננות בלי הקרנה — אין להן דיו והן אינן מגיעות לכותב ה-PDF.
@@ -394,7 +402,9 @@ function exportPdfFromModel(model, settingsIn, fontBytes, fontName, opts = {}) {
       font4: fontForWriter4, font5: fontForWriter5, font6: fontForWriter6,
       extraFonts, settings, outline, tocLinks,
       // **שלב F:** גופני glyph מעוצבים (אופט-אין — ריק בברירת המחדל)
-      shapedFonts: shapedFontsForWriter
+      shapedFonts: shapedFontsForWriter,
+      // **D-121 (הכרעה #4):** תמונות מסמך — assetId → JPEG (הוכן ב-Worker)
+      docImages: (opts.docImages instanceof Map) ? opts.docImages : null
     });
     return {
       ok: true, bytes,

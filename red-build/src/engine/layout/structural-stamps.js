@@ -446,6 +446,15 @@ function stampHeaderSlots(page, settings, measure) {
     // גם לרינדור, והכותרת הודפסה זעירה.
     const slotSize = Number(s.sizePt) > 0 ? Number(s.sizePt) : 9;
     const w = Math.max(1, Math.round(sMeasure.measureTextWidth(t, slotSize)));
+    // **D-120 (30.11 — הכרעת משתמש #3: 4 מצבי יישור לכותרות העליונות):**
+    // פענוח 'mirror' ליישור אפקטיבי לפי צד הסלוט — מקור יחיד בחותמת:
+    // סלוט ימין⇒שמאל, סלוט שמאל⇒ימין, מרכז⇒מרכז. שאר הערכים עוברים כמו
+    // שהם; ה-x לפי היישור האפקטיבי נקבע ב-materialize (תיבת הסלוט =
+    // עוגן ± header-{side}-{pos}-width-pct). ברירת המחדל 'center' זהה-ביטים
+    // למצב שקדם להגדרה.
+    const alignEffective = s.align === 'mirror'
+      ? (s.pos === 'right' ? 'left' : s.pos === 'left' ? 'right' : 'center')
+      : (s.align === 'right' || s.align === 'left' ? s.align : 'center');
     // **RC-HDR2-20261127 (היפוך RC-HDR):** הכותרת העליונה חייבת להיות **מעל**
     // קו המפריד (hdr-rule ב-y=82.67 — decoration/gate-design) כמו בייחוס
     // (old-engine: פס גליפים 42.56–57.56pt ⇒ בסיס 71.9px = GEO.HEADER_BASELINE).
@@ -460,7 +469,7 @@ function stampHeaderSlots(page, settings, measure) {
         if (Number.isFinite(v) && v > 0) ascentEm = v;
       }
     } catch (e) { /* נפילה מכוילת 0.75em */ }
-    return { pos: s.pos, align: s.align, text: t, w, sizePt: slotSize, ascentEm,
+    return { pos: s.pos, align: alignEffective, alignRaw: s.align, text: t, w, sizePt: slotSize, ascentEm,
       ...(hdrAnchor != null ? { baselineY: hdrAnchor } : {}),
       ...(sKey ? { fontKey: sKey } : {}), ...(s.color ? { color: s.color } : {}) };
   });

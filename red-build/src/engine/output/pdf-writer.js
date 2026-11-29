@@ -253,6 +253,11 @@ function pdfActualTextHex(text) {
  */
 function writePdf(opts) {
   const { pages, pageSizeMm, font, font2, font3, font4, font5, font6, settings, outline, tocLinks } = opts;
+  // **D-121 (30.11 — הכרעת משתמש #4 "להוסיף תמיכה לתמונות"):** תמונות מסמך
+  // (inline `#path/to/img.png.c50#`) מה-PageModel — מפת assetId → JPEG שהוכן
+  // ב-Worker (document-image-raster; JPEG מעבר-ישיר, אחרים OffscreenCanvas).
+  // מנופה לפי assetId — תמונה חוזרת מוטמעת פעם אחת.
+  const docImages = (opts && opts.docImages instanceof Map) ? opts.docImages : null;
   const pdf = new PdfBuilder();
 
   const wPt = pageSizeMm.w * MM_TO_PT;
@@ -357,6 +362,20 @@ function writePdf(opts) {
         imageEntries.push(entry);
       }
     }
+    // **D-121 (הכרעה #4):** תמונות מסמך (inline #path#) — XObject ייעודי לפי
+    // assetId (דדופליקציה טבעית: תמונה חוזרת = עצם אחד), מוכנסות לכל
+    // המפתחות שנמצאו בעמודים ובכלל. חסר רסטר (נכס לא פוענח/סביבה בלי
+    // OffscreenCanvas) ⇒ התמונה אינה מצוירת ואינה מוטמעת — המפתחות
+    // מדווחים על ידי הפרוטוקול (missing), לא השמטה שקטה בכותב.
+    for (const im of (pg.images || [])) {
+      const raster = im && im.assetId != null && docImages ? docImages.get(String(im.assetId)) : null;
+      if (!raster || !raster.jpeg) continue;
+      if (!imageByRaster.has(raster)) {
+        const entry = { raster, id: pdf.reserve(), name: `Im${imageEntries.length + 1}` };
+        imageByRaster.set(raster, entry);
+        imageEntries.push(entry);
+      }
+    }
   }
   for (const entry of imageEntries) {
     const jpeg = entry.raster.jpeg;
@@ -401,6 +420,21 @@ function writePdf(opts) {
       const xPt = d.x * PX_TO_PT;
       const yTopPt = hPt - (d.y + d.h) * PX_TO_PT;
       ops.push(`q ${round2(d.w * PX_TO_PT)} 0 0 ${round2(d.h * PX_TO_PT)} ${round2(xPt)} ${round2(yTopPt)} cm /${entry.name} Do Q`);
+    }
+    // **D-121 (הכרעה #4 — תמונות מסמך):** ציור תמונות ה-inline מהמודל —
+    // אחרי עיטורי הרקע, לפני כל דיו טקסט. הגיאומטריה הסופית (x/y/w/h
+    // ב-px@96) מה-PageModel בלבד (§4.2 — ההחלטות התקבלו בתכנון); הכותב
+    // רק מקרין px→pt + היפוך y — כמו עיטורי הרסטר. רסטר חסר ⇒ דילוג
+    // מתועד (הפרוטוקול מדווח missing; אין השלמה שקטה).
+    for (const im of (pg.images || [])) {
+      if (!im || im.x == null || im.y == null || im.w == null || im.h == null) continue;
+      const raster = im.assetId != null && docImages ? docImages.get(String(im.assetId)) : null;
+      if (!raster || !raster.jpeg) continue;
+      const entry = imageByRaster.get(raster);
+      if (!entry) continue;
+      const ixPt = im.x * PX_TO_PT;
+      const iyTopPt = hPt - (im.y + im.h) * PX_TO_PT;
+      ops.push(`q ${round2(im.w * PX_TO_PT)} 0 0 ${round2(im.h * PX_TO_PT)} ${round2(ixPt)} ${round2(iyTopPt)} cm /${entry.name} Do Q`);
     }
     // **S6.0 (R5-M2 — צבע דביק):** מצב מילוי נוכחי לכל אורך מסלול התוכן
     // של העמוד. בעבר 'rg' נפלט רק למילים צבועות ולא אופס לעולם ⇒ מילה
@@ -931,6 +965,13 @@ function writePdf(opts) {
     for (const d of (pg.decorations || [])) {
       const e = d && d.raster ? imageByRaster.get(d.raster) : null;
       if (e) pageImages.push(e);
+    }
+    // **D-121 (הכרעה #4):** תמונות מסמך — אותו משאב /XObject לפי הכרך בעמוד
+    // (הציור בעצם התוכן כבר קיים; בלי רישום זה ה-Do נכשל בשקט בכל מציג).
+    for (const im of (pg.images || [])) {
+      const raster = im && im.assetId != null && docImages ? docImages.get(String(im.assetId)) : null;
+      const e = raster ? imageByRaster.get(raster) : null;
+      if (e && !pageImages.includes(e)) pageImages.push(e);
     }
     const xobjRes = pageImages.length ? ` /XObject << ${pageImages.map(e => `/${e.name} ${e.id} 0 R`).join(' ')} >>` : '';
     pdf.put(pageIds[i], `<< /Type /Page /Parent ${ID.pages} 0 R /MediaBox ${mediabox} /TrimBox ${trimbox} /BleedBox ${bleedbox} /Resources << ${fontRes}${xobjRes} >> /Contents ${contentIds[i]} 0 R${annotsStr} >>`);

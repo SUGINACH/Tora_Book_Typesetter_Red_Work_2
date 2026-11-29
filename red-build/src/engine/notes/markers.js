@@ -44,6 +44,13 @@ function hebrewBare(index1Based) {
  *  בהערות"); 'hebrew-geresh' נשמר כבחירה מפורשת בלבד. */
 function markerFor(index1Based, style, opts) {
   const separator = opts && opts.separator != null ? String(opts.separator) : '.';
+  // **D-118 (30.11 — הכרעת משתמש #1: "מיספור עמודים\הערות עם\ללא גרשיים,
+  // ברירת מחדל = ללא גרשיים"):** ההגדרה gematria-geresh ('none'|'geresh',
+  // ברירת מחדל 'none') שולטת בגרש של הסמנים כאן ושל הגיליון (folio.js) כאחד.
+  // opts.geresh=true ⇒ הסגנון 'hebrew' מקבל מוסכמת גרש (hebrewMarkFinish);
+  // ברירת המחדל — חשוף+מפריד, זהה-ביטים למצב שקדם להגדרה. 'hebrew-geresh'
+  // נשאר בחירה מפורשת כפי שהיא (גרש מאולץ, בלי מפריד) — גבול D-108 נשמר.
+  const withGeresh = !!(opts && opts.geresh);
   switch (style) {
     case 'decimal': return String(index1Based);
     case 'parenthesis': return `(${index1Based})`;
@@ -51,8 +58,10 @@ function markerFor(index1Based, style, opts) {
       const n = ((index1Based - 1) % 3) + 1; // *,**,*** ואז חוזר — policy מקובלת
       return '*'.repeat(n) + (index1Based > 3 ? String(Math.ceil(index1Based / 3)) : '');
     }
-    case 'hebrew':
-      return hebrewBare(index1Based) + separator;
+    case 'hebrew': {
+      const bare = hebrewBare(index1Based);
+      return (withGeresh ? hebrewMarkFinish(bare) : bare) + separator;
+    }
     case 'hebrew-geresh':
     default: {
       let i = index1Based - 1, s = '';
@@ -235,7 +244,11 @@ function markerForSettings(index1Based, settings) {
   const style = s['footnote-marker-style'];
   const sep = s['note-num-separator'] != null ? s['note-num-separator']
     : (s._imudRaw && s._imudRaw['note-num-separator'] != null ? s._imudRaw['note-num-separator'] : '.');
-  return markerFor(index1Based, style, { separator: sep });
+  // **D-118 (הכרעה #1):** גרש בסמנים לפי אותה ההגדרה ששולטת בגיליון
+  // (gematria-geresh; ברירת מחדל 'none' = אפס שינוי).
+  const geresh = s['gematria-geresh'] === 'geresh'
+    || (s['gematria-geresh'] == null && s._imudRaw && s._imudRaw['gematria-geresh'] === 'geresh');
+  return markerFor(index1Based, style, { separator: sep, geresh });
 }
 
 module.exports = { markerFor, markerForSettings, makeCounter, hebrewMarkFinish, hebrewBare, HEB_LETTERS, renumberPageScopedMarkers, markerFragmentOf, MARK_TAG: '\uE102' };

@@ -79,6 +79,7 @@ function _resolverForAssets(assetsMsg) {
 /** **פרוסה 5 (§4):** תוצאת העימוד האחרונה בזיכרון ה-Worker — ה-PageModel שלה
  * משמש את ייצוא ה-PDF בפרופיל המאוחד (אותו מודל שנשלח ל-UI; אין עימוד שני). */
 let _lastTypesetResult = null;
+let _lastDocAssets = null; // D-121: נכסי המסמך של הריצה האחרונה (להטמעת תמונות בייצוא)
 
 function handleRegisterFont(msg, post) {
   try {
@@ -143,7 +144,17 @@ async function handleExportRequest(msg, post) {
           if (r && r.jpeg && !rasters.get(key)) rasters.set(key, r);
         }
       }
-      const res = exportPdfFromModel(_lastTypesetResult.pageModel, msg.settings, u8, msg.fontName, rasters ? { rasters } : {});
+      // **D-121 (הכרעה #4 — תמונות מסמך):** הכנת מפת assetId→JPEG לכל
+      // תמונות ה-inline במודל מהבתים של ה-resolver האחרון (JPEG מעבר ישיר;
+      // רסטרים אחרים דרך OffscreenCanvas). סביבה בלי התמיכה ⇒ מפה חלקית
+      // והתמונות החסרות מדווחות ב-info.w8 — אין השלמה שקטה.
+      let docImages = null;
+      try {
+        const { buildDocumentImageRasters } = require('../engine/output/document-image-raster');
+        docImages = await buildDocumentImageRasters(_lastTypesetResult.pageModel, _lastDocAssets);
+      } catch (e) { docImages = null; }
+      const res = exportPdfFromModel(_lastTypesetResult.pageModel, msg.settings, u8, msg.fontName,
+        { ...(rasters ? { rasters } : {}), ...(docImages && docImages.size ? { docImages } : {}) });
       if (!res.ok) { post({ type: 'export-result', jobId: msg.jobId, kind: 'pdf', ok: false, error: res.error }); return; }
       // **W-8 אבחון:** סטטיסטיקת רסטרים בפועל בתוך info (לא בהודעת משתמש) —
       // אבחון פערי דיו DOM↔PDF בלי השתקה שקטה; לא חוזה ממשק.
@@ -152,7 +163,8 @@ async function handleExportRequest(msg, post) {
         const imgDecos = _lastTypesetResult.pageModel.pages.reduce((s, p) => s + ((p.decorations || []).filter(d => d && d.ink && d.ink.type === 'image').length), 0);
         const withImageField = _lastTypesetResult.pageModel.pages.reduce((s, p) => s + ((p.decorations || []).filter(d => d && d.image).length), 0);
         res.info = res.info || {};
-        res.info.w8 = `deco=${decoTotal} inkImage=${imgDecos} imageField=${withImageField} rasters=${rasters ? rasters.size : 0} mainSvg=${msg.svgRasters ? Object.keys(msg.svgRasters).length : 0}`;
+        const docImgTotal = _lastTypesetResult.pageModel.pages.reduce((s, p) => s + ((p.images || []).length), 0);
+        res.info.w8 = `deco=${decoTotal} inkImage=${imgDecos} imageField=${withImageField} rasters=${rasters ? rasters.size : 0} mainSvg=${msg.svgRasters ? Object.keys(msg.svgRasters).length : 0} docImages=${docImages ? docImages.size : 0}/${docImgTotal}`;
       } catch (e) { /* אבחון בלבד */ }
       post({ type: 'export-result', jobId: msg.jobId, kind: 'pdf', ok: true, bytes: new Uint8Array(res.bytes), info: res.info || null });
       return;
@@ -208,6 +220,10 @@ function createEngineWorkerMain(post, options = {}) {
       // תיקון ביקורת PR #22: ההודעה מגיעה מהלקוח החי (requestTypeset.assets) ולא
       // רק תיאורטית; ה-resolver משוחזר במטמון לפי זהות ה-transport (בלי פענוח חוזר).
       const docAssets = _resolverForAssets(msg.assets);
+      // **D-121 (הכרעה #4 — תמונות מסמך):** ה-resolver של הריצה האחרונה נשמר
+      // לייצוא — תמונות ה-inline מה-PageModel מוטמעות ב-PDF מהבתים של אותם
+      // נכסים שהעימוד מדד (אותה זהות; אין מקור בתים שני).
+      _lastDocAssets = docAssets && typeof docAssets.resolve === 'function' ? docAssets : null;
       const typographyRuntime = getTypographyRuntime();
       if (requireTypographyRuntime && (!typographyRuntime ||
           !typographyRuntime.unicode || typographyRuntime.unicode.unicodeVersion !== '18.0.0' ||

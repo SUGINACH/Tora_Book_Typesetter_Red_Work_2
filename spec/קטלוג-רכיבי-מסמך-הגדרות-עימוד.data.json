@@ -217,7 +217,7 @@
     }
   },
   "counts": {
-    "settings": 256,
+    "settings": 257,
     "auditRows": 253,
     "legacyDefaults": 265,
     "dispositionEntries": 169,
@@ -563,6 +563,34 @@
       "consumers": "decoration/folio",
       "readBy": "engine/core/legacy-settings-map.js<br>engine/decoration/folio.js<br>engine/output/project-io.js",
       "affects": "YES (folio)"
+    },
+    {
+      "id": "gematria-geresh",
+      "control": "sel-gematria-geresh",
+      "panel": "רשת העמוד ומספור",
+      "panelKey": "GRID",
+      "label": "גרשיים במספור גימטריה (גיליון וסמני הערות)",
+      "type": "enum",
+      "default": "none",
+      "options": [
+        "none",
+        "geresh"
+      ],
+      "min": null,
+      "max": null,
+      "step": null,
+      "note": "D-118 (הכרעת משתמש #1): עם/בלי גרשיים במספור גימטריה — הגיליון/תוויות TOC וסמני ההערות כאחד; ברירת מחדל none = גימטריה חשופה (D-108, אפס שינוי); geresh = מוסכמת D-37 (א׳/כ״א/ה׳תש״ב)",
+      "element": {
+        "code": "page-grid-folio",
+        "name": "רשת העמוד ומספור",
+        "description": "גאומטריה, שוליים, טורים ומספור עמודים."
+      },
+      "description": "גרשיים במספור הגימטריה של הגיליון, תוויות תוכן-העניינים וסמני ההערות — שתי אפשרויות לבחירה בלוח ההגדרות; ברירת המחדל ללא גרשיים.",
+      "history": "D-118: 30.11 — הגדרה חדשה (הכרעת משתמש #1); consumers: decoration/folio + notes/markers.",
+      "legacyKeys": [],
+      "consumers": "decoration/folio, notes/markers",
+      "readBy": "engine/decoration/folio.js<br>engine/notes/markers.js",
+      "affects": "visual-only"
     },
     {
       "id": "page-num-frame",
@@ -2971,23 +2999,24 @@
       "panelKey": "HEADERS",
       "label": "עמוד ימני — סלוט ימין — יישור",
       "type": "enum",
-      "default": "right",
+      "default": "center",
       "options": [
         "right",
         "center",
-        "left"
+        "left",
+        "mirror"
       ],
       "min": null,
       "max": null,
       "step": null,
-      "note": "",
+      "note": "D-120 (הכרעת משתמש #3): 4 מצבי יישור אמיתיים בתוך תיבת הסלוט; mirror = ימין⇒שמאל, שמאל⇒ימין; ברירת מחדל center (זהה למצב שקדם להגדרה)",
       "element": {
         "code": "header-recto-right",
         "name": "סלוט כותרת עליונה recto right",
         "description": "מקור תוכן, יישור, רוחב, גופן, גודל וצבע של סלוט עצמאי."
       },
       "description": "עמוד ימני — סלוט ימין — יישור: מקור תוכן, יישור, רוחב, גופן, גודל וצבע של סלוט עצמאי.",
-      "history": "",
+      "history": " D-120: enum+mirror, default→center.",
       "legacyKeys": [],
       "importedValue": null,
       "importEvidence": "",
@@ -3153,19 +3182,20 @@
       "options": [
         "right",
         "center",
-        "left"
+        "left",
+        "mirror"
       ],
       "min": null,
       "max": null,
       "step": null,
-      "note": "",
+      "note": "D-120 (הכרעת משתמש #3): 4 מצבי יישור אמיתיים בתוך תיבת הסלוט; mirror = ימין⇒שמאל, שמאל⇒ימין; ברירת מחדל center (זהה למצב שקדם להגדרה)",
       "element": {
         "code": "header-recto-center",
         "name": "סלוט כותרת עליונה recto center",
         "description": "מקור תוכן, יישור, רוחב, גופן, גודל וצבע של סלוט עצמאי."
       },
       "description": "עמוד ימני — סלוט מרכז — יישור: מקור תוכן, יישור, רוחב, גופן, גודל וצבע של סלוט עצמאי.",
-      "history": "",
+      "history": " D-120: enum+mirror, default→center.",
       "legacyKeys": [],
       "importedValue": null,
       "importEvidence": "",
@@ -3327,23 +3357,24 @@
       "panelKey": "HEADERS",
       "label": "עמוד ימני — סלוט שמאל — יישור",
       "type": "enum",
-      "default": "left",
+      "default": "center",
       "options": [
         "right",
         "center",
-        "left"
+        "left",
+        "mirror"
       ],
       "min": null,
       "max": null,
       "step": null,
-      "note": "",
+      "note": "D-120 (הכרעת משתמש #3): 4 מצבי יישור אמיתיים בתוך תיבת הסלוט; mirror = ימין⇒שמאל, שמאל⇒ימין; ברירת מחדל center (זהה למצב שקדם להגדרה)",
       "element": {
         "code": "header-recto-left",
         "name": "סלוט כותרת עליונה recto left",
         "description": "מקור תוכן, יישור, רוחב, גופן, גודל וצבע של סלוט עצמאי."
       },
       "description": "עמוד ימני — סלוט שמאל — יישור: מקור תוכן, יישור, רוחב, גופן, גודל וצבע של סלוט עצמאי.",
-      "history": "",
+      "history": " D-120: enum+mirror, default→center.",
       "legacyKeys": [],
       "importedValue": null,
       "importEvidence": "",
@@ -3505,23 +3536,24 @@
       "panelKey": "HEADERS",
       "label": "עמוד שמאלי — סלוט ימין — יישור",
       "type": "enum",
-      "default": "right",
+      "default": "center",
       "options": [
         "right",
         "center",
-        "left"
+        "left",
+        "mirror"
       ],
       "min": null,
       "max": null,
       "step": null,
-      "note": "",
+      "note": "D-120 (הכרעת משתמש #3): 4 מצבי יישור אמיתיים בתוך תיבת הסלוט; mirror = ימין⇒שמאל, שמאל⇒ימין; ברירת מחדל center (זהה למצב שקדם להגדרה)",
       "element": {
         "code": "header-verso-right",
         "name": "סלוט כותרת עליונה verso right",
         "description": "מקור תוכן, יישור, רוחב, גופן, גודל וצבע של סלוט עצמאי."
       },
       "description": "עמוד שמאלי — סלוט ימין — יישור: מקור תוכן, יישור, רוחב, גופן, גודל וצבע של סלוט עצמאי.",
-      "history": "",
+      "history": " D-120: enum+mirror, default→center.",
       "legacyKeys": [],
       "importedValue": null,
       "importEvidence": "",
@@ -3687,19 +3719,20 @@
       "options": [
         "right",
         "center",
-        "left"
+        "left",
+        "mirror"
       ],
       "min": null,
       "max": null,
       "step": null,
-      "note": "",
+      "note": "D-120 (הכרעת משתמש #3): 4 מצבי יישור אמיתיים בתוך תיבת הסלוט; mirror = ימין⇒שמאל, שמאל⇒ימין; ברירת מחדל center (זהה למצב שקדם להגדרה)",
       "element": {
         "code": "header-verso-center",
         "name": "סלוט כותרת עליונה verso center",
         "description": "מקור תוכן, יישור, רוחב, גופן, גודל וצבע של סלוט עצמאי."
       },
       "description": "עמוד שמאלי — סלוט מרכז — יישור: מקור תוכן, יישור, רוחב, גופן, גודל וצבע של סלוט עצמאי.",
-      "history": "",
+      "history": " D-120: enum+mirror, default→center.",
       "legacyKeys": [],
       "importedValue": null,
       "importEvidence": "",
@@ -3861,23 +3894,24 @@
       "panelKey": "HEADERS",
       "label": "עמוד שמאלי — סלוט שמאל — יישור",
       "type": "enum",
-      "default": "left",
+      "default": "center",
       "options": [
         "right",
         "center",
-        "left"
+        "left",
+        "mirror"
       ],
       "min": null,
       "max": null,
       "step": null,
-      "note": "",
+      "note": "D-120 (הכרעת משתמש #3): 4 מצבי יישור אמיתיים בתוך תיבת הסלוט; mirror = ימין⇒שמאל, שמאל⇒ימין; ברירת מחדל center (זהה למצב שקדם להגדרה)",
       "element": {
         "code": "header-verso-left",
         "name": "סלוט כותרת עליונה verso left",
         "description": "מקור תוכן, יישור, רוחב, גופן, גודל וצבע של סלוט עצמאי."
       },
       "description": "עמוד שמאלי — סלוט שמאל — יישור: מקור תוכן, יישור, רוחב, גופן, גודל וצבע של סלוט עצמאי.",
-      "history": "",
+      "history": " D-120: enum+mirror, default→center.",
       "legacyKeys": [],
       "importedValue": null,
       "importEvidence": "",

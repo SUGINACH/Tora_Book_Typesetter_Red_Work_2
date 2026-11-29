@@ -174,6 +174,23 @@ const BINDINGS = [
     "note": null
   },
   {
+    "id": "gematria-geresh",
+    "control": "sel-gematria-geresh",
+    "panel": "רשת העמוד ומספור",
+    "panelKey": "GRID",
+    "labelHe": "גרשיים במספור גימטריה (גיליון וסמני הערות)",
+    "type": "enum",
+    "def": "none",
+    "enum": [
+      "none",
+      "geresh"
+    ],
+    "min": null,
+    "max": null,
+    "step": null,
+    "note": "D-118: גרשיים במספור גימטריה — גיליון וסמני הערות כאחד; none = גימטריה חשופה (D-108, ברירת המחדל), geresh = א׳/כ״א/ה׳תש״ב"
+  },
+  {
     "id": "page-num-frame",
     "control": "sel-page-num-frame",
     "panel": "רשת העמוד ומספור",
@@ -1459,16 +1476,17 @@ const BINDINGS = [
     "panelKey": "HEADERS",
     "labelHe": "עמוד ימני — סלוט ימין — יישור",
     "type": "enum",
-    "def": "right",
+    "def": "center",
     "enum": [
       "right",
       "center",
-      "left"
+      "left",
+      "mirror"
     ],
     "min": null,
     "max": null,
     "step": null,
-    "note": null
+    "note": "D-120: יישור הטקסט בתוך תיבת הסלוט; mirror = ימין⇒שמאל, שמאל⇒ימין (לפי צד הסלוט); ברירת מחדל center"
   },
   {
     "id": "header-recto-right-width-pct",
@@ -1551,12 +1569,13 @@ const BINDINGS = [
     "enum": [
       "right",
       "center",
-      "left"
+      "left",
+      "mirror"
     ],
     "min": null,
     "max": null,
     "step": null,
-    "note": null
+    "note": "D-120: יישור הטקסט בתוך תיבת הסלוט; mirror = ימין⇒שמאל, שמאל⇒ימין (לפי צד הסלוט); ברירת מחדל center"
   },
   {
     "id": "header-recto-center-width-pct",
@@ -1635,16 +1654,17 @@ const BINDINGS = [
     "panelKey": "HEADERS",
     "labelHe": "עמוד ימני — סלוט שמאל — יישור",
     "type": "enum",
-    "def": "left",
+    "def": "center",
     "enum": [
       "right",
       "center",
-      "left"
+      "left",
+      "mirror"
     ],
     "min": null,
     "max": null,
     "step": null,
-    "note": null
+    "note": "D-120: יישור הטקסט בתוך תיבת הסלוט; mirror = ימין⇒שמאל, שמאל⇒ימין (לפי צד הסלוט); ברירת מחדל center"
   },
   {
     "id": "header-recto-left-width-pct",
@@ -1723,16 +1743,17 @@ const BINDINGS = [
     "panelKey": "HEADERS",
     "labelHe": "עמוד שמאלי — סלוט ימין — יישור",
     "type": "enum",
-    "def": "right",
+    "def": "center",
     "enum": [
       "right",
       "center",
-      "left"
+      "left",
+      "mirror"
     ],
     "min": null,
     "max": null,
     "step": null,
-    "note": null
+    "note": "D-120: יישור הטקסט בתוך תיבת הסלוט; mirror = ימין⇒שמאל, שמאל⇒ימין (לפי צד הסלוט); ברירת מחדל center"
   },
   {
     "id": "header-verso-right-width-pct",
@@ -1815,12 +1836,13 @@ const BINDINGS = [
     "enum": [
       "right",
       "center",
-      "left"
+      "left",
+      "mirror"
     ],
     "min": null,
     "max": null,
     "step": null,
-    "note": null
+    "note": "D-120: יישור הטקסט בתוך תיבת הסלוט; mirror = ימין⇒שמאל, שמאל⇒ימין (לפי צד הסלוט); ברירת מחדל center"
   },
   {
     "id": "header-verso-center-width-pct",
@@ -1899,16 +1921,17 @@ const BINDINGS = [
     "panelKey": "HEADERS",
     "labelHe": "עמוד שמאלי — סלוט שמאל — יישור",
     "type": "enum",
-    "def": "left",
+    "def": "center",
     "enum": [
       "right",
       "center",
-      "left"
+      "left",
+      "mirror"
     ],
     "min": null,
     "max": null,
     "step": null,
-    "note": null
+    "note": "D-120: יישור הטקסט בתוך תיבת הסלוט; mirror = ימין⇒שמאל, שמאל⇒ימין (לפי צד הסלוט); ברירת מחדל center"
   },
   {
     "id": "header-verso-left-width-pct",

@@ -67,11 +67,28 @@ function buildEditorTab(doc, opts) {
   btnDocx.setAttribute('aria-label', 'ייבוא מסמך וורד');
   btnDocx.title = 'ייבוא DOCX: כותרות וורד → כותרות המנוע; הערות וורד → הערות סוגריים; פסקאות → טקסט';
   btnDocx.addEventListener('click', () => opts.onImportDocx && opts.onImportDocx()); // **S11:** נפתח — המנוע נבנה
+  // **D-121 (הכרעה #5 — יכולת הוספת תמונות למסמך):** כפתור בחירת תמונה
+  // (PNG/JPG/JPEG). F-06: הכפתור קורא ל-callback בלבד; הלוגיקה — קריאת
+  // הבתים, נתיב בטוח, רישום נכס והזרקת התחביר `#images/<name>.c50#` — ב-app-shell.
+  const btnImg = doc.createElement('button');
+  btnImg.type = 'button'; btnImg.className = 'btn'; btnImg.textContent = '🖼 הוסף תמונה';
+  btnImg.title = 'הוספת תמונה למסמך (PNG/JPG) — מוזרקת במקום הסמן: ממורכזת ברוחב 50% מרוחב הטור. תחביר ידני: #images/שם.r80# (צד ימין, 80%), .l/.c/.r = שמאל/מרכז/ימין';
+  btnImg.setAttribute('aria-label', 'הוספת תמונה למסמך');
+  const fileImg = doc.createElement('input');
+  fileImg.type = 'file'; fileImg.accept = 'image/png,image/jpeg';
+  fileImg.style.display = 'none';
+  fileImg.addEventListener('change', () => {
+    const f = fileImg.files && fileImg.files[0] ? fileImg.files[0] : null;
+    if (f && opts.onRequestImageImport) opts.onRequestImageImport(f);
+    fileImg.value = ''; // איפוס — בחירת אותו קובץ שוב תירשם שוב
+  });
+  btnImg.addEventListener('click', () => fileImg.click());
+  btnImg.appendChild(fileImg);
   const btnClear = doc.createElement('button');
   btnClear.type = 'button'; btnClear.className = 'btn btn--ghost'; btnClear.textContent = '🗑 נקה';
   btnClear.setAttribute('aria-label', 'ניקוי העורך');
   btnClear.addEventListener('click', () => opts.onClearDocument && opts.onClearDocument());
-  bar.appendChild(btnTxt); bar.appendChild(btnDocx); bar.appendChild(btnClear);
+  bar.appendChild(btnTxt); bar.appendChild(btnDocx); bar.appendChild(btnImg); bar.appendChild(btnClear);
   root.appendChild(bar);
 
   // ---- מונים (תווים/מילים/שורות/פסקאות) — חי ----
@@ -154,8 +171,29 @@ function buildEditorTab(doc, opts) {
   }
   function getText() { return area.value; } // מקור נקי — סמנים אינם חלק ממנו (F-01)
 
+  /** **D-121 (הכרעה #5):** הזרקת טקסט במקום הסמן (תמונות) — בסוף אם אין סמן.
+   *  מדלג על בחירה קיימת (החלפה תמורת הוספה) ומקפיץ את הסמן אחרי הטקסט
+   *  המוזרק; מדליק את אירועי הטקסט (onTextChange) — העורך נשאר מקור-אמת. */
+  function insertAtCursor(insertText) {
+    const t = String(insertText == null ? '' : insertText);
+    if (!t) return;
+    const start = Number.isFinite(area.selectionStart) ? area.selectionStart : (area.value || '').length;
+    const end = Number.isFinite(area.selectionEnd) ? area.selectionEnd : start;
+    const before = (area.value || '').slice(0, start);
+    const after = (area.value || '').slice(end);
+    // הזרקה בשורה משלה כשהסמן באמצע שורה — מקום בטוח לתחביר התמונה
+    const needsNlBefore = before !== '' && !/\n$/.test(before);
+    const body = (needsNlBefore ? '\n' : '') + t + '\n';
+    area.value = before + body + after;
+    const caret = (before + body).length;
+    try { area.setSelectionRange(caret, caret); } catch (e) { area.selectionStart = area.selectionEnd = caret; }
+    updateCounters();
+    opts.onTextChange && opts.onTextChange(area.value);
+    fireCaret();
+  }
+
   setText('');
-  return { root, setText, getText, setPageBreaks, updateCounters, setCaret, textarea: area, docxButton: btnDocx,
+  return { root, setText, getText, setPageBreaks, updateCounters, setCaret, insertAtCursor, textarea: area, docxButton: btnDocx,
     generateFixedButton: btnGenFixed, generateRandomButton: btnGenRandom };
 }
 

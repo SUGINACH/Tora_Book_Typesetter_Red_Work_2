@@ -410,13 +410,49 @@ function projectPage(page, settings, apiOrOpts) {
         y: page.headerSlotGeo.y,
         ...(page.headerSlotGeo.baselineY != null ? { baselineY: page.headerSlotGeo.baselineY } : {}),
         slots: page.headerSlotGeo.slots.map(s => {
+          // **D-120 (30.11 — הכרעת משתמש #3: 4 מצבי יישור לסלוטי הכותרת):**
+          // ה-x לפי היישור האפקטיבי ('mirror' פוענח בחותמת — structural-stamps).
+          // **center (ברירת המחדל) = הנוסחאות הקיימות מילולית — זהות-ביטים למצב
+          // שקדם להגדרה.** מצבי right/left (והמראה שפוענח אליהם) נקבעים בתוך
+          // **תיבת הסלוט**: עוגן הסלוט (IMUD: RC-F1 מרכז העמוד ±offset לצדדים,
+          // מרכז-עמוד למרכז; DP: מרכז המיקום הקיים) ± חצי רוחב header-{side}-
+          // {pos}-width-pct. right ⇒ סוף הטקסט בקצה הימני של התיבה; left ⇒
+          // תחילתו בקצה השמאלי. ה-DOM וה-PDF קוראים את אותו x — תצוגה=ייצוא.
+          // היישור האפקטיבי: החותמת כבר פענחה 'mirror' (alignEffective) וכתבה
+          // אותו בשדה align; כאן הגנה בלבד למקרה של ערך גולמי ('mirror'/לא-חוקי).
+          const align = s.align === 'mirror'
+            ? (s.pos === 'right' ? 'left' : s.pos === 'left' ? 'right' : 'center')
+            : (s.align === 'right' || s.align === 'left' ? s.align : 'center');
           let x;
-          if (imudHdr && s.pos !== 'center') {
-            const { HDR_SIDE_SLOT_CENTER_OFFSET_PX } = require('../core/imud-geometry');
-            const c = tpl.width / 2 + (s.pos === 'right' ? HDR_SIDE_SLOT_CENTER_OFFSET_PX : -HDR_SIDE_SLOT_CENTER_OFFSET_PX);
-            x = Math.round(c - s.w / 2);
+          if (align === 'center') {
+            // ברירת המחדל — הנוסחאות הקודמות בדיוק (פרופיל IMUD = עוגני RC-F1;
+            // פרופיל DP = קצוות/מרכז העמוד)
+            if (imudHdr && s.pos !== 'center') {
+              const { HDR_SIDE_SLOT_CENTER_OFFSET_PX } = require('../core/imud-geometry');
+              const c = tpl.width / 2 + (s.pos === 'right' ? HDR_SIDE_SLOT_CENTER_OFFSET_PX : -HDR_SIDE_SLOT_CENTER_OFFSET_PX);
+              x = Math.round(c - s.w / 2);
+            } else if (s.pos === 'center') {
+              x = Math.round((tpl.width - s.w) / 2);
+            } else {
+              x = s.pos === 'right' ? tpl.width - 60 - s.w : 60;
+            }
           } else {
-            x = s.pos === 'right' ? tpl.width - 60 - s.w : s.pos === 'center' ? Math.round((tpl.width - s.w) / 2) : 60;
+            const pctRaw = Number(page.header.slots[s.pos] && page.header.slots[s.pos].widthPct);
+            const pct = Number.isFinite(pctRaw) && pctRaw >= 5 && pctRaw <= 90 ? pctRaw : 33;
+            const zoneW = Math.max((pct / 100) * tpl.width, s.w || 0);
+            let anchor;
+            if (imudHdr && s.pos !== 'center') {
+              const { HDR_SIDE_SLOT_CENTER_OFFSET_PX } = require('../core/imud-geometry');
+              anchor = tpl.width / 2 + (s.pos === 'right' ? HDR_SIDE_SLOT_CENTER_OFFSET_PX : -HDR_SIDE_SLOT_CENTER_OFFSET_PX);
+            } else if (s.pos === 'center') {
+              anchor = tpl.width / 2;
+            } else if (s.pos === 'right') {
+              anchor = tpl.width - 60 - s.w / 2; // מרכז המיקום הקיים (פרופיל DP)
+            } else {
+              anchor = 60 + s.w / 2;
+            }
+            const zoneL = anchor - zoneW / 2, zoneR = anchor + zoneW / 2;
+            x = align === 'right' ? zoneR - s.w : zoneL;
           }
           return { ...s, x };
         })
