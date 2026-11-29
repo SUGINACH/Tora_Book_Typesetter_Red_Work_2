@@ -144,10 +144,16 @@ async function imageUriToJpeg(uri, outW, outH) {
   return null;
 }
 
-/** עבור כל עיטורי ה-SVG העשירים במודל — ריסטוריזציה לפי תיבת העיטור.
- * מפתח: `p<pageIndex>#<decorationIndex>` — יציב בין המיפוי ב-export לציור.
- * **W-8:** גם דיו-תמונה (ink.type='image' — רקעי עמודים, תמונות רסטר)
- * עובר ריסטוריזציה לגיאומטריית העיטור — ה-PDF מקבל את אותו דיו כמו ה-DOM.
+/** עיטורי רקע עמודים (page-background/page-texture) — בבעלות התהליך הראשי
+ *  (ראו rasterizeMainProcessInks): שם מרוכבות כל שכבות הרקע עם שקיפות אמיתית
+ *  לפני ההטמעה (ממצא 3.1 של ביקורת 29.11 — JPEG שרוף-לבן כיסה את שכבת
+ *  התמונה שמתחת לטקסטורה). ה-Worker אינו מרסטר אותם עוד. */
+const BACKGROUND_SLOTS = new Set(['page-background', 'page-texture']);
+
+/** ריסטוריזציה של כל עיטורי המודל בצד ה-Worker (SVG-ink בלבד — שערים/עיטורים
+ *  שהפענוח הווקטורי אינו מסוגל להם). דיו-תמונה של רקעי עמודים אינו כאן —
+ *  התהליך הראשי מרכב את מלוא מחסנית השכבות (bg→texture) בקנבס אחד עם
+ *  אלפא נכונה ומעביר בבקשת הייצוא.
  * @param {object} model — PageModel (לקריאה בלבד; אין שינוי — המודל קפוא)
  * @param {{scale?:number}} opts — scale: רזולוציית יתר (ברירת מחדל 2 — חדות רטינה)
  * @returns {Promise<Map<string,{jpeg:Uint8Array,w:number,h:number}>>} */
@@ -177,7 +183,11 @@ async function rasterizeModelDecorations(model, opts = {}) {
         if (r === undefined) { r = await rasterSvgToJpeg(ink.svg, w * scale, h * scale); rasterCache.set(key, r); }
         if (r) out.set(`p${page.index}#${i}`, r);
       } else if (ink.type === 'image' && ink.uri) {
-        // **W-8:** תמונת רקע/רסטר — מתיחה מלאה לתיבה (כמו background-size:100% 100%)
+        // **W-8 ממצא 3.1 (ביקורת 29.11):** רקעי עמודים אינם מרוסטרים כאן
+        // עוד — כל שכבות הרקע מרוכבות בתהליך הראשי (HTMLImageElement מפענח
+        // גם SVG; שם נשמרת השקיפות בין השכבות לפני ההטמעה). שאר דיו-תמונה
+        // (למשל תמונות שער מרוחקות) נותר בנתיב זה כמו קודם.
+        if (d.slot && BACKGROUND_SLOTS.has(d.slot)) continue;
         const key = 'img|' + w + 'x' + h + '|' + simpleHash(ink.uri);
         let r = rasterCache.get(key);
         if (r === undefined) { r = await imageUriToJpeg(ink.uri, w * scale, h * scale); rasterCache.set(key, r); }
@@ -197,16 +207,30 @@ function simpleHash(s) {
 }
 
 /**
- * **W-8 (29.11) — ריסטוריזציית רקעי-SVG בתהליך הראשי בלבד:** ב-Chromium,
- * ‏createImageBitmap אינו מפענח Blob של SVG (כשל מתועד: "The source image
- * could not be decoded" — נכון גם לריסטוריזציית השערים הקיימת; שם הנפילה
- * לווקטור שקטה ומתועדת כאן כממצא פתוח). בתהליך הראשי קיים HTMLImageElement
- * שכן מפענח SVG — לכן רקעי עמודים מסוג SVG מרוסטרים כאן ומועברים ל-Worker
- * בתור בקשת הייצוא (מיזוג ב-engine-worker-main). היקף: סלוטי page-background/
- * page-texture בלבד — שערי הספר אינם בהיקף W-8 (שינוי דיו-ברירתי דורש הכרעה
- * נפרדת).
- * @param {object} model — PageModel (המודל המוסע לתהליך הראשי)
- * @param {{scale?:number}} opts
+ * **W-8 + ביקורת 29.11 ממצאים 3.1–3.3 — ריסטוריזציית דיו בתהליך הראשי.**
+ * ב-Chromium, ‏createImageBitmap אינו מפענח Blob של SVG וב-Worker אין
+ * HTMLImageElement — לכן הדיו שדורש דפדפן-אמת מרוסטר כאן ומועבר ל-Worker
+ * בתוך בקשת הייצוא (מנגנון W-8). היקף:
+ *
+ *  (א) **מחסנית רקעי העמודים (ממצא 3.1 + 3.2):** page-background ואחריו
+ *      page-texture מרוכבים לקנבס אחד — התמונה מצוירת ראשונה והטקסטורה
+ *      מעליה **עם האלפא שלה** (drawImage שומר שקיפות בקומפוזיציה — כמו
+ *      שכיבת ה-div-ים ב-DOM). בעבר כל שכבה נצרבה בנפרד על לבן (JPEG) —
+ *      טקסטורה שקופה כיסתה את תמונת הרקע שמתחתיה ב-PDF. הרכבה נעשית
+ *      על בסיס לבן (=צבע העמוד ב-PDF) ומוטמעת כ-JPEG אחד תחת מפתח
+ *      העיטור התחתון — העליון אינו מצויר בנפרד (אין ציור כפול).
+ *      טעינת נכס: **כל URI שהדפדפן טוען** (data: רסטר/SVG, http(s) —
+ *      ממצא 3.2: אין עוד הגבלה ל-data:SVG בלבד); http(s) נטען עם
+ *      crossOrigin=anonymous (בלי CORS הקנבס נצבע — הכשל מדווח גלוי);
+ *  (ב) **עיטורי SVG שהפענוח הווקטורי אינו מסוגל להם** (SHAAR-RASTER-01 —
+ *      use/pattern/stroke ⇒ svgNeedsRaster) — כמו קודם, דרך אותו מנגנון.
+ *
+ * **ממצא 3.3 (אזהרה גלויה):** כל נכס שנכשל בטעינה/פענוח מדווח מיד דרך
+ * `opts.onFailure({page, slot, reason})` — ה-UI מציג אזהרה גלויה למשתמש
+ * לפני/אחרי הייצוא; אין עוד השתקה ב-info בלבד.
+ *
+ * @param {object} model — PageModel (המודל שהוסע לתהליך הראשי)
+ * @param {{scale?:number, onFailure?:(f:{page:number,slot:string,reason:string})=>void}} opts
  * @returns {Promise<Object<string,{jpeg:Uint8Array,w:number,h:number}>>} מפת 'p<page>#<deco>' — ערכי העברה ל-Worker
  */
 async function rasterizeSvgBackgroundInks(model, opts = {}) {
@@ -214,34 +238,100 @@ async function rasterizeSvgBackgroundInks(model, opts = {}) {
   const out = {};
   if (!model || !Array.isArray(model.pages)) return out;
   if (typeof Image === 'undefined' || typeof document === 'undefined') return out; // תהליך ראשי בלבד
-  const cache = new Map();
+  const onFailure = typeof opts.onFailure === 'function' ? opts.onFailure : null;
+  const fail = (page, slot, reason) => {
+    if (onFailure) onFailure({ page, slot, reason });
+  };
+  const cache = new Map(); // uri → HTMLImageElement|null (טעינה חד-פעמית לכל URI)
+  const loadImg = async (uri) => {
+    if (cache.has(uri)) return cache.get(uri);
+    let img = null;
+    try {
+      img = await loadImageElement(uri);
+    } catch (e) {
+      img = null;
+    }
+    cache.set(uri, img);
+    return img;
+  };
   for (const page of model.pages) {
     const decos = (page && Array.isArray(page.decorations)) ? page.decorations : [];
+    if (!decos.length) continue;
+    // (א) מחסנית רקעי העמוד — תחתונה עליונה, הרכבה אחת. סימון הטופלוּת
+    // בקבוצת אינדקסים — המודל קפוא בצד המקבל ואינו משתנה כאן (deepFreeze).
+    const compositedIdx = new Set();
+    const bgIdxs = [];
     for (let i = 0; i < decos.length; i++) {
       const d = decos[i];
-      if (!d) continue;
+      if (d && BACKGROUND_SLOTS.has(d.slot) && d.ink && d.ink.type === 'image' &&
+          typeof d.ink.uri === 'string' && d.ink.uri && Number(d.w) > 0 && Number(d.h) > 0) {
+        bgIdxs.push(i);
+      }
+    }
+    if (bgIdxs.length) {
+      // סדר שכבות לפי zOrder עולה (תחתון ראשון) — כמו סדר ה-div-ים ב-DOM
+      const layers = bgIdxs
+        .map((i) => ({ i, d: decos[i], z: Number(decos[i].zOrder != null ? decos[i].zOrder : 0) }))
+        .sort((a, b) => a.z - b.z);
+      const base = layers[0].d; // התיבה של השכבה התחתונה (כולן חולקות אותה מהחותמת)
+      const W = Math.max(1, Math.round(Number(base.w) * scale));
+      const H = Math.max(1, Math.round(Number(base.h) * scale));
+      const stackKey = layers.map((l) => l.d.ink.uri.length + '|' + simpleHash(l.d.ink.uri)).join('||') + '|' + W + 'x' + H;
+      let composited = null;
+      if (cache.has('#stack|' + stackKey)) {
+        composited = cache.get('#stack|' + stackKey);
+      } else {
+        let drewAny = false;
+        try {
+          const canvas = new OffscreenCanvas(W, H);
+          const ctx = canvas.getContext('2d');
+          if (ctx) {
+            ctx.fillStyle = '#ffffff'; // בסיס = צבע העמוד ב-PDF (ממצא 3.1)
+            ctx.fillRect(0, 0, W, H);
+            for (const layer of layers) {
+              const img = await loadImg(layer.d.ink.uri);
+              if (!img) {
+                // **ממצא 3.3:** כשל פענוח נכס — דיווח גלוי; השכבות שמעליו עדיין
+                // מורכבות (אין אובדן דיו נוסף בגלל נכס אחד פגום).
+                fail(page.index, layer.d.slot, 'image-decode-failed:' + String(layer.d.ink.uri).slice(0, 40));
+                continue;
+              }
+              // מתיחה לתיבת השכבה ביחס לתיבת הבסיס — כמו background-size:100% 100%
+              const lx = (Number(layer.d.x) - Number(base.x)) * scale;
+              const ly = (Number(layer.d.y) - Number(base.y)) * scale;
+              ctx.drawImage(img, Math.round(lx), Math.round(ly), Math.round(Number(layer.d.w) * scale), Math.round(Number(layer.d.h) * scale));
+              drewAny = true;
+            }
+          }
+          if (drewAny) {
+            const blob = await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.92 });
+            if (blob) {
+              const buf = await blob.arrayBuffer();
+              composited = { jpeg: new Uint8Array(buf), w: W, h: H };
+            }
+          }
+        } catch (e) {
+          composited = null;
+        }
+        cache.set('#stack|' + stackKey, composited);
+      }
+      if (composited) {
+        // מפתח = השכבה התחתונה; העליונה כבורה בתוך הרכב — אינה מצוירת בנפרד
+        // (לכל שאר שכבות הרקע אין רסטר משלהן ⇒ הן נשמטות מה-PDF כפי שצריך).
+        out[`p${page.index}#${layers[0].i}`] = composited;
+      } else {
+        for (const layer of layers) fail(page.index, layer.d.slot, 'composite-failed');
+      }
+      // השכבות שכבר טופלו בהרכב — לא לטפל בהן שוב בהמשך הלולאה
+      for (const layer of layers) compositedIdx.add(layer.i);
+    }
+    // (ב) עיטורי SVG שהפענוח הווקטורי אינו מסוגל להם (SHAAR-RASTER-01)
+    for (let i = 0; i < decos.length; i++) {
+      const d = decos[i];
+      if (!d || compositedIdx.has(i)) continue;
       const ink = d.ink;
       const w = Number(d.w), h = Number(d.h);
       if (!(w > 0) || !(h > 0)) continue;
-      // **W-8:** רקעי עמודים — תמונת data-URI (SVG) בסלוטי page-background/texture
-      if ((d.slot === 'page-background' || d.slot === 'page-texture') &&
-          ink && ink.type === 'image' && typeof ink.uri === 'string' &&
-          /^data:image\/svg\+xml/i.test(ink.uri)) {
-        const key = ink.uri.length + '|' + simpleHash(ink.uri) + '|' + w + 'x' + h;
-        let r = cache.get(key);
-        if (r === undefined) { r = await svgUriToJpegViaImage(ink.uri, w * scale, h * scale); cache.set(key, r); }
-        if (r) out[`p${page.index}#${i}`] = r;
-        continue;
-      }
-      // **SHAAR-RASTER-01 (29.11 — הכרעה מבוצעת):** עיצובי שערים (וכל עיטור
-      // אחר) עם דיו SVG שהפענוח הווקטורי אינו מסוגל לו (use/pattern/stroke —
-      // svgNeedsRaster) מרוסטרים כאן, בתהליך הראשי, דרך HTMLImageElement —
-      // אותו דיו בדיוק כמו ה-DOM. עד כאן הריסטוריזציה שלהם ניסתה OffscreenCanvas
-      // ב-Worker (createImageBitmap אינו מפענח SVG ב-Chromium) ונכשלה בשקט
-      // בכל ההיסטוריה ⇒ כל ייצואי ה-PDF ציירו שערים וקטורית-חלקית ("שחורים
-      // ב-DOM, אפורים ב-PDF"). SVG שאינו זקוק לרסטר נשאר וקטורי (איכות מלאה,
-      // נייטרליות לעיצובים הפשוטים). הרסטר מועבר במפת ההעברה p<page>#<deco>
-      // וממוזג ב-Worker — מנגנון W-8 כמו שהוא.
       if (ink && ink.type === 'svg' && typeof ink.svg === 'string' && ink.svg &&
           svgNeedsRaster(ink.svg)) {
         const key = 'shaar|' + w + 'x' + h + '|' + ink.svg.length + '|' + simpleHash(ink.svg);
@@ -256,6 +346,20 @@ async function rasterizeSvgBackgroundInks(model, opts = {}) {
     }
   }
   return out;
+}
+
+/** טעינת תמונה מכל URI שהדפדפן טוען (data: רסטר/SVG, http(s)) דרך
+ * HTMLImageElement — אותו מנוע פענוח שה-DOM משתמש בו. http(s) נטען
+ * crossOrigin=anonymous (בלי כותרות CORS הקנבס היה נצבע). */
+function loadImageElement(uri) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.decoding = 'async';
+    if (/^https?:\/\//i.test(uri)) img.crossOrigin = 'anonymous';
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error('image-load-failed'));
+    img.src = uri;
+  });
 }
 
 /** SVG (data-URI או טקסט) → JPEG במתיחה מלאה — דרך HTMLImageElement (תהליך ראשי). */

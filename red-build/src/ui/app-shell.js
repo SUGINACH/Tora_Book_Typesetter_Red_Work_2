@@ -693,15 +693,20 @@ function createApp(doc, opts = {}) {
         status.setNotice('ייצוא PDF דורש גופן TTF — לגופן שנבחר לא נמצא קובץ מוטמע. נא לבחור גופן מהסט המוטמע או לטעון TTF.');
         return { ok: false, reason: 'no-embedded-font' };
       }
-      // **W-8 (29.11):** רקעי עמודים מסוג SVG — ה-Worker אינו יכול לפענח SVG
-      // (createImageBitmap כושל ב-Chromium) — הריסטוריזציה נעשית כאן, בתהליך
-      // הראשי (HTMLImageElement), ומועברת ל-Worker בתוך הבקשה. רקעי רסטר
-      // (PNG/JPEG) מרוסטרים ב-Worker כרגיל. כישלון ⇒ נפילה לווקטור המתועד.
+      // **W-8 (29.11) + ביקורת 29.11 ממצאים 3.1–3.3:** רקעי העמודים מרוכבים
+      // כאן, בתהליך הראשי (HTMLImageElement מפענח גם SVG; ה-Worker אינו
+      // יכול) — כל שכבות הרקע בהרכבה אחת עם האלפא האמיתית (בסיס לבן =
+      // צבע העמוד ב-PDF), וטעינת נכס מכל URI שהדפדפן טוען. כישלון נכס
+      // אינו מושתק עוד ב-info בלבד — נאסף ומוצג למשתמש כאזהרה גלויה
+      // (ממצא 3.3).
       let svgRasters = null;
+      const bgFailures = [];
       if (pageModelObj) {
         try {
           const { rasterizeSvgBackgroundInks } = require('../engine/output/svg-raster');
-          svgRasters = await rasterizeSvgBackgroundInks(pageModelObj);
+          svgRasters = await rasterizeSvgBackgroundInks(pageModelObj, {
+            onFailure: (f) => { if (bgFailures.length < 20) bgFailures.push(f); }
+          });
           if (!svgRasters || !Object.keys(svgRasters).length) svgRasters = null;
         } catch (e) { svgRasters = null; }
       }
@@ -710,8 +715,16 @@ function createApp(doc, opts = {}) {
       const fbNote = font.fallbackFor
         ? ` (הגופן «${font.fallbackFor}» אינו בספרייה — הוטמע «${font.name}» במקומו)`
         : '';
-      status.setNotice(`יוצא PDF — ${res.info && res.info.pages ? res.info.pages : '?'} עמודים, ${res.info && res.info.outline ? res.info.outline : 0} סימניות, טקסט נבחר.${fbNote}`);
-      return { ok: true, kind: 'pdf', data: res.bytes, info: res.info };
+      // **ממצא 3.3 — אזהרה גלויה:** נכס רקע שלא פוענח ⇒ הייצוא יצא חסר
+      // אותו דיו; המשתמש חייב לדעת (לא רק אבחון פנימי ב-info.w8).
+      if (bgFailures.length) {
+        const pagesList = [...new Set(bgFailures.map((f) => f.page))].slice(0, 5).join(', ');
+        const slotsList = [...new Set(bgFailures.map((f) => f.slot))].join('/');
+        status.setNotice(`אזהרה: ${bgFailures.length} נכסי רקע (${slotsList}) לא פוענחו ואינם ב-PDF — עמודים ${pagesList}${bgFailures.length > 5 ? ' ועוד' : ''}. בדקו את הגדרות הרקע/הטקסטורה (קובץ פגום או כתובת בלתי נגישה).`);
+      } else {
+        status.setNotice(`יוצא PDF — ${res.info && res.info.pages ? res.info.pages : '?'} עמודים, ${res.info && res.info.outline ? res.info.outline : 0} סימניות, טקסט נבחר.${fbNote}`);
+      }
+      return { ok: true, kind: 'pdf', data: res.bytes, info: res.info, bgFailures };
     } catch (e) {
       status.setNotice('ייצוא PDF נכשל: ' + (e && e.message ? e.message : String(e)));
       return { ok: false, error: String(e && e.message || e) };
