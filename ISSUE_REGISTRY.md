@@ -611,7 +611,7 @@ audits/MEASURE_API_SAFETY_U11_U14_2026-11-20.md, audits/U15_HEADING_ALIGNMENT_20
 |---|---|---|---|---|
 | FNT-CFF-GEO-01 | גבוהה | **פתוח — סקירה גאומטרית** | Artifact v5 על ee5973e בדק 47 outlier fonts ב-137 Raster samples: 47 overall, 47 Hebrew-base, 43 Hebrew-mark; אפס failures או missing. IoU minima: 0.978857 (Skechers U+0035), 0.983736 (Kedem-Sans U+05D8), 0.982143 (Mixtape U+05BC). 130/137 images שונות פיקסלית. הדגימות נבחרות לפי max bounds delta בכל קטגוריה; לא כל 22,169 glyphs נבדקו. | סקירה ידנית ממוקדת של החריגים; הרחבת דגימות לפי ראיות; החלטה מתועדת. אין לשנות MAX_ERR_EM או לאשר המרה גורפת על בסיס ממוצע/חציון. דוח: audits/CFF_GEOMETRY_AND_LSB_REVIEW_2026-11-24.md |
 | FNT-CFF-APPROVAL-01 | חוסם הפעלה גורפת | **פתוח — אין אישור mass conversion** | 380/380 המרות עברו מבחני מבנה/Runtime, אך אלה אינם מוכיחים נאמנות גאומטרית לכל glyph. הדוח משאיר manualReviewRequired=true ו-massConversionApproved=false. | להשלים בחינה מבוססת ראיות; לבנות pipeline+manifest דטרמיניסטיים; לבצע end-to-end validation לפני הפעלת התוצרים בקטלוג. |
-| TYP-SHAPING-01 | גבוהה | **פתוח — שלב C הושלם ונפרס לחי (29.11, 48aa513): shaping לפני שבירת השורות דרך measure-impl='shaped' (אופט-אין) — shapedRef מקור מדידה יחיד; שלבים D–F חסרים** | HarfBuzzJS 1.6.4 ב-Node+classic Worker: exactNodeParity על 15 streams/617 glyph instances. 7 SFNT מקוריים ו-4 normalized SFNT עם כיסוי עברי/ניקוד מלא; 4 raw WOFF2 unsupported. שלושה CFF SFNT נבדקו לכל GID: 852/852 vector operation+coordinate matches מול fontTools אחרי נרמול explicit zero-length close segments; max coordinate delta=0; 0 mismatches. | חוזה ShapedRun/ShapedGlyph; shaping לפני line-break; normalization pipeline קנוני ל-WOFF2; CFF-capable PDF embedding/subsetting; render/export parity מקצה לקצה. דוח: audits/SHAPING_CONTRACT_GAP_2026-11-24.md; run 45451884094 / artifact 14948224078 |
+| TYP-SHAPING-01 | גבוהה | **פתוח — שלבים C–F + G(2–4) הושלמו ונפרסו (29.11): shaping לפני השבירה (C, 48aa513) ← re-shape שפת שורה + רשומות sg ב-PageModel (D/E, 17cc000) ← ציור GID ב-PDF (F) ← הקרנת GID ב-DOM/HTML ממתארי גליף (G 2–4, ca31c86; החסם המרכזי נסגר — textContent אינו עוד הדיו במצב shaped). נותרו: מדיניות grapheme/גופן-מעורב מלאה, שליחת רשומות הערות-שורה למסלול ה-shaping, קבלת משתמש להחלפת ברירת המחדל** | HarfBuzzJS 1.6.4 ב-Node+classic Worker: exactNodeParity על 15 streams/617 glyph instances. 7 SFNT מקוריים ו-4 normalized SFNT עם כיסוי עברי/ניקוד מלא; 4 raw WOFF2 unsupported. שלושה CFF SFNT נבדקו לכל GID: 852/852 vector operation+coordinate matches מול fontTools אחרי נרמול explicit zero-length close segments; max coordinate delta=0; 0 mismatches. | חוזה ShapedRun/ShapedGlyph; shaping לפני line-break; normalization pipeline קנוני ל-WOFF2; CFF-capable PDF embedding/subsetting; render/export parity מקצה לקצה. דוח: audits/SHAPING_CONTRACT_GAP_2026-11-24.md; run 45451884094 / artifact 14948224078 |
 | LAYOUT-F7-FRAGMENT-GAP-01 | גבוהה | **פתוח — ממתין ליציבות גופנים ו-shaping** | legacy-imud-flow מצמיד 7px לכל fragment של פסקה, גם ל-p-cut; DP pushLines מצמיד block gap רק לשורה הראשונה של קריאת בלוק, מדכא בראש טור/עמוד, ו-split שולח קטעים לקריאות נפרדות. יש להכריע האם gap הוא סמנטיקה של בלוק, fragment או פתיחת זרימה — לא לכפות 7px או מספר עמודים. | לחקור progress/fragment contract, findSplit/maxFit וגבולות split; להגדיר כלל יחיד לפי תחילת/המשך fragment ומצב הטור/עמוד; לבדוק פסקאות מפוצלות ולא מפוצלות בלי חריג מקומי. אין שינוי עד להשלמת שלבי הגופנים וה-shaping. |
 
 
@@ -728,6 +728,8 @@ REQUIRES_SHAPING_RUNTIME_IN_ACTIVE_PATH נשאר false.
 
 **עדכון 29.11 (שלבים D/E/F הושלמו — 17cc000, פריסה חיה 240886b):** שלב D — re-shape שפת שורה ב-BOT/EOT של השורה + סדר חזותי UAX#9 L2 + שיקול-מחדש חסוק דטרמיניסטי (25,740 ריצות מוצדות מחדש בקורפוס; 0 שינויי רוחב — עברית ללא kern/ליגטורה חוצת-שורה); שלב E — רשומות glyph פר-מילה ב-PageModel (sg + shapedFonts); שלב F — ציור GID ב-PDF (Identity-H, subsetting לפי GID עם סגירה טרנזיטיבית, ToUnicode UTF-16BE מ-clusters + ActualText מילולי כשמיפוי 1:1 אינו מספיק, מיקום פר-גליף מ-התקדמויות/היסטי ה-shaping; אין פילבק טקסט שקט). הוכחות: ברירת מחדל 4de318ca זהה-ביטיח לפני/אחרי וגם בחי; shaped 77a43a5c; ייצוי shaped דטרמיניסטי (a8e9a0bffe1df6cd ×2 מהדפדפן; ToraShp1-5 מוטמעים ובשימוש; עברית נחלצת; 0 מילים מחוץ לתיבה). **נותר פתוח:** הקרנת GID ב-DOM/HTML (רינדר מתווי-גליף) — ה-DOM ממשיך לעצב בדפדפן (מגבלה מתועדת); שליחת-המספרים של רשומות הערות שורה למסלול ה-shaping.
 
+**עדכון 29.11 (המשך ב׳ — שלב G חלקים 2–4: הקרנת GID ב-DOM/HTML; החסם המרכזי נסגר — ca31c86, פריסה stageg-w8c):** המקרין הקנוני מצייר במצב shaped את אותם GID-ים/מיקומים כמו ה-PDF (מתארי גליף SVG מ-glyph-outlines במתמטיקה של emitShapedWord; שכבת-טקסט שקופה לבחירה/העתקה — חוזה §8.2); ספק גופנים בתהליך הראשי לפי זהות תוכן fnt-<sha256[:14]> עם אימות hash מלא (D-113); נפילה מאובחנת בלבד (pmr-shaped-* + data-shaped-ink="fallback"). הוכחות: תלת-צדדי Node expected==DOM==PDF 975/975; דפדפן אמיתי — 933 מסלולי גליף ב-DOM == 933 גליפי המודל, 0 נפילות; נייטרליות ברירת המחדל 4de318ca זהה-ביטים ו-shaped 77a43a5c דטרמיניסטי ×2 — שניהם אומתו מחדש בעץ הסופי. תיקוני שורח מהבדיקה החיה: glyph-outlines דחה ArrayBuffer (נפילה מלאה לטקסט בדפדפן), כישלון עימוד איפס heavyDirty (ייצוא שקט של תוצאה ישנה). נותרו פתוחים: מדיניות grapheme/גופן-מעורב (font-unavailable-for-grapheme בתו לטיני בגוף עברי — כשל מקודד, לא רגרסיה; קיים גם ב-3f987f1), shaped-line-fit-unresolved כתנאי קבלה, קבלת משתמש להחלפת ברירת המחדל (shaped נשאר אופט-אין), שליחת רשומות הערות-שורה למסלול ה-shaping. דוח מפות: audits/PLAN_27_ADDENDUM_STAGE_G_2026-11-29.md.
+
 ### חוב בדיקות — נעילות מיושנות מסשני S75+W-8 (29.11.2026; נמצא בסשן שלב C)
 
 הרצת הסוויטה המלאה (לא הורצה בסשני S75/W-8) חשפה 53 כשלי נעילות קיימים:
@@ -736,7 +738,7 @@ very_long 103 בלוקים עם שינוי תוכן-מילים מול הבסיס
 בשני הקורפוסים), ונעילות hash מלפני S75 ב-s65/s67/s69/s9b/s9h/s9i/s9j/s9k/
 s74 + ‏FX-6/שלב 6/שלב 8/D-108/s15/s24. הוכח שאינם משינוי שלב C (‏A/B stash על
 השרשרת המלאה: 55 בלעדיו, 53 איתו אחרי תיקוני בדיקות מיושנות בלבד). חידוש
-הבסיסים — בדפוס D-91 (סיווג כל בלוק שהשתנה + תיעוד החידוש בארטיפקט) — פתוח. פרטים מלאים בדוח
+הבסיסים — בדפוס D-91 (סיווג כל בלוק שהשתנה + תיעוד החידוש בארטיפקט) — פתוח. **הערת השלמה (29.11, שלב G):** תיקוני font-subset (כותרת sfnt קנונית + post 3.0 — f9f35e1) מיישנים גם נעילות hash של ארטיפקטי ייצוא (bytes של תתי-גופנים השתנו בכוונה); יש לכלול אותן במחזור חידוש הנעילות הבא — לא לפרש כרגרסיה. פרטים מלאים בדוח
 audits/SHAPING_CONTRACT_GAP_2026-11-24.md.
 
 
@@ -992,6 +994,15 @@ W-2 הוכיח אפס כשלים חדשים והוריק שלוש (pipeline, s9c
   sign-open ‏49/49 התאמה מלאה; דטרמיניזם על פני ארבע הרצות (d7ae8708);
   השתמרות localStorage; כישלון-תמונה-פגומה מתועד (rasters=0 מול inkImage=49
   ב-info.w8 — אין השתקה שקטה). אפס דגלי unifiedSupport נותרו ברישום.
+- **W-8 §3.1–3.3 (נסגרו — 29.11, 3a2031c; ממצאי ביקורת 29.11):** §3.1 אובדן
+  האלפא — מחסנית הרקעים (bg→texture) מרוכבת בתהליך הראשי לקנבס אחד על בסיס
+  לבן עם האלפא האמיתית של הטקסטורה (JPEG יחיד תחת מפתח השכבה התחתונה; אין
+  עוד לבן שרוף שמכסה את תמונת הרקע). §3.2 — טעינת נכס מכל URI שהדפדפן טוען
+  (data: רסטר/SVG, http(s) עם crossOrigin=anonymous). §3.3 — נכס שנכשל ⇒ אזהרה
+  גלויה למשתמש ("נכסי רקע לא פוענחו ואינם ב-PDF — עמודים…") — לא info פנימי
+  בלבד. אומת בדפדפן אמיתי: §3.1 — XObject יחיד, פיקסלים (115,30,115)×5/5
+  (סגול ההרכבה הצפוי); §3.2 — נכס http מצויר (3/3); §3.3 — האזהרה מוצגת.
+  W-8 אינו סוגר תמונות inline/DOCX/wrap-around/תמונות בהערות — נותרו פתוחים.
 - **ממצא חדש — SHAAR-RASTER-01 (פתוח; נמצא בחקירת W-8):** ריסטוריזציית
   עיצובי השערים (rasterSvgToJpeg — תיקון "השערים שחורים ב-DOM ואפורים
   ב-PDF") נכשלה בשקט ב-Chromium בכל ההיסטוריה: createImageBitmap אינו
