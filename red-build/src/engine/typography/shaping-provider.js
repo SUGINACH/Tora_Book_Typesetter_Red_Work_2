@@ -92,9 +92,12 @@ function createShapingProvider(options = {}) {
 
   const stats = {
     items: 0, scriptRuns: 0, glyphs: 0, fragments: 0,
-    fragmentGlyphs: 0, fragmentAdvanceUnits: 0
+    fragmentGlyphs: 0, fragmentAdvanceUnits: 0,
+    // **שלב D:** סטטיסטיקת עיצוב-מחדש שפת-שורה (מדווח ב-pipeline)
+    linesShaped: 0, runsReshaped: 0, linesRebroken: 0, wordsAdjusted: 0
   };
   const shapedByItem = new Map();
+  const shapedById = new Map();
 
   /** מעצב פריט טקסט שלם (לפני הפיצול למילים) ומחזיר רשומה קפואה לשימוש
    *  boxItemFor. כישלון — exception עם קוד (אין פילבק שקט; הפריט לא נמדד
@@ -143,6 +146,7 @@ function createShapingProvider(options = {}) {
       graphemesByStart
     });
     shapedByItem.set(item, record);
+    shapedById.set(item.id, record);
     return record;
   }
 
@@ -201,11 +205,34 @@ function createShapingProvider(options = {}) {
     return shapedByItem.get(item) || null;
   }
 
+  /** **שלב D:** רשומת ה-shaping לפי מזהה פריט (מסלול מנוע השורות — לפי
+   * sourceItemId שעל השורות; אין אחיזת אובייקט-פריט שם). */
+  function shapedRecordById(itemId) {
+    return shapedById.get(String(itemId)) || null;
+  }
+
+  /** **שלב D:** עיצוב מחדש של פרוסת ריצה בהקשר שורה (BOT/EOT של השורה). */
+  function reshapeRun(run, opts) {
+    const out = shaper.reshapeRun(run, opts);
+    stats.runsReshaped++;
+    return out;
+  }
+
+  /** **שלב D:** מוני מעבר השורות (מדווחים באירוע הסיכום של ה-pipeline). */
+  function noteLineShaped() { stats.linesShaped++; }
+  function noteWordAdjusted() { stats.wordsAdjusted++; }
+  function noteLinesRebroken(n) { stats.linesRebroken += n; }
+
   return Object.freeze({
     SHAPED_REF_IMPL,
     shapeTextItem,
     shapedRecordFor,
+    shapedRecordById,
     shapedRefForFragments,
+    reshapeRun,
+    noteLineShaped,
+    noteWordAdjusted,
+    noteLinesRebroken,
     stats: () => Object.freeze({ ...stats })
   });
 }

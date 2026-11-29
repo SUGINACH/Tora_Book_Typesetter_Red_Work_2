@@ -534,10 +534,15 @@ function placeLine(pl, srcLine, where) {
       ...(wd.fontKey != null ? { fontKey: wd.fontKey } : {}),
       ...(wd.baselineY != null ? { baselineY: r2(wd.baselineY) } : {}),
       ...(wd.color != null ? { color: wd.color } : {}),
-      ...(wd.mk ? { mk: true } : {})
+      ...(wd.mk ? { mk: true } : {}),
+      // **TYP-SHAPING-01 שלב E:** רשומת ה-glyph המעוצבת של המילה (אופט-אין —
+      // נוכחת רק תחת measure-impl='shaped'; נצרכת ע"י כותב ה-PDF, שלב F)
+      ...(wd.sg ? { sg: wd.sg } : {})
     })),
     projected: true,
     ...where,
+    // **TYP-SHAPING-01 שלב E:** טבלת הגופנים המעוצבים של השורה (אופט-אין)
+    ...(pl.shapedFonts && pl.shapedFonts.length ? { shapedFonts: pl.shapedFonts } : {}),
     // **פרוסה 3 (§2.2 — מאפייני עיצוב מהסמכות):** מחלקת הסגנון/משקל/ריווח-
     // אותיות של שורות מובנות (שערים) — עוברים מהחותמת למודל; המקרין קורא.
     ...(pl.cls ? { styleClass: String(pl.cls) } : {}),

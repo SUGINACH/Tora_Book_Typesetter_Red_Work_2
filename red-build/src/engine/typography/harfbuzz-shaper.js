@@ -546,12 +546,64 @@ function createHarfBuzzShaper(options = {}) {
     });
   }
 
+  /** **TYP-SHAPING-01 שלב D (29.11):** עיצוב מחדש שפת-שורה — פרוסה [start,end)
+   * של ShapedRun קיים מעוצבת מחדש כהקשר שורה (BOT/EOT של השורה, לא של
+   * הפריט). הפרוסה חייבת להתחיל/להסתיים בגבולות גרפמה של הריצה. מחזיר
+   * ShapedRun חדש (אותו חוזה) עם id '#reshape' — הריצה המקורית אינה נפגעת. */
+  function reshapeRun(run, opts = {}) {
+    requireRecord(run, 'invalid-shaped-run', 'run');
+    if (run.kind !== 'ShapedRun' || run.contractVersion !== 'shaped-run-v1') {
+      fail('invalid-shaped-run', 'reshapeRun accepts a canonical ShapedRun');
+    }
+    const start = requireInteger(opts.start, 0, 'invalid-reshape-range', 'opts.start');
+    const end = requireInteger(opts.end, start + 1, 'invalid-reshape-range', 'opts.end');
+    if (start < run.sourceRange.start || end > run.sourceRange.end) {
+      fail('reshape-range-outside-run', 'Reshape range [' + start + ',' + end + ') is outside the run range');
+    }
+    const bot = opts.bot === true;
+    const eot = opts.eot === true;
+    const graphemes = (run.graphemes || []).filter((g) => g.start >= start && g.end <= end);
+    if (!graphemes.length || graphemes[0].start !== start || graphemes[graphemes.length - 1].end !== end) {
+      fail('reshape-boundary-not-grapheme',
+        'Reshape range [' + start + ',' + end + ') must begin and end at grapheme boundaries of the run');
+    }
+    const localStart = start - run.sourceRange.start;
+    const localEnd = end - run.sourceRange.start;
+    const sliceText = run.text.slice(localStart, localEnd);
+    const planRun = {
+      id: run.id + '#reshape:' + start + '-' + end + ':' + (bot ? 'B' : '-') + (eot ? 'E' : '-'),
+      sourceRange: { ...run.sourceRange, start, end },
+      localRange: { start: localStart, end: localEnd },
+      text: sliceText,
+      script: run.shaping.script,
+      language: run.shaping.language,
+      direction: run.shaping.direction,
+      bidiLevel: run.shaping.bidiLevel,
+      bot,
+      eot,
+      graphemes: graphemes.map((g) => ({ start: g.start, end: g.end, text: g.text })),
+      font: {
+        fontId: run.font.fontId, sourceHash: run.font.sourceHash,
+        faceIndex: run.font.faceIndex, unitsPerEm: run.font.unitsPerEm,
+        // החוזה של ShapedRun שומר את צירי הווריאציה ב-shaping (normalizeFont
+        // אינו מעביר אותם מזהות הגופן) — הריצה המחודשת מקבלת אותם משם.
+        variationAxes: (run.shaping.variationAxes || []).map((v) => ({ tag: v.tag, value: v.value }))
+      },
+      features: run.shaping.features.map((f) => ({ tag: f.tag, value: f.value }))
+    };
+    return shapeRun(planRun, {
+      unicodeVersion: run.shaping.unicodeVersion,
+      itemId: null
+    });
+  }
+
   function clearFontCache() {
     fontCache.clear();
   }
 
   return Object.freeze({
     shapeTextItemPlan,
+    reshapeRun,
     clearFontCache,
     getFontCacheSize: () => fontCache.size
   });

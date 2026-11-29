@@ -187,6 +187,48 @@ function buildToUnicode(font) {
   return lines.join('\n');
 }
 
+/** **TYP-SHAPING-01 שלב F:** ToUnicode מסט מיפויים מפורש [cid, טקסט] —
+ * הטקסט ב-UTF-16BE (תומך cluster מרובה-סקלרים/גרפמות מורכבות). */
+function buildShapedToUnicode(entries) {
+  const lines = [
+    '/CIDInit /ProcSet findresource begin',
+    '12 dict begin',
+    'begincemap',
+    '/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def',
+    '/CMapName /Adobe-Identity-UCS def',
+    '/CMapType 2 def',
+    '1 begincodespacerange',
+    '<0000> <FFFF>',
+    'endcodespacerange'
+  ];
+  const rows = [];
+  for (const [cid, text] of entries) {
+    if (!Number.isSafeInteger(cid) || cid <= 0) continue;
+    let hex = '';
+    for (let i = 0; i < String(text).length; i++) {
+      hex += String(text).charCodeAt(i).toString(16).padStart(4, '0');
+    }
+    if (!hex) hex = '0020';
+    rows.push(`<${cid.toString(16).padStart(4, '0')}> <${hex}>`);
+  }
+  for (let i = 0; i < rows.length; i += 100) {
+    const chunk = rows.slice(i, i + 100);
+    lines.push(`${chunk.length} beginbfchar`, ...chunk, 'endbfchar');
+  }
+  lines.push('endcmap', 'CMapName currentdict /CMap defineresource pop', 'end', 'end');
+  return lines.join('\n');
+}
+
+/** **שלב F:** מחרוזת PDF hex עם BOM עבור ActualText (טקסט לוגי ב-UTF-16BE). */
+function pdfActualTextHex(text) {
+  let hex = 'feff';
+  const s = String(text == null ? '' : text);
+  for (let i = 0; i < s.length; i++) {
+    hex += s.charCodeAt(i).toString(16).padStart(4, '0');
+  }
+  return `<${hex}>`;
+}
+
 /**
  * כתיבת מסמך PDF שלם.
  * @param {object} opts
@@ -285,6 +327,21 @@ function writePdf(opts) {
   }
   /** מפת key → {font, name} לציור מיידי ב-emitWord (נתיב יחיד). */
   const extraByKeys = new Map(extraFonts.map((ef, i) => [ef.key, { font: ef.font, name: `F${7 + i}` }]));
+  // **TYP-SHAPING-01 שלב F (אופט-אין):** גופני ה-glyph המעוצבים (מתת-גופנים
+  // לפי GID — export-api אוסף את הסטים מהמודל). מזהים דטרמיניסטיים 5-ברצף
+  // לפי סדר המערך; שמות /S1../Sn. ברירת מחדל — מערך ריק, אפס שינוי.
+  const shapedFontEntries = [];
+  for (const sf of (opts.shapedFonts || [])) {
+    if (!sf || !sf.subsetBytes || typeof sf.cidOf !== 'function') continue;
+    shapedFontEntries.push({
+      fontId: String(sf.fontId),
+      sourceHash: String(sf.sourceHash),
+      font: sf,
+      ids: { type0: pdf.reserve(), cidFont: pdf.reserve(), fontDescriptor: pdf.reserve(), fontFile: pdf.reserve(), toUnicode: pdf.reserve() },
+      name: `S${shapedFontEntries.length + 1}`
+    });
+  }
+  const shapedFontBy = new Map(shapedFontEntries.map((e) => [e.fontId + '|' + e.sourceHash, e]));
   // **עיצובי שערים עשירים (תיקון DOM≠PDF):** תמונות JPEG מרוסטרות מה-SVG
   // המקורי (svg-raster — אותו דיו שה-DOM מציב). מזהים דטרמיניסטיים לפי
   // סדר הופעה ראשון בעמודים; עיטור בעל raster אינו מצויר וקטורית עוד
@@ -360,7 +417,94 @@ function writePdf(opts) {
     };
     // **D-89 (צבע פר-מילה):** rgb 0..1 על המילה (כותרת עליונה בכחול-הייחוס
     // #0F1749, בלוקי השער האחורי) — ברירת מחדל שחור (0 0 0 rg מרומז ב-PDF).
-    const emitWord = (text, xPx, yPx, sizePt, fontKey, color) => {
+    /** **TYP-SHAPING-01 שלב F:** ציור מילה מעוצבת מהמודל — GID-ים ומיקומים
+     * סופיים בלבד (חוזה שלב F: אין ציור cmap לפר-תו ואין היפוך מקומי).
+     * סדר ציור: שמאל→ימין לפי הסדר החזותי שנקבע בשלב E (UAX#9 L2); ריצת
+     * RTL מצוירת בהיפוך פלט הריצה (HarfBuzz פולט סדר חזותי בתוך הריצה).
+     * מיקום פר-גליף אבסולוטי דרך התקנות TJ/Ts — אין סחיפה של עיגולים. */
+    const emitShapedWord = (sg, lnShapedFonts, xPx, yPx, color) => {
+      // ActualText: טקסט המקור הלוגי של המילה — רק כשמיפוי CID↔טקסט 1:1
+      // אינו מספיק (חוזה שלב F): cluster מרובה-גליפים/ליגטורה (sg.at)
+      const useActualText = sg.at === true;
+      if (useActualText) {
+        ops.push(`/Span << /ActualText ${pdfActualTextHex(sg.t != null ? sg.t : '')} >> BDC`);
+      }
+      emitFill(color);
+      const baselinePt = hPt - yPx * PX_TO_PT;
+      for (const seg of sg.segs) {
+        const fnt = lnShapedFonts[seg.f];
+        const entry = fnt ? shapedFontBy.get(String(fnt.fontId) + '|' + String(fnt.sourceHash)) : null;
+        if (!entry) {
+          const err = new Error('shaped-font-missing-in-writer:' + (fnt ? fnt.fontId : 'idx' + seg.f));
+          err.code = 'shaped-font-missing-in-writer';
+          throw err;
+        }
+        const f = entry.font;
+        let totalUnits = 0;
+        for (const g of seg.g) totalUnits += g[2];
+        if (!(totalUnits > 0) || !(seg.w > 0)) continue; // פרוסה של תווי-בקרה — אפס דיו
+        const scale = seg.w / totalUnits;             // px ליחידת גופן (מהמודל)
+        const sizePtOut = Math.round(scale * fnt.unitsPerEm * PX_TO_PT * 10000) / 10000;
+        const glyphsPaint = seg.rev ? seg.g.slice().reverse() : seg.g;
+        // מצב מטבע: מיקום העט בפועל (pt) אחרי הגליף האחרון שצויר; זרימת
+        // המודל (px) — מיקום היעד של כל גליף מתקדמויות ה-shaping
+        let modelFlowPx = seg.o;                       // מיקום מיקום-העט של הגליף הבא בזרימת המודל (משמאל)
+        let penPt = null;                              // מיקום העט בפועל (pt)
+        const tj = [];
+        const flushTj = () => {
+          if (tj.length) { ops.push(`[${tj.join(' ')}] TJ`); tj.length = 0; }
+        };
+        for (const g of glyphsPaint) {
+          const gid = g[0];
+          const axUnits = g[2];
+          const dxUnits = g[4];
+          const dyUnits = g[5];
+          const cid = f.cidOf(gid);
+          if (!cid) {
+            const err = new Error('shaped-gid-not-in-subset:' + gid);
+            err.code = 'shaped-gid-not-in-subset';
+            throw err;
+          }
+          const targetOriginPt = (xPx + modelFlowPx + dxUnits * scale) * PX_TO_PT;
+          if (penPt === null) {
+            // הגליף הראשון של הפרוסה — מיקום פותח אבסולוטי
+            ops.push(`BT /${entry.name} ${sizePtOut} Tf ${round2(targetOriginPt)} ${round2(baselinePt)} Td`);
+            penPt = targetOriginPt;
+          }
+          const needRise = dyUnits !== 0;
+          const dispPt = targetOriginPt - penPt; // העתק נדרש לפני הציור
+          const n = Math.round((-dispPt * 1000 / sizePtOut) * 100) / 100;
+          const hex = cid.toString(16).padStart(4, '0');
+          if (needRise) {
+            flushTj();
+            const risePt = round2(dyUnits * scale * PX_TO_PT);
+            ops.push(`${risePt} Ts`);
+            ops.push(`[${n !== 0 ? `${n} ` : ''}<${hex}>] TJ`);
+            ops.push('0 Ts');
+          } else {
+            if (Math.abs(n) >= 0.01) tj.push(String(n));
+            tj.push(`<${hex}>`);
+          }
+          // התקדמות העט בפועל: רוחב תת-הגופן (W) בגודל הגופן
+          const wUnits = f.widthsUnits.get(cid);
+          const wv = Math.round(((wUnits != null ? wUnits : 0) / f.unitsPerEm) * 1000);
+          penPt = targetOriginPt + (wv / 1000) * sizePtOut;
+          modelFlowPx += axUnits * scale;
+        }
+        flushTj();
+        ops.push('ET');
+      }
+      if (useActualText) ops.push('EMC');
+    };
+    const emitWord = (text, xPx, yPx, sizePt, fontKey, color, sg, lnShapedFonts) => {
+      // **TYP-SHAPING-01 שלב F (אופט-אין):** מילה עם רשומת glyph מעוצבת
+      // מצוירת מהגליפים/המיקומים שבמודל — ציור GID מפורש (Identity-H,
+      // CID=GID של תת-הגופן), התקדמויות/היסטים מה-shaping, ActualText
+      // לנאמנות החילוץ. אין פילבק שקט: גופן מעוצב חסר = שגיאה מקודדת.
+      if (sg && sg.v === 1 && Array.isArray(sg.segs) && sg.segs.length && Array.isArray(lnShapedFonts)) {
+        emitShapedWord(sg, lnShapedFonts, xPx, yPx, color);
+        return;
+      }
       // **S4.15:** מילת-חלון בגופן המשני (FrankReal-Bold) — כמו המקור;
       // **S4.26:** כותרות בגופן השלישי (DavidLibre-Bold — כמו הייחוס);
       // **S4.26 (פיצול גליפים):** תווים שחסרים בגוף הראשי (פיסוק בסיסי
@@ -437,7 +581,7 @@ function writePdf(opts) {
         // **S12 (parity):** בסיס השורה מהמקרן (מודל תיבת שורה CSS — half-leading+ascent)
         const baselineY = ln.baselineY != null ? ln.baselineY : ln.y + ln.h - ln.sizePt * (96 / 72) * 0.78;
         // **S4.9 (legacy IMUD):** מילים עם גודל/בסיס משלהן (מילת-חלון 1.5×, סמני הערות)
-        for (const w of ln.words) emitWord(w.text, w.x, w.baselineY != null ? w.baselineY : baselineY, w.sizePt || ln.sizePt, w.fontKey, w.color);
+        for (const w of ln.words) emitWord(w.text, w.x, w.baselineY != null ? w.baselineY : baselineY, w.sizePt || ln.sizePt, w.fontKey, w.color, w.sg, ln.shapedFonts);
       }
     };
     if (pg.spanning) emitLines(pg.spanning.lines);
@@ -719,6 +863,38 @@ function writePdf(opts) {
     pdf.put(ef.ids.toUnicode, `<< /Length ${toUniE.length} >>\nstream\n${toUniE}\nendstream`);
   });
 
+  // **TYP-SHAPING-01 שלב F (אופט-אין):** כתיבת גופני ה-glyph המעצבים — אותם חמישה
+  // אובייקטים; ToUnicode מסט מפוריץ [cid, טקסט-cluster] ב-UTF-16BE
+  // (מדיניות שלב F: ריאשון גליף של cluster ⇒ הטקסט המלא; יתר הגליפים ⇒ ZWSP;
+  // הנאמנות המלאה דרך ActualText פר-מילה).
+  shapedFontEntries.forEach((e) => {
+    const wArrS = [];
+    let runS = null;
+    let prevGidS = -10;
+    for (const g of [...e.font.widthsUnits.keys()].sort((a, b) => a - b)) {
+      const wv = Math.round((e.font.widthsUnits.get(g) / e.font.unitsPerEm) * 1000);
+      if (g === prevGidS + 1 && runS) runS.push(wv);
+      else { if (runS) wArrS.push(runS); runS = [g, wv]; }
+      prevGidS = g;
+    }
+    if (runS) wArrS.push(runS);
+    const wStrS = wArrS.map((r) => `${r[0]} [${r.slice(1).join(' ')}]`).join(' ');
+    const baseName = `ToraShp${e.name.slice(1)}`;
+    const ascS = Math.round((Number.isFinite(e.font.ascentEm) ? e.font.ascentEm : 0.8) * 1000);
+    const descS = -Math.round(Math.abs(Number.isFinite(e.font.descentEm) ? e.font.descentEm : 0.2) * 1000);
+    pdf.put(e.ids.type0, `<< /Type /Font /Subtype /Type0 /BaseFont /${baseName} /Encoding /Identity-H /DescendantFonts [${e.ids.cidFont} 0 R] /ToUnicode ${e.ids.toUnicode} 0 R >>`);
+    pdf.put(e.ids.cidFont, `<< /Type /Font /Subtype /CIDFontType2 /BaseFont /${baseName} /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /FontDescriptor ${e.ids.fontDescriptor} 0 R /DW 1000 /W [${wStrS}] >>`);
+    pdf.put(e.ids.fontDescriptor, `<< /Type /FontDescriptor /FontName /${baseName} /Flags 4 /FontBBox [-200 -300 1200 1000] /ItalicAngle 0 /Ascent ${ascS} /Descent ${descS} /CapHeight ${Math.round((Number.isFinite(e.font.ascentEm) ? e.font.ascentEm : 0.8) * 700)} /StemV 80 /FontFile2 ${e.ids.fontFile} 0 R >>`);
+    const ffS = Buffer.concat([
+      Buffer.from(`<< /Length ${e.font.subsetBytes.length} /Length1 ${e.font.subsetBytes.length} >>\nstream\n`, 'latin1'),
+      e.font.subsetBytes,
+      Buffer.from('\nendstream', 'latin1')
+    ]);
+    pdf.put(e.ids.fontFile, ffS);
+    const toUniS = buildShapedToUnicode(typeof e.font.toUnicodeEntries === 'function' ? e.font.toUnicodeEntries() : []);
+    pdf.put(e.ids.toUnicode, `<< /Length ${toUniS.length} >>\nstream\n${toUniS}\nendstream`);
+  });
+
   // ---- עמודים ----
   // **S6.0 (R5-M6 — תיבות עמוד חוקיות):** TrimBox = גודל העמוד; BleedBox
   // בתוך ה-MediaBox (בעבר ה-BleedBox חרג **מחוץ** ל-MediaBox — הפרה של
@@ -747,6 +923,8 @@ function writePdf(opts) {
     if (font6) fontPairs.push(['/F6', ID.type0f]);
     // **S73:** הגופנים הדינמיים באותם משאבים לכל עמוד — סדר קבוע (דטרמיניזם)
     extraFonts.forEach((ef, i) => fontPairs.push([`/F${7 + i}`, ef.ids.type0]));
+    // **שלב F:** גופניים מעוצבים באותם משאבים לכל העמודים (סדר קבוע)
+    shapedFontEntries.forEach((e) => fontPairs.push([`/${e.name}`, e.ids.type0]));
     const fontRes = `/Font << ${fontPairs.map(([n, id]) => `${n} ${id} 0 R`).join(' ')} >>`;
     // תמונות העמוד (עיצובי שערים מרוסטרים) — משאב /XObject לפי הכרך בעמוד
     const pageImages = [];

@@ -704,6 +704,87 @@ function exportPdfFromModel(model, settingsIn, fontBytes, fontName, opts = {}) {
       const sub = buildSubset(registeredFontsRef.get(key), charInventory(wordsByRole.get(key).join(' ')));
       if (sub.ok) extraFonts.push({ key, font: mkFont(sub) });
     }
+    // ---- **TYP-SHAPING-01 שלב F (אופט-אין):** גופני ה-glyph המעוצבים ----
+    // איסוף מהמודל: GID-ים מקוריים + טקסט-cluster לכל גליף (מדיניות
+    // ToUnicode: הגליף הראשון של כל cluster נושא את טקסט ה-cluster המלא;
+    // גליפים נוספים של אותו cluster — ZWSP; נאמנות מלאה דרך ActualText
+    // פר-מילה שנפלט בכותב). תת-גופן לפי GID (סגירה טרנזיטיבית); כשל —
+    // שגיאת ייצוא מקודדת (אין נפילה שקטה לציור מחרוזות).
+    const shapedFontsForWriter = [];
+    {
+      const collector = new Map(); // fontId|hash → {fontId, sourceHash, unitsPerEm, gids:Set, text:Map(gid→text)}
+      const collectFromLine = (ln) => {
+        if (!ln || !Array.isArray(ln.shapedFonts)) return;
+        for (const w of (ln.words || [])) {
+          if (!w || !w.sg || w.sg.v !== 1 || !Array.isArray(w.sg.segs)) continue;
+          for (const seg of w.sg.segs) {
+            const fnt = ln.shapedFonts[seg.f];
+            if (!fnt) continue;
+            const key = fnt.fontId + '|' + fnt.sourceHash;
+            let entry = collector.get(key);
+            if (!entry) {
+              entry = { fontId: fnt.fontId, sourceHash: fnt.sourceHash, unitsPerEm: fnt.unitsPerEm, gids: new Set(), text: new Map() };
+              collector.set(key, entry);
+            }
+            // מיפוי cluster → הגליפים שלו (סדר לוגי) — הראשון נושא את הטקסט
+            const byCluster = new Map();
+            for (const g of seg.g) {
+              if (!byCluster.has(g[1])) byCluster.set(g[1], []);
+              byCluster.get(g[1]).push(g[0]);
+            }
+            const clusterText = new Map();
+            for (const c of (seg.cl || [])) clusterText.set(c[0], c[2]);
+            for (const [cluster, gidsOfCluster] of byCluster) {
+              const text = clusterText.get(cluster);
+              gidsOfCluster.forEach((gid, gi) => {
+                entry.gids.add(gid);
+                if (text == null) return;
+                if (gi === 0) {
+                  // ראשון ה-cluster — טקסט מלא; השדרוג מתבצע רק מ-ZWSP (מיפוי
+                  // אמיתי ראשון קובע — דטרמיניסטי לפי סדר המסמך)
+                  if (!entry.text.has(gid) || entry.text.get(gid) === '\u200B') entry.text.set(gid, text);
+                } else if (!entry.text.has(gid)) {
+                  entry.text.set(gid, '\u200B'); // המשך cluster — ZWSP (ActualText משלים)
+                }
+              });
+            }
+          }
+        }
+      };
+      for (const pg of pages) {
+        if (pg.spanning) for (const ln of pg.spanning.lines) collectFromLine(ln);
+        for (const ln of pg.lines) collectFromLine(ln);
+      }
+      if (collector.size) {
+        /* node-only */ const fontResolver = require('../typography/font-resolver');
+        /* node-only */ const { buildSubsetFromGids } = require('../typography/font-subset');
+        /* node-only */ const { MeasureAPI } = require('../typography/measure-api');
+        for (const entry of collector.values()) {
+          const resolution = fontResolver.resolveFontById(entry.fontId);
+          if (!resolution || !resolution.ok || !resolution.record ||
+              resolution.record.sourceHash !== entry.sourceHash) {
+            return { ok: false, error: `shaped-font-unresolved:${entry.fontId}` };
+          }
+          const sub = buildSubsetFromGids(resolution.record.font, entry.gids);
+          if (!sub.ok) return { ok: false, error: `shaped-subset:${entry.fontId}:${sub.error}` };
+          const fApi = MeasureAPI.forFontId(entry.fontId, {});
+          const gidToNew = sub.gidToNew;
+          shapedFontsForWriter.push({
+            fontId: entry.fontId,
+            sourceHash: entry.sourceHash,
+            subsetBytes: sub.bytes,
+            widthsUnits: sub.widthsUnits,
+            unitsPerEm: sub.unitsPerEm,
+            ascentEm: fApi ? fApi.ascentEm() : 0.8,
+            descentEm: fApi ? fApi.descentEm() : 0.2,
+            cidOf: (origGid) => { const n = gidToNew.get(origGid); return n != null ? n : 0; },
+            toUnicodeEntries: () => [...entry.text.entries()]
+              .map(([gid, text]) => [gidToNew.get(gid), text])
+              .filter(([cid]) => Number.isSafeInteger(cid) && cid > 0)
+          });
+        }
+      }
+    }
     // ---- סימניות וקישורים: מהמודל (נבנו בבונה מהטוקנים/החותמות) ----
     const outline = (model.document && model.document.outline) || [];
     const tocLinks = (model.document && model.document.tocLinks) || [];
@@ -712,7 +793,9 @@ function exportPdfFromModel(model, settingsIn, fontBytes, fontName, opts = {}) {
       pages, pageSizeMm,
       font: fontForWriter, font2: fontForWriter2, font3: fontForWriter3,
       font4: fontForWriter4, font5: fontForWriter5, font6: fontForWriter6,
-      extraFonts, settings, outline, tocLinks
+      extraFonts, settings, outline, tocLinks,
+      // **שלב F:** גופני glyph מעוצבים (אופט-אין — ריק בברירת המחדל)
+      shapedFonts: shapedFontsForWriter
     });
     return {
       ok: true, bytes,

@@ -21,6 +21,9 @@
  */
 
 const { breakItemSequence, glueWidths, STRETCH_RATIO, SHRINK_RATIO } = require('../typography/kp-linebreak');
+// **TYP-SHAPING-01 שלב D:** עיצוב-מחדש שפת-שורה — אופט-אין בלבד (opts.shapingProvider
+// מוזרם מה-pipeline רק תחת measure-impl='shaped'); ברירת המחדל — אפס שינוי.
+const { applyLineShaping } = require('../typography/line-shaping');
 
 /** גרסת חוזה מודל השורה. */
 const LINE_MODEL_VERSION = 'line-model-v2(floats+justify-policy+gap-chars)';
@@ -111,6 +114,9 @@ function layoutSequence(sequence, opts = {}) {
 
   const lines = [];
   const floats = [];
+  // **שלב D:** הספק מוזרם מה-pipeline (measureCtx) — ללא ספק אין מעבר shaping
+  // והפלט זהה-ביטים לקודם.
+  const shapingProvider = opts.shapingProvider || null;
   for (const seg of segments) {
     if (seg.type === 'centered-image') {
       lines.push(centeredImageLine(seg.item, maxWidthPx, sequence));
@@ -126,6 +132,10 @@ function layoutSequence(sequence, opts = {}) {
     // המקור) ושתי השורות הראשונות נשברות ברוחב מוקטן (limitOf של המורשת).
     // החילוץ: רצף התיבות המוביל המחובר ב-glue פנימי (מילה אחת) + השמטת
     // ה-glue החיצוני שאחריו.
+    // ── שלב D: שורות המקטע נאספות בנפרד כדי שמעבר ה-shaping (ושיקול-המחדש
+    //    החסום) יחול על כל שורות הזרימה של המקטע יחד — כולל שורות החלון.
+    const segLines = [];
+    let windowPreCountSeg = 0;
     if (opts.window && !windowDone && ex.kept.length && ex.kept[0].role === 'box') {
       let wEnd = 1;
       while (wEnd + 1 < ex.kept.length && ex.kept[wEnd].role === 'glue' && ex.kept[wEnd].internal && ex.kept[wEnd + 1].role === 'box') wEnd += 2;
@@ -159,7 +169,7 @@ function layoutSequence(sequence, opts = {}) {
         if (lastBox < fillFrom) break;
         const cut = { from: fillFrom, to: lastBox + 1, badness: 0, reason: 'window-greedy' };
         const lm = assembleLine(ex.kept, cut, maxWidthPx, winWrap, opts, policy, sequence, wLine, ex.floats);
-        if (lm) { lines.push(lm); preCount++; }
+        if (lm) { segLines.push(lm); preCount++; windowPreCountSeg++; }
         fillFrom = lastBox + 1;
         while (fillFrom < ex.kept.length && ex.kept[fillFrom].role === 'glue' && !ex.kept[fillFrom].internal) fillFrom++;
       }
@@ -188,8 +198,55 @@ const res = breakItemSequence(ex.kept, maxWidthPx, {
     let lineIdxInSeg = 0;
     for (const cut of res.lines) {
       const lm = assembleLine(ex.kept, cut, maxWidthPx, wrap, opts, policy, sequence, lineIdxInSeg, ex.floats);
-      if (lm) { lines.push(lm); lineIdxInSeg++; }
+      if (lm) { segLines.push(lm); lineIdxInSeg++; }
     }
+    // ── **TYP-SHAPING-01 שלב D:** עיצוב-מחדש שפת-שורה (BOT/EOT של השורה,
+    //    סדר חזותי, רוחב סופי) + שיקול-מחדש דטרמיניסטי חסום (מעבר שבירה
+    //    אחד נוסף עם הרוחבים הסופיים; אם עדיין אין התאמה — אבחון מפורש,
+    //    התוצאה נשמרת — אין גלישה שקטה ואין טלאי מקומי).
+    if (shapingProvider && segLines.length) {
+      const assembleCuts = (cuts) => {
+        const out = [];
+        let idx = 0;
+        for (const cut of cuts) {
+          const lm = assembleLine(ex.kept, cut, maxWidthPx, wrap, opts, policy, sequence, idx, ex.floats);
+          if (lm) { out.push(lm); idx++; }
+        }
+        return out;
+      };
+      const fit = applyLineShaping(segLines, shapingProvider, { diagnostics });
+      if (fit.overflow.length) {
+        // שיקול-מחדש חסום: רוחבי התיבות מוזנים מהמדידה בהקשר השורה (מעבר 1)
+        // והשבירה מורצת מחדש פעם אחת — דטרמיניסטי ומתועד.
+        const byId = new Map(ex.kept.map((it) => [it.itemId, it]));
+        for (const [boxId, adv] of fit.adjusted) {
+          const it = byId.get(boxId);
+          if (it) it.measuredAdvance = adv;
+        }
+        const res2 = breakItemSequence(ex.kept, maxWidthPx, {
+          runts: opts.runts,
+          raggedEnd: opts.raggedEnd,
+          lineWidthAt: wrap ? (li) => wrap.widthAt(li) : null,
+          policy: breakPolicyOf(opts.settings)
+        });
+        for (const d of res2.diagnostics) diagnostics.push(d);
+        const keptWindow = segLines.slice(0, windowPreCountSeg);
+        const reLines = assembleCuts(res2.lines);
+        segLines.length = 0;
+        segLines.push(...keptWindow, ...reLines);
+        const fit2 = applyLineShaping(segLines, shapingProvider, { diagnostics, fromIndex: windowPreCountSeg });
+        if (shapingProvider && typeof shapingProvider.noteLinesRebroken === 'function') {
+          shapingProvider.noteLinesRebroken(reLines.length);
+        }
+        if (fit2.overflow.length) {
+          diagnostics.push({
+            code: 'shaped-line-fit-unresolved',
+            message: `שיקול-מחדש חסום (מעבר אחד) — ${fit2.overflow.length} שורות עדיין גולשות מעבר לכיווץ הדבק (${fit2.overflow.map((o) => `#${o.lineIndex}:${o.overflowPx.toFixed(2)}px`).join(', ')})`
+          });
+        }
+      }
+    }
+    lines.push(...segLines);
   }
   // אינדוקס רץ + isLast + סמנטיקה (§21: הרווח התחתון של כותרת 3 שייך לפריט כולו)
   for (let i = 0; i < lines.length; i++) {

@@ -276,7 +276,12 @@ function layoutModelBlock(blk, spec) {
     lineHeightPx: spec.lineHeightPx,
     // **Iteration-003 (מילת-חלון):** רוחב החלון מה-pipeline (פרופיל IMUD)
     // — השורות 0–1 נשברות ברוחב מוקטן והמילה מסומנת על שורה 0.
-    ...(spec.window ? { window: spec.window } : {})
+    ...(spec.window ? { window: spec.window } : {}),
+    // **TYP-SHAPING-01 שלב D:** הספק עובר למנוע השורות — עיצוב-מחדש
+    // שפת-שורה תחת measure-impl='shaped' בלבד (אופט-אין; ברירת המחדל
+    // אינה מזרימה ספק ואינה מושפעת).
+    ...(spec.measureCtx && spec.measureCtx.shapingProvider
+      ? { shapingProvider: spec.measureCtx.shapingProvider } : {})
   });
   // **שלב 8 פרוסה 2 (§4.2 — מדידה אחת לטקסט-המקור של צף):** תחביר המקור של
   // תמונה צפה נספר ב-words לחשבונאות התוכן ומוצג כמילה (התנהגות המוצר עד
