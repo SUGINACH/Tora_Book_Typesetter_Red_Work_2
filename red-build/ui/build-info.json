@@ -1,8 +1,8 @@
 {
  "profile": "unified",
  "branch": "fix/pdf-header-baseline-20261127",
- "commit": "b3a52fe",
- "builtAt": "2026-11-29T12:57:00Z",
+ "commit": "PENDING-SET-AFTER-COMMIT",
+ "builtAt": "2026-11-29T21:46:04Z",
  "mode": "manual-gh-pages-deploy-no-workflows",
- "note": "TYP-SHAPING-01 שלב G חלקים 2–4 (29.11, אופט-אין): הקרנת GID ב-DOM/HTML ממתארי גליף — החסם המרכזי נסגר (textContent אינו עוד הדיו במצב shaped; תלת-צדדי 975/975, חי 933==933); W-8 §3.1–3.3 (הרכבת רקעים עם אלפא אמיתית, נכס מכל URI, אזהרה גלויה); font-subset sfnt קנוני/post 3.0; PIPE-RECO-ENV-01. ברירת המחדל 4de318ca זהה-ביטים (אומת מחדש); shaped 77a43a5c דטרמיניסטי ×2 (אומת מחדש)."
+ "note": "P0+P1 (29.11, סוף ערב) לפי נספח ביקורת 29.11 §12: Stage G fallback בטוח (preflight/errorOf/מילה-שלמה) + TOC-STREAM-LINK-Y + cleanup מדיניות בדיקות (שחזור מ-618cdb7) + השלמת D-121 (PNG-alpha דרך SMask ב-PDF + persistence בפרויקט ZIP v2 + פתיחת פרויקט) + תיקון שורש ריווח H7 (מדידה בגופן הדיו) + side-note-align (ממורזן/לפי-הטור) + סריקת-רישום לגרפמות מעורבות. ברירת המחדל: A/B קורפוס קבוע-מלא 679 עמ׳ זהה-ביטים (b5679422)."
 }
