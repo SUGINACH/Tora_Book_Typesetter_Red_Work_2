@@ -36,6 +36,27 @@ function rdU32(b, o) { return ((b[o] << 24) | (b[o + 1] << 16) | (b[o + 2] << 8)
  * @param {Array<string>} chars — התווים הנדרשים (כולל רווח)
  * @returns {{ok:boolean, error?:string, bytes?:Buffer, kept:number, dropped:number, widthsUnits?:Map}}
  */
+/** **F-DOM (29.11, תיקון שורש — post קנוני לתת-גופן):** העתקת טבלת post
+ * המקורית כמות שהיא שמרה את numberOfGlyphs/האינדקסים/השמות של הגופן
+ * **המלא** (למשל 604 גליפים) מול maxp של תת-הגופן (32) — צופי PDF סלחניים
+ * לאי-התאמה הזו, אבל מחטא ה-webfont של Chromium (OTS) דוחה אותה, ולכן
+ * כל תת-גופן שנבנה כאן מעולם לא יכול היה להיטען כ-@font-face. הפתרון הוא
+ * הסטנדרט של תתי-גופנים: post גרסה 3.0 — אותה כותרת 32-בתים (זווית/
+ * קו-תחתון) בלי שמות גליפים בכלל (כמו בכל תת-גופן PDF מסחרי). */
+function postTableV3(font) {
+  const out = Buffer.alloc(32);
+  if (font.tables.post) {
+    // **תיקון העברה (29.11):** font.bytes הוא Uint8Array בדפדפן/Worker ו-Buffer
+    // ב-Node — subarray+set עובדים בשניהם (Buffer#copy קיים ב-Node בלבד והפיל
+    // את הייצוא בכל סביבה שאינה Node-Buffer; נתפס באימות התלת-צדדי של שלב G).
+    const end = Math.min(font.tables.post.offset + 32, font.tables.post.offset + font.tables.post.length);
+    const src = font.bytes.subarray(font.tables.post.offset, end);
+    if (src && src.length >= 32) out.set(src, 0); // כותרת המקור (זווית נטוי/קו תחתון)
+  }
+  out.writeUInt32BE(0x00030000, 0); // גרסה 3.0 — אין שמות גליפים (קיים גם בשימת הדפדפן)
+  return out;
+}
+
 function buildSubset(font, chars) {
   if (!font || !font.bytes) return { ok: false, error: 'no-font' };
   const b = font.bytes;
@@ -197,7 +218,9 @@ function buildSubset(font, chars) {
   maxp[4] = (gids.length >> 8) & 0xFF; maxp[5] = gids.length & 0xFF;
   const os2 = font.tables['OS/2'] ? Buffer.from(b.slice(font.tables['OS/2'].offset, font.tables['OS/2'].offset + font.tables['OS/2'].length)) : null;
   const name = font.tables.name ? Buffer.from(b.slice(font.tables.name.offset, font.tables.name.offset + font.tables.name.length)) : null;
-  const post = font.tables.post ? Buffer.from(b.slice(font.tables.post.offset, font.tables.post.offset + font.tables.post.length)) : null;
+  // **F-DOM:** post 3.0 קנוני — ראה postTableV3 (העתקה מילולית של post המקור
+  // שמרה מספר גליפים/שמות של הגופן המלא ונדחתה על-ידי OTS של הדפדפן).
+  const post = postTableV3(font);
   // רמזים (hinting) — מועתקים כמו שהם (תקינות רינדור בגדלים קטנים)
   const cvt = font.tables.cvt ? Buffer.from(b.slice(font.tables.cvt.offset, font.tables.cvt.offset + font.tables.cvt.length)) : null;
   const fpgm = font.tables.fpgm ? Buffer.from(b.slice(font.tables.fpgm.offset, font.tables.fpgm.offset + font.tables.fpgm.length)) : null;
@@ -228,7 +251,14 @@ function buildSubset(font, chars) {
     return e;
   });
   const out = [];
-  out.push(...u32v(0x00010000), ...u16(n), ...u16(16 * n), ...u16(0), ...u16(0));
+  // **F-DOM (29.11, תיקון שורש — כותרת sfnt קנונית):** עד כאן נכתבו
+  // searchRange=16n / entrySelector=0 / rangeShift=0 — צופי PDF סלחניים לזה,
+  // אבל מחטא הגופנים של Chromium (OTS) דוחה גופן שאינו עומד בנוסחה
+  // (searchRange=16·2^entrySelector; entrySelector=⌊log2(n)⌋; rangeShift=16n−searchRange)
+  // — תת-הגופן נדחה כ-webfont. נכתבת כותרת קנונית לפי המפרט (שני הבונים).
+  const dirPow2 = Math.pow(2, Math.floor(Math.log2(n)));
+  out.push(...u32v(0x00010000), ...u16(n), ...u16(16 * dirPow2),
+    ...u16(Math.floor(Math.log2(n))), ...u16(16 * n - 16 * dirPow2));
   for (const e of entries) out.push(...str4(e.t), ...u32v(0), ...u32v(e.offset), ...u32v(e.length));
   for (const e of entries) {
     // **D-83:** טבלת גופן (glyf/cmap) עשויה לחרוג ממגבלת הארגומנטים של V8 (~125K)
@@ -308,12 +338,20 @@ function charInventory(text) {
  * מלא — אין מיפוי Unicode→GID בכלל). אותה סגירה טרנזיטיבית של רכיבים
  * ואותו מיפוי-מחדש כמו buildSubset; ה-cmap שנבנה מינימלי (ללא מיפויי תווים —
  * הציור ב-Identity-H לפי CID=GID; החילוץ דרך ToUnicode ייעודי מה-clusters).
+ *
+ * **שלב F-DOM (29.11):** אופציה `{ puaBase }` — בניית גופן-גליף להקרנת
+ * DOM/HTML: לכל GID חדש n≥1 נוסף מיפוי cmap‏ ‏PUA (cp = puaBase+n ⇒ gid n).
+ * תת-הגופן אינו כולל GSUB/GPOS — לדפדפן אין על מה לעצב מחדש: הציור
+ * מקבל קוד-פוינט PUA יחיד במיקום מפורש שנקבע מהמודל (חוזה שלב F-DOM).
+ * מיפויי המקור בטווח ה-PUA נדחקים (ה-PUA שלנו גובר) — טווח BMP-PUA בלבד
+ * (0xE000..0xF8FF, 6400 קוד-פוינטים); חריגה ⇒ שגיאה מפורשת, לא קיצוץ שקט.
  * @param {object} font — תוצר parseFont().font
  * @param {Iterable<number>} gids — GID-ים מקוריים מתוצאת ה-shaping
+ * @param {{puaBase?:number}} [opts] — puaBase: בסיס טווח ה-PUA לגופן-DOM
  * @returns {{ok:boolean, error?:string, bytes?:Buffer, kept:number, dropped:number,
- *            widthsUnits?:Map, unitsPerEm?:number, gidToNew?:Map}}
+ *            widthsUnits?:Map, unitsPerEm?:number, gidToNew?:Map, puaOf?:Map}}
  */
-function buildSubsetFromGids(font, gids) {
+function buildSubsetFromGids(font, gids, opts = {}) {
   if (!font || !font.bytes) return { ok: false, error: 'no-font' };
   const b = font.bytes;
   const locFormat = font.indexToLocFormat;
@@ -427,12 +465,32 @@ function buildSubsetFromGids(font, gids) {
   // (גליפים ללא מיפוי — למשל ליגטורות — פשוט אינם ב-cmap; הציור ב-Identity-H
   // לפי CID=GID והחילוץ דרך ToUnicode ייעודי מה-clusters של ה-shaping).
   // ללא מיפוי כלשהו הפרנסר דוחה את הגופן (no-unicode-subtable).
+  // **שלב F-DOM:** עם puaBase — כל GID חדש n≥1 מקבל קוד-פוינט PUA משלו
+  // (cp=puaBase+n); מיפויי המקור בטווח [puaBase,0xF8FF] נדחקים (ה-PUA
+  // של ההקרנה גובר — אין התנגשות כפולה באותו cp).
+  const puaBase = Number.isInteger(opts && opts.puaBase) && opts.puaBase >= 0xE000 && opts.puaBase <= 0xF8FF ? opts.puaBase : null;
+  let puaOf = null;
+  if (puaBase != null) {
+    const puaCount = gidsSorted.length - 1; // notdef אינו ממופה
+    if (puaBase + Math.max(0, puaCount - 1) > 0xF8FF) {
+      return { ok: false, error: `pua-range-exhausted:${puaCount}` };
+    }
+    puaOf = new Map();
+    for (const [origGid, ng] of gidToNew) {
+      if (ng >= 1) puaOf.set(origGid, puaBase + ng);
+    }
+  }
   const kept = [];
   if (font.charToGlyph && typeof font.charToGlyph.forEach === 'function') {
     font.charToGlyph.forEach((gid, cp) => {
       const ng = gidToNew.get(gid);
-      if (ng != null) kept.push({ cp, ng });
+      if (ng == null) return;
+      if (puaBase != null && cp >= puaBase && cp <= 0xF8FF) return; // טווח ה-PUA שמור להקרנה
+      kept.push({ cp, ng });
     });
+  }
+  if (puaBase != null) {
+    for (let ng = 1; ng < gidsSorted.length; ng++) kept.push({ cp: puaBase + ng, ng });
   }
   if (!kept.length) {
     // אין שום מיפוי מקור (גופן ללא cmap) — מיפוי מינימלי: רווח ⇒ gid 0 נפסל;
@@ -467,7 +525,9 @@ function buildSubsetFromGids(font, gids) {
   maxp[4] = (gidsSorted.length >> 8) & 0xFF; maxp[5] = gidsSorted.length & 0xFF;
   const os2 = font.tables['OS/2'] ? Buffer.from(b.slice(font.tables['OS/2'].offset, font.tables['OS/2'].offset + font.tables['OS/2'].length)) : null;
   const name = font.tables.name ? Buffer.from(b.slice(font.tables.name.offset, font.tables.name.offset + font.tables.name.length)) : null;
-  const post = font.tables.post ? Buffer.from(b.slice(font.tables.post.offset, font.tables.post.offset + font.tables.post.length)) : null;
+  // **F-DOM:** post 3.0 קנוני — ראה postTableV3 (העתקה מילולית של post המקור
+  // שמרה מספר גליפים/שמות של הגופן המלא ונדחתה על-ידי OTS של הדפדפן).
+  const post = postTableV3(font);
   const cvt = font.tables.cvt ? Buffer.from(b.slice(font.tables.cvt.offset, font.tables.cvt.offset + font.tables.cvt.length)) : null;
   const fpgm = font.tables.fpgm ? Buffer.from(b.slice(font.tables.fpgm.offset, font.tables.fpgm.offset + font.tables.fpgm.length)) : null;
   const prep = font.tables.prep ? Buffer.from(b.slice(font.tables.prep.offset, font.tables.prep.offset + font.tables.prep.length)) : null;
@@ -495,7 +555,14 @@ function buildSubsetFromGids(font, gids) {
     return e;
   });
   const out = [];
-  out.push(...u32v(0x00010000), ...u16(n), ...u16(16 * n), ...u16(0), ...u16(0));
+  // **F-DOM (29.11, תיקון שורש — כותרת sfnt קנונית):** עד כאן נכתבו
+  // searchRange=16n / entrySelector=0 / rangeShift=0 — צופי PDF סלחניים לזה,
+  // אבל מחטא הגופנים של Chromium (OTS) דוחה גופן שאינו עומד בנוסחה
+  // (searchRange=16·2^entrySelector; entrySelector=⌊log2(n)⌋; rangeShift=16n−searchRange)
+  // — תת-הגופן נדחה כ-webfont. נכתבת כותרת קנונית לפי המפרט (שני הבונים).
+  const dirPow2 = Math.pow(2, Math.floor(Math.log2(n)));
+  out.push(...u32v(0x00010000), ...u16(n), ...u16(16 * dirPow2),
+    ...u16(Math.floor(Math.log2(n))), ...u16(16 * n - 16 * dirPow2));
   for (const e of entries) out.push(...str4(e.t), ...u32v(0), ...u32v(e.offset), ...u32v(e.length));
   for (const e of entries) {
     for (let i = 0; i < e.data.length; i++) out.push(e.data[i]);
@@ -519,7 +586,8 @@ function buildSubsetFromGids(font, gids) {
     dropped: font.numGlyphs - gidsSorted.length,
     widthsUnits,
     unitsPerEm: font.unitsPerEm,
-    gidToNew
+    gidToNew,
+    ...(puaOf ? { puaOf } : {})
   };
 }
 
