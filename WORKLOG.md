@@ -5750,8 +5750,11 @@ audits/PLAN_27_ADDENDUM_STAGE_G_2026-11-29.md.
 ### דחיסה/פריסה (הושלמו בסשן ההשלמה עם גישת git מלאה)
 מקור נדחף בקומיטים ממוקדים (ca31c86/3a2031c/f9f35e1/269c3db/b3a52fe);
 באנדלים נבנו מחדש מהמקור הסופי (worker 103 מודולים/1634.1KB, app
-70/1010.7KB — glyph-outlines בשניהם) ונדחפו; פריסת gh-pages ידנית עם
-build-info מעודכן (ASSET_VERSION 2026-11-29-stageg-w8c).
+70/1010.7KB — glyph-outlines בשניהם) ונדחפו; פריסת gh-pages ידנית 9880169 (ללא workflows) מ-b351451/מנוע
+b3a52fe. **אימות חי:** build-info.json החי — commit=b3a52fe; index החי —
+?v=2026-11-29-stageg-w8c ×3; **הבאנדלים החיים זהים-ביטים לבנייה המקומית**
+(sha256 app fd3dba40…, worker befacdb0…) — BUNDLE_BYTES_VERIFIED. G12 שלם
+ברמת המטא-דאטה+הבתים; בדיקת שימוש-אדם באתר החי — נותרה למשתמש.
 
 
 ## 2026-11-29 (המשך §27.1) — TYP-SHAPING-01 שלב C: shaping לפני שבירת השורות במסלול המוצר (אופט-אין, measure-impl='shaped')

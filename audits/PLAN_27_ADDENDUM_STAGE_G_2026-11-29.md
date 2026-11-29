@@ -51,7 +51,7 @@
 - **באנדלים:** נבנו מחדש מהמקור הסופי (worker 103 מודולים/1634.1KB, app 70/1010.7KB — glyph-outlines בשניהם; בנייה דטרמיניסטית, אומתה זהה-ביטים בין בניות) ונדחפו עם index.html.
 - **WORKLOG.md / ISSUE_REGISTRY.md:** רשומת הסשן מוזגה לראש אזור הסשנים ב-WORKLOG (כותרת עודכנה; `STAGED_WORKLOG_2026-11-29_STAGE_G.md` נמחק לאחר המיזוג); הרישום עודכן (שורת TYP-SHAPING-01, פסקת שלב G, W-8 §3.1–3.3, הערת W-10).
 - **אימות מחודש בעץ הסופי (Node, לפני הדחיפה):** ברירת מחדל 404 ע׳ 4de318ca זהה-ביטים (5.9 שנ'); shaped 404 ע׳ 77a43a5c (= הקנוני של שלב C/D) דטרמיניסטי ×2 (28.3s/40.0s), contentPreserved=true, 0 unresolved, 146,367 מילים sg/645,724 גליפים.
-- **פריסת gh-pages ידנית (ללא workflows) + בדיקת metadata חיה:** בוצעו בסשן ההשלמה (ראו רשומת ה-WORKLOG של ההשלמה).
+- **פריסת gh-pages ידנית (ללא workflows) — בוצעה (9880169):** 4 קבצים (באנדלים+index+build-info) מ-b351451/מנוע b3a52fe. **אימות חי (E3-metadata + bytes):** build-info.json החי מציג commit=b3a52fe/builtAt=2026-11-29T12:57:00Z; index.html החי נושא ‏?v=2026-11-29-stageg-w8c ×3; **הבאנדלים החיים זהים-ביטים לבנייה המקומית** (sha256: app fd3dba40…, worker befacdb0…) — רמת ‏`BUNDLE_BYTES_VERIFIED` (חזקה מה-metadata-only של פריסות קודמות). בדיקת דפדפן-אדם מלאה באתר החי — נותרת למשתמש/לסשן דפדפן (LIVE_NOT_CHECKED ברמת E3-אדם).
 
 ## 5. נותר פתוח (לא להציג כסגור)
 
