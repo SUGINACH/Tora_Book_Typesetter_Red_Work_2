@@ -509,7 +509,7 @@ function boot() {
   const mount = document.getElementById('app');
   if (!mount) return;
   injectPageBaseCss();
-  const ASSET_VERSION = '2026-11-30-d118-121'; // cache-busting: מנע גרסה מיושנת מהמטמון אחרי פריסה
+  const ASSET_VERSION = '2026-11-29-p0-p1'; // cache-busting: מנע גרסה מיושנת מהמטמון אחרי פריסה
   // **S5.2:** התעבורה מקבלת מפעל () => new Worker(url) במקום מופע קיים —
   // cancel/קריסה (terminate) נטרלו בעבר את המנוע לצמיתות; עכשיו הפוסט הבא
   // בונה מופע חדש מאותו URL (כולל ?v=). בלי זה כל בקשה אחרי ביטול הוחברה
@@ -556,6 +556,9 @@ function boot() {
     imudLibrary: imud,
     onRequestTxtImport: () => pickFile('.txt,text/plain', (text) => app.onDocumentAction('import-txt', text)),
     onRequestDocxImport: () => pickBinaryFile('.docx', (bytes, name) => app.importDocxFile(bytes, name)), // **S11**
+    // **29.11 (השלמת D-121 — §7.4.1):** פתיחת פרויקט ZIP — חבילה מלאה כולל
+    // תמונות המסמך; הפענוח ב-Worker, ההחלה ב-app-shell.
+    onRequestProjectImport: () => pickBinaryFile('.zip,application/zip', (bytes, name) => app.openProjectZipFile(bytes, name)),
     onRequestExtensionsImport: () => pickFile('.json,application/json', (json) => app.extensions.importFromText(json, 'הרחבות.json')), // **S11**
     onSaveExtensions: (json) => downloadJson('tora-extensions.json', json), // **S11**
     onSaveTemplate: (json) => downloadJson('settings-template.json', json),
@@ -807,6 +810,80 @@ function createApp(doc, opts = {}) {
       status.setNotice('הוספת תמונה נכשלה: ' + (e && e.message ? e.message : String(e)));
     }
   }
+  /**
+   * **29.11 (השלמת D-121 — §7.4.1):** החלפת נכסי התמונות של המסמך ממערך
+   * {path,bytes} (מייבוא פרויקט) — ניקוי הקודם ורישום מחדש בשני המאגרים
+   * (resolver לעימוד/ייצוא + מפת הבתים לתצוגה/HTML) — מקור בתים אחד,
+   * אותם בתים בדיוק שנשמרו בחבילה. נכס שלא נרשם (מסלול בלתי-חוקי) —
+   * מדווח ומדולג, לא מפיל את הפרויקט.
+   * @returns {{registered:number, skipped:Array<string>}}
+   */
+  function setDocumentAssets(assets) {
+    const skipped = [];
+    let registered = 0;
+    try { docAssetBytes.clear(); docAssetResolver = new AssetResolver(); } catch (e) { /* best-effort */ }
+    for (const a of (Array.isArray(assets) ? assets : [])) {
+      try {
+        const p = String(a && a.path || '');
+        const b = a && a.bytes;
+        const u8 = b instanceof Uint8Array ? b : (b && b.byteLength != null ? new Uint8Array(b) : null);
+        if (!p || !u8 || !u8.length || !/^images\/[A-Za-z0-9א-ת._-]+$/.test(p)) { skipped.push(p || '(ריק)'); continue; }
+        const added = docAssetResolver.addBytes(p, u8);
+        if (!added || added.ok === false) { skipped.push(p); continue; }
+        docAssetBytes.set(p, u8);
+        registered++;
+      } catch (e) { skipped.push(String(a && a.path || '(שגיאה)')); }
+    }
+    return { registered, skipped };
+  }
+
+  /**
+   * **29.11 (השלמת D-121 — §7.4.1):** פתיחת חבילת פרויקט ZIP מהקובץ —
+   * פענוח ב-Worker (אותה נקודת קריאה של DOCX) והחלה כאן: מסמך (נתיב
+   * 'open' מפורש), הגדרות (מיזוג ה-migrations/sanitize של project-io —
+   * ערך בלתי-חוקי נפל לברירת מחדל ומדווח, לא בשקט), הרחבות, ערכה,
+   * ותמונות המסמך (setDocumentAssets). עימוד מיידי בסוף — פרויקט שנפתח
+   * מוצג, לא נטען לחצאין.
+   */
+  async function openProjectZipFile(bytes, fileName) {
+    try {
+      if (!bytes || !bytes.length) { status.setNotice('פתיחת הפרויקט נכשלה: הקובץ ריק'); return false; }
+      status.setEngineState('working', { label: 'פותח פרויקט…' });
+      const res = await engine.requestImportProject({ bytes });
+      if (!res || res.ok !== true) {
+        status.setEngineState('idle');
+        status.setNotice('פתיחת הפרויקט נכשלה: ' + (res && res.error ? res.error : 'חבילה לא מוכרת'));
+        return false;
+      }
+      // נכסי התמונה קודם — העימוד שאחרי ההחלה צריך אותם ב-resolver
+      const assetsRes = setDocumentAssets(res.docAssets || []);
+      // הגדרות: מיזוג מלא דרך project-io כבר בוצע ב-Worker; כאן החלה ישירה
+      // (settings שהתקבלו כבר merged+migrated — mergeWithDefaults רץ שם)
+      for (const [k, v] of Object.entries(res.settings || {})) settings[k] = v;
+      if (res.theme && res.theme['theme-set-id'] != null) settings['theme-set-id'] = res.theme['theme-set-id'];
+      settingsPanel.refreshValues();
+      schedulePersistSettings();
+      // הרחבות: תוצאת importExtensions מה-Worker — אותה צורה ש-importFromText
+      // מזין ל-setBundle; אין קריאת קובץ שנייה.
+      if (res.extensions && res.extensions.ok) {
+        extensions.setBundle(res.extensions, `ההרחבות מהפרויקט נטענו${fileName ? ` («${fileName}»)` : ''}.`);
+      }
+      // מסמך — נתיב מפורש
+      text = String(res.text != null ? res.text : '');
+      editor.setText(text);
+      const assetNote = assetsRes.registered
+        ? ` · תמונות: ${assetsRes.registered} נטענו${assetsRes.skipped.length ? `, ${assetsRes.skipped.length} דולגו` : ''}`
+        : (assetsRes.skipped.length ? ` · תמונות: ${assetsRes.skipped.length} דולגו` : '');
+      const issueNote = (res.assetIssues && res.assetIssues.length) ? ` · אזהרות נכסים: ${res.assetIssues.length}` : '';
+      status.setNotice(`הפרויקט נפתח${fileName ? ` («${fileName}»)` : ''}${assetNote}${issueNote} — מעומד כעת.`);
+      onExplicitRetypeset(); // הצג מיידית
+      return true;
+    } catch (e) {
+      status.setEngineState('idle');
+      status.setNotice('פתיחת הפרויקט נכשלה: ' + (e && e.message ? e.message : String(e)));
+      return false;
+    }
+  }
   let caretMapObj = null;
   let lightDirty = false, heavyDirty = false;
   let typesetGen = 0; // **S5.2 (5):** דור עימוד — מונה תוצאות שהושלמו; חוזה: st.gen (אודיט חי בוחן שינוי)
@@ -913,7 +990,10 @@ function createApp(doc, opts = {}) {
     onOpenVeryLongDocument: () => onOpenVeryLongDocument(),
     // **D-121 (הכרעה #5 — יכולת הוספת תמונות למסמך):** העורך מציג את הכפתור;
     // הלוגיקה (קריאת בתים, נתיב בטוח, רישום נכס, הזרקת התחביר) ב-app-shell.
-    onRequestImageImport: (file) => onAddImageFile(file)
+    onRequestImageImport: (file) => onAddImageFile(file),
+    // **29.11 (השלמת D-121 — §7.4.1):** פתיחת פרויקט ZIP — הכפתור בעורך,
+    // בחירת הקובץ ב-boot (F-06), הפענוח ב-Worker וההחלה — openProjectZipFile.
+    onImportProject: () => opts.onRequestProjectImport && opts.onRequestProjectImport()
   });
 
   const settingsPanel = buildSettingsTab(doc, {
@@ -1523,9 +1603,16 @@ function createApp(doc, opts = {}) {
 
   async function runRemoteZipExport() {
     try {
-      const res = await engine.requestExport({ kind: 'zip', text, settings, extensions: extensions.getBundle ? extensions.getBundle() : null });
+      // **29.11 (השלמת D-121 — §7.4.1):** נכסי תמונות המסמך נשמרים כעת בחבילה
+      // (assets/<path>) — אותם בתים שהועברו לעימוד/הוצגו/הוטמעו. מערך
+      // {path,bytes} — structured-clone ל-Worker, בלי מצב משותף.
+      const docAssets = [];
+      for (const [p, b] of docAssetBytes) docAssets.push({ path: p, bytes: b });
+      const res = await engine.requestExport({ kind: 'zip', text, settings, extensions: extensions.getBundle ? extensions.getBundle() : null, ...(docAssets.length ? { docAssets } : {}) });
       if (opts.onExportFile) opts.onExportFile('zip', res.bytes, 'book-project.zip');
-      status.setNotice('יוצאה חבילת פרויקט ZIP (מסמך+הגדרות+הרחבות+ערכה).');
+      status.setNotice(docAssets.length
+        ? `יוצאה חבילת פרויקט ZIP (מסמך+הגדרות+הרחבות+ערכה+${docAssets.length} תמונות).`
+        : 'יוצאה חבילת פרויקט ZIP (מסמך+הגדרות+הרחבות+ערכה).');
       return { ok: true, kind: 'zip', data: res.bytes };
     } catch (e) {
       status.setNotice('ייצוא ZIP נכשל: ' + (e && e.message ? e.message : String(e)));
@@ -1611,7 +1698,9 @@ function createApp(doc, opts = {}) {
           return { ok: true, kind, pending: true };
         }
         const bytes = exportProjectZip(text, settings, {
-          extensions: extensions.getBundle ? extensions.getBundle() : null
+          extensions: extensions.getBundle ? extensions.getBundle() : null,
+          // **29.11 (§7.4.1):** נכסי התמונות בחבילה — גם בנתיב ה-Node הישיר
+          docAssets: (() => { const out = []; for (const [p, b] of docAssetBytes) out.push({ path: p, bytes: b }); return out; })()
         });
         if (opts.onExportFile) opts.onExportFile('zip', bytes, 'book-project.zip');
         status.setNotice('יוצאה חבילת פרויקט ZIP (מסמך+הגדרות+הרחבות+ערכה).');
@@ -1845,6 +1934,7 @@ function createApp(doc, opts = {}) {
     onCancelTypeset, // **S1-ה/U-1:** נתיב ביטול מפורש (לבדיקות/אבחון)
     scheduleLightRefresh, activateFinding, saveTemplateJson, loadTemplateJson, buildDebugJson,
     importDocxFile, applyRecommendation, // **S11:** ייבוא DOCX + החלת המלצות
+    openProjectZipFile, // **29.11 (§7.4.1):** פתיחת פרויקט ZIP (מסמך+הגדרות+הרחבות+תמונות)
     exportRequest: onExportRequest, // **S12:** ייצוא (html/pdf/zip) — קריאה בלבד
     refreshFontCatalog: (families) => settingsPanel.refreshFontCatalog && settingsPanel.refreshFontCatalog(families), // **03.11**
     imudLibrary: opts.imudLibrary || null, // **03.11:** ספריית IMUD לניפוי/הרחבות
@@ -2045,6 +2135,12 @@ const registry = [
   K('endnote-columns', 'number', 1, P.NOTES, 'sel-en-cols', ['layout/endnote-pages'], 'fx:en-cols', { enum: [1, 2], note: 'S7.1.1: טור אחד או שניים בעמודי הערות' }),
   K('f-note-body-font', 'font', 'אסיסטנט קל מאוד', P.NOTES, 'sel-fnote-body-font', ['layout/footnote-budget', 'layout/dp-planner', 'layout/notes-model', 'line/line-items', 'output/export-api'], 'fx:fnote-body-font', { note: 'S74 (בעיה 5): ברירת המחדל של הרינדור בפועל של הגרסה הישנה — Assistant ExtraLight 8.5pt (נמדד בייחוס עמ׳ 31/37: כל שורות גוף ההערה; הסמן בלבד FRL 8pt). הגדרת f-note-body הישנה (FRL) לא חוברה לרינדור בפועל במקור' }),
   K('s-note-body-font', 'font', 'Frank Ruhl Libre', P.NOTES, 'sel-snote-body-font', ['layout/side-notes'], 'fx:snote-body-font'),
+  // **P1 (29.11 — יישור כותרות-הצד לפי הטור; דרישת משתמש היסטורית, פריסת-על §7.2):**
+  // center = ברירת המחדל (G4/RC-4d — זהה-ביטים למצב שקדם להגדרה); column =
+  // הערה בשוליים הימניים (עוגן בטור הימני) תיושר שמאלה — לכיוון הטור; בשמאליים —
+  // ימינה. ההכרעה במנוע (materialize — מיקומי מילים אבסולוטיים) ומוקרנת ללא
+  // חישוב חדש; אין לבלבל עם D-120 (כותרות עליונות).
+  K('side-note-align', 'enum', 'center', P.NOTES, 'sel-snote-align', ['core/materialize'], 'fx:snote-align', { enum: ['center', 'column'] }),
   // **S73 (צבע פר-גופן — הערות):** ברירת מחדל שחורה (בקשת משתמש מפורשת:
   // "ברירת המחדל של כל הגופנים ללא יוצא מן הכלל = שחור"). האפור הקבוע
   // (#404040) של הערות-הצד הוחלף בהגדרה.
@@ -3750,11 +3846,19 @@ function buildEditorTab(doc, opts) {
   });
   btnImg.addEventListener('click', () => fileImg.click());
   btnImg.appendChild(fileImg);
+  // **29.11 (השלמת D-121 — §7.4.1):** פתיחת פרויקט ZIP — חבילה מלאה
+  // (מסמך+הגדרות+הרחבות+ערכה+תמונות המסמך). F-06: הכפתור קורא callback
+  // בלבד; בחירת הקובץ ב-boot, הפענוח ב-Worker וההחלה ב-app-shell.
+  const btnProj = doc.createElement('button');
+  btnProj.type = 'button'; btnProj.className = 'btn'; btnProj.textContent = '📦 פתח פרויקט';
+  btnProj.title = 'פתיחת חבילת פרויקט ZIP שיוצאה מהאפליקציה — משוחזרים המסמך, ההגדרות, ההרחבות, הערכה ותמונות המסמך';
+  btnProj.setAttribute('aria-label', 'פתיחת פרויקט ZIP');
+  btnProj.addEventListener('click', () => opts.onImportProject && opts.onImportProject());
   const btnClear = doc.createElement('button');
   btnClear.type = 'button'; btnClear.className = 'btn btn--ghost'; btnClear.textContent = '🗑 נקה';
   btnClear.setAttribute('aria-label', 'ניקוי העורך');
   btnClear.addEventListener('click', () => opts.onClearDocument && opts.onClearDocument());
-  bar.appendChild(btnTxt); bar.appendChild(btnDocx); bar.appendChild(btnImg); bar.appendChild(btnClear);
+  bar.appendChild(btnTxt); bar.appendChild(btnDocx); bar.appendChild(btnImg); bar.appendChild(btnProj); bar.appendChild(btnClear);
   root.appendChild(bar);
 
   // ---- מונים (תווים/מילים/שורות/פסקאות) — חי ----
@@ -6708,6 +6812,23 @@ const BINDINGS = [
     "type": "font",
     "def": "Frank Ruhl Libre",
     "enum": null,
+    "min": null,
+    "max": null,
+    "step": null,
+    "note": null
+  },
+  {
+    "id": "side-note-align",
+    "control": "sel-snote-align",
+    "panel": "הערות שוליים וסיום",
+    "panelKey": "NOTES",
+    "labelHe": "יישור כותרות-הצד (ממורזן/לפי הטור)",
+    "type": "enum",
+    "def": "center",
+    "enum": [
+      "center",
+      "column"
+    ],
     "min": null,
     "max": null,
     "step": null,
@@ -11075,10 +11196,17 @@ function appendLineSep(container, doc, isFirstLogicalLine) {
  * שכבת-טקסט שקופה שומרת בחירה/העתקה/נגישות ואת ספירת המילים של האודיט
  * החי (חוזה §8.2) — הדיו עצמו מהמסלולים בלבד, מקור סמכות אחד.
  *
- * גופן/גליף חסר או סביבה בלי SVG API = אבחון גלוי (dataset + onDiagnostic)
- * ונפילה מאובחנת לטקסט — לא השלמה שקטה ולא קריסת עמוד שלמה. גופני CFF
- * אינם בהיקף (כמו subsetting ה-GID של שלב F ב-PDF — no-glyf-loca) —
- * שגיאה מקודדת, לא ציור שגוי.
+ * **חוזה fallback בטוח (תיקון חסם שלב G — נספח ביקורת 29.11 §5.3):**
+ * לפני יצירת/הוספת SVG מבוצע preflight לכל הגליפים של כל הפרוסות הצובעות.
+ * או שכל הגליפים של המילה תקינים ונציירים, או שכל המילה נופלת לטקסט גלוי
+ * מאובחן (return false ⇒ ה-caller מציג textContent גלוי) — אין ציור חלקי
+ * ואין שכבת-טקסט שקופה בלי דיו. גליף ש-pathOf(gid) שלו null **בלי** errorOf
+ * הוא גליף ריק חוקי (רווח/בקרה — אפס דיו, כמו ב-PDF); לעומת זאת has(gid)=false
+ * או errorOf(gid) שאינו null (gid-out-of-range/composite-cycle/composite-depth/
+ * composite-point-matching/component-out-of-range) ⇒ אבחון מפורש עם
+ * fontId/gid/קוד-שגיאה ונפילה של כל המילה. גופני CFF אינם בהיקף (כמו
+ * subsetting ה-GID של שלב F ב-PDF — no-glyf-loca) — שגיאה מקודדת ברמת
+ * הגופן, לא ציור שגוי.
  *
  * @returns {boolean} האם הוקרן דיו-גליף (true) או שהמילה נפלה לטקסט (false)
  */
@@ -11095,6 +11223,7 @@ function appendShapedWord(span, wd, ml, doc, sctx) {
   }
   // פענוח כל גופני המילה קודם — אין ציור חלקי (כל הפרוסות או כלום)
   const fonts = [];
+  const segFonts = []; // fnt לכל פרוסה — לאבחון מפורש (fontId) ב-preflight
   for (const seg of sg.segs) {
     const fnt = ml.shapedFonts ? ml.shapedFonts[seg.f] : null;
     if (!fnt) {
@@ -11126,6 +11255,42 @@ function appendShapedWord(span, wd, ml, doc, sctx) {
       return false;
     }
     fonts.push(src);
+    segFonts.push(fnt);
+  }
+  // **תיקון חסם שלב G (נספח ביקורת 29.11 §5.3):** preflight לכל הגליפים של
+  // כל הפרוסות הצובעות **לפני** יצירת/הוספת SVG — או שכל הגליפים של המילה
+  // תקינים ונציירים, או שכל המילה נופלת לטקסט גלוי מאובחן. לפני התיקון
+  // הוסף שכבת-טקסט שקופה והוחזר true גם כשגליף חסר/שגוי לא צויר (errorOf
+  // לא נצרך כלל) ⇒ גליף בלתי-נראה ללא fallback. פרוסות אפס-דיו (בקרה)
+  // לא נבדקות — כמו ה-PDF (emitShapedWord מדלג עליהן לפני cidOf).
+  for (let si = 0; si < sg.segs.length; si++) {
+    const seg = sg.segs[si];
+    const src = fonts[si];
+    const fnt = segFonts[si];
+    let totalUnits = 0;
+    for (const g of seg.g) totalUnits += g[2];
+    if (!(totalUnits > 0) || !(seg.w > 0)) continue; // פרוסת תווי-בקרה — אפס דיו (כמו ה-PDF)
+    for (const g of seg.g) {
+      const gid = g[0];
+      if (!src.has(gid)) {
+        const mkey = String(fnt.fontId) + '|' + String(gid);
+        if (!sctx.missingGids.has(mkey)) {
+          sctx.missingGids.add(mkey);
+          sctx.diags.push({ kind: 'pmr-shaped-gid-missing', fontId: fnt.fontId, gid });
+        }
+        return false;
+      }
+      const oerr = src.errorOf(gid);
+      if (oerr) {
+        const ekey = String(fnt.fontId) + '|' + String(gid) + '|' + String(oerr);
+        if (!sctx.outlineErrors.has(ekey)) {
+          sctx.outlineErrors.add(ekey);
+          sctx.diags.push({ kind: 'pmr-shaped-gid-outline-error', fontId: fnt.fontId, gid, error: oerr });
+        }
+        return false;
+      }
+      // pathOf(gid)===null בלי errorOf ⇒ גליף ריק חוקי (רווח/בקרה) — אפס דיו, כמו ה-PDF
+    }
   }
   // קו-בסיס — אותה העדפה כמו ה-PDF: מילה ← שורה ← נוסחת הנפילה (emitLines)
   const baselineAbs = wd.baselineY != null ? wd.baselineY
@@ -11160,20 +11325,17 @@ function appendShapedWord(span, wd, ml, doc, sctx) {
       const gid = g[0];
       const originX = flowPx + g[4] * scale;      // היסט x מה-shaping
       const originY = baselineRel - g[5] * scale;  // היסט y (מעלה חיובי)
-      if (src.has(gid)) {
-        const d = src.pathOf(gid);
-        if (d) {
-          const path = doc.createElementNS(NS, 'path');
-          path.setAttribute('d', d);
-          const s6 = Math.round(scale * 1e6) / 1e6;
-          path.setAttribute('transform', `translate(${px2(originX)} ${px2(originY)}) scale(${s6} ${-s6})`);
-          path.setAttribute('fill', 'currentColor'); // צבע המילה מה-CSS של ה-span
-          svg.appendChild(path);
-          painted++;
-        }
-      } else if (!sctx.missingGids.has(gid)) {
-        sctx.missingGids.add(gid);
-        sctx.diags.push({ kind: 'pmr-shaped-gid-missing', fontId: ((ml.shapedFonts || [])[seg.f] || {}).fontId || null, gid });
+      // preflight הבטיח: has(gid) ואין errorOf — pathOf null כאן הוא רק גליף
+      // ריק חוקי (רווח/בקרה) שאין לו דיו, כמו ב-PDF; אין מקרה "חסר" בכלל.
+      const d = src.pathOf(gid);
+      if (d) {
+        const path = doc.createElementNS(NS, 'path');
+        path.setAttribute('d', d);
+        const s6 = Math.round(scale * 1e6) / 1e6;
+        path.setAttribute('transform', `translate(${px2(originX)} ${px2(originY)}) scale(${s6} ${-s6})`);
+        path.setAttribute('fill', 'currentColor'); // צבע המילה מה-CSS של ה-span
+        svg.appendChild(path);
+        painted++;
       }
       flowPx += g[2] * scale; // התקדמות המודל — אחרי קביעת המיקום (כמו ה-PDF)
     }
@@ -11187,7 +11349,9 @@ function appendShapedWord(span, wd, ml, doc, sctx) {
   if (span.style) span.style.width = `${px2(wd.w)}px`; // תיבת המילה מהמודל (לא מהדפדפן)
   span.appendChild(svg);
   span.appendChild(txt);
-  void painted; // אפס מסלולים חוקי (מילת בקרה/רווח) — הטקסט שקוף והדיו אפס, כמו ב-PDF
+  void painted; // אפס מסלולים כאן הוא מצב חוקי בלבד: כל הגליפים עברו preflight
+  // (אין שגיאה, אין GID חסר) — מילת בקרה/רווח שאין לה דיו, בדיוק כמו ב-PDF.
+  // גליף שגוי היה מחזיר false לפני יצירת ה-SVG — המילה הייתה מוצגת כטקסט גלוי.
   return true;
 }
 
@@ -11325,7 +11489,10 @@ function renderModelPage(mp, settings, doc, opts = {}) {
   // (תצוגה חיה: preview-tab; ייצוא HTML: exportHtmlFromModel — שניהם מספקים
   // את אותם בתים שנמדדו/עוצבו ב-Worker לפי זהות תוכן fontId|sourceHash).
   // מודל עם רשומות sg בלי ספק = אבחון גלוי — לא השלמה שקטה.
-  const sctx = { provider: typeof opts.shapedGlyphs === 'function' ? opts.shapedGlyphs : null, sources: new Map(), missingGids: new Set(), diags };
+  // **תיקון חסם שלב G (29.11 §5.3):** outlineErrors לדה-דופ של אבחוני
+  // pmr-shaped-gid-outline-error (fontId|gid|error) — כמו missingGids, מנע
+  // הצפה כשאותו גליף שגוי חוזר במילים רבות. ה-fallback עצמו פר-מילה.
+  const sctx = { provider: typeof opts.shapedGlyphs === 'function' ? opts.shapedGlyphs : null, sources: new Map(), missingGids: new Set(), outlineErrors: new Set(), diags };
   const geo = mp.geometry || {};
   const root = doc.createElement('article');
   root.className = (PT_CLASS[mp.type] || 'page') + ' pmr-page';
@@ -14473,6 +14640,48 @@ function resolveFontForGrapheme(alias, requiredCodePoints, opts = {}) {
       fallbackChain,
       diagnostics
     };
+  }
+  // **תיקון mixed-font/grapheme (29.11, פריסת־על §10 P1):** אף מועמד מוגדר
+  // (מבוקש/מחסנית/ברירת מחדל) אינו מכסה את כל הסקלארים של הגרפמה — מיצו
+  // מנגנון "סריקת רישום" לפני הכרזת כישלון: כל **שאר** הגופנים הרשומים,
+  // בסדר רישום דטרמיניסטי (Map שומר סדר הכנסה), נבדקים לכיסוי **מלא**
+  // של הגרפמה. זהו פתרון כיסוי ברמת ה-EGC בשלמותו — אין פיצול גרפמה
+  // (חוזה המקור: מעבר גופן רק בין EGC-ים; base/mark/ZWJ לעולם לא נפצלים)
+  // ואין מנוע שני. הבחירה מתועדת בשרשרת (reason 'registered-sweep') ובפולבק.
+  // גרפמה שאף גופן רשום אינו מכסה כולה ⇒ נותרת כשל מאובחן גלוי
+  // (font-unavailable-for-grapheme) — לא נפילה שקטה ולא השלמה חלקית.
+  {
+    const triedFontIds = new Set(fallbackChain.filter((e) => e.fontId != null).map((e) => String(e.fontId)));
+    for (const [sweepFontId, record] of _fonts) {
+      if (triedFontIds.has(String(sweepFontId))) continue;
+      const cmap = record.font && record.font.charToGlyph;
+      const missing = codePoints.filter((codePoint) => {
+        if (!cmap || typeof cmap.get !== 'function') return true;
+        const gid = cmap.get(codePoint);
+        return !Number.isSafeInteger(gid) || gid <= 0 || gid >= record.numGlyphs;
+      });
+      if (missing.length) {
+        fallbackChain.push({ alias: record.face, fontId: String(sweepFontId), chosen: false, reason: 'registered-sweep', missingCodePoints: missing });
+        continue;
+      }
+      fallbackChain.push({ alias: record.face, fontId: String(sweepFontId), chosen: true, reason: 'registered-sweep' });
+      diagnostics.push({
+        code: 'grapheme-coverage-registered-sweep',
+        alias: record.face,
+        fontId: String(sweepFontId),
+        message: 'Grapheme covered by a registered font outside the configured chain (registered sweep)'
+      });
+      return {
+        ok: true,
+        fontId: String(sweepFontId),
+        record,
+        requestedAlias,
+        chosenAlias: record.face,
+        fallbackUsed: true,
+        fallbackChain,
+        diagnostics
+      };
+    }
   }
   return {
     ok: false,
@@ -20227,7 +20436,16 @@ function measureContextFor(kind, settings, opts = {}, measure = null) {
     const imudProf = !!(settings && (settings['_layout-profile'] === 'imud' || settings._imudRaw));
     const sizePt = Number(opts.sizePt) > 0 ? Number(opts.sizePt)
       : (imudProf ? (Number(SZ_CORE.marginNote) || 6) : bodyPt * 0.75);
-    const fontName = opts.fontName || settings['s-note-body-font'];
+    // **תיקון H7/side-heading (29.11, פריסת-על P1 — ריווח מילים בכותרות הצד):**
+    // משפחת המדידה = **משפחת הרינדור** של הערת-הצד ('margin' ⇒ Hadassah
+    // Friedlaender — אותו גופן ב-DOM (KEY_FAMILY) וב-PDF (/F6, ToraMargin
+    // המקור)). עד כאן המדידה רצה בגוף המסמך (Frank Ruhl Libre) בעוד הדיו
+    // הוצב ב-Hadassah ⇒ רוחבי מילים/רווחים חסרי-תוקף — התסמין שדווח:
+    // ריווח חריג בין מילים בכותרות-צד והצטברות/חפיפה. stampNote מעביר את
+    // המשפחה למודד; בסביבה ללא רישום — נפילה לגוף+פקטור (התנהגות קודמת,
+    // מתועדת ב-fontName המוחזר ובדוח הפקטורים).
+    const MARGIN_FAMILY = 'Hadassah Friedlaender';
+    const fontName = opts.fontName || MARGIN_FAMILY;
     const fallbackW = Math.max(60, Math.round(settings._outerMarginPx || 120) - 12);
     // **G4/RC-4c (i004):** בפרופיל IMUD הפיץ' המכויל — GEO.MN_PITCH (9.6px =
     // 6pt×1.2×4/3, כמו המקור; נמדד בייחוס). היה Math.round(6×1.333×1.15)=9 —
@@ -20238,7 +20456,12 @@ function measureContextFor(kind, settings, opts = {}, measure = null) {
       lineH: imudLineH,
       widthPx: Number(opts.widthPx) > 0 ? Math.round(Number(opts.widthPx)) : (settings._sideNoteColWidthPx || fallbackW),
       fontName,
-      factor: implB ? 1 : (SIDE_NOTE_FONT_FACTORS[fontName] || (fontName && fontName !== settings['body-font'] ? 1.08 : 1))
+      // **תיקון H7 (29.11):** פקטור הקירוב (סביבה ללא רישום המשפחה) נשאר
+      // **ההיסטורי** — לפי s-note-body-font, בדיוק כפי שהיה (גוף=1, אחרת
+      // פקטור הסופר-רשימה) ⇒ A/B בסביבת table זהה-ביטים. כשהמשפחה רשומה —
+      // stampNote מודד במטריקות אמת שלה (מנגנון measure.registeredFamilies)
+      // והפקטור מנוטרל שם (מדידה=דיו).
+      factor: implB ? 1 : (SIDE_NOTE_FONT_FACTORS[settings['s-note-body-font']] || (settings['s-note-body-font'] && settings['s-note-body-font'] !== settings['body-font'] ? 1.08 : 1))
     };
   }
   if (kind === NOTE_KINDS.ENDNOTE) {
@@ -20313,27 +20536,38 @@ function __stampStats() {
 function stampNote(note, settings, measure, kind, opts = {}) {
   const ctx = measureContextFor(kind, settings, opts, measure);
   if (note.stampCtx && note.stampCtx.kind === ctx.kind
-    && note.stampCtx.widthPx === ctx.widthPx && note.stampCtx.sizePt === ctx.sizePt) {
+    && note.stampCtx.widthPx === ctx.widthPx && note.stampCtx.sizePt === ctx.sizePt
+    && String(note.stampCtx.fontName || '') === String(ctx.fontName || '')) { // **H7 (29.11):** משפחת המדידה חלק מזהות החותמת
     return note; // כבר נמדדה בדיוק בהקשר הזה — לא מודדים שוב
   }
   _stampStats.calls.push(`${ctx.kind}:${note.noteId || note.tokenId || ''}#${note.noteIndex != null ? note.noteIndex : ''}`);
   const text = scrubNoteText(note.text);
   const words = text.split(/\s+/).filter(Boolean);
-  const spaceW = measure(' ', ctx.sizePt) * ctx.factor;
+  // **תיקון H7 (29.11):** כל מדידה כאן עוברת את משפחת ההקשר (ctx.fontName) —
+  // מודד פר-משפחה בצד ה-pipeline (דפוס ה-TOC). משפחה **רשומה** ⇒ מטריקות
+  // אמת של גופן הרינדור והפקטור מנוטרל (mCtx.factor=1 — המדידה היא הדיו);
+  // משפחה ריקה/לא-רשומה ⇒ המודד הכללי + הפקטור ההיסטורי (התנהגות קודמת,
+  // A/B בסביבת table זהה-ביטים). כך החותמת נושאת את רוחבי הדיו שיצויר.
+  const fam = ctx.fontName && String(ctx.fontName).trim() ? String(ctx.fontName) : null;
+  const famReal = !!(fam && measure && measure.registeredFamilies
+    && typeof measure.registeredFamilies.has === 'function' && measure.registeredFamilies.has(fam));
+  const mCtx = famReal ? { ...ctx, factor: 1 } : ctx;
+  const mFam = (t, s) => (fam ? measure(t, s, fam) : measure(t, s));
+  const spaceW = mFam(' ', mCtx.sizePt) * mCtx.factor;
   const mkTxt = note.marker != null && String(note.marker) !== '' ? String(note.marker) : '';
-  const mkGlyphW = mkTxt ? measure(mkTxt, ctx.sizePt) * ctx.factor : 0;
+  const mkGlyphW = mkTxt ? mFam(mkTxt, mCtx.sizePt) * mCtx.factor : 0;
   const markerW = mkTxt ? mkGlyphW + spaceW : 0;
   const isCont = note.isContinuation === true || note.mode === 'split-rest';
-  const contMarkW = isCont ? measure(CONTINUATION_MARK, ctx.sizePt) * ctx.factor + spaceW : 0;
+  const contMarkW = isCont ? mFam(CONTINUATION_MARK, mCtx.sizePt) * mCtx.factor + spaceW : 0;
   // **תיקון פרוסה 2 (§9):** הקידומות של שורה 0 — הסמן **וגם סימון ההמשך** —
   // נכנסות לתקציב השורה. בעבר ההמשכים נמדדו בלי '(המשך)' בזמן ששני הרנדרים
   // ציירו אותו ⇒ השורה הראשונה של כל המשך הייתה צרה בכ~30px מהמצויר.
   // הערות-צד עם counterMark — אותו תיקון (הסמן מוצג ולא תוקצב).
   const cmTxt = (!isCont && note.counterMark != null && String(note.counterMark) !== '') ? String(note.counterMark) : '';
-  const cmGlyphW = cmTxt ? measure(cmTxt, ctx.sizePt) * ctx.factor : 0;
+  const cmGlyphW = cmTxt ? mFam(cmTxt, mCtx.sizePt) * mCtx.factor : 0;
   const counterMarkW = cmTxt ? cmGlyphW + spaceW : 0;
   const prefixW = contMarkW + markerW + counterMarkW;
-  const { rows } = wrapNoteWords(words, ctx, measure, prefixW, spaceW);
+  const { rows } = wrapNoteWords(words, mCtx, mFam, prefixW, spaceW);
   note.noteRows = rows;
   note.noteWords = words;
   note.heightPx = Math.round(rows.length * ctx.lineH * 1000) / 1000;
@@ -20344,7 +20578,7 @@ function stampNote(note, settings, measure, kind, opts = {}) {
   note.contMarkW = contMarkW ? Math.round(contMarkW * 1000) / 1000 : 0;
   note.counterMarkW = counterMarkW ? Math.round(counterMarkW * 1000) / 1000 : 0;
   note.spaceW = Math.round(spaceW * 1000) / 1000;
-  note.stampCtx = { kind: ctx.kind, sizePt: ctx.sizePt, widthPx: ctx.widthPx, lineH: ctx.lineH, factor: ctx.factor };
+  note.stampCtx = { kind: ctx.kind, sizePt: ctx.sizePt, widthPx: ctx.widthPx, lineH: ctx.lineH, factor: mCtx.factor, ...(fam ? { fontName: fam } : {}), ...(famReal ? { familyMetrics: true } : {}) };
   return note;
 }
 
@@ -20677,11 +20911,24 @@ class WorkerEngineClient {
 
   /** **03.11:** בקשת ייצוא PDF/ZIP במנוע המלא שב־Worker. bytes חוזר כ-Uint8Array.
    * **W-8 (29.11):** svgRasters — מפת רסטרים 'p<page>#<deco>' שחושבה בתהליך
-   * הראשי (רקעי SVG — ה-Worker אינו יכול לפענח SVG ב-Chromium). */
-  requestExport({ kind, text, settings, fontBytes, fontName, extensions, svgRasters }) {
+   * הראשי (רקעי SVG — ה-Worker אינו יכול לפענח SVG ב-Chromium).
+   * **29.11 (השלמת D-121 — §7.4.1):** docAssets — מערך {path,bytes} של
+   * נכסי תמונות המסמך, לשמירה בחבילת הפרויקט (ZIP בלבד; PDF מוסיף
+   * לשלם דרך המודל+resolver). */
+  requestExport({ kind, text, settings, fontBytes, fontName, extensions, svgRasters, docAssets }) {
     this._maybeReplayRegistrations(); // **S70 (R8-M2):** הייצוא מודד כמו העימוד — גופנים חייבים להיות רשומים
     const { jobId, promise } = this._newPendingJob('export');
-    this.transport.post({ type: 'export-request', jobId, kind, text, settings, fontBytes: fontBytes || null, fontName: fontName || null, extensions: extensions || null, svgRasters: svgRasters || null });
+    this.transport.post({ type: 'export-request', jobId, kind, text, settings, fontBytes: fontBytes || null, fontName: fontName || null, extensions: extensions || null, svgRasters: svgRasters || null, docAssets: docAssets || null });
+    return promise;
+  }
+
+  /** **29.11 (השלמת D-121 — §7.4.1):** פתיחת חבילת פרויקט ZIP במנוע ה-Worker
+   * (מסמך+הגדרות+הרחבות+ערכה+נכסי תמונה). עבודת צד — כמו registerFont.
+   * @param {{bytes:(ArrayBuffer|Uint8Array)}} req
+   * @returns {Promise<{ok:boolean,text?:string,settings?:object,extensions?:object,theme?:object,docAssets?:Array,assetIssues?:Array,unknownKeys?:Array,issues?:Array}>} */
+  requestImportProject({ bytes }) {
+    const { jobId, promise } = this._newPendingJob('import');
+    this.transport.post({ type: 'import-project-zip', jobId, bytes: bytes || null });
     return promise;
   }
 
@@ -22535,7 +22782,12 @@ function subsetNewCmap(subset) {
 // ============ חבילת פרויקט ZIP (REQ-EXP-04) ============
 
 /**
- * ייצוא חבילת פרויקט: מסמך + הגדרות (עם settings_version) + הרחבות + תבנית ערכה.
+ * ייצוא חבילת פרויקט: מסמך + הגדרות (עם settings_version) + הרחבות + תבנית ערכה
+ * + **נכסי תמונות המסמך (29.11, השלמת D-121 — §7.4.1 של נספח הביקורת):**
+ * extras.docAssets (מערך {path,bytes}) נכתב כרשומות `assets/<path>` —
+ * בתים גולמיים, בדיוק כפי שנמדדו/הוטמעו (מקור זהה לעימוד ולייצוא). ה-manifest
+ * מועלה ל-format_version 2 ומראה את רשימת הנכסים — ייבוא v1 ישן מתעלם
+ * מרשומות שאינו מכיר (קורא לפי שמות מפורשים), ולהפך — תאימות מלאה.
  * כל החלקים JSON מובנה — אפס תבניות מחרוזות (שיעור regex-replacement).
  * @returns {Buffer} — ZIP
  */
@@ -22549,24 +22801,51 @@ function exportProjectZip(text, settings, extras = {}) {
     ? exportExtensions(extras.extensions)
     : exportExtensions({ styles: [], pages: [], images: [] });
   const themeJson = JSON.stringify(extras.theme || { 'theme-set-id': settings['theme-set-id'] || 'default' }, null, 2);
+  // **נכסי תמונה (v2):** מערך {path,bytes} — הולך ל-ZIP כ-bytes גולמיים
+  // (אין base64 — הפרדה ברורה בין ה-JSON המובנה לבינארי). מסלול safe:
+  // תחת assets/ בלבד, בלי .. — אחרת נדחה רשומה (הייצוא נכשל ברעש, לא שקט).
+  const docAssets = Array.isArray(extras.docAssets) ? extras.docAssets : [];
+  const assetEntries = [];
+  const assetList = [];
+  for (const a of docAssets) {
+    const p = String(a && a.path || '');
+    const b = a && a.bytes;
+    if (!p || !/^images\/[A-Za-z0-9א-ת._-]+$/.test(p)) {
+      throw new Error(`project-zip: illegal asset path ${JSON.stringify(p)}`);
+    }
+    const u8 = b instanceof Uint8Array ? b : (b && b.byteLength != null ? new Uint8Array(b.buffer || b, b.byteOffset || 0, b.length != null ? b.length : b.byteLength) : null);
+    if (!u8 || !u8.length) {
+      throw new Error(`project-zip: empty asset bytes for ${JSON.stringify(p)}`);
+    }
+    // המרה ל-Buffer (buildZip עובד Buffer; השימה ב-Worker מקבלת Uint8Array)
+    const buf = Buffer.from(u8);
+    assetEntries.push({ name: `assets/${p}`, data: buf });
+    assetList.push({ path: p, bytes: u8.length });
+  }
+  const parts = ['document.txt', 'settings.json', 'extensions.json', 'theme.json', ...(assetEntries.length ? ['assets/*'] : [])];
   const manifest = JSON.stringify({
     format: 'tora-typesetter-project-zip',
-    format_version: 1,
-    parts: ['document.txt', 'settings.json', 'extensions.json', 'theme.json'],
+    format_version: 2,
+    parts,
+    ...(assetList.length ? { assets: assetList } : {}),
     settings_version: 2
   }, null, 2);
-  return buildZip([
+  const entries = [
     { name: 'manifest.json', data: manifest },
     { name: 'document.txt', data: String(text || '') },
     { name: 'settings.json', data: settingsJson },
     { name: 'extensions.json', data: extensionsJson },
     { name: 'theme.json', data: themeJson }
-  ]);
+  ];
+  for (const e of assetEntries) entries.push(e);
+  return buildZip(entries);
 }
 
 /**
  * ייבוא חבילת פרויקט.
- * @returns {{ok:boolean, error?:string, text?:string, settings?:object, extensions?:object, theme?:object, unknownKeys?:Array, issues?:Array}}
+ * **v2 (29.11):** רשומות `assets/<path>` (תמונות המסמך) מוחזרות כ-docAssets —
+ * מערך {path,bytes} גולמי; חבילות v1 ללא נכסים ⇒ מערך ריק (תאימות מלאה).
+ * @returns {{ok:boolean, error?:string, text?:string, settings?:object, extensions?:object, theme?:object, docAssets?:Array<{path:string,bytes:Uint8Array}>, unknownKeys?:Array, issues?:Array}}
  */
 function importProjectZip(bytes) {
   if (typeof Buffer === 'undefined') return { ok: false, error: 'no-buffer' };
@@ -22593,11 +22872,26 @@ function importProjectZip(bytes) {
   let theme = null;
   const themeE = entry('theme.json');
   if (themeE) { try { theme = JSON.parse(utf8Decode(themeE.data)); } catch (e) { return { ok: false, error: `theme:${e.message}` }; } }
+  // **נכסי תמונה (v2):** כל רשומה שמתחילה ב-assets/ — המסלול חייב להיות
+  // תחת images/ ובטוח; רשומה חריגה מדווחת ומדולגת (לא נפילת כל הייבוא,
+  // לא הזרקת נתיב שרירותי למאגר הנכסים). הסופרים מדווחים ב-issues.
+  const docAssets = [];
+  const assetIssues = [];
+  for (const e of zip.entries) {
+    if (!e || typeof e.name !== 'string' || !e.name.startsWith('assets/')) continue;
+    const p = e.name.slice('assets/'.length);
+    if (!/^images\/[A-Za-z0-9א-ת._-]+$/.test(p)) { assetIssues.push({ path: p, reason: 'illegal-path' }); continue; }
+    const data = e.data instanceof Uint8Array ? e.data : (e.data && e.data.byteLength != null ? new Uint8Array(e.data) : null);
+    if (!data || !data.length) { assetIssues.push({ path: p, reason: 'empty' }); continue; }
+    docAssets.push({ path: p, bytes: data });
+  }
   return {
     ok: true,
     text: utf8Decode(docE.data),
     settings: proj.settings,
     extensions, theme,
+    docAssets,
+    ...(assetIssues.length ? { assetIssues } : {}),
     unknownKeys: proj.unknownKeys,
     issues: proj.issues
   };

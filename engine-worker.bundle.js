@@ -301,6 +301,7 @@ var __paths = {
   "src/ui/engine-worker-main.js|../engine/output/export-api": "src/engine/output/export-api.js",
   "src/ui/engine-worker-main.js|../engine/output/svg-raster": "src/engine/output/svg-raster.js",
   "src/ui/engine-worker-main.js|../engine/output/document-image-raster": "src/engine/output/document-image-raster.js",
+  "src/ui/engine-worker-main.js|../engine/output/export-api": "src/engine/output/export-api.js",
   "src/engine/core/pipeline.js|./settings-registry": "src/engine/core/settings-registry.js",
   "src/engine/core/pipeline.js|./h3-contract": "src/engine/core/h3-contract.js",
   "src/engine/core/pipeline.js|../parser/dfa-lexer": "src/engine/parser/dfa-lexer.js",
@@ -331,6 +332,7 @@ var __paths = {
   "src/engine/core/pipeline.js|../typography/font-resolution": "src/engine/typography/font-resolution.js",
   "src/engine/core/pipeline.js|../extensions/style-schema": "src/engine/extensions/style-schema.js",
   "src/engine/core/pipeline.js|../extensions/apply-styles": "src/engine/extensions/apply-styles.js",
+  "src/engine/core/pipeline.js|../typography/measure-api": "src/engine/typography/measure-api.js",
   "src/engine/core/pipeline.js|../decoration/ornament-fit": "src/engine/decoration/ornament-fit.js",
   "src/engine/core/pipeline.js|../typography/measure-api": "src/engine/typography/measure-api.js",
   "src/engine/core/pipeline.js|../../audit/stage-snapshots": "src/audit/stage-snapshots.js",
@@ -711,13 +713,44 @@ async function handleExportRequest(msg, post) {
       return;
     }
     if (msg.kind === 'zip') {
-      const bytes = exportProjectZip(msg.text, msg.settings, { extensions: msg.extensions || null });
+      // **29.11 (השלמת D-121 — §7.4.1):** נכסי תמונות המסמך נשמרים כעת
+      // בחבילת הפרויקט (assets/<path> — בתים גולמיים, אותו מקור שהועבר
+      // לעימוד). מערך {path,bytes} עובר כאן כלאחר-heap (structured-clone) —
+      // אין מצב משותף עם התהליך הראשי.
+      const bytes = exportProjectZip(msg.text, msg.settings, { extensions: msg.extensions || null, docAssets: msg.docAssets || null });
       post({ type: 'export-result', jobId: msg.jobId, kind: 'zip', ok: true, bytes: new Uint8Array(bytes) });
       return;
     }
     post({ type: 'export-error', jobId: msg.jobId, message: `unknown export kind ${msg.kind}` });
   } catch (e) {
     post({ type: 'export-error', jobId: msg.jobId, message: e && e.message ? e.message : String(e) });
+  }
+}
+
+/** **29.11 (השלמת D-121 — §7.4.1):** טיפול import-project-zip — פתיחת חבילת
+ * פרויקט (מסמך+הגדרות+הרחבות+ערכה+נכסי תמונה) במנוע המלא שב-Worker
+ * (zip-reader חי כאן; אותה נקודת פענוח של DOCX). התוצאה חוזרת לתהליך
+ * הראשי — החלת ההגדרות/הטקסט/הנכסים היא שם (UI), לא כאן. */
+function handleImportProjectZip(msg, post) {
+  try {
+    const { importProjectZip } = require('../engine/output/export-api');
+    const u8 = msg.bytes instanceof ArrayBuffer ? new Uint8Array(msg.bytes) : (msg.bytes && msg.bytes.byteLength != null
+      ? new Uint8Array(msg.bytes.buffer, msg.bytes.byteOffset, msg.bytes.length) : null);
+    if (!u8 || !u8.length) {
+      post({ type: 'import-project-zip-result', jobId: msg.jobId, ok: false, error: 'no-bytes' });
+      return;
+    }
+    const res = importProjectZip(u8);
+    if (!res || res.ok !== true) {
+      post({ type: 'import-project-zip-result', jobId: msg.jobId, ok: false, error: res && res.error ? res.error : 'unknown' });
+      return;
+    }
+    // docAssets: מערך {path,bytes} — הבתים מועתקים ל-Uint8Array טהור לפני
+    // ה-post (בלי byteOffset — structured-clone בטוח), כמו bytes של הייצוא.
+    const docAssets = (res.docAssets || []).map(a => ({ path: String(a.path), bytes: new Uint8Array(a.bytes) }));
+    post({ type: 'import-project-zip-result', jobId: msg.jobId, ok: true, text: res.text, settings: res.settings, extensions: res.extensions || null, theme: res.theme || null, docAssets, ...(res.assetIssues && res.assetIssues.length ? { assetIssues: res.assetIssues } : {}), unknownKeys: res.unknownKeys || [], issues: res.issues || [] });
+  } catch (e) {
+    post({ type: 'import-project-zip-result', jobId: msg.jobId, ok: false, error: e && e.message ? e.message : String(e) });
   }
 }
 
@@ -753,6 +786,7 @@ function createEngineWorkerMain(post, options = {}) {
     if (msg.type === 'register-font') { handleRegisterFont(msg, post); return; }
     if (msg.type === 'register-assets') { handleRegisterAssets(msg, post); return; }
     if (msg.type === 'export-request') { handleExportRequest(msg, post); return; }
+    if (msg.type === 'import-project-zip') { handleImportProjectZip(msg, post); return; }
     const jobId = msg.jobId;
     const runTypesetJob = () => {
     try {
@@ -1165,21 +1199,15 @@ function typeset(rawText, settingsIn, env = {}) {
   });
   const notesMode = settings['note-placement-mode'];
   const parenScale = Number(settings['paren-style-scale']) || 1;
-  // **S75 (בקשה 1) — מנוע יחיד (2ae45b9+) + W-4 (F-2.2, 27.11):** מצב הצבת
-  // ההערות מתועד בכל ריצה. המנוע המאוחד מפעיל את שער תקציב-ההערות בלבד
-  // (האופציה 'legacy' של fn-placement-mode) — ומאז W-4 ברירת המחדל ברישום
-  // משקפת זאת (אמת-חוזה; לפני כן עמדה על body-first שהמנוע מתעלם ממנו).
-  // מצב 'body-first' (הגוף ממלא, ההערות מתחת — תקרה 50%) הובל למנוע המאוחד בפורט של 29.11
-  // הישן; ההגדרה נותקה ב-UI עם הפורט (unifiedSupport הוסר) — ההמשך היסטורי של
-  // השלמה הושלמה בפורט של 29.11 — וברירת המחדל חזרה ל-body-first (S75).
-  // האירוע המפורש הזה מונע שקר-שקט: המשתמש רואה בטרייס/בדוח איזה מנגנון
-  // פעל בפועל.
+  // **S75 (בקשה 1) + פורט 29.11 (משימה 5, 7f580ac):** מצב הצבת ההערות מתועד
+  // בכל ריצה. **הפורט הושלם** — המנוע המאוחד מריץ את שני המנגנונים:
+  // 'body-first' (ברירת המחדל — הכרעת S75: הגוף ממלא, ההערות מתחת עד
+  // תקרה 50%, רצפת פתיחה, המשכים במקביל) ו-'legacy' (שער תקציב-ההערות
+  // של S74 — נתיב קפוא). ההערות הישנות שאמרו שהמנוע מפעיל את השער בלבד
+  // ומתעלם מ-body-first הוסרו (29.11 — ניקוי לפי נספח ביקורת §4.1; אין
+  // להחזירן). האירוע המפורש הזה מונע שקר-שקט: המשתמש רואה בטרייס/בדוח
+  // איזה מנגנון פעל בפועל.
   const fnPlacement = settings['fn-placement-mode'];
-  // **S75-port (29.11): the port is complete** — the unified engine now runs both
-  // mechanisms: 'body-first' (default — the user's S75 decision: body fills, gutter
-  // below up to the relative 50% cap, starts floor, continuations in parallel) and
-  // 'legacy' (the S74 budget gate — frozen path). This explicit event keeps
-  // preventing silent lies: the user sees in the trace which mechanism actually ran.
   eventLog.emit('notes-budget', 'fn-placement-mode', {
     requested: fnPlacement != null ? String(fnPlacement) : 'body-first',
     active: (settings['footnotes-enabled'] && String(fnPlacement) === 'body-first')
@@ -1259,6 +1287,10 @@ function typeset(rawText, settingsIn, env = {}) {
   // **S12 (REQ-LB-01 impl B):** measure-impl = table (ברירת מחדל — רציפות S1–S11) | font-metrics
   // (טבלאות אמת מגופן רשום — hmtx/cmap/kern/GPOS; registerFont מפורש, אין רשת).
   const api = new MeasureAPI(settings, resolveMeasureImpl(settings));
+  // **תיקון H7 (29.11):** מטמון מודדים פר-משפחה לחותמות ההערות + תמונת
+  // המשפחות הרשומות בפועל (Map family→font; .has לצרכני החותמות).
+  const _famMeasureCache = new Map();
+  const _registeredFamilies = require('../typography/measure-api').registeredFonts;
   // **S70 (R7-M4):** עטיפת מדידה משותפת עם סימון המימוש. פקטורי הגופן
   // (NOTE_FONT_FACTORS וכו') הם תיקון לטבלה של impl A ('table'); ב-impl B
   // ('font-metrics') המטריקות מדויקות והכפלה הייתה מנפחת רוחבים ומסיטה
@@ -1286,8 +1318,30 @@ function typeset(rawText, settingsIn, env = {}) {
       impl: 'shaped-v1', direction: 'rtl', defaultFamily: settings['body-font'] || null
     });
   }
-  const measureWithImpl = (t, s) => api.measureTextWidth(t, s);
+  const measureWithImpl = (t, s, fam) => {
+    // **תיקון H7/side-heading (29.11, פריסת-על P1 — מדידה=דיו):** מדידה
+    // פר-משפחה לחותמות ההערות (דפוס ה-TOC): משפחה רשומה שאינה הגוף ⇒
+    // MeasureAPI נפרדת במימוש font-metrics (hmtx אמת של אותו גופן) —
+    // כך נמדדות הערות-הצד בגופן שמצייר אותן (Hadassah/margin), לא בגוף
+    // המסמך. משפחה לא-רשומה/ריקה ⇒ המודד הכללי (התנהגות קודמת, A/B
+    // בסביבת table זהה-ביטים). מופעים נשמרים במטמון לכל הריצה.
+    if (fam && String(fam).trim() && String(fam).trim() !== String(settings['body-font'] || '')) {
+      const f = String(fam).trim();
+      if (_registeredFamilies.has(f)) {
+        let m = _famMeasureCache.get(f);
+        if (!m) {
+          m = new MeasureAPI({ ...settings, 'body-font': f }, 'font-metrics');
+          _famMeasureCache.set(f, m);
+        }
+        return m.measureTextWidth(t, s);
+      }
+    }
+    return api.measureTextWidth(t, s);
+  };
   measureWithImpl.impl = api.impl;
+  // גישה לצרכני החותמות (notes-model): אילו משפחות רשומות בפועל — משפחה
+  // רשומה מנטרלת את פקטור הקירוב (המדידה היא מטריקות אמת).
+  measureWithImpl.registeredFamilies = _registeredFamilies;
   // **שלב 3 (§3.1-2) → מקטע ב׳ (הוראה §6):** נכסי המסמך שהגיעו מה-Worker
   // כבר חוברו לבניית המודל וזורמים למדידה דרך ctx.assetResolver של הגשר
   // (אותן זהויות בדיוק). האירוע מתעד את הקליטה; אין עוד צריכה תלוית-סביבה.
@@ -2827,6 +2881,12 @@ const registry = [
   K('endnote-columns', 'number', 1, P.NOTES, 'sel-en-cols', ['layout/endnote-pages'], 'fx:en-cols', { enum: [1, 2], note: 'S7.1.1: טור אחד או שניים בעמודי הערות' }),
   K('f-note-body-font', 'font', 'אסיסטנט קל מאוד', P.NOTES, 'sel-fnote-body-font', ['layout/footnote-budget', 'layout/dp-planner', 'layout/notes-model', 'line/line-items', 'output/export-api'], 'fx:fnote-body-font', { note: 'S74 (בעיה 5): ברירת המחדל של הרינדור בפועל של הגרסה הישנה — Assistant ExtraLight 8.5pt (נמדד בייחוס עמ׳ 31/37: כל שורות גוף ההערה; הסמן בלבד FRL 8pt). הגדרת f-note-body הישנה (FRL) לא חוברה לרינדור בפועל במקור' }),
   K('s-note-body-font', 'font', 'Frank Ruhl Libre', P.NOTES, 'sel-snote-body-font', ['layout/side-notes'], 'fx:snote-body-font'),
+  // **P1 (29.11 — יישור כותרות-הצד לפי הטור; דרישת משתמש היסטורית, פריסת-על §7.2):**
+  // center = ברירת המחדל (G4/RC-4d — זהה-ביטים למצב שקדם להגדרה); column =
+  // הערה בשוליים הימניים (עוגן בטור הימני) תיושר שמאלה — לכיוון הטור; בשמאליים —
+  // ימינה. ההכרעה במנוע (materialize — מיקומי מילים אבסולוטיים) ומוקרנת ללא
+  // חישוב חדש; אין לבלבל עם D-120 (כותרות עליונות).
+  K('side-note-align', 'enum', 'center', P.NOTES, 'sel-snote-align', ['core/materialize'], 'fx:snote-align', { enum: ['center', 'column'] }),
   // **S73 (צבע פר-גופן — הערות):** ברירת מחדל שחורה (בקשת משתמש מפורשת:
   // "ברירת המחדל של כל הגופנים ללא יוצא מן הכלל = שחור"). האפור הקבוע
   // (#404040) של הערות-הצד הוחלף בהגדרה.
@@ -8034,6 +8094,48 @@ function resolveFontForGrapheme(alias, requiredCodePoints, opts = {}) {
       fallbackChain,
       diagnostics
     };
+  }
+  // **תיקון mixed-font/grapheme (29.11, פריסת־על §10 P1):** אף מועמד מוגדר
+  // (מבוקש/מחסנית/ברירת מחדל) אינו מכסה את כל הסקלארים של הגרפמה — מיצו
+  // מנגנון "סריקת רישום" לפני הכרזת כישלון: כל **שאר** הגופנים הרשומים,
+  // בסדר רישום דטרמיניסטי (Map שומר סדר הכנסה), נבדקים לכיסוי **מלא**
+  // של הגרפמה. זהו פתרון כיסוי ברמת ה-EGC בשלמותו — אין פיצול גרפמה
+  // (חוזה המקור: מעבר גופן רק בין EGC-ים; base/mark/ZWJ לעולם לא נפצלים)
+  // ואין מנוע שני. הבחירה מתועדת בשרשרת (reason 'registered-sweep') ובפולבק.
+  // גרפמה שאף גופן רשום אינו מכסה כולה ⇒ נותרת כשל מאובחן גלוי
+  // (font-unavailable-for-grapheme) — לא נפילה שקטה ולא השלמה חלקית.
+  {
+    const triedFontIds = new Set(fallbackChain.filter((e) => e.fontId != null).map((e) => String(e.fontId)));
+    for (const [sweepFontId, record] of _fonts) {
+      if (triedFontIds.has(String(sweepFontId))) continue;
+      const cmap = record.font && record.font.charToGlyph;
+      const missing = codePoints.filter((codePoint) => {
+        if (!cmap || typeof cmap.get !== 'function') return true;
+        const gid = cmap.get(codePoint);
+        return !Number.isSafeInteger(gid) || gid <= 0 || gid >= record.numGlyphs;
+      });
+      if (missing.length) {
+        fallbackChain.push({ alias: record.face, fontId: String(sweepFontId), chosen: false, reason: 'registered-sweep', missingCodePoints: missing });
+        continue;
+      }
+      fallbackChain.push({ alias: record.face, fontId: String(sweepFontId), chosen: true, reason: 'registered-sweep' });
+      diagnostics.push({
+        code: 'grapheme-coverage-registered-sweep',
+        alias: record.face,
+        fontId: String(sweepFontId),
+        message: 'Grapheme covered by a registered font outside the configured chain (registered sweep)'
+      });
+      return {
+        ok: true,
+        fontId: String(sweepFontId),
+        record,
+        requestedAlias,
+        chosenAlias: record.face,
+        fallbackUsed: true,
+        fallbackChain,
+        diagnostics
+      };
+    }
   }
   return {
     ok: false,
@@ -16240,7 +16342,16 @@ function measureContextFor(kind, settings, opts = {}, measure = null) {
     const imudProf = !!(settings && (settings['_layout-profile'] === 'imud' || settings._imudRaw));
     const sizePt = Number(opts.sizePt) > 0 ? Number(opts.sizePt)
       : (imudProf ? (Number(SZ_CORE.marginNote) || 6) : bodyPt * 0.75);
-    const fontName = opts.fontName || settings['s-note-body-font'];
+    // **תיקון H7/side-heading (29.11, פריסת-על P1 — ריווח מילים בכותרות הצד):**
+    // משפחת המדידה = **משפחת הרינדור** של הערת-הצד ('margin' ⇒ Hadassah
+    // Friedlaender — אותו גופן ב-DOM (KEY_FAMILY) וב-PDF (/F6, ToraMargin
+    // המקור)). עד כאן המדידה רצה בגוף המסמך (Frank Ruhl Libre) בעוד הדיו
+    // הוצב ב-Hadassah ⇒ רוחבי מילים/רווחים חסרי-תוקף — התסמין שדווח:
+    // ריווח חריג בין מילים בכותרות-צד והצטברות/חפיפה. stampNote מעביר את
+    // המשפחה למודד; בסביבה ללא רישום — נפילה לגוף+פקטור (התנהגות קודמת,
+    // מתועדת ב-fontName המוחזר ובדוח הפקטורים).
+    const MARGIN_FAMILY = 'Hadassah Friedlaender';
+    const fontName = opts.fontName || MARGIN_FAMILY;
     const fallbackW = Math.max(60, Math.round(settings._outerMarginPx || 120) - 12);
     // **G4/RC-4c (i004):** בפרופיל IMUD הפיץ' המכויל — GEO.MN_PITCH (9.6px =
     // 6pt×1.2×4/3, כמו המקור; נמדד בייחוס). היה Math.round(6×1.333×1.15)=9 —
@@ -16251,7 +16362,12 @@ function measureContextFor(kind, settings, opts = {}, measure = null) {
       lineH: imudLineH,
       widthPx: Number(opts.widthPx) > 0 ? Math.round(Number(opts.widthPx)) : (settings._sideNoteColWidthPx || fallbackW),
       fontName,
-      factor: implB ? 1 : (SIDE_NOTE_FONT_FACTORS[fontName] || (fontName && fontName !== settings['body-font'] ? 1.08 : 1))
+      // **תיקון H7 (29.11):** פקטור הקירוב (סביבה ללא רישום המשפחה) נשאר
+      // **ההיסטורי** — לפי s-note-body-font, בדיוק כפי שהיה (גוף=1, אחרת
+      // פקטור הסופר-רשימה) ⇒ A/B בסביבת table זהה-ביטים. כשהמשפחה רשומה —
+      // stampNote מודד במטריקות אמת שלה (מנגנון measure.registeredFamilies)
+      // והפקטור מנוטרל שם (מדידה=דיו).
+      factor: implB ? 1 : (SIDE_NOTE_FONT_FACTORS[settings['s-note-body-font']] || (settings['s-note-body-font'] && settings['s-note-body-font'] !== settings['body-font'] ? 1.08 : 1))
     };
   }
   if (kind === NOTE_KINDS.ENDNOTE) {
@@ -16326,27 +16442,38 @@ function __stampStats() {
 function stampNote(note, settings, measure, kind, opts = {}) {
   const ctx = measureContextFor(kind, settings, opts, measure);
   if (note.stampCtx && note.stampCtx.kind === ctx.kind
-    && note.stampCtx.widthPx === ctx.widthPx && note.stampCtx.sizePt === ctx.sizePt) {
+    && note.stampCtx.widthPx === ctx.widthPx && note.stampCtx.sizePt === ctx.sizePt
+    && String(note.stampCtx.fontName || '') === String(ctx.fontName || '')) { // **H7 (29.11):** משפחת המדידה חלק מזהות החותמת
     return note; // כבר נמדדה בדיוק בהקשר הזה — לא מודדים שוב
   }
   _stampStats.calls.push(`${ctx.kind}:${note.noteId || note.tokenId || ''}#${note.noteIndex != null ? note.noteIndex : ''}`);
   const text = scrubNoteText(note.text);
   const words = text.split(/\s+/).filter(Boolean);
-  const spaceW = measure(' ', ctx.sizePt) * ctx.factor;
+  // **תיקון H7 (29.11):** כל מדידה כאן עוברת את משפחת ההקשר (ctx.fontName) —
+  // מודד פר-משפחה בצד ה-pipeline (דפוס ה-TOC). משפחה **רשומה** ⇒ מטריקות
+  // אמת של גופן הרינדור והפקטור מנוטרל (mCtx.factor=1 — המדידה היא הדיו);
+  // משפחה ריקה/לא-רשומה ⇒ המודד הכללי + הפקטור ההיסטורי (התנהגות קודמת,
+  // A/B בסביבת table זהה-ביטים). כך החותמת נושאת את רוחבי הדיו שיצויר.
+  const fam = ctx.fontName && String(ctx.fontName).trim() ? String(ctx.fontName) : null;
+  const famReal = !!(fam && measure && measure.registeredFamilies
+    && typeof measure.registeredFamilies.has === 'function' && measure.registeredFamilies.has(fam));
+  const mCtx = famReal ? { ...ctx, factor: 1 } : ctx;
+  const mFam = (t, s) => (fam ? measure(t, s, fam) : measure(t, s));
+  const spaceW = mFam(' ', mCtx.sizePt) * mCtx.factor;
   const mkTxt = note.marker != null && String(note.marker) !== '' ? String(note.marker) : '';
-  const mkGlyphW = mkTxt ? measure(mkTxt, ctx.sizePt) * ctx.factor : 0;
+  const mkGlyphW = mkTxt ? mFam(mkTxt, mCtx.sizePt) * mCtx.factor : 0;
   const markerW = mkTxt ? mkGlyphW + spaceW : 0;
   const isCont = note.isContinuation === true || note.mode === 'split-rest';
-  const contMarkW = isCont ? measure(CONTINUATION_MARK, ctx.sizePt) * ctx.factor + spaceW : 0;
+  const contMarkW = isCont ? mFam(CONTINUATION_MARK, mCtx.sizePt) * mCtx.factor + spaceW : 0;
   // **תיקון פרוסה 2 (§9):** הקידומות של שורה 0 — הסמן **וגם סימון ההמשך** —
   // נכנסות לתקציב השורה. בעבר ההמשכים נמדדו בלי '(המשך)' בזמן ששני הרנדרים
   // ציירו אותו ⇒ השורה הראשונה של כל המשך הייתה צרה בכ~30px מהמצויר.
   // הערות-צד עם counterMark — אותו תיקון (הסמן מוצג ולא תוקצב).
   const cmTxt = (!isCont && note.counterMark != null && String(note.counterMark) !== '') ? String(note.counterMark) : '';
-  const cmGlyphW = cmTxt ? measure(cmTxt, ctx.sizePt) * ctx.factor : 0;
+  const cmGlyphW = cmTxt ? mFam(cmTxt, mCtx.sizePt) * mCtx.factor : 0;
   const counterMarkW = cmTxt ? cmGlyphW + spaceW : 0;
   const prefixW = contMarkW + markerW + counterMarkW;
-  const { rows } = wrapNoteWords(words, ctx, measure, prefixW, spaceW);
+  const { rows } = wrapNoteWords(words, mCtx, mFam, prefixW, spaceW);
   note.noteRows = rows;
   note.noteWords = words;
   note.heightPx = Math.round(rows.length * ctx.lineH * 1000) / 1000;
@@ -16357,7 +16484,7 @@ function stampNote(note, settings, measure, kind, opts = {}) {
   note.contMarkW = contMarkW ? Math.round(contMarkW * 1000) / 1000 : 0;
   note.counterMarkW = counterMarkW ? Math.round(counterMarkW * 1000) / 1000 : 0;
   note.spaceW = Math.round(spaceW * 1000) / 1000;
-  note.stampCtx = { kind: ctx.kind, sizePt: ctx.sizePt, widthPx: ctx.widthPx, lineH: ctx.lineH, factor: ctx.factor };
+  note.stampCtx = { kind: ctx.kind, sizePt: ctx.sizePt, widthPx: ctx.widthPx, lineH: ctx.lineH, factor: mCtx.factor, ...(fam ? { fontName: fam } : {}), ...(famReal ? { familyMetrics: true } : {}) };
   return note;
 }
 
@@ -22311,6 +22438,12 @@ function stampTocLayout(page, settings, measure) {
         const lines = buildStreamLines(row.items || []);
         let ly = y;
         for (const ln of lines) {
+          // **תיקון TOC-STREAM-LINK-Y (29.11, מאוחר):** תיבת הקישור פר-פריט חייבת
+          // את ה-y של שורת הזרם שלה — buildStreamLines יודע רק x/w/h (ה-y
+          // של השורה נקבע כאן). בלי זאת הקישור נולד בלי y ⇒ הקרנה שבורה
+          // בכל היעדים (NaN ב-PDF — תיבות בגובה 0 בתחתית העמוד; top:NaNpx
+          // ב-DOM/HTML).
+          for (const ib of ln.itemBoxes) ib.y = ly;
           layout.push({
             x: GEO.TOC_NUM_X, y: ly, w: streamW, h: 26, words: ln.words, spaceW: ln.spaceW,
             align: 'right', kind: 'toc-stream', sizePt: ln.sizePt || sizePt, items: ln.itemBoxes
@@ -22327,6 +22460,9 @@ function stampTocLayout(page, settings, measure) {
         const lines = buildStreamLines(items);
         let ly = y;
         for (const ln of lines) {
+          // **תיקון TOC-STREAM-LINK-Y (29.11, מאוחר):** כמו ב-stream-cont — הטבעת
+          // ה-y של שורת הזרם בתיבות הקישור פר-פריט (בלי זאת: NaN בהקרנות).
+          for (const ib of ln.itemBoxes) ib.y = ly;
           layout.push({
             x: GEO.TOC_NUM_X, y: ly, w: streamW, h: 26, words: ln.words, spaceW: ln.spaceW,
             align: 'right', kind: 'toc-stream', sizePt: ln.sizePt || sizePt, items: ln.itemBoxes
@@ -22367,6 +22503,9 @@ function stampTocLayout(page, settings, measure) {
         let sy = y + titleBase + Math.max(0, lineTexts.length - 1) * TOC_STREAM_TITLE_PITCH;
         const lines = buildStreamLines(items);
         for (const ln of lines) {
+          // **תיקון TOC-STREAM-LINK-Y (29.11, מאוחר):** כמו ב-stream-cont/group —
+          // הטבעת ה-y של שורת הזרם בתיבות הקישור פר-פריט (בלי זאת: NaN).
+          for (const ib of ln.itemBoxes) ib.y = sy;
           layout.push({
             x: GEO.TOC_NUM_X, y: sy, w: streamW, h: 26, words: ln.words, spaceW: ln.spaceW,
             align: 'right', kind: 'toc-stream', sizePt: ln.sizePt || sizePt, items: ln.itemBoxes
@@ -24731,7 +24870,11 @@ function projectStampedRows(n, x, w, yTop, opts) {
     // של המקרין המורשת ממרז את **כל** שורות הערת-הצד — כולל האחרונה (נמדד
     // בייחוס: מרכז קבוע, סטייה 0.00 על n=11,840 שורות). המרזב התחתון נשאר
     // ביישור-מלא + אחרונה-לימין (כמו .note-line של המקור) — מצב ברירת המחדל.
+    // **תיקון P1 (29.11 — יישור לפי הטור):** align 'left' — עוגן בטור הימני,
+    // הדיו נצמד לשפה השמאלית של התיבה (לכיוון הטור): שורות מלאות מתמלאות
+    // כרגיל באותה מתמטיקת יישור-מלא; השורה האחרונה בשפה השמאלית.
     const centerAlign = opts.align === 'center';
+    const leftAlign = opts.align === 'left';
     let gapW = spaceW;
     if (!centerAlign && !isLast && gaps > 0 && sumW + gaps * spaceW < gw) gapW = (gw - sumW) / gaps;
     const y = yTop + pad + li * lineH;
@@ -24741,7 +24884,10 @@ function projectStampedRows(n, x, w, yTop, opts) {
     // שאחרי המילה השמאלית ביותר מנפח את התיבה משמאל; האמת ממורכזת על הדיו:
     // עוגן ההתחלה מוסט שמאלה בחצי אותו רווח (נמדד: מרכז הדיו יורד מ-712.9 ל-711.6px
     // — מרכז עמודת-השוליים בייחוס, סטייה 0.00).
-    let cursor = centerAlign ? gx + (gw + sumW + gaps * gapW) / 2 - gapW / 2 : gx + gw;
+    let cursor;
+    if (centerAlign) cursor = gx + (gw + sumW + gaps * gapW) / 2 - gapW / 2;
+    else if (leftAlign) cursor = isLast ? gx + sumW + gaps * gapW : gx + gw; // אחרונה: שפה שמאלית; מלאה: דיו על כל הרוחב
+    else cursor = gx + gw; // 'right' — היסטורי (מרזב תחתון)
     for (const t of live) {
       cursor -= t.w;
       const wd = { text: t.text, x: cursor, w: t.w, sizePt, baselineY, fontKey: opts.fontKey,
@@ -24921,6 +25067,14 @@ function projectEndnotePage(page, settings, measure, out, production) {
  * boxChrome) והטקסט בתוך הריפוד — אותה גיאומטריה שהוקצתה (§11).
  */
 function projectSideNotes(page, settings, measure, out) {
+  // **תיקון P1 (29.11 — יישור כותרות-צד לפי הטור; פריסת-על §7.2):** ברירת
+  // המחדל נשארת **ממורכזת** (G4/RC-4d — זהה-ביטים למצב שקדם להגדרה). מצב
+  // 'column' — היישור עוקב אחרי הטור המארח: הערה בשוליים הימניים (עוגן בטור
+  // הימני) תיושר שמאלה — לכיוון הטור; הערה בשוליים השמאליים — ימינה. הכרעת
+  // ה-x/המדיניות נקבעת **כאן במנוע** (מיקומי המילים אבסולוטיים מהמודל) —
+  // המקרינים רק מציירים; אין CSS-only ואין חישוב חדש בהקרנה.
+  const colAlignMode = settings['side-note-align'] === 'column';
+  const pageW = Number(out.width) > 0 ? Number(out.width) : (page.template && page.template.contentBox && page.template.contentBox.right) || 0;
   for (const sn of page.sideNotes) {
     if (sn.yTop == null) continue; // רק המוקמות בפועל (placeSideNotes)
     // גודל הגוף מהחותמת (פריט עוגן מורחב יכול להצהיר גודל משלו — §11)
@@ -24928,6 +25082,8 @@ function projectSideNotes(page, settings, measure, out) {
     const isBox = sn.itemKind === 'info-box';
     const chrome = sn.boxChrome || { pad: 0, border: 0 };
     const boxW = (sn.boxSpec && Number(sn.boxSpec.widthPx) > 0) ? sn.boxSpec.widthPx : sn.colWidth;
+    const boxOnRight = pageW > 0 && (Number(sn.x) + boxW / 2) > pageW / 2;
+    const alignPolicy = colAlignMode ? (boxOnRight ? 'left' : 'right') : 'center';
     if (isBox) {
       // רקע ומסגרת התיבה — מהחוזה בלבד, באותו ערוץ עיטורים של ה-PDF
       const hPt = out.height * (72 / 96);
@@ -24955,14 +25111,14 @@ function projectSideNotes(page, settings, measure, out) {
       sizePt, fontKey: 'margin',
       color: colorOfSetting(settings['s-note-body-color']), measure,
       padPx: isBox ? chrome.pad + chrome.border : 0,
-      align: 'center' // **G4/RC-4d:** הערות-צד ממורכזות כמו המקור (מרזב: יישור מלא)
+      align: alignPolicy // **G4/RC-4d:** ממורכז כברירת מחדל; 'column' ⇒ לפי הטור (P1 29.11)
     });
     if (!rec) { pushStampDiagnostic(out, 'side-note', page, sn); continue; } // §9.8
     rec.lines.forEach((line) => {
       out.lines.push({
         x: sn.x, y: line.y, w: boxW, h: sn.lineH,
         words: line.words.map(wd => ({ text: wd.text, x: wd.x, w: wd.w, sizePt: wd.sizePt, fontKey: wd.fontKey })),
-        align: 'right', kind: isBox ? 'info-box' : 'side-note', level: sn.level != null ? sn.level : null,
+        align: alignPolicy, kind: isBox ? 'info-box' : 'side-note', level: sn.level != null ? sn.level : null,
         isLast: true, sizePt, baselineY: null,
         tokenId: sn.anchorToken != null ? sn.anchorToken : (sn.ownToken != null ? sn.ownToken : null)
       });
@@ -25926,6 +26082,28 @@ function validateRequest(msg) {
     if (!msg.settings || typeof msg.settings !== 'object') throw new Error('protocol: settings required');
     if (msg.fontBytes != null && !(msg.fontBytes instanceof ArrayBuffer) && !(msg.fontBytes && msg.fontBytes.byteLength != null)) {
       throw new Error('protocol: fontBytes must be ArrayBuffer/TypedArray or null');
+    }
+    // **29.11 (השלמת D-121 — §7.4.1):** נכסי תמונת המסמך לייצוא ZIP —
+    // מערך {path,bytes} בלבד; מסלול חוקי תחת images/ בלבד (אין .., אין
+    // תווים אסורים) — אותו ביטוי-כלל כמו בכותב ה-ZIP עצמו.
+    if (msg.docAssets != null) {
+      if (!Array.isArray(msg.docAssets)) throw new Error('protocol: docAssets must be array');
+      for (const a of msg.docAssets) {
+        if (!a || typeof a.path !== 'string' || !/^images\/[A-Za-z0-9א-ת._-]+$/.test(a.path)) {
+          throw new Error('protocol: docAssets entry path must be images/* (safe)');
+        }
+        if (!(a.bytes instanceof ArrayBuffer) && !(a.bytes && a.bytes.byteLength != null)) {
+          throw new Error('protocol: docAssets bytes must be ArrayBuffer/TypedArray');
+        }
+      }
+    }
+    return true;
+  }
+  // **29.11 (השלמת D-121 — §7.4.1):** פתיחת חבילת פרויקט ZIP במנוע ה-Worker
+  if (msg.type === 'import-project-zip') {
+    if (typeof msg.jobId !== 'string' || !msg.jobId) throw new Error('protocol: jobId required');
+    if (!(msg.bytes instanceof ArrayBuffer) && !(msg.bytes && msg.bytes.byteLength != null)) {
+      throw new Error('protocol: bytes (ArrayBuffer/TypedArray) required');
     }
     return true;
   }
@@ -29576,7 +29754,12 @@ function subsetNewCmap(subset) {
 // ============ חבילת פרויקט ZIP (REQ-EXP-04) ============
 
 /**
- * ייצוא חבילת פרויקט: מסמך + הגדרות (עם settings_version) + הרחבות + תבנית ערכה.
+ * ייצוא חבילת פרויקט: מסמך + הגדרות (עם settings_version) + הרחבות + תבנית ערכה
+ * + **נכסי תמונות המסמך (29.11, השלמת D-121 — §7.4.1 של נספח הביקורת):**
+ * extras.docAssets (מערך {path,bytes}) נכתב כרשומות `assets/<path>` —
+ * בתים גולמיים, בדיוק כפי שנמדדו/הוטמעו (מקור זהה לעימוד ולייצוא). ה-manifest
+ * מועלה ל-format_version 2 ומראה את רשימת הנכסים — ייבוא v1 ישן מתעלם
+ * מרשומות שאינו מכיר (קורא לפי שמות מפורשים), ולהפך — תאימות מלאה.
  * כל החלקים JSON מובנה — אפס תבניות מחרוזות (שיעור regex-replacement).
  * @returns {Buffer} — ZIP
  */
@@ -29590,24 +29773,51 @@ function exportProjectZip(text, settings, extras = {}) {
     ? exportExtensions(extras.extensions)
     : exportExtensions({ styles: [], pages: [], images: [] });
   const themeJson = JSON.stringify(extras.theme || { 'theme-set-id': settings['theme-set-id'] || 'default' }, null, 2);
+  // **נכסי תמונה (v2):** מערך {path,bytes} — הולך ל-ZIP כ-bytes גולמיים
+  // (אין base64 — הפרדה ברורה בין ה-JSON המובנה לבינארי). מסלול safe:
+  // תחת assets/ בלבד, בלי .. — אחרת נדחה רשומה (הייצוא נכשל ברעש, לא שקט).
+  const docAssets = Array.isArray(extras.docAssets) ? extras.docAssets : [];
+  const assetEntries = [];
+  const assetList = [];
+  for (const a of docAssets) {
+    const p = String(a && a.path || '');
+    const b = a && a.bytes;
+    if (!p || !/^images\/[A-Za-z0-9א-ת._-]+$/.test(p)) {
+      throw new Error(`project-zip: illegal asset path ${JSON.stringify(p)}`);
+    }
+    const u8 = b instanceof Uint8Array ? b : (b && b.byteLength != null ? new Uint8Array(b.buffer || b, b.byteOffset || 0, b.length != null ? b.length : b.byteLength) : null);
+    if (!u8 || !u8.length) {
+      throw new Error(`project-zip: empty asset bytes for ${JSON.stringify(p)}`);
+    }
+    // המרה ל-Buffer (buildZip עובד Buffer; השימה ב-Worker מקבלת Uint8Array)
+    const buf = Buffer.from(u8);
+    assetEntries.push({ name: `assets/${p}`, data: buf });
+    assetList.push({ path: p, bytes: u8.length });
+  }
+  const parts = ['document.txt', 'settings.json', 'extensions.json', 'theme.json', ...(assetEntries.length ? ['assets/*'] : [])];
   const manifest = JSON.stringify({
     format: 'tora-typesetter-project-zip',
-    format_version: 1,
-    parts: ['document.txt', 'settings.json', 'extensions.json', 'theme.json'],
+    format_version: 2,
+    parts,
+    ...(assetList.length ? { assets: assetList } : {}),
     settings_version: 2
   }, null, 2);
-  return buildZip([
+  const entries = [
     { name: 'manifest.json', data: manifest },
     { name: 'document.txt', data: String(text || '') },
     { name: 'settings.json', data: settingsJson },
     { name: 'extensions.json', data: extensionsJson },
     { name: 'theme.json', data: themeJson }
-  ]);
+  ];
+  for (const e of assetEntries) entries.push(e);
+  return buildZip(entries);
 }
 
 /**
  * ייבוא חבילת פרויקט.
- * @returns {{ok:boolean, error?:string, text?:string, settings?:object, extensions?:object, theme?:object, unknownKeys?:Array, issues?:Array}}
+ * **v2 (29.11):** רשומות `assets/<path>` (תמונות המסמך) מוחזרות כ-docAssets —
+ * מערך {path,bytes} גולמי; חבילות v1 ללא נכסים ⇒ מערך ריק (תאימות מלאה).
+ * @returns {{ok:boolean, error?:string, text?:string, settings?:object, extensions?:object, theme?:object, docAssets?:Array<{path:string,bytes:Uint8Array}>, unknownKeys?:Array, issues?:Array}}
  */
 function importProjectZip(bytes) {
   if (typeof Buffer === 'undefined') return { ok: false, error: 'no-buffer' };
@@ -29634,11 +29844,26 @@ function importProjectZip(bytes) {
   let theme = null;
   const themeE = entry('theme.json');
   if (themeE) { try { theme = JSON.parse(utf8Decode(themeE.data)); } catch (e) { return { ok: false, error: `theme:${e.message}` }; } }
+  // **נכסי תמונה (v2):** כל רשומה שמתחילה ב-assets/ — המסלול חייב להיות
+  // תחת images/ ובטוח; רשומה חריגה מדווחת ומדולגת (לא נפילת כל הייבוא,
+  // לא הזרקת נתיב שרירותי למאגר הנכסים). הסופרים מדווחים ב-issues.
+  const docAssets = [];
+  const assetIssues = [];
+  for (const e of zip.entries) {
+    if (!e || typeof e.name !== 'string' || !e.name.startsWith('assets/')) continue;
+    const p = e.name.slice('assets/'.length);
+    if (!/^images\/[A-Za-z0-9א-ת._-]+$/.test(p)) { assetIssues.push({ path: p, reason: 'illegal-path' }); continue; }
+    const data = e.data instanceof Uint8Array ? e.data : (e.data && e.data.byteLength != null ? new Uint8Array(e.data) : null);
+    if (!data || !data.length) { assetIssues.push({ path: p, reason: 'empty' }); continue; }
+    docAssets.push({ path: p, bytes: data });
+  }
   return {
     ok: true,
     text: utf8Decode(docE.data),
     settings: proj.settings,
     extensions, theme,
+    docAssets,
+    ...(assetIssues.length ? { assetIssues } : {}),
     unknownKeys: proj.unknownKeys,
     issues: proj.issues
   };
@@ -29957,10 +30182,17 @@ function appendLineSep(container, doc, isFirstLogicalLine) {
  * שכבת-טקסט שקופה שומרת בחירה/העתקה/נגישות ואת ספירת המילים של האודיט
  * החי (חוזה §8.2) — הדיו עצמו מהמסלולים בלבד, מקור סמכות אחד.
  *
- * גופן/גליף חסר או סביבה בלי SVG API = אבחון גלוי (dataset + onDiagnostic)
- * ונפילה מאובחנת לטקסט — לא השלמה שקטה ולא קריסת עמוד שלמה. גופני CFF
- * אינם בהיקף (כמו subsetting ה-GID של שלב F ב-PDF — no-glyf-loca) —
- * שגיאה מקודדת, לא ציור שגוי.
+ * **חוזה fallback בטוח (תיקון חסם שלב G — נספח ביקורת 29.11 §5.3):**
+ * לפני יצירת/הוספת SVG מבוצע preflight לכל הגליפים של כל הפרוסות הצובעות.
+ * או שכל הגליפים של המילה תקינים ונציירים, או שכל המילה נופלת לטקסט גלוי
+ * מאובחן (return false ⇒ ה-caller מציג textContent גלוי) — אין ציור חלקי
+ * ואין שכבת-טקסט שקופה בלי דיו. גליף ש-pathOf(gid) שלו null **בלי** errorOf
+ * הוא גליף ריק חוקי (רווח/בקרה — אפס דיו, כמו ב-PDF); לעומת זאת has(gid)=false
+ * או errorOf(gid) שאינו null (gid-out-of-range/composite-cycle/composite-depth/
+ * composite-point-matching/component-out-of-range) ⇒ אבחון מפורש עם
+ * fontId/gid/קוד-שגיאה ונפילה של כל המילה. גופני CFF אינם בהיקף (כמו
+ * subsetting ה-GID של שלב F ב-PDF — no-glyf-loca) — שגיאה מקודדת ברמת
+ * הגופן, לא ציור שגוי.
  *
  * @returns {boolean} האם הוקרן דיו-גליף (true) או שהמילה נפלה לטקסט (false)
  */
@@ -29977,6 +30209,7 @@ function appendShapedWord(span, wd, ml, doc, sctx) {
   }
   // פענוח כל גופני המילה קודם — אין ציור חלקי (כל הפרוסות או כלום)
   const fonts = [];
+  const segFonts = []; // fnt לכל פרוסה — לאבחון מפורש (fontId) ב-preflight
   for (const seg of sg.segs) {
     const fnt = ml.shapedFonts ? ml.shapedFonts[seg.f] : null;
     if (!fnt) {
@@ -30008,6 +30241,42 @@ function appendShapedWord(span, wd, ml, doc, sctx) {
       return false;
     }
     fonts.push(src);
+    segFonts.push(fnt);
+  }
+  // **תיקון חסם שלב G (נספח ביקורת 29.11 §5.3):** preflight לכל הגליפים של
+  // כל הפרוסות הצובעות **לפני** יצירת/הוספת SVG — או שכל הגליפים של המילה
+  // תקינים ונציירים, או שכל המילה נופלת לטקסט גלוי מאובחן. לפני התיקון
+  // הוסף שכבת-טקסט שקופה והוחזר true גם כשגליף חסר/שגוי לא צויר (errorOf
+  // לא נצרך כלל) ⇒ גליף בלתי-נראה ללא fallback. פרוסות אפס-דיו (בקרה)
+  // לא נבדקות — כמו ה-PDF (emitShapedWord מדלג עליהן לפני cidOf).
+  for (let si = 0; si < sg.segs.length; si++) {
+    const seg = sg.segs[si];
+    const src = fonts[si];
+    const fnt = segFonts[si];
+    let totalUnits = 0;
+    for (const g of seg.g) totalUnits += g[2];
+    if (!(totalUnits > 0) || !(seg.w > 0)) continue; // פרוסת תווי-בקרה — אפס דיו (כמו ה-PDF)
+    for (const g of seg.g) {
+      const gid = g[0];
+      if (!src.has(gid)) {
+        const mkey = String(fnt.fontId) + '|' + String(gid);
+        if (!sctx.missingGids.has(mkey)) {
+          sctx.missingGids.add(mkey);
+          sctx.diags.push({ kind: 'pmr-shaped-gid-missing', fontId: fnt.fontId, gid });
+        }
+        return false;
+      }
+      const oerr = src.errorOf(gid);
+      if (oerr) {
+        const ekey = String(fnt.fontId) + '|' + String(gid) + '|' + String(oerr);
+        if (!sctx.outlineErrors.has(ekey)) {
+          sctx.outlineErrors.add(ekey);
+          sctx.diags.push({ kind: 'pmr-shaped-gid-outline-error', fontId: fnt.fontId, gid, error: oerr });
+        }
+        return false;
+      }
+      // pathOf(gid)===null בלי errorOf ⇒ גליף ריק חוקי (רווח/בקרה) — אפס דיו, כמו ה-PDF
+    }
   }
   // קו-בסיס — אותה העדפה כמו ה-PDF: מילה ← שורה ← נוסחת הנפילה (emitLines)
   const baselineAbs = wd.baselineY != null ? wd.baselineY
@@ -30042,20 +30311,17 @@ function appendShapedWord(span, wd, ml, doc, sctx) {
       const gid = g[0];
       const originX = flowPx + g[4] * scale;      // היסט x מה-shaping
       const originY = baselineRel - g[5] * scale;  // היסט y (מעלה חיובי)
-      if (src.has(gid)) {
-        const d = src.pathOf(gid);
-        if (d) {
-          const path = doc.createElementNS(NS, 'path');
-          path.setAttribute('d', d);
-          const s6 = Math.round(scale * 1e6) / 1e6;
-          path.setAttribute('transform', `translate(${px2(originX)} ${px2(originY)}) scale(${s6} ${-s6})`);
-          path.setAttribute('fill', 'currentColor'); // צבע המילה מה-CSS של ה-span
-          svg.appendChild(path);
-          painted++;
-        }
-      } else if (!sctx.missingGids.has(gid)) {
-        sctx.missingGids.add(gid);
-        sctx.diags.push({ kind: 'pmr-shaped-gid-missing', fontId: ((ml.shapedFonts || [])[seg.f] || {}).fontId || null, gid });
+      // preflight הבטיח: has(gid) ואין errorOf — pathOf null כאן הוא רק גליף
+      // ריק חוקי (רווח/בקרה) שאין לו דיו, כמו ב-PDF; אין מקרה "חסר" בכלל.
+      const d = src.pathOf(gid);
+      if (d) {
+        const path = doc.createElementNS(NS, 'path');
+        path.setAttribute('d', d);
+        const s6 = Math.round(scale * 1e6) / 1e6;
+        path.setAttribute('transform', `translate(${px2(originX)} ${px2(originY)}) scale(${s6} ${-s6})`);
+        path.setAttribute('fill', 'currentColor'); // צבע המילה מה-CSS של ה-span
+        svg.appendChild(path);
+        painted++;
       }
       flowPx += g[2] * scale; // התקדמות המודל — אחרי קביעת המיקום (כמו ה-PDF)
     }
@@ -30069,7 +30335,9 @@ function appendShapedWord(span, wd, ml, doc, sctx) {
   if (span.style) span.style.width = `${px2(wd.w)}px`; // תיבת המילה מהמודל (לא מהדפדפן)
   span.appendChild(svg);
   span.appendChild(txt);
-  void painted; // אפס מסלולים חוקי (מילת בקרה/רווח) — הטקסט שקוף והדיו אפס, כמו ב-PDF
+  void painted; // אפס מסלולים כאן הוא מצב חוקי בלבד: כל הגליפים עברו preflight
+  // (אין שגיאה, אין GID חסר) — מילת בקרה/רווח שאין לה דיו, בדיוק כמו ב-PDF.
+  // גליף שגוי היה מחזיר false לפני יצירת ה-SVG — המילה הייתה מוצגת כטקסט גלוי.
   return true;
 }
 
@@ -30207,7 +30475,10 @@ function renderModelPage(mp, settings, doc, opts = {}) {
   // (תצוגה חיה: preview-tab; ייצוא HTML: exportHtmlFromModel — שניהם מספקים
   // את אותם בתים שנמדדו/עוצבו ב-Worker לפי זהות תוכן fontId|sourceHash).
   // מודל עם רשומות sg בלי ספק = אבחון גלוי — לא השלמה שקטה.
-  const sctx = { provider: typeof opts.shapedGlyphs === 'function' ? opts.shapedGlyphs : null, sources: new Map(), missingGids: new Set(), diags };
+  // **תיקון חסם שלב G (29.11 §5.3):** outlineErrors לדה-דופ של אבחוני
+  // pmr-shaped-gid-outline-error (fontId|gid|error) — כמו missingGids, מנע
+  // הצפה כשאותו גליף שגוי חוזר במילים רבות. ה-fallback עצמו פר-מילה.
+  const sctx = { provider: typeof opts.shapedGlyphs === 'function' ? opts.shapedGlyphs : null, sources: new Map(), missingGids: new Set(), outlineErrors: new Set(), diags };
   const geo = mp.geometry || {};
   const root = doc.createElement('article');
   root.className = (PT_CLASS[mp.type] || 'page') + ' pmr-page';
@@ -31983,9 +32254,13 @@ function writePdf(opts) {
     // המפתחות שנמצאו בעמודים ובכלל. חסר רסטר (נכס לא פוענח/סביבה בלי
     // OffscreenCanvas) ⇒ התמונה אינה מצוירת ואינה מוטמעת — המפתחות
     // מדווחים על ידי הפרוטוקול (missing), לא השמטה שקטה בכותב.
+    // **תיקון alpha (29.11, §7.4.2):** רסטר מסמך הוא אחד משניים — אטום
+    // ({jpeg} — DCTDecode כמקודם) או שקוף ({rgb,smask} — FlateDecode+SMask,
+    // הוכן ב-document-image-raster מנתוני הפיקסלים). עיטורי W-8 נשארים
+    // jpeg בלבד (עברו רסטוריזציה מ-SVG — אין להם שקיפות מקור).
     for (const im of (pg.images || [])) {
       const raster = im && im.assetId != null && docImages ? docImages.get(String(im.assetId)) : null;
-      if (!raster || !raster.jpeg) continue;
+      if (!raster || !(raster.jpeg || (raster.rgb && raster.smask))) continue;
       if (!imageByRaster.has(raster)) {
         const entry = { raster, id: pdf.reserve(), name: `Im${imageEntries.length + 1}` };
         imageByRaster.set(raster, entry);
@@ -31994,6 +32269,21 @@ function writePdf(opts) {
     }
   }
   for (const entry of imageEntries) {
+    if (entry.raster.rgb && entry.raster.smask) {
+      // **תיקון alpha (29.11, §7.4.2):** תמונת מסמך שקופה — שני אובייקטים:
+      // התמונה (DeviceRGB FlateDecode) + /SMask (DeviceGray FlateDecode).
+      // הנתונים כבר נדחסו ב-zlib (CompressionStream 'deflate') — פורמט
+      // FlateDecode של PDF מילולית. שקיפות נשמרת זהה ל-DOM (data:URI).
+      const rgb = entry.raster.rgb;
+      const sm = entry.raster.smask;
+      const smaskId = pdf.reserve();
+      entry.smaskId = smaskId;
+      const head = Buffer.from(`<< /Type /XObject /Subtype /Image /Width ${entry.raster.w} /Height ${entry.raster.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode /SMask ${smaskId} 0 R /Length ${rgb.length} >>\nstream\n`, 'latin1');
+      pdf.put(entry.id, Buffer.concat([head, Buffer.from(rgb), Buffer.from('\nendstream', 'latin1')]));
+      const shead = Buffer.from(`<< /Type /XObject /Subtype /Image /Width ${entry.raster.w} /Height ${entry.raster.h} /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /FlateDecode /Length ${sm.length} >>\nstream\n`, 'latin1');
+      pdf.put(smaskId, Buffer.concat([shead, Buffer.from(sm), Buffer.from('\nendstream', 'latin1')]));
+      continue;
+    }
     const jpeg = entry.raster.jpeg;
     const head = Buffer.from(`<< /Type /XObject /Subtype /Image /Width ${entry.raster.w} /Height ${entry.raster.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>\nstream\n`, 'latin1');
     pdf.put(entry.id, Buffer.concat([head, Buffer.from(jpeg), Buffer.from('\nendstream', 'latin1')]));
@@ -32045,7 +32335,7 @@ function writePdf(opts) {
     for (const im of (pg.images || [])) {
       if (!im || im.x == null || im.y == null || im.w == null || im.h == null) continue;
       const raster = im.assetId != null && docImages ? docImages.get(String(im.assetId)) : null;
-      if (!raster || !raster.jpeg) continue;
+      if (!raster || !(raster.jpeg || (raster.rgb && raster.smask))) continue;
       const entry = imageByRaster.get(raster);
       if (!entry) continue;
       const ixPt = im.x * PX_TO_PT;
@@ -33901,22 +34191,35 @@ module.exports = { svgNeedsRaster, rasterSvgToJpeg, rasterImageSourceToJpeg, ima
 
 };
 __modules["src/engine/output/document-image-raster.js"] = function (require, module, exports) {
-// src/engine/output/document-image-raster.js — תמונות מסמך → JPEG להטמעה ב-PDF (D-121)
+// src/engine/output/document-image-raster.js — תמונות מסמך → הטמעה ב-PDF (D-121)
 'use strict';
 
 /**
- * **D-121 (30.11 — הכרעת משתמש #4 "להוסיף תמיכה לתמונות"):** עד כאן תמונות
+ * **D-121 (29.11 — הכרעת משתמש #4 "להוסיף תמיכה לתמונות"):** עד כאן תמונות
  * המסמך (פריטי inline מהדקדוק `#path/to/img.png.c50#`) הוצהרו, נמדדו
  * והוצבו ב-PageModel — אך **לא הוטמעו ב-PDF כלל** (רק עיטורי רקע/שערים
  * עברו דרך מנגנון ה-raster של W-8). מודול זה ממיר בתים של נכס-תמונה
- * לרשומת JPEG להטמעה (DCTDecode) בכותב ה-PDF:
- *  - **JPEG (jpg/jpeg):** מעבר ישיר של הבתים המקוריים (ללא קידוד-מחדש —
- *    ללא איבוד איכות) + קריאת הממדים מסמני SOF.
- *  - **PNG/GIF/BMP/WebP:** פענוח וקידוד-מחדש JPEG דרך createImageBitmap +
- *    OffscreenCanvas (אותו מנגנון שהוכח ב-Worker ב-W-8) — איכות 0.92.
+ * לרשומת הטמעה בכותב ה-PDF:
+ *  - **JPEG (jpg/jpeg):** מעבר ישיר של הבתים המקוריים (DCTDecode — ללא
+ *    קידוד-מחדש וללא איבוד איכות) + קריאת הממדים מסמני SOF.
+ *  - **PNG/GIF/BMP/WebP אטומים:** פענוח וקידוד-מחדש JPEG דרך createImageBitmap
+ *    + OffscreenCanvas (אותו מנגנון שהוכח ב-Worker ב-W-8) — איכות 0.92.
+ *  - **PNG/GIF/BMP/WebP עם שקיפות (29.11, תיקון חוסם alpha — נספח ביקורת
+ *    29.11 §7.4.2):** שימור alpha **מלא** ב-PDF — מישורי RGB ו-Alpha
+ *    (DeviceGray) נדחסים ב-FlateDecode (CompressionStream 'deflate' = פורמט
+ *    zlib, בדיוק תחביר FlateDecode של PDF) ונכתבים כ-XObject תמונה עם
+ *    /SMask. כך ה-DOM (data:URI שקוף) וה-PDF (SMask) מציגים אותה שקיפות.
+ *    אין CompressionStream בסביבה ⇒ **compositing מוגדר** על רקע לבן
+ *    (מדיניות גלויה ומתועדת: נכס עם שקיפות מורכב על לבן — כמו דף נייר)
+ *    — לעולם לא השחרה ברירת-מחדל של canvas שקוף ⇒ JPEG.
  *  - **SVG:** אינו נתמך כאן (נכסי עיצוב SVG עוברים דרך svg-raster).
  * סביבה ללא OffscreenCanvas/createImageBitmap (Node) ⇒ null מתועד —
  * הפריט אינו מוטמע ואין נפילה שקטה (הפרוטוקול מדווח missing).
+ *
+ * **צורת הרשומה** (אחת משתיים; הכותב בוחר לפי השדה הקיים):
+ *  - אטום: `{jpeg:Uint8Array, w:number, h:number}` — DCTDecode כמקודם.
+ *  - שקוף: `{rgb:Uint8Array, smask:Uint8Array, w:number, h:number}` — שניהם
+ *    deflated (zlib); /ColorSpace /DeviceRGB ו-/DeviceGray בהתאמה.
  */
 
 /** קריאת ממדי JPEG מסמני SOF0..SOF15 (אין decode מלא — מעבר ישיר). */
@@ -33956,7 +34259,40 @@ function imageFormatOf(bytes, resourcePath) {
   return null;
 }
 
-/** רסטוריזציה/הכנת נכס-תמונה אחד להטמעה. @returns {Promise<{jpeg:Uint8Array,w:number,h:number}|null>} */
+/** דחיסת zlib (CompressionStream 'deflate') — בדיוק פורמט FlateDecode של PDF.
+ * @returns {Promise<Uint8Array|null>} — null כשאין CompressionStream בסביבה. */
+async function deflateBytes(u8) {
+  try {
+    if (typeof CompressionStream !== 'function') return null;
+    const stream = new Blob([u8]).stream().pipeThrough(new CompressionStream('deflate'));
+    const buf = await new Response(stream).arrayBuffer();
+    const out = new Uint8Array(buf);
+    return out.length ? out : null;
+  } catch (e) { return null; }
+}
+
+/** האם לתמונה שקיפות אמיתית (סריקת ערוץ ה-alpha ב-ImageData). */
+function imageDataHasAlpha(imgData) {
+  const d = imgData.data;
+  for (let i = 3; i < d.length; i += 4) if (d[i] !== 255) return true;
+  return false;
+}
+
+/** מישורי RGB ו-Alpha מ-ImageData (RGBA). */
+function planesOfImageData(imgData) {
+  const d = imgData.data;
+  const n = d.length >> 2;
+  const rgb = new Uint8Array(n * 3);
+  const a = new Uint8Array(n);
+  for (let i = 0, j = 0, k = 0; i < d.length; i += 4, j += 3, k++) {
+    rgb[j] = d[i]; rgb[j + 1] = d[i + 1]; rgb[j + 2] = d[i + 2];
+    a[k] = d[i + 3];
+  }
+  return { rgb, alpha: a };
+}
+
+/** רסטוריזציה/הכנת נכס-תמונה אחד להטמעה.
+ * @returns {Promise<{jpeg:Uint8Array,w:number,h:number}|{rgb:Uint8Array,smask:Uint8Array,w:number,h:number}|null>} */
 async function documentImageToJpeg(bytes, resourcePath) {
   try {
     const fmt = imageFormatOf(bytes, resourcePath);
@@ -33975,7 +34311,27 @@ async function documentImageToJpeg(bytes, resourcePath) {
       const ctx = canvas.getContext('2d');
       if (!ctx) return null;
       ctx.drawImage(bmp, 0, 0);
-      const outBlob = await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.92 });
+      // **תיקון alpha (29.11, §7.4.2):** קודם בדיקת שקיפות אמיתית מהפיקסלים —
+      // לא מהפורמט. תמונה אטומה ⇒ JPEG כמקודם (התנהגות D-121 הקיימת); תמונה
+      // שקופה ⇒ שימור alpha ב-PDF (SMask) או compositing-לבן מוגדר אם אין
+      // CompressionStream — לעולם לא JPEG של canvas שקוף (השחרה).
+      let imgData = null;
+      try { imgData = ctx.getImageData(0, 0, bmp.width, bmp.height); } catch (e) { imgData = null; }
+      if (imgData && imageDataHasAlpha(imgData)) {
+        const planes = planesOfImageData(imgData);
+        const rgbZ = await deflateBytes(planes.rgb);
+        const alphaZ = await deflateBytes(planes.alpha);
+        if (rgbZ && alphaZ) return { rgb: rgbZ, smask: alphaZ, w: bmp.width, h: bmp.height };
+        // אין CompressionStream ⇒ מדיניות compositing מוגדרת: רקע לבן (נייר)
+        // — גלויה ומתועדת, לא השחרת ברירת-מחדל.
+      }
+      const flat = new OffscreenCanvas(bmp.width, bmp.height);
+      const fctx = flat.getContext('2d');
+      if (!fctx) return null;
+      fctx.fillStyle = '#FFFFFF';
+      fctx.fillRect(0, 0, bmp.width, bmp.height);
+      fctx.drawImage(bmp, 0, 0);
+      const outBlob = await flat.convertToBlob({ type: 'image/jpeg', quality: 0.92 });
       const buf = new Uint8Array(await outBlob.arrayBuffer());
       return { jpeg: buf, w: bmp.width, h: bmp.height };
     } finally {
@@ -33990,7 +34346,7 @@ async function documentImageToJpeg(bytes, resourcePath) {
  * בניית מפת הרסטרים לכל תמונות המסמך ב-PageModel (לפי assetId — מנופה).
  * @param {object} pageModel — PageModel (pages[].images עם assetId)
  * @param {object} assetResolver — AssetResolver של הריצה (bytes לפי resourcePath)
- * @returns {Promise<Map<string,{jpeg:Uint8Array,w:number,h:number}>>} assetId → raster
+ * @returns {Promise<Map<string,{jpeg,w,h}|{rgb,smask,w,h}>>} assetId → raster
  */
 async function buildDocumentImageRasters(pageModel, assetResolver) {
   const out = new Map();

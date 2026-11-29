@@ -1,8 +1,8 @@
 {
  "profile": "unified",
  "branch": "fix/pdf-header-baseline-20261127",
- "commit": "d317329",
- "builtAt": "2026-11-29T18:15:00Z",
+ "commit": "7783343abe767dd4946e8e91d298d4645bdb5535",
+ "builtAt": "2026-11-29T21:46:04Z",
  "mode": "manual-gh-pages-deploy-no-workflows",
- "note": "D-118..D-121 (30.11 — חמש הכרעות משתמש): גרשיים במספור גימטריה (gematria-geresh none/geresh, ברירת מחדל ללא) + כלל החלטת-גופן לפני כל מדידה (font-resolution + אירוע fonts-resolved; נפילה מפורשת לברירת מחדל) + 4 מצבי יישור כותרות עליונות (right/center/left/mirror, ברירת מחדל center זהה-ביטים) + תמונות מסמך מקצה לקצה (הטמעת PDF דרך document-image-raster + data:URI ב-DOM/HTML) + כפתור הוספת תמונות בעורך (🖼). A/B נייטרליות ברירת המחדל: geometryHash 2dc109ce זהה-ביטים (×3). הערה: commit = עץ הקוד המקומי שממנו נבנו הבאנדלים; אם ההעלאה הידנית יוצרת sha אחר, זהות הבתים של שני הבאנדלים היא ההוכחה (sha256: app ef5d4627f8aac9cc, worker 8a8423d9caea7c56)."
+ "note": "P0+P1 (29.11, סוף ערב) לפי נספח ביקורת 29.11 §12: Stage G fallback בטוח (preflight/errorOf/מילה-שלמה) + TOC-STREAM-LINK-Y + cleanup מדיניות בדיקות (שחזור מ-618cdb7) + השלמת D-121 (PNG-alpha דרך SMask ב-PDF + persistence בפרויקט ZIP v2 + פתיחת פרויקט) + תיקון שורש ריווח H7 (מדידה בגופן הדיו) + side-note-align (ממורזן/לפי-הטור) + סריקת-רישום לגרפמות מעורבות. ברירת המחדל: A/B קורפוס קבוע-מלא 679 עמ׳ זהה-ביטים (b5679422)."
 }
