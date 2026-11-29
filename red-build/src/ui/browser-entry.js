@@ -153,6 +153,13 @@ function boot() {
         alert('טעינת התבנית נכשלה: ' + (e && e.message ? e.message : e));
       }
     }),
+    // **D-117-ב:** הקובץ הגדול — הורדת _vl.txt מהאתר (לצד הבאנדלים; cache-buster
+    // כמו כל נכסי הגרסה). כשל רשת/404 נדחה בהודעה עברית ברורה ב-app-shell.
+    fetchVeryLongDocument: async () => {
+      const r = await fetch(`_vl.txt?v=${ASSET_VERSION}`);
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      return r.text();
+    },
     onDebugDownload: (json, pageIndex) => downloadJson(`page-debug-${pageIndex + 1}.json`, JSON.stringify(json, null, 2)),
     onOpenBuilder: () => { /* הבורר חי בפאנל ההגדרות (settings-panel) מאז 03.11 */ }
   });

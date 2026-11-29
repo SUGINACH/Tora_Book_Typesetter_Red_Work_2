@@ -219,9 +219,12 @@ const registry = [
   K('general-toc-show-numbering', 'bool', true, P.TOC, 'chk-gtoc-show', ['decoration/toc-builder'], 'fx:gtoc-show', { note: 'S9: עמודי תוכן־עניינים כלליים מציגים גיליון כשהם נספרים (count-toc-pages=true)' }),
   K('toc-count-row-numbers', 'bool', false, P.TOC, 'chk-toc-row-nums', ['decoration/toc-builder'], 'fx:toc-row-nums', { note: 'Iteration-003: מספור סידורי לשורות התוכן — כבוי כמו המקור (המקור מציג תווית גימטריה בלבד; count-numbering של המקור = מניית עמודים)' }),
   K('detailed-toc-show-numbering', 'bool', true, P.TOC, 'chk-dtoc-show', ['decoration/toc-builder'], 'fx:dtoc-show', { note: 'S9: עמודי תוכן־עניינים מפורטים מציגים גיליון כשהם נספרים' }),
+  // **D-117 (29.11, הוראת משתמש מפורשת — תצוגת ה-TOC כמו "דוגמא לתוכן עניינים.pdf"):**
+  // רמות 3–6 זורמות אינליין מתחת לכותרת ההורה («כותרת – עמוד» מופרדות במקצוע)
+  // — כמו הייחוס. רמות 1–2 (חלק/פרק) שומרות שורה משלהן. רמה 7 מוסתרת.
   ...[1, 2, 3, 4, 5, 6, 7].flatMap(lvl => [
     K(`toc-level-${lvl}-show`, 'bool', lvl <= 6, P.TOC, `chk-toc-l${lvl}`, ['decoration/toc-builder'], `fx:toc-l${lvl}`),
-    K(`toc-level-${lvl}-inline`, 'bool', false, P.TOC, `chk-toc-l${lvl}-inline`, ['decoration/toc-builder'], `fx:toc-l${lvl}-inline`),
+    K(`toc-level-${lvl}-inline`, 'bool', lvl >= 3 && lvl <= 6, P.TOC, `chk-toc-l${lvl}-inline`, ['decoration/toc-builder'], `fx:toc-l${lvl}-inline`),
   ]),
 
   // ---- שערים/נושאים (THEMES) ---- **S8 (D-54): ערכות נושא חיות — הפעלה מלאה (F-10 נעול)**

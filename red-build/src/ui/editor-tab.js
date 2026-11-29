@@ -37,7 +37,15 @@ function buildEditorTab(doc, opts) {
   btnGenRandom.title = 'הזרקת מסמך בדיקה חדש (~300+ עמודים) — טקסט שונה בכל לחיצה';
   btnGenRandom.setAttribute('aria-label', 'הזרקת מסמך בדיקה רנדומלי');
   btnGenRandom.addEventListener('click', () => opts.onGenerateTestDocument && opts.onGenerateTestDocument('random'));
-  genBar.appendChild(btnGenFixed); genBar.appendChild(btnGenRandom);
+  // **D-117-ב (29.11 — "העמד את הקובץ הגדול מאוד", בקשת משתמש):** טעינת
+  // הקורפוס הראשי (very_long — "מקום בינה", ~363K מילים, D-98) בלחיצה אחת —
+  // הקובץ מוגש מהאתר (_vl.txt לצד הבאנדלים); ההורדה והפתיחה ב-app-shell.
+  const btnVl = doc.createElement('button');
+  btnVl.type = 'button'; btnVl.className = 'btn btn--ghost'; btnVl.textContent = '📚 הקובץ הגדול (מקום בינה)';
+  btnVl.title = 'טעינת הקורפוס הראשי — הספר המלא "מקום בינה" (~363 אלף מילים, עימוד של מאות עמודים)';
+  btnVl.setAttribute('aria-label', 'טעינת הקובץ הגדול — הספר המלא מקום בינה');
+  btnVl.addEventListener('click', () => opts.onOpenVeryLongDocument && opts.onOpenVeryLongDocument());
+  genBar.appendChild(btnGenFixed); genBar.appendChild(btnGenRandom); genBar.appendChild(btnVl);
   root.appendChild(genBar);
 
   // ---- אזור ההדבקה ----

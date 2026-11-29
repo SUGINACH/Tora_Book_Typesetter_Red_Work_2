@@ -562,6 +562,13 @@ function boot() {
         alert('טעינת התבנית נכשלה: ' + (e && e.message ? e.message : e));
       }
     }),
+    // **D-117-ב:** הקובץ הגדול — הורדת _vl.txt מהאתר (לצד הבאנדלים; cache-buster
+    // כמו כל נכסי הגרסה). כשל רשת/404 נדחה בהודעה עברית ברורה ב-app-shell.
+    fetchVeryLongDocument: async () => {
+      const r = await fetch(`_vl.txt?v=${ASSET_VERSION}`);
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      return r.text();
+    },
     onDebugDownload: (json, pageIndex) => downloadJson(`page-debug-${pageIndex + 1}.json`, JSON.stringify(json, null, 2)),
     onOpenBuilder: () => { /* הבורר חי בפאנל ההגדרות (settings-panel) מאז 03.11 */ }
   });
@@ -828,7 +835,9 @@ function createApp(doc, opts = {}) {
     onCaretMove: (charIndex) => onCaretMove(charIndex),
     onJumpToPage: (pageIndex) => { switchTab('preview'); preview.scrollToPage(pageIndex); },
     // **פער 1 (S6.1):** מסמכי בדיקה — הזרקה דרך פעולת מסמך מפורשת (F-06)
-    onGenerateTestDocument: (mode) => onGenerateTestDocument(mode)
+    onGenerateTestDocument: (mode) => onGenerateTestDocument(mode),
+    // **D-117-ב:** הקובץ הגדול — הורדה ופתיחה דרך פעולת מסמך מפורשת ('open')
+    onOpenVeryLongDocument: () => onOpenVeryLongDocument()
   });
 
   const settingsPanel = buildSettingsTab(doc, {
@@ -1240,6 +1249,40 @@ function createApp(doc, opts = {}) {
     status.setNotice(`הוזרק מסמך בדיקה ${mode === 'random' ? 'רנדומלי (טקסט חדש)' : 'קבוע (דטרמיניסטי)'} — ${words.toLocaleString('he-IL')} מילים. מתבצע עימוד…`);
   }
   // ================= סוף פער 1 =================
+
+  // ================= D-117-ב: הקובץ הגדול (very_long — D-98) =================
+  /** טעינת הקורפוס הראשי בלחיצה: הורדת _vl.txt מהאתר (לצד הבאנדלים) ופתיחתו
+   *  דרך פעולת המסמך המפורשת ('open') — נתיב מיידי מוכח (F-06). כשל הורדה
+   *  (מקומי/אופליין) ⇒ הודעה ברורה בעברית; לחיצה כפולה נעולה בזמן ההורדה. */
+  let vlLoading = false;
+  function onOpenVeryLongDocument() {
+    if (vlLoading) return;
+    if (typeof opts.fetchVeryLongDocument !== 'function') {
+      status.setNotice('הקובץ הגדול אינו זמין בסביבה זו.');
+      return;
+    }
+    vlLoading = true;
+    status.setEngineState('busy');
+    status.setNotice('מוריד את הקובץ הגדול ("מקום בינה", 3.4MB)…');
+    Promise.resolve()
+      .then(() => opts.fetchVeryLongDocument())
+      .then((text) => {
+        vlLoading = false;
+        if (text == null || String(text).trim() === '') {
+          status.setEngineState('idle');
+          status.setNotice('הורדת הקובץ הגדול נכשלה — הקובץ לא נמצא באתר. נסו לרענן את הדף.');
+          return;
+        }
+        onDocumentAction('open', String(text));
+        const words = String(text).split(/\s+/).filter(Boolean).length;
+        status.setNotice(`הקובץ הגדול נטען — "מקום בינה", ${words.toLocaleString('he-IL')} מילים. מתבצע עימוד…`);
+      })
+      .catch((e) => {
+        vlLoading = false;
+        status.setEngineState('idle');
+        status.setNotice('הורדת הקובץ הגדול נכשלה: ' + (e && e.message ? e.message : e));
+      });
+  }
 
   // ================= מדיניות שינויי הגדרות (D-64) =================
 
@@ -1953,9 +1996,12 @@ const registry = [
   K('general-toc-show-numbering', 'bool', true, P.TOC, 'chk-gtoc-show', ['decoration/toc-builder'], 'fx:gtoc-show', { note: 'S9: עמודי תוכן־עניינים כלליים מציגים גיליון כשהם נספרים (count-toc-pages=true)' }),
   K('toc-count-row-numbers', 'bool', false, P.TOC, 'chk-toc-row-nums', ['decoration/toc-builder'], 'fx:toc-row-nums', { note: 'Iteration-003: מספור סידורי לשורות התוכן — כבוי כמו המקור (המקור מציג תווית גימטריה בלבד; count-numbering של המקור = מניית עמודים)' }),
   K('detailed-toc-show-numbering', 'bool', true, P.TOC, 'chk-dtoc-show', ['decoration/toc-builder'], 'fx:dtoc-show', { note: 'S9: עמודי תוכן־עניינים מפורטים מציגים גיליון כשהם נספרים' }),
+  // **D-117 (29.11, הוראת משתמש מפורשת — תצוגת ה-TOC כמו "דוגמא לתוכן עניינים.pdf"):**
+  // רמות 3–6 זורמות אינליין מתחת לכותרת ההורה («כותרת – עמוד» מופרדות במקצוע)
+  // — כמו הייחוס. רמות 1–2 (חלק/פרק) שומרות שורה משלהן. רמה 7 מוסתרת.
   ...[1, 2, 3, 4, 5, 6, 7].flatMap(lvl => [
     K(`toc-level-${lvl}-show`, 'bool', lvl <= 6, P.TOC, `chk-toc-l${lvl}`, ['decoration/toc-builder'], `fx:toc-l${lvl}`),
-    K(`toc-level-${lvl}-inline`, 'bool', false, P.TOC, `chk-toc-l${lvl}-inline`, ['decoration/toc-builder'], `fx:toc-l${lvl}-inline`),
+    K(`toc-level-${lvl}-inline`, 'bool', lvl >= 3 && lvl <= 6, P.TOC, `chk-toc-l${lvl}-inline`, ['decoration/toc-builder'], `fx:toc-l${lvl}-inline`),
   ]),
 
   // ---- שערים/נושאים (THEMES) ---- **S8 (D-54): ערכות נושא חיות — הפעלה מלאה (F-10 נעול)**
@@ -2705,18 +2751,17 @@ function importImudSettings(legacy, registryKeys, opts = {}) {
     && legacy['line-height-body'] !== undefined) {
     settings['_imudRaw'] = legacy;
     settings['_layout-profile'] = 'imud';
-    // **S77 (בקשה 3 — חיבור הגדרות תוכן-העניינים לנתיב המורשת):** דגלי
-    // toc-level-N-show נגזרים מרשימות המקור (gtoc-show/dtoc-show; ברירות
-    // המחדל [1..6]/[2..6]) — כך ברירת המחדל המיובאת משמרת את הפלט המכויל
-    // במדויק, והדגלים החיים שולטים מעתה (הסרה/הוספה של רמות בשני התכנים).
-    // inline נפתח כבוי בכל הרמות — ה-TOC של המורשת אינו ממזג שורות כברירת
-    // מחדל; הפעלה מפורשת ממזגת רשומות רצופות לשורת ההורה.
-    // הפרש המשתמש השמור מוחל אחרי הייבוא — דגל שהמשתמש שינה גובר על הנגזר.
+    // **S77 (בקשה 3) + D-117 (29.11, הוראת משתמש מפורשת — תצוגת ה-TOC כמו
+    // "דוגמא לתוכן עניינים.pdf"):** דגלי toc-level-N-show נגזרים מרשימות המקור
+    // (gtoc-show/dtoc-show; ברירות המחדל [1..6]/[2..6]). inline — רמות 3–6
+    // זורמות מתחת להורה («כותרת – עמוד» מופרדות במקצוע) כמו בייחוס; רמות 1–2
+    // שומרות שורה משלהן. הפרש המשתמש השמור מוחל אחרי הייבוא — דגל שהמשתמש
+    // שינה גובר על הנגזר.
     const gtocList = Array.isArray(legacy['gtoc-show']) ? legacy['gtoc-show'] : [1, 2, 3, 4, 5, 6];
     const dtocList = Array.isArray(legacy['dtoc-show']) ? legacy['dtoc-show'] : [2, 3, 4, 5, 6];
     for (let n = 1; n <= 7; n++) {
       settings[`toc-level-${n}-show`] = gtocList.includes(n) || dtocList.includes(n);
-      settings[`toc-level-${n}-inline`] = false;
+      settings[`toc-level-${n}-inline`] = n >= 3 && n <= 6;
     }
   }
   return { settings, uiState, dispositions, unmapped, report };
@@ -3551,7 +3596,15 @@ function buildEditorTab(doc, opts) {
   btnGenRandom.title = 'הזרקת מסמך בדיקה חדש (~300+ עמודים) — טקסט שונה בכל לחיצה';
   btnGenRandom.setAttribute('aria-label', 'הזרקת מסמך בדיקה רנדומלי');
   btnGenRandom.addEventListener('click', () => opts.onGenerateTestDocument && opts.onGenerateTestDocument('random'));
-  genBar.appendChild(btnGenFixed); genBar.appendChild(btnGenRandom);
+  // **D-117-ב (29.11 — "העמד את הקובץ הגדול מאוד", בקשת משתמש):** טעינת
+  // הקורפוס הראשי (very_long — "מקום בינה", ~363K מילים, D-98) בלחיצה אחת —
+  // הקובץ מוגש מהאתר (_vl.txt לצד הבאנדלים); ההורדה והפתיחה ב-app-shell.
+  const btnVl = doc.createElement('button');
+  btnVl.type = 'button'; btnVl.className = 'btn btn--ghost'; btnVl.textContent = '📚 הקובץ הגדול (מקום בינה)';
+  btnVl.title = 'טעינת הקורפוס הראשי — הספר המלא "מקום בינה" (~363 אלף מילים, עימוד של מאות עמודים)';
+  btnVl.setAttribute('aria-label', 'טעינת הקובץ הגדול — הספר המלא מקום בינה');
+  btnVl.addEventListener('click', () => opts.onOpenVeryLongDocument && opts.onOpenVeryLongDocument());
+  genBar.appendChild(btnGenFixed); genBar.appendChild(btnGenRandom); genBar.appendChild(btnVl);
   root.appendChild(genBar);
 
   // ---- אזור ההדבקה ----
@@ -7236,7 +7289,7 @@ const BINDINGS = [
     "panelKey": "TOC",
     "labelHe": "רמת תוכן 3 — שורה משורטטת (inline)",
     "type": "bool",
-    "def": false,
+    "def": true,
     "enum": null,
     "min": null,
     "max": null,
@@ -7264,7 +7317,7 @@ const BINDINGS = [
     "panelKey": "TOC",
     "labelHe": "רמת תוכן 4 — שורה משורטטת (inline)",
     "type": "bool",
-    "def": false,
+    "def": true,
     "enum": null,
     "min": null,
     "max": null,
@@ -7292,7 +7345,7 @@ const BINDINGS = [
     "panelKey": "TOC",
     "labelHe": "רמת תוכן 5 — שורה משורטטת (inline)",
     "type": "bool",
-    "def": false,
+    "def": true,
     "enum": null,
     "min": null,
     "max": null,
@@ -7320,7 +7373,7 @@ const BINDINGS = [
     "panelKey": "TOC",
     "labelHe": "רמת תוכן 6 — שורה משורטטת (inline)",
     "type": "bool",
-    "def": false,
+    "def": true,
     "enum": null,
     "min": null,
     "max": null,
@@ -9296,6 +9349,19 @@ const TOC_TITLE_BLOCK_H = 213;
 const TOC_FIRST_TOP = 370.7;
 const TOC_CONT_TOP = 113.7;
 const TOC_STRETCH_BOTTOM = 1005.7;
+// **D-117 (29.11 — זרם האינליין של ה-TOC, מכויל מ"דוגמא לתוכן עניינים.pdf"):**
+// תתי-הכותרות (H3+) זורמות כפסקה אחת מתחת לכותרת ההורה — «כותרת – עמוד»
+// מופרדות במקצוע («|», 9pt). הגיאומטריה נמדדה מהייחוס: שפת הזרם הימנית
+// 523.05pt ⇒ 697.4px (TOC_TITLE_X1−30); פס שורות הזרם 15.75pt ⇒ 21px; תיבת
+// שורת ההורה (H1=70 / H2=60) כוללת את המרווח עד שורת הזרם הראשונה; אחרי
+// שורת הזרם האחרונה של הבלוק נוסף מרווח-בלוק של 49px (נמדד: מרווחי הבלוקים
+// 70.1–71.3px = 21+49). פריסה טבעית ללא מתיחה — משחזר את הייחוס ב±2px.
+const TOC_STREAM_X1 = GEO.TOC_TITLE_X1 - 30; // 697.4px — שפת זרם האינליין
+const TOC_STREAM_PITCH = 21;                 // פס שורות הזרם (15.75pt)
+const TOC_STREAM_BLOCK_MARGIN = 49;          // מרווח אחרי הזרם האחרון בבלוק
+const TOC_STREAM_ROW_H = { 1: 70, 2: 60 };   // תיבת שורת ההורה (כולל המרווח לזרם)
+const TOC_STREAM_TITLE_PITCH = 26;            // שורת כותרת-הורה עטופה נוספת
+const TOC_STREAM_PIPE_PT = 9;                // גודל המקצוע («|») בזרם — כמקור
 
 // ---------- מתיחת סוף-עמוד + משיכת זנב-יתום (העתק נאמן מ-v21-glm, S4.17) ----------
 const PAGE_STRETCH_MAX = 48;      // v21: תקרת מתיחת הבלוק האחרון בעמוד (px)
@@ -9323,6 +9389,7 @@ module.exports = {
   HDR_SIDE_SLOT_CENTER_OFFSET_PX,
   H0_LINE_H, H0_TITLE_Y,
   TOC_TITLE_BLOCK_H, TOC_FIRST_TOP, TOC_CONT_TOP, TOC_STRETCH_BOTTOM,
+  TOC_STREAM_X1, TOC_STREAM_PITCH, TOC_STREAM_BLOCK_MARGIN, TOC_STREAM_ROW_H, TOC_STREAM_TITLE_PITCH, TOC_STREAM_PIPE_PT,
   PAGE_STRETCH_MAX, JUSTIFY_MAX_GAP, JUSTIFY_MAX_LH_EXTRA, ORPHAN_RECLAIM_BUFFER, RECLAIM_BELOW_BASE,
   SZ_CORE
 };

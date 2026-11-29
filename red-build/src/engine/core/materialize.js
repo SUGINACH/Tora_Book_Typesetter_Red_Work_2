@@ -1388,7 +1388,13 @@ function stampedRowLine(row, pt, kind, fontKey) {
   let cursor = align === 'center' ? row.x + (row.w + totalWordsWidth) / 2 : row.x + row.w;
   for (const wd of words) {
     cursor -= wd.w;
-    wordPos.push({ text: wd.text, x: cursor, w: wd.w, sizePt: pt, ...(fontKey ? { fontKey } : {}) });
+    // **D-117 (זרם ה-TOC):** גודל/גופן פר-מילה — מילות הזרם נושאות את גודל
+    // הרמה של הפריט שלהן (והמקצוע 9pt); ברירת המחדל — הגודל/הגופן של השורה.
+    wordPos.push({
+      text: wd.text, x: cursor, w: wd.w,
+      sizePt: wd.sizePt != null ? wd.sizePt : pt,
+      ...((wd.fontKey || fontKey) ? { fontKey: wd.fontKey || fontKey } : {})
+    });
     cursor -= (row.spaceW || 0);
   }
   return { x: row.x, y: row.y, w: row.w, h: row.h, words: wordPos, align, kind: kind || 'toc-row', level: null, isLast: false, sizePt: pt, bold: row.bold === true, baselineY: null, tokenId: null };

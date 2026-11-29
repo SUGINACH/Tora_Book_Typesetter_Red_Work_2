@@ -491,18 +491,17 @@ function importImudSettings(legacy, registryKeys, opts = {}) {
     && legacy['line-height-body'] !== undefined) {
     settings['_imudRaw'] = legacy;
     settings['_layout-profile'] = 'imud';
-    // **S77 (בקשה 3 — חיבור הגדרות תוכן-העניינים לנתיב המורשת):** דגלי
-    // toc-level-N-show נגזרים מרשימות המקור (gtoc-show/dtoc-show; ברירות
-    // המחדל [1..6]/[2..6]) — כך ברירת המחדל המיובאת משמרת את הפלט המכויל
-    // במדויק, והדגלים החיים שולטים מעתה (הסרה/הוספה של רמות בשני התכנים).
-    // inline נפתח כבוי בכל הרמות — ה-TOC של המורשת אינו ממזג שורות כברירת
-    // מחדל; הפעלה מפורשת ממזגת רשומות רצופות לשורת ההורה.
-    // הפרש המשתמש השמור מוחל אחרי הייבוא — דגל שהמשתמש שינה גובר על הנגזר.
+    // **S77 (בקשה 3) + D-117 (29.11, הוראת משתמש מפורשת — תצוגת ה-TOC כמו
+    // "דוגמא לתוכן עניינים.pdf"):** דגלי toc-level-N-show נגזרים מרשימות המקור
+    // (gtoc-show/dtoc-show; ברירות המחדל [1..6]/[2..6]). inline — רמות 3–6
+    // זורמות מתחת להורה («כותרת – עמוד» מופרדות במקצוע) כמו בייחוס; רמות 1–2
+    // שומרות שורה משלהן. הפרש המשתמש השמור מוחל אחרי הייבוא — דגל שהמשתמש
+    // שינה גובר על הנגזר.
     const gtocList = Array.isArray(legacy['gtoc-show']) ? legacy['gtoc-show'] : [1, 2, 3, 4, 5, 6];
     const dtocList = Array.isArray(legacy['dtoc-show']) ? legacy['dtoc-show'] : [2, 3, 4, 5, 6];
     for (let n = 1; n <= 7; n++) {
       settings[`toc-level-${n}-show`] = gtocList.includes(n) || dtocList.includes(n);
-      settings[`toc-level-${n}-inline`] = false;
+      settings[`toc-level-${n}-inline`] = n >= 3 && n <= 6;
     }
   }
   return { settings, uiState, dispositions, unmapped, report };

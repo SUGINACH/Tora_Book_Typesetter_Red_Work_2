@@ -149,7 +149,13 @@ function insertShaarPages(pages, blocks, settings, customDefs) {
             if (!pg.spanning.lines.length) pg.spanning = null;
           }
         }
-        const pageEmpty = imudProf && !pg.spanning && pg.columns.every(c => !c.length);
+        // **FIX FN-TAIL-DROP (29.11, כרטיסיית הבדיקה — שימור תוכן):** עמוד
+        // פתיחת-חלק שנותר ריק לאחר צריכת ה-h1 אך נושא המשכי הערות במרזב
+        // (split-rest מהעמוד הקודם) אינו נזרק — הסרתו משמיטה תוכן בשקט
+        // (BRZ-15). הוכחה: very_long, הערת t5342 — 115 מילים אבדו בעמוד שהוסר
+        // בין חלקים. העמוד נשמר (ההמשך מוצג במרזבו), השער נכנס לפניו כרגיל.
+        const pageEmpty = imudProf && !pg.spanning && pg.columns.every(c => !c.length)
+          && !(pg.footnotes && pg.footnotes.length);
         const gatePage = makeShaarPage(PAGE_TYPES.SHAAR_SUB, settings, out.length, { part: openingPart, title: partTitle });
         // **Iteration-003:** רישום ה-h1 שנצרך לשער — ה-TOC והעוגנים מפנים אליו
         // (ההופעה "הראשונה" של הכותרת היא עמוד השער, כמו שערי-המשנה במורשת).

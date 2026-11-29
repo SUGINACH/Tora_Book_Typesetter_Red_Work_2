@@ -168,7 +168,9 @@ function createApp(doc, opts = {}) {
     onCaretMove: (charIndex) => onCaretMove(charIndex),
     onJumpToPage: (pageIndex) => { switchTab('preview'); preview.scrollToPage(pageIndex); },
     // **פער 1 (S6.1):** מסמכי בדיקה — הזרקה דרך פעולת מסמך מפורשת (F-06)
-    onGenerateTestDocument: (mode) => onGenerateTestDocument(mode)
+    onGenerateTestDocument: (mode) => onGenerateTestDocument(mode),
+    // **D-117-ב:** הקובץ הגדול — הורדה ופתיחה דרך פעולת מסמך מפורשת ('open')
+    onOpenVeryLongDocument: () => onOpenVeryLongDocument()
   });
 
   const settingsPanel = buildSettingsTab(doc, {
@@ -580,6 +582,40 @@ function createApp(doc, opts = {}) {
     status.setNotice(`הוזרק מסמך בדיקה ${mode === 'random' ? 'רנדומלי (טקסט חדש)' : 'קבוע (דטרמיניסטי)'} — ${words.toLocaleString('he-IL')} מילים. מתבצע עימוד…`);
   }
   // ================= סוף פער 1 =================
+
+  // ================= D-117-ב: הקובץ הגדול (very_long — D-98) =================
+  /** טעינת הקורפוס הראשי בלחיצה: הורדת _vl.txt מהאתר (לצד הבאנדלים) ופתיחתו
+   *  דרך פעולת המסמך המפורשת ('open') — נתיב מיידי מוכח (F-06). כשל הורדה
+   *  (מקומי/אופליין) ⇒ הודעה ברורה בעברית; לחיצה כפולה נעולה בזמן ההורדה. */
+  let vlLoading = false;
+  function onOpenVeryLongDocument() {
+    if (vlLoading) return;
+    if (typeof opts.fetchVeryLongDocument !== 'function') {
+      status.setNotice('הקובץ הגדול אינו זמין בסביבה זו.');
+      return;
+    }
+    vlLoading = true;
+    status.setEngineState('busy');
+    status.setNotice('מוריד את הקובץ הגדול ("מקום בינה", 3.4MB)…');
+    Promise.resolve()
+      .then(() => opts.fetchVeryLongDocument())
+      .then((text) => {
+        vlLoading = false;
+        if (text == null || String(text).trim() === '') {
+          status.setEngineState('idle');
+          status.setNotice('הורדת הקובץ הגדול נכשלה — הקובץ לא נמצא באתר. נסו לרענן את הדף.');
+          return;
+        }
+        onDocumentAction('open', String(text));
+        const words = String(text).split(/\s+/).filter(Boolean).length;
+        status.setNotice(`הקובץ הגדול נטען — "מקום בינה", ${words.toLocaleString('he-IL')} מילים. מתבצע עימוד…`);
+      })
+      .catch((e) => {
+        vlLoading = false;
+        status.setEngineState('idle');
+        status.setNotice('הורדת הקובץ הגדול נכשלה: ' + (e && e.message ? e.message : e));
+      });
+  }
 
   // ================= מדיניות שינויי הגדרות (D-64) =================
 

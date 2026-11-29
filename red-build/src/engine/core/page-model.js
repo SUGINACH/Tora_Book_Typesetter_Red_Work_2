@@ -435,8 +435,10 @@ function buildPageModel(result, opts = {}) {
     if (tp.type !== 'toc-general' && tp.type !== 'toc-detail') continue;
     const rows = (tp.tocLayout && tp.tocLayout.rows) || [];
     for (const row of rows) {
-      if (row.kind === 'group') {
-        for (const it of (row.items || [])) {
+      // **D-117 (זרם ה-TOC):** תיבות קישור פר-פריט (inlineItems/group/stream) —
+      // כל פריט זרם נושא את תיבת הקישור שלו; שורה ללא תיבות — קישור שורה.
+      if (Array.isArray(row.items) && row.items.length) {
+        for (const it of row.items) {
           if (it.targetPage != null) tocLinks.push({ page: tp.index, x: r2(it.x), y: r2(it.y), w: r2(it.w), h: r2(it.h), targetPage: it.targetPage });
         }
       } else if (row.targetPage != null) {
