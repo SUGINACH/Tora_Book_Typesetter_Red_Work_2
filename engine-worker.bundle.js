@@ -1,6 +1,6 @@
 // ui/engine-worker.bundle.js — **נוצר אוטומטית** ע"י tools/build-worker-bundle.js (אין לערוך ידנית)
 // חבילת ה־Worker (המנוע המלא — אין לטעון בחוט ה־UI)
-// מודולים: 103 · בלי חותמות זמן (דטרמיניזם)
+// מודולים: 105 · בלי חותמות זמן (דטרמיניזם)
 'use strict';
 
 var __crypto = (function () {
@@ -300,6 +300,7 @@ var __paths = {
   "src/ui/engine-worker-main.js|../engine/decoration/asset-registry": "src/engine/decoration/asset-registry.js",
   "src/ui/engine-worker-main.js|../engine/output/export-api": "src/engine/output/export-api.js",
   "src/ui/engine-worker-main.js|../engine/output/svg-raster": "src/engine/output/svg-raster.js",
+  "src/ui/engine-worker-main.js|../engine/output/document-image-raster": "src/engine/output/document-image-raster.js",
   "src/engine/core/pipeline.js|./settings-registry": "src/engine/core/settings-registry.js",
   "src/engine/core/pipeline.js|./h3-contract": "src/engine/core/h3-contract.js",
   "src/engine/core/pipeline.js|../parser/dfa-lexer": "src/engine/parser/dfa-lexer.js",
@@ -327,6 +328,7 @@ var __paths = {
   "src/engine/core/pipeline.js|./ledger": "src/engine/core/ledger.js",
   "src/engine/core/pipeline.js|./events": "src/engine/core/events.js",
   "src/engine/core/pipeline.js|../audit/editing-recommendations": "src/engine/audit/editing-recommendations.js",
+  "src/engine/core/pipeline.js|../typography/font-resolution": "src/engine/typography/font-resolution.js",
   "src/engine/core/pipeline.js|../extensions/style-schema": "src/engine/extensions/style-schema.js",
   "src/engine/core/pipeline.js|../extensions/apply-styles": "src/engine/extensions/apply-styles.js",
   "src/engine/core/pipeline.js|../decoration/ornament-fit": "src/engine/decoration/ornament-fit.js",
@@ -429,6 +431,8 @@ var __paths = {
   "src/engine/audit/editing-recommendations.js|../parser/dfa-lexer": "src/engine/parser/dfa-lexer.js",
   "src/engine/audit/editing-recommendations.js|../parser/block-tokenizer": "src/engine/parser/block-tokenizer.js",
   "src/engine/audit/editing-recommendations.js|./text-edits": "src/engine/audit/text-edits.js",
+  "src/engine/typography/font-resolution.js|../core/settings-registry": "src/engine/core/settings-registry.js",
+  "src/engine/typography/font-resolution.js|./measure-api": "src/engine/typography/measure-api.js",
   "src/engine/decoration/shaar-pages.js|../layout/page-templates": "src/engine/layout/page-templates.js",
   "src/engine/decoration/shaar-pages.js|./custom-pages": "src/engine/decoration/custom-pages.js",
   "src/engine/decoration/shaar-pages.js|./theme-sets": "src/engine/decoration/theme-sets.js",
@@ -484,6 +488,7 @@ var __paths = {
   "src/engine/core/materialize.js|../decoration/asset-registry": "src/engine/decoration/asset-registry.js",
   "src/engine/core/materialize.js|../typography/measure-api": "src/engine/typography/measure-api.js",
   "src/engine/core/materialize.js|../typography/measure-api": "src/engine/typography/measure-api.js",
+  "src/engine/core/materialize.js|../core/imud-geometry": "src/engine/core/imud-geometry.js",
   "src/engine/core/materialize.js|../core/imud-geometry": "src/engine/core/imud-geometry.js",
   "src/engine/core/materialize.js|../extensions/style-schema": "src/engine/extensions/style-schema.js",
   "src/engine/core/materialize.js|../extensions/apply-styles": "src/engine/extensions/apply-styles.js",
@@ -615,6 +620,7 @@ function _resolverForAssets(assetsMsg) {
 /** **פרוסה 5 (§4):** תוצאת העימוד האחרונה בזיכרון ה-Worker — ה-PageModel שלה
  * משמש את ייצוא ה-PDF בפרופיל המאוחד (אותו מודל שנשלח ל-UI; אין עימוד שני). */
 let _lastTypesetResult = null;
+let _lastDocAssets = null; // D-121: נכסי המסמך של הריצה האחרונה (להטמעת תמונות בייצוא)
 
 function handleRegisterFont(msg, post) {
   try {
@@ -679,7 +685,17 @@ async function handleExportRequest(msg, post) {
           if (r && r.jpeg && !rasters.get(key)) rasters.set(key, r);
         }
       }
-      const res = exportPdfFromModel(_lastTypesetResult.pageModel, msg.settings, u8, msg.fontName, rasters ? { rasters } : {});
+      // **D-121 (הכרעה #4 — תמונות מסמך):** הכנת מפת assetId→JPEG לכל
+      // תמונות ה-inline במודל מהבתים של ה-resolver האחרון (JPEG מעבר ישיר;
+      // רסטרים אחרים דרך OffscreenCanvas). סביבה בלי התמיכה ⇒ מפה חלקית
+      // והתמונות החסרות מדווחות ב-info.w8 — אין השלמה שקטה.
+      let docImages = null;
+      try {
+        const { buildDocumentImageRasters } = require('../engine/output/document-image-raster');
+        docImages = await buildDocumentImageRasters(_lastTypesetResult.pageModel, _lastDocAssets);
+      } catch (e) { docImages = null; }
+      const res = exportPdfFromModel(_lastTypesetResult.pageModel, msg.settings, u8, msg.fontName,
+        { ...(rasters ? { rasters } : {}), ...(docImages && docImages.size ? { docImages } : {}) });
       if (!res.ok) { post({ type: 'export-result', jobId: msg.jobId, kind: 'pdf', ok: false, error: res.error }); return; }
       // **W-8 אבחון:** סטטיסטיקת רסטרים בפועל בתוך info (לא בהודעת משתמש) —
       // אבחון פערי דיו DOM↔PDF בלי השתקה שקטה; לא חוזה ממשק.
@@ -688,7 +704,8 @@ async function handleExportRequest(msg, post) {
         const imgDecos = _lastTypesetResult.pageModel.pages.reduce((s, p) => s + ((p.decorations || []).filter(d => d && d.ink && d.ink.type === 'image').length), 0);
         const withImageField = _lastTypesetResult.pageModel.pages.reduce((s, p) => s + ((p.decorations || []).filter(d => d && d.image).length), 0);
         res.info = res.info || {};
-        res.info.w8 = `deco=${decoTotal} inkImage=${imgDecos} imageField=${withImageField} rasters=${rasters ? rasters.size : 0} mainSvg=${msg.svgRasters ? Object.keys(msg.svgRasters).length : 0}`;
+        const docImgTotal = _lastTypesetResult.pageModel.pages.reduce((s, p) => s + ((p.images || []).length), 0);
+        res.info.w8 = `deco=${decoTotal} inkImage=${imgDecos} imageField=${withImageField} rasters=${rasters ? rasters.size : 0} mainSvg=${msg.svgRasters ? Object.keys(msg.svgRasters).length : 0} docImages=${docImages ? docImages.size : 0}/${docImgTotal}`;
       } catch (e) { /* אבחון בלבד */ }
       post({ type: 'export-result', jobId: msg.jobId, kind: 'pdf', ok: true, bytes: new Uint8Array(res.bytes), info: res.info || null });
       return;
@@ -744,6 +761,10 @@ function createEngineWorkerMain(post, options = {}) {
       // תיקון ביקורת PR #22: ההודעה מגיעה מהלקוח החי (requestTypeset.assets) ולא
       // רק תיאורטית; ה-resolver משוחזר במטמון לפי זהות ה-transport (בלי פענוח חוזר).
       const docAssets = _resolverForAssets(msg.assets);
+      // **D-121 (הכרעה #4 — תמונות מסמך):** ה-resolver של הריצה האחרונה נשמר
+      // לייצוא — תמונות ה-inline מה-PageModel מוטמעות ב-PDF מהבתים של אותם
+      // נכסים שהעימוד מדד (אותה זהות; אין מקור בתים שני).
+      _lastDocAssets = docAssets && typeof docAssets.resolve === 'function' ? docAssets : null;
       const typographyRuntime = getTypographyRuntime();
       if (requireTypographyRuntime && (!typographyRuntime ||
           !typographyRuntime.unicode || typographyRuntime.unicode.unicodeVersion !== '18.0.0' ||
@@ -1123,6 +1144,25 @@ function typeset(rawText, settingsIn, env = {}) {
   settings['_marks-advance'] = 'combined';
   const eventLog = new EventLog(settings['trace-verbosity'] || 'standard'); // נצרך בפועל (P0-5)
   const ledger = new Ledger();
+  // **D-119 (30.11 — הכרעת משתמש #2: "קודם תהיה בחירה ברורה של הגופן (או נפילה
+  // לברירת מחדל), והמדידות יעשו רק אחרי זה!"):** שלב החלטת-הגופן מקדים את כל
+  // מדידה. כל תפקיד-גופן נפתר למשפחה קונקרטית רשומה; גופן שאינו רשום נופל
+  // לברירת המחדל בשרשרת מפורשת — ולא בשקט לטבלאות קירוב. ההחלטה מוחלת על
+  // מדידה+תצוגה+ייצוא כאחד (תצוגה=ייצוא מאותה בחירה), ומתועדת באירוע גלוי
+  // fonts-resolved (כולל כל נפילה). טהור — לא רושם גופנים ולא מודד כלום.
+  const fontDecision = require('../typography/font-resolution').resolveTypographyFonts(settings);
+  for (const _k of Object.keys(fontDecision.settings)) settings[_k] = fontDecision.settings[_k];
+  eventLog.emit('measure', 'fonts-resolved', {
+    rule: 'resolve-before-measure (D-119)',
+    roles: fontDecision.report.roles,
+    resolvedInline: fontDecision.report.resolvedInline,
+    resolvedCount: fontDecision.report.resolvedCount,
+    fallbackCount: fontDecision.report.fallbacks.length,
+    unresolvedCount: fontDecision.report.unresolved.length,
+    anyRegistered: fontDecision.report.anyRegistered,
+    fallbacks: fontDecision.report.fallbacks,
+    unresolved: fontDecision.report.unresolved.map(u => ({ key: u.key, reason: u.reason }))
+  });
   const notesMode = settings['note-placement-mode'];
   const parenScale = Number(settings['paren-style-scale']) || 1;
   // **S75 (בקשה 1) — מנוע יחיד (2ae45b9+) + W-4 (F-2.2, 27.11):** מצב הצבת
@@ -2653,6 +2693,13 @@ const registry = [
   K('h2-top-offset', 'number', 33, P.GRID, 'rng-h2-top-offset', ['layout/page-templates'], 'fx:h2-top-offset', { note: 'PT-05: מרחק עליון נפרד H2' }),
   K('column-divider-style', 'enum', 'none', P.GRID, 'sel-col-divider', ['decoration/dividers'], 'fx:col-divider', { enum: ['none', 'thin', 'dashed', 'double'], note: 'גובה = Math.min(שני הטורים) − 8px' }),
   K('page-num-format', 'enum', 'hebrew', P.GRID, 'sel-page-num-format', ['decoration/folio'], 'fx:folio-format', { enum: ['hebrew', 'decimal', 'daf-hebrew'] }),
+  // **D-118 (30.11 — הכרעת משתמש #1: "מיספור עמודים\הערות עם\ללא גרשיים, אלו
+  // 2 אפשרויות לבחירה בלוח ההגדרות. ברירת מחדל = ללא גרשיים"):** גרש במספור
+  // הגימטריה — הן בגיליון ובתוויות ה-TOC (folio.formatPageNumber) והן בסמני
+  // ההערות (markers.markerForSettings) — הגדרה אחת לשתי המערכות. 'none'
+  // (ברירת מחדל) = D-108 בדיוק (גימטריה חשופה; אפס שינוי); 'geresh' = מוסכמת
+  // הגרש/גרשיים הקנונית (D-37: א׳, כ״א, ה׳תש״ב).
+  K('gematria-geresh', 'enum', 'none', P.GRID, 'sel-gematria-geresh', ['decoration/folio', 'notes/markers'], 'fx:gematria-geresh', { enum: ['none', 'geresh'], note: 'D-118: גרשיים במספור גימטריה — גיליון וסמני הערות כאחד; none = גימטריה חשופה (D-108, ברירת המחדל), geresh = א׳/כ״א/ה׳תש״ב' }),
   // **S9 (D-61):** square/circle = מסגרות CSS (badge); parenthesis/squares = סוגריים טקסטואליים —
   // הפרדה נאמנה ל־V1 (page-num-frame-box/circle CSS) ול־Mapping פנייה 2 (parens/squares טקסט).
   K('page-num-frame', 'enum', 'none', P.GRID, 'sel-page-num-frame', ['decoration/folio'], 'fx:folio-frame', { enum: ['none', 'circle', 'square', 'parenthesis', 'squares', 'floral', 'diamond'] }),
@@ -2739,7 +2786,17 @@ const registry = [
   K('header-opening-center-source', 'enum', 'book-name', P.HEADERS, 'sel-ho-center', ['decoration/headers-builder'], 'fx:ho-center', { enum: HDR_SOURCES }),
   K('header-opening-left-source', 'enum', 'none', P.HEADERS, 'sel-ho-left', ['decoration/headers-builder'], 'fx:ho-left', { enum: HDR_SOURCES }),
   ...['recto', 'verso'].flatMap(side => ['right', 'center', 'left'].flatMap(pos => [
-    K(`header-${side}-${pos}-align`, 'enum', pos === 'right' ? 'right' : pos === 'left' ? 'left' : 'center', P.HEADERS, `sel-h${side[0]}${pos}-align`, ['decoration/headers-builder'], `fx:${side}-${pos}-align`, { enum: ['right', 'center', 'left'] }),
+    // **D-120 (30.11 — הכרעת משתמש #3: "4 מצבי יישור בלוח ההגדרות ובמנוע
+    // העמוד: 1. ימין 2. שמאל 3. מרכז (ברירת מחדל) 4. כותרות בצד ימין =
+    // ישור לשמאל, כותרות בצד שמאל = יישור לימין"):** עד כאן היישור היה
+    // נטען אך ללא השפעה (x נגזר מהמיקום בלבד; הספאן ברוחב הטקסט). כעת
+    // לכל סלוט 4 מצבים אמיתיים בתוך תיבת הסלוט (עוגן הסלוט ± רוחב
+    // header-{side}-{pos}-width-pct): 'right'/'left'/'center'/'mirror'.
+    // 'mirror' = יישור לפי הצד: סלוט ימין⇒שמאל, סלוט שמאל⇒ימין, מרכז⇒מרכז.
+    // ברירת המחדל 'center' שקולה זהה-ביטים למצב שקדם להגדרה (הטקסט ממורכז
+    // על עוגן הסלוט — RC-F1/גיאומטריית הייחוס בפרופיל IMUD, והנוסחאות
+    // הקיימות בפרופיל DP).
+    K(`header-${side}-${pos}-align`, 'enum', 'center', P.HEADERS, `sel-h${side[0]}${pos}-align`, ['decoration/headers-builder', 'layout/structural-stamps', 'core/materialize', 'output/pagemodel-dom-renderer'], `fx:${side}-${pos}-align`, { enum: ['right', 'center', 'left', 'mirror'], note: 'D-120: יישור הטקסט בתוך תיבת הסלוט; mirror = ימין⇒שמאל, שמאל⇒ימין (לפי צד הסלוט); ברירת מחדל center' }),
     K(`header-${side}-${pos}-width-pct`, 'number', 33, P.HEADERS, `rng-h${side[0]}${pos}-width`, ['decoration/headers-builder'], `fx:${side}-${pos}-width`, { min: 5, max: 90 }),
     // **S9 (D-61):** גופן/גודל/טקסט מותאם לכל סלוט — עצמאות מלאה (bc7892f locked forever)
     K(`header-${side}-${pos}-font`, 'font', 'David HB', P.HEADERS, `sel-h${side[0]}${pos}-font`, ['decoration/headers-builder'], `fx:${side}-${pos}-font`),
@@ -11197,6 +11254,13 @@ function hebrewBare(index1Based) {
  *  בהערות"); 'hebrew-geresh' נשמר כבחירה מפורשת בלבד. */
 function markerFor(index1Based, style, opts) {
   const separator = opts && opts.separator != null ? String(opts.separator) : '.';
+  // **D-118 (30.11 — הכרעת משתמש #1: "מיספור עמודים\הערות עם\ללא גרשיים,
+  // ברירת מחדל = ללא גרשיים"):** ההגדרה gematria-geresh ('none'|'geresh',
+  // ברירת מחדל 'none') שולטת בגרש של הסמנים כאן ושל הגיליון (folio.js) כאחד.
+  // opts.geresh=true ⇒ הסגנון 'hebrew' מקבל מוסכמת גרש (hebrewMarkFinish);
+  // ברירת המחדל — חשוף+מפריד, זהה-ביטים למצב שקדם להגדרה. 'hebrew-geresh'
+  // נשאר בחירה מפורשת כפי שהיא (גרש מאולץ, בלי מפריד) — גבול D-108 נשמר.
+  const withGeresh = !!(opts && opts.geresh);
   switch (style) {
     case 'decimal': return String(index1Based);
     case 'parenthesis': return `(${index1Based})`;
@@ -11204,8 +11268,10 @@ function markerFor(index1Based, style, opts) {
       const n = ((index1Based - 1) % 3) + 1; // *,**,*** ואז חוזר — policy מקובלת
       return '*'.repeat(n) + (index1Based > 3 ? String(Math.ceil(index1Based / 3)) : '');
     }
-    case 'hebrew':
-      return hebrewBare(index1Based) + separator;
+    case 'hebrew': {
+      const bare = hebrewBare(index1Based);
+      return (withGeresh ? hebrewMarkFinish(bare) : bare) + separator;
+    }
     case 'hebrew-geresh':
     default: {
       let i = index1Based - 1, s = '';
@@ -11388,7 +11454,11 @@ function markerForSettings(index1Based, settings) {
   const style = s['footnote-marker-style'];
   const sep = s['note-num-separator'] != null ? s['note-num-separator']
     : (s._imudRaw && s._imudRaw['note-num-separator'] != null ? s._imudRaw['note-num-separator'] : '.');
-  return markerFor(index1Based, style, { separator: sep });
+  // **D-118 (הכרעה #1):** גרש בסמנים לפי אותה ההגדרה ששולטת בגיליון
+  // (gematria-geresh; ברירת מחדל 'none' = אפס שינוי).
+  const geresh = s['gematria-geresh'] === 'geresh'
+    || (s['gematria-geresh'] == null && s._imudRaw && s._imudRaw['gematria-geresh'] === 'geresh');
+  return markerFor(index1Based, style, { separator: sep, geresh });
 }
 
 module.exports = { markerFor, markerForSettings, makeCounter, hebrewMarkFinish, hebrewBare, HEB_LETTERS, renumberPageScopedMarkers, markerFragmentOf, MARK_TAG: '\uE102' };
@@ -16871,14 +16941,24 @@ function toBareGematria(n) {
   return str;
 }
 
+/** **D-118 (30.11 — הכרעת משתמש #1: "מיספור עמודים\הערות עם\ללא גרשיים —
+ *  2 אפשרויות לבחירה בלוח ההגדרות; ברירת מחדל = ללא גרשיים"):** ההגדרה
+ *  gematria-geresh ('none'|'geresh', ברירת מחדל 'none') שולטת בפורמט הגימטריה
+ *  של הגיליון/תוויות ה-TOC **ושל סמני ההערות** (notes/markers) כאחד.
+ *  'none' (ברירת המחדל) = D-108 בדיוק — גימטריה חשופה, זהה-ביטים למצב
+ *  שקדם להגדרה. 'geresh' = מוסכמת הגרש/גרשיים הקנונית (toHebrewNumber,
+ *  D-37: א׳, כ״א, ה׳תש״ב) — הפורמט הישן של D-31/D-37 חוזר כבחירה מפורשת. */
 function formatPageNumber(value, settings) {
+  const withGeresh = !!(settings && settings['gematria-geresh'] === 'geresh');
   switch (settings['page-num-format']) {
     case 'decimal': return String(value);
     // **D-108:** מספר עמוד מוצג בגימטריה חשופה בלבד — הן הפורמט העברי
     // (ברירת המחדל; 'gematria' של ערכות IMUD נופל לכאן) והן חלק המספר
     // של daf-hebrew. אין גרש/גרשיים/מפריד בשום פוליו ובשום תווית TOC.
-    case 'daf-hebrew': return `דף ${toBareGematria(value)}`;
-    default: return toBareGematria(value);
+    // **D-118:** gematria-geresh='geresh' מוסיף את מוסכמת הגרש (D-37)
+    // כבחירה מפורשת של המשתמש — ברירת המחדל נשארת חשופה בדיוק.
+    case 'daf-hebrew': return `דף ${withGeresh ? toHebrewNumber(value) : toBareGematria(value)}`;
+    default: return withGeresh ? toHebrewNumber(value) : toBareGematria(value);
   }
 }
 
@@ -17513,6 +17593,97 @@ function applyEdit(lines, edit) {
 }
 
 module.exports = { applyEdit, wordsOf };
+
+};
+__modules["src/engine/typography/font-resolution.js"] = function (require, module, exports) {
+// src/engine/typography/font-resolution.js — שלב החלטת-הגופן לפני כל מדידה (D-119)
+'use strict';
+
+/**
+ * **D-119 (30.11 — הכרעת משתמש #2, מילולית):** "אני לא מבין למה נעשית מדידה
+ * לפני שברור באיזה גופן יעשה שימוש? צריך ששיהיה כלל ברור — קודם תהיה בחירה
+ * ברורה של הגופן (או נפילה לברירת מחדל), והמדידות יעשו רק אחרי זה!"
+ *
+ * **הכלל שנקבע כאן (מקור-סמכות יחיד):** בכל typeset, לפני המדידה הראשונה,
+ * כל תפקיד-גופן ברישום (type='font') נפתר ל**משפחה קונקרטית אחת שנרשמה
+ * בפועל** (registerFont — הבתים נמדדים ב-hmtx אמת):
+ *  1. ערך ריק — ירושה מכוונת (למשל page-num-font ריק = גוף הטקסט) — לא נוגעים.
+ *  2. הערך כולו רשום — כבר בחירה ברורה; ללא שינוי (אפס תקורה, אפס שינוי ברירת מחדל).
+ *  3. מחסנית ("A, B, C") — המשפחה הראשונה במחסנית שרשומה היא הבחירה (סמנטיקת
+ *     מחסנית-גופן של הדפדפן); שאר המחסנית נושרת — MeasureAPI קושרת זהות-מחרוזת
+ *     מלאה, ולכן ערך מחסנית מעולם לא נקשר למטריקות אמת.
+ *  4. אף משפחה אינה רשומה — **נפילה לברירת מחדל מפורשת**: ברירת הרישום של
+ *     המפתח (אם רשומה) ← גופן ברירת-המחדל של הגוף. הנפילה מתועדת בדוח —
+ *     לא בשקט, ולא נפילה עיוורת לטבלאות קירוב.
+ *  5. אין אף גופן רשום בסביבה (Node/כלים ללא registerFont) — המצב נרשם
+ *     כ-unresolved בדוח (מדידת-טבלה, מתועדת וגלויה) — המשך עבודה, לא כשל.
+ *
+ * ההחלטה מוחלת על **כל** הצרכנים כאחד — מדידה, תצוגה (fontStack ב-DOM),
+ * הקרנת PDF (תת-גופן לפי משפחה) — תצוגה=ייצוא נשמר מאותה בחירה ברורה אחת.
+ * הפונקציה טהורה: אינה רושמת/מסירה גופנים ואינה מודדת כלום.
+ */
+
+const { getSettingDefs } = require('../core/settings-registry');
+const { registeredFonts } = require('./measure-api');
+
+/** גופן ברירת-המחדל של הגוף — הנפילה האחרונה בשרשרת (מוטמע בקטלוג החי). */
+const DEFAULT_BODY_FONT = 'Frank Ruhl Libre';
+
+/** המשפחה הראשונה במחסנית שנרשמה בפועל; null אם אף אחת. */
+function firstRegisteredInStack(value, registered) {
+  const stack = String(value == null ? '' : value).split(',').map(x => x.trim()).filter(Boolean);
+  for (const fam of stack) if (registered.has(fam)) return fam;
+  return null;
+}
+
+/**
+ * פותר את כל תפקידי-הגופן בהגדרות למשפחות קונקרטיות.
+ * @param {object} settings — הגדרות ממוזגות (אינן משתנות; מוחזר עותק)
+ * @returns {{settings:object, report:{roles:number, resolvedInline:number, fallbacks:Array, unresolved:Array, anyRegistered:boolean, resolvedCount:number}}}
+ */
+function resolveTypographyFonts(settings) {
+  const s = { ...(settings || {}) };
+  const registered = registeredFonts;
+  const report = {
+    roles: 0,
+    resolvedInline: 0,
+    fallbacks: [],
+    unresolved: [],
+    anyRegistered: registered.size > 0,
+    resolvedCount: 0
+  };
+  for (const def of getSettingDefs()) {
+    if (def.type !== 'font') continue;
+    const raw = s[def.id];
+    if (raw == null || String(raw).trim() === '') continue; // ריק = ירושה מכוונת
+    report.roles++;
+    const value = String(raw).trim();
+    if (registered.size === 0) {
+      report.unresolved.push({ key: def.id, value, reason: 'no-registered-fonts' });
+      continue;
+    }
+    if (registered.has(value)) { report.resolvedInline++; continue; } // כבר בחירה ברורה
+    const stackHit = firstRegisteredInStack(value, registered);
+    if (stackHit != null) {
+      s[def.id] = stackHit;
+      report.fallbacks.push({ key: def.id, from: value, to: stackHit, reason: 'stack-family-resolved' });
+      continue;
+    }
+    // אף משפחה אינה רשומה — נפילה לברירת מחדל מפורשת (רישום ← גוף ברירת-המחדל)
+    const defDefault = def.default != null && String(def.default).trim() !== '' ? firstRegisteredInStack(def.default, registered) : null;
+    const target = defDefault != null ? defDefault : (registered.has(DEFAULT_BODY_FONT) ? DEFAULT_BODY_FONT : null);
+    if (target != null) {
+      s[def.id] = target;
+      report.fallbacks.push({ key: def.id, from: value, to: target, reason: 'font-not-registered-fallback-default' });
+    } else {
+      report.unresolved.push({ key: def.id, value, reason: 'font-not-registered-no-default' });
+    }
+  }
+  report.resolvedCount = report.roles - report.unresolved.length;
+  return { settings: s, report };
+}
+
+module.exports = { resolveTypographyFonts, firstRegisteredInStack, DEFAULT_BODY_FONT };
 
 };
 __modules["src/engine/extensions/style-schema.js"] = function (require, module, exports) {
@@ -22389,6 +22560,15 @@ function stampHeaderSlots(page, settings, measure) {
     // גם לרינדור, והכותרת הודפסה זעירה.
     const slotSize = Number(s.sizePt) > 0 ? Number(s.sizePt) : 9;
     const w = Math.max(1, Math.round(sMeasure.measureTextWidth(t, slotSize)));
+    // **D-120 (30.11 — הכרעת משתמש #3: 4 מצבי יישור לכותרות העליונות):**
+    // פענוח 'mirror' ליישור אפקטיבי לפי צד הסלוט — מקור יחיד בחותמת:
+    // סלוט ימין⇒שמאל, סלוט שמאל⇒ימין, מרכז⇒מרכז. שאר הערכים עוברים כמו
+    // שהם; ה-x לפי היישור האפקטיבי נקבע ב-materialize (תיבת הסלוט =
+    // עוגן ± header-{side}-{pos}-width-pct). ברירת המחדל 'center' זהה-ביטים
+    // למצב שקדם להגדרה.
+    const alignEffective = s.align === 'mirror'
+      ? (s.pos === 'right' ? 'left' : s.pos === 'left' ? 'right' : 'center')
+      : (s.align === 'right' || s.align === 'left' ? s.align : 'center');
     // **RC-HDR2-20261127 (היפוך RC-HDR):** הכותרת העליונה חייבת להיות **מעל**
     // קו המפריד (hdr-rule ב-y=82.67 — decoration/gate-design) כמו בייחוס
     // (old-engine: פס גליפים 42.56–57.56pt ⇒ בסיס 71.9px = GEO.HEADER_BASELINE).
@@ -22403,7 +22583,7 @@ function stampHeaderSlots(page, settings, measure) {
         if (Number.isFinite(v) && v > 0) ascentEm = v;
       }
     } catch (e) { /* נפילה מכוילת 0.75em */ }
-    return { pos: s.pos, align: s.align, text: t, w, sizePt: slotSize, ascentEm,
+    return { pos: s.pos, align: alignEffective, alignRaw: s.align, text: t, w, sizePt: slotSize, ascentEm,
       ...(hdrAnchor != null ? { baselineY: hdrAnchor } : {}),
       ...(sKey ? { fontKey: sKey } : {}), ...(s.color ? { color: s.color } : {}) };
   });
@@ -24324,13 +24504,49 @@ function projectPage(page, settings, apiOrOpts) {
         y: page.headerSlotGeo.y,
         ...(page.headerSlotGeo.baselineY != null ? { baselineY: page.headerSlotGeo.baselineY } : {}),
         slots: page.headerSlotGeo.slots.map(s => {
+          // **D-120 (30.11 — הכרעת משתמש #3: 4 מצבי יישור לסלוטי הכותרת):**
+          // ה-x לפי היישור האפקטיבי ('mirror' פוענח בחותמת — structural-stamps).
+          // **center (ברירת המחדל) = הנוסחאות הקיימות מילולית — זהות-ביטים למצב
+          // שקדם להגדרה.** מצבי right/left (והמראה שפוענח אליהם) נקבעים בתוך
+          // **תיבת הסלוט**: עוגן הסלוט (IMUD: RC-F1 מרכז העמוד ±offset לצדדים,
+          // מרכז-עמוד למרכז; DP: מרכז המיקום הקיים) ± חצי רוחב header-{side}-
+          // {pos}-width-pct. right ⇒ סוף הטקסט בקצה הימני של התיבה; left ⇒
+          // תחילתו בקצה השמאלי. ה-DOM וה-PDF קוראים את אותו x — תצוגה=ייצוא.
+          // היישור האפקטיבי: החותמת כבר פענחה 'mirror' (alignEffective) וכתבה
+          // אותו בשדה align; כאן הגנה בלבד למקרה של ערך גולמי ('mirror'/לא-חוקי).
+          const align = s.align === 'mirror'
+            ? (s.pos === 'right' ? 'left' : s.pos === 'left' ? 'right' : 'center')
+            : (s.align === 'right' || s.align === 'left' ? s.align : 'center');
           let x;
-          if (imudHdr && s.pos !== 'center') {
-            const { HDR_SIDE_SLOT_CENTER_OFFSET_PX } = require('../core/imud-geometry');
-            const c = tpl.width / 2 + (s.pos === 'right' ? HDR_SIDE_SLOT_CENTER_OFFSET_PX : -HDR_SIDE_SLOT_CENTER_OFFSET_PX);
-            x = Math.round(c - s.w / 2);
+          if (align === 'center') {
+            // ברירת המחדל — הנוסחאות הקודמות בדיוק (פרופיל IMUD = עוגני RC-F1;
+            // פרופיל DP = קצוות/מרכז העמוד)
+            if (imudHdr && s.pos !== 'center') {
+              const { HDR_SIDE_SLOT_CENTER_OFFSET_PX } = require('../core/imud-geometry');
+              const c = tpl.width / 2 + (s.pos === 'right' ? HDR_SIDE_SLOT_CENTER_OFFSET_PX : -HDR_SIDE_SLOT_CENTER_OFFSET_PX);
+              x = Math.round(c - s.w / 2);
+            } else if (s.pos === 'center') {
+              x = Math.round((tpl.width - s.w) / 2);
+            } else {
+              x = s.pos === 'right' ? tpl.width - 60 - s.w : 60;
+            }
           } else {
-            x = s.pos === 'right' ? tpl.width - 60 - s.w : s.pos === 'center' ? Math.round((tpl.width - s.w) / 2) : 60;
+            const pctRaw = Number(page.header.slots[s.pos] && page.header.slots[s.pos].widthPct);
+            const pct = Number.isFinite(pctRaw) && pctRaw >= 5 && pctRaw <= 90 ? pctRaw : 33;
+            const zoneW = Math.max((pct / 100) * tpl.width, s.w || 0);
+            let anchor;
+            if (imudHdr && s.pos !== 'center') {
+              const { HDR_SIDE_SLOT_CENTER_OFFSET_PX } = require('../core/imud-geometry');
+              anchor = tpl.width / 2 + (s.pos === 'right' ? HDR_SIDE_SLOT_CENTER_OFFSET_PX : -HDR_SIDE_SLOT_CENTER_OFFSET_PX);
+            } else if (s.pos === 'center') {
+              anchor = tpl.width / 2;
+            } else if (s.pos === 'right') {
+              anchor = tpl.width - 60 - s.w / 2; // מרכז המיקום הקיים (פרופיל DP)
+            } else {
+              anchor = 60 + s.w / 2;
+            }
+            const zoneL = anchor - zoneW / 2, zoneR = anchor + zoneW / 2;
+            x = align === 'right' ? zoneR - s.w : zoneL;
           }
           return { ...s, x };
         })
@@ -29004,7 +29220,12 @@ function exportHtmlFromModel(model, settings, doc, meta = {}) {
     // **שלב G (29.11 — TYP-SHAPING-01):** ספק הגופנים המעוצבים עובר למקרין —
     // מילים עם רשומות sg (measure-impl='shaped') מוקרנות כאן גם הן ממתארי
     // הגליף (GID) ולא דרך textContent שהדפדפן מעצב מחדש — תצוגה=ייצוא=PDF.
-    pagesHtml.push(elementOuterHtml(renderModelPage(mp, settings, doc, { tocLinks, shapedGlyphs: meta.shapedGlyphs || null })));
+    // **D-121 (הכרעה #4 — תמונות מסמך):** פותר נכסי-תמונה לייצוא ה-HTML
+    // (resourcePath → data:URI מהבתים שבידי הקורא — offline שלם).
+    pagesHtml.push(elementOuterHtml(renderModelPage(mp, settings, doc, {
+      tocLinks, shapedGlyphs: meta.shapedGlyphs || null,
+      resolveDocumentAsset: typeof meta.resolveDocumentAsset === 'function' ? meta.resolveDocumentAsset : null
+    })));
   }
   const sizeMm = pageMmOf(settings);
   const pageRules = settings['export-html-page-rules'] !== false
@@ -29071,6 +29292,9 @@ function exportPdfFromModel(model, settingsIn, fontBytes, fontName, opts = {}) {
     const pages = model.pages.map(mp => ({
       width: mp.geometry.width, height: mp.geometry.height,
       type: mp.type,
+      // **D-121 (הכרעה #4 — תמונות מסמך):** תמונות ה-inline מהמודל (מיקום
+      // סופי + assetId) — הכותב מטמיע ומצייר לפי מפת docImages (assetId→JPEG).
+      images: mp.images || [],
       spanning: mp.spanning ? { lines: mp.lines.filter(l => l.area === 'spanning') } : null,
       // **Iteration-001 (legacy parity):** רשומות-צל (h3band-shadow) הן רזרבציות
       // מתוכננות בלי הקרנה — אין להן דיו והן אינן מגיעות לכותב ה-PDF.
@@ -29312,7 +29536,9 @@ function exportPdfFromModel(model, settingsIn, fontBytes, fontName, opts = {}) {
       font4: fontForWriter4, font5: fontForWriter5, font6: fontForWriter6,
       extraFonts, settings, outline, tocLinks,
       // **שלב F:** גופני glyph מעוצבים (אופט-אין — ריק בברירת המחדל)
-      shapedFonts: shapedFontsForWriter
+      shapedFonts: shapedFontsForWriter,
+      // **D-121 (הכרעה #4):** תמונות מסמך — assetId → JPEG (הוכן ב-Worker)
+      docImages: (opts.docImages instanceof Map) ? opts.docImages : null
     });
     return {
       ok: true, bytes,
@@ -30185,7 +30411,16 @@ function renderModelPage(mp, settings, doc, opts = {}) {
     el.style.left = `${px2(im.x)}px`; el.style.top = `${px2(im.y)}px`;
     el.style.width = `${px2(im.w)}px`; el.style.height = `${px2(im.h)}px`;
     const ref = im.resourcePath || null;
-    const uri = ref ? (resolveAssetRef(ref) || {}).uri : null;
+    // **D-121 (הכרעה #4 — תמונות מסמך):** הפניות של נכסי-מסמך (נתיב יחסי,
+    // למשל images/pic.png) נפתרות ל-data:URI דרך פותר הנכסים של הקורא
+    // (התצוגה החיה: מאגר נכסי המסמך של האפליקציה; ייצוא HTML: אותם בתים)
+    // — ולא כ-URL יחסי שבור שהיה נכשל בטעינה. הפניות imud: נשארות ב-resolver
+    // העיטורים (asset-registry). לא נפתר ⇒ אבחון גלוי (asset-missing).
+    let uri = null;
+    if (ref) {
+      if (ref.startsWith('imud:')) uri = (resolveAssetRef(ref) || {}).uri || null;
+      else if (typeof (opts.resolveDocumentAsset) === 'function') uri = opts.resolveDocumentAsset(ref) || null;
+    }
     if (uri) {
       el.style.backgroundImage = `url("${uri}")`;
       el.style.backgroundSize = '100% 100%';
@@ -31634,6 +31869,11 @@ function pdfActualTextHex(text) {
  */
 function writePdf(opts) {
   const { pages, pageSizeMm, font, font2, font3, font4, font5, font6, settings, outline, tocLinks } = opts;
+  // **D-121 (30.11 — הכרעת משתמש #4 "להוסיף תמיכה לתמונות"):** תמונות מסמך
+  // (inline `#path/to/img.png.c50#`) מה-PageModel — מפת assetId → JPEG שהוכן
+  // ב-Worker (document-image-raster; JPEG מעבר-ישיר, אחרים OffscreenCanvas).
+  // מנופה לפי assetId — תמונה חוזרת מוטמעת פעם אחת.
+  const docImages = (opts && opts.docImages instanceof Map) ? opts.docImages : null;
   const pdf = new PdfBuilder();
 
   const wPt = pageSizeMm.w * MM_TO_PT;
@@ -31738,6 +31978,20 @@ function writePdf(opts) {
         imageEntries.push(entry);
       }
     }
+    // **D-121 (הכרעה #4):** תמונות מסמך (inline #path#) — XObject ייעודי לפי
+    // assetId (דדופליקציה טבעית: תמונה חוזרת = עצם אחד), מוכנסות לכל
+    // המפתחות שנמצאו בעמודים ובכלל. חסר רסטר (נכס לא פוענח/סביבה בלי
+    // OffscreenCanvas) ⇒ התמונה אינה מצוירת ואינה מוטמעת — המפתחות
+    // מדווחים על ידי הפרוטוקול (missing), לא השמטה שקטה בכותב.
+    for (const im of (pg.images || [])) {
+      const raster = im && im.assetId != null && docImages ? docImages.get(String(im.assetId)) : null;
+      if (!raster || !raster.jpeg) continue;
+      if (!imageByRaster.has(raster)) {
+        const entry = { raster, id: pdf.reserve(), name: `Im${imageEntries.length + 1}` };
+        imageByRaster.set(raster, entry);
+        imageEntries.push(entry);
+      }
+    }
   }
   for (const entry of imageEntries) {
     const jpeg = entry.raster.jpeg;
@@ -31782,6 +32036,21 @@ function writePdf(opts) {
       const xPt = d.x * PX_TO_PT;
       const yTopPt = hPt - (d.y + d.h) * PX_TO_PT;
       ops.push(`q ${round2(d.w * PX_TO_PT)} 0 0 ${round2(d.h * PX_TO_PT)} ${round2(xPt)} ${round2(yTopPt)} cm /${entry.name} Do Q`);
+    }
+    // **D-121 (הכרעה #4 — תמונות מסמך):** ציור תמונות ה-inline מהמודל —
+    // אחרי עיטורי הרקע, לפני כל דיו טקסט. הגיאומטריה הסופית (x/y/w/h
+    // ב-px@96) מה-PageModel בלבד (§4.2 — ההחלטות התקבלו בתכנון); הכותב
+    // רק מקרין px→pt + היפוך y — כמו עיטורי הרסטר. רסטר חסר ⇒ דילוג
+    // מתועד (הפרוטוקול מדווח missing; אין השלמה שקטה).
+    for (const im of (pg.images || [])) {
+      if (!im || im.x == null || im.y == null || im.w == null || im.h == null) continue;
+      const raster = im.assetId != null && docImages ? docImages.get(String(im.assetId)) : null;
+      if (!raster || !raster.jpeg) continue;
+      const entry = imageByRaster.get(raster);
+      if (!entry) continue;
+      const ixPt = im.x * PX_TO_PT;
+      const iyTopPt = hPt - (im.y + im.h) * PX_TO_PT;
+      ops.push(`q ${round2(im.w * PX_TO_PT)} 0 0 ${round2(im.h * PX_TO_PT)} ${round2(ixPt)} ${round2(iyTopPt)} cm /${entry.name} Do Q`);
     }
     // **S6.0 (R5-M2 — צבע דביק):** מצב מילוי נוכחי לכל אורך מסלול התוכן
     // של העמוד. בעבר 'rg' נפלט רק למילים צבועות ולא אופס לעולם ⇒ מילה
@@ -32312,6 +32581,13 @@ function writePdf(opts) {
     for (const d of (pg.decorations || [])) {
       const e = d && d.raster ? imageByRaster.get(d.raster) : null;
       if (e) pageImages.push(e);
+    }
+    // **D-121 (הכרעה #4):** תמונות מסמך — אותו משאב /XObject לפי הכרך בעמוד
+    // (הציור בעצם התוכן כבר קיים; בלי רישום זה ה-Do נכשל בשקט בכל מציג).
+    for (const im of (pg.images || [])) {
+      const raster = im && im.assetId != null && docImages ? docImages.get(String(im.assetId)) : null;
+      const e = raster ? imageByRaster.get(raster) : null;
+      if (e && !pageImages.includes(e)) pageImages.push(e);
     }
     const xobjRes = pageImages.length ? ` /XObject << ${pageImages.map(e => `/${e.name} ${e.id} 0 R`).join(' ')} >>` : '';
     pdf.put(pageIds[i], `<< /Type /Page /Parent ${ID.pages} 0 R /MediaBox ${mediabox} /TrimBox ${trimbox} /BleedBox ${bleedbox} /Resources << ${fontRes}${xobjRes} >> /Contents ${contentIds[i]} 0 R${annotsStr} >>`);
@@ -33622,6 +33898,123 @@ async function svgUriToJpegViaImage(uri, outW, outH) {
 }
 
 module.exports = { svgNeedsRaster, rasterSvgToJpeg, rasterImageSourceToJpeg, imageUriToJpeg, decodeDataUriSvgText, rasterizeModelDecorations, rasterizeSvgBackgroundInks };
+
+};
+__modules["src/engine/output/document-image-raster.js"] = function (require, module, exports) {
+// src/engine/output/document-image-raster.js — תמונות מסמך → JPEG להטמעה ב-PDF (D-121)
+'use strict';
+
+/**
+ * **D-121 (30.11 — הכרעת משתמש #4 "להוסיף תמיכה לתמונות"):** עד כאן תמונות
+ * המסמך (פריטי inline מהדקדוק `#path/to/img.png.c50#`) הוצהרו, נמדדו
+ * והוצבו ב-PageModel — אך **לא הוטמעו ב-PDF כלל** (רק עיטורי רקע/שערים
+ * עברו דרך מנגנון ה-raster של W-8). מודול זה ממיר בתים של נכס-תמונה
+ * לרשומת JPEG להטמעה (DCTDecode) בכותב ה-PDF:
+ *  - **JPEG (jpg/jpeg):** מעבר ישיר של הבתים המקוריים (ללא קידוד-מחדש —
+ *    ללא איבוד איכות) + קריאת הממדים מסמני SOF.
+ *  - **PNG/GIF/BMP/WebP:** פענוח וקידוד-מחדש JPEG דרך createImageBitmap +
+ *    OffscreenCanvas (אותו מנגנון שהוכח ב-Worker ב-W-8) — איכות 0.92.
+ *  - **SVG:** אינו נתמך כאן (נכסי עיצוב SVG עוברים דרך svg-raster).
+ * סביבה ללא OffscreenCanvas/createImageBitmap (Node) ⇒ null מתועד —
+ * הפריט אינו מוטמע ואין נפילה שקטה (הפרוטוקול מדווח missing).
+ */
+
+/** קריאת ממדי JPEG מסמני SOF0..SOF15 (אין decode מלא — מעבר ישיר). */
+function jpegDimensions(bytes) {
+  const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  if (u8.length < 4 || u8[0] !== 0xFF || u8[1] !== 0xD8) return null;
+  let i = 2;
+  while (i + 9 < u8.length) {
+    if (u8[i] !== 0xFF) { i++; continue; }
+    const marker = u8[i + 1];
+    if (marker === 0xD8 || marker === 0x01 || (marker >= 0xD0 && marker <= 0xD7)) { i += 2; continue; }
+    if (marker === 0xC0 || (marker >= 0xC1 && marker <= 0xCF && marker !== 0xC4 && marker !== 0xC8 && marker !== 0xCC)) {
+      const h = (u8[i + 5] << 8) | u8[i + 6];
+      const w = (u8[i + 7] << 8) | u8[i + 8];
+      if (h > 0 && w > 0) return { w, h };
+      return null;
+    }
+    const segLen = (u8[i + 2] << 8) | u8[i + 3];
+    if (segLen < 2) return null;
+    i += 2 + segLen;
+  }
+  return null;
+}
+
+/** פורמט נכס לפי סיומת/קסם. */
+function imageFormatOf(bytes, resourcePath) {
+  const m = /\.([a-z0-9]+)$/i.exec(String(resourcePath || ''));
+  const ext = m ? m[1].toLowerCase() : '';
+  const u8 = bytes instanceof Uint8Array ? bytes : (bytes && bytes.buffer ? new Uint8Array(bytes) : null);
+  if (u8 && u8.length >= 8 && u8[0] === 0xFF && u8[1] === 0xD8) return 'jpeg';
+  if (u8 && u8.length >= 8 && u8[0] === 0x89 && u8[1] === 0x50 && u8[2] === 0x4E && u8[3] === 0x47) return 'png';
+  if (ext === 'png') return 'png';
+  if (ext === 'jpg' || ext === 'jpeg') return 'jpeg';
+  if (ext === 'gif') return 'gif';
+  if (ext === 'bmp') return 'bmp';
+  if (ext === 'webp') return 'webp';
+  return null;
+}
+
+/** רסטוריזציה/הכנת נכס-תמונה אחד להטמעה. @returns {Promise<{jpeg:Uint8Array,w:number,h:number}|null>} */
+async function documentImageToJpeg(bytes, resourcePath) {
+  try {
+    const fmt = imageFormatOf(bytes, resourcePath);
+    if (!fmt) return null;
+    const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+    if (fmt === 'jpeg') {
+      const dims = jpegDimensions(u8);
+      if (dims) return { jpeg: u8, w: dims.w, h: dims.h };
+      // SOF לא נמצא (JPEG חריג) — נפילה לפענוח מלא למטה
+    }
+    if (typeof createImageBitmap !== 'function' || typeof OffscreenCanvas === 'undefined') return null;
+    const blob = new Blob([u8], { type: fmt === 'png' ? 'image/png' : fmt === 'jpeg' ? 'image/jpeg' : 'application/octet-stream' });
+    const bmp = await createImageBitmap(blob);
+    try {
+      const canvas = new OffscreenCanvas(bmp.width, bmp.height);
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return null;
+      ctx.drawImage(bmp, 0, 0);
+      const outBlob = await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.92 });
+      const buf = new Uint8Array(await outBlob.arrayBuffer());
+      return { jpeg: buf, w: bmp.width, h: bmp.height };
+    } finally {
+      if (bmp && typeof bmp.close === 'function') bmp.close();
+    }
+  } catch (e) {
+    return null; // נכס פגום — מדווח בחוץ (missing), לא קריסת ייצוא
+  }
+}
+
+/**
+ * בניית מפת הרסטרים לכל תמונות המסמך ב-PageModel (לפי assetId — מנופה).
+ * @param {object} pageModel — PageModel (pages[].images עם assetId)
+ * @param {object} assetResolver — AssetResolver של הריצה (bytes לפי resourcePath)
+ * @returns {Promise<Map<string,{jpeg:Uint8Array,w:number,h:number}>>} assetId → raster
+ */
+async function buildDocumentImageRasters(pageModel, assetResolver) {
+  const out = new Map();
+  try {
+    if (!pageModel || !Array.isArray(pageModel.pages)) return out;
+    if (!assetResolver || typeof assetResolver.resolve !== 'function') return out;
+    const seen = new Set();
+    for (const pg of pageModel.pages) {
+      for (const im of (pg.images || [])) {
+        if (!im || im.assetId == null || seen.has(im.assetId)) continue;
+        seen.add(im.assetId);
+        const res = assetResolver.resolve(im.resourcePath);
+        // חוזה resolve: {ok, asset} — הבתים ב-asset.bytes
+        const bytes = res && res.ok && res.asset && res.asset.bytes ? res.asset.bytes : null;
+        if (!bytes) continue;
+        const raster = await documentImageToJpeg(bytes, im.resourcePath);
+        if (raster) out.set(String(im.assetId), raster);
+      }
+    }
+  } catch (e) { /* מפה חלקית — החסרים מדווחים כ-missing בפרוטוקול */ }
+  return out;
+}
+
+module.exports = { documentImageToJpeg, buildDocumentImageRasters, jpegDimensions, imageFormatOf };
 
 };
 
