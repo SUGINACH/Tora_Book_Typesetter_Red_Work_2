@@ -1507,12 +1507,20 @@ function typeset(rawText, settingsIn, env = {}) {
 
   // **S11 (REQ-GOV-11):** המלצות עריכה — רק עם הוכחת dry-run חיה (D-16).
   // דוק >200 עמודים ⇒ לא אוטומטי (שומר ביצועים); env.wantRecommendations=true ⇒ כן.
+  // **TYP-SHAPING-01 (29.11):** ה-dry-run מקבל את רכיבי הסביבה של הריצה האם
+  // (typographyRuntime/assets) — בלי זה מסמך קצר תחת shaped קרס בשלב ההמלצות.
   let recommendations = null;
   if (!env || env.noRecommendations !== true) {
     recommendations = computeEditingRecommendations(
       rawText, settingsIn || {},
       { pages, ledger, layoutHash: finalHash },
-      { force: !!(env && env.wantRecommendations === true) }
+      {
+        force: !!(env && env.wantRecommendations === true),
+        env: {
+          typographyRuntime: (env && env.typographyRuntime) || null,
+          assets: (env && env.assets) || null
+        }
+      }
     );
   }
 

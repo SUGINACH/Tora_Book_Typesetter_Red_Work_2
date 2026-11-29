@@ -185,7 +185,15 @@ function computeEditingRecommendations(rawText, settings, result, opts) {
       dryRuns++;
       const editedText = applyEdit(map.lines, edit);
       if (editedText == null) { rejected++; continue; }
-      const after = engineTypeset(editedText, settings, { noRecommendations: true }); // אין המלצות בתוך dry-run (מנע רקורסיה)
+      // **TYP-SHAPING-01 (29.11, תיקון שורש — dry-run תחת shaped):** עד כאן
+      // ה-dry-run הופעל עם env ריק — במסמך ≤200 עמודים תחת measure-impl='shaped'
+      // זה הפיל את העימוד כולו ("דורש את ה-runtime הנעול") כי ה-runtime לא הועבר.
+      // כעת מועברים הרכיבים הסביבתיים של הריצה האם (typographyRuntime + assets);
+      // noRecommendations נשמר — אין רקורסיה.
+      const after = engineTypeset(editedText, settings, {
+        ...(opts && opts.env ? opts.env : {}),
+        noRecommendations: true
+      });
       const afterSigs = findingSigs(after).map(s => s.sig);
       const targetSig = sigOf(finding);
       const removed = !afterSigs.includes(targetSig);
