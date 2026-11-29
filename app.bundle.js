@@ -1,6 +1,6 @@
 // ui/app.bundle.js — **נוצר אוטומטית** ע"י tools/build-worker-bundle.js (אין לערוך ידנית)
 // חבילת מעטפת ה־UI (המנוע רץ ב־Worker הנפרד)
-// מודולים: 72 · בלי חותמות זמן (דטרמיניזם)
+// מודולים: 75 · בלי חותמות זמן (דטרמיניזם)
 'use strict';
 
 var __crypto = (function () {
@@ -393,6 +393,9 @@ var __paths = {
   "src/engine/layout/footnote-budget.js|./footnote-lanes": "src/engine/layout/footnote-lanes.js",
   "src/engine/layout/footnote-budget.js|./notes-model": "src/engine/layout/notes-model.js",
   "src/engine/layout/notes-model.js|../core/imud-geometry": "src/engine/core/imud-geometry.js",
+  "src/engine/layout/notes-model.js|../parser/inline-content": "src/engine/parser/inline-content.js",
+  "src/engine/parser/inline-content.js|../model/registry": "src/engine/model/registry.js",
+  "src/engine/model/registry.js|./kinds": "src/engine/model/kinds.js",
   "src/ui/caret-map.js|../engine/parser/dfa-lexer": "src/engine/parser/dfa-lexer.js",
   "src/engine/assets/asset-resolver.js|./hash256": "src/engine/assets/hash256.js",
   "src/engine/assets/asset-resolver.js|./image-meta": "src/engine/assets/image-meta.js",
@@ -509,7 +512,7 @@ function boot() {
   const mount = document.getElementById('app');
   if (!mount) return;
   injectPageBaseCss();
-  const ASSET_VERSION = '2026-11-29-p0-p1'; // cache-busting: מנע גרסה מיושנת מהמטמון אחרי פריסה
+  const ASSET_VERSION = '2026-11-29-p1-images'; // cache-busting: מנע גרסה מיושנת מהמטמון אחרי פריסה
   // **S5.2:** התעבורה מקבלת מפעל () => new Worker(url) במקום מופע קיים —
   // cancel/קריסה (terminate) נטרלו בעבר את המנוע לצמיתות; עכשיו הפוסט הבא
   // בונה מופע חדש מאותו URL (כולל ?v=). בלי זה כל בקשה אחרי ביטול הוחברה
@@ -804,7 +807,7 @@ function createApp(doc, opts = {}) {
       docAssetBytes.set(resourcePath, bytes);
       editor.insertAtCursor(`#${resourcePath}.c50#`);
       text = editor.getText();
-      status.setNotice(`התמונה נוספה: ${resourcePath} (${(bytes.length / 1024).toFixed(1)}KB) — ממורכזת ברוחב 50%. תחביר: #נתיב.r80# = רוחב 80% ימין; .l/.c/.r = צד`);
+      status.setNotice(`התמונה נוספה: ${resourcePath} (${(bytes.length / 1024).toFixed(1)}KB) — ממורכזת ברוחב 50%. תחביר: #נתיב.50# = inline ברוחב 50%; #נתיב.r80# = צף 80% ימין; #נתיב.l30# = צף 30% שמאל; #נתיב# = inline בגודל טבעי; .l/.c/.r = צד, המספר = % מרוחב הטור`);
       onDocumentAction('insert-text', text); // נתיב מסמך מפורש — עימוד מידי
     } catch (e) {
       status.setNotice('הוספת תמונה נכשלה: ' + (e && e.message ? e.message : String(e)));
@@ -1520,10 +1523,20 @@ function createApp(doc, opts = {}) {
 
   // ================= S11: ייבוא DOCX + החלת המלצות =================
 
-  /** ייבוא קובץ DOCX (בתים) — המרה במקור היחיד; סירוב פורמט = הודעה עברית בלי קריסה (חוק 14). */
+  /** ייבוא קובץ DOCX (בתים) — המרה במקור היחיד; סירוב פורמט = הודעה עברית בלי קריסה (חוק 14).
+   * **P1 (ייבוא תמונות DOCX — D-107ג):** הנכסים שחולצו מה-medialibrary נרשמים בשני
+   * המאגרים (resolver לעימוד/ייצוא + מפת בתים לתצוגה/HTML) **לפני** פתיחת הטקסט —
+   * העימוד המיידי של 'open' רואה אותם. פתיחת ייבוא חדשה מחליפה את נכסי המסמך
+   * (אין השארות מהמסמך הקודם) — אותו דפוס כמו openProjectZipFile. */
   function importDocxFile(bytes, fileName) {
     const res = importDocx(bytes, fileName);
     if (res.ok) {
+      if (Array.isArray(res.assets) && res.assets.length) {
+        setDocumentAssets(res.assets);
+      } else {
+        // ייבוא ללא תמונות — ניקוי נכסי המסמך הקודם (המסמך מוחלף כולו)
+        try { docAssetBytes.clear(); docAssetResolver = new AssetResolver(); } catch (e) { /* best-effort */ }
+      }
       onDocumentAction('open', res.text); // נתיב מיידי (progress מוצג)
       status.setNotice(res.message);
     } else {
@@ -9784,6 +9797,18 @@ __modules["src/engine/import/docx-import.js"] = function (require, module, expor
  * Word → [...] בגוף (bracket notes — סורק הסוגריים המרובעים של השכבה 1),
  * פסקאות רגילות → שורות פסקה. פליין־טקסט לעורך (§12.3).
  *
+ * **תמונות DOCX (P1 — תכנית-על פורנזית 29.11 §10/§7.4, D-107ג):** ציורי
+ * DrawingML (w:drawing/wp:inline וגם wp:anchor) ו-VML (w:pict/w:object) נפרסים
+ * לפי ה-rels אל word/media/*, מומרים לתחביר הקנוני `#images/<name>.<suffix>#`
+ * ומוחזרים כנכסים ({path,bytes}) לרישום ב-app-shell. מיפוי מדיניות דטרמיניסטי
+ * מתועד: inline ⇒ inline בגודל יחסי לטור; anchor ⇒ float לפי הצד (wrapSquare/
+ * wrapTight ⇒ צד; wrapNone/wrapTopAndBottom ⇒ ממורזז); רוחב = extent/רוחב-שימוש
+ * של המקור (EMU→px), חסר ⇒ טבעי (inline) / ממורכז מלא (anchor). תמונה שאינה
+ * ניתנת לייבוא — פורמט לא נתמך (EMF/WMF/GIF/BMP/WebP/SVG/TIFF), קישור חיצוני,
+ * מדיה חסרה או תמונה בתוך הערת וורד — **נספרת ומדווחת באזהרה מפורשת**; לעולם
+ * לא מושלכת בשקט (חוזה §1890: "warn before dropping them or be declared
+ * unsupported").
+ *
  * **סירוב בשקט של פורמטים לא נתמכים (חוק ברזל 14):** אין קריסה, אין טעינה
  * חלקית — הודעה עברית ברורה «פורמט לא נתמך» + סיבה. כל נתיב הכישלון מחזיר
  * {ok:false, reason, message} והקובץ אינו נטען.
@@ -9796,6 +9821,14 @@ const { parseXml } = require('./xml-lite');
 const HEADING_STYLE_RE = /^Heading([1-7])$/i;
 const ALT_HEADING_RE = /^(?:כותרת|Heading|heading|Ttulo)[\s_-]*([1-7])$/;
 
+/** סיומות מדיה שהמנוע מטמיע בפועל בתחביר הקנוני (inline-content: png/jpg/jpeg). */
+const EMBEDDABLE_IMAGE_EXTS = new Set(['png', 'jpg', 'jpeg']);
+/** סיומות מדיה מוכרות ב-OOXML שאינן ניתנות להטמעה — מדווחות בשם הפורמט. */
+const KNOWN_UNEMBEDDABLE_EXTS = new Set(['gif', 'bmp', 'webp', 'svg', 'tif', 'tiff', 'emf', 'wmf', 'pcz', 'cdr', 'eps']);
+
+const EMU_PER_PX = 9525;        // 914400 EMU/אינץ' ÷ 96 px/אינץ'
+const TWIPS_PER_PX = 15;        // 1440 twips/אינץ' ÷ 96 px/אינץ'
+
 function headingLevelOf(styleVal) {
   if (typeof styleVal !== 'string') return null;
   let m = styleVal.match(HEADING_STYLE_RE);
@@ -9805,14 +9838,222 @@ function headingLevelOf(styleVal) {
   return null;
 }
 
+/** נתיב מדיה מ-target של relationship: target יחסי ל-word/ או אבסולוטי בחבילה. */
+function mediaZipPath(target) {
+  let t = String(target || '').replace(/\\/g, '/').trim();
+  if (!t) return null;
+  if (t.startsWith('/')) return t.slice(1);           // אבסולוטי בחבילה — מהשורש
+  return `word/${t}`;                                  // יחסי ל-word/
+}
+
+/** שם בטוח וקריא תחת images/ משם המדיה של המקור (שימור שם; סניטציה). */
+function safeMediaResourcePath(mediaName, used) {
+  const base = String(mediaName || 'image')
+    .replace(/\.[a-z0-9]+$/i, '')
+    .replace(/[\s\\/]+/g, '-')
+    .replace(/[^A-Za-z0-9א-ת._-]+/g, '')
+    .replace(/^[-.]+|[-.]+$/g, '') || 'image';
+  const ext = (/\.([a-z0-9]+)$/i.exec(String(mediaName || '')) || [null, 'png'])[1].toLowerCase();
+  let candidate = `images/${base}.${ext}`;
+  let n = 2;
+  while (used.has(candidate)) { candidate = `images/${base}-${n}.${ext}`; n++; }
+  return candidate;
+}
+
+/** פרסוס רשימת ה-relationships של document.xml — rId → {target, mode, type}. */
+function parseRels(relsXml) {
+  const map = new Map();
+  if (!relsXml) return map;
+  const res = parseXml(relsXml);
+  if (res.error && res.error !== 'truncated') return map;
+  for (const ev of res.events) {
+    if (ev.type !== 'start' || ev.tag !== 'Relationship' || !ev.attrs) continue;
+    const id = ev.attrs.Id != null ? String(ev.attrs.Id) : null;
+    if (!id) continue;
+    map.set(id, {
+      target: ev.attrs.Target != null ? String(ev.attrs.Target) : null,
+      mode: ev.attrs.TargetMode != null ? String(ev.attrs.TargetMode) : 'Internal',
+      type: ev.attrs.Type != null ? String(ev.attrs.Type) : ''
+    });
+  }
+  return map;
+}
+
+/** רוחב-שימוש בפיקסלים מה-sectPr הראשון של המסמך (pgSz/pgMar בטוויפים). */
+function usableWidthPxOf(docRes) {
+  const evs = docRes.events;
+  let sect = -1;
+  for (let i = 0; i < evs.length; i++) {
+    if (evs[i].type === 'start' && evs[i].tag === 'w:sectPr') { sect = i; break; } // הראשון — מדיניות מתועדת
+  }
+  if (sect < 0) return null;
+  const end = endIndexOf(evs, sect, 'w:sectPr', evs[sect].depth);
+  let pgW = null, left = null, right = null, gutter = 0;
+  for (let i = sect + 1; i < end; i++) {
+    const ev = evs[i];
+    if (ev.type !== 'start' || !ev.attrs) continue;
+    if (ev.tag === 'w:pgSz' && ev.attrs['w:w'] != null) pgW = Number(ev.attrs['w:w']) || null;
+    if (ev.tag === 'w:pgMar') {
+      if (ev.attrs['w:left'] != null) left = Number(ev.attrs['w:left']) || 0;
+      if (ev.attrs['w:right'] != null) right = Number(ev.attrs['w:right']) || 0;
+      if (ev.attrs['w:gutter'] != null) gutter = Number(ev.attrs['w:gutter']) || 0;
+    }
+  }
+  if (pgW == null || left == null || right == null) return null;
+  const usableTwips = pgW - left - right - gutter;
+  if (usableTwips <= 0) return null;
+  return usableTwips / TWIPS_PER_PX;
+}
+
+/** אינדקס האירוע 'end' התואם (אותו tag + אותו depth). */
+function endIndexOf(evs, startIdx, tag, depth) {
+  for (let i = startIdx + 1; i < evs.length; i++) {
+    if (evs[i].type === 'end' && evs[i].tag === tag && evs[i].depth === depth) return i;
+  }
+  return evs.length - 1;
+}
+
+/** מידות/צד/עטיפה מתוך w:drawing (DrawingML: inline וגם anchor). */
+function extractDrawingImage(evs, s, e) {
+  let refId = null, external = false, cx = null, cy = null;
+  let mode = 'inline';
+  let alignH = null;
+  let wrapMode = null;
+  let pendingAlign = false;
+  for (let i = s + 1; i < e; i++) {
+    const ev = evs[i];
+    if (ev.type === 'start' && ev.attrs) {
+      switch (ev.tag) {
+        case 'a:blip':
+          if (ev.attrs['r:embed'] != null) { refId = String(ev.attrs['r:embed']); external = false; }
+          else if (ev.attrs['r:link'] != null) { refId = String(ev.attrs['r:link']); external = true; }
+          break;
+        case 'wp:extent':
+          if (cx == null) { cx = Number(ev.attrs.cx) || null; cy = Number(ev.attrs.cy) || null; }
+          break;
+        case 'a:ext':
+          if (cx == null) { cx = Number(ev.attrs.cx) || null; cy = Number(ev.attrs.cy) || null; }
+          break;
+        case 'wp:anchor': mode = 'anchor'; break;
+        case 'wp:inline': mode = 'inline'; break;
+        case 'wp:align': pendingAlign = true; break;
+        case 'wp:wrapSquare': wrapMode = 'square'; break;
+        case 'wp:wrapTight': case 'wp:wrapThrough': wrapMode = 'tight'; break;
+        case 'wp:wrapTopAndBottom': wrapMode = 'topAndBottom'; break;
+        case 'wp:wrapNone': wrapMode = 'none'; break;
+        default: break;
+      }
+      continue;
+    }
+    if (ev.type === 'text' && pendingAlign) {
+      pendingAlign = false;
+      const v = String(ev.text || '').trim().toLowerCase();
+      if (v === 'left' || v === 'right' || v === 'center' || v === 'inside' || v === 'outside') alignH = v;
+    }
+  }
+  if (refId == null) return null;
+  return { refId, external, cx, cy, mode, alignH, wrapMode, source: 'drawingml' };
+}
+
+/** מידות מתוך w:pict/w:object (VML: v:imagedata r:id; v:shape style רוחב/גובה). */
+function extractVmlImage(evs, s, e) {
+  let refId = null, ext = null;
+  let wPx = null, hPx = null;
+  for (let i = s + 1; i < e; i++) {
+    const ev = evs[i];
+    if (ev.type !== 'start' || !ev.attrs) continue;
+    if (ev.tag === 'v:imagedata' || ev.tag === 'v:fill') {
+      const rid = ev.attrs['r:id'] != null ? ev.attrs['r:id'] : (ev.attrs['r:embed'] != null ? ev.attrs['r:embed'] : null);
+      if (rid != null && refId == null) { refId = String(rid); ext = ev.attrs['r:href'] != null ? String(ev.attrs['r:href']) : null; }
+    }
+    if ((ev.tag === 'v:shape' || ev.tag === 'v:rect' || ev.tag === 'v:oval') && ev.attrs.style != null && wPx == null) {
+      const st = String(ev.attrs.style);
+      const wm = /(?:^|;)\s*width\s*:\s*([\d.]+)(pt|px|in|cm|mm)\s*(?:;|$)/i.exec(st);
+      const hm = /(?:^|;)\s*height\s*:\s*([\d.]+)(pt|px|in|cm|mm)\s*(?:;|$)/i.exec(st);
+      const toPx = (v, u) => {
+        const n = Number(v);
+        if (!Number.isFinite(n)) return null;
+        if (u === 'pt') return n * 4 / 3;
+        if (u === 'in') return n * 96;
+        if (u === 'cm') return n * 96 / 2.54;
+        if (u === 'mm') return n * 96 / 25.4;
+        return n; // px
+      };
+      if (wm) wPx = toPx(wm[1], wm[2].toLowerCase());
+      if (hm) hPx = toPx(hm[1], hm[2].toLowerCase());
+    }
+  }
+  if (refId == null) return null;
+  return { refId, external: ext != null, cx: wPx != null ? wPx * EMU_PER_PX : null, cy: hPx != null ? hPx * EMU_PER_PX : null, mode: 'inline', alignH: null, wrapMode: null, source: 'vml' };
+}
+
+/** המרה של פריט תמונה שנפרס ל-marker קנוני + נכס — או לאזהרה מפורשת (אין השלכה שקטה). */
+function imageMarkerOf(img, ctx) {
+  const stats = ctx.imageStats;
+  const rel = ctx.rels ? ctx.rels.get(img.refId) : null;
+  if (!rel || !rel.target) {
+    stats.missing.push({ ref: img.refId, reason: 'relationship-not-found' });
+    return { marker: null };
+  }
+  if (rel.mode === 'External' || img.external) {
+    stats.external.push({ ref: img.refId, target: rel.target });
+    return { marker: null };
+  }
+  const zipPath = mediaZipPath(rel.target);
+  const mediaName = String(rel.target).split('/').pop() || 'image';
+  const extM = /\.([a-z0-9]+)$/i.exec(mediaName);
+  const ext = extM ? extM[1].toLowerCase() : '';
+  const bytes = zipPath != null && ctx.media ? ctx.media.get(zipPath) : null;
+  if (!bytes || !bytes.length) {
+    stats.missing.push({ ref: img.refId, target: rel.target, reason: 'media-entry-missing' });
+    return { marker: null };
+  }
+  if (!EMBEDDABLE_IMAGE_EXTS.has(ext)) {
+    stats.unsupported.push({
+      ref: img.refId, name: mediaName, ext,
+      format: KNOWN_UNEMBEDDABLE_EXTS.has(ext) ? ext.toUpperCase() : (ext ? `.${ext}` : 'ללא סיומת')
+    });
+    return { marker: null };
+  }
+  // נתיב קנוני ייחודי לפי rId (אותו rId ⇒ אותו נתיב ⇒ אותו marker; דה-דופליקציה טבעית)
+  let resourcePath = ctx.relPaths.get(img.refId);
+  if (resourcePath == null) {
+    resourcePath = safeMediaResourcePath(mediaName, ctx.usedPaths);
+    ctx.usedPaths.add(resourcePath);
+    ctx.relPaths.set(img.refId, resourcePath);
+    ctx.assets.push({ path: resourcePath, bytes });
+  }
+  // רוחב יחסי מה-extent של המקור מול רוחב-השימוש שלו (מדיניות מתועדת)
+  let widthPct = null;
+  if (img.cx != null && img.cx > 0 && ctx.usablePx != null && ctx.usablePx > 0) {
+    widthPct = Math.round(((img.cx / EMU_PER_PX) / ctx.usablePx) * 100);
+    if (widthPct < 1) widthPct = 1;
+    if (widthPct > 100) widthPct = 100;
+  }
+  // צד/פריסה: inline ⇒ inline; anchor ⇒ float לפי צד+wrap, wrapNone/TopAndBottom ⇒ ממורזז
+  let alignLetter = '';
+  if (img.mode === 'anchor') {
+    const wraps = img.wrapMode === 'square' || img.wrapMode === 'tight';
+    const side = (img.alignH === 'left') ? 'l' : (img.alignH === 'right') ? 'r' : (wraps ? 'r' : 'c');
+    alignLetter = (wraps || img.alignH === 'left' || img.alignH === 'right') ? side : 'c';
+    if (img.wrapMode === 'none' || img.wrapMode === 'topAndBottom') alignLetter = 'c';
+    if (widthPct == null) widthPct = 100; // anchor בלי extent ⇒ בלוק ממורכז מלא (מדיניות)
+  }
+  const suffix = `${alignLetter}${widthPct != null ? widthPct : ''}`;
+  stats.embedded++;
+  return { marker: `#${resourcePath}${suffix ? `.${suffix}` : ''}#` };
+}
+
 /**
  * המרה מלאה של document.xml + footnotes.xml לטקסט מנוע.
  * @param {string} docXml, {string|null} fnXml
- * @returns {{ok:boolean, text:string, stats:object, error:string|null}}
+ * @param {object} [opts] — ייבוא תמונות: {rels:Map, media:Map, usablePx:number|null}.
+ *   בלי opts — התנהגות היסטורית מילולית (אין פרסוס תמונות בכלל).
+ * @returns {{ok:boolean, text:string, stats:object, assets:Array, error:string|null}}
  */
-function convert(docXml, fnXml) {
+function convert(docXml, fnXml, opts) {
   const docRes = parseXml(docXml);
-  if (docRes.error && docRes.error !== 'truncated') return { ok: false, text: '', stats: {}, error: `docxml:${docRes.error}` };
+  if (docRes.error && docRes.error !== 'truncated') return { ok: false, text: '', stats: {}, assets: [], error: `docxml:${docRes.error}` };
   // **S6.0 (R9 — קיטוע שקט):** XML קטוע התקבל בעבר כהצלחה עם ספר קצר
   // יותר בלי אזהרה. כעת הקיטוע מדווח במפורש ב-stats.warnings (הפריטים
   // שאחרי נקודת הקטיעה אבדו).
@@ -9821,22 +10062,47 @@ function convert(docXml, fnXml) {
   // 0) בדיקת מבנה WordML: חייב להיות אלמנט w:body (או לפחות w:p) — אחרת אינו מסמך
   //     וורד תקין (קלט XML לא מסמך ⇒ דחייה «XML פגום», לא טעינה שקטה של מסמך ריק).
   if (!docRes.events.some(e => e.type === 'start' && (e.tag === 'w:body' || e.tag === 'w:p'))) {
-    return { ok: false, text: '', stats: {}, error: 'not-wordml' };
+    return { ok: false, text: '', stats: {}, assets: [], error: 'not-wordml' };
   }
+
+  // הקשר ייבוא התמונות (רק כשהועבר opts — תאימות לאחור מלאה ללא opts)
+  const imgCtx = opts
+    ? {
+      rels: opts.rels || null,
+      media: opts.media || null,
+      usablePx: Number.isFinite(opts.usablePx) ? opts.usablePx : null,
+      imageStats: { embedded: 0, unsupported: [], external: [], missing: [], footnoteImages: 0 },
+      assets: [],
+      usedPaths: new Set(),
+      relPaths: new Map()
+    }
+    : null;
 
   // 1) מפתח הערות: id → טקסט
   const fnMap = new Map(); // id → text
   let fnStats = 0;
   if (fnXml) {
     const fnRes = parseXml(fnXml);
-    if (fnRes.error && fnRes.error !== 'truncated') return { ok: false, text: '', stats: {}, error: `footnotes:${fnRes.error}` };
+    if (fnRes.error && fnRes.error !== 'truncated') return { ok: false, text: '', stats: {}, assets: [], error: `footnotes:${fnRes.error}` };
     const evs = fnRes.events;
     for (let i = 0; i < evs.length; i++) {
       const ev = evs[i];
       if (ev.type === 'start' && ev.tag === 'w:footnote' && ev.attrs && ev.attrs['w:id'] != null) {
         const id = String(ev.attrs['w:id']);
-        const { text } = collectFootnoteText(evs, i);
-        if (id !== '0' && id !== '-1') { fnMap.set(id, text); fnStats++; } // 0/-1 = separator/continuation (מוסתרים)
+        if (id !== '0' && id !== '-1') { // 0/-1 = separator/continuation (מוסתרים)
+          if (imgCtx) {
+            // תמונות בתוך הערות וורד — נספרות ומדווחות (אין הטמעה בגוף ההערה; לא השלכה שקטה)
+            const fnEnd = endIndexOf(evs, i, 'w:footnote', ev.depth);
+            for (let k = i + 1; k < fnEnd; k++) {
+              if (evs[k].type === 'start' && (evs[k].tag === 'w:drawing' || evs[k].tag === 'w:pict' || evs[k].tag === 'w:object')) {
+                imgCtx.imageStats.footnoteImages++;
+                break;
+              }
+            }
+          }
+          const { text } = collectFootnoteText(evs, i);
+          fnMap.set(id, text); fnStats++;
+        }
       }
     }
   }
@@ -9849,21 +10115,28 @@ function convert(docXml, fnXml) {
     const ev = evs[i];
     if (ev.type !== 'start' || ev.tag !== 'w:p') continue;
     const paraEnd = paraEndIndex(evs, i);
-    const { styleVal, seq } = paraParts(evs, i, paraEnd);
+    const { styleVal, seq } = paraParts(evs, i, paraEnd, !!imgCtx);
     const lvl = headingLevelOf(styleVal);
-    // בניית השורה: רצף מסודר של טקסט והפניות — ההערה נכנסת במקומה (לא בסוף)
+    // בניית השורה: רצף מסודר של טקסט, הפניות ותמונות — ההערה/התמונה נכנסת במקומה (לא בסוף)
     let flat = '';
     const refIds = [];
     for (const item of seq) {
-      if (item.kind === 'text') flat += item.text;
-      else {
-        refIds.push(item.id);
-        const noteText = item.id != null && fnMap.has(item.id) ? fnMap.get(item.id) : '';
-        if (noteText) {
-          footnotes++;
-          const needsSpace = flat.length > 0 && !/\s$/.test(flat); // רווח לפני הסוגריים אם אין
-          flat += `${needsSpace ? ' ' : ''}[${noteText}]`;
+      if (item.kind === 'text') { flat += item.text; continue; }
+      if (item.kind === 'image') {
+        if (!imgCtx) continue; // בלי opts — התנהגות היסטורית (טקסט בלבד)
+        const { marker } = imageMarkerOf(item, imgCtx);
+        if (marker) {
+          const needsSpace = flat.length > 0 && !/\s$/.test(flat);
+          flat += `${needsSpace ? ' ' : ''}${marker}`;
         }
+        continue;
+      }
+      refIds.push(item.id);
+      const noteText = item.id != null && fnMap.has(item.id) ? fnMap.get(item.id) : '';
+      if (noteText) {
+        footnotes++;
+        const needsSpace = flat.length > 0 && !/\s$/.test(flat); // רווח לפני הסוגריים אם אין
+        flat += `${needsSpace ? ' ' : ''}[${noteText}]`;
       }
     }
     flat = flat.replace(/\u00A0/g, ' ').trim();
@@ -9877,10 +10150,14 @@ function convert(docXml, fnXml) {
     }
     lines.push(line);
   }
+  const stats = { headings, paragraphs, footnotes, skipped, footnoteDefs: fnStats, warnings };
+  if (imgCtx) stats.images = imgCtx.imageStats;
   return {
     ok: true,
     text: lines.join('\n'),
-    stats: { headings, paragraphs, footnotes, skipped, footnoteDefs: fnStats, warnings }
+    stats,
+    assets: imgCtx ? imgCtx.assets : [],
+    error: null
   };
 }
 
@@ -9893,16 +10170,28 @@ function paraEndIndex(evs, startIdx) {
   return evs.length - 1;
 }
 
-/** איסוף חלקי פסקה כרצף מסודר: pStyle + רצף [{kind:'text'|'ref'}] לפי סדר הופעתם.
- *  ללא בדיקות עומק קפדניות — w:pStyle בא בתוך w:pPr (עומק 2); w:footnoteReference בתוך w:r. */
-function paraParts(evs, startIdx, endIdx) {
+/** איסוף חלקי פסקה כרצף מסודר: pStyle + רצף [{kind:'text'|'ref'|'image'}] לפי סדר הופעתם.
+ *  ללא בדיקות עומק קפדניות — w:pStyle בא בתוך w:pPr (עומק 2); w:footnoteReference בתוך w:r.
+ *  תמונות: w:drawing (inline/anchor) ו-w:pict/w:object (VML) — מכוסים כיחידה אחת
+ *  בסדר המקור; הטקסט שבתוכם (descr וכו') אינו טקסט זורם ואינו נאסף. */
+function paraParts(evs, startIdx, endIdx, withImages) {
   const d0 = evs[startIdx].depth;
   void d0;
   const out = { styleVal: null, seq: [] };
   let inR = false, inT = false;
-  for (let i = startIdx + 1; i <= endIdx; i++) {
+  let i = startIdx + 1;
+  while (i <= endIdx) {
     const ev = evs[i];
     if (ev.type === 'start') {
+      if (withImages && (ev.tag === 'w:drawing' || ev.tag === 'w:pict' || ev.tag === 'w:object')) {
+        const containerEnd = endIndexOf(evs, i, ev.tag, ev.depth);
+        const img = ev.tag === 'w:drawing'
+          ? extractDrawingImage(evs, i, containerEnd)
+          : extractVmlImage(evs, i, containerEnd);
+        if (img) out.seq.push({ kind: 'image', ...img });
+        i = containerEnd + 1;
+        continue;
+      }
       if (ev.tag === 'w:r') inR = true;
       if (ev.tag === 'w:t' && inR) inT = true;
       if (ev.tag === 'w:pStyle' && ev.attrs && ev.attrs['w:val'] != null) {
@@ -9911,22 +10200,25 @@ function paraParts(evs, startIdx, endIdx) {
       if (ev.tag === 'w:footnoteReference' && inR) {
         out.seq.push({ kind: 'ref', id: ev.attrs && ev.attrs['w:id'] != null ? String(ev.attrs['w:id']) : null });
       }
+      i++;
       continue;
     }
     if (ev.type === 'end') {
       if (ev.tag === 'w:r') inR = false;
       if (ev.tag === 'w:t') inT = false;
+      i++;
       continue;
     }
     if (ev.type === 'text' && inR && inT) {
       out.seq.push({ kind: 'text', text: ev.text });
     }
+    i++;
   }
   return out;
 }
 
 /** איסוף טקסט הערה מתוך w:footnote.
- * **תיקון S11:** w:r יושב בתוך w:p (עומק d0+2) — בדיקת עומק נוקשהת (d0+1)
+ * **תיקון S11:** w:r יושב בתוך w:p (עומק d0+2) — בדיקת עומק נוקשה (d0+1)
  * פסלה כל הערת־מקור אמיתית והחזירה טקסט ריק, כך שההערות נשמטו בשקט.
  * הגבול העליון הוא סוף ה־w:footnote (break) — אין צורך בבדיקת עומק על w:r. */
 function collectFootnoteText(evs, startIdx) {
@@ -9951,21 +10243,36 @@ function collectFootnoteText(evs, startIdx) {
   return { text: text.replace(/\u00A0/g, ' ').trim() };
 }
 
+/** תקציר אזהרות התמונות להודעת המשתמש — גלוי, לעולם לא השלכה שקטה. */
+function imageWarningsText(images) {
+  if (!images) return '';
+  const parts = [];
+  if (images.unsupported.length) {
+    const byFormat = {};
+    for (const u of images.unsupported) byFormat[u.format] = (byFormat[u.format] || 0) + 1;
+    parts.push(`${images.unsupported.length} תמונות בפורמט לא נתמך להטמעה (${Object.entries(byFormat).map(([f, n]) => `${f}×${n}`).join(', ')} — נתמך: PNG/JPG/JPEG)`);
+  }
+  if (images.external.length) parts.push(`${images.external.length} תמונות מקושרות חיצונית (קישור, לא מדיה מוטמעת)`);
+  if (images.missing.length) parts.push(`${images.missing.length} תמונות שהמדיה שלהן חסרה בקובץ`);
+  if (images.footnoteImages) parts.push(`${images.footnoteImages} תמונות בתוך הערות Word (הערות המנוע הן טקסט בלבד)`);
+  return parts.length ? `  ⚠ אזהרת תמונות: ${parts.join('; ')} — הן אינן מוצגות במסמך המיובא.` : '';
+}
+
 /**
- * נקודת הכניסה: בתים של קובץ → טקסט מנוע.
+ * נקודת הכניסה: בתים של קובץ → טקסט מנוע + נכסי תמונות לרישום.
  * @param {Buffer|Uint8Array} bytes
  * @param {string} fileName — להודעת הסירוב
- * @returns {{ok:boolean, text:string, stats:object, message:string}}
+ * @returns {{ok:boolean, text:string, stats:object, assets:Array, message:string}}
  */
 function importDocx(bytes, fileName) {
   const name = String(fileName || 'קובץ');
   const ext = (name.split('.').pop() || '').toLowerCase();
   if (ext !== 'docx' && ext !== 'zip') {
-    return { ok: false, text: '', stats: {}, message: `פורמט לא נתמך: «${name}». ניתן לייבא קבצי DOCX בלבד. הקובץ לא נטען.` };
+    return { ok: false, text: '', stats: {}, assets: [], message: `פורמט לא נתמך: «${name}». ניתן לייבא קבצי DOCX בלבד. הקובץ לא נטען.` };
   }
   const zip = readZip(bytes);
   if (!zip.ok) {
-    return { ok: false, text: '', stats: {}, message: `פורמט לא נתמך: «${name}» אינו ארכיון תקין (${zip.error}). הקובץ לא נטען.` };
+    return { ok: false, text: '', stats: {}, assets: [], message: `פורמט לא נתמך: «${name}» אינו ארכיון תקין (${zip.error}). הקובץ לא נטען.` };
   }
   if (zip.denied.length) {
     // רשומות מסוכנות נדחו — מדווח; לא חוסם אם המסמך עצמו תקין (path traversal לא מגיע לדיסק)
@@ -9973,25 +10280,47 @@ function importDocx(bytes, fileName) {
   }
   const doc = zip.entries.find(e => e.name === 'word/document.xml');
   if (!doc) {
-    return { ok: false, text: '', stats: {}, message: `פורמט לא נתמך: «${name}» אינו מסמך Word (חסר word/document.xml). הקובץ לא נטען.` };
+    return { ok: false, text: '', stats: {}, assets: [], message: `פורמט לא נתמך: «${name}» אינו מסמך Word (חסר word/document.xml). הקובץ לא נטען.` };
   }
   const fn = zip.entries.find(e => e.name === 'word/footnotes.xml');
-  const res = convert(utf8Decode(doc.data), fn ? utf8Decode(fn.data) : null);
+  // **P1 (ייבוא תמונות):** הקשר מלא — rels, מדיה ורוחב-שימוש של המקור
+  const relsEntry = zip.entries.find(e => e.name === 'word/_rels/document.xml.rels');
+  const rels = relsEntry ? parseRels(utf8Decode(relsEntry.data)) : null;
+  const media = new Map();
+  for (const e of zip.entries) {
+    if (e.name && e.name.startsWith('word/media/') && e.data && e.data.length) {
+      media.set(e.name, e.data);
+    }
+  }
+  const docXml = utf8Decode(doc.data);
+  const usablePx = (() => {
+    try {
+      const pre = parseXml(docXml);
+      if (pre.error && pre.error !== 'truncated') return null;
+      return usableWidthPxOf(pre);
+    } catch (e) { return null; }
+  })();
+  const res = convert(docXml, fn ? utf8Decode(fn.data) : null, { rels, media, usablePx });
   if (!res.ok) {
     if (res.error === 'not-wordml') {
-      return { ok: false, text: '', stats: {}, message: `פורמט לא נתמך: «${name}» אינו מסמך Word תקין (document.xml אינו WordML). הקובץ לא נטען.` };
+      return { ok: false, text: '', stats: {}, assets: [], message: `פורמט לא נתמך: «${name}» אינו מסמך Word תקין (document.xml אינו WordML). הקובץ לא נטען.` };
     }
-    return { ok: false, text: '', stats: {}, message: `פורמט לא נתמך: XML פגום בתוך «${name}» (${res.error}). הקובץ לא נטען.` };
+    return { ok: false, text: '', stats: {}, assets: [], message: `פורמט לא נתמך: XML פגום בתוך «${name}» (${res.error}). הקובץ לא נטען.` };
   }
   // **S6.0 (R9):** אזהרת קיטוע נראית למשתמש — לא עוד "נטען" חלק בשקט.
   const truncWarn = (res.stats && res.stats.warnings && res.stats.warnings.length)
     ? `  ⚠ אזהרה: הקובץ קטוע — ייתכן שתוכן בסופו אבד (${res.stats.warnings.join(', ')}).`
     : '';
+  const imgs = res.stats.images;
+  const imgSummary = imgs
+    ? (imgs.embedded ? `, ${imgs.embedded} תמונות שולבו (גודל יחסי לטור המקור)` : '')
+    : '';
   return {
     ok: true,
     text: res.text,
     stats: res.stats,
-    message: `הקובץ «${name}» נטען: ${res.stats.headings} כותרות, ${res.stats.paragraphs} פסקאות, ${res.stats.footnotes} הערות Word הומרו להערות סוגריים.${truncWarn}`
+    assets: res.assets,
+    message: `הקובץ «${name}» נטען: ${res.stats.headings} כותרות, ${res.stats.paragraphs} פסקאות, ${res.stats.footnotes} הערות Word הומרו להערות סוגריים${imgSummary}.${truncWarn}${imageWarningsText(imgs)}`
   };
 }
 
@@ -11395,6 +11724,10 @@ function renderModelLine(ml, doc, relX, relY, sctx) {
   // ספירת נפח (רצפת האודיט), העתקה ונגישות. הרווח אינו נראה.
   let firstWord = true;
   for (const wd of (ml.words || [])) {
+    // **P1 (D-107ג — מילות-תמונה אינן דיו):** ה-marker אינו מצויר כטקסט —
+    // הדיו הוא התמונה (.pmr-img ממלאי העמוד). המילה נשארת במודל לגיאומטריה
+    // ולחשבונאות בלבד.
+    if (wd.img) continue;
     if (!firstWord && typeof doc.createTextNode === 'function') el.appendChild(doc.createTextNode(' '));
     firstWord = false;
     const span = doc.createElement('span');
@@ -12912,12 +13245,19 @@ function measureItem(item, style, ctx) {
       if (!m) {
         out = { ok: false, code: (lastFail && lastFail.code) || 'asset-measure-failed', message: (lastFail && lastFail.message) || 'מדידת הנכס נכשלה', assetId: item.payload && item.payload.assetId };
       } else {
-        // fit/scale מהאילוצים (§3.1-4): widthPct מרוחב זמין; יחס-גובה נשמר תמיד
+        // fit/scale מהאילוצים (§3.1-4): widthPct מרוחב זמין; יחס-גובה נשמר תמיד.
+        // **P1 DOCX-images (29.11, שורש):** רוחב מופעל רק כשהמשתמש/המקור הצהיר
+        // אותו במפורש (suffix .c50/.l30/.r30 וכו'); בלי הצהרה — הגודל הטבעי
+        // (התנהגות המוצר שהוכחה ב-D-121). בעבר חסר הצהרה ⇒ 100% מהרוחב
+        // הזמין, אך ה-ctx לא קיבל לעולם availableWidthPx ⇒ המספר בסיומת
+        // לא השפיע על הגיאומטריה בפועל (ההבטחה "רוחב 50%" בהודעת ההוספה
+        // לא מומשה). עכשיו: ה-pipeline מזרים availableWidthPx למיכלים עם
+        // תמונות (pipeline-bridge) וההצהרה המפורשת חלה; בלי הצהרה — טבעי.
         const cons = (ctx && ctx.constraints) || {};
         const available = Number.isFinite(cons.availableWidthPx) ? cons.availableWidthPx : null;
-        const widthPct = item.payload && Number.isFinite(item.payload.widthPct) ? item.payload.widthPct : 100;
+        const widthPct = item.payload && Number.isFinite(item.payload.widthPct) ? item.payload.widthPct : null;
         let displayW;
-        if (available != null) displayW = available * (widthPct / 100);
+        if (widthPct != null && available != null) displayW = available * (widthPct / 100);
         else displayW = m.displayWidth;
         const displayH = displayW / m.aspectRatio;
         out = {
@@ -12927,7 +13267,7 @@ function measureItem(item, style, ctx) {
           inkBounds: { left: 0, right: displayW, top: 0, bottom: displayH, source: 'asset-bounds' },
           ascent: 0, descent: 0, baseline: displayH,
           natural: { width: m.width, height: m.height, aspectRatio: m.aspectRatio, orientation: m.orientation, format: m.format },
-          fit: { policy: widthPct !== 100 ? 'width-pct' : 'natural', widthPct, availableWidthPx: available, scaled: displayW !== m.displayWidth },
+          fit: { policy: widthPct != null ? 'width-pct' : 'natural', widthPct, availableWidthPx: available, scaled: displayW !== m.displayWidth },
           breakOpportunities: [], // אטום — אין שבירה בתוך תמונה
           placement: { participates: (item.constraints && item.constraints.participates) || 'inline', align: (item.payload && item.payload.align) || 'center', wrap: (item.constraints && item.constraints.wrap) || 'none' },
           diagnostics: []
@@ -20382,6 +20722,9 @@ __modules["src/engine/layout/notes-model.js"] = function (require, module, expor
  * המטריקות מדויקות והכפלה מנפחת (S70/R7-M4) — measureContextFor מכבה אותו שם.
  */
 const { SZ_CORE } = require('../core/imud-geometry');
+// **P1 (D-107ג — תמונות בהערות שוליים תחתונות):** הפרסר הקנוני של ה-marker —
+// אותה הגדרת תחביר כמו בגוף (אין מנוע/פרסר שני).
+const { parseImagePayload } = require('../parser/inline-content');
 const NOTE_FONT_FACTORS = { 'David HB': 1.06, 'David': 1.04, 'Narkisim': 1.10, 'Nachlieli': 0.96, 'Alef': 1.02, 'Rubin': 1.05 };
 const SIDE_NOTE_FONT_FACTORS = { 'David HB': 1.06, 'David': 1.04, 'Narkisim': 1.10, 'Nachlieli': 0.96, 'Alef': 1.02, 'Rubin': 1.05 };
 
@@ -20492,24 +20835,49 @@ function measureContextFor(kind, settings, opts = {}, measure = null) {
  * @param {number} spaceW — רוחב הרווח בהקשר (כבר מחושב — מודדים פעם אחת)
  * @returns {{rows:Array}} שורות {wFrom,wTo,widthPx,wordW[]}
  */
-function wrapNoteWords(words, ctx, measure, prefixW, spaceW) {
+function wrapNoteWords(words, ctx, measure, prefixW, spaceW, imageUnits) {
   const r3 = (v) => Math.round(v * 1000) / 1000;
   const rows = [];
   let rowW = Math.min(prefixW, ctx.widthPx); // קידומת בפינת השורה הראשונה
   let wFrom = 0;
   let rowWordW = [];
+  // **P1 (29.11 — D-107ג):** תמונה בהערה = יחידת תוכן אטומה — שורה משלה
+  // (גובה התמונה, לא פיץ' הטקסט), אינה מתחלקת עם מילים ואינה מתפצלת.
+  // המילה (ה-marker) נשארת בטווח השורה לחשבונאות (wordW=0 — לא מצוירת).
+  const flushRow = (wTo) => {
+    rows.push({ wFrom, wTo, widthPx: r3(rowW), wordW: rowWordW });
+    rowW = 0; rowWordW = [];
+  };
+  const IMG_ROW_PAD = 2; // px — נשימה מינימלית מעל/מתחת לתמונה בשורתה
   for (let i = 0; i < words.length; i++) {
+    const unit = imageUnits ? imageUnits.get(i) : null;
+    if (unit) {
+      if (rowW > 0 || rowWordW.length) flushRow(i);
+      rows.push({
+        wFrom: i, wTo: i + 1, widthPx: r3(unit.w), wordW: [0],
+        h: r3(unit.h + 2 * IMG_ROW_PAD), image: { resourcePath: unit.resourcePath, assetId: unit.assetId, w: r3(unit.w), h: r3(unit.h) }
+      });
+      wFrom = i + 1;
+      rowW = 0; rowWordW = [];
+      continue;
+    }
     const ww = measure(words[i], ctx.sizePt) * ctx.factor;
     const addW = (rowW > 0 ? spaceW : 0) + ww;
     if (rowW + addW > ctx.widthPx && rowW > 0) {
-      rows.push({ wFrom, wTo: i, widthPx: r3(rowW), wordW: rowWordW });
+      flushRow(i);
       wFrom = i; rowW = ww; rowWordW = [r3(ww)];
     } else {
       rowW += addW;
       rowWordW.push(r3(ww));
     }
   }
-  rows.push({ wFrom, wTo: words.length, widthPx: r3(rowW), wordW: rowWordW });
+  if (rowW > 0 || rowWordW.length || wFrom < words.length) {
+    rows.push({ wFrom, wTo: words.length, widthPx: r3(rowW), wordW: rowWordW });
+  } else if (rows.length && rows[rows.length - 1].wTo === words.length && rows[rows.length - 1].image) {
+    // השורה האחרונה היא שורת-תמונה שנסגרה — אין שורת-זנב ריקה
+  } else if (wFrom < words.length) {
+    rows.push({ wFrom, wTo: words.length, widthPx: r3(rowW), wordW: rowWordW });
+  }
   return { rows };
 }
 
@@ -20543,6 +20911,33 @@ function stampNote(note, settings, measure, kind, opts = {}) {
   _stampStats.calls.push(`${ctx.kind}:${note.noteId || note.tokenId || ''}#${note.noteIndex != null ? note.noteIndex : ''}`);
   const text = scrubNoteText(note.text);
   const words = text.split(/\s+/).filter(Boolean);
+  // **P1 (29.11 — D-107ג):** תמונות בהערות-שוליים תחתונות בלבד. ה-marker
+  // (מילה בפני עצמה — אין רווחים בתוכו) נפרס בפרסר הקנוני (parseImagePayload —
+  // אין הגדרת תחביר שנייה), נמדד מהבתים דרך measure.imageMeta (מוזרם מה-pipeline
+  // מה-AssetResolver — מקור בתים אחד) ומוצב כשורת-תמונה אטומה. רוחב: מינימום
+  // (טבעי, רוחב הנתיב) — widthPct מהסיומת יחסי לנתיב כמו בגוף; יחס נשמר.
+  // מטא-כושל/לא זמין ⇒ ה-marker נשאר טקסט רגיל (עקבי עם נתיב הגוף:
+  // image-unresolved-text-fallback — גלוי, לא היעלמות שקטה). הערות-צד/סיום —
+  // מחוץ לתחולת D-107ג: אין imageMeta, ההתנהגות ההיסטורית מילולית.
+  let imageUnits = null;
+  if (kind === NOTE_KINDS.FOOTNOTE && words.length && typeof measure === 'function' && typeof measure.imageMeta === 'function') {
+    for (let i = 0; i < words.length; i++) {
+      const w = words[i];
+      if (w.length < 5 || w.charCodeAt(0) !== 0x23 || w.charCodeAt(w.length - 1) !== 0x23) continue;
+      let parsed = null;
+      try { parsed = parseImagePayload(w.slice(1, -1)); } catch (e) { parsed = null; }
+      if (!parsed || !parsed.ok) continue;
+      let meta = null;
+      try { meta = measure.imageMeta(parsed.resourcePath); } catch (e) { meta = null; }
+      if (!meta || !meta.ok || !(meta.aspectRatio > 0)) continue;
+      const pct = parsed.widthPct != null ? Math.min(100, Math.max(1, parsed.widthPct)) / 100 : 1;
+      const naturalW = Number.isFinite(meta.displayWidth) && meta.displayWidth > 0 ? meta.displayWidth : meta.width;
+      const wPx = Math.max(8, Math.min(naturalW || ctx.widthPx, ctx.widthPx * pct));
+      const hPx = wPx / meta.aspectRatio;
+      if (!imageUnits) imageUnits = new Map();
+      imageUnits.set(i, { resourcePath: parsed.resourcePath, assetId: meta.assetId || null, w: wPx, h: hPx });
+    }
+  }
   // **תיקון H7 (29.11):** כל מדידה כאן עוברת את משפחת ההקשר (ctx.fontName) —
   // מודד פר-משפחה בצד ה-pipeline (דפוס ה-TOC). משפחה **רשומה** ⇒ מטריקות
   // אמת של גופן הרינדור והפקטור מנוטרל (mCtx.factor=1 — המדידה היא הדיו);
@@ -20567,18 +20962,27 @@ function stampNote(note, settings, measure, kind, opts = {}) {
   const cmGlyphW = cmTxt ? mFam(cmTxt, mCtx.sizePt) * mCtx.factor : 0;
   const counterMarkW = cmTxt ? cmGlyphW + spaceW : 0;
   const prefixW = contMarkW + markerW + counterMarkW;
-  const { rows } = wrapNoteWords(words, mCtx, mFam, prefixW, spaceW);
+  const { rows } = wrapNoteWords(words, mCtx, mFam, prefixW, spaceW, imageUnits);
   note.noteRows = rows;
   note.noteWords = words;
-  note.heightPx = Math.round(rows.length * ctx.lineH * 1000) / 1000;
+  // **P1 (D-107ג):** גובה ההערה = סכום גבהי השורות — שורת טקסט בפיץ' שלה,
+  // שורת-תמונה בגובה התמונה (+ריפוד). בלי תמונות — הנוסחה ההיסטורית
+  // מילולית (rows.length×lineH — אריתמטיקה זהה, A/B זהה-ביטים).
+  note.heightPx = imageUnits
+    ? Math.round(rows.reduce((s, row) => s + (row.h != null ? row.h : ctx.lineH), 0) * 1000) / 1000
+    : Math.round(rows.length * ctx.lineH * 1000) / 1000;
   note.linesCount = rows.length;
   note.lineH = ctx.lineH;
+  if (imageUnits) {
+    // תיעוד חותמת: הערה עם תמונות — לדוחות/לאבחון (מנייה גלויה, לא שקט)
+    note.imageCount = imageUnits.size;
+  }
   note.markerW = markerW ? Math.round(markerW * 1000) / 1000 : 0;
   note.markerGlyphW = mkGlyphW ? Math.round(mkGlyphW * 1000) / 1000 : 0;
   note.contMarkW = contMarkW ? Math.round(contMarkW * 1000) / 1000 : 0;
   note.counterMarkW = counterMarkW ? Math.round(counterMarkW * 1000) / 1000 : 0;
   note.spaceW = Math.round(spaceW * 1000) / 1000;
-  note.stampCtx = { kind: ctx.kind, sizePt: ctx.sizePt, widthPx: ctx.widthPx, lineH: ctx.lineH, factor: mCtx.factor, ...(fam ? { fontName: fam } : {}), ...(famReal ? { familyMetrics: true } : {}) };
+  note.stampCtx = { kind: ctx.kind, sizePt: ctx.sizePt, widthPx: ctx.widthPx, lineH: ctx.lineH, factor: mCtx.factor, ...(fam ? { fontName: fam } : {}), ...(famReal ? { familyMetrics: true } : {}), ...(imageUnits ? { hasImages: true } : {}) };
   return note;
 }
 
@@ -20676,6 +21080,629 @@ module.exports = {
   __resetStampStats,
   __stampStats
 };
+
+};
+__modules["src/engine/parser/inline-content.js"] = function (require, module, exports) {
+// src/engine/parser/inline-content.js — פרסר ריצות inline קנוני (TextRun/ImageRun/פריטים מותאמים)
+// שלב 2: הובא מ-PR #15 (S14 P0) למיקום הקנוני; ה-registry הועבר ל-model/registry.js
+// (חריצי חוזה מלאים). ממשק הפלט זהה — runs עם sourceStart/sourceEnd ואזהרות מפורשות.
+'use strict';
+
+const { parseInlineItemAt } = require('../model/registry');
+
+const IMAGE_EXTENSIONS = new Set(['png', 'jpg', 'jpeg']);
+const IMAGE_LIKE_EXTENSIONS = new Set(['png', 'jpg', 'jpeg', 'gif', 'svg', 'webp', 'bmp', 'tif', 'tiff']);
+
+function asSet(value) {
+  if (value instanceof Set) return new Set(Array.from(value, x => String(x)));
+  if (Array.isArray(value)) return new Set(value.map(x => String(x)));
+  return new Set();
+}
+
+function normalizeFontMarkers(input, warnings) {
+  let entries = [];
+  if (Array.isArray(input)) entries = input.map((value, index) => [String(value && (value.id || index)), value]);
+  else if (input && typeof input === 'object') entries = Object.entries(input);
+
+  const provisional = [];
+  for (const [id, value] of entries) {
+    if (!value || typeof value !== 'object') {
+      warnings.push({ code: 'invalid-font-marker-definition', markerId: id, message: 'הגדרת סגנון גופן inline אינה אובייקט תקין.' });
+      continue;
+    }
+    const open = String(value.open != null ? value.open : (value.openMarker != null ? value.openMarker : ''));
+    const close = String(value.close != null ? value.close : (value.closeMarker != null ? value.closeMarker : ''));
+    const family = String(value.family != null ? value.family : (value.fontFamily != null ? value.fontFamily : '')).trim();
+    if (!open || !close || !family || open === close && !open.trim()) {
+      warnings.push({ code: 'invalid-font-marker-definition', markerId: id, message: 'סמני הפתיחה/סגירה ומשפחת הגופן חייבים להיות מוגדרים.' });
+      continue;
+    }
+    provisional.push({ id: String(id), open, close, family });
+  }
+
+  // A marker token may belong to only one configured style. Ambiguous definitions
+  // are rejected as a unit; guessing would make the parser dependent on ordering.
+  const owners = new Map();
+  const conflicts = new Set();
+  for (const pair of provisional) {
+    for (const token of new Set([pair.open, pair.close])) {
+      const prior = owners.get(token);
+      if (prior && prior !== pair.id) {
+        conflicts.add(prior);
+        conflicts.add(pair.id);
+      } else owners.set(token, pair.id);
+    }
+  }
+  for (const id of conflicts) {
+    warnings.push({ code: 'ambiguous-font-marker-definition', markerId: id, message: 'הגדרת הסגנון נדחתה: אותו סמן משויך ליותר מסגנון אחד.' });
+  }
+  return provisional.filter(pair => !conflicts.has(pair.id));
+}
+
+function parseImagePayload(raw) {
+  const payload = String(raw || '').trim();
+  if (!payload) return null;
+
+  let resourcePath = payload;
+  let align = null;
+  let widthPct = null;
+  // **P1 DOCX-images (29.11):** האות (l/c/r) הפכה אופציונלית בסיומת —
+  // `#images/x.png.50#` = inline ברוחב 50% (בלי יישור); `#x.png.c50#` נשאר
+  // ממורזז; `#x.png#` נשאר inline בגודל טבעי. תחביר ישן נתמך מילולית.
+  const suffix = resourcePath.match(/\.([lcr]?)(\d{1,3})$/i);
+  if (suffix && (suffix[1] || suffix[2])) {
+    align = suffix[1] ? ({ l: 'left', c: 'center', r: 'right' })[suffix[1].toLowerCase()] : null;
+    widthPct = Number(suffix[2]);
+    resourcePath = resourcePath.slice(0, suffix.index);
+  }
+
+  const extMatch = resourcePath.match(/\.([a-z0-9]+)$/i);
+  const ext = extMatch ? extMatch[1].toLowerCase() : '';
+  if (!IMAGE_LIKE_EXTENSIONS.has(ext)) return null;
+  if (!IMAGE_EXTENSIONS.has(ext)) {
+    return { ok: false, code: 'unsupported-image-format', message: 'פורמט תמונה לא נתמך; מותר PNG, JPG או JPEG בלבד.' };
+  }
+  const segments = resourcePath.split('/');
+  const invalidPath =
+    !resourcePath ||
+    resourcePath.startsWith('/') ||
+    resourcePath.startsWith('//') ||
+    /^[a-z][a-z0-9+.-]*:/i.test(resourcePath) ||
+    resourcePath.includes('\\') ||
+    resourcePath.includes('?') ||
+    resourcePath.includes('#') ||
+    segments.some(part => !part || part === '.' || part === '..') ||
+    (widthPct != null && (!Number.isInteger(widthPct) || widthPct < 1 || widthPct > 100));
+  if (invalidPath) {
+    return { ok: false, code: 'invalid-image-path-or-size', message: 'נתיב התמונה או אחוז הרוחב אינם תקינים; נדרש נתיב יחסי ורוחב 1–100%.' };
+  }
+  return { ok: true, resourcePath, align, widthPct };
+}
+
+function parseInlineRuns(value, options = {}) {
+  const source = String(value == null ? '' : value);
+  const warnings = [];
+  const availableFamilies = asSet(options.availableFamilies);
+  const knownFamilies = asSet(options.knownFamilies);
+  for (const family of availableFamilies) knownFamilies.add(family);
+  const fontMarkers = normalizeFontMarkers(options.fontMarkers, warnings);
+  const hasAvailabilityContract = options.availableFamilies != null;
+
+  const markerRemovals = [];
+  const spans = [];
+  const images = [];
+  const customItems = [];
+  const stack = [];
+  const invalidOpens = new Set();
+  const configuredTokens = [];
+  for (const pair of fontMarkers) {
+    configuredTokens.push({ token: pair.open, pair, type: 'open' });
+    if (pair.close !== pair.open) configuredTokens.push({ token: pair.close, pair, type: 'close' });
+  }
+  configuredTokens.sort((a, b) => b.token.length - a.token.length);
+
+  const sourceOffset = Number.isFinite(options.sourceOffset) ? options.sourceOffset : 0;
+  const addWarning = (code, start, end, message, extra = {}) => {
+    warnings.push({ code, start: start + sourceOffset, end: end + sourceOffset, message, ...extra });
+  };
+
+  const markerAt = (index) => {
+    const candidates = [];
+    for (const entry of configuredTokens) {
+      if (!source.startsWith(entry.token, index)) continue;
+      let type = entry.type;
+      if (entry.pair.open === entry.pair.close) {
+        type = stack.length && stack[stack.length - 1].id === entry.pair.id ? 'close' : 'open';
+      }
+      candidates.push({ ...entry, type });
+    }
+    if (source.startsWith('</>', index)) {
+      candidates.push({ token: '</>', type: 'generic-close', tokenLength: 3 });
+    }
+    if (source[index] === '<' && source[index + 1] !== '/') {
+      const match = source.slice(index).match(/^<([^<>]{1,96})>/);
+      if (match) {
+        const family = match[1].trim();
+        const validName = !!family && !/[{};]/.test(family);
+        const closesLater = source.indexOf('</>', index + match[0].length) >= 0;
+        if (validName && (knownFamilies.has(family) || closesLater)) {
+          candidates.push({ token: match[0], type: 'generic-open', family });
+        }
+      }
+    }
+    if (!candidates.length) return null;
+    candidates.sort((a, b) => b.token.length - a.token.length);
+    return candidates[0];
+  };
+
+  let index = 0;
+  while (index < source.length) {
+    if (options.allowImages !== false && source[index] === '#') {
+      const close = source.indexOf('#', index + 1);
+      if (close > index + 1) {
+        const parsed = parseImagePayload(source.slice(index + 1, close));
+        if (parsed && parsed.ok) {
+          images.push({
+            kind: 'image',
+            resourcePath: parsed.resourcePath,
+            align: parsed.align,
+            widthPct: parsed.widthPct,
+            sourceText: source.slice(index, close + 1),
+            sourceStart: index + sourceOffset,
+            sourceEnd: close + 1 + sourceOffset
+          });
+          index = close + 1;
+          continue;
+        }
+        if (parsed && !parsed.ok) {
+          addWarning(parsed.code, index, close + 1, parsed.message, { source: source.slice(index, close + 1) });
+        }
+      }
+    }
+
+    const marker = markerAt(index);
+    if (!marker) {
+      const custom = options.allowCustomItems === false ? null : parseInlineItemAt(source, index, {
+        sourceOffset,
+        availableFamilies,
+        knownFamilies,
+        options
+      });
+      if (custom) {
+        customItems.push({
+          ...custom.item,
+          sourceStart: index + sourceOffset,
+          sourceEnd: index + custom.consumed + sourceOffset
+        });
+        index += custom.consumed;
+        continue;
+      }
+      index++;
+      continue;
+    }
+
+    const end = index + marker.token.length;
+    markerRemovals.push({ start: index, end });
+    if (marker.type === 'open' || marker.type === 'generic-open') {
+      stack.push({
+        id: marker.type === 'generic-open' ? 'generic' : marker.pair.id,
+        kind: marker.type === 'generic-open' ? 'generic' : 'configured',
+        family: marker.type === 'generic-open' ? marker.family : marker.pair.family,
+        start: end,
+        markerStart: index,
+        markerEnd: end,
+        depth: stack.length
+      });
+    } else {
+      const top = stack[stack.length - 1];
+      const matches = marker.type === 'generic-close'
+        ? !!top && top.kind === 'generic'
+        : !!top && top.kind === 'configured' && top.id === marker.pair.id;
+      if (matches) {
+        stack.pop();
+        if (!invalidOpens.has(top) && top.start < index) {
+          spans.push({
+            start: top.start,
+            end: index,
+            family: top.family,
+            depth: top.depth,
+            available: !hasAvailabilityContract || availableFamilies.has(top.family),
+            markerId: top.id
+          });
+        }
+        if (hasAvailabilityContract && !availableFamilies.has(top.family)) {
+          addWarning('font-family-unavailable', top.markerStart, end, 'משפחת הגופן של הטווח אינה טעונה; הטקסט נשמר בגופן הרגיל.', { family: top.family, markerId: top.id });
+        }
+      } else {
+        const matchesOpen = (item) => marker.type === 'generic-close'
+          ? item.kind === 'generic'
+          : item.kind === 'configured' && item.id === marker.pair.id;
+        let matchIndex = -1;
+        for (let si = stack.length - 1; si >= 0; si--) {
+          if (matchesOpen(stack[si])) { matchIndex = si; break; }
+        }
+        if (matchIndex >= 0) {
+          // A close marker that jumps over a nested open marker makes every
+          // intersecting range ambiguous. Invalidate the entire crossing group.
+          for (let si = matchIndex; si < stack.length; si++) invalidOpens.add(stack[si]);
+          stack.splice(matchIndex);
+          addWarning('crossing-font-range', index, end,
+            'טווחי גופן חוצים זה את זה; כל הטווחים המעורבים נשארים בטקסט רגיל.');
+        } else {
+          addWarning('unmatched-font-close', index, end,
+            'סמן סגירת גופן ללא פתיחה תואמת הוסר; הטקסט נשמר ללא שינוי.');
+        }
+      }
+    }
+    index = end;
+  }
+
+  for (const open of stack) {
+    addWarning('unclosed-font-range', open.markerStart, open.markerEnd, 'סמן פתיחת גופן ללא סגירה תואמת הוסר; הטקסט נשמר בגופן הרגיל.', { family: open.family, markerId: open.id });
+  }
+
+  // Build interval events so font lookup is linear in the number of runs, not
+  // quadratic in the number of characters × nested ranges.
+  const starts = new Map();
+  const ends = new Map();
+  const removals = new Map();
+  const imageAt = new Map();
+  const customAt = new Map();
+  const boundaries = new Set([0, source.length]);
+  const addTo = (map, at, item) => {
+    if (!map.has(at)) map.set(at, []);
+    map.get(at).push(item);
+  };
+  for (const span of spans) {
+    if (!span.available || span.end <= span.start) continue;
+    addTo(starts, span.start, span);
+    addTo(ends, span.end, span);
+    boundaries.add(span.start); boundaries.add(span.end);
+  }
+  for (const marker of markerRemovals) {
+    addTo(removals, marker.start, marker);
+    boundaries.add(marker.start); boundaries.add(marker.end);
+  }
+  for (const image of images) {
+    const localStart = image.sourceStart - sourceOffset;
+    const localEnd = image.sourceEnd - sourceOffset;
+    imageAt.set(localStart, image);
+    boundaries.add(localStart); boundaries.add(localEnd);
+  }
+  for (const item of customItems) {
+    const localStart = item.sourceStart - sourceOffset;
+    const localEnd = item.sourceEnd - sourceOffset;
+    customAt.set(localStart, item);
+    boundaries.add(localStart); boundaries.add(localEnd);
+  }
+
+  const points = Array.from(boundaries).sort((a, b) => a - b);
+  const active = [];
+  const runs = [];
+  const appendText = (text, family, start, end) => {
+    if (!text) return;
+    const prev = runs[runs.length - 1];
+    if (prev && prev.kind === 'text' && prev.fontFamily === (family || null) && prev.sourceEnd <= start) {
+      prev.text += text;
+      prev.sourceEnd = end;
+    } else {
+      runs.push({ kind: 'text', text, fontFamily: family || null, sourceStart: start + sourceOffset, sourceEnd: end + sourceOffset });
+    }
+  };
+
+  let p = 0;
+  while (p < points.length - 1) {
+    const at = points[p];
+    const ending = (ends.get(at) || []).slice().sort((a, b) => b.depth - a.depth);
+    for (const span of ending) {
+      const pos = active.lastIndexOf(span);
+      if (pos >= 0) active.splice(pos, 1);
+    }
+    const beginning = (starts.get(at) || []).slice().sort((a, b) => a.depth - b.depth);
+    for (const span of beginning) active.push(span);
+
+    const custom = customAt.get(at);
+    const image = imageAt.get(at);
+    if (custom) {
+      runs.push({ ...custom });
+    } else if (image) {
+      runs.push({ ...image });
+    } else {
+      const marker = removals.get(at);
+      if (!marker) {
+        let family = null;
+        for (let k = active.length - 1; k >= 0; k--) {
+          if (active[k].available) { family = active[k].family; break; }
+        }
+        const next = points[p + 1];
+        appendText(source.slice(at, next), family, at, next);
+      }
+    }
+    p++;
+  }
+
+  const text = runs.filter(run => run.kind === 'text').map(run => run.text).join('');
+  // **שלב 2 (חוזה פריט אחיד — שימור מקור):** טווחי סמני הגופן שהוסרו, עם
+  // הטקסט המדויק — לשחזור lossless של המקור ב-round-trip של המודל הקנוני.
+  const markerSpans = markerRemovals.map(mr => ({
+    start: mr.start + sourceOffset,
+    end: mr.end + sourceOffset,
+    text: source.slice(mr.start, mr.end)
+  }));
+  return {
+    version: 1,
+    runs,
+    text,
+    warnings,
+    markerSpans,
+    hasImages: images.length > 0,
+    hasCustomItems: customItems.length > 0,
+    hasFontRanges: spans.some(span => span.available)
+  };
+}
+
+
+/**
+ * Return the lossless source projection of canonical inline runs.
+ * Images are projected back to their original marker until a dimensioned
+ * resource resolver is supplied; this prevents silent content loss.
+ */
+function inlineRunsSourceText(runs = []) {
+  return (Array.isArray(runs) ? runs : []).map(run => {
+    if (!run) return '';
+    if (run.kind === 'text') return run.text || '';
+    if (run.kind === 'image') return run.sourceText || '';
+    return '';
+  }).join('');
+}
+
+/** Plain source text of a canonical paragraph, with note references omitted. */
+function inlineParagraphSourceText(inlineContent) {
+  if (!inlineContent || !Array.isArray(inlineContent.parts)) {
+    throw new TypeError('inline-content: canonical paragraph parts are required');
+  }
+  return inlineContent.parts
+    .filter(part => part && part.kind === 'text')
+    .map(part => inlineRunsSourceText(part.runs))
+    .join(' ');
+}
+
+/** Source text of a canonical note; optional atomic-space projection for layout. */
+function inlineNoteSourceText(inlineContent, noteIndex, atomicSpace = null) {
+  const note = inlineContent && Array.isArray(inlineContent.notes) ? inlineContent.notes[noteIndex] : null;
+  if (!note) throw new RangeError('inline-content: note index is out of range');
+  const source = inlineRunsSourceText(note.runs);
+  return atomicSpace == null ? source : source.replace(/ +/g, atomicSpace);
+}
+
+/** Parse paragraph text fragments and footnotes into one shared inline AST. */
+function parseInlineParagraph(parts = [], notes = [], options = {}) {
+  const parsedParts = [];
+  const parsedNotes = [];
+  const warnings = [];
+  let hasImages = false;
+  let hasFontRanges = false;
+
+  for (const part of parts) {
+    if (!part || part.kind !== 'text') {
+      if (part && part.kind === 'note-ref') parsedParts.push({ kind: 'note-ref', noteIndex: part.noteIndex });
+      continue;
+    }
+    const parsed = parseInlineRuns(part.value, {
+      ...options,
+      sourceOffset: Number.isFinite(part.sourceStart) ? part.sourceStart : 0,
+      allowImages: true
+    });
+    parsedParts.push({ kind: 'text', sourceStart: part.sourceStart, sourceEnd: part.sourceEnd, runs: parsed.runs });
+    warnings.push(...parsed.warnings);
+    hasImages = hasImages || parsed.hasImages;
+    hasFontRanges = hasFontRanges || parsed.hasFontRanges;
+  }
+
+  for (const note of notes) {
+    const payload = note && typeof note === 'object' ? note.text : note;
+    const sourceStart = note && typeof note === 'object' && Number.isFinite(note.sourceStart) ? note.sourceStart : 0;
+    const parsed = parseInlineRuns(payload, {
+      ...options, sourceOffset: sourceStart, allowImages: true, allowCustomItems: false
+    });
+    parsedNotes.push({ sourceStart, sourceEnd: note && typeof note === 'object' ? note.sourceEnd : undefined, runs: parsed.runs });
+    warnings.push(...parsed.warnings);
+    hasImages = hasImages || parsed.hasImages;
+    hasFontRanges = hasFontRanges || parsed.hasFontRanges;
+  }
+
+  return { version: 1, parts: parsedParts, notes: parsedNotes, warnings, hasImages, hasFontRanges };
+}
+module.exports = { parseInlineRuns, parseInlineParagraph, parseImagePayload, inlineRunsSourceText, inlineParagraphSourceText, inlineNoteSourceText };
+
+};
+__modules["src/engine/model/registry.js"] = function (require, module, exports) {
+// src/engine/model/registry.js — מרשם יחיד לסוגי פריטים (שלב 2)
+// **חוזה:** spec/03_UNIFIED_ITEM_CONTRACT.md §7 · תוכנית §2.1-8:
+// פריט מותאם חדש נרשן ב-registry אחד עם kind, schema, validation,
+// resource dependencies, style resolution, measurement contract,
+// layout constraints, diagnostics ו-projection contract — ואסור שהוספתו
+// תדרוש ענף pipeline/breaker/planner/מקרין נפרד או תנאים מפוזרים בקוד.
+//
+// שלב 2 מגדיר את החוזה והממשקים בלבד: החריצים של מדידה/שבירה/תכנון/הקרנה
+// הם הצהרות (מזהי חוזה) ששלבים 3–8 מחברים אליהן מימוש — לא מימוש כאן.
+//
+// מבוסס על דפוס inline-item-registry של PR #15 (S14) — מוכל כאן במיקום
+// הקנוני model/ עם חריצי החוזה המלאים. רישום הוא realm-local (המודול
+// נטען בנפרד ב-Node/Worker/UI); תיאורי פריטי הפרויקט שייכים ל-inline-item-types.
+'use strict';
+
+const { isItemKind, ITEM_KINDS } = require('./kinds');
+
+/** סוגים מובנים — אין להחליפם; הם מוגדרים בחוזה ובקוד המנוע. */
+const BUILT_IN_KINDS = new Set(Object.values(ITEM_KINDS));
+
+/** חריצי חוזה מותרים ברישום סוג. */
+const CONTRACT_SLOTS = Object.freeze([
+  'schema',            // סכמת payload (מבנה שדות + סוגים) — לאימות
+  'validate',          // ולידציה נוספת (פונקציה טהורה)
+  'parse',             // פרסר מקור → פריט (תובענות consumed>0) — לפריטים מותאמים
+  'resourceDeps',      // תלויות נכסים (['asset:image', …]) — ל-AssetResolver (שלב 3)
+  'styleResolution',   // חוזה פתרון סגנון (מזהה/כלל)
+  'measurementContract', // מזהה חוזה מדידה (שלב 3) — לעולם לא מימוש כאן
+  'layoutConstraints', // אילוצי פריסה הצהרתיים (atomic/keepWithNext/splittable/participates)
+  'diagnostics',       // קטלוג אבחון שהסוג יכול להפיק
+  'projectionContract' // חוזה הקרנה לכל יעד (DOM/PDF) — מזהים, לא מימושים
+]);
+
+const entries = new Map();
+
+function validateKindName(kind) {
+  if (typeof kind !== 'string' || !kind.trim()) {
+    throw new TypeError('model/registry: kind must be a non-empty string');
+  }
+  const normalized = kind.trim();
+  if (BUILT_IN_KINDS.has(normalized)) {
+    throw new TypeError('model/registry: built-in item kind cannot be replaced: ' + normalized);
+  }
+  if (!isItemKind(normalized)) {
+    throw new TypeError('model/registry: custom kind must be prefixed "custom:" — got: ' + normalized);
+  }
+  return normalized;
+}
+
+/**
+ * רישום סוג פריט מותאם. descriptor חייב schema + validate + projectionContract;
+ * parse הוא אופציונלי (פריטים שמקורם אינו טקסטואלי-inline). הרישום חד-פעמי
+ * ומחמיר: רישום כפול של אותו kind הוא שגיאה, לא דריסה שקטה.
+ */
+function registerItemType(kind, descriptor) {
+  const normalized = validateKindName(kind);
+  if (!descriptor || typeof descriptor !== 'object') {
+    throw new TypeError('model/registry: descriptor must be an object');
+  }
+  for (const slot of Object.keys(descriptor)) {
+    if (!CONTRACT_SLOTS.includes(slot)) {
+      throw new TypeError(`model/registry: unknown contract slot "${slot}" (allowed: ${CONTRACT_SLOTS.join(', ')})`);
+    }
+  }
+  if (typeof descriptor.schema !== 'object' || descriptor.schema === null) {
+    throw new TypeError('model/registry: descriptor.schema (object) is required');
+  }
+  if (typeof descriptor.validate !== 'function') {
+    throw new TypeError('model/registry: descriptor.validate (function) is required');
+  }
+  if (!descriptor.projectionContract || typeof descriptor.projectionContract !== 'object') {
+    throw new TypeError('model/registry: descriptor.projectionContract (object) is required');
+  }
+  if (entries.has(normalized)) {
+    throw new Error('model/registry: item type already registered: ' + normalized);
+  }
+  entries.set(normalized, Object.freeze({ ...descriptor }));
+  return () => entries.delete(normalized);
+}
+
+/** פריטי הרישום הרשומים (לבדיקות ולאודיט). */
+function registeredKinds() { return Array.from(entries.keys()); }
+
+function descriptorOf(kind) { return entries.get(String(kind)) || null; }
+
+/**
+ * parseInlineItemAt — נקודת הכניסה של הפרסר האינליין לפריטים מותאמים
+ * (ממשק תואם ל-inline-content.js: consumed>0 תובענות את המקור).
+ * @returns {null|{consumed:number, item:object}}
+ */
+function parseInlineItemAt(source, index, context) {
+  for (const [kind, descriptor] of entries) {
+    if (typeof descriptor.parse !== 'function') continue;
+    const hit = descriptor.parse(source, index, context || {});
+    if (hit && Number.isInteger(hit.consumed) && hit.consumed > 0 && hit.item && hit.item.kind === kind) {
+      return hit;
+    }
+    if (hit) throw new TypeError(`model/registry: parse adapter of "${kind}" must return {consumed>0, item} or null`);
+  }
+  return null;
+}
+
+module.exports = {
+  BUILT_IN_KINDS, CONTRACT_SLOTS,
+  registerItemType, registeredKinds, descriptorOf, parseInlineItemAt
+};
+
+};
+__modules["src/engine/model/kinds.js"] = function (require, module, exports) {
+// src/engine/model/kinds.js — קבועי סוגי פריטים קנוניים (שלב 2)
+// **חוזה:** spec/03_UNIFIED_ITEM_CONTRACT.md §2-§3 · spec/00_CURRENT_ENGINE_COMPLETION_PLAN.md §2.1.
+// מילון יחיד לסוגי בלוקים ופריטי inline. אין להשתמש בשמות אחרים לאותו סוג
+// (word/box/token של המורשת ממופים לכאן בלבד דרך adapter הכניסה).
+'use strict';
+
+/** סוגי בלוקים ברמת המסמך (DocumentModel.blocks[].kind). */
+const BLOCK_KINDS = Object.freeze({
+  HEADING: 'heading',            // כותרת רמות 0–7 (0=הקדמה/ספר, 1=חלק, 2=פרק …)
+  PARAGRAPH: 'paragraph',        // פסקה רגילה
+  ENDNOTE: 'endnote',            // גוף הערת-סיון (תוכן — D-40)
+  ENDNOTE_CLASS: 'endnoteClass', // הוראת כותרת עמודי ההערות (רבים בלבד)
+  EDITORIAL: 'editorial'         // ##…## — מוסר מהפלט, נשמר לחשבונאות
+});
+
+/** סוגי פריטי inline בתוך בלוק (Inline Item Model — חוזה §3). */
+const ITEM_KINDS = Object.freeze({
+  TEXT: 'text',            // ריצת טקסט (עם runs[] כשיש טווחי גופן/סגנון)
+  NOTE_MARKER: 'noteMarker', // סמן הערה אטומי — קישור מבני noteRef לגוף ההערה
+  IMAGE: 'image',          // תמונה inline — assetId + מידות טבעיות + fit
+  ANCHOR: 'anchor',        // עוגן יעד (זהות יציבה לקישור פנימי)
+  ATOMIC_TOKEN: 'atomicToken', // טוקן אטומי (מספר/תאריך/מקור ציטוט)
+  GLUE: 'glue',            // דבק מפורש (רווח בלתי-שביר וכדומה) — לפי הצורך
+  PENALTY: 'penalty',      // עונש שבירה מפורש — לפי הצורך
+  CUSTOM: 'custom'         // פריט מותאם — חייב רישום ב-registry בלבד
+});
+
+/** \u05de\u05d3\u05d9\u05e0\u05d9\u05d5\u05ea \u05d4\u05e6\u05d1\u05ea \u05ea\u05de\u05d5\u05e0\u05d4 (\u05e9\u05dc\u05d1 3, \u00a73.1-4 \u2014 \u05de\u05d3\u05d9\u05e0\u05d5\u05ea \u05d7\u05d3-\u05de\u05e9\u05de\u05e2\u05d9\u05ea \u05e2\u05dc \u05d0\u05d5\u05ea\u05d5 \u05de\u05e0\u05d5\u05e2 \u05d0\u05d9\u05dc\u05d5\u05e6\u05d9\u05dd; \u05dc\u05d0 \u05de\u05e1\u05dc\u05d5\u05dc\u05d9\u05dd \u05e0\u05e4\u05e8\u05d3\u05d9\u05dd). */
+const IMAGE_PLACEMENT = Object.freeze({
+  INLINE: 'inline',        // \u05d1\u05ea\u05d5\u05da \u05e9\u05d5\u05e8\u05d4 \u2014 \u05e4\u05e8\u05d9\u05d8 \u05d0\u05d8\u05d5\u05de\ \u05d1\u05d6\u05e8\u05d9\u05de\u05ea \u05d4\u05d8\u05e7\u05e1\u05d8
+  BLOCK: 'block',          // \u05d1\u05dc\u05d5\u05e7 \u05de\u05e9\u05d5\u05d8\u05e3 \u2014 \u05d8\u05d5\u05e8 \u05de\u05dc\u05d0, \u05e9\u05d5\u05e8\u05d5\u05ea \u05d2\u05d5\u05e3 \u05dc\u05d0\u05d7\u05e8\u05d9\u05d5
+  CENTERED: 'centered',    // \u05d1\u05dc\u05d5\u05e7 \u05de\u05de\u05d5\u05e8\u05db\u05d6 \u05d1\u05e8\u05d5\u05d7\u05d1 \u05d4\u05e4\u05e1/\u05d4\u05e2\u05de\u05d5\u05d3
+  FLOAT_START: 'float-start', // \u05d6\u05e8\u05d9\u05de\u05ea \u05d8\u05e7\u05e1\u05d8 \u05de\u05e1\u05d1\u05d9\u05d1 \u2014 \u05de\u05d5\u05e6\u05de\u05d3 \u05dc\u05e6\u05d3 \u05d4\u05d4\u05ea\u05d7\u05dc\u05d4 (\u05d1\u05de\u05e1\u05de\u05da RTL: \u05d9\u05de\u05d9\u05df)
+  FLOAT_END: 'float-end'      // \u05de\u05d5\u05e6\u05de\u05d3 \u05dc\u05e6\u05d3 \u05d4\u05e1\u05d9\u05d5\u05dd
+});
+
+/** סוגי נכסים (assetId namespace). */
+const ASSET_KINDS = Object.freeze({
+  IMAGE: 'image',
+  FONT: 'font',
+  ORNAMENT: 'ornament'
+});
+
+/** אופני השתתפות בעימוד (constraints.participates — חוזה §2). */
+const PARTICIPATION = Object.freeze({
+  INLINE: 'inline',
+  BLOCK: 'block',
+  PAGE_FURNITURE: 'pageFurniture',
+  BACKGROUND: 'background'
+});
+
+/** מדיניות overflow (אף פעם לא מחיקה שקטה). */
+const OVERFLOW_POLICIES = Object.freeze({
+  SHRINK: 'shrink',
+  MOVE: 'move',
+  DIAGNOSE: 'diagnose'
+});
+
+/** מדיניות פיצול לאורך עמודים. */
+const SPLIT_POLICIES = Object.freeze({
+  NEVER: 'never',
+  LINE: 'line',       // פיצול בין שורות (פסקה/הערה ארוכה)
+  BLOCK: 'block'      // העברה כבלוק שלם
+});
+
+const ALL_BLOCK_KINDS = Object.values(BLOCK_KINDS);
+const ALL_ITEM_KINDS = Object.values(ITEM_KINDS);
+
+function isBlockKind(kind) { return ALL_BLOCK_KINDS.includes(kind); }
+function isItemKind(kind) {
+  if (ALL_ITEM_KINDS.includes(kind)) return true;
+  return typeof kind === 'string' && kind.startsWith('custom:');
+}
+
+module.exports = {
+  BLOCK_KINDS, ITEM_KINDS, ASSET_KINDS, PARTICIPATION, OVERFLOW_POLICIES, SPLIT_POLICIES,
+  ALL_BLOCK_KINDS, ALL_ITEM_KINDS, isBlockKind, isItemKind, IMAGE_PLACEMENT };
 
 };
 __modules["src/engine/layout/decision-trace.js"] = function (require, module, exports) {

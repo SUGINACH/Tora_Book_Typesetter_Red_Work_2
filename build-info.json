@@ -1,8 +1,8 @@
 {
  "profile": "unified",
  "branch": "fix/pdf-header-baseline-20261127",
- "commit": "7783343abe767dd4946e8e91d298d4645bdb5535",
- "builtAt": "2026-11-29T21:46:04Z",
+ "commit": "43152fc3126768cb5428828ab111ec54b2e79f64",
+ "builtAt": "2026-11-29T23:10:00Z",
  "mode": "manual-gh-pages-deploy-no-workflows",
- "note": "P0+P1 (29.11, סוף ערב) לפי נספח ביקורת 29.11 §12: Stage G fallback בטוח (preflight/errorOf/מילה-שלמה) + TOC-STREAM-LINK-Y + cleanup מדיניות בדיקות (שחזור מ-618cdb7) + השלמת D-121 (PNG-alpha דרך SMask ב-PDF + persistence בפרויקט ZIP v2 + פתיחת פרויקט) + תיקון שורש ריווח H7 (מדידה בגופן הדיו) + side-note-align (ממורזן/לפי-הטור) + סריקת-רישום לגרפמות מעורבות. ברירת המחדל: A/B קורפוס קבוע-מלא 679 עמ׳ זהה-ביטים (b5679422)."
+ "note": "P1-images (29.11, לילה) לפי תכנית-על פורנזית §10: תמונות DOCX מקצה לקצה (w:drawing/wp:inline+wp:anchor/w:pict VML + rels + word/media; אזהרות מפורשות לפורמט/חיצוני/חסר/הערות-וורד — לעולם לא השלטה שקטה) + תמונות בהערות שוליים תחתונות (יחידה אטומה, D-107ג) + סמנטיקת רוחב אמיתית (.50/.c50/.l30/.rNN — עד כה המספר לא הופעל) + מילות-marker אינן דיו (הוקרנו כטקסט גולמי בכל הפלטים; צף נוכפל K פעמים — contentPreserved תוקן) + SHAAR-RASTER-01 אומת בארטיפקט חי (רקע SVG מורכב pattern/use/stroke מהספרייה ⇒ רסטר 1587×2245 מוטמע ב-PDF). ברירת המחדל: A/B קורפוס קבוע 679 עמ׳ זהה-ביטים (0dc22f1e)."
 }
