@@ -450,6 +450,7 @@ var __paths = {
   "src/engine/layout/endnote-pages.js|./notes-model": "src/engine/layout/notes-model.js",
   "src/engine/layout/page-items.js|./notes-model": "src/engine/layout/notes-model.js",
   "src/engine/layout/structural-stamps.js|../output/shaar-content": "src/engine/output/shaar-content.js",
+  "src/engine/layout/structural-stamps.js|../decoration/toc-builder": "src/engine/decoration/toc-builder.js",
   "src/engine/layout/structural-stamps.js|../core/imud-geometry": "src/engine/core/imud-geometry.js",
   "src/engine/layout/structural-stamps.js|../layout/furniture-geometry": "src/engine/layout/furniture-geometry.js",
   "src/engine/layout/structural-stamps.js|../layout/footnote-lanes": "src/engine/layout/footnote-lanes.js",
@@ -2827,9 +2828,12 @@ const registry = [
   K('general-toc-show-numbering', 'bool', true, P.TOC, 'chk-gtoc-show', ['decoration/toc-builder'], 'fx:gtoc-show', { note: 'S9: עמודי תוכן־עניינים כלליים מציגים גיליון כשהם נספרים (count-toc-pages=true)' }),
   K('toc-count-row-numbers', 'bool', false, P.TOC, 'chk-toc-row-nums', ['decoration/toc-builder'], 'fx:toc-row-nums', { note: 'Iteration-003: מספור סידורי לשורות התוכן — כבוי כמו המקור (המקור מציג תווית גימטריה בלבד; count-numbering של המקור = מניית עמודים)' }),
   K('detailed-toc-show-numbering', 'bool', true, P.TOC, 'chk-dtoc-show', ['decoration/toc-builder'], 'fx:dtoc-show', { note: 'S9: עמודי תוכן־עניינים מפורטים מציגים גיליון כשהם נספרים' }),
+  // **D-117 (29.11, הוראת משתמש מפורשת — תצוגת ה-TOC כמו "דוגמא לתוכן עניינים.pdf"):**
+  // רמות 3–6 זורמות אינליין מתחת לכותרת ההורה («כותרת – עמוד» מופרדות במקצוע)
+  // — כמו הייחוס. רמות 1–2 (חלק/פרק) שומרות שורה משלהן. רמה 7 מוסתרת.
   ...[1, 2, 3, 4, 5, 6, 7].flatMap(lvl => [
     K(`toc-level-${lvl}-show`, 'bool', lvl <= 6, P.TOC, `chk-toc-l${lvl}`, ['decoration/toc-builder'], `fx:toc-l${lvl}`),
-    K(`toc-level-${lvl}-inline`, 'bool', false, P.TOC, `chk-toc-l${lvl}-inline`, ['decoration/toc-builder'], `fx:toc-l${lvl}-inline`),
+    K(`toc-level-${lvl}-inline`, 'bool', lvl >= 3 && lvl <= 6, P.TOC, `chk-toc-l${lvl}-inline`, ['decoration/toc-builder'], `fx:toc-l${lvl}-inline`),
   ]),
 
   // ---- שערים/נושאים (THEMES) ---- **S8 (D-54): ערכות נושא חיות — הפעלה מלאה (F-10 נעול)**
@@ -13991,6 +13995,19 @@ const TOC_TITLE_BLOCK_H = 213;
 const TOC_FIRST_TOP = 370.7;
 const TOC_CONT_TOP = 113.7;
 const TOC_STRETCH_BOTTOM = 1005.7;
+// **D-117 (29.11 — זרם האינליין של ה-TOC, מכויל מ"דוגמא לתוכן עניינים.pdf"):**
+// תתי-הכותרות (H3+) זורמות כפסקה אחת מתחת לכותרת ההורה — «כותרת – עמוד»
+// מופרדות במקצוע («|», 9pt). הגיאומטריה נמדדה מהייחוס: שפת הזרם הימנית
+// 523.05pt ⇒ 697.4px (TOC_TITLE_X1−30); פס שורות הזרם 15.75pt ⇒ 21px; תיבת
+// שורת ההורה (H1=70 / H2=60) כוללת את המרווח עד שורת הזרם הראשונה; אחרי
+// שורת הזרם האחרונה של הבלוק נוסף מרווח-בלוק של 49px (נמדד: מרווחי הבלוקים
+// 70.1–71.3px = 21+49). פריסה טבעית ללא מתיחה — משחזר את הייחוס ב±2px.
+const TOC_STREAM_X1 = GEO.TOC_TITLE_X1 - 30; // 697.4px — שפת זרם האינליין
+const TOC_STREAM_PITCH = 21;                 // פס שורות הזרם (15.75pt)
+const TOC_STREAM_BLOCK_MARGIN = 49;          // מרווח אחרי הזרם האחרון בבלוק
+const TOC_STREAM_ROW_H = { 1: 70, 2: 60 };   // תיבת שורת ההורה (כולל המרווח לזרם)
+const TOC_STREAM_TITLE_PITCH = 26;            // שורת כותרת-הורה עטופה נוספת
+const TOC_STREAM_PIPE_PT = 9;                // גודל המקצוע («|») בזרם — כמקור
 
 // ---------- מתיחת סוף-עמוד + משיכת זנב-יתום (העתק נאמן מ-v21-glm, S4.17) ----------
 const PAGE_STRETCH_MAX = 48;      // v21: תקרת מתיחת הבלוק האחרון בעמוד (px)
@@ -14018,6 +14035,7 @@ module.exports = {
   HDR_SIDE_SLOT_CENTER_OFFSET_PX,
   H0_LINE_H, H0_TITLE_Y,
   TOC_TITLE_BLOCK_H, TOC_FIRST_TOP, TOC_CONT_TOP, TOC_STRETCH_BOTTOM,
+  TOC_STREAM_X1, TOC_STREAM_PITCH, TOC_STREAM_BLOCK_MARGIN, TOC_STREAM_ROW_H, TOC_STREAM_TITLE_PITCH, TOC_STREAM_PIPE_PT,
   PAGE_STRETCH_MAX, JUSTIFY_MAX_GAP, JUSTIFY_MAX_LH_EXTRA, ORPHAN_RECLAIM_BUFFER, RECLAIM_BELOW_BASE,
   SZ_CORE
 };
@@ -18429,7 +18447,13 @@ function insertShaarPages(pages, blocks, settings, customDefs) {
             if (!pg.spanning.lines.length) pg.spanning = null;
           }
         }
-        const pageEmpty = imudProf && !pg.spanning && pg.columns.every(c => !c.length);
+        // **FIX FN-TAIL-DROP (29.11, כרטיסיית הבדיקה — שימור תוכן):** עמוד
+        // פתיחת-חלק שנותר ריק לאחר צריכת ה-h1 אך נושא המשכי הערות במרזב
+        // (split-rest מהעמוד הקודם) אינו נזרק — הסרתו משמיטה תוכן בשקט
+        // (BRZ-15). הוכחה: very_long, הערת t5342 — 115 מילים אבדו בעמוד שהוסר
+        // בין חלקים. העמוד נשמר (ההמשך מוצג במרזבו), השער נכנס לפניו כרגיל.
+        const pageEmpty = imudProf && !pg.spanning && pg.columns.every(c => !c.length)
+          && !(pg.footnotes && pg.footnotes.length);
         const gatePage = makeShaarPage(PAGE_TYPES.SHAAR_SUB, settings, out.length, { part: openingPart, title: partTitle });
         // **Iteration-003:** רישום ה-h1 שנצרך לשער — ה-TOC והעוגנים מפנים אליו
         // (ההופעה "הראשונה" של הכותרת היא עמוד השער, כמו שערי-המשנה במורשת).
@@ -18774,7 +18798,7 @@ module.exports = {
 
 };
 __modules["src/engine/decoration/toc-builder.js"] = function (require, module, exports) {
-// src/engine/decoration/toc-builder.js — TOC general/detail pages, groups, dots, anchors (REQ-HDR-05, S9)
+// src/engine/decoration/toc-builder.js — TOC general/detail pages, streams, dots, anchors (REQ-HDR-05, S9)
 'use strict';
 
 /**
@@ -18782,20 +18806,33 @@ __modules["src/engine/decoration/toc-builder.js"] = function (require, module, e
  * עמודים; בכל הגרסאות הישנות ה‑TOC נבנה ב‑DOM לאחר העימוד (renderPaginatedTOC של IMUD)
  * וסבל מגלישות/תליה (F: "TOC hanging" — שורת קטלוג שתקעה את העימוד).
  *
- * מודל: (1) buildTocModel — רשומות לפי רמות + קיבוץ inline רצוף לשורת־קבוצה אחת
- * (IMUD buildStructuredTOC); (2) buildTocPages — זרימת שורות לעמודי toc-general/
- * toc-detail אמיתיים במדידה מראש (מדידת רוחב, עטיפת כותרת ארוכה עד 2 שורות, קטיעה
- * מעבר לכך + ממצא toc-overflow); (3) insertTocPages — הכנסה מבנית לפני צילום hash
- * ה‑CP4 (כמו שערי S8) + בניית תבניות מחדש לפי הזוגיות הסופית (D-63 — תיקון חבוי:
- * binding-offset נשאר תלוי בזוגיות קודמת להכנסות); (4) resolveTocTargets — עוגן
- * + תווית גיליון לפי המספור הסופי (תוויות בפורמט הגיליון — REQ-HDR-05).
+ * מודל: (1) buildTocModel — רשומות לפי רמות + הצמדת רשומות inline לשורת ההורה
+ * הקודמת (S77/D-117); (2) buildTocPages — זרימת בלוקים לעמודי toc-general/
+ * toc-detail אמיתיים במדידה מראש; (3) insertTocPages — הכנסה מבנית לפני צילום hash
+ * ה‑CP4 (כמו שערי S8) + בניית תבניות מחדש לפי הזוגיות הסופית (D-63); (4)
+ * resolveTocTargets — עוגן + תווית גיליון לפי המספור הסופי (REQ-HDR-05).
+ *
+ * **D-117 (29.11 — זרם האינליין, מכויל מ"דוגמא לתוכן עניינים.pdf" שהוגשה ע"י
+ * המשתמש):** עד כאן רשומות inline רצופות נאגדו לשורת־קבוצה נפרדת — טקסטים
+ * משורשרים ' | ' בלי עמודים, וכל התוויות נדחסו לעמודת המספר. הייחוס מציג מבנה
+ * אחר: לכל כותרת הורה (H1/H2) שורה משלה (כותרת מימין, עמוד בעמודת המספר
+ * משמאל), ומתחתיה זורם **זרם** של כל תתי־הכותרות (H3+) כפסקה אחת — כל פריט
+ * «כותרת – עמוד», מופרד במקצוע «|» (9pt), נעטף על פני שורות בפס 21px (העטיפה
+ * יכולה לחתוך גם באמצע פריט — כותרת בסוף שורה ועמודה בראשית הבאה, כמו במקור).
+ * הזרם נמדד בשלב הבנייה עם **שמורת תווית** (הגימטריה הרחבה ביותר) — העטיפה
+ * הסופית נעשית בהטבעה (stampTocLayout) עם התוויות האמיתיות; ההערכה השמרנית
+ * מבטיחה שהעטיפה האמיתית לעולם לא תחרוג מהקיבולת שנקבעה בזרימת העמודים.
  *
  * **תקציב איטרציה (stuck guard):** TOC_MAX_ROWS/TOC_MAX_PAGES — חריגה ⇒ ממצא
  * toc-budget-exceeded ועצירה דטרמיניסטית. אף לולאה לא חסרת חסם.
  */
 
 const { PAGE_TYPES, buildPageTemplate } = require('../layout/page-templates');
-const { GEO, TOC_FIRST_TOP, TOC_CONT_TOP, TOC_STRETCH_BOTTOM, SZ_CORE } = require('../core/imud-geometry');
+const {
+  GEO, TOC_FIRST_TOP, TOC_CONT_TOP, TOC_STRETCH_BOTTOM, SZ_CORE,
+  TOC_STREAM_X1, TOC_STREAM_PITCH, TOC_STREAM_BLOCK_MARGIN, TOC_STREAM_ROW_H,
+  TOC_STREAM_TITLE_PITCH, TOC_STREAM_PIPE_PT
+} = require('../core/imud-geometry');
 
 const TOC_MAX_ROWS = 20000;     // תקציב שורות כולל (general+detail)
 const TOC_MAX_PAGES = 500;      // תקציב עמודי TOC כולל
@@ -18805,6 +18842,8 @@ const LABEL_RESERVE_PX = 48;    // שמורת רוחב לתווית גיליון
 const ROW_GAP_PX = 4;
 const TITLE_SIZE_PT = 16;
 const TITLE_MARGIN_PX = 24;
+/** שמורת תווית לזרם האינליין בזמן הבנייה — הגימטריה הרחבה ביותר בספרים עד ~1200 עמ'. */
+const STREAM_LABEL_RESERVE = 'תתת';
 
 /** גודל גופן לרמה (ברירות מחדל V1/V2: gtoc 12/11/10.5/8.8 — D-62). */
 function levelSizePt(level) {
@@ -18843,8 +18882,56 @@ function wrapTitle(text, availPx, sizePt, measure) {
   return { lines, truncated, full: !truncated };
 }
 
+/** הרכבת טקסט פריט זרם: «כותרת - עמוד» (בלי תווית ⇒ הכותרת לבדה). */
+function streamItemText(it, label) {
+  const l = label != null ? String(label) : (it.label != null ? String(it.label) : '');
+  return l ? `${it.text} - ${l}` : String(it.text || '');
+}
+
 /**
- * מודל TOC מרשימת כותרות. inline רצוף ⇒ שורת קבוצה אחת (group).
+ * **D-117 — עטיפת זרם האינליין לשורות (הערכה לקיבולת/פיצול):** פריטים
+ * «כותרת - תווית» מופרדים ב-' | ', נעטפים בגבולות מילים על פני שורות ללא
+ * הגבלת מספר. מחזיר `lastItemByLine` — אינדקס הפריט האחרון שהשלים מילים בכל
+ * שורה — לחלוקת פריטים בין עמודים בפיצול בלוק ענק. פריט שנחתך באמצעו נסגר
+ * תחת הפריט הקודם (הפיצול אינו מפריד מילים של אותו פריט בין עמודים).
+ * @param {Array} items - רשומות inline
+ * @param {number} availPx - רוחב הזרם
+ * @param {Function} sizeOfItem - (it) => pt
+ * @param {Function} measureOfItem - (it) => (text, sizePt) => px
+ */
+function wrapStreamItems(items, availPx, sizeOfItem, measureOfItem) {
+  const lastItemByLine = [];
+  let w = 0;            // רוחב השורה הנוכחית
+  let lineOpen = false; // יש תוכן בשורה הנוכחית
+  let curLast = -1;     // הפריט האחרון שהשלים מילים בשורה
+  for (let i = 0; i < items.length; i++) {
+    const it = items[i];
+    const size = sizeOfItem(it);
+    const m = measureOfItem(it);
+    const words = String(streamItemText(it, STREAM_LABEL_RESERVE)).split(/\s+/).filter(Boolean);
+    if (lineOpen) w += m(' ', size) + m('|', TOC_STREAM_PIPE_PT) + m(' ', size);
+    for (const word of words) {
+      const wordW = m(word, size);
+      const spaceW = w > 0 ? m(' ', size) : 0;
+      if (w > 0 && availPx > 0 && w + spaceW + wordW > availPx) {
+        // המילה לא נכנסת — סוגרים את השורה; הפריט ממשיך בשורה הבאה (בלי מקצוע)
+        lastItemByLine.push(curLast);
+        w = wordW; lineOpen = true;
+      } else {
+        w += spaceW + wordW;
+      }
+    }
+    lineOpen = true;
+    curLast = i;
+  }
+  lastItemByLine.push(curLast);
+  return { lineCount: lastItemByLine.length, lastItemByLine };
+}
+
+/**
+ * מודל TOC מרשימת כותרות. **D-117:** רשומת inline מוצמדת לשורת ההורה הקודמת
+ * (כל רמה שהיא — כמו בייחוס: כל תתי-הכותרות זורמות מתחת להורה שלהן בסדר
+ * המסמך). קבוצה עצמאית נוצרת רק כשהזרם נפתח לפני כל הורה (מסמך שנפתח ב-H3).
  * @param {Array} headings - [{level, text, tokenId, pageRef}]
  */
 function buildTocModel(headings, settings) {
@@ -18861,7 +18948,13 @@ function buildTocModel(headings, settings) {
     };
     if (settings[`toc-level-${h.level}-inline`] === true) {
       entry.inline = true;
-      (pendingGroup = pendingGroup || { kind: 'group', items: [], level: h.level }).items.push(entry);
+      const prev = rows.length ? rows[rows.length - 1] : null;
+      if (prev && prev.kind === 'entry') {
+        // **D-117:** הצמדה להורה — זרם אחד מעורב-רמות בסדר המסמך (כמו הייחוס)
+        (prev.inlineItems = prev.inlineItems || []).push(entry);
+      } else {
+        (pendingGroup = pendingGroup || { kind: 'group', items: [], level: h.level }).items.push(entry);
+      }
     } else {
       flushGroup();
       rows.push(entry);
@@ -18871,25 +18964,29 @@ function buildTocModel(headings, settings) {
   return { rows };
 }
 
-/** מספור שורות (count-numbering): מספר סידורי לכל רשומה בעלת שורה משלה. */
+/** מספור שורות (count-numbering): מספר סידורי לכל רשומה — כולל פריטי זרם. */
 function numberRows(rows, enabled) {
   if (!enabled) return;
   let n = 0;
   for (const r of rows) {
-    if (r.kind === 'entry') r.rowNum = ++n;
-    else for (const it of r.items) it.rowNum = ++n;
+    if (r.kind === 'entry') {
+      r.rowNum = ++n;
+      for (const it of (r.inlineItems || [])) it.rowNum = ++n;
+    } else if (r.kind === 'group' || r.kind === 'stream-cont') {
+      for (const it of r.items) it.rowNum = ++n;
+    }
   }
 }
 
 /**
- * בניית עמודי TOC עצמם (זרימת שורות במדידה מראש — ללא DOM, ללא scrollHeight).
+ * בניית עמודי TOC עצמם (זרימת בלוקים במדידה מראש — ללא DOM, ללא scrollHeight).
  * @param {object} model - תוצר buildTocModel
  * @param {string} pageType - 'toc-general' | 'toc-detail'
  * @param {string} title
  * @param {object} settings
  * @param {Function} measure - (text, sizePt?) => px
  * @param {Function} lineHeight - (sizePt?) => px
- * @param {object} io - { ledger, eventLog }
+ * @param {object} io - { ledger, eventLog, measureOfFamily }
  */
 function buildTocPages(model, pageType, title, settings, measure, lineHeight, io = {}) {
   const { ledger, eventLog } = io;
@@ -18898,10 +18995,7 @@ function buildTocPages(model, pageType, title, settings, measure, lineHeight, io
   let rowsConsumed = 0;
   let budgetExceeded = false;
 
-  // תוכן כללי/מפורט ללא רשומות אינו עמוד. יצירת עמוד ריק גורמת בהמשך
-  // ל-materialization fallback כי אין מה להטביע ב-tocLayout, ופוגעת בחוזה
-  // PageModel (עמוד TOC חייב לשאת תוכן אמיתי). שני התכנים נשארים פעילים;
-  // פשוט לא נוצרת יחידת עימוד שאין לה רשומות.
+  // תוכן כללי/מפורט ללא רשומות אינו עמוד (חוזה PageModel: עמוד TOC חייב תוכן אמיתי)
   if (!model || !Array.isArray(model.rows)) {
     throw new TypeError('buildTocPages: model.rows must be an array');
   }
@@ -18921,9 +19015,8 @@ function buildTocPages(model, pageType, title, settings, measure, lineHeight, io
     return imud && Number.isFinite(coreSize) ? coreSize : levelSizePt(level);
   };
   // **Iteration-003 (legacy parity — גופן שורות ה-TOC):** המקור (legacy-projector
-  // §599) מצייר ומודד שורת TOC ב-heading-N-font של הרמה (נפילה ל-DavidLibre-
-  // Bold כשאינה רשומה) — לא ב-f-gtoc-N (מת במקור). הייחוס: רמה 1 ⇒ Lia Sgula,
-  // רמה 2 ⇒ AlphaBlack, רמה 3+ ⇒ Alpha — כגופני הכותרות.
+  // §599) מצייר ומודד שורת TOC ב-heading-N-font של הרמה — לא ב-f-gtoc-N (מת
+  // במקור). הייחוס: רמה 1 ⇒ Lia Sgula, רמה 2 ⇒ AlphaBlack, רמה 3+ ⇒ Alpha.
   const familyOf = (level, imud) => {
     if (!imud) return null;
     const stack = String(settings[`heading-${level}-font`] || '').split(',')[0].trim();
@@ -18949,8 +19042,6 @@ function buildTocPages(model, pageType, title, settings, measure, lineHeight, io
 
   let cur = mkPage(true);
   const imudToc = !!(cur.template && cur.template.imud);
-  // רוחב התוכן מהעמודות (לא מרוחב A4). ב-IMUD נשמר גם אזור המספר/התווית
-  // שמשמאל לטקסט לפי GEO.TOC_NUM_X ו-GEO.TOC_TITLE_X1.
   const colsTpl = (cur.template && cur.template.columns) || [];
   const tplW = colsTpl.length
     ? Math.max.apply(null, colsTpl.map(c => c.x + c.w)) - Math.min.apply(null, colsTpl.map(c => c.x))
@@ -18961,105 +19052,188 @@ function buildTocPages(model, pageType, title, settings, measure, lineHeight, io
     ? TOC_STRETCH_BOTTOM - (isFirst ? TOC_FIRST_TOP : TOC_CONT_TOP)
     : tpl.contentBox.height - (isFirst ? (TITLE_SIZE_PT * (96 / 72) + TITLE_MARGIN_PX) : 0);
 
+  // **D-117:** מודד לפי משפחת הגופן של רמת הפריט (נפילה שקופה למדידת הגוף)
+  const famMeasureCache = new Map();
+  const measureOfItem = (it) => {
+    const fam = it && it.level != null ? familyOf(it.level, imudToc) : null;
+    if (!fam || !io.measureOfFamily) return measure;
+    if (!famMeasureCache.has(fam)) {
+      const fm = io.measureOfFamily(fam);
+      famMeasureCache.set(fam, fm || measure);
+    }
+    return famMeasureCache.get(fam);
+  };
+
+  /** גובה בלוק (רשומה): תיבת ההורה (+שורות כותרת עטופות) + שורות הזרם + מרווח בלוק. */
   const rowHeightOf = (r) => {
     const level = r.kind === 'group'
       ? Math.max(...r.items.map(it => it.level))
       : r.level;
     const size = sizeOf(level, imudToc);
     const family = familyOf(level, imudToc);
-    const rightEdge = imudToc ? GEO.TOC_TITLE_X1 - (level - 1) * GEO.TOC_STAIR : null;
-    const imudAvail = imudToc
-      ? Math.max(60, Math.min(tplW - levelIndentPx(level) - LABEL_RESERVE_PX - DOTS_MIN_PX,
-          (rightEdge - GEO.TOC_NUM_X - 64) * 0.92))
-      : null;
-    const avail = imudToc
-      ? imudAvail
-      : Math.max(60, tplW - levelIndentPx(level) - LABEL_RESERVE_PX - DOTS_MIN_PX);
+    const items = r.kind === 'entry' ? (r.inlineItems || []) : (r.items || []);
+    if (imudToc) {
+      const famMeasure = (family && io.measureOfFamily && io.measureOfFamily(family)) || measure;
+      const rightEdge = GEO.TOC_TITLE_X1 - (level - 1) * GEO.TOC_STAIR;
+      const avail = Math.max(60, Math.min(tplW - levelIndentPx(level) - LABEL_RESERVE_PX - DOTS_MIN_PX,
+          (rightEdge - GEO.TOC_NUM_X - 64) * 0.92));
+      const text = r.kind === 'group'
+        ? r.items.map(it => it.text).join(' | ')
+        : r.text;
+      const wrapped = wrapTitle(text, avail, size, famMeasure);
+      r.wrapped = wrapped.lines;
+      r.sizePt = size;
+      if (family) r.fontFamily = family;
+      if (wrapped.truncated) {
+        overflowFindings.push({ why: 'title-truncated', text: String(text).slice(0, 40), level });
+      }
+      // **D-117:** תיבת ההורה לפי הרמה (H1=70/H2=60, כולל המרווח עד הזרם) +
+      // שורות עטיפה; זרם — 21px לשורה + מרווח בלוק (49px) אחרי השורה האחרונה.
+      // הערכת השורות שמרנית (שמורת תווית 'תתת') — העטיפה האמיתית בהטבעה.
+      const baseH = (TOC_STREAM_ROW_H[level] != null ? TOC_STREAM_ROW_H[level]
+        : size * (96 / 72) * 1.3 + 8);
+      const titleH = baseH + Math.max(0, wrapped.lines.length - 1) * TOC_STREAM_TITLE_PITCH;
+      if (items.length) {
+        const streamAvail = Math.max(60, TOC_STREAM_X1 - GEO.TOC_NUM_X);
+        const est = wrapStreamItems(items, streamAvail,
+          (it) => sizeOf(it.level, imudToc),
+          measureOfItem);
+        r.estStreamLines = est.lineCount;
+        r.estStreamSplit = est.lastItemByLine;
+        const h = titleH + est.lineCount * TOC_STREAM_PITCH + TOC_STREAM_BLOCK_MARGIN;
+        r.lineHeightPx = TOC_STREAM_PITCH;
+        r.heightPx = h;
+        return { h, lines: wrapped.lines.length + est.lineCount, size, family, streamLines: est.lineCount };
+      }
+      r.estStreamLines = 0;
+      r.estStreamSplit = [];
+      r.lineHeightPx = TOC_STREAM_PITCH;
+      r.heightPx = titleH;
+      return { h: titleH, lines: wrapped.lines.length, size, family, streamLines: 0 };
+    }
+    // פרופיל DP: כותרת + פריטי זרם כשורות נפרדות (24px כל אחת — כמו שהוטבעו בעבר)
     const text = r.kind === 'group'
       ? r.items.map(it => it.text).join(' | ')
       : r.text;
-    // **Iteration-003 (מדידה=רינדור):** העטיפה נמדדת בגופן הרמה (כמו rApi
-    // במורשת) — החותמת מציירת באותו גופן; מדידת גוף היתה עוטפת אחרת.
-    const famMeasure = (family && io.measureOfFamily && io.measureOfFamily(family)) || measure;
-    const wrapped = wrapTitle(text, avail, size, famMeasure);
+    const wrapped = wrapTitle(text, Math.max(60, tplW - levelIndentPx(level) - LABEL_RESERVE_PX - DOTS_MIN_PX), size, measure);
     r.wrapped = wrapped.lines;
     r.sizePt = size;
-    if (family) r.fontFamily = family;
     if (wrapped.truncated) {
       overflowFindings.push({ why: 'title-truncated', text: String(text).slice(0, 40), level });
     }
-    if (imudToc) {
-      // התאמה לחוזה המורשת: גובה השורה תלוי בגודל האות; שורות עטיפה נוספות
-      // מקבלות pitch של 26px. אין להשתמש ב-lineHeight של גוף הספר.
-      const firstLineH = size * (96 / 72) * 1.3 + 8;
-      r.lineHeightPx = 26;
-      r.heightPx = firstLineH + Math.max(0, wrapped.lines.length - 1) * 26;
-      return { h: r.heightPx, lines: wrapped.lines.length, size, family };
-    }
-    const h = wrapped.lines.length * lineHeight(size) + ROW_GAP_PX;
+    const h = (wrapped.lines.length + items.length) * lineHeight(size) + ROW_GAP_PX;
     r.lineHeightPx = lineHeight(size);
     r.heightPx = h;
-    return { h, lines: wrapped.lines.length, size, family };
+    return { h, lines: wrapped.lines.length + items.length, size, family: null, streamLines: items.length };
   };
 
   let availH = capacityOf(true, cur.template);
   let usedH = 0;
 
-  // **Iteration-003 (legacy parity — יחידות אטומיות, S4.9 של המקור):**
-  // הפריסה לעמודים היא ביחידות אטומיות — שורת h1 בודדת; שורת h2 + כל
-  // תתי-הכותרות שאחריה (break-inside: avoid במקור). יחידה שלא נכנסת עוברת
-  // שלמה לעמוד הבא; יחידה גדולה מעמוד שלם נחלקת בגבולות שורות. בלי זה —
-  // דחיסה חופשית (34 שורות/עמוד מול 28 במקור) והמתיחה מתבטלת.
-  // **היקף:** יחידות אטומיות בפרופיל IMUD (חוזה ה-TOC של המקור); ב-DP —
-  // זרימת שורות חופשית כפי שננעל בקורפוסים (כל שורה יחידה בפני עצמה).
+  // **Iteration-003 (יחידות אטומיות, S4.9) + D-117:** h1 בודד; h2 + תתי-הרשומות
+  // שאחריו. במודל הזרם ההורה+הזרם הם רשומה אחת — היחידות נותרות למקרה הלא-אינליין.
   const levelOf = (r) => r.kind === 'group' ? Math.max(...r.items.map(it => it.level)) : r.level;
-  const useUnits = imudToc;
-  const units = [];
-  for (const r of model.rows) {
-    if (!useUnits || levelOf(r) <= 2 || !units.length) units.push([r]);
-    else units[units.length - 1].push(r);
-  }
-  const pushRow = (r) => {
-    cur.toc.rows.push(r);
-    usedH += Math.min(rowHeightCache.get(r), availH);
-  };
   const rowHeightCache = new Map();
   for (const r of model.rows) {
-    if (budgetExceeded) break;
-    rowsConsumed++;
-    if (rowsConsumed > TOC_MAX_ROWS || pages.length > TOC_MAX_PAGES) {
-      budgetExceeded = true;
-      break;
-    }
     rowHeightCache.set(r, rowHeightOf(r).h);
   }
+
+  /** **D-117 — פיצול בלוק גבוה מעמוד שלם:** ההורה + שורות הזרם שנכנסות נשארות
+   *  בעמוד; הפריטים שלא נכנסו — רשומת המשך ('stream-cont') בעמוד הבא (וכן הלאה
+   *  עד שכל חלק נכנס בעמוד). החלוקה לפי lastItemByLine של ההערכה — אין פריט
+   *  אחד בשני עמודים. */
+  const splitOversized = (r, fullAvailH) => {
+    const parts = [];
+    let remaining = r;
+    for (let guard = 0; guard < 1000; guard++) { // stuck guard — חסם עליון מפורש
+      const h = rowHeightCache.get(remaining) || 0;
+      const items = remaining.kind === 'entry' ? (remaining.inlineItems || []) : (remaining.items || []);
+      const split = Array.isArray(remaining.estStreamSplit) ? remaining.estStreamSplit : [];
+      if (h <= fullAvailH || !items.length || split.length < 2) {
+        parts.push(remaining);
+        return parts;
+      }
+      const level = remaining.kind === 'group' ? Math.max(...items.map(it => it.level)) : remaining.level;
+      const size = remaining.sizePt != null ? remaining.sizePt : sizeOf(level, imudToc);
+      const baseH = (TOC_STREAM_ROW_H[level] != null ? TOC_STREAM_ROW_H[level] : size * (96 / 72) * 1.3 + 8)
+        + Math.max(0, (remaining.wrapped || []).length - 1) * TOC_STREAM_TITLE_PITCH;
+      const capForPage = fullAvailH - baseH - TOC_STREAM_BLOCK_MARGIN;
+      const linesFit = Math.max(0, Math.floor(capForPage / TOC_STREAM_PITCH));
+      if (linesFit < 1) { parts.push(remaining); return parts; }
+      const cutLine = Math.min(linesFit, split.length - 1);
+      const lastItem = split[cutLine - 1];
+      if (lastItem == null || lastItem >= items.length - 1) { parts.push(remaining); return parts; }
+      const head = items.slice(0, lastItem + 1);
+      const tail = items.slice(lastItem + 1);
+      const headRow = remaining.kind === 'entry'
+        ? { ...remaining, inlineItems: head }
+        : { ...remaining, items: head };
+      const headH = baseH + cutLine * TOC_STREAM_PITCH + TOC_STREAM_BLOCK_MARGIN;
+      headRow.estStreamLines = cutLine;
+      headRow.estStreamSplit = split.slice(0, cutLine);
+      headRow.heightPx = headH;
+      rowHeightCache.set(headRow, headH);
+      const contLines = split.length - cutLine;
+      const cont = {
+        kind: 'stream-cont', items: tail, level,
+        parentTokenId: remaining.tokenId != null ? remaining.tokenId : null,
+        sizePt: remaining.sizePt != null ? remaining.sizePt : size,
+        fontFamily: remaining.fontFamily || null,
+        wrapped: [],
+        estStreamLines: contLines,
+        estStreamSplit: split.slice(cutLine).map(idx => idx - (lastItem + 1)),
+        heightPx: contLines * TOC_STREAM_PITCH + TOC_STREAM_BLOCK_MARGIN,
+        lineHeightPx: TOC_STREAM_PITCH,
+      };
+      rowHeightCache.set(cont, cont.heightPx);
+      parts.push(headRow);
+      remaining = cont;
+    }
+    parts.push(remaining); // חסם עליון — לא אמור להיתפס (תקציב השורות עוצר לפניו)
+    return parts;
+  };
+
+  const newPage = () => {
+    cur = mkPage(false);
+    availH = capacityOf(false, cur.template);
+    usedH = 0;
+  };
+  const pushRow = (r) => {
+    cur.toc.rows.push(r);
+    usedH += Math.min(rowHeightCache.get(r) || 0, availH);
+  };
+
+  const units = [];
+  for (const r of model.rows) {
+    if (levelOf(r) <= 2 || !units.length) units.push([r]);
+    else units[units.length - 1].push(r);
+  }
+
   for (const u of units) {
     if (budgetExceeded) break;
-    const uH = u.reduce((a, r) => a + (rowHeightCache.get(r) || 0), 0);
-    if (usedH + uH > availH && cur.toc.rows.length) {
-      if (pages.length >= TOC_MAX_PAGES) { budgetExceeded = true; break; }
-      cur = mkPage(false);
-      availH = capacityOf(false, cur.template);
-      usedH = 0;
-    }
-    if (uH > availH && !cur.toc.rows.length) {
-      // אצווה אטומית גדולה מעמוד שלם — פיצול בגבולות שורות (כמו S5.2/F1 במורשת)
-      for (const r of u) {
-        const h = rowHeightCache.get(r) || 0;
-        if (usedH + h > availH && cur.toc.rows.length) {
-          cur = mkPage(false);
-          availH = capacityOf(false, cur.template);
-          usedH = 0;
-        }
-        if (h > availH) overflowFindings.push({ why: 'row-taller-than-page', level: r.level || (r.items && r.items[0].level) });
-        pushRow(r);
-      }
-      continue;
-    }
     for (const r of u) {
-      const h = rowHeightCache.get(r) || 0;
-      if (h > availH) overflowFindings.push({ why: 'row-taller-than-page', level: r.level || (r.items && r.items[0].level) });
-      pushRow(r);
+      rowsConsumed++;
+      if (rowsConsumed > TOC_MAX_ROWS || pages.length > TOC_MAX_PAGES) { budgetExceeded = true; break; }
+      let h = rowHeightCache.get(r) || 0;
+      if (usedH + h > availH && cur.toc.rows.length) {
+        if (pages.length >= TOC_MAX_PAGES) { budgetExceeded = true; break; }
+        newPage();
+      }
+      // בלוק ענק על עמוד ריק — פיצול בגבולות שורות הזרם (D-117)
+      let parts = [r];
+      if (imudToc && h > availH && cur.toc.rows.length === 0) {
+        parts = splitOversized(r, availH);
+      }
+      for (const p of parts) {
+        h = rowHeightCache.get(p) || 0;
+        if (usedH + h > availH && cur.toc.rows.length) {
+          if (pages.length >= TOC_MAX_PAGES) { budgetExceeded = true; break; }
+          newPage();
+        }
+        if (h > availH) overflowFindings.push({ why: 'row-taller-than-page', level: r.level || (r.items && r.items[0] && r.items[0].level) });
+        pushRow(p);
+      }
+      if (budgetExceeded) break;
     }
   }
 
@@ -19094,16 +19268,12 @@ function insertTocPages(pages, tocPages, settings, io = {}) {
   if (!tocPages.length) return { pages, inserted: 0, at: 0 };
   // **Iteration-003 (legacy parity — סדר ההרכבה של המקור, §3343):**
   // שערים (ראשי+אחורי) → תוכן כללי → גוף עד שער-המשנה הראשון (כולל) →
-  // תוכן מפורט → שאר הגוף. עד כאן שני התכנים הוכנסו יחד לפני כל הגוף —
-  // המפורט נדחק לפני שער-המשנה בניגוד למקור.
-  // **היקף ההרכבה (Iteration-003):** סדר המקור והרווחים — פרופיל IMUD בלבד.
+  // תוכן מפורט → שאר הגוף.
   const imudAssembly = !!(settings && (settings['_layout-profile'] === 'imud' || settings._imudRaw));
   const gtoc = tocPages.filter(p => p.type === 'toc-general');
   const dtoc = tocPages.filter(p => p.type === 'toc-detail');
   let at = 0;
   while (at < pages.length && (pages[at]._frontMatter === true)) at++;
-  // **היקף:** סדר "המפורט אחרי שער-המשנה הראשון" — חוזה המקור (IMUD);
-  // ב-DP שני התכנים בראש הספר כפי שננעל.
   const firstSub = imudAssembly ? pages.findIndex(p => p.type === 'shaar-sub') : -1;
   const atDet = firstSub >= 0 ? firstSub + 1 : at;
   const out = []
@@ -19130,18 +19300,13 @@ function insertTocPages(pages, tocPages, settings, io = {}) {
   }
   final.forEach((p, i) => { p.index = i; });
   // בניית תבניות מחדש לפי הזוגיות הסופית (D-63) — אותו סוג, אותן הגדרות, זוגיות נכונה
-  // **G3/RC-3 (i004):** פתיחת-סימן spanExempt שומרת על האזור המוקצץ (261.3) גם
-  // בבנייה החוזרת — הדגל חי על העמוד (_h2SpanExempt, מהמתכנן) ומועבר הלאה;
-  // בלי זה הבנייה החוזרת הייתה מחזירה את כל עמודי ה-spanExempt לאזור הרגיל.
+  // **G3/RC-3 (i004) + Iteration-006 (G3/RC-C1):** spanExempt ו-h2ExtraLines
+  // מועברים הלאה בבנייה החוזרת.
   const binding = settings['binding-offset-px'] || 0;
   const parityShifted = [];
   for (const p of final) {
     const newIsRecto = p.index % 2 === 0;
     const shifted = binding !== 0 && p.isRecto !== undefined && p.isRecto !== newIsRecto;
-    // **Iteration-006 (G3/RC-C1 — המשך RC-3c):** הבנייה החוזרת של D-63 חייבת
-    // לשאת גם את שורות-הכותרת-העטופות (h2ExtraLines) — בדיוק כמו h2SpanExempt
-    // ב-i004: בלי זה הדחיפה שנבנתה בהצבת ה-H2 נמחקה בסוף התכנון וה-H3 חזר לגעת
-    // בשורת-הכותרת השנייה (נמדד ב-probe: top=368.5 במקום 398.5 בכותרת דו-שורתית).
     if (p.type !== 'blank') p.template = buildPageTemplate(p.type, settings, newIsRecto, { h2SpanExempt: p._h2SpanExempt === true, h2ExtraLines: p._h2ExtraLines || 0 });
     p.isRecto = newIsRecto;
     if (shifted) parityShifted.push(p);
@@ -19174,14 +19339,19 @@ function insertTocPages(pages, tocPages, settings, io = {}) {
 
 function resolveTocTargets(pages, tocPages, numbers, settings, { formatLabel }) {
   let resolved = 0;
+  const resolveEntry = (e) => {
+    e.targetPage = e.pageRef ? e.pageRef.index : null;
+    const n = e.targetPage != null ? numbers[e.targetPage] : null;
+    e.label = n && n.counted && n.page != null ? formatLabel(n.page) : '';
+    resolved++;
+  };
   for (const tp of tocPages) {
     for (const r of tp.toc.rows) {
-      const entries = r.kind === 'group' ? r.items : [r];
-      for (const e of entries) {
-        e.targetPage = e.pageRef ? e.pageRef.index : null;
-        const n = e.targetPage != null ? numbers[e.targetPage] : null;
-        e.label = n && n.counted && n.page != null ? formatLabel(n.page) : '';
-        resolved++;
+      if (r.kind === 'entry') {
+        resolveEntry(r);
+        for (const it of (r.inlineItems || [])) resolveEntry(it);
+      } else if (r.kind === 'group' || r.kind === 'stream-cont') {
+        for (const it of r.items) resolveEntry(it);
       }
     }
   }
@@ -19190,8 +19360,7 @@ function resolveTocTargets(pages, tocPages, numbers, settings, { formatLabel }) 
 
 /**
  * רשומות TOC "ישנות" (תאימות לאחור — r.toc של ≤S8).
- * **D-107 (9b.2):** כללי — רמות 1–6; מפורט — רמות 2–6; H7 מוסתר בשניהם;
- * שניהם פעילים בברירת המחדל (בעבר: כללי ≤2, מפורט = כל הרמות כולל H1).
+ * **D-107 (9b.2):** כללי — רמות 1–6; מפורט — רמות 2–6; H7 מוסתר בשניהם.
  */
 function buildTocEntries(headings, settings, numbersByIndex) {
   const entries = [];
@@ -19216,7 +19385,7 @@ function buildTocEntries(headings, settings, numbersByIndex) {
 
 function splitGeneralDetail(entries, settings = {}) {
   // **D-107 (9b.2):** כללי 1–6, מפורט 2–6 — טווחים מפורשים וזהים לעמודי ה-TOC
-  // האמיתיים ב-pipeline; ברירת המחדל: שניהם פעילים.
+  // האמיתיים ב-pipeline.
   const genOn = settings['toc-general-enabled'] !== false;
   const detOn = settings['toc-detail-enabled'] !== false;
   return {
@@ -19229,7 +19398,8 @@ function splitGeneralDetail(entries, settings = {}) {
 
 module.exports = {
   buildTocModel, numberRows, buildTocPages, insertTocPages, resolveTocTargets,
-  buildTocEntries, splitGeneralDetail, wrapTitle, levelSizePt, levelIndentPx,
+  buildTocEntries, splitGeneralDetail, wrapTitle, wrapStreamItems, streamItemText,
+  levelSizePt, levelIndentPx,
   TOC_MAX_ROWS, TOC_MAX_PAGES, TOC_MAX_TITLE_LINES,
 };
 
@@ -21795,7 +21965,12 @@ __modules["src/engine/layout/structural-stamps.js"] = function (require, module,
  */
 
 const { buildShaarBlocks, shaarFontOf } = require('../output/shaar-content');
-const { GEO, TOC_FIRST_TOP, TOC_CONT_TOP, TOC_STRETCH_BOTTOM, SZ_CORE, H2_SIMAN_Y, H2_SIMAN_Y_SPAN } = require('../core/imud-geometry'); // **G3/RC-3 (i004):** H2_SIMAN_Y* — עוגן דואלי, מקור יחיד
+const { streamItemText } = require('../decoration/toc-builder');
+const {
+  GEO, TOC_FIRST_TOP, TOC_CONT_TOP, TOC_STRETCH_BOTTOM, SZ_CORE, H2_SIMAN_Y, H2_SIMAN_Y_SPAN,
+  TOC_STREAM_X1, TOC_STREAM_PITCH, TOC_STREAM_BLOCK_MARGIN, TOC_STREAM_ROW_H,
+  TOC_STREAM_TITLE_PITCH, TOC_STREAM_PIPE_PT
+} = require('../core/imud-geometry'); // **G3/RC-3 (i004):** H2_SIMAN_Y* — עוגן דואלי, מקור יחיד
 const { folioGeometry, headerGeometry } = require('../layout/furniture-geometry');
 const { assignFootnoteLanes } = require('../layout/footnote-lanes');
 // **שלב 8 ביקורת §3.1:** המיפוי משפחה→מפתח גופן — מקור יחיד משותף (היה כפול
@@ -21822,10 +21997,12 @@ function colorOfSetting(hex) {
 }
 
 /**
- * הטבעת שורות תוכן-העניינים — אותה פריסה שהייתה בהקרנה (top 70, שורה 24px,
- * כותרת מימין ותווית משמאל; קבוצה — פריטים במרווחי 80px) — עם רוחבי מילים
- * ורוחב רווח **נמדדים פעם אחת** (ההקרנה מקבלת מילים ממוקמות, לא טקסט למדידה).
- * נשמר ב-page.tocLayout.
+ * הטבעת שורות תוכן-העניינים — כותרת מימין ותווית משמאל; **D-117:** מתחת לכל
+ * הורה זורם זרם האינליין של תתי-הכותרות («כותרת – עמוד» מופרדות במקצוע 9pt,
+ * נעטף כפסקה בפס 21px) — כמו "דוגמא לתוכן עניינים.pdf". רוחבי מילים ורווחים
+ * **נמדדים פעם אחת** כאן (ההקרנה מקבלת מילים ממוקמות, לא טקסט למדידה).
+ * פריסה אנכית טבעית: תיבת ההורה (H1=70/H2=60, כולל המרווח עד הזרם) + שורות
+ * זרם (21px) + מרווח בלוק (49px) — משחזר את הייחוס ללא מתיחה. נשמר ב-page.tocLayout.
  */
 function stampTocLayout(page, settings, measure) {
   if (page.type !== 'toc-general' && page.type !== 'toc-detail') return false;
@@ -21837,56 +22014,37 @@ function stampTocLayout(page, settings, measure) {
 
   if (imud) {
     const first = page.toc.isFirst === true;
-    const isLast = page.toc.isLast === true;
     const top = first ? TOC_FIRST_TOP : TOC_CONT_TOP;
     const bottom = TOC_STRETCH_BOTTOM;
     const prefix = page.type === 'toc-detail' ? 'dtoc' : 'gtoc';
     const raw = settings && settings._imudRaw ? settings._imudRaw : {};
-    const levelOf = row => row.kind === 'group' ? Math.max(...row.items.map(it => it.level)) : row.level;
-    const sizeOf = row => {
-      const level = levelOf(row);
+    const levelOf = row => row.kind === 'group' ? Math.max(...row.items.map(it => it.level))
+      : (row.level != null ? row.level : 3);
+    const sizeOfLevel = level => {
       const rawSize = Number(raw[`s-${prefix}-${level}`]);
       if (Number.isFinite(rawSize) && rawSize > 0) return rawSize;
       return Number(SZ_CORE.tocLevel[level]) || 10.5;
     };
     // **Iteration-003 (legacy parity — גופן שורות ה-TOC):** כמו legacy-projector
-    // §599 — גופן הרמה מההגדרות (heading-N-font; נפילה ל-raw f-gtoc-N המת
-    // במקור, ואז ל-fontFamily שהבונה קבע). הייחוס: רמה 1 ⇒ Lia Sgula,
-    // רמה 2 ⇒ AlphaBlack, רמה 3+ ⇒ Alpha.
-    const familyOf = row => {
-      const lvl = levelOf(row);
-      const fromSettings = String(settings[`heading-${lvl}-font`] || '').split(',')[0].trim().replace(/^['"]|['"]$/g, '');
+    // §599 — גופן הרמה מההגדרות (heading-N-font; נפילה ל-raw f-gtoc-N, ואז
+    // ל-fontFamily שהבונה קבע). הייחוס: רמה 1 ⇒ Lia Sgula, רמה 2 ⇒ AlphaBlack,
+    // רמה 3+ ⇒ Alpha.
+    const familyOfLevel = (level, row) => {
+      const fromSettings = String(settings[`heading-${level}-font`] || '').split(',')[0].trim().replace(/^[\'"]|[\'"]$/g, '');
       if (fromSettings) return fromSettings;
-      const stack = String(raw[`f-${prefix}-${lvl}`] || row.fontFamily || '').split(',')[0].trim();
-      return stack.replace(/^['"]|['"]$/g, '') || null;
+      const stack = String(raw[`f-${prefix}-${level}`] || (row && row.fontFamily) || '').split(',')[0].trim();
+      return stack.replace(/^[\'"]|[\'"]$/g, '') || null;
     };
-    const rowHeightOf = row => {
-      if (Number(row.heightPx) > 0) return Number(row.heightPx);
-      const size = sizeOf(row);
-      const n = Array.isArray(row.wrapped) && row.wrapped.length ? row.wrapped.length : 1;
-      return size * (96 / 72) * 1.3 + 8 + Math.max(0, n - 1) * 26;
+    // מודד לפי משפחה — מטמון (ההטבעה קוראת הרבה; MeasureAPI כבד)
+    const famMeasureCache = new Map();
+    const measureOf = (fam) => {
+      if (!fam) return measure;
+      if (!famMeasureCache.has(fam)) famMeasureCache.set(fam, measureOfFamily(measure, fam, settings));
+      return famMeasureCache.get(fam);
     };
-    const rowHeights = rows.map(rowHeightOf);
-    const rowYs = [];
-    if (!isLast && rows.length > 1) {
-      const maxH = Math.max(...rowHeights);
-      const hLast = rowHeights[rowHeights.length - 1];
-      const naturalPitch = (bottom - top - hLast) / (rows.length - 1);
-      const pitch = Math.max(naturalPitch, maxH);
-      const lastTop = top + (rows.length - 1) * pitch;
-      if (lastTop <= bottom - hLast + 0.5) {
-        rows.forEach((row, i) => rowYs.push(top + i * pitch));
-      } else {
-        let y = top;
-        rowHeights.forEach(h => { rowYs.push(y); y += h; });
-      }
-    } else {
-      let y = top;
-      rowHeights.forEach(h => { rowYs.push(y); y += h; });
-    }
 
     const makeWords = (text, sizePt, family) => {
-      const m = family ? measureOfFamily(measure, family, settings) : measure;
+      const m = measureOf(family);
       const fontKey = family ? familyFontKeyOf(family) : null;
       const words = String(text || '').split(/\s+/).filter(Boolean).map(word => ({
         text: scrubPUAText(word),
@@ -21896,44 +22054,160 @@ function stampTocLayout(page, settings, measure) {
       return { words, spaceW: m.measureTextWidth(' ', sizePt, 0), fontKey };
     };
 
-    rows.forEach((row, ri) => {
+    // **D-117 — בניית שורות הזרם עם התוויות האמיתיות:** כל פריט «כותרת – עמוד»
+    // בגודל/גופן הרמה שלו, מופרד במקצוע '|' ב-9pt; עטיפה בגבולות מילים על רוחב
+    // הזרם. לכל שורה — מילים עם גודל/גופן פר-מילה + תיבות קישור פר-פריט
+    // (מיקום אופקי מחושב כאן — אותה מתמטיקה כמו stampedRowLine ב-materialize).
+    const streamW = Math.max(60, TOC_STREAM_X1 - GEO.TOC_NUM_X);
+    const buildStreamLines = (items) => {
+      const lines = [];
+      let cur = null;
+      const newLine = () => ({ words: [], spaceW: 0, sizePt: null, w: 0, items: [] });
+      const addWord = (word, box) => {
+        if (cur.words.length) cur.w += cur.spaceW;
+        cur.words.push(word);
+        cur.w += word.w;
+        if (box && box.line !== cur) { box.line = cur; cur.items.push(box); box.words = []; }
+        if (box) box.words.push(word);
+      };
+      for (const it of items) {
+        const size = sizeOfLevel(it.level);
+        const fam = familyOfLevel(it.level, null);
+        const m = measureOf(fam);
+        const fontKey = fam ? familyFontKeyOf(fam) : null;
+        const box = { it, words: [], line: null };
+        const text = scrubPUAText(streamItemText(it));
+        const words = String(text).split(/\s+/).filter(Boolean);
+        if (cur && cur.words.length) {
+          // מקצוע בין פריטים — 9pt כמו בייחוס
+          addWord({ text: '|', w: m.measureTextWidth('|', TOC_STREAM_PIPE_PT, 0), sizePt: TOC_STREAM_PIPE_PT, ...(fontKey ? { fontKey } : {}) });
+        }
+        if (!cur) cur = newLine();
+        if (!cur.spaceW) cur.spaceW = m.measureTextWidth(' ', size, 0);
+        if (cur.sizePt == null) cur.sizePt = size;
+        for (const word of words) {
+          const wpx = m.measureTextWidth(word, size, 0);
+          if (cur.words.length && cur.w + cur.spaceW + wpx > streamW) {
+            lines.push(cur);
+            cur = newLine();
+            cur.spaceW = m.measureTextWidth(' ', size, 0);
+            cur.sizePt = size;
+          }
+          addWord({ text: word, w: wpx, ...(size != null ? { sizePt: size } : {}), ...(fontKey ? { fontKey } : {}) }, box);
+        }
+      }
+      if (cur && cur.words.length) lines.push(cur);
+      // תיבות קישור פר-פריט: מיקום מילים מימין לשמאל (כמו stampedRowLine)
+      for (const ln of lines) {
+        let cursor = GEO.TOC_NUM_X + streamW;
+        const wordX = new Map();
+        for (const wd of ln.words) {
+          cursor -= wd.w;
+          wordX.set(wd, cursor);
+          cursor -= ln.spaceW;
+        }
+        ln.itemBoxes = [];
+        for (const box of ln.items) {
+          if (!box.words.length) continue;
+          let x0 = Infinity, x1 = -Infinity;
+          box.words.forEach((wd, i2) => {
+            const wx = wordX.get(wd);
+            if (wx < x0) x0 = wx;
+            if (wx + wd.w > x1) x1 = wx + wd.w;
+          });
+          ln.itemBoxes.push({ x: x0, w: x1 - x0, h: TOC_STREAM_PITCH, targetPage: box.it.targetPage != null ? box.it.targetPage : null });
+        }
+      }
+      return lines;
+    };
+
+    // פריסה אנכית טבעית (D-117): תיבת ההורה + שורות זרם + מרווח בלוק
+    let y = top;
+    for (const row of rows) {
       const level = levelOf(row);
-      const sizePt = sizeOf(row);
-      const family = familyOf(row);
+      const sizePt = sizeOfLevel(level);
+      const family = familyOfLevel(level, row);
       const rightEdge = GEO.TOC_TITLE_X1 - (level - 1) * GEO.TOC_STAIR;
       const labelW = 64;
       const x = GEO.TOC_NUM_X + labelW;
       const w = Math.max(40, rightEdge - x);
-      const rowY = rowYs[ri];
-      let lineTexts = Array.isArray(row.wrapped) && row.wrapped.length ? row.wrapped.slice() : [
-        row.kind === 'group' ? row.items.map(it => it.text).join(' | ') : row.text
-      ];
-      const labelText = row.kind === 'group'
-        ? (row.items || []).map(it => [it.rowNum, it.label].filter(v => v != null && String(v) !== '').join(' ')).filter(Boolean).join(' | ')
-        : [row.rowNum, row.label].filter(v => v != null && String(v) !== '').join(' ');
-      // שמורת LABEL_RESERVE_PX הוקצתה כבר בשלב wrapping; התווית מוצגת בשדה נפרד.
-      const firstLineH = rowHeights[ri] - Math.max(0, lineTexts.length - 1) * 26;
-      let y = rowY;
+      const titleBase = (TOC_STREAM_ROW_H[level] != null ? TOC_STREAM_ROW_H[level]
+        : sizePt * (96 / 72) * 1.3 + 8);
+      const firstLineH = sizePt * (96 / 72) * 1.3 + 8;
+
+      // המשך זרם מפוצל (D-117) — שורות זרם בלבד, בלי כותרת הורה
+      if (row.kind === 'stream-cont') {
+        const lines = buildStreamLines(row.items || []);
+        let ly = y;
+        for (const ln of lines) {
+          layout.push({
+            x: GEO.TOC_NUM_X, y: ly, w: streamW, h: 26, words: ln.words, spaceW: ln.spaceW,
+            align: 'right', kind: 'toc-stream', sizePt: ln.sizePt || sizePt, items: ln.itemBoxes
+          });
+          ly += TOC_STREAM_PITCH;
+        }
+        y = ly + TOC_STREAM_BLOCK_MARGIN;
+        continue;
+      }
+
+      const items = row.kind === 'entry' ? (row.inlineItems || []) : (row.items || []);
+      // **D-117 — קבוצה ללא הורה:** אין שורת כותרת — הזרם הוא התוכן כולו
+      if (row.kind === 'group') {
+        const lines = buildStreamLines(items);
+        let ly = y;
+        for (const ln of lines) {
+          layout.push({
+            x: GEO.TOC_NUM_X, y: ly, w: streamW, h: 26, words: ln.words, spaceW: ln.spaceW,
+            align: 'right', kind: 'toc-stream', sizePt: ln.sizePt || sizePt, items: ln.itemBoxes
+          });
+          ly += TOC_STREAM_PITCH;
+        }
+        y = ly + TOC_STREAM_BLOCK_MARGIN;
+        continue;
+      }
+
+      // שורת ההורה: כותרת מימין (תיבת רינדור firstLineH; ההתקדמות titleBase)
+      const lineTexts = Array.isArray(row.wrapped) && row.wrapped.length ? row.wrapped.slice() : [row.text];
+      let ly = y;
       lineTexts.forEach((lineText, li) => {
-        const h = li === 0 ? firstLineH : 26;
+        const h = li === 0 ? firstLineH : TOC_STREAM_TITLE_PITCH;
         const measured = makeWords(lineText, sizePt, family);
         layout.push({
-          x, y, w, h, words: measured.words, spaceW: measured.spaceW,
+          x, y: ly, w, h, words: measured.words, spaceW: measured.spaceW,
           align: 'right', kind: 'toc-row', sizePt, fontKey: measured.fontKey,
           targetPage: row.targetPage != null ? row.targetPage : null
         });
-        y += h;
+        ly += h;
       });
+      // תווית הגיליון של ההורה — עמודת המספר משמאל
+      const labelText = [row.rowNum, row.label].filter(v => v != null && String(v) !== '').join(' ');
       if (labelText) {
         const labelSize = Number(SZ_CORE.tocNum) || 10.5;
         const measured = makeWords(labelText, labelSize, family);
         layout.push({
-          x: GEO.TOC_NUM_X, y: rowY, w: labelW - 8, h: firstLineH,
+          x: GEO.TOC_NUM_X, y, w: labelW - 8, h: firstLineH,
           words: measured.words, spaceW: measured.spaceW,
           align: 'center', kind: 'toc-label', sizePt: labelSize, fontKey: measured.fontKey
         });
       }
-    });
+      // **D-117 — הזרם:** מתחיל בתום תיבת ההורה (titleBase כולל את המרווח
+      // שנמדד בייחוס בין הכותרת לשורת הזרם הראשונה)
+      if (items.length) {
+        let sy = y + titleBase + Math.max(0, lineTexts.length - 1) * TOC_STREAM_TITLE_PITCH;
+        const lines = buildStreamLines(items);
+        for (const ln of lines) {
+          layout.push({
+            x: GEO.TOC_NUM_X, y: sy, w: streamW, h: 26, words: ln.words, spaceW: ln.spaceW,
+            align: 'right', kind: 'toc-stream', sizePt: ln.sizePt || sizePt, items: ln.itemBoxes
+          });
+          sy += TOC_STREAM_PITCH;
+        }
+        y = sy + TOC_STREAM_BLOCK_MARGIN;
+      } else {
+        y = y + titleBase + Math.max(0, lineTexts.length - 1) * TOC_STREAM_TITLE_PITCH;
+      }
+      void bottom;
+    }
 
     let title = null;
     if (first && String(page.toc.title || '').trim()) {
@@ -21948,19 +22222,25 @@ function stampTocLayout(page, settings, measure) {
       };
     }
     page.tocLayout = {
-      schema: 'toc-layout-v2', rows: layout, title,
+      schema: 'toc-layout-v3', rows: layout, title,
       firstTop: top, stretchBottom: bottom, pageWidth: tpl.width
     };
     return true;
   }
 
-  // פרופיל DP הגנרי נשאר ללא שינוי; גאומטריית IMUD אינה מושלכת עליו.
+  // פרופיל DP הגנרי: רשומה = שורה; **D-117:** פריטי זרם (inlineItems/stream-cont)
+  // מוצגים כשורות נפרדות — שימור תוכן מלא (אין השמטה בפרופיל הגנרי).
   const PT = 12;
   const spaceW = measure.measureTextWidth(' ', PT, 0);
   const wordsOf = text => String(text || '').split(/\s+/).filter(Boolean).map(w => ({
     text: w, w: measure.measureTextWidth(w, PT, 0)
   }));
   let yi = 0;
+  const pushSimpleRow = (text, targetPage) => {
+    layout.push({ kind: 'row', x: 18, y: 70 + yi * 24, w: tpl.width - 36, h: 22, words: wordsOf(text), spaceW,
+      targetPage: targetPage != null ? targetPage : null });
+    yi++;
+  };
   for (const row of rows) {
     const y = 70 + yi * 24;
     if (row.kind === 'group') {
@@ -21973,12 +22253,21 @@ function stampTocLayout(page, settings, measure) {
         xi += 80;
       }
       layout.push({ kind: 'group', y, items });
+      yi++;
+    } else if (row.kind === 'entry' && Array.isArray(row.inlineItems) && row.inlineItems.length) {
+      // **D-117 (DP):** ההורה ואחריו כל פריט זרם כשורה משלו — שימור תוכן
+      pushSimpleRow([row.text, row.label || ''].filter(Boolean).join(' '), row.targetPage);
+      for (const it of row.inlineItems) {
+        pushSimpleRow([it.text, it.label || ''].filter(Boolean).join(' '), it.targetPage);
+      }
+    } else if (row.kind === 'stream-cont') {
+      for (const it of row.items || []) {
+        pushSimpleRow([it.text, it.label || ''].filter(Boolean).join(' '), it.targetPage);
+      }
     } else {
       const text = [row.text, row.label || ''].filter(Boolean).join(' ');
-      layout.push({ kind: 'row', x: 18, y, w: tpl.width - 36, h: 22, words: wordsOf(text), spaceW,
-        targetPage: row.targetPage != null ? row.targetPage : null });
+      pushSimpleRow(text, row.targetPage);
     }
-    yi++;
   }
   page.tocLayout = { schema: 'toc-layout-v1', rows: layout, pageWidth: tpl.width, sizePt: PT };
   return true;
@@ -23253,8 +23542,10 @@ function buildPageModel(result, opts = {}) {
     if (tp.type !== 'toc-general' && tp.type !== 'toc-detail') continue;
     const rows = (tp.tocLayout && tp.tocLayout.rows) || [];
     for (const row of rows) {
-      if (row.kind === 'group') {
-        for (const it of (row.items || [])) {
+      // **D-117 (זרם ה-TOC):** תיבות קישור פר-פריט (inlineItems/group/stream) —
+      // כל פריט זרם נושא את תיבת הקישור שלו; שורה ללא תיבות — קישור שורה.
+      if (Array.isArray(row.items) && row.items.length) {
+        for (const it of row.items) {
           if (it.targetPage != null) tocLinks.push({ page: tp.index, x: r2(it.x), y: r2(it.y), w: r2(it.w), h: r2(it.h), targetPage: it.targetPage });
         }
       } else if (row.targetPage != null) {
@@ -25011,7 +25302,13 @@ function stampedRowLine(row, pt, kind, fontKey) {
   let cursor = align === 'center' ? row.x + (row.w + totalWordsWidth) / 2 : row.x + row.w;
   for (const wd of words) {
     cursor -= wd.w;
-    wordPos.push({ text: wd.text, x: cursor, w: wd.w, sizePt: pt, ...(fontKey ? { fontKey } : {}) });
+    // **D-117 (זרם ה-TOC):** גודל/גופן פר-מילה — מילות הזרם נושאות את גודל
+    // הרמה של הפריט שלהן (והמקצוע 9pt); ברירת המחדל — הגודל/הגופן של השורה.
+    wordPos.push({
+      text: wd.text, x: cursor, w: wd.w,
+      sizePt: wd.sizePt != null ? wd.sizePt : pt,
+      ...((wd.fontKey || fontKey) ? { fontKey: wd.fontKey || fontKey } : {})
+    });
     cursor -= (row.spaceW || 0);
   }
   return { x: row.x, y: row.y, w: row.w, h: row.h, words: wordPos, align, kind: kind || 'toc-row', level: null, isLast: false, sizePt: pt, bold: row.bold === true, baselineY: null, tokenId: null };
@@ -32778,18 +33075,17 @@ function importImudSettings(legacy, registryKeys, opts = {}) {
     && legacy['line-height-body'] !== undefined) {
     settings['_imudRaw'] = legacy;
     settings['_layout-profile'] = 'imud';
-    // **S77 (בקשה 3 — חיבור הגדרות תוכן-העניינים לנתיב המורשת):** דגלי
-    // toc-level-N-show נגזרים מרשימות המקור (gtoc-show/dtoc-show; ברירות
-    // המחדל [1..6]/[2..6]) — כך ברירת המחדל המיובאת משמרת את הפלט המכויל
-    // במדויק, והדגלים החיים שולטים מעתה (הסרה/הוספה של רמות בשני התכנים).
-    // inline נפתח כבוי בכל הרמות — ה-TOC של המורשת אינו ממזג שורות כברירת
-    // מחדל; הפעלה מפורשת ממזגת רשומות רצופות לשורת ההורה.
-    // הפרש המשתמש השמור מוחל אחרי הייבוא — דגל שהמשתמש שינה גובר על הנגזר.
+    // **S77 (בקשה 3) + D-117 (29.11, הוראת משתמש מפורשת — תצוגת ה-TOC כמו
+    // "דוגמא לתוכן עניינים.pdf"):** דגלי toc-level-N-show נגזרים מרשימות המקור
+    // (gtoc-show/dtoc-show; ברירות המחדל [1..6]/[2..6]). inline — רמות 3–6
+    // זורמות מתחת להורה («כותרת – עמוד» מופרדות במקצוע) כמו בייחוס; רמות 1–2
+    // שומרות שורה משלהן. הפרש המשתמש השמור מוחל אחרי הייבוא — דגל שהמשתמש
+    // שינה גובר על הנגזר.
     const gtocList = Array.isArray(legacy['gtoc-show']) ? legacy['gtoc-show'] : [1, 2, 3, 4, 5, 6];
     const dtocList = Array.isArray(legacy['dtoc-show']) ? legacy['dtoc-show'] : [2, 3, 4, 5, 6];
     for (let n = 1; n <= 7; n++) {
       settings[`toc-level-${n}-show`] = gtocList.includes(n) || dtocList.includes(n);
-      settings[`toc-level-${n}-inline`] = false;
+      settings[`toc-level-${n}-inline`] = n >= 3 && n <= 6;
     }
   }
   return { settings, uiState, dispositions, unmapped, report };
