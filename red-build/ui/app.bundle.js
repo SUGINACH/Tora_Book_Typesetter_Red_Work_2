@@ -20686,16 +20686,40 @@ async function rasterizeSvgBackgroundInks(model, opts = {}) {
     const decos = (page && Array.isArray(page.decorations)) ? page.decorations : [];
     for (let i = 0; i < decos.length; i++) {
       const d = decos[i];
-      if (!d || (d.slot !== 'page-background' && d.slot !== 'page-texture')) continue;
+      if (!d) continue;
       const ink = d.ink;
-      if (!ink || ink.type !== 'image' || typeof ink.uri !== 'string') continue;
-      if (!/^data:image\/svg\+xml/i.test(ink.uri)) continue; // רסטר — ה-Worker מצליח בעצמו
       const w = Number(d.w), h = Number(d.h);
       if (!(w > 0) || !(h > 0)) continue;
-      const key = ink.uri.length + '|' + simpleHash(ink.uri) + '|' + w + 'x' + h;
-      let r = cache.get(key);
-      if (r === undefined) { r = await svgUriToJpegViaImage(ink.uri, w * scale, h * scale); cache.set(key, r); }
-      if (r) out[`p${page.index}#${i}`] = r;
+      // **W-8:** רקעי עמודים — תמונת data-URI (SVG) בסלוטי page-background/texture
+      if ((d.slot === 'page-background' || d.slot === 'page-texture') &&
+          ink && ink.type === 'image' && typeof ink.uri === 'string' &&
+          /^data:image\/svg\+xml/i.test(ink.uri)) {
+        const key = ink.uri.length + '|' + simpleHash(ink.uri) + '|' + w + 'x' + h;
+        let r = cache.get(key);
+        if (r === undefined) { r = await svgUriToJpegViaImage(ink.uri, w * scale, h * scale); cache.set(key, r); }
+        if (r) out[`p${page.index}#${i}`] = r;
+        continue;
+      }
+      // **SHAAR-RASTER-01 (29.11 — הכרעה מבוצעת):** עיצובי שערים (וכל עיטור
+      // אחר) עם דיו SVG שהפענוח הווקטורי אינו מסוגל לו (use/pattern/stroke —
+      // svgNeedsRaster) מרוסטרים כאן, בתהליך הראשי, דרך HTMLImageElement —
+      // אותו דיו בדיוק כמו ה-DOM. עד כאן הריסטוריזציה שלהם ניסתה OffscreenCanvas
+      // ב-Worker (createImageBitmap אינו מפענח SVG ב-Chromium) ונכשלה בשקט
+      // בכל ההיסטוריה ⇒ כל ייצואי ה-PDF ציירו שערים וקטורית-חלקית ("שחורים
+      // ב-DOM, אפורים ב-PDF"). SVG שאינו זקוק לרסטר נשאר וקטורי (איכות מלאה,
+      // נייטרליות לעיצובים הפשוטים). הרסטר מועבר במפת ההעברה p<page>#<deco>
+      // וממוזג ב-Worker — מנגנון W-8 כמו שהוא.
+      if (ink && ink.type === 'svg' && typeof ink.svg === 'string' && ink.svg &&
+          svgNeedsRaster(ink.svg)) {
+        const key = 'shaar|' + w + 'x' + h + '|' + ink.svg.length + '|' + simpleHash(ink.svg);
+        let r = cache.get(key);
+        if (r === undefined) {
+          const uri = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(ink.svg);
+          r = await svgUriToJpegViaImage(uri, w * scale, h * scale);
+          cache.set(key, r);
+        }
+        if (r) out[`p${page.index}#${i}`] = r;
+      }
     }
   }
   return out;
