@@ -197,6 +197,12 @@ function stampTocLayout(page, settings, measure) {
         const lines = buildStreamLines(row.items || []);
         let ly = y;
         for (const ln of lines) {
+          // **תיקון TOC-STREAM-LINK-Y (29.11, מאוחר):** תיבת הקישור פר-פריט חייבת
+          // את ה-y של שורת הזרם שלה — buildStreamLines יודע רק x/w/h (ה-y
+          // של השורה נקבע כאן). בלי זאת הקישור נולד בלי y ⇒ הקרנה שבורה
+          // בכל היעדים (NaN ב-PDF — תיבות בגובה 0 בתחתית העמוד; top:NaNpx
+          // ב-DOM/HTML).
+          for (const ib of ln.itemBoxes) ib.y = ly;
           layout.push({
             x: GEO.TOC_NUM_X, y: ly, w: streamW, h: 26, words: ln.words, spaceW: ln.spaceW,
             align: 'right', kind: 'toc-stream', sizePt: ln.sizePt || sizePt, items: ln.itemBoxes
@@ -213,6 +219,9 @@ function stampTocLayout(page, settings, measure) {
         const lines = buildStreamLines(items);
         let ly = y;
         for (const ln of lines) {
+          // **תיקון TOC-STREAM-LINK-Y (29.11, מאוחר):** כמו ב-stream-cont — הטבעת
+          // ה-y של שורת הזרם בתיבות הקישור פר-פריט (בלי זאת: NaN בהקרנות).
+          for (const ib of ln.itemBoxes) ib.y = ly;
           layout.push({
             x: GEO.TOC_NUM_X, y: ly, w: streamW, h: 26, words: ln.words, spaceW: ln.spaceW,
             align: 'right', kind: 'toc-stream', sizePt: ln.sizePt || sizePt, items: ln.itemBoxes
@@ -253,6 +262,9 @@ function stampTocLayout(page, settings, measure) {
         let sy = y + titleBase + Math.max(0, lineTexts.length - 1) * TOC_STREAM_TITLE_PITCH;
         const lines = buildStreamLines(items);
         for (const ln of lines) {
+          // **תיקון TOC-STREAM-LINK-Y (29.11, מאוחר):** כמו ב-stream-cont/group —
+          // הטבעת ה-y של שורת הזרם בתיבות הקישור פר-פריט (בלי זאת: NaN).
+          for (const ib of ln.itemBoxes) ib.y = sy;
           layout.push({
             x: GEO.TOC_NUM_X, y: sy, w: streamW, h: 26, words: ln.words, spaceW: ln.spaceW,
             align: 'right', kind: 'toc-stream', sizePt: ln.sizePt || sizePt, items: ln.itemBoxes

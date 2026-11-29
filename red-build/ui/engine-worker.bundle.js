@@ -22311,6 +22311,12 @@ function stampTocLayout(page, settings, measure) {
         const lines = buildStreamLines(row.items || []);
         let ly = y;
         for (const ln of lines) {
+          // **תיקון TOC-STREAM-LINK-Y (29.11, מאוחר):** תיבת הקישור פר-פריט חייבת
+          // את ה-y של שורת הזרם שלה — buildStreamLines יודע רק x/w/h (ה-y
+          // של השורה נקבע כאן). בלי זאת הקישור נולד בלי y ⇒ הקרנה שבורה
+          // בכל היעדים (NaN ב-PDF — תיבות בגובה 0 בתחתית העמוד; top:NaNpx
+          // ב-DOM/HTML).
+          for (const ib of ln.itemBoxes) ib.y = ly;
           layout.push({
             x: GEO.TOC_NUM_X, y: ly, w: streamW, h: 26, words: ln.words, spaceW: ln.spaceW,
             align: 'right', kind: 'toc-stream', sizePt: ln.sizePt || sizePt, items: ln.itemBoxes
@@ -22327,6 +22333,9 @@ function stampTocLayout(page, settings, measure) {
         const lines = buildStreamLines(items);
         let ly = y;
         for (const ln of lines) {
+          // **תיקון TOC-STREAM-LINK-Y (29.11, מאוחר):** כמו ב-stream-cont — הטבעת
+          // ה-y של שורת הזרם בתיבות הקישור פר-פריט (בלי זאת: NaN בהקרנות).
+          for (const ib of ln.itemBoxes) ib.y = ly;
           layout.push({
             x: GEO.TOC_NUM_X, y: ly, w: streamW, h: 26, words: ln.words, spaceW: ln.spaceW,
             align: 'right', kind: 'toc-stream', sizePt: ln.sizePt || sizePt, items: ln.itemBoxes
@@ -22367,6 +22376,9 @@ function stampTocLayout(page, settings, measure) {
         let sy = y + titleBase + Math.max(0, lineTexts.length - 1) * TOC_STREAM_TITLE_PITCH;
         const lines = buildStreamLines(items);
         for (const ln of lines) {
+          // **תיקון TOC-STREAM-LINK-Y (29.11, מאוחר):** כמו ב-stream-cont/group —
+          // הטבעת ה-y של שורת הזרם בתיבות הקישור פר-פריט (בלי זאת: NaN).
+          for (const ib of ln.itemBoxes) ib.y = sy;
           layout.push({
             x: GEO.TOC_NUM_X, y: sy, w: streamW, h: 26, words: ln.words, spaceW: ln.spaceW,
             align: 'right', kind: 'toc-stream', sizePt: ln.sizePt || sizePt, items: ln.itemBoxes
@@ -29957,10 +29969,17 @@ function appendLineSep(container, doc, isFirstLogicalLine) {
  * שכבת-טקסט שקופה שומרת בחירה/העתקה/נגישות ואת ספירת המילים של האודיט
  * החי (חוזה §8.2) — הדיו עצמו מהמסלולים בלבד, מקור סמכות אחד.
  *
- * גופן/גליף חסר או סביבה בלי SVG API = אבחון גלוי (dataset + onDiagnostic)
- * ונפילה מאובחנת לטקסט — לא השלמה שקטה ולא קריסת עמוד שלמה. גופני CFF
- * אינם בהיקף (כמו subsetting ה-GID של שלב F ב-PDF — no-glyf-loca) —
- * שגיאה מקודדת, לא ציור שגוי.
+ * **חוזה fallback בטוח (תיקון חסם שלב G — נספח ביקורת 29.11 §5.3):**
+ * לפני יצירת/הוספת SVG מבוצע preflight לכל הגליפים של כל הפרוסות הצובעות.
+ * או שכל הגליפים של המילה תקינים ונציירים, או שכל המילה נופלת לטקסט גלוי
+ * מאובחן (return false ⇒ ה-caller מציג textContent גלוי) — אין ציור חלקי
+ * ואין שכבת-טקסט שקופה בלי דיו. גליף ש-pathOf(gid) שלו null **בלי** errorOf
+ * הוא גליף ריק חוקי (רווח/בקרה — אפס דיו, כמו ב-PDF); לעומת זאת has(gid)=false
+ * או errorOf(gid) שאינו null (gid-out-of-range/composite-cycle/composite-depth/
+ * composite-point-matching/component-out-of-range) ⇒ אבחון מפורש עם
+ * fontId/gid/קוד-שגיאה ונפילה של כל המילה. גופני CFF אינם בהיקף (כמו
+ * subsetting ה-GID של שלב F ב-PDF — no-glyf-loca) — שגיאה מקודדת ברמת
+ * הגופן, לא ציור שגוי.
  *
  * @returns {boolean} האם הוקרן דיו-גליף (true) או שהמילה נפלה לטקסט (false)
  */
@@ -29977,6 +29996,7 @@ function appendShapedWord(span, wd, ml, doc, sctx) {
   }
   // פענוח כל גופני המילה קודם — אין ציור חלקי (כל הפרוסות או כלום)
   const fonts = [];
+  const segFonts = []; // fnt לכל פרוסה — לאבחון מפורש (fontId) ב-preflight
   for (const seg of sg.segs) {
     const fnt = ml.shapedFonts ? ml.shapedFonts[seg.f] : null;
     if (!fnt) {
@@ -30008,6 +30028,42 @@ function appendShapedWord(span, wd, ml, doc, sctx) {
       return false;
     }
     fonts.push(src);
+    segFonts.push(fnt);
+  }
+  // **תיקון חסם שלב G (נספח ביקורת 29.11 §5.3):** preflight לכל הגליפים של
+  // כל הפרוסות הצובעות **לפני** יצירת/הוספת SVG — או שכל הגליפים של המילה
+  // תקינים ונציירים, או שכל המילה נופלת לטקסט גלוי מאובחן. לפני התיקון
+  // הוסף שכבת-טקסט שקופה והוחזר true גם כשגליף חסר/שגוי לא צויר (errorOf
+  // לא נצרך כלל) ⇒ גליף בלתי-נראה ללא fallback. פרוסות אפס-דיו (בקרה)
+  // לא נבדקות — כמו ה-PDF (emitShapedWord מדלג עליהן לפני cidOf).
+  for (let si = 0; si < sg.segs.length; si++) {
+    const seg = sg.segs[si];
+    const src = fonts[si];
+    const fnt = segFonts[si];
+    let totalUnits = 0;
+    for (const g of seg.g) totalUnits += g[2];
+    if (!(totalUnits > 0) || !(seg.w > 0)) continue; // פרוסת תווי-בקרה — אפס דיו (כמו ה-PDF)
+    for (const g of seg.g) {
+      const gid = g[0];
+      if (!src.has(gid)) {
+        const mkey = String(fnt.fontId) + '|' + String(gid);
+        if (!sctx.missingGids.has(mkey)) {
+          sctx.missingGids.add(mkey);
+          sctx.diags.push({ kind: 'pmr-shaped-gid-missing', fontId: fnt.fontId, gid });
+        }
+        return false;
+      }
+      const oerr = src.errorOf(gid);
+      if (oerr) {
+        const ekey = String(fnt.fontId) + '|' + String(gid) + '|' + String(oerr);
+        if (!sctx.outlineErrors.has(ekey)) {
+          sctx.outlineErrors.add(ekey);
+          sctx.diags.push({ kind: 'pmr-shaped-gid-outline-error', fontId: fnt.fontId, gid, error: oerr });
+        }
+        return false;
+      }
+      // pathOf(gid)===null בלי errorOf ⇒ גליף ריק חוקי (רווח/בקרה) — אפס דיו, כמו ה-PDF
+    }
   }
   // קו-בסיס — אותה העדפה כמו ה-PDF: מילה ← שורה ← נוסחת הנפילה (emitLines)
   const baselineAbs = wd.baselineY != null ? wd.baselineY
@@ -30042,20 +30098,17 @@ function appendShapedWord(span, wd, ml, doc, sctx) {
       const gid = g[0];
       const originX = flowPx + g[4] * scale;      // היסט x מה-shaping
       const originY = baselineRel - g[5] * scale;  // היסט y (מעלה חיובי)
-      if (src.has(gid)) {
-        const d = src.pathOf(gid);
-        if (d) {
-          const path = doc.createElementNS(NS, 'path');
-          path.setAttribute('d', d);
-          const s6 = Math.round(scale * 1e6) / 1e6;
-          path.setAttribute('transform', `translate(${px2(originX)} ${px2(originY)}) scale(${s6} ${-s6})`);
-          path.setAttribute('fill', 'currentColor'); // צבע המילה מה-CSS של ה-span
-          svg.appendChild(path);
-          painted++;
-        }
-      } else if (!sctx.missingGids.has(gid)) {
-        sctx.missingGids.add(gid);
-        sctx.diags.push({ kind: 'pmr-shaped-gid-missing', fontId: ((ml.shapedFonts || [])[seg.f] || {}).fontId || null, gid });
+      // preflight הבטיח: has(gid) ואין errorOf — pathOf null כאן הוא רק גליף
+      // ריק חוקי (רווח/בקרה) שאין לו דיו, כמו ב-PDF; אין מקרה "חסר" בכלל.
+      const d = src.pathOf(gid);
+      if (d) {
+        const path = doc.createElementNS(NS, 'path');
+        path.setAttribute('d', d);
+        const s6 = Math.round(scale * 1e6) / 1e6;
+        path.setAttribute('transform', `translate(${px2(originX)} ${px2(originY)}) scale(${s6} ${-s6})`);
+        path.setAttribute('fill', 'currentColor'); // צבע המילה מה-CSS של ה-span
+        svg.appendChild(path);
+        painted++;
       }
       flowPx += g[2] * scale; // התקדמות המודל — אחרי קביעת המיקום (כמו ה-PDF)
     }
@@ -30069,7 +30122,9 @@ function appendShapedWord(span, wd, ml, doc, sctx) {
   if (span.style) span.style.width = `${px2(wd.w)}px`; // תיבת המילה מהמודל (לא מהדפדפן)
   span.appendChild(svg);
   span.appendChild(txt);
-  void painted; // אפס מסלולים חוקי (מילת בקרה/רווח) — הטקסט שקוף והדיו אפס, כמו ב-PDF
+  void painted; // אפס מסלולים כאן הוא מצב חוקי בלבד: כל הגליפים עברו preflight
+  // (אין שגיאה, אין GID חסר) — מילת בקרה/רווח שאין לה דיו, בדיוק כמו ב-PDF.
+  // גליף שגוי היה מחזיר false לפני יצירת ה-SVG — המילה הייתה מוצגת כטקסט גלוי.
   return true;
 }
 
@@ -30207,7 +30262,10 @@ function renderModelPage(mp, settings, doc, opts = {}) {
   // (תצוגה חיה: preview-tab; ייצוא HTML: exportHtmlFromModel — שניהם מספקים
   // את אותם בתים שנמדדו/עוצבו ב-Worker לפי זהות תוכן fontId|sourceHash).
   // מודל עם רשומות sg בלי ספק = אבחון גלוי — לא השלמה שקטה.
-  const sctx = { provider: typeof opts.shapedGlyphs === 'function' ? opts.shapedGlyphs : null, sources: new Map(), missingGids: new Set(), diags };
+  // **תיקון חסם שלב G (29.11 §5.3):** outlineErrors לדה-דופ של אבחוני
+  // pmr-shaped-gid-outline-error (fontId|gid|error) — כמו missingGids, מנע
+  // הצפה כשאותו גליף שגוי חוזר במילים רבות. ה-fallback עצמו פר-מילה.
+  const sctx = { provider: typeof opts.shapedGlyphs === 'function' ? opts.shapedGlyphs : null, sources: new Map(), missingGids: new Set(), outlineErrors: new Set(), diags };
   const geo = mp.geometry || {};
   const root = doc.createElement('article');
   root.className = (PT_CLASS[mp.type] || 'page') + ' pmr-page';
