@@ -512,7 +512,7 @@ function boot() {
   const mount = document.getElementById('app');
   if (!mount) return;
   injectPageBaseCss();
-  const ASSET_VERSION = '2026-11-29-p1-images-b'; // cache-busting: מנע גרסה מיושנת מהמטמון אחרי פריסה
+  const ASSET_VERSION = '2026-11-29-p1-images-c'; // cache-busting: מנע גרסה מיושנת מהמטמון אחרי פריסה
   // **S5.2:** התעבורה מקבלת מפעל () => new Worker(url) במקום מופע קיים —
   // cancel/קריסה (terminate) נטרלו בעבר את המנוע לצמיתות; עכשיו הפוסט הבא
   // בונה מופע חדש מאותו URL (כולל ?v=). בלי זה כל בקשה אחרי ביטול הוחברה
@@ -850,6 +850,9 @@ function createApp(doc, opts = {}) {
    */
   async function openProjectZipFile(bytes, fileName) {
     try {
+      // **P1 (29.11):** נרמול הגנתי — ArrayBuffer גולמי (קריאות חיצוניות/בדיקות
+      // חיות) הופך ל-Uint8Array; המוצר עצמו מעביר Uint8Array מ-pickBinaryFile.
+      if (bytes instanceof ArrayBuffer) bytes = new Uint8Array(bytes);
       if (!bytes || !bytes.length) { status.setNotice('פתיחת הפרויקט נכשלה: הקובץ ריק'); return false; }
       status.setEngineState('working', { label: 'פותח פרויקט…' });
       const res = await engine.requestImportProject({ bytes });
