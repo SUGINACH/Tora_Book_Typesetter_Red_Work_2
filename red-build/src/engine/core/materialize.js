@@ -637,7 +637,11 @@ function projectStampedRows(n, x, w, yTop, opts) {
     // של המקרין המורשת ממרז את **כל** שורות הערת-הצד — כולל האחרונה (נמדד
     // בייחוס: מרכז קבוע, סטייה 0.00 על n=11,840 שורות). המרזב התחתון נשאר
     // ביישור-מלא + אחרונה-לימין (כמו .note-line של המקור) — מצב ברירת המחדל.
+    // **תיקון P1 (29.11 — יישור לפי הטור):** align 'left' — עוגן בטור הימני,
+    // הדיו נצמד לשפה השמאלית של התיבה (לכיוון הטור): שורות מלאות מתמלאות
+    // כרגיל באותה מתמטיקת יישור-מלא; השורה האחרונה בשפה השמאלית.
     const centerAlign = opts.align === 'center';
+    const leftAlign = opts.align === 'left';
     let gapW = spaceW;
     if (!centerAlign && !isLast && gaps > 0 && sumW + gaps * spaceW < gw) gapW = (gw - sumW) / gaps;
     const y = yTop + pad + li * lineH;
@@ -647,7 +651,10 @@ function projectStampedRows(n, x, w, yTop, opts) {
     // שאחרי המילה השמאלית ביותר מנפח את התיבה משמאל; האמת ממורכזת על הדיו:
     // עוגן ההתחלה מוסט שמאלה בחצי אותו רווח (נמדד: מרכז הדיו יורד מ-712.9 ל-711.6px
     // — מרכז עמודת-השוליים בייחוס, סטייה 0.00).
-    let cursor = centerAlign ? gx + (gw + sumW + gaps * gapW) / 2 - gapW / 2 : gx + gw;
+    let cursor;
+    if (centerAlign) cursor = gx + (gw + sumW + gaps * gapW) / 2 - gapW / 2;
+    else if (leftAlign) cursor = isLast ? gx + sumW + gaps * gapW : gx + gw; // אחרונה: שפה שמאלית; מלאה: דיו על כל הרוחב
+    else cursor = gx + gw; // 'right' — היסטורי (מרזב תחתון)
     for (const t of live) {
       cursor -= t.w;
       const wd = { text: t.text, x: cursor, w: t.w, sizePt, baselineY, fontKey: opts.fontKey,
@@ -827,6 +834,14 @@ function projectEndnotePage(page, settings, measure, out, production) {
  * boxChrome) והטקסט בתוך הריפוד — אותה גיאומטריה שהוקצתה (§11).
  */
 function projectSideNotes(page, settings, measure, out) {
+  // **תיקון P1 (29.11 — יישור כותרות-צד לפי הטור; פריסת-על §7.2):** ברירת
+  // המחדל נשארת **ממורכזת** (G4/RC-4d — זהה-ביטים למצב שקדם להגדרה). מצב
+  // 'column' — היישור עוקב אחרי הטור המארח: הערה בשוליים הימניים (עוגן בטור
+  // הימני) תיושר שמאלה — לכיוון הטור; הערה בשוליים השמאליים — ימינה. הכרעת
+  // ה-x/המדיניות נקבעת **כאן במנוע** (מיקומי המילים אבסולוטיים מהמודל) —
+  // המקרינים רק מציירים; אין CSS-only ואין חישוב חדש בהקרנה.
+  const colAlignMode = settings['side-note-align'] === 'column';
+  const pageW = Number(out.width) > 0 ? Number(out.width) : (page.template && page.template.contentBox && page.template.contentBox.right) || 0;
   for (const sn of page.sideNotes) {
     if (sn.yTop == null) continue; // רק המוקמות בפועל (placeSideNotes)
     // גודל הגוף מהחותמת (פריט עוגן מורחב יכול להצהיר גודל משלו — §11)
@@ -834,6 +849,8 @@ function projectSideNotes(page, settings, measure, out) {
     const isBox = sn.itemKind === 'info-box';
     const chrome = sn.boxChrome || { pad: 0, border: 0 };
     const boxW = (sn.boxSpec && Number(sn.boxSpec.widthPx) > 0) ? sn.boxSpec.widthPx : sn.colWidth;
+    const boxOnRight = pageW > 0 && (Number(sn.x) + boxW / 2) > pageW / 2;
+    const alignPolicy = colAlignMode ? (boxOnRight ? 'left' : 'right') : 'center';
     if (isBox) {
       // רקע ומסגרת התיבה — מהחוזה בלבד, באותו ערוץ עיטורים של ה-PDF
       const hPt = out.height * (72 / 96);
@@ -861,14 +878,14 @@ function projectSideNotes(page, settings, measure, out) {
       sizePt, fontKey: 'margin',
       color: colorOfSetting(settings['s-note-body-color']), measure,
       padPx: isBox ? chrome.pad + chrome.border : 0,
-      align: 'center' // **G4/RC-4d:** הערות-צד ממורכזות כמו המקור (מרזב: יישור מלא)
+      align: alignPolicy // **G4/RC-4d:** ממורכז כברירת מחדל; 'column' ⇒ לפי הטור (P1 29.11)
     });
     if (!rec) { pushStampDiagnostic(out, 'side-note', page, sn); continue; } // §9.8
     rec.lines.forEach((line) => {
       out.lines.push({
         x: sn.x, y: line.y, w: boxW, h: sn.lineH,
         words: line.words.map(wd => ({ text: wd.text, x: wd.x, w: wd.w, sizePt: wd.sizePt, fontKey: wd.fontKey })),
-        align: 'right', kind: isBox ? 'info-box' : 'side-note', level: sn.level != null ? sn.level : null,
+        align: alignPolicy, kind: isBox ? 'info-box' : 'side-note', level: sn.level != null ? sn.level : null,
         isLast: true, sizePt, baselineY: null,
         tokenId: sn.anchorToken != null ? sn.anchorToken : (sn.ownToken != null ? sn.ownToken : null)
       });

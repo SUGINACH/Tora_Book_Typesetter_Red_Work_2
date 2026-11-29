@@ -212,6 +212,48 @@ function resolveFontForGrapheme(alias, requiredCodePoints, opts = {}) {
       diagnostics
     };
   }
+  // **תיקון mixed-font/grapheme (29.11, פריסת־על §10 P1):** אף מועמד מוגדר
+  // (מבוקש/מחסנית/ברירת מחדל) אינו מכסה את כל הסקלארים של הגרפמה — מיצו
+  // מנגנון "סריקת רישום" לפני הכרזת כישלון: כל **שאר** הגופנים הרשומים,
+  // בסדר רישום דטרמיניסטי (Map שומר סדר הכנסה), נבדקים לכיסוי **מלא**
+  // של הגרפמה. זהו פתרון כיסוי ברמת ה-EGC בשלמותו — אין פיצול גרפמה
+  // (חוזה המקור: מעבר גופן רק בין EGC-ים; base/mark/ZWJ לעולם לא נפצלים)
+  // ואין מנוע שני. הבחירה מתועדת בשרשרת (reason 'registered-sweep') ובפולבק.
+  // גרפמה שאף גופן רשום אינו מכסה כולה ⇒ נותרת כשל מאובחן גלוי
+  // (font-unavailable-for-grapheme) — לא נפילה שקטה ולא השלמה חלקית.
+  {
+    const triedFontIds = new Set(fallbackChain.filter((e) => e.fontId != null).map((e) => String(e.fontId)));
+    for (const [sweepFontId, record] of _fonts) {
+      if (triedFontIds.has(String(sweepFontId))) continue;
+      const cmap = record.font && record.font.charToGlyph;
+      const missing = codePoints.filter((codePoint) => {
+        if (!cmap || typeof cmap.get !== 'function') return true;
+        const gid = cmap.get(codePoint);
+        return !Number.isSafeInteger(gid) || gid <= 0 || gid >= record.numGlyphs;
+      });
+      if (missing.length) {
+        fallbackChain.push({ alias: record.face, fontId: String(sweepFontId), chosen: false, reason: 'registered-sweep', missingCodePoints: missing });
+        continue;
+      }
+      fallbackChain.push({ alias: record.face, fontId: String(sweepFontId), chosen: true, reason: 'registered-sweep' });
+      diagnostics.push({
+        code: 'grapheme-coverage-registered-sweep',
+        alias: record.face,
+        fontId: String(sweepFontId),
+        message: 'Grapheme covered by a registered font outside the configured chain (registered sweep)'
+      });
+      return {
+        ok: true,
+        fontId: String(sweepFontId),
+        record,
+        requestedAlias,
+        chosenAlias: record.face,
+        fallbackUsed: true,
+        fallbackChain,
+        diagnostics
+      };
+    }
+  }
   return {
     ok: false,
     code: 'grapheme-font-coverage-unavailable',

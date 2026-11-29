@@ -2220,6 +2220,23 @@ const BINDINGS = [
     "note": null
   },
   {
+    "id": "side-note-align",
+    "control": "sel-snote-align",
+    "panel": "הערות שוליים וסיום",
+    "panelKey": "NOTES",
+    "labelHe": "יישור כותרות-הצד (ממורזן/לפי הטור)",
+    "type": "enum",
+    "def": "center",
+    "enum": [
+      "center",
+      "column"
+    ],
+    "min": null,
+    "max": null,
+    "step": null,
+    "note": null
+  },
+  {
     "id": "f-note-body-color",
     "control": "inp-fnote-body-color",
     "panel": "הערות שוליים וסיום",

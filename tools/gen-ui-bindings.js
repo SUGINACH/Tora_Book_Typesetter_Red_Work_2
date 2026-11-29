@@ -61,6 +61,8 @@ const L = {
   'fn-placement-mode': 'מנגנון הצבת הערות (גוף תחילה / ישן)',
   'endnote-title-text': 'כותרת עמודי הערות', 'endnote-columns': 'מספר טורי הערות־סיום',
   'f-note-body-font': 'גופן גוף הערת־שוליים', 's-note-body-font': 'גופן גוף הערת־צד',
+  // **P1 (29.11):** יישור כותרות-הצד — ממורזן (ברירת מחדל) או לפי הטור המארח.
+  'side-note-align': 'יישור כותרות-הצד (ממורזן/לפי הטור)',
   'fn-bar-max-height-px': 'תקרת גובה סרגל הערות (px)', 'long-footnote-policy': 'מדיניות הערה ארוכה',
   // QUALITY
   'prevent-widows-top': 'מנע אלמנות בראש עמוד', 'prevent-widows-bottom': 'מנע אלמנות בסוף עמוד',

@@ -86,7 +86,16 @@ function measureContextFor(kind, settings, opts = {}, measure = null) {
     const imudProf = !!(settings && (settings['_layout-profile'] === 'imud' || settings._imudRaw));
     const sizePt = Number(opts.sizePt) > 0 ? Number(opts.sizePt)
       : (imudProf ? (Number(SZ_CORE.marginNote) || 6) : bodyPt * 0.75);
-    const fontName = opts.fontName || settings['s-note-body-font'];
+    // **תיקון H7/side-heading (29.11, פריסת-על P1 — ריווח מילים בכותרות הצד):**
+    // משפחת המדידה = **משפחת הרינדור** של הערת-הצד ('margin' ⇒ Hadassah
+    // Friedlaender — אותו גופן ב-DOM (KEY_FAMILY) וב-PDF (/F6, ToraMargin
+    // המקור)). עד כאן המדידה רצה בגוף המסמך (Frank Ruhl Libre) בעוד הדיו
+    // הוצב ב-Hadassah ⇒ רוחבי מילים/רווחים חסרי-תוקף — התסמין שדווח:
+    // ריווח חריג בין מילים בכותרות-צד והצטברות/חפיפה. stampNote מעביר את
+    // המשפחה למודד; בסביבה ללא רישום — נפילה לגוף+פקטור (התנהגות קודמת,
+    // מתועדת ב-fontName המוחזר ובדוח הפקטורים).
+    const MARGIN_FAMILY = 'Hadassah Friedlaender';
+    const fontName = opts.fontName || MARGIN_FAMILY;
     const fallbackW = Math.max(60, Math.round(settings._outerMarginPx || 120) - 12);
     // **G4/RC-4c (i004):** בפרופיל IMUD הפיץ' המכויל — GEO.MN_PITCH (9.6px =
     // 6pt×1.2×4/3, כמו המקור; נמדד בייחוס). היה Math.round(6×1.333×1.15)=9 —
@@ -97,7 +106,12 @@ function measureContextFor(kind, settings, opts = {}, measure = null) {
       lineH: imudLineH,
       widthPx: Number(opts.widthPx) > 0 ? Math.round(Number(opts.widthPx)) : (settings._sideNoteColWidthPx || fallbackW),
       fontName,
-      factor: implB ? 1 : (SIDE_NOTE_FONT_FACTORS[fontName] || (fontName && fontName !== settings['body-font'] ? 1.08 : 1))
+      // **תיקון H7 (29.11):** פקטור הקירוב (סביבה ללא רישום המשפחה) נשאר
+      // **ההיסטורי** — לפי s-note-body-font, בדיוק כפי שהיה (גוף=1, אחרת
+      // פקטור הסופר-רשימה) ⇒ A/B בסביבת table זהה-ביטים. כשהמשפחה רשומה —
+      // stampNote מודד במטריקות אמת שלה (מנגנון measure.registeredFamilies)
+      // והפקטור מנוטרל שם (מדידה=דיו).
+      factor: implB ? 1 : (SIDE_NOTE_FONT_FACTORS[settings['s-note-body-font']] || (settings['s-note-body-font'] && settings['s-note-body-font'] !== settings['body-font'] ? 1.08 : 1))
     };
   }
   if (kind === NOTE_KINDS.ENDNOTE) {
@@ -172,27 +186,38 @@ function __stampStats() {
 function stampNote(note, settings, measure, kind, opts = {}) {
   const ctx = measureContextFor(kind, settings, opts, measure);
   if (note.stampCtx && note.stampCtx.kind === ctx.kind
-    && note.stampCtx.widthPx === ctx.widthPx && note.stampCtx.sizePt === ctx.sizePt) {
+    && note.stampCtx.widthPx === ctx.widthPx && note.stampCtx.sizePt === ctx.sizePt
+    && String(note.stampCtx.fontName || '') === String(ctx.fontName || '')) { // **H7 (29.11):** משפחת המדידה חלק מזהות החותמת
     return note; // כבר נמדדה בדיוק בהקשר הזה — לא מודדים שוב
   }
   _stampStats.calls.push(`${ctx.kind}:${note.noteId || note.tokenId || ''}#${note.noteIndex != null ? note.noteIndex : ''}`);
   const text = scrubNoteText(note.text);
   const words = text.split(/\s+/).filter(Boolean);
-  const spaceW = measure(' ', ctx.sizePt) * ctx.factor;
+  // **תיקון H7 (29.11):** כל מדידה כאן עוברת את משפחת ההקשר (ctx.fontName) —
+  // מודד פר-משפחה בצד ה-pipeline (דפוס ה-TOC). משפחה **רשומה** ⇒ מטריקות
+  // אמת של גופן הרינדור והפקטור מנוטרל (mCtx.factor=1 — המדידה היא הדיו);
+  // משפחה ריקה/לא-רשומה ⇒ המודד הכללי + הפקטור ההיסטורי (התנהגות קודמת,
+  // A/B בסביבת table זהה-ביטים). כך החותמת נושאת את רוחבי הדיו שיצויר.
+  const fam = ctx.fontName && String(ctx.fontName).trim() ? String(ctx.fontName) : null;
+  const famReal = !!(fam && measure && measure.registeredFamilies
+    && typeof measure.registeredFamilies.has === 'function' && measure.registeredFamilies.has(fam));
+  const mCtx = famReal ? { ...ctx, factor: 1 } : ctx;
+  const mFam = (t, s) => (fam ? measure(t, s, fam) : measure(t, s));
+  const spaceW = mFam(' ', mCtx.sizePt) * mCtx.factor;
   const mkTxt = note.marker != null && String(note.marker) !== '' ? String(note.marker) : '';
-  const mkGlyphW = mkTxt ? measure(mkTxt, ctx.sizePt) * ctx.factor : 0;
+  const mkGlyphW = mkTxt ? mFam(mkTxt, mCtx.sizePt) * mCtx.factor : 0;
   const markerW = mkTxt ? mkGlyphW + spaceW : 0;
   const isCont = note.isContinuation === true || note.mode === 'split-rest';
-  const contMarkW = isCont ? measure(CONTINUATION_MARK, ctx.sizePt) * ctx.factor + spaceW : 0;
+  const contMarkW = isCont ? mFam(CONTINUATION_MARK, mCtx.sizePt) * mCtx.factor + spaceW : 0;
   // **תיקון פרוסה 2 (§9):** הקידומות של שורה 0 — הסמן **וגם סימון ההמשך** —
   // נכנסות לתקציב השורה. בעבר ההמשכים נמדדו בלי '(המשך)' בזמן ששני הרנדרים
   // ציירו אותו ⇒ השורה הראשונה של כל המשך הייתה צרה בכ~30px מהמצויר.
   // הערות-צד עם counterMark — אותו תיקון (הסמן מוצג ולא תוקצב).
   const cmTxt = (!isCont && note.counterMark != null && String(note.counterMark) !== '') ? String(note.counterMark) : '';
-  const cmGlyphW = cmTxt ? measure(cmTxt, ctx.sizePt) * ctx.factor : 0;
+  const cmGlyphW = cmTxt ? mFam(cmTxt, mCtx.sizePt) * mCtx.factor : 0;
   const counterMarkW = cmTxt ? cmGlyphW + spaceW : 0;
   const prefixW = contMarkW + markerW + counterMarkW;
-  const { rows } = wrapNoteWords(words, ctx, measure, prefixW, spaceW);
+  const { rows } = wrapNoteWords(words, mCtx, mFam, prefixW, spaceW);
   note.noteRows = rows;
   note.noteWords = words;
   note.heightPx = Math.round(rows.length * ctx.lineH * 1000) / 1000;
@@ -203,7 +228,7 @@ function stampNote(note, settings, measure, kind, opts = {}) {
   note.contMarkW = contMarkW ? Math.round(contMarkW * 1000) / 1000 : 0;
   note.counterMarkW = counterMarkW ? Math.round(counterMarkW * 1000) / 1000 : 0;
   note.spaceW = Math.round(spaceW * 1000) / 1000;
-  note.stampCtx = { kind: ctx.kind, sizePt: ctx.sizePt, widthPx: ctx.widthPx, lineH: ctx.lineH, factor: ctx.factor };
+  note.stampCtx = { kind: ctx.kind, sizePt: ctx.sizePt, widthPx: ctx.widthPx, lineH: ctx.lineH, factor: mCtx.factor, ...(fam ? { fontName: fam } : {}), ...(famReal ? { familyMetrics: true } : {}) };
   return note;
 }
 

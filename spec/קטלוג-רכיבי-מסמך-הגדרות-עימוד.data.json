@@ -217,7 +217,7 @@
     }
   },
   "counts": {
-    "settings": 257,
+    "settings": 258,
     "auditRows": 253,
     "legacyDefaults": 265,
     "dispositionEntries": 169,
@@ -4532,6 +4532,34 @@
       "consumers": "output/geometry-projector, output/dom-renderer",
       "readBy": "engine/output/geometry-projector.js",
       "affects": "visual-only"
+    },
+    {
+      "id": "side-note-align",
+      "control": "sel-snote-align",
+      "panel": "הערות שוליים וסיום",
+      "panelKey": "NOTES",
+      "label": "יישור כותרות-הצד (ממורזן/לפי הטור)",
+      "type": "enum",
+      "default": "center",
+      "options": [
+        "center",
+        "column"
+      ],
+      "min": null,
+      "max": null,
+      "step": null,
+      "note": "P1 (29.11, פריסת-על §7.2 — דרישת משתמש היסטורית): center = ברירת המחדל (G4/RC-4d — ממורזט כמו המקור, אפס שינוי); column = היישור עוקב אחרי הטור המארח — הערה בשוליים הימניים תיושר שמאלה ובשמאליים ימינה; ההכרעה במנוע (מיקומי מילים אבסולוטיים) ומוקרנת ללא חישוב חדש. אין לבלבל עם D-120 (כותרות עליונות).",
+      "element": {
+        "code": "notes",
+        "name": "מערכת ההערות",
+        "description": "מיקום, מספור, מדידה, פיצול וגופני ההערות."
+      },
+      "description": "יישור כותרות-הצד/הערות-הצד: ממורזן (ברירת המחדל) או לפי הטור המארח.",
+      "history": "P1: 29.11 — הגדרה חדשה (דרישת משתמש היסטורית; נסגרה יחד עם תיקון ריווח המילים בכותרות-הצד); consumers: core/materialize.",
+      "legacyKeys": [],
+      "consumers": "core/materialize",
+      "readBy": "engine/core/materialize.js<br>engine/core/settings-registry.js",
+      "affects": "layout"
     },
     {
       "id": "fn-bar-max-height-px",

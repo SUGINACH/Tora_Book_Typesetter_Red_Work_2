@@ -332,6 +332,7 @@ var __paths = {
   "src/engine/core/pipeline.js|../typography/font-resolution": "src/engine/typography/font-resolution.js",
   "src/engine/core/pipeline.js|../extensions/style-schema": "src/engine/extensions/style-schema.js",
   "src/engine/core/pipeline.js|../extensions/apply-styles": "src/engine/extensions/apply-styles.js",
+  "src/engine/core/pipeline.js|../typography/measure-api": "src/engine/typography/measure-api.js",
   "src/engine/core/pipeline.js|../decoration/ornament-fit": "src/engine/decoration/ornament-fit.js",
   "src/engine/core/pipeline.js|../typography/measure-api": "src/engine/typography/measure-api.js",
   "src/engine/core/pipeline.js|../../audit/stage-snapshots": "src/audit/stage-snapshots.js",
@@ -1292,6 +1293,10 @@ function typeset(rawText, settingsIn, env = {}) {
   // **S12 (REQ-LB-01 impl B):** measure-impl = table (ברירת מחדל — רציפות S1–S11) | font-metrics
   // (טבלאות אמת מגופן רשום — hmtx/cmap/kern/GPOS; registerFont מפורש, אין רשת).
   const api = new MeasureAPI(settings, resolveMeasureImpl(settings));
+  // **תיקון H7 (29.11):** מטמון מודדים פר-משפחה לחותמות ההערות + תמונת
+  // המשפחות הרשומות בפועל (Map family→font; .has לצרכני החותמות).
+  const _famMeasureCache = new Map();
+  const _registeredFamilies = require('../typography/measure-api').registeredFonts;
   // **S70 (R7-M4):** עטיפת מדידה משותפת עם סימון המימוש. פקטורי הגופן
   // (NOTE_FONT_FACTORS וכו') הם תיקון לטבלה של impl A ('table'); ב-impl B
   // ('font-metrics') המטריקות מדויקות והכפלה הייתה מנפחת רוחבים ומסיטה
@@ -1319,8 +1324,30 @@ function typeset(rawText, settingsIn, env = {}) {
       impl: 'shaped-v1', direction: 'rtl', defaultFamily: settings['body-font'] || null
     });
   }
-  const measureWithImpl = (t, s) => api.measureTextWidth(t, s);
+  const measureWithImpl = (t, s, fam) => {
+    // **תיקון H7/side-heading (29.11, פריסת-על P1 — מדידה=דיו):** מדידה
+    // פר-משפחה לחותמות ההערות (דפוס ה-TOC): משפחה רשומה שאינה הגוף ⇒
+    // MeasureAPI נפרדת במימוש font-metrics (hmtx אמת של אותו גופן) —
+    // כך נמדדות הערות-הצד בגופן שמצייר אותן (Hadassah/margin), לא בגוף
+    // המסמך. משפחה לא-רשומה/ריקה ⇒ המודד הכללי (התנהגות קודמת, A/B
+    // בסביבת table זהה-ביטים). מופעים נשמרים במטמון לכל הריצה.
+    if (fam && String(fam).trim() && String(fam).trim() !== String(settings['body-font'] || '')) {
+      const f = String(fam).trim();
+      if (_registeredFamilies.has(f)) {
+        let m = _famMeasureCache.get(f);
+        if (!m) {
+          m = new MeasureAPI({ ...settings, 'body-font': f }, 'font-metrics');
+          _famMeasureCache.set(f, m);
+        }
+        return m.measureTextWidth(t, s);
+      }
+    }
+    return api.measureTextWidth(t, s);
+  };
   measureWithImpl.impl = api.impl;
+  // גישה לצרכני החותמות (notes-model): אילו משפחות רשומות בפועל — משפחה
+  // רשומה מנטרלת את פקטור הקירוב (המדידה היא מטריקות אמת).
+  measureWithImpl.registeredFamilies = _registeredFamilies;
   // **שלב 3 (§3.1-2) → מקטע ב׳ (הוראה §6):** נכסי המסמך שהגיעו מה-Worker
   // כבר חוברו לבניית המודל וזורמים למדידה דרך ctx.assetResolver של הגשר
   // (אותן זהויות בדיוק). האירוע מתעד את הקליטה; אין עוד צריכה תלוית-סביבה.
@@ -2860,6 +2887,12 @@ const registry = [
   K('endnote-columns', 'number', 1, P.NOTES, 'sel-en-cols', ['layout/endnote-pages'], 'fx:en-cols', { enum: [1, 2], note: 'S7.1.1: טור אחד או שניים בעמודי הערות' }),
   K('f-note-body-font', 'font', 'אסיסטנט קל מאוד', P.NOTES, 'sel-fnote-body-font', ['layout/footnote-budget', 'layout/dp-planner', 'layout/notes-model', 'line/line-items', 'output/export-api'], 'fx:fnote-body-font', { note: 'S74 (בעיה 5): ברירת המחדל של הרינדור בפועל של הגרסה הישנה — Assistant ExtraLight 8.5pt (נמדד בייחוס עמ׳ 31/37: כל שורות גוף ההערה; הסמן בלבד FRL 8pt). הגדרת f-note-body הישנה (FRL) לא חוברה לרינדור בפועל במקור' }),
   K('s-note-body-font', 'font', 'Frank Ruhl Libre', P.NOTES, 'sel-snote-body-font', ['layout/side-notes'], 'fx:snote-body-font'),
+  // **P1 (29.11 — יישור כותרות-הצד לפי הטור; דרישת משתמש היסטורית, פריסת-על §7.2):**
+  // center = ברירת המחדל (G4/RC-4d — זהה-ביטים למצב שקדם להגדרה); column =
+  // הערה בשוליים הימניים (עוגן בטור הימני) תיושר שמאלה — לכיוון הטור; בשמאליים —
+  // ימינה. ההכרעה במנוע (materialize — מיקומי מילים אבסולוטיים) ומוקרנת ללא
+  // חישוב חדש; אין לבלבל עם D-120 (כותרות עליונות).
+  K('side-note-align', 'enum', 'center', P.NOTES, 'sel-snote-align', ['core/materialize'], 'fx:snote-align', { enum: ['center', 'column'] }),
   // **S73 (צבע פר-גופן — הערות):** ברירת מחדל שחורה (בקשת משתמש מפורשת:
   // "ברירת המחדל של כל הגופנים ללא יוצא מן הכלל = שחור"). האפור הקבוע
   // (#404040) של הערות-הצד הוחלף בהגדרה.
@@ -8067,6 +8100,48 @@ function resolveFontForGrapheme(alias, requiredCodePoints, opts = {}) {
       fallbackChain,
       diagnostics
     };
+  }
+  // **תיקון mixed-font/grapheme (29.11, פריסת־על §10 P1):** אף מועמד מוגדר
+  // (מבוקש/מחסנית/ברירת מחדל) אינו מכסה את כל הסקלארים של הגרפמה — מיצו
+  // מנגנון "סריקת רישום" לפני הכרזת כישלון: כל **שאר** הגופנים הרשומים,
+  // בסדר רישום דטרמיניסטי (Map שומר סדר הכנסה), נבדקים לכיסוי **מלא**
+  // של הגרפמה. זהו פתרון כיסוי ברמת ה-EGC בשלמותו — אין פיצול גרפמה
+  // (חוזה המקור: מעבר גופן רק בין EGC-ים; base/mark/ZWJ לעולם לא נפצלים)
+  // ואין מנוע שני. הבחירה מתועדת בשרשרת (reason 'registered-sweep') ובפולבק.
+  // גרפמה שאף גופן רשום אינו מכסה כולה ⇒ נותרת כשל מאובחן גלוי
+  // (font-unavailable-for-grapheme) — לא נפילה שקטה ולא השלמה חלקית.
+  {
+    const triedFontIds = new Set(fallbackChain.filter((e) => e.fontId != null).map((e) => String(e.fontId)));
+    for (const [sweepFontId, record] of _fonts) {
+      if (triedFontIds.has(String(sweepFontId))) continue;
+      const cmap = record.font && record.font.charToGlyph;
+      const missing = codePoints.filter((codePoint) => {
+        if (!cmap || typeof cmap.get !== 'function') return true;
+        const gid = cmap.get(codePoint);
+        return !Number.isSafeInteger(gid) || gid <= 0 || gid >= record.numGlyphs;
+      });
+      if (missing.length) {
+        fallbackChain.push({ alias: record.face, fontId: String(sweepFontId), chosen: false, reason: 'registered-sweep', missingCodePoints: missing });
+        continue;
+      }
+      fallbackChain.push({ alias: record.face, fontId: String(sweepFontId), chosen: true, reason: 'registered-sweep' });
+      diagnostics.push({
+        code: 'grapheme-coverage-registered-sweep',
+        alias: record.face,
+        fontId: String(sweepFontId),
+        message: 'Grapheme covered by a registered font outside the configured chain (registered sweep)'
+      });
+      return {
+        ok: true,
+        fontId: String(sweepFontId),
+        record,
+        requestedAlias,
+        chosenAlias: record.face,
+        fallbackUsed: true,
+        fallbackChain,
+        diagnostics
+      };
+    }
   }
   return {
     ok: false,
@@ -16273,7 +16348,16 @@ function measureContextFor(kind, settings, opts = {}, measure = null) {
     const imudProf = !!(settings && (settings['_layout-profile'] === 'imud' || settings._imudRaw));
     const sizePt = Number(opts.sizePt) > 0 ? Number(opts.sizePt)
       : (imudProf ? (Number(SZ_CORE.marginNote) || 6) : bodyPt * 0.75);
-    const fontName = opts.fontName || settings['s-note-body-font'];
+    // **תיקון H7/side-heading (29.11, פריסת-על P1 — ריווח מילים בכותרות הצד):**
+    // משפחת המדידה = **משפחת הרינדור** של הערת-הצד ('margin' ⇒ Hadassah
+    // Friedlaender — אותו גופן ב-DOM (KEY_FAMILY) וב-PDF (/F6, ToraMargin
+    // המקור)). עד כאן המדידה רצה בגוף המסמך (Frank Ruhl Libre) בעוד הדיו
+    // הוצב ב-Hadassah ⇒ רוחבי מילים/רווחים חסרי-תוקף — התסמין שדווח:
+    // ריווח חריג בין מילים בכותרות-צד והצטברות/חפיפה. stampNote מעביר את
+    // המשפחה למודד; בסביבה ללא רישום — נפילה לגוף+פקטור (התנהגות קודמת,
+    // מתועדת ב-fontName המוחזר ובדוח הפקטורים).
+    const MARGIN_FAMILY = 'Hadassah Friedlaender';
+    const fontName = opts.fontName || MARGIN_FAMILY;
     const fallbackW = Math.max(60, Math.round(settings._outerMarginPx || 120) - 12);
     // **G4/RC-4c (i004):** בפרופיל IMUD הפיץ' המכויל — GEO.MN_PITCH (9.6px =
     // 6pt×1.2×4/3, כמו המקור; נמדד בייחוס). היה Math.round(6×1.333×1.15)=9 —
@@ -16284,7 +16368,12 @@ function measureContextFor(kind, settings, opts = {}, measure = null) {
       lineH: imudLineH,
       widthPx: Number(opts.widthPx) > 0 ? Math.round(Number(opts.widthPx)) : (settings._sideNoteColWidthPx || fallbackW),
       fontName,
-      factor: implB ? 1 : (SIDE_NOTE_FONT_FACTORS[fontName] || (fontName && fontName !== settings['body-font'] ? 1.08 : 1))
+      // **תיקון H7 (29.11):** פקטור הקירוב (סביבה ללא רישום המשפחה) נשאר
+      // **ההיסטורי** — לפי s-note-body-font, בדיוק כפי שהיה (גוף=1, אחרת
+      // פקטור הסופר-רשימה) ⇒ A/B בסביבת table זהה-ביטים. כשהמשפחה רשומה —
+      // stampNote מודד במטריקות אמת שלה (מנגנון measure.registeredFamilies)
+      // והפקטור מנוטרל שם (מדידה=דיו).
+      factor: implB ? 1 : (SIDE_NOTE_FONT_FACTORS[settings['s-note-body-font']] || (settings['s-note-body-font'] && settings['s-note-body-font'] !== settings['body-font'] ? 1.08 : 1))
     };
   }
   if (kind === NOTE_KINDS.ENDNOTE) {
@@ -16359,27 +16448,38 @@ function __stampStats() {
 function stampNote(note, settings, measure, kind, opts = {}) {
   const ctx = measureContextFor(kind, settings, opts, measure);
   if (note.stampCtx && note.stampCtx.kind === ctx.kind
-    && note.stampCtx.widthPx === ctx.widthPx && note.stampCtx.sizePt === ctx.sizePt) {
+    && note.stampCtx.widthPx === ctx.widthPx && note.stampCtx.sizePt === ctx.sizePt
+    && String(note.stampCtx.fontName || '') === String(ctx.fontName || '')) { // **H7 (29.11):** משפחת המדידה חלק מזהות החותמת
     return note; // כבר נמדדה בדיוק בהקשר הזה — לא מודדים שוב
   }
   _stampStats.calls.push(`${ctx.kind}:${note.noteId || note.tokenId || ''}#${note.noteIndex != null ? note.noteIndex : ''}`);
   const text = scrubNoteText(note.text);
   const words = text.split(/\s+/).filter(Boolean);
-  const spaceW = measure(' ', ctx.sizePt) * ctx.factor;
+  // **תיקון H7 (29.11):** כל מדידה כאן עוברת את משפחת ההקשר (ctx.fontName) —
+  // מודד פר-משפחה בצד ה-pipeline (דפוס ה-TOC). משפחה **רשומה** ⇒ מטריקות
+  // אמת של גופן הרינדור והפקטור מנוטרל (mCtx.factor=1 — המדידה היא הדיו);
+  // משפחה ריקה/לא-רשומה ⇒ המודד הכללי + הפקטור ההיסטורי (התנהגות קודמת,
+  // A/B בסביבת table זהה-ביטים). כך החותמת נושאת את רוחבי הדיו שיצויר.
+  const fam = ctx.fontName && String(ctx.fontName).trim() ? String(ctx.fontName) : null;
+  const famReal = !!(fam && measure && measure.registeredFamilies
+    && typeof measure.registeredFamilies.has === 'function' && measure.registeredFamilies.has(fam));
+  const mCtx = famReal ? { ...ctx, factor: 1 } : ctx;
+  const mFam = (t, s) => (fam ? measure(t, s, fam) : measure(t, s));
+  const spaceW = mFam(' ', mCtx.sizePt) * mCtx.factor;
   const mkTxt = note.marker != null && String(note.marker) !== '' ? String(note.marker) : '';
-  const mkGlyphW = mkTxt ? measure(mkTxt, ctx.sizePt) * ctx.factor : 0;
+  const mkGlyphW = mkTxt ? mFam(mkTxt, mCtx.sizePt) * mCtx.factor : 0;
   const markerW = mkTxt ? mkGlyphW + spaceW : 0;
   const isCont = note.isContinuation === true || note.mode === 'split-rest';
-  const contMarkW = isCont ? measure(CONTINUATION_MARK, ctx.sizePt) * ctx.factor + spaceW : 0;
+  const contMarkW = isCont ? mFam(CONTINUATION_MARK, mCtx.sizePt) * mCtx.factor + spaceW : 0;
   // **תיקון פרוסה 2 (§9):** הקידומות של שורה 0 — הסמן **וגם סימון ההמשך** —
   // נכנסות לתקציב השורה. בעבר ההמשכים נמדדו בלי '(המשך)' בזמן ששני הרנדרים
   // ציירו אותו ⇒ השורה הראשונה של כל המשך הייתה צרה בכ~30px מהמצויר.
   // הערות-צד עם counterMark — אותו תיקון (הסמן מוצג ולא תוקצב).
   const cmTxt = (!isCont && note.counterMark != null && String(note.counterMark) !== '') ? String(note.counterMark) : '';
-  const cmGlyphW = cmTxt ? measure(cmTxt, ctx.sizePt) * ctx.factor : 0;
+  const cmGlyphW = cmTxt ? mFam(cmTxt, mCtx.sizePt) * mCtx.factor : 0;
   const counterMarkW = cmTxt ? cmGlyphW + spaceW : 0;
   const prefixW = contMarkW + markerW + counterMarkW;
-  const { rows } = wrapNoteWords(words, ctx, measure, prefixW, spaceW);
+  const { rows } = wrapNoteWords(words, mCtx, mFam, prefixW, spaceW);
   note.noteRows = rows;
   note.noteWords = words;
   note.heightPx = Math.round(rows.length * ctx.lineH * 1000) / 1000;
@@ -16390,7 +16490,7 @@ function stampNote(note, settings, measure, kind, opts = {}) {
   note.contMarkW = contMarkW ? Math.round(contMarkW * 1000) / 1000 : 0;
   note.counterMarkW = counterMarkW ? Math.round(counterMarkW * 1000) / 1000 : 0;
   note.spaceW = Math.round(spaceW * 1000) / 1000;
-  note.stampCtx = { kind: ctx.kind, sizePt: ctx.sizePt, widthPx: ctx.widthPx, lineH: ctx.lineH, factor: ctx.factor };
+  note.stampCtx = { kind: ctx.kind, sizePt: ctx.sizePt, widthPx: ctx.widthPx, lineH: ctx.lineH, factor: mCtx.factor, ...(fam ? { fontName: fam } : {}), ...(famReal ? { familyMetrics: true } : {}) };
   return note;
 }
 
@@ -24776,7 +24876,11 @@ function projectStampedRows(n, x, w, yTop, opts) {
     // של המקרין המורשת ממרז את **כל** שורות הערת-הצד — כולל האחרונה (נמדד
     // בייחוס: מרכז קבוע, סטייה 0.00 על n=11,840 שורות). המרזב התחתון נשאר
     // ביישור-מלא + אחרונה-לימין (כמו .note-line של המקור) — מצב ברירת המחדל.
+    // **תיקון P1 (29.11 — יישור לפי הטור):** align 'left' — עוגן בטור הימני,
+    // הדיו נצמד לשפה השמאלית של התיבה (לכיוון הטור): שורות מלאות מתמלאות
+    // כרגיל באותה מתמטיקת יישור-מלא; השורה האחרונה בשפה השמאלית.
     const centerAlign = opts.align === 'center';
+    const leftAlign = opts.align === 'left';
     let gapW = spaceW;
     if (!centerAlign && !isLast && gaps > 0 && sumW + gaps * spaceW < gw) gapW = (gw - sumW) / gaps;
     const y = yTop + pad + li * lineH;
@@ -24786,7 +24890,10 @@ function projectStampedRows(n, x, w, yTop, opts) {
     // שאחרי המילה השמאלית ביותר מנפח את התיבה משמאל; האמת ממורכזת על הדיו:
     // עוגן ההתחלה מוסט שמאלה בחצי אותו רווח (נמדד: מרכז הדיו יורד מ-712.9 ל-711.6px
     // — מרכז עמודת-השוליים בייחוס, סטייה 0.00).
-    let cursor = centerAlign ? gx + (gw + sumW + gaps * gapW) / 2 - gapW / 2 : gx + gw;
+    let cursor;
+    if (centerAlign) cursor = gx + (gw + sumW + gaps * gapW) / 2 - gapW / 2;
+    else if (leftAlign) cursor = isLast ? gx + sumW + gaps * gapW : gx + gw; // אחרונה: שפה שמאלית; מלאה: דיו על כל הרוחב
+    else cursor = gx + gw; // 'right' — היסטורי (מרזב תחתון)
     for (const t of live) {
       cursor -= t.w;
       const wd = { text: t.text, x: cursor, w: t.w, sizePt, baselineY, fontKey: opts.fontKey,
@@ -24966,6 +25073,14 @@ function projectEndnotePage(page, settings, measure, out, production) {
  * boxChrome) והטקסט בתוך הריפוד — אותה גיאומטריה שהוקצתה (§11).
  */
 function projectSideNotes(page, settings, measure, out) {
+  // **תיקון P1 (29.11 — יישור כותרות-צד לפי הטור; פריסת-על §7.2):** ברירת
+  // המחדל נשארת **ממורכזת** (G4/RC-4d — זהה-ביטים למצב שקדם להגדרה). מצב
+  // 'column' — היישור עוקב אחרי הטור המארח: הערה בשוליים הימניים (עוגן בטור
+  // הימני) תיושר שמאלה — לכיוון הטור; הערה בשוליים השמאליים — ימינה. הכרעת
+  // ה-x/המדיניות נקבעת **כאן במנוע** (מיקומי המילים אבסולוטיים מהמודל) —
+  // המקרינים רק מציירים; אין CSS-only ואין חישוב חדש בהקרנה.
+  const colAlignMode = settings['side-note-align'] === 'column';
+  const pageW = Number(out.width) > 0 ? Number(out.width) : (page.template && page.template.contentBox && page.template.contentBox.right) || 0;
   for (const sn of page.sideNotes) {
     if (sn.yTop == null) continue; // רק המוקמות בפועל (placeSideNotes)
     // גודל הגוף מהחותמת (פריט עוגן מורחב יכול להצהיר גודל משלו — §11)
@@ -24973,6 +25088,8 @@ function projectSideNotes(page, settings, measure, out) {
     const isBox = sn.itemKind === 'info-box';
     const chrome = sn.boxChrome || { pad: 0, border: 0 };
     const boxW = (sn.boxSpec && Number(sn.boxSpec.widthPx) > 0) ? sn.boxSpec.widthPx : sn.colWidth;
+    const boxOnRight = pageW > 0 && (Number(sn.x) + boxW / 2) > pageW / 2;
+    const alignPolicy = colAlignMode ? (boxOnRight ? 'left' : 'right') : 'center';
     if (isBox) {
       // רקע ומסגרת התיבה — מהחוזה בלבד, באותו ערוץ עיטורים של ה-PDF
       const hPt = out.height * (72 / 96);
@@ -25000,14 +25117,14 @@ function projectSideNotes(page, settings, measure, out) {
       sizePt, fontKey: 'margin',
       color: colorOfSetting(settings['s-note-body-color']), measure,
       padPx: isBox ? chrome.pad + chrome.border : 0,
-      align: 'center' // **G4/RC-4d:** הערות-צד ממורכזות כמו המקור (מרזב: יישור מלא)
+      align: alignPolicy // **G4/RC-4d:** ממורכז כברירת מחדל; 'column' ⇒ לפי הטור (P1 29.11)
     });
     if (!rec) { pushStampDiagnostic(out, 'side-note', page, sn); continue; } // §9.8
     rec.lines.forEach((line) => {
       out.lines.push({
         x: sn.x, y: line.y, w: boxW, h: sn.lineH,
         words: line.words.map(wd => ({ text: wd.text, x: wd.x, w: wd.w, sizePt: wd.sizePt, fontKey: wd.fontKey })),
-        align: 'right', kind: isBox ? 'info-box' : 'side-note', level: sn.level != null ? sn.level : null,
+        align: alignPolicy, kind: isBox ? 'info-box' : 'side-note', level: sn.level != null ? sn.level : null,
         isLast: true, sizePt, baselineY: null,
         tokenId: sn.anchorToken != null ? sn.anchorToken : (sn.ownToken != null ? sn.ownToken : null)
       });

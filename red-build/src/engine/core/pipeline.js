@@ -265,6 +265,10 @@ function typeset(rawText, settingsIn, env = {}) {
   // **S12 (REQ-LB-01 impl B):** measure-impl = table (ברירת מחדל — רציפות S1–S11) | font-metrics
   // (טבלאות אמת מגופן רשום — hmtx/cmap/kern/GPOS; registerFont מפורש, אין רשת).
   const api = new MeasureAPI(settings, resolveMeasureImpl(settings));
+  // **תיקון H7 (29.11):** מטמון מודדים פר-משפחה לחותמות ההערות + תמונת
+  // המשפחות הרשומות בפועל (Map family→font; .has לצרכני החותמות).
+  const _famMeasureCache = new Map();
+  const _registeredFamilies = require('../typography/measure-api').registeredFonts;
   // **S70 (R7-M4):** עטיפת מדידה משותפת עם סימון המימוש. פקטורי הגופן
   // (NOTE_FONT_FACTORS וכו') הם תיקון לטבלה של impl A ('table'); ב-impl B
   // ('font-metrics') המטריקות מדויקות והכפלה הייתה מנפחת רוחבים ומסיטה
@@ -292,8 +296,30 @@ function typeset(rawText, settingsIn, env = {}) {
       impl: 'shaped-v1', direction: 'rtl', defaultFamily: settings['body-font'] || null
     });
   }
-  const measureWithImpl = (t, s) => api.measureTextWidth(t, s);
+  const measureWithImpl = (t, s, fam) => {
+    // **תיקון H7/side-heading (29.11, פריסת-על P1 — מדידה=דיו):** מדידה
+    // פר-משפחה לחותמות ההערות (דפוס ה-TOC): משפחה רשומה שאינה הגוף ⇒
+    // MeasureAPI נפרדת במימוש font-metrics (hmtx אמת של אותו גופן) —
+    // כך נמדדות הערות-הצד בגופן שמצייר אותן (Hadassah/margin), לא בגוף
+    // המסמך. משפחה לא-רשומה/ריקה ⇒ המודד הכללי (התנהגות קודמת, A/B
+    // בסביבת table זהה-ביטים). מופעים נשמרים במטמון לכל הריצה.
+    if (fam && String(fam).trim() && String(fam).trim() !== String(settings['body-font'] || '')) {
+      const f = String(fam).trim();
+      if (_registeredFamilies.has(f)) {
+        let m = _famMeasureCache.get(f);
+        if (!m) {
+          m = new MeasureAPI({ ...settings, 'body-font': f }, 'font-metrics');
+          _famMeasureCache.set(f, m);
+        }
+        return m.measureTextWidth(t, s);
+      }
+    }
+    return api.measureTextWidth(t, s);
+  };
   measureWithImpl.impl = api.impl;
+  // גישה לצרכני החותמות (notes-model): אילו משפחות רשומות בפועל — משפחה
+  // רשומה מנטרלת את פקטור הקירוב (המדידה היא מטריקות אמת).
+  measureWithImpl.registeredFamilies = _registeredFamilies;
   // **שלב 3 (§3.1-2) → מקטע ב׳ (הוראה §6):** נכסי המסמך שהגיעו מה-Worker
   // כבר חוברו לבניית המודל וזורמים למדידה דרך ctx.assetResolver של הגשר
   // (אותן זהויות בדיוק). האירוע מתעד את הקליטה; אין עוד צריכה תלוית-סביבה.
