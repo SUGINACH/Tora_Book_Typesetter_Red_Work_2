@@ -1,6 +1,6 @@
 // ui/app.bundle.js — **נוצר אוטומטית** ע"י tools/build-worker-bundle.js (אין לערוך ידנית)
 // חבילת מעטפת ה־UI (המנוע רץ ב־Worker הנפרד)
-// מודולים: 74 · בלי חותמות זמן (דטרמיניזם)
+// מודולים: 69 · בלי חותמות זמן (דטרמיניזם)
 'use strict';
 
 var __crypto = (function () {
@@ -339,7 +339,7 @@ var __paths = {
   "src/engine/output/pagemodel-dom-renderer.js|../core/pua-text": "src/engine/core/pua-text.js",
   "src/engine/output/pagemodel-dom-renderer.js|../typography/font-keys": "src/engine/typography/font-keys.js",
   "src/engine/output/pagemodel-dom-renderer.js|../decoration/asset-registry": "src/engine/decoration/asset-registry.js",
-  "src/engine/output/pagemodel-dom-renderer.js|./dom-renderer": "src/engine/output/dom-renderer.js",
+  "src/engine/output/pagemodel-dom-renderer.js|./line-font": "src/engine/output/line-font.js",
   "src/engine/typography/font-keys.js|./measure-api": "src/engine/typography/measure-api.js",
   "src/engine/typography/measure-api.js|./measure-table": "src/engine/typography/measure-table.js",
   "src/engine/typography/measure-api.js|./font-metrics": "src/engine/typography/font-metrics.js",
@@ -354,22 +354,6 @@ var __paths = {
   "src/engine/typography/font-resolver.js|./measure-api": "src/engine/typography/measure-api.js",
   "src/engine/typography/font-resolver.js|./measure-api": "src/engine/typography/measure-api.js",
   "src/engine/decoration/asset-registry.js|./svg-sanitize": "src/engine/decoration/svg-sanitize.js",
-  "src/engine/output/dom-renderer.js|../core/pua-text": "src/engine/core/pua-text.js",
-  "src/engine/output/dom-renderer.js|../notes/markers": "src/engine/notes/markers.js",
-  "src/engine/output/dom-renderer.js|../decoration/page-decorations": "src/engine/decoration/page-decorations.js",
-  "src/engine/output/dom-renderer.js|../decoration/shaar-boxes": "src/engine/decoration/shaar-boxes.js",
-  "src/engine/output/dom-renderer.js|../decoration/ornament-fit": "src/engine/decoration/ornament-fit.js",
-  "src/engine/output/dom-renderer.js|../layout/furniture-geometry": "src/engine/layout/furniture-geometry.js",
-  "src/engine/output/dom-renderer.js|../decoration/asset-registry": "src/engine/decoration/asset-registry.js",
-  "src/engine/output/dom-renderer.js|../decoration/ornament-ink": "src/engine/decoration/ornament-ink.js",
-  "src/engine/output/dom-renderer.js|../layout/page-templates": "src/engine/layout/page-templates.js",
-  "src/engine/output/dom-renderer.js|../decoration/folio": "src/engine/decoration/folio.js",
-  "src/engine/output/dom-renderer.js|../layout/footnote-lanes": "src/engine/layout/footnote-lanes.js",
-  "src/engine/output/dom-renderer.js|./line-font": "src/engine/output/line-font.js",
-  "src/engine/output/dom-renderer.js|./shaar-content": "src/engine/output/shaar-content.js",
-  "src/engine/output/dom-renderer.js|../typography/measure-api": "src/engine/typography/measure-api.js",
-  "src/engine/decoration/page-decorations.js|../layout/page-templates": "src/engine/layout/page-templates.js",
-  "src/engine/decoration/ornament-ink.js|./asset-registry": "src/engine/decoration/asset-registry.js",
   "src/ui/testing-tab.js|../audit/report-schema": "src/audit/report-schema.js",
   "src/ui/testing-tab.js|../engine/core/ledger": "src/engine/core/ledger.js",
   "src/audit/report-schema.js|../engine/layout/dp-planner": "src/engine/layout/dp-planner.js",
@@ -408,12 +392,13 @@ var __paths = {
   "src/engine/layout/notes-model.js|../core/imud-geometry": "src/engine/core/imud-geometry.js",
   "src/ui/caret-map.js|../engine/parser/dfa-lexer": "src/engine/parser/dfa-lexer.js",
   "src/engine/output/export-api.js|../core/settings-registry": "src/engine/core/settings-registry.js",
-  "src/engine/output/export-api.js|./dom-renderer": "src/engine/output/dom-renderer.js",
   "src/engine/output/export-api.js|./html-export": "src/engine/output/html-export.js",
   "src/engine/output/export-api.js|./pagemodel-dom-renderer": "src/engine/output/pagemodel-dom-renderer.js",
   "src/engine/output/export-api.js|../layout/page-templates": "src/engine/layout/page-templates.js",
   "src/engine/output/export-api.js|../import/zip-reader": "src/engine/import/zip-reader.js",
   "src/engine/output/export-api.js|./pdf-mark-policy": "src/engine/output/pdf-mark-policy.js",
+  "src/engine/output/export-api.js|./export-api-legacy": "src/engine/output/export-api-legacy.js",
+  "src/engine/output/export-api.js|./export-api-legacy": "src/engine/output/export-api-legacy.js",
   "src/ui/imud-library.js|../engine/decoration/asset-registry": "src/engine/decoration/asset-registry.js",
   "src/ui/imud-library.js|../engine/core/legacy-settings-map": "src/engine/core/legacy-settings-map.js",
   "src/ui/imud-library.js|../engine/core/settings-registry": "src/engine/core/settings-registry.js"
@@ -517,7 +502,7 @@ function boot() {
   const mount = document.getElementById('app');
   if (!mount) return;
   injectPageBaseCss();
-  const ASSET_VERSION = '2026-11-29-typs1c'; // cache-busting: מנע גרסה מיושנת מהמטמון אחרי פריסה
+  const ASSET_VERSION = '2026-11-29-typsdef-w2slim'; // cache-busting: מנע גרסה מיושנת מהמטמון אחרי פריסה
   // **S5.2:** התעבורה מקבלת מפעל () => new Worker(url) במקום מופע קיים —
   // cancel/קריסה (terminate) נטרלו בעבר את המנוע לצמיתות; עכשיו הפוסט הבא
   // בונה מופע חדש מאותו URL (כולל ?v=). בלי זה כל בקשה אחרי ביטול הוחברה
@@ -10744,7 +10729,7 @@ __modules["src/engine/output/pagemodel-dom-renderer.js"] = function (require, mo
 const { scrubPUAText } = require('../core/pua-text');
 const { familyOfFontKey } = require('../typography/font-keys');
 const { resolveAssetRef } = require('../decoration/asset-registry');
-const { PT_CLASS, bgRgba, fontStack } = require('./dom-renderer');
+const { PT_CLASS, bgRgba, fontStack } = require('./line-font'); // **W-2 (שארית cutover):** עזרי-הסגנון — מקור יחיד; dom-renderer אינו נאגד עוד בבאנדל
 
 const PT_TO_PX = 96 / 72;
 const px2 = (v) => Math.round(v * 100) / 100;
@@ -14318,2305 +14303,6 @@ function svgCspDirective() {
 module.exports = { sanitizeSvg, svgCspDirective, ALLOWED_TAGS, ALLOWED_ATTRS };
 
 };
-__modules["src/engine/output/dom-renderer.js"] = function (require, module, exports) {
-// src/engine/output/dom-renderer.js — DOM render (browser) + PUA scrub invariant (REQ-PAR-05, BRZ-13)
-'use strict';
-
-/**
- * **W-2 (השלמת כריתת 9c.4, 27.11) — תפקיל אמת:** מרנדר את עמודי ה-LineModel
- * הפנימיים של התוצאה (result.pages — ייצוג הביניים שממנו נבנה ה-PageModel).
- * צרכניו כיום: בדיקות (אורקל רינדור — s9-headers, s14, s8d ועוד) ופונקציות
- * הייצוא המורשתיות exportPdf/exportHtml של export-api. **אינו נצרך עוד בנתיב
- * המוצר** — התצוגה החיה (preview-tab), ייצוא ה-HTML וייצוא ה-PDF מהמנוע
- * קוראים כולם למקרין הטהור מה-PageModel (pagemodel-dom-renderer) מאז
- * השלמת 9c.4. מחיקת הקובץ כרוכה בהסרת exportPdf/exportHtml ובהסבת
- * אורקלי הבדיקות — שלב 13 (cutover), לא W-2.
- *
- * רנדור עמודים ל‑DOM. כללי יסוד:
- * - U+E000/U+E101 חייבים להיעלם מה‑DOM הסופי (scrub לפני render; נשמרים רק לשלב המדידה).
- * - כיווניות RTL מלאה; no !important על inline של עיטורים (F-09 — מקור שליטה יחיד).
- * - מיפוי סוג עמוד → מחלקת CSS: regular/shaar/preface/sign-open/endnotes/toc/filler.
- *
- * **עדכוני סגירת S7:**
- *  - סמני הערות מ‑notes/markers (מקור אחיד — P1-3); מקטעי פיצול הערה ארוכה
- *    מסומנים class fn--continuation עם תוספת "(המשך)".
- *  - background-opacity ⇒ rgba() אמיתי (בעבר נכתב לתכונת CSS בלתי קיימת — P0-5).
- *  - paren-style-scale ⇒ מילים בתוך סוגריים ב‑span.w--paren (D-42).
- *  - column-divider-style ⇒ חוט מפריד בין הטורים, גובה Math.min−8px (overlay — geometry-neutral).
- *  - עמודי הערות: כותרת + רשימת הערות (S7.1.1).
- *  - הערות צד: מיקום מוחלט לפי yTop/x מה‑placement (S7.1.2).
- */
-
-const PT_CLASS = {
-  'regular': 'page page--regular',
-  'shaar-main': 'page page--shaar page--shaar-main',
-  'shaar-sub': 'page page--shaar page--shaar-sub',
-  'shaar-back': 'page page--shaar page--shaar-back',
-  'preface': 'page page--preface',
-  'sign-open': 'page page--sign-open',
-  'h3-spread': 'page page--h3-spread',
-  'endnotes': 'page page--endnotes',
-  'toc-general': 'page page--toc page--toc-general',
-  'toc-detail': 'page page--toc page--toc-detail',
-  'custom': 'page page--custom',
-  'filler': 'page page--filler',
-  // **Iteration-006 (RC-B1 — עמודי מילוי ריקים בפרופיל המאוחד):** המודל
-  // המאוחד מייצר עמודי blank (מילוי לפני שער-משנה שחייב recto — נמדד:
-  // 8 עמודים כאלה ב-very_long, תמיד צמודים ל-shaar-sub). בלי המיפוי הם
-  // קיבלו className='page' בלי page--* ⇒ TYPE_UNKNOWN באודיט החי (סיווג
-  // העמוד לא זיהה אף מחלקה). מחלקת CSS ייעודית לכל סוג עמוד.
-  'blank': 'page page--blank'
-};
-
-// **שלב 8 פרוסה 1-ביקורת (§3.1):** scrubPUAText עבר למודול הניטרלי core/pua-text —
-// הליבה (materialize) כבר אינה מייבאת מהרנדרר. כאן נצרך מהמקור היחיד ומיוצא
-// הלאה לצרכנים קיימים (חוזה המודול נשמר: scrubPUAText ב-export).
-const { scrubPUAText } = require('../core/pua-text');
-
-/** rgba() אמיתי מ‑background-color + background-opacity (תיקון P0-5). */
-function bgRgba(color, opacity) {
-  const hex = String(color || '#ffffff');
-  const m = hex.match(/^#([0-9a-f]{6})$/i);
-  const op = Number.isFinite(opacity) ? Math.max(0, Math.min(1, opacity)) : 1;
-  if (!m) return hex; // שם־צבע/תבנית אחרת — כמו שהוא
-  const n = parseInt(m[1], 16);
-  const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
-  return `rgba(${r}, ${g}, ${b}, ${op})`;
-}
-
-/**
- * S7 — צריכת footnote-marker-style (enum) דרך מקור אחיד: notes/markers.
- * (בעבר היה כאן ממיר מקומי שני — אי־עקביות מספור, P1-3.)
- */
-const { markerForSettings } = require('../notes/markers');
-const { planDecorations } = require('../decoration/page-decorations');
-const { resolveShaarBox } = require('../decoration/shaar-boxes');
-const { columnDividerHeightPx } = require('../decoration/ornament-fit');const { folioGeometry } = require('../layout/furniture-geometry'); // **שלב 6:** גיאומטריית הגיליון — מקור יחיד עם הפרויקטור ל-PDF
-
-const { resolveAssetRef } = require('../decoration/asset-registry');
-const { ornamentInk } = require('../decoration/ornament-ink'); // **03.11:** imud: → data-URI
-const { MM_TO_PX } = require('../layout/page-templates');
-const { isCssFrame } = require('../decoration/folio'); // **S9:** מסגרות גיליון CSS (circle/square)
-const { assignFootnoteLanes } = require('../layout/footnote-lanes'); // **שלב 5:** מקור-אמת יחיד לחלוקת נתיבי המרזב
-const { lineFontSizePt, lineFontFamily, ptToPx } = require('./line-font');
-const { buildShaarBlocks, shaarFontOf } = require('./shaar-content'); // **03.11(ד)** // **03.11(ג):** מקור יחיד לגופן/גודל שורה
-
-/** S9 — body-last-line-align (center|right|stretch): יישור שורה אחרונה של פסקה. */
-function lastLineClass(ln, settings) {
-  if (!ln.isLast) return '';
-  const mode = settings['body-last-line-align'] || 'center';
-  if (mode === 'right') return ' line--last-right';
-  if (mode === 'stretch') return ' line--last-stretch';
-  return ' line--last-center';
-}
-
-/** **03.11(ד):** מחסנית גופן — תומכת גם בערך מרובה־משפחות ("'A', 'B', serif"
- * מהמקור). גרשיים מנוטרלים (הזרקה בטוחה ל-CSS), משפחות גנריות (serif/sans-serif)
- * עוברות כמו שהן, ופולבאקים עבריים נוספים רק אם אינם כבר ברשימה. */
-function fontStack(family) {
-  // ניקוי לפי משפחה: גרשיים מוסרים, ותווים מסוכנים להזרקת CSS (; : { } / וכו')
-  // נפסלים — נשארים אותיות (לטיניות ועבריות), ספרות, רווחים ומקפים בלבד.
-  const safe = (x) => String(x || '').replace(/'/g, '').replace(/[^\w\u0590-\u05FF\uFB1D-\uFB4F\s-]/g, '').trim();
-  const parts = String(family || '').split(',').map(safe).filter(Boolean);
-  if (!parts.length) return '';
-  const out = [];
-  const GENERIC = /^(serif|sans-serif|monospace|cursive|fantasy|system-ui)$/i;
-  for (const p of parts) {
-    out.push(GENERIC.test(p) ? p : `'${p}'`);
-  }
-  for (const fb of ['Frank Ruhl Libre', 'David', 'serif']) {
-    const plain = `'${fb}'`;
-    if (!out.includes(plain) && !out.includes(fb)) out.push(GENERIC.test(fb) ? fb : plain);
-  }
-  return out.join(', ');
-}
-
-function renderLine(ln, doc, settings = {}) {
-  const el = doc.createElement('div');
-  el.className = 'line' + (ln.isLast ? ' line--last' + lastLineClass(ln, settings) : '');
-  el.setAttribute('dir', 'rtl');
-  // **03.11(ג) (תיקון "החלפת גופן לא עושה כלום"):** גודל/גופן השורה מההגדרות —
-  // אותו מקור (line-font) כמו הפרויקטור. בלי זה התצוגה מציגה הכול בגודל/גופן
-  // שורש המסמך והתצוגה אינה מגיבה לשינויי גופן/גודל.
-  const lnPt = lineFontSizePt(ln, settings);
-  if (Number.isFinite(lnPt) && lnPt > 0) el.style.fontSize = `${ptToPx(lnPt)}px`;
-  const lnFont = lineFontFamily(ln, settings);
-  if (lnFont) el.style.fontFamily = fontStack(lnFont);
-  // **S73 (צבע פר-גופן — נתיב DP):** כותרת ⇒ heading-N-color; גוף ⇒ body-color.
-  // שחור ⇒ אין style (ירושת ברירת המחדל) — תצוגה=ייצוא (אפס אופרטורי rg ב-PDF).
-  if (ln.kind === 'heading' && ln.level != null) {
-    const hc = nonBlack(settings[`heading-${ln.level}-color`]);
-    if (hc) el.style.color = hc;
-  } else {
-    const bc = nonBlack(settings['body-color']);
-    if (bc) el.style.color = bc;
-  }
-  // **EXT-20 (AQ אנכי אמיתי):** מקדם ה-AQ הוא מקדם גובה-שורה — כאן הוא
-  // מיושם כ-line-height מפורש (px) כמו בפרויקטור וב-PDF. בעבר הוחל כאן
-  // wordSpacing אופקי (‏(factor−1)×4px) — שלושה נתיבים, שלוש פרשנויות,
-  // והגובה מעולם לא השתנה. כעת: שדה אחד, משמעות אחת.
-  // **S6.0 (R4-C1):** line-height מהמודל ל**כל** שורה — לא רק ב-AQ. בלי
-  // זה הדפדפן משתמש ב-normal (~1.15–1.25em) והטור נערם בפיץ שונה מהמודל
-  // ומה-PDF (~4–5px לשורה, עד ~120px בתחתית הטור) — תצוגה≠ייצוא בכל עמוד DP
-  // (תיקון S5.1 הוחל בנתיב המורשת בלבד ולא כאן).
-  if (Number.isFinite(ln.heightPx)) {
-    el.style.lineHeight = `${Math.round(ln.heightPx * (ln.aqStretch || 1) * 100) / 100}px`;
-  }
-  // **FX-6 (פרוסה 2 — הפער מהחוזה הגיאומטרי):** פער הבלוקים מוקרן מהחותמת
-  // שנקבעה בתכנון (gapBeforePx) — מקור יחיד; המקרין קורא ואינו מוסיף כלום
-  // מעצמו. margin-top (ולא גובה שורה) — הפער אינו מערבב בין גובה השורה
-  // למרווח הבלוק; זהה ביט-לביט להתקדמות ה-y של הפרויקטור ל-PDF.
-  if (ln.gapBeforePx > 0) {
-    el.style.marginTop = `${Math.round(ln.gapBeforePx * 100) / 100}px`;
-  }
-  // **S8 (F-08):** הזמנת עיטורי H2 בתוך תיבת השורה — הטקסט יורד/עולה ב־padding;
-  // הגובה כבר תוקצב בפריסה, הרנדור רק מצייר בתוך התיבה (מקור יחיד — F-09).
-  if (ln.h2OrnPadTop) el.style.paddingTop = `${ln.h2OrnPadTop}px`;
-  if (ln.h2OrnPadBottom) el.style.paddingBottom = `${ln.h2OrnPadBottom}px`;
-  // **S11 (REQ-PAR-06):** הזמנת עיטורים מקושרים של סגנון מותאם — אותו דפוס (F-08).
-  if (ln.csOrnPadTop) el.style.paddingTop = `${ln.csOrnPadTop}px`;
-  if (ln.csOrnPadBottom) el.style.paddingBottom = `${ln.csOrnPadBottom}px`;
-  // **S11 (REQ-PAR-06):** סגנון ברמת הבלוק — class + סגנון מובנה + מונה גלוי בשורה הראשונה.
-  if (ln.customStyle) {
-    el.className += ' custom-style';
-    el.dataset.style = ln.customStyle.id || '';
-    applyCustomStyleSpec(el, ln.customStyle.styleSpec, doc);
-    if (ln.csCounterMark) {
-      const cm = doc.createElement('span');
-      cm.className = 'cs-counter';
-      cm.textContent = ln.csCounterMark;
-      prependChild(el, cm);
-    }
-  }
-  // **D-42:** מילים בתוך סוגריים — span.w--paren עם font-size בסקאלה (geometry-neutral).
-  // מילים רגילות — span.w אחיד (מיצג גם ב‑DOM אמיתי וגם ב‑shim של הבדיקות).
-  // **S11:** טווחי inline מסגנון מותאך — span.w--custom עם data-style (גודל מוחל כבר במדידה).
-  const parenScale = Number(settings['paren-style-scale']) || 1;
-  const words = (ln.words || []).map(w => scrubPUAText(w));
-  const spans = ln.parenSpans || [];
-  const customs = ln.customSpans || [];
-  if ((spans.length && parenScale !== 1) || customs.length) {
-    for (let i = 0; i < words.length; i++) {
-      const span = doc.createElement('span');
-      const cIdx = customs.findIndex(c => c.wi === i);
-      if (cIdx >= 0) {
-        span.className = 'w w--custom';
-        span.dataset.style = customs[cIdx].styleId;
-      } else if (spans.includes(i)) {
-        span.className = 'w w--paren';
-        span.style.fontSize = `${Math.round(parenScale * 100)}%`;
-      } else {
-        span.className = 'w';
-      }
-      span.textContent = words[i];
-      el.appendChild(span);
-    }
-  } else {
-    el.textContent = words.join(' ');
-  }
-  const tok = ln.tokenId != null ? ln.tokenId : (ln.meta && ln.meta.tokenId);
-  if (tok) el.dataset.token = tok;
-  return el;
-}
-
-/** **S11:** הכנסת ילד ראשון — insertBefore כשיש; fallback ל־unshift (תאימות ל־shims של הבדיקות). */
-function prependChild(el, node) {
-  if (typeof el.insertBefore === 'function') el.insertBefore(node, el.firstChild || null);
-  else { (el.children || (el.children = [])).unshift(node); node.parentNode = el; }
-}
-
-/** **S11 (REQ-PAR-06):** החלת סגנון מותאם על יסוד DOM — מקור יחיד לכל מוצרי הדגל. */
-function applyCustomStyleSpec(el, spec, doc) {
-  void doc;
-  if (!spec || typeof spec !== 'object') return;
-  if (spec.fontSizePt) el.style.fontSize = `${spec.fontSizePt}pt`;
-  if (spec.bold) el.style.fontWeight = '700';
-  if (spec.italic) el.style.fontStyle = 'italic';
-  if (spec.color) el.style.color = spec.color;
-  if (spec.background) el.style.background = spec.background;
-  if (spec.border) el.style.borderRight = `3px solid ${typeof spec.border === 'string' ? spec.border : '#1a1a1a'}`;
-  if (spec.indentEm) { el.style.paddingRight = `${spec.indentEm}em`; el.style.marginRight = `${spec.indentEm}em`; }
-  if (spec.align) el.style.textAlign = spec.align === 'stretch' ? 'justify' : spec.align;
-  if (spec.letterSpacingEm) el.style.letterSpacing = `${spec.letterSpacingEm}em`;
-  if (spec.textTransform === 'small-caps') el.style.fontVariant = 'small-caps';
-}
-
-function renderFootnoteArea(page, settings, doc) {
-  if (!settings['footnotes-enabled'] || !page.footnotes.length) return null;
-  const area = doc.createElement('div');
-  area.className = `footnotes footnotes--${settings['fn-layout-mode']}`;
-  // **S5.4 (P-5 — תצוגה=ייצוא):** מיקום המרזב לפי המודל — הרצועה השמורה מעל
-  // תחתית תיבת התוכן, בדיוק כמו שהפרויקטור מקרין ל-PDF. בעבר: bottom:8px
-  // קבוע מה-CSS — התצוגה הציגה את המרזב בשוליים התחתונים בזמן שה-PDF צייר
-  // אותו ברצועה השמורה (פער תצוגה≠ייצוא בפרופיל DP).
-  const tpl = page.template;
-  if (tpl && tpl.contentBox && page.fnReservedHeightPx > 0) {
-    const colsX = (tpl.columns || []).map(c => c.x);
-    const colsR = (tpl.columns || []).map(c => c.x + c.w);
-    const left = colsX.length ? Math.min(...colsX) : 12;
-    const right = colsR.length ? Math.max(...colsR) : (tpl.width - 12);
-    area.style.bottom = 'auto';
-    area.style.top = `${Math.round(tpl.contentBox.bottom - page.fnReservedHeightPx)}px`;
-    area.style.left = `${Math.round(left)}px`;
-    area.style.right = `${Math.max(0, Math.round(tpl.width - right))}px`;
-  }
-  if (settings['footnote-separator-rule'] !== 'none') {
-    const rule = doc.createElement('div');
-    rule.className = `fn-rule fn-rule--${settings['footnote-separator-rule']}`;
-    area.appendChild(rule);
-  }
-  // **שלב 6 פרוסה 2 (§9 — הקרנה מהחותמת):** גוף ההערה מוקרן משורות החותמת
-  // (noteRows/noteWords/lineH מ-notes-model) — תיבת-שורה מפורשת לכל שורה:
-  // פיץ' אנכי מדויק מהמודל (בעבר line-height יחידת-יחס מה-CSS סטה ~0.4px/שורה
-  // מהתקציב ⇒ הערות נחתכו/חפפו בין שורות בתצוגה בעוד ה-PDF והתקציב הסכימו),
-  // והמילים של כל שורה — ממש כפי שנמדדו. הדפדפן משלים את הזרימה האופקית
-  // בתוך תיבת השורה (white-space:nowrap — אין שבירה מחדש של הדפדפן).
-  // חותמה חסרה ⇒ data-stamp-missing + נפילת טקסט חירום (התוכן לעולם לא אובד) —
-  // לא מדידה חלופית שקטה (§9.8).
-  const mkRows = (n) => {
-    const rows = [];
-    const isCont = n.isContinuation === true || n.mode === 'split-rest';
-    for (let li = 0; li < (n.noteRows || []).length; li++) {
-      const row = n.noteRows[li];
-      const div = doc.createElement('div');
-      div.className = 'fn-row';
-      div.style.whiteSpace = 'nowrap';
-      if (Number(n.lineH) > 0) {
-        div.style.lineHeight = `${n.lineH}px`;
-        div.style.height = `${n.lineH}px`;
-      }
-      const parts = [];
-      if (li === 0) {
-        if (isCont) parts.push('(המשך)');
-        if (n.marker != null && String(n.marker) !== '') parts.push(`${n.marker}\u200F`);
-      }
-      for (let i = row.wFrom; i < row.wTo; i++) parts.push(scrubPUAText(String(n.noteWords[i])));
-      div.textContent = parts.join(' ');
-      rows.push(div);
-    }
-    return rows;
-  };
-  const hasStamp = (n) => Array.isArray(n.noteRows) && n.noteRows.length > 0 && Array.isArray(n.noteWords) && Number(n.lineH) > 0;
-  // סמן אחיד (notes/markers) + סימון המשך למקטעי פיצול (S7.1.3 long-note policy)
-  const mkNote = (n) => {
-    const marker = n.marker || markerForSettings(Number.isInteger(n.docIndex) ? n.docIndex : (n.markerNum || 1), settings);
-    const el = doc.createElement('div');
-    const cont = n.isContinuation || n.mode === 'split-rest';
-    el.className = 'footnote' + (cont ? ' fn--continuation' : '') + (n.customStyle ? ' footnote--custom' : '');
-    if (n.customStyle) el.dataset.style = n.customStyle;
-    el.dir = 'rtl';
-    if (hasStamp(n)) {
-      el.style.margin = '0'; // התקציב אינו כולל שוליים — תצוגה=ייצוא=תקציב
-      for (const r of mkRows(n)) el.appendChild(r);
-    } else {
-      el.dataset.stampMissing = '1'; // diagnostic גלוי — בלי מדידה חלופית שקטה
-      el.textContent = `${cont ? '(המשך) ' : ''}${marker}\u200F ${scrubPUAText(n.text || n)}`;
-    }
-    return el;
-  };
-  // **S70 (fn-continuous ב-DP — סגירת שארית S5.4):** גרסת inline של ההערה —
-  // לזרימה רציפה: הערה הבאה פותחת באותה שורה שבה הסתיימה קודמתה (רווח-
-  // כפול בין הערות — כמו המורשת). המודל כבר תיקצב במצב זה בלי הצמדת
-  // תקרה פר-הערה (D-34); התצוגה משלימה את החזות בלבד — הגיאומטריה לא זזה.
-  // **פרוסה 2:** פיץ' השורה גם כאן מהחותמת (px מפורש) — אותו פיץ' של ה-PDF.
-  const mkNoteInline = (n) => {
-    const marker = n.marker || markerForSettings(Number.isInteger(n.docIndex) ? n.docIndex : (n.markerNum || 1), settings);
-    const el = doc.createElement('span');
-    const cont = n.isContinuation || n.mode === 'split-rest';
-    el.className = 'footnote fn--inline' + (cont ? ' fn--continuation' : '') + (n.customStyle ? ' footnote--custom' : '');
-    if (n.customStyle) el.dataset.style = n.customStyle;
-    el.textContent = `${cont ? '(המשך) ' : ''}${marker}\u200F ${scrubPUAText(n.text || n)}`;
-    return el;
-  };
-  const continuous = settings['fn-layout-mode'] === 'continuous';
-  const flowOf = (notes) => {
-    const flow = doc.createElement('div');
-    flow.className = 'footnotes-flow';
-    flow.dir = 'rtl';
-    const firstStamped = notes.find(hasStamp);
-    if (firstStamped) flow.style.lineHeight = `${firstStamped.lineH}px`; // פיץ' מהחותמת — תצוגה=ייצוא
-    notes.forEach((n, i) => {
-      if (i > 0) flow.appendChild(doc.createTextNode('\u00A0 ')); // רווח-כפול בין הערות
-      flow.appendChild(mkNoteInline(n));
-    });
-    return flow;
-  };
-  // **S5.4 (תצוגה=ייצוא):** שני נתיבים לפי footnote-columns — חלוקת הערות
-  // זהה לתקציב/פרויקטור (LPT דטרמיניסטית) — התצוגה וה-PDF מציגים את אותן
-  // הערות באותם נתיבים. הנתיב הראשון מימין (RTL).
-  const twoLanes = settings['footnote-columns'] === 2
-    && tpl && Array.isArray(tpl.columns) && tpl.columns.length >= 2
-    && page.fnReservedHeightPx > 0;
-  if (twoLanes) {
-    // **שלב 5 (חילוץ שורש מ-#16):** חלוקת הנתיבים — מקור יחיד (footnote-lanes).
-    // שקול מתמטית ל-LPT המקומי הקודם — נעול בבדיקת שקילות; תקציב/הקרנה/תצוגה
-    // משתפים את אותה חלוקה ממקור אחד.
-    const { lanes: idxLanes } = assignFootnoteLanes(page.footnotes);
-    const lanes = [[], []];
-    for (const li of [0, 1]) lanes[li] = idxLanes[li].map(i => page.footnotes[i]);
-    const row = doc.createElement('div');
-    row.style.display = 'flex';
-    row.style.flexDirection = 'row-reverse'; // RTL — הנתיב הראשון מימין
-    row.style.gap = `${Math.round(tpl.gutter || 0)}px`;
-    for (const lane of lanes) {
-      const laneEl = doc.createElement('div');
-      laneEl.className = 'footnotes-lane';
-      laneEl.style.flex = '1 1 0';
-      laneEl.style.minWidth = '0';
-      // **S70:** זרימה רציפה בתוך כל נתיב (עצמאית פר-נתיב — כמו התקציב)
-      if (continuous) laneEl.appendChild(flowOf(lane));
-      else for (const n of lane) laneEl.appendChild(mkNote(n));
-      row.appendChild(laneEl);
-    }
-    area.appendChild(row);
-  } else if (continuous) {
-    // **S70 (fn-continuous ב-DP):** כל הערות העמוד זורמות בבלוק אחד — במקום
-    // בלוקים נפרדים. הזרימה צפופה מסכום הבלוקים ⇒ הרצועה השמורה נשארת
-    // חוקית (שמרנית); שום שורת גוף אינה זזה.
-    area.appendChild(flowOf(page.footnotes));
-  } else {
-    for (const n of page.footnotes) area.appendChild(mkNote(n));
-  }
-  return area;
-}
-
-/** **S9 (D-61):** גיליון עמוד — מקור יחיד לכל סוגי העמודים (בעבר 4 העתקים).
- * מסגרות CSS (circle/square) מרונדרות כ‑badge עם מחלקה; הטקסטואליות כבר בתוך התצוגה.
- * **S73:** גופן/גודל/צבע הגיליון מההגדרות (page-num-font/size/color) — כמו המקרנים. */
-function renderFolio(page, settings, doc) {
-  if (!page.folioDisplay || settings['page-num-position'] === 'none') return null;
-  const folio = doc.createElement('footer');
-  folio.className = `folio folio--${settings['page-num-position']} folio--frame-${settings['page-num-frame']}`;
-  // **S73:** גופן/גודל/צבע מההגדרות — ריק/10/שחור = ההתנהגות הקודמת
-  const pnFont = settings['page-num-font'] || '';
-  if (pnFont) folio.style.fontFamily = fontStack(pnFont);
-  const pnSize = Number(settings['page-num-size-pt']);
-  if (Number.isFinite(pnSize) && pnSize > 0) folio.style.fontSize = `${Math.round(pnSize * (96 / 72) * 100) / 100}px`;
-  const pnColor = settings['page-num-color'];
-  if (pnColor && pnColor !== '#000000') folio.style.color = pnColor;
-  if (isCssFrame(settings['page-num-frame'])) {
-    const badge = doc.createElement('span');
-    badge.className = `page-num-badge page-num-frame-${settings['page-num-frame'] === 'circle' ? 'circle' : 'box'}`;
-    badge.textContent = page.folioDisplay;
-    folio.appendChild(badge);
-  } else {
-    folio.textContent = page.folioDisplay;
-  }
-  // **שלב 6 פרוסה 1 (§8 בהוראה — "אין לחשב מיקומם בנפרד ב-DOM וב-PDF"):**
-  // המיקום המפורש מגיע מאותו מקור יחיד של הפרויקטור ל-PDF
-  // (layout/furniture-geometry). ה-class נשאר אחראי לעור בלבד (מסגרת/צבע);
-  // הגיאומטריה — top/line-height מפורשים מהמודל, לא מהתנהגות CSS משוערת.
-  // המדידה בגופן הגיליון כשרשום — אותו אינסטנס שהפרויקטור בונה.
-  const pnFontGeo = settings['page-num-font'] || '';
-  const folioMeasure = pnFontGeo
-    ? new (require('../typography/measure-api').MeasureAPI)({ ...settings, 'body-font': pnFontGeo }, 'font-metrics')
-    : null;
-  if (folioMeasure) {
-    const geo = folioGeometry(page, settings, folioMeasure);
-    if (geo) {
-      folio.style.top = `${Math.round(geo.y * 100) / 100}px`;
-      folio.style.lineHeight = `${geo.lineHeightPx}px`;
-      folio.style.bottom = 'auto';
-    }
-  }
-  return folio;
-}
-
-function renderHeader(header, doc) {
-  if (!header) return null;
-  const el = doc.createElement('div');
-  el.className = `running-head head--sep-${header.separator}`;
-  el.dir = 'rtl';
-  // **S9 (D-61):** צורה חדשה {slots} עם עצמאות מלאה לכל סלוט (מקור/יישור/גופן/גודל/רוחב);
-  // תאימות לאחור לצורה הישנה ({right,center,left}) לבדיקות ≤S8.
-  const slots = header.slots || { right: header.right, center: header.center, left: header.left };
-  for (const pos of ['right', 'center', 'left']) {
-    const s = slots[pos];
-    if (!s) continue;
-    const slot = doc.createElement('span');
-    slot.className = `head-slot head-slot--${pos} align-${s.align}`;
-    slot.style.width = `${s.widthPct}%`;
-    if (s.font) slot.style.fontFamily = s.font;
-    if (s.sizePt) slot.style.fontSize = `${Math.round(s.sizePt * (96 / 72) * 100) / 100}px`;
-    // **S73:** צבע הסלוט מהמודל (headers-builder — מההגדרות; שחור כברירת מחדל)
-    if (s.color) slot.style.color = s.color;
-    slot.textContent = scrubPUAText(s.text || '');
-    el.appendChild(slot);
-  }
-  return el;
-}
-
-/** **S9 (REQ-HDR-05):** תוכן עמוד תוכן־עניינים — שורות עם נקודות מובילות, תווית
- * גיליון בפורמט המספור, וקישורי עוגן לחיצים (#page‑N; יעדי PDF ייבנו ב‑S12). */
-function renderTocPageContent(page, doc) {
-  const els = [];
-  const t = page.toc || {};
-  if (t.title) {
-    const el = doc.createElement('h2');
-    el.className = 'toc-page-title';
-    el.dir = 'rtl';
-    el.textContent = scrubPUAText(t.title);
-    els.push(el);
-  }
-  const wrap = doc.createElement('div');
-  wrap.className = 'toc-rows';
-  wrap.dir = 'rtl';
-  for (const r of (t.rows || [])) {
-    if (r.kind === 'group') {
-      // קבוצה (inline רצוף): "כותרת – עמוד | כותרת – עמוד" בשורה אחת (IMUD grp-item/grp-sep)
-      const g = doc.createElement('div');
-      g.className = `toc-row toc-row--group toc-lvl-${r.items[0] ? r.items[0].level : 1}`;
-      for (const it of r.items) {
-        const a = doc.createElement('a');
-        a.className = `toc-item toc-lvl-${it.level}`;
-        if (it.targetPage != null) a.setAttribute('href', `#page-${it.targetPage}`);
-        a.setAttribute('data-anchor', it.anchorId || '');
-        const txt = doc.createElement('span'); txt.className = 'grp-title';
-        txt.textContent = scrubPUAText(it.text);
-        const lab = doc.createElement('span'); lab.className = 'grp-page';
-        lab.textContent = it.label || '';
-        a.appendChild(txt); a.appendChild(lab);
-        g.appendChild(a);
-      }
-      wrap.appendChild(g);
-    } else {
-      const a = doc.createElement('a');
-      a.className = `toc-row toc-lvl-${r.level}` + (r.inline ? ' toc-row--inline' : '');
-      if (r.targetPage != null) a.setAttribute('href', `#page-${r.targetPage}`);
-      a.setAttribute('data-anchor', r.anchorId || '');
-      if (r.rowNum != null) {
-        const n = doc.createElement('span'); n.className = 'toc-num'; n.textContent = String(r.rowNum);
-        a.appendChild(n);
-      }
-      const title = doc.createElement('span');
-      title.className = 'toc-title';
-      title.textContent = scrubPUAText(r.wrapped && r.wrapped.length ? r.wrapped.join(' ') : r.text);
-      const dots = doc.createElement('span'); dots.className = 'toc-dots';
-      const label = doc.createElement('span'); label.className = 'toc-label';
-      label.textContent = r.label || '';
-      a.appendChild(title); a.appendChild(dots); a.appendChild(label);
-      wrap.appendChild(a);
-    }
-  }
-  els.push(wrap);
-  return els;
-}
-
-/** חוט מפריד בין טורים (overlay; גובה Math.min −8px — כלל V4; geometry-neutral).
- * גובה החישוב מקור יחיד: ornament-fit.columnDividerHeightPx (F-09 — לא עותק מקומי). */
-function renderColumnDivider(page, settings, doc) {
-  const style = settings['column-divider-style'];
-  if (!style || style === 'none' || page.columns.length < 2) return null;
-  // **FX-6 (פרוסה 2):** הגובה כולל את פערי הבלוקים — אותה סמנטיקה כמו
-  // usedHeight של האיזון וכמו הפרויקטור ל-PDF (תצוגה = ייצוא).
-  const used = page.columns.map(col => col.reduce((s, ln) => s + (ln.heightPx || 0) * (ln.aqStretch || 1) + (ln.gapBeforePx || 0), 0));
-  // **S6.0 (R4-M5):** גובה המפריד כולל aqStretch — כמו הפרויקטור/PDF
-  // (בעבר ה-DOM חישב גובה ללא המתיחה ⇒ מפריד באורך שונה בין תצוגה לייצוא).
-  const h = columnDividerHeightPx(used);
-  if (h <= 0) return null;
-  const el = doc.createElement('div');
-  el.className = `col-divider col-divider--${style}`;
-  const c0 = page.template.columns[0], c1 = page.template.columns[1];
-  el.style.left = `${Math.round(c1.x + c1.w + (page.template.gutter || 0) / 2)}px`;
-  el.style.top = `${page.template.contentBox.top}px`;
-  el.style.height = `${h}px`;
-  return el;
-}
-
-/**
- * **S8 (FWD-1):** פס כותרת חוצה־טורים — שורות הכותרת שנמדדו ברוחב מלא,
- * מרונדרות בפס עליון חוצה־טורים מעל שני הטורים.
- */
-function renderSpanningBand(page, settings, doc) {
-  if (!page.spanning || !page.spanning.lines.length) return null;
-  const band = doc.createElement('div');
-  band.className = 'spanning-band';
-  band.dir = 'rtl';
-  // **S11 (REQ-PAR-06):** פס callout מסגנון מותאם — class + סגנון מובנה (full-width).
-  if (page.spanning.customStyle) {
-    band.className += ' custom-style';
-    band.dataset.style = page.spanning.customStyle.id || '';
-    applyCustomStyleSpec(band, page.spanning.customStyle.styleSpec, doc);
-    if (page.spanning.customStyle.counterMark) {
-      const cm = doc.createElement('span');
-      cm.className = 'cs-counter';
-      cm.textContent = page.spanning.customStyle.counterMark;
-      prependChild(band, cm);
-    }
-  }
-  const spanTop = page.template.contentBox.top;
-  band.style.top = `${spanTop}px`;
-  band.style.height = `${page.spanning.heightPx}px`;
-  // **חוזה H3 + הזמנות עיטור (D-S2H3/F-08):** שורות הפס זורמות אחרי הריפוד
-  // העליון שהוזמן בתכנון (titleTopPadPx — 8px לפס H3 לפי ה-CSS המקורי,
-  // הזמנת עיטור לפס H2) — אותה גאומטריה כמו materialize/PageModel/PDF.
-  if (page.spanning.titleTopPadPx) band.style.paddingTop = `${page.spanning.titleTopPadPx}px`;
-  const left = Math.min(...page.template.columns.map(c => c.x));
-  const right = Math.max(...page.template.columns.map(c => c.x + c.w));
-  band.style.left = `${Math.round(left)}px`;
-  band.style.width = `${Math.round(right - left)}px`;
-  for (const ln of page.spanning.lines) band.appendChild(renderLine(ln, doc, settings));
-  return band;
-}
-
-/**
- * **S8 (REQ-ORN-01..04):** כל העיטורים נציירים מה־rect שחושב בפאס העיטורים
- * (ornament-plan) — הרנדרר לא קובע ממדים משלו (F-09: מקור שליטה יחיד).
- * **EXT-4 (הדיו):** kindStyle מקבל דיו — SVG מובנה/מספרייה כרקע data-URI,
- * או קו דק (thin). עד כאן התיבות היו בלתי-נראות (אין כללי .orn ב-CSS).
- */
-function renderDecorations(page, doc) {
-  const els = [];
-  for (const d of (page.decorations || [])) {
-    const el = doc.createElement('div');
-    el.className = d.cssClass || 'orn';
-    el.dataset.slot = d.slot || '';
-    el.dataset.kindStyle = d.kindStyle || '';
-    el.style.left = `${Math.round(d.x)}px`;
-    el.style.top = `${Math.round(d.y)}px`;
-    el.style.width = `${Math.round(d.w)}px`;
-    el.style.height = `${Math.round(d.h)}px`;
-    // **השלמת חוזה העיטורים (שלב 6 — §6.1-6/§6.1-10):** הדיו נצרך מההצהרה
-    // (ornId/ink) שנקבעה בתכנון — המקרן קורא ואינו מחליט מחדש (F-09). נכס
-    // חיצוני (imud:) נפתר כאן בזמן הציור — טעינת משאב, לא החלטת גיאומטריה.
-    // דיו שאינו פתיר — דיאגנוסטיק גלוי (dataset.inkMissing), לא השתקה.
-    if (d.ornId) el.dataset.ornId = d.ornId;
-    const ink = d.ink || (d.image ? { type: 'image', uri: null, ref: d.image } : null);
-    if (ink && ink.type === 'image') {
-      const uri = (ink.ref ? assetUri(ink.ref) : null) || ink.uri || (d.image ? assetUri(d.image) : null);
-      if (uri) {
-        el.style.backgroundImage = `url("${uri}")`;
-        el.style.backgroundSize = '100% 100%';
-        el.style.backgroundRepeat = 'no-repeat';
-      } else {
-        el.dataset.inkMissing = '1'; // asset חיצוני שלא נפתר — מדווח, לא ריק בשקט
-      }
-    } else if (ink && ink.type === 'svg' && ink.uri) {
-      el.style.backgroundImage = `url("${ink.uri}")`;
-      el.style.backgroundSize = 'contain';
-      el.style.backgroundPosition = 'center center';
-      el.style.backgroundRepeat = 'no-repeat';
-    } else if (ink && ink.type === 'rule') {
-      el.style.borderTop = '0.75px solid #000';
-      el.style.height = '0px';
-    } else if (ink && ink.type === 'rect' && ink.color) {
-      // **W-7 (27.11):** אותו תיקון סקלה (0..1 ⇒ 0..255) כמו ב-pagemodel-dom-renderer — האורקל והמוצר זהים.
-      const c255 = (v) => Math.max(0, Math.min(255, Math.round(Number(v) * 255)));
-      el.style.backgroundColor = `rgb(${c255(ink.color[0])}, ${c255(ink.color[1])}, ${c255(ink.color[2])})`;
-    } else if (d.kindStyle && d.kindStyle !== 'none') {
-      el.dataset.inkMissing = '1'; // הצהרה בלי דיו פתיר — גלוי, לא ריק בשקט
-    }
-    if (d.inkMissing) el.dataset.inkMissing = '1';
-    els.push(el);
-  }
-  return els;
-}
-
-/** **03.11 (EXT-14):** פתרון נכס — הפניות imud: מתורגמות ל-data-URI מהרישום
- * (asset-registry); ערכים אחרים (URL/data-URI קיים) עוברים כמו שהם. */
-function assetUri(ref) {
-  if (!ref) return null;
-  const r = resolveAssetRef(ref);
-  return r.uri || null;
-}
-
-/**
- * **S8 (REQ-ORN-05/08):** רקע עמוד + תיבות שער לפי התוכנית שחושבה (page-decorations)
- * — רקע לפי מחלקת העמוד עם inset במ״מ; תיבת טקסט של שער ראשי לפי box פתור.
- * **03.11 (EXT-14):** שלושת השערים (ראשי/משנה/אחורי) — עיצוב ה־SVG במסך מלא +
- * תיבת כותרת מה-box של העיצוב (רישום נכסים) או מההגדרות.
- */
-function renderPageBackgroundAndShaar(page, settings, doc, metadata) {
-  const els = [];
-  const plan = planDecorations(page, settings);
-  const inset = plan.background ? plan.background.insetPx : 0;
-  if (plan.background && plan.background.image) {
-    const el = doc.createElement('div');
-    el.className = 'deco deco--page-background';
-    el.style.backgroundImage = `url("${assetUri(plan.background.image) || plan.background.image}")`;
-    el.style.inset = `${inset}px`;
-    els.push(el);
-  }
-  if (plan.background && plan.background.texture) {
-    const el = doc.createElement('div');
-    el.className = 'deco deco--page-texture';
-    el.style.backgroundImage = `url("${assetUri(plan.background.texture) || plan.background.texture}")`;
-    els.push(el);
-  }
-  // עזר: שער במסך מלא מהפניה פתורה + תיבת כותרת לפי box מהעיצוב (אם נרשם)
-  const fullShaar = (slotName, cssClass, boxClass) => {
-    const slot = plan.slots.find(s => s.slot === slotName && s.asset);
-    if (!slot) return;
-    const resolved = resolveAssetRef(slot.asset);
-    const uri = resolved.uri || slot.asset;
-    const bg = doc.createElement('div');
-    bg.className = cssClass;
-    bg.style.backgroundImage = `url("${uri}")`;
-    bg.style.inset = '0';
-    els.push(bg);
-    // תיבת כותרת — מה-box של העיצוב ברישום (מ״מ) או מההגדרות; בלי box מהעיצוב —
-    // ה-fallback המסורתי של resolveShaarBox (REQ-ORN-05: התיבה תמיד נבנית על שער עם תמונה)
-    const designBox = resolved.item && resolved.item.box ? resolved.item.box : null;
-    const boxRef = designBox || settings['shaar-main-box'] || null;
-    {
-      const { box } = resolveShaarBox('main', settings['theme-set-id'] || 'default', { box: boxRef }, null, { top: 40, bottom: 40, right: 30, left: 30 });
-      const tb = doc.createElement('div');
-      tb.className = boxClass;
-      tb.dir = 'rtl';
-      tb.style.top = `${Math.round(box.top * MM_TO_PX)}px`;
-      tb.style.bottom = `${Math.round(box.bottom * MM_TO_PX)}px`;
-      tb.style.left = `${Math.round(box.left * MM_TO_PX)}px`;
-      tb.style.right = `${Math.round(box.right * MM_TO_PX)}px`;
-      const bookName = (settings['imud-book-title'] || (metadata && (metadata['שם הספר'] || metadata['ספר'] || metadata['title']))) || ''; // S4.5: גם המזהה הארוך + על
-      const topic = (settings['imud-book-subtitle'] || (metadata && (metadata['נושא מפורט'] || metadata['נושא']))) || ''; // 03.11: כותרת־משנה מוגדרת
-      tb.textContent = [bookName, topic].filter(Boolean).join(' · ');
-      els.push(tb);
-    }
-  };
-  fullShaar('shaar-main', 'deco deco--shaar-main', 'shaar-main-box');
-  fullShaar('shaar-sub', 'deco deco--shaar-sub', 'shaar-sub-box');
-  fullShaar('shaar-back-frame', 'deco deco--shaar-back', 'shaar-back-box');
-  return els;
-}
-
-/**
- * **S8 (PT-09):** עמוד מותאם — תוכן קבוע/תיבות/תמונות במיקומים שהוגדרו (מ״מ→פיקסלים).
- */
-function renderCustomPageContent(page, doc) {
-  const els = [];
-  if (!page.custom) return els;
-  for (const b of (page.custom.boxes || [])) {
-    const el = doc.createElement('div');
-    el.className = 'custom-box';
-    el.dir = 'rtl';
-    el.style.left = `${b.x}px`; el.style.top = `${b.y}px`;
-    el.style.width = `${b.w}px`; el.style.height = `${b.h}px`;
-    el.textContent = scrubPUAText(b.text || '');
-    els.push(el);
-  }
-  for (const im of (page.custom.images || [])) {
-    const el = doc.createElement('div');
-    el.className = 'custom-image';
-    el.style.left = `${im.x}px`; el.style.top = `${im.y}px`;
-    el.style.width = `${im.w}px`; el.style.height = `${im.h}px`;
-    el.style.backgroundImage = `url("${im.src}")`;
-    els.push(el);
-  }
-  return els;
-}
-
-/** **03.11(ד) — תוכן מובנה של עמודי השער (פורט renderMainShaar/renderSubShaar/
- * renderBackShaar של המקור). המודל (בלוקים/תיבה/פריסה) חי ב-shaar-content.js —
- * מקור יחיד שצורך גם ההיטל ל-PDF (F-09); כאן רק ההקרנה ל-DOM.
- * עד כאן עמוד שער בלי עיצוב־תמונה היה עמוד ריק לגמרי — "אין עמודי שער"
- * מבחינת המשתמש. המבנה, התיבות והגדלים נאמנים למקור. */
-function renderShaarContent(page, settings, doc, metadata) {
-  const model = buildShaarBlocks(page, settings, metadata);
-  if (!model) return [];
-  const els = [];
-  const px = (pt) => `${ptToPx(pt)}px`;
-
-  const wrap = doc.createElement('div');
-  const variant = page.type === 'shaar-main' ? 'main' : page.type === 'shaar-sub' ? 'sub' : 'back';
-  wrap.className = `shaar-content shaar-content--${variant}`;
-  wrap.dir = 'rtl';
-  wrap.style.top = `${model.box.top}px`;
-  wrap.style.bottom = `${model.box.bottom}px`;
-  wrap.style.right = `${model.box.right}px`;
-  wrap.style.left = `${model.box.left}px`;
-
-  for (const b of model.blocks) {
-    if (b.graphic) {
-      const el = doc.createElement('div');
-      el.className = 'shaar-crown';
-      el.innerHTML = b.graphic === 'crown-sub'
-        ? '<svg viewBox="0 0 300 30"><path d="M10,15 Q75,5 140,15 Q145,10 150,5 Q155,10 160,15 Q225,5 290,15 Q225,25 160,15 Q155,20 150,25 Q145,20 140,15 Q75,25 10,15 Z" fill="#222"/></svg>'
-        : '<svg viewBox="0 0 400 40"><circle cx="200" cy="20" r="10" fill="none" stroke="#000" stroke-width="4.5"/><circle cx="200" cy="20" r="4.5" fill="#000"/><path d="M182,20 C182,24 165,27 140,27 C90,27 40,22 5,20 C40,18 90,13 140,13 C165,13 182,16 182,20 Z" fill="#000"/><path d="M218,20 C218,24 235,27 260,27 C310,27 360,22 395,20 C360,18 310,13 260,13 C235,13 218,16 218,20 Z" fill="#000"/></svg>';
-      wrap.appendChild(el);
-      continue;
-    }
-    const el = doc.createElement('div');
-    el.className = b.cls;
-    el.dir = 'rtl';
-    // **Iteration-003 (parity משקל):** משפחה מפורשת מהבלוק (fontFamily — בקשה
-    // מילולית, כמו המשך כותרת שער-משנה ב-David Libre) גוברת על הנגזרת
-    // מההגדרות לפי מחלקה — אותו חוזה כמו החותמת (stampShaarLayout).
-    const fam = (b.fontFamily != null && String(b.fontFamily) !== '')
-      ? String(b.fontFamily)
-      : shaarFontOf(b.cls, settings);
-    if (fam) el.style.fontFamily = fontStack(fam);
-    if (b.sizePt > 0) el.style.fontSize = px(b.sizePt);
-    if (b.bold) el.style.fontWeight = '700';
-    if (b.letterSpacingPx) el.style.letterSpacing = `${b.letterSpacingPx}px`;
-    // **S73 (צבע פר-בלוק מההגדרות):** כמו המקרן — ברירת מחדל שחורה.
-    const col = shaarColorOfCls(b.cls, settings);
-    if (col) el.style.color = col;
-    el.textContent = scrubPUAText(String(b.text == null ? '' : b.text));
-    wrap.appendChild(el);
-  }
-  els.push(wrap);
-  return els;
-}
-
-/** **S73:** צבע בלוק שער לפי מחלקתו — הגדרת הצבע של הגופן המצוין לו
- * (מקור יחיד סמנטי עם המקרן; גישה מילולית — דרישת סורק phantom-key). */
-function shaarColorOfCls(cls, settings) {
-  if (cls.includes('bsd-header') || cls.includes('publication-footer')) return nonBlack(settings['shaar-year-color']);
-  if (cls.includes('book-title-main')) return nonBlack(settings['shaar-title-color']);
-  if (cls.includes('book-subtitle')) return nonBlack(settings['shaar-subtitle-color']);
-  if (cls.includes('book-description')) return nonBlack(settings['shaar-desc-color']);
-  if (cls.includes('book-sections-summary')) return nonBlack(settings['shaar-sections-color']);
-  if (cls.includes('author-block')) return nonBlack(settings['shaar-author-color']);
-  if (cls.includes('back-shaar-text-line') || cls.includes('back-shaar-copyright-header')) return nonBlack(settings['shaar-back-text-color']);
-  return null;
-}
-
-/** **S73:** החזרת צבע שאינו שחור (ערך כהה/חסר ⇒ null — ירושת שחור ב-CSS). */
-function nonBlack(hex) {
-  return (hex && /^#[0-9a-f]{6}$/i.test(hex) && hex.toLowerCase() !== '#000000') ? hex : null;
-}
-
-/**
- * רנדור עמוד שלם. @param {object} page - תוצר dp-planner + header + numbersByIndex
- * **03.11(ד):** header ברירת מחדל = page.header — הצינור מחשב ומצמיד כותרת עליונה
- * לכל עמוד (pipeline), וכל קורא שלא מעביר ארגומנט מקבל אותה אוטומטית. עד כאן
- * התצוגה החיה (preview-tab) לא העבירה כלום והייצוא העביר מטא־נתונים בטעות —
- * שני הנתיבים הציגו עמודים בלי כותרת עליונה בזמן שהבדיקות העבירו את הארגומנט
- * במפורש ולא תפסו את הנתק (דיווח משתמש 3: "אין כותרות עליונות").
- */
-function renderPage(page, settings, doc, header) {
-  if (header == null && page && page.header) header = page.header;
-  if (!page.template) {
-    // עמודי הערות שלא חוברו לרצף המספור — תבנית ברירת מחדל חוקית (A4) במקום קריסה
-    page.template = { width: 794, height: 1123, columns: [], margins: { top: 40, bottom: 40, side: 60, outer: 60 }, contentBox: { top: 40, bottom: 1080, height: 1040 }, gutter: 0, counts: false, numbered: false, hasRunningHead: false };
-  }
-  const root = doc.createElement('article');
-  root.className = PT_CLASS[page.type] || 'page';
-  root.dataset.pageIndex = String(page.index);
-  // **S9 (REQ-HDR-05):** עוגן עמוד — יעד לקישורי תוכן־העניינים הלחיצים (#page-N)
-  root.setAttribute('id', `page-${page.index}`);
-  if (page.template.width != null) root.style.width = `${page.template.width}px`;
-  if (page.template.height != null) root.style.height = `${page.template.height}px`;
-  root.dir = 'rtl';
-  // **03.11(ג):** גופן/גודל הגוף על שורש העמוד — התצוגה והייצוא יחד מגיבים
-  // להגדרות body-font/body-font-size-pt (השורות דורסות לפי סוגן — כותרות וכו').
-  // **S73:** צבע הגוף (body-color; שחור ⇒ אין style — ירושת ברירת המחדל).
-  const bf = settings['body-font'];
-  if (bf) root.style.fontFamily = fontStack(bf);
-  const bodyCol = nonBlack(settings['body-color']);
-  if (bodyCol) root.style.color = bodyCol;
-  const bsPt = Number(settings['body-font-size-pt']);
-  if (Number.isFinite(bsPt) && bsPt > 0) root.style.fontSize = `${ptToPx(bsPt)}px`;
-
-  // key: background-color / background-opacity — rgba אמיתי (P0-5)
-  const bg = settings['background-color'];
-  const bgOp = settings['background-opacity'];
-  if (bg && bg !== '#ffffff') root.style.backgroundColor = bgRgba(bg, bgOp != null ? bgOp : 1);
-  else if (Number.isFinite(bgOp) && bgOp < 1) root.style.backgroundColor = bgRgba('#ffffff', bgOp);
-
-  // **עמודי הערות (S7.1.1):** כותרת + רשימת הערות; אין כותרת עליונה/טורי גוף
-  // **S5.4 (P-5 — תצוגה=ייצוא):** ההערות ממוקמות לפי המודל (colIdx/heightPx
-  // מ-buildEndnotePages) במיקום מוחלט בטורי התבנית — כמו שהפרויקטור מקרין
-  // ל-PDF. בעבר: רשימת זרימה אחת ברוחב מלא — התצוגה הציגה טור אחד בזמן
-  // שהמודל קבע שניים. ללא נתוני מודל — נפילה לרשימת הזרימה הישנה.
-  if (page.type === 'endnotes') {
-    let titleEl = null;
-    if (page.heading) {
-      const h = doc.createElement('h2');
-      h.className = 'endnote-title';
-      h.dir = 'rtl';
-      h.textContent = scrubPUAText(page.heading);
-      root.appendChild(h);
-      titleEl = h;
-    }
-    const list = doc.createElement('div');
-    list.className = 'endnote-list';
-    const tplEn = page.template;
-    const haveModel = tplEn && Array.isArray(tplEn.columns) && tplEn.columns.length
-      && Array.isArray(page.columns) && page.columns.some(c => c.length)
-      && page.notes && page.notes.every(n => n.colIdx != null);
-    if (haveModel) {
-      // **S6.0 (R4-M2 — עוגן מיקום שגוי):** הרשימה הייתה position:relative
-      // בזרימה אחרי כותרת ה-h2 ⇒ בלוק ההכלה התחיל ~42px מתחת לראש העמוד
-      // בעוד top-ים של ההערות הם קואורדינטות עמוד ⇒ כל ההערות הוסטו ~42px
-      // מטה מהמודל/PDF (והאחרונות נחתכו). כעת הרשימה absolute בקואורדינטות
-      // העמוד; גם הכותרת ממוקמת מהמודל (ראש תיבת התוכן) ולא בזרימה.
-      list.style.position = 'absolute';
-      list.style.top = '0';
-      list.style.left = '0';
-      list.style.right = '0';
-      const titleAnchor = titleEl;
-      if (titleAnchor) {
-        titleAnchor.style.position = 'absolute';
-        titleAnchor.style.top = `${Math.round(tplEn.contentBox.top)}px`;
-        titleAnchor.style.left = `${Math.round(Math.min(...tplEn.columns.map(c => c.x)))}px`;
-        titleAnchor.style.right = `${Math.round(tplEn.width - Math.max(...tplEn.columns.map(c => c.x + c.w)))}px`;
-        titleAnchor.style.margin = '0';
-      }
-      const topEn = tplEn.contentBox.top + (page.titleBandPx || 0);
-      const colsEn = page.columns;
-      // טור-אחד (endnote-columns=1): רוחב תיבת התוכן המלא — כמו הפרויקטור/PDF
-      const singleColEn = colsEn.length === 1;
-      const fullL = Math.min(...tplEn.columns.map(c => c.x));
-      const fullR = Math.max(...tplEn.columns.map(c => c.x + c.w));
-      for (let ci = 0; ci < colsEn.length; ci++) {
-        let y = topEn;
-        for (const n of colsEn[ci] || []) {
-          const col = singleColEn
-            ? { x: fullL, w: fullR - fullL }
-            : (tplEn.columns[ci] || tplEn.columns[0]);
-          const el = doc.createElement('div');
-          el.className = 'endnote-note';
-          el.dir = 'rtl';
-          el.style.position = 'absolute';
-          el.style.left = `${Math.round(col.x)}px`;
-          el.style.top = `${Math.round(y)}px`;
-          el.style.width = `${Math.round(col.w)}px`;
-          // **שלב 6 פרוסה 2 (§9):** שורות ההערה מהחותמת — פיץ' מדויק מהמודל
-          // (בדיוק כמו הפרויקטור ל-PDF וכמו התקציב שקבע buildEndnotePages).
-          const stamped = Array.isArray(n.noteRows) && n.noteRows.length > 0 && Array.isArray(n.noteWords) && Number(n.lineH) > 0;
-          if (stamped) {
-            el.style.margin = '0'; // התקציב אינו כולל שוליים — תצוגה=ייצוא=תקציב
-            el.dataset.rows = String(n.noteRows.length);
-            for (let li = 0; li < n.noteRows.length; li++) {
-              const row = n.noteRows[li];
-              const div = doc.createElement('div');
-              div.className = 'fn-row';
-              div.style.whiteSpace = 'nowrap';
-              div.style.lineHeight = `${n.lineH}px`;
-              div.style.height = `${n.lineH}px`;
-              const parts = [];
-              if (li === 0 && n.marker != null && String(n.marker) !== '') parts.push(`${n.marker}\u200F`);
-              for (let i = row.wFrom; i < row.wTo; i++) parts.push(scrubPUAText(String(n.noteWords[i])));
-              div.textContent = parts.join(' ');
-              el.appendChild(div);
-            }
-          } else {
-            el.dataset.stampMissing = '1'; // diagnostic גלוי (§9.8)
-            el.textContent = `${n.marker || ''}\u200F ${scrubPUAText(n.text || '')}`;
-          }
-          list.appendChild(el);
-          y += (n.heightPx || 0);
-        }
-      }
-    } else {
-      for (const n of page.notes || []) {
-        const el = doc.createElement('div');
-        el.className = 'endnote-note';
-        el.dir = 'rtl';
-        el.textContent = `${n.marker || ''}\u200F ${scrubPUAText(n.text || '')}`;
-        list.appendChild(el);
-      }
-    }
-    root.appendChild(list);
-    const folioEn = renderFolio(page, settings, doc);
-    if (folioEn) root.appendChild(folioEn);
-    return root;
-  }
-
-  // **S8 (REQ-ORN-05/08):** רקעים/ערכות/תיבות שער — שכבות תשתית לפני התוכן
-  for (const el of renderPageBackgroundAndShaar(page, settings, doc, page._metadata)) root.appendChild(el);
-
-  // **03.11(ד):** תוכן מובנה של עמודי השער (בס״ד/כותרת/כתר/תיאור/מחבר/שנה —
-  // פורט המקור). בלי זה עמוד שער ללא עיצוב־תמונה היה ריק לחלוטין.
-  for (const el of renderShaarContent(page, settings, doc, page._metadata)) root.appendChild(el);
-
-  // **S9 (REQ-HDR-05):** עמודי תוכן־עניינים — שורות + נקודות + עוגנים; אין טורי גוף
-  // **03.11(ד):** כותרת עליונה גם בעמודי התוכן־עניינים — כמקור
-  // (renderPaginatedTOC מרנדר top-header-grid בכל עמודי התוכן).
-  if (page.type === 'toc-general' || page.type === 'toc-detail') {
-    const hToc = renderHeader(header, doc);
-    if (hToc) root.appendChild(hToc);
-    for (const el of renderTocPageContent(page, doc)) root.appendChild(el);
-    const folioToc = renderFolio(page, settings, doc);
-    if (folioToc) root.appendChild(folioToc);
-    return root;
-  }
-
-  // **S8 (PT-09):** עמוד מותאם — תוכן קבוע; אין טורים/כותרת עליונה
-  if (page.type === 'custom') {
-    for (const el of renderCustomPageContent(page, doc)) root.appendChild(el);
-    const folioC = renderFolio(page, settings, doc);
-    if (folioC) root.appendChild(folioC);
-    return root;
-  }
-
-  const h = renderHeader(header, doc);
-  if (h) root.appendChild(h);
-
-  // **S8 (FWD-1):** פס כותרת חוצה־טורים מעל הטורים (H2 full-width)
-  const band = renderSpanningBand(page, settings, doc);
-  if (band) root.appendChild(band);
-
-  const colsWrap = doc.createElement('div');
-  colsWrap.className = 'columns';
-  const spanOffset = page.spanning ? page.spanning.heightPx : 0; // הטורים מתחילים מתחת לפס
-  page.columns.forEach((colLines, ci) => {
-    const colEl = doc.createElement('section');
-    colEl.className = 'column';
-    colEl.style.left = `${page.template.columns[ci] ? page.template.columns[ci].x : 0}px`;
-    colEl.style.width = `${page.template.columns[ci] ? page.template.columns[ci].w : 'auto'}px`;
-    colEl.style.top = `${page.template.contentBox.top + spanOffset}px`;
-    colEl.style.height = `${Math.max(0, page.template.contentBox.height - spanOffset)}px`;
-    for (const ln of colLines) colEl.appendChild(renderLine(ln, doc, settings));
-    colsWrap.appendChild(colEl);
-  });
-  root.appendChild(colsWrap);
-
-  // חוט מפריד בין טורים (overlay — אחרי הטורים, לא מזיז שום דבר)
-  const divider = renderColumnDivider(page, settings, doc);
-  if (divider) root.appendChild(divider);
-
-  const fn = renderFootnoteArea(page, settings, doc);
-  if (fn) root.appendChild(fn);
-
-  const folioMain = renderFolio(page, settings, doc);
-  if (folioMain) root.appendChild(folioMain);
-
-  // **S8 (REQ-ORN-01..04):** עיטורים — ציור מה־rectים בלבד (F-09 מקור יחיד)
-  for (const el of renderDecorations(page, doc)) root.appendChild(el);
-
-  // הערות צד / תיבות מידע: מיקום מוחלט לפי ה‑placement (S7.1.2) — anchor לפסקה המארחת.
-  // **שלב 6 פרוסה 2 (§§9-10):** הגוף מוקרן משורות החותמת — תיבת-שורה מפורשת
-  // לכל שורה (line-height/height = lineH מהמודל; nowrap — הדפדפן אינו שובר
-  // מחדש). בעבר ה-aside עטף טקסט חופשי עם line-height:1.15 יחסי מה-CSS —
-  // סטייה של עד ~0.4px לשורה מהתקציב שצברה על שורות רבות ⇒ חפיפות
-  // SIDE_NOTE_OVERLAP בפועל בעמוד 107 (האודיט החי). תיבת מידע: ריפוד/מסגרת/
-  // רקע מהחוזה (styleSpec+boxChrome) — אותה גיאומטריה שהוקצתה (§11).
-  for (const sn of page.sideNotes || []) {
-    const isBox = sn.itemKind === 'info-box';
-    const el = doc.createElement('aside');
-    el.className = 'side-note' + (sn.isCustomStyle ? ' side-note--custom' : '') + (isBox ? ' info-box' : '');
-    if (sn.isCustomStyle) el.dataset.style = sn.isCustomStyle;
-    el.dataset.anchor = sn.anchorToken || '';
-    el.dir = 'rtl';
-    if (sn.yTop != null) el.style.top = `${Math.round(sn.yTop)}px`;
-    if (sn.x != null) {
-      el.style.left = `${Math.round(sn.x)}px`;
-      el.style.right = 'auto';
-    }
-    const boxW = (sn.boxSpec && Number(sn.boxSpec.widthPx) > 0) ? sn.boxSpec.widthPx : sn.colWidth;
-    if (boxW) el.style.width = `${Math.round(boxW)}px`;
-    if (isBox) {
-      const chrome = sn.boxChrome || { pad: 0, border: 0 };
-      if (chrome.pad) el.style.padding = `${chrome.pad}px`;
-      if (chrome.border) el.style.border = '1px solid #000';
-      if (sn.styleSpec && sn.styleSpec.background) el.style.backgroundColor = sn.styleSpec.background;
-      if (sn.styleSpec && sn.styleSpec.fontSizePt) el.style.fontSize = `${Math.round(sn.styleSpec.fontSizePt * (96 / 72) * 100) / 100}px`;
-    }
-    const stamped = Array.isArray(sn.noteRows) && sn.noteRows.length > 0 && Array.isArray(sn.noteWords) && Number(sn.lineH) > 0;
-    if (stamped) {
-      el.dataset.rows = String(sn.noteRows.length);
-      for (let li = 0; li < sn.noteRows.length; li++) {
-        const row = sn.noteRows[li];
-        const div = doc.createElement('div');
-        div.className = 'sn-row';
-        div.style.whiteSpace = 'nowrap';
-        div.style.lineHeight = `${sn.lineH}px`;
-        div.style.height = `${sn.lineH}px`;
-        const parts = [];
-        if (li === 0 && !isBox && sn.counterMark != null && String(sn.counterMark) !== '') parts.push(String(sn.counterMark));
-        for (let i = row.wFrom; i < row.wTo; i++) parts.push(scrubPUAText(String(sn.noteWords[i])));
-        div.textContent = parts.join(' ');
-        el.appendChild(div);
-      }
-    } else {
-      el.dataset.stampMissing = '1'; // diagnostic גלוי — בלי מדידה חלופית שקטה (§9.8)
-      el.textContent = (sn.counterMark ? `${sn.counterMark} ` : '') + scrubPUAText(sn.text);
-    }
-    root.appendChild(el);
-  }
-  return root;
-}
-
-module.exports = { renderPage, renderLine, scrubPUAText, bgRgba, PT_CLASS, renderSpanningBand, renderDecorations, renderPageBackgroundAndShaar, renderShaarContent, renderCustomPageContent, applyCustomStyleSpec, fontStack };
-
-};
-__modules["src/engine/notes/markers.js"] = function (require, module, exports) {
-// src/engine/notes/markers.js — Unified note-marker module (S7.1.5/6, REQ-FN-05/06; D-30/D-41)
-'use strict';
-
-/**
- * מקור־הסמכות היחיד לסמני הערות בכל המוצר: גוף, מרזב, עמודי הערות.
- * לפני האיחוד היו שלושה ממירים שונים (pipeline `[n]` קשיח, dom-renderer markerFor,
- * endnote-pages formatMarker) — מה שגרם לאי־עקביות מספור בין גוף לעמודי הערות (P1-3).
- * כל שינוי סגנון/מדיניות נעשה כאן בלבד; כל הצרכנים קוראים מכאן (single source).
- */
-
-const HEB_LETTERS = ['א','ב','ג','ד','ה','ו','ז','ח','ט','י','כ','ל','מ','נ','ס','ע','פ','צ','ק','ר','ש','ת'];
-
-/** **S5.2 (תיקון 10 — מוסכמת הגרשיים של הגיליון):** סיומת סמן לפי המוסכמה
- *  שמממש folio.toHebrewNumber/finish: אות בודדת ⇒ אות+גרש (א׳);
- *  שתי אותיות ומעלה ⇒ גרשיים **לפני האות האחרונה** (כ״ג — לא כג׳ הישן).
- *  יישום מקומי בעל אותה צורה (shared-shaped) — בלי ייבוא folio.js
- *  (מניעת תלות decoration↔notes; נבדק — folio.js אינו דורש את markers,
- *  כך שאין מעגל, אבל ההפרדה מונעת תלות עתידית). */
-function hebrewMarkFinish(letters) {
-  if (letters.length <= 1) return letters + '\u05F3';            // א׳ — גרש
-  return letters.slice(0, -1) + '\u05F4' + letters.slice(-1);   // כ״ג — גרשיים לפני האחרונה
-}
-
-/** גימטריה בלבד (בלי סיומת) — על בסיס אותיות 22; מעל 999 — חלק אלפים בגרש
- *  (כמו toGematria של המורשת — הגבול המפורש של D-108 לשדות שאינם פוליו). */
-function hebrewBare(index1Based) {
-  let i = index1Based - 1, s = '';
-  if (i < 0) return 'א';
-  do { s = HEB_LETTERS[i % 22] + s; i = Math.floor(i / 22) - 1; } while (i >= 0);
-  if (index1Based >= 1000) {
-    const th = Math.floor(index1Based / 1000);
-    let j = th - 1, ts = '';
-    do { ts = HEB_LETTERS[j % 22] + ts; j = Math.floor(j / 22) - 1; } while (j >= 0);
-    s = ts + '\u05F3' + hebrewBare(index1Based % 1000 || 1);
-  }
-  return s;
-}
-
-/** סמן בודד לפי סגנון הרישום (footnote-marker-style).
- *  **Iteration-003 (legacy parity):** סגנון 'hebrew' — גימטריה + מפריד הרישום
- *  (note-num-separator, ברירת מחדל '.') — בדיוק כמו markerWord של המורשת
- *  (toGematria(n) + sep). הגרש מהמוסכמת של הגיליון (S5.2 תיקון 10) אינו
- *  חל על סמני הערות — גבול D-108 עצמו ("אין להסיק מכלל זה דבר על ... גרש
- *  בהערות"); 'hebrew-geresh' נשמר כבחירה מפורשת בלבד. */
-function markerFor(index1Based, style, opts) {
-  const separator = opts && opts.separator != null ? String(opts.separator) : '.';
-  switch (style) {
-    case 'decimal': return String(index1Based);
-    case 'parenthesis': return `(${index1Based})`;
-    case 'asterisk': {
-      const n = ((index1Based - 1) % 3) + 1; // *,**,*** ואז חוזר — policy מקובלת
-      return '*'.repeat(n) + (index1Based > 3 ? String(Math.ceil(index1Based / 3)) : '');
-    }
-    case 'hebrew':
-      return hebrewBare(index1Based) + separator;
-    case 'hebrew-geresh':
-    default: {
-      let i = index1Based - 1, s = '';
-      if (i < 0) return 'א׳';
-      do { s = HEB_LETTERS[i % 22] + s; i = Math.floor(i / 22) - 1; } while (i >= 0);
-      // **S5.2 (תיקון 10):** בעבר תמיד גרש בסוף (כג׳) — בניגוד למוסכמת
-      // הגרשיים של הגיליון. כעת hebrewMarkFinish: א׳/כ״ג.
-      return hebrewMarkFinish(s);
-    }
-  }
-}
-
-/**
- * מספור לפי מדיניות איפוס (footnote-reset-policy):
- *  - continuous: מונה כלל־מסמך אחד.
- *  - page:       איפוס בכל עמוד (מרזב).
- *  - section/part: איפוס בכל חלק (H1) — ברירת מחדל לעמודי הערות; shaar-sub ייתמך ב‑S8.
- * מחזיר פונקציית next() שמקבלת הקשר {page, part} ומנפיקה מספור 1‑based.
- */
-function makeCounter(policy, start = 0) {
-  let counter = start;
-  let lastKey = null;
-  const scopeKey = (ctx) => {
-    switch (policy) {
-      case 'page': return `p${ctx && ctx.page != null ? ctx.page : '?'}`;
-      case 'section':
-      case 'part': return `b${ctx && ctx.part != null ? ctx.part : '?'}`;
-      default: return 'doc'; // continuous
-    }
-  };
-  return function next(ctx = {}) {
-    const key = scopeKey(ctx);
-    if (policy === 'page' || policy === 'section' || policy === 'part') {
-      if (lastKey !== null && key !== lastKey) counter = 0; // איפוס בהחלפת היקף
-    }
-    lastKey = key;
-    counter++;
-    return counter;
-  };
-}
-
-// **S5.2 (תיקון 11):** splitPlaceholder הוסר — קוד מת מלכודתי: פיצול על ':'
-// היה מבתק שעות (12:30) אם אי־פעם היה נעשה בו שימוש חוזר; ה-placeholder
-// האמיתי של D-30 משתמש ב-U+E000 (ראה explodePlaceholderWord ב-pipeline).
-
-/**
- * **S67 (R2-M4 — סגירת no-op):** מחדש-מספור סמני הערות-שוליים במדיניות
- * footnote-reset-policy='page'. הרקע: הסמנים מוקצים בזמן הפענוח — בטרם
- * ידוע לאיזה עמוד כל הערה תיפול — ולכן המונה במדיניות 'page' קיבל תמיד
- * את אותו מפתח-היקף ('?') והתנהג כ-continuous (no-op). הפתרון: הקצאה
- * עקבית-מסמך בפענוח (סמנים ישנים ייחודיים), ולאחר תכנון העמודים — כשכל
- * הערה כבר קשורה לעמוד — מעבר מחדש-מספור לפי עמוד הופעתה הראשון.
- *
- * בטיחות גיאומטרית: מספר פר-עמוד תמיד ≤ המספר הרציף ⇒ הסמן רק מתקצר
- * (או נשאר) ⇒ שום שורה לא מתארכת ואין סיכון עטיפה מחדש; שברי המשך
- * ('split-rest') והצגות חוזרות יורשים את סמן ההופעה הראשונה (סמן אחיד — D-30).
- *
- * @param {Array} pages - עמודי המודל (לאחר planPages; footnotes מצורפות)
- * @param {object} opts - { markerStyle, markersByToken, customMarks, blocks, eventLog }
- *   markersByToken: Map tokenId→[{noteIndex,marker}] (הסמנים הישנים — מהפענוח)
- *   customMarks: Set של סמני סגנונות-מותאמים — בהתנגשות עם סמן ישן מדלגים
- *                בבטחה (אין דריסה עיוורת של סמן מותאם).
- * @returns {{renumbered:number, skipped:string|null}} — כמה סמנים הוחלפו; אם דילוג — סיבתו.
- */
-function renumberPageScopedMarkers(pages, opts) {
-  const { markerStyle, markerSeparator, markersByToken, customMarks, blocks, eventLog } = opts || {};
-  const tokenMark = new Map(); // tokenId → סמן חדש (מופע ראשון)
-
-  // שלב א (תכנון בלבד — בלי מוטציה): מספור פר-עמוד לפי סדר הופעה ראשון
-  let anyChange = false;
-  for (const pg of pages) {
-    let seq = 0;
-    for (const n of (pg.footnotes || [])) {
-      if (!n || n.tokenId == null) continue;
-      if (!tokenMark.has(n.tokenId)) {
-        seq += 1;
-        tokenMark.set(n.tokenId, markerFor(seq, markerStyle, { separator: markerSeparator != null ? markerSeparator : '.' }));
-      }
-      if (n.marker !== tokenMark.get(n.tokenId)) anyChange = true;
-    }
-  }
-  if (!anyChange) return { renumbered: 0, skipped: null };
-
-  // שלב ב: מפת סמן-ישן→סמן-חדש (הסמנים הישנים ייחודיים — הקצאה רציפה).
-  // הבדיקה קודמת לכל מוטציה: התנגשות עם סמן מותאם ⇒ דילוג מלא ונקי.
-  const oldToNew = new Map();
-  for (const [tokenId, assigns] of (markersByToken || new Map())) {
-    const nm = tokenMark.get(tokenId);
-    if (nm == null) continue;
-    for (const a of assigns) {
-      if (a.marker !== nm) oldToNew.set(a.marker, nm);
-    }
-  }
-  for (const oldM of oldToNew.keys()) {
-    if (customMarks && customMarks.has(oldM)) {
-      if (eventLog) eventLog.emit('notes', 'fn-renumber-page-skip', { reason: 'custom-marker-collision', marker: oldM });
-      return { renumbered: 0, skipped: 'custom-marker-collision' };
-    }
-  }
-  if (!oldToNew.size) return { renumbered: 0, skipped: null };
-
-  // שלב ג (החלה): מרזב — כל מופע/שבר/הצגה-חוזרת מקבל את סמן המופע הראשון
-  let renumbered = 0;
-  for (const pg of pages) {
-    for (const n of (pg.footnotes || [])) {
-      if (!n || n.tokenId == null) continue;
-      const nm = tokenMark.get(n.tokenId);
-      if (nm != null && n.marker !== nm) { n.marker = nm; renumbered++; }
-    }
-  }
-
-  // שלב ד: החלפה בגוף המסמך — שתי תבניות מילה:
-  //   (1) סמן מתויג (D-53): …\uE102סמן (לפני NBSP או בסוף המילה)
-  //   (2) הערה שנדחתה לגוף: סמן\uE000טקסט (בראש המילה)
-  const esc = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const res = [];
-  for (const [oldM, newM] of oldToNew) {
-    res.push([new RegExp('\\uE102' + esc(oldM) + '(?=\\u00A0|$)', 'g'), '\uE102' + newM]);
-    res.push([new RegExp('^' + esc(oldM) + '\\uE000'), newM + '\uE000']);
-  }
-  let touchedWords = 0;
-  for (const pg of pages) {
-    for (const col of (pg.columns || [])) {
-      for (const ln of col) {
-        if (!Array.isArray(ln.words)) continue;
-        for (let wi = 0; wi < ln.words.length; wi++) {
-          const w = ln.words[wi];
-          if (typeof w !== 'string') continue;
-          let out = w;
-          for (const [re, to] of res) out = out.replace(re, to);
-          if (out !== w) { ln.words[wi] = out; touchedWords++; }
-        }
-      }
-    }
-  }
-
-  // שלב ה: עדכון הרישומים (noteAssignments/rejectedNotes של הבלוקים) — אמת-דיווח
-  for (const [, assigns] of (markersByToken || new Map())) {
-    for (const a of assigns) {
-      const nm = oldToNew.get(a.marker);
-      if (nm != null) a.marker = nm;
-    }
-  }
-  for (const b of (blocks || [])) {
-    for (const n of (b.rejectedNotes || [])) {
-      const nm = oldToNew.get(n.marker);
-      if (nm != null) n.marker = nm;
-    }
-  }
-  if (eventLog) eventLog.emit('notes', 'fn-renumber-page', { renumbered, touchedWords });
-  return { renumbered, touchedWords, skipped: null };
-}
-
-/**
- * **שלב 5 (חילוץ שורש מ-PR #16, S78/D-107 — עוזר זיהוי סמן מתויג):**
- * חילוץ טקסט הסמן ממילת גוף — אותו פענוח של ה-pipeline (countKnown) ושל
- * המתכנן (הערות עוקבות-עוגן): מקור יחיד לתבנית D-53.
- *  - מילה עם E000 (הערה שנדחתה לגוף): הסמן הוא הפרגמנט שלפני ה-E000
- *    (עשוי להיות ממוזג לעוגן ב-NBSP — מנורמל לרווח לפני הפיצול).
- *  - מילה עם תג \uE102 (סמן מתויג): הפרגמנט שאחרי התג עד NBSP/רווח.
- * @returns {string|null} — טקסט הסמן או null אם המילה אינה נושאת סמן.
- */
-function markerFragmentOf(word) {
-  const sw = String(word);
-  if (sw.includes('\uE000')) {
-    const at = sw.indexOf('\uE000');
-    const frags = sw.slice(0, at).replace(/\u00A0/g, ' ').split(' ').filter(Boolean);
-    return frags.length ? frags[frags.length - 1] : null;
-  }
-  if (!sw.includes('\uE102')) return null;
-  const at = sw.indexOf('\uE102');
-  const frag = sw.slice(at + 1).split(/[\u00A0 ]/)[0];
-  return frag || null;
-}
-
-/** **Iteration-003:** סמן לפי ההגדרות המלאות — סגנון + מפריד (note-num-separator
- *  מה-raw של IMUD כשקיים; ברירת מחדל '.') — מקור אחד לכל הצרכנים עם settings. */
-function markerForSettings(index1Based, settings) {
-  const s = settings || {};
-  const style = s['footnote-marker-style'];
-  const sep = s['note-num-separator'] != null ? s['note-num-separator']
-    : (s._imudRaw && s._imudRaw['note-num-separator'] != null ? s._imudRaw['note-num-separator'] : '.');
-  return markerFor(index1Based, style, { separator: sep });
-}
-
-module.exports = { markerFor, markerForSettings, makeCounter, hebrewMarkFinish, hebrewBare, HEB_LETTERS, renumberPageScopedMarkers, markerFragmentOf, MARK_TAG: '\uE102' };
-
-};
-__modules["src/engine/decoration/page-decorations.js"] = function (require, module, exports) {
-// src/engine/decoration/page-decorations.js — Theme/shaar/background box placement (S6, REQ-ORN-06/08, PT-03)
-'use strict';
-
-/**
- * מקום יחיד שבו מלוי עיטורי־דף נקבע: ערכת נושא, שערים (ראשי/משנה/אחורי),
- * ורקעים לפי סוג דף. אין פיצול ל‑"shaar boxes" נפרד — מנגנון אחד, צרכן אחד.
- *
- * עקרונות נגד באגי העבר (מ‑Gold/Green/Orange):
- * - D-11: אין הצטברות עיטורים; כל תבנית מקבלת מקום אחד בלבד לכל מלוי.
- * - F-09: אין !important; השליטה רק דרך מחלקות + inline שנכתב מכאן.
- * - PT-03: ארבעת מקטעי shaar_back הם עצמאיים — כל אחד נכבה בנפרד.
- *
- * **S8 (REQ-ORN-08):** פאנל רקעים מוזג לתוך פאנל נושאים — 3 סוגי עמודים
- * (רגיל / פתיחת הקדמה / פתיחת סימן); color/texture/image + opacity; insets במ"מ.
- */
-
-/** 4 המקטעים העצמאיים של שער אחורי (PT-03). */
-const SHAAR_BACK_SEGMENTS = ['frame', 'title-box', 'body-box', 'footer-ornament'];
-
-/** 3 סוגי העמודים לרקעים (REQ-ORN-08). */
-const BACKGROUND_PAGE_CLASSES = ['regular', 'preface-open', 'sign-open'];
-
-const { MM_TO_PX } = require('../layout/page-templates');
-
-/** תנאי התאמת סוג־עמוד למחלקת רקע. */
-function backgroundClassForPage(page) {
-  if (page.type === 'preface' && page.chapterOpening) return 'preface-open';
-  if (page.type === 'sign-open') return 'sign-open';
-  return 'regular';
-}
-
-/**
- * החלטת רקע לפי מחלקת העמוד (REQ-ORN-08): הרקע שהוגדר למחלקה שאליה
- * העמוד שייך בלבד. inset במ"מ מומר לפיקסלים כאן — מקור יחיד.
- * @returns {{image:string|null, texture:string|null, insetPx:number}|null}
- */
-function planBackground(page, settings) {
-  const cls = backgroundClassForPage(page);
-  const target = settings['background-page-type'] || 'regular';
-  if (cls !== target) return null; // הרקע שייך למחלקה אחרת
-  const image = settings['background-image'] || null;
-  const texture = settings['background-texture'] || null;
-  if (!image && !texture) return null;
-  const insetMm = Math.max(0, Number(settings['background-inset-mm']) || 0);
-  return { image, texture, insetPx: Math.round(insetMm * MM_TO_PX) };
-}
-
-/**
- * החלטת מלוי לעימוד דף — פונקציה טהורה (ללא DOM), דטרמיניסטית.
- * @param {object} page - { type: 'regular'|'shaar-main'|'shaar-sub'|'shaar-back'|... , index }
- * @param {object} settings - registry defaults+user
- * @returns {{ slots: Array<{slot:string, asset:string|null, cssClass:string}>, themeSetId:string, background:object|null }}
- */
-function planDecorations(page, settings) {
-  const themeSetId = settings['theme-set-id'] || 'default';
-  const slots = [];
-
-  // **S4.5/EXT-14 (03.11):** הפניות עיצובי IMUD — מזהי הספרייה גוברים על השדות
-  // הישנים (הפניה imud:<collection>:<id> נפתרת ברינדור דרך asset-registry).
-  // צריכה מפורשת כאן — גם ערכת נושא נחשבת פעילה כשנבחר עיצוב ספרייה.
-  const imudMain = settings['imud-shaar-main'] || '';
-  const imudSub = settings['imud-shaar-sub'] || '';
-  const imudBack = settings['imud-shaar-back'] || '';
-
-  const push = (slot, asset, modifier) => {
-    // הגנה D-11: slot תפוס כבר → לא מוסיפים שוב
-    if (slots.some(s => s.slot === slot)) return;
-    slots.push({
-      slot,
-      asset: asset || null,
-      cssClass: `deco deco--${slot}${modifier ? ` ${modifier}` : ''}${asset ? '' : ' deco--empty'}`
-    });
-  };
-
-  switch (page.type) {
-    case 'shaar-main': {
-      const img = imudMain || settings['shaar-main-image'];
-      push('shaar-main', img, 'deco--themed');
-      break;
-    }
-    case 'shaar-sub': {
-      push('shaar-sub', imudSub || settings['shaar-sub-image'] || null, 'deco--themed');
-      break;
-    }
-    case 'shaar-back': {
-      // PT-03: אם הכבה ראשית — אף מקטע לא מוצב; אחרת 4 מקטעים עצמאיים.
-      // **03.11 (EXT-14):** מקטע המסגרת מקבל את תמונת השער האחורי (עיצוב IMUD) —
-      // שאר המקטעים נשארים ריקים (ממולאים ע"י העיצוב עצמו, לא בנפרד).
-      if (settings['shaar-back-enabled'] !== false) {
-        const backImg = imudBack || settings['shaar-back-image'] || null;
-        for (const seg of SHAAR_BACK_SEGMENTS) push(`shaar-back-${seg}`, seg === 'frame' ? backImg : null, 'deco--segment');
-      }
-      break;
-    }
-    default: {
-      // regular / preface / sign-open …: רקע לפי מחלקת העמוד (REQ-ORN-08)
-      const bg = planBackground(page, settings);
-      if (bg && bg.image) push('page-background', bg.image, 'deco--background');
-      if (bg && bg.texture) push('page-texture', bg.texture, 'deco--texture');
-      break;
-    }
-  }
-
-  return { slots, themeSetId, background: planBackground(page, settings) };
-}
-
-/**
- * החלת התוכנית על דם־DOM (אלמנט השורש של הדף). נקי: מוחק קודם, מציב פעם אחת.
- * @param {object} rootEl - article.page
- * @param {object} doc - document
- * @param {Array} slots - מתוצר planDecorations
- */
-function applyDecorationSlots(rootEl, doc, slots) {
-  // ניקוי מקומי — מונע כפילויות בין ריצות (rollback-aware)
-  for (const old of Array.from(rootEl.querySelectorAll('.deco'))) old.remove();
-  for (const s of slots) {
-    if (!s.asset) continue; // deco--empty נשמר לתיעוד בלבד, לא יוצר node
-    const el = doc.createElement('div');
-    el.className = s.cssClass;
-    el.dataset.slot = s.slot;
-    el.style.backgroundImage = `url("${s.asset}")`;
-    rootEl.appendChild(el);
-  }
-}
-
-module.exports = {
-  planDecorations, applyDecorationSlots, planBackground, backgroundClassForPage,
-  SHAAR_BACK_SEGMENTS, BACKGROUND_PAGE_CLASSES
-};
-
-};
-__modules["src/engine/decoration/shaar-boxes.js"] = function (require, module, exports) {
-// src/engine/decoration/shaar-boxes.js — Shaar text-box geometry: drag/resize/persist/export (REQ-ORN-05)
-'use strict';
-
-/**
- * תיבות טקסט של שערים (PT-01/02/03): גרירה + שינוי גודל + שמירה לפי מזהה שער
- * + הטמעת `box` בייצוא JSON (V4) — עגול־שלם: ייצוא → טעינה מחדש ⇒ מיקומים זהים.
- *
- * **לקחי עבר שננעלו כאן:**
- * - שמירה לפי **מזהה שער פרטני** ולא לפי סוג (בגרסה מוקדמת הוחל מיקום אחד על כל
- *   השערים מהסוג — Handoff §2.13).
- * - סדר קדימויות לפתרון מיקום: (1) שדה `box` מוטמע ב־JSON, (2) מיקום שמור בסשן,
- *   (3) ברירת מחדל — בדיוק כסדר של V4.
- * - מיקום במ"מ (שלם) — דטרמיניסטי בעיגול־שלם; אין נקודה־צפה מתפזרת בין ריצות.
- */
-
-/**
- * פתרון מיקום תיבה לפי סדר הקדימויות של V4 (§2.13).
- * @param {string} type - 'main' | 'sub' | 'back'
- * @param {string} shaarId - מזהה שער פרטני (ייחודי — theme-sets.uniqueShaarId)
- * @param {object} item - פריט השער (עשוי להכיל box מוטמע)
- * @param {object} savedPositions - { [type]: { [shaarId]: box } } מיקומים שמורים
- * @param {object} dfltBox - ברירת מחדל {top,bottom,right,left} במ"מ
- * @returns {{box:object, source:'json'|'saved'|'default'}}
- */
-function resolveShaarBox(type, shaarId, item, savedPositions, dfltBox) {
-  if (item && item.box && isValidBox(item.box)) return { box: normalizeBox(item.box), source: 'json' };
-  const saved = savedPositions && savedPositions[type] && savedPositions[type][shaarId];
-  if (saved && isValidBox(saved)) return { box: normalizeBox(saved), source: 'saved' };
-  return { box: normalizeBox(dfltBox || { top: 40, bottom: 40, right: 30, left: 30 }), source: 'default' };
-}
-
-/** תקינות תיבה: ארבעה שוליים מספריים אי־שליליים. */
-function isValidBox(b) {
-  return Boolean(b) && ['top', 'bottom', 'right', 'left'].every(k => Number.isFinite(Number(b[k])) && Number(b[k]) >= 0);
-}
-
-/** נרמול למ"מ שלמים — דטרמיניזם של עיגול־שלם בעיגול־חוזר. */
-function normalizeBox(b) {
-  return {
-    top: Math.round(Number(b.top)), bottom: Math.round(Number(b.bottom)),
-    right: Math.round(Number(b.right)), left: Math.round(Number(b.left))
-  };
-}
-
-/**
- * הצמדה לגבולות העמוד (גרירה/שינוי גודל לא יוצאים מהדף).
- * @param {object} box - {top,bottom,right,left} במ"מ
- * @param {number} pageWmm, pageHmm - ממדי העמוד במ"מ
- */
-function clampShaarBox(box, pageWmm, pageHmm) {
-  const b = normalizeBox(box);
-  const maxInsetX = Math.max(0, Math.floor(pageWmm / 2) - 5); // תיבה שומרת רוחב מינימלי 10mm
-  const maxInsetY = Math.max(0, Math.floor(pageHmm / 2) - 5);
-  b.top = Math.min(Math.max(0, b.top), maxInsetY);      // לא שלילי ולא מעבר לחצי
-  b.bottom = Math.min(Math.max(0, b.bottom), maxInsetY);
-  b.right = Math.min(Math.max(0, b.right), maxInsetX);
-  b.left = Math.min(Math.max(0, b.left), maxInsetX);
-  return b;
-}
-
-/**
- * גרירה: הזזת כל ארבעת השוליים בהפרש (תיבה שומרת על גודלה).
- * שמירה לפי (type, shaarId) — מזהה פרטני (לקח V4: לא לפי סוג!).
- * @returns {object} savedPositions חדש (לא מוטציה במקום — רולבק־סייפ)
- */
-function moveShaarBox(savedPositions, type, shaarId, dxMm, dyMm, pageWmm, pageHmm) {
-  const next = cloneSaved(savedPositions);
-  const cur = (next[type] && next[type][shaarId]) || { top: 40, bottom: 40, right: 30, left: 30 };
-  next[type] = next[type] || {};
-  next[type][shaarId] = clampShaarBox({
-    top: cur.top + dyMm, bottom: cur.bottom - dyMm,
-    right: cur.right - dxMm, left: cur.left + dxMm
-  }, pageWmm, pageHmm);
-  return next;
-}
-
-/**
- * שינוי גודל דרך ידית (8 ידיות V4): n/s/e/w/ne/nw/se/sw.
- * @returns {object} savedPositions חדש
- */
-function resizeShaarBox(savedPositions, type, shaarId, handle, dxMm, dyMm, pageWmm, pageHmm) {
-  const next = cloneSaved(savedPositions);
-  const cur = (next[type] && next[type][shaarId]) || { top: 40, bottom: 40, right: 30, left: 30 };
-  const b = { ...cur };
-  if (handle.includes('n')) b.top += dyMm;
-  if (handle.includes('s')) b.bottom -= dyMm;
-  if (handle.includes('w')) b.left += dxMm;   // RTL: left גדל כשגוררים שמאלה→ימין? — כיוון לפי ציר X החיובי
-  if (handle.includes('e')) b.right -= dxMm;
-  next[type] = next[type] || {};
-  next[type][shaarId] = clampShaarBox(b, pageWmm, pageHmm);
-  return next;
-}
-
-function cloneSaved(savedPositions) {
-  const out = {};
-  for (const [t, byId] of Object.entries(savedPositions || {})) {
-    out[t] = {};
-    for (const [id, box] of Object.entries(byId || {})) out[t][id] = normalizeBox(box);
-  }
-  return out;
-}
-
-/**
- * ייצוא פריטי שער עם `box` מוטמע (exportShaarJSONWithPositions — פורט V4):
- * המיקום ששרד בסשן נחרת בקובץ ⇒ עיגול־שלם טעינה→הזזה→ייצוא→טעינה ⇒ מיקומים זהים.
- * אין אקראיות (מדיניות zero-randomness): id נגזר דטרמיניסטית מאינדקס+שם.
- */
-function exportShaarItemsWithPositions(items, savedPositions) {
-  return (items || []).map((it, i) => {
-    const id = it.id || `shaar-${i}-${String(it.name || 'anon').replace(/\s+/g, '-').slice(0, 24)}`;
-    const type = it.type || it.role || 'main';
-    const saved = savedPositions && savedPositions[type] && savedPositions[type][id];
-    return { ...it, id, box: normalizeBox(saved || it.box || { top: 40, bottom: 40, right: 30, left: 30 }) };
-  });
-}
-
-/** השוואת תיבות בודדות (עיגול־שלם) או מפות מיקומים {id: box} — בדיקת שער S8.2. */
-function boxPositionsIdentical(a, b) {
-  const isSingle = (x) => x && Number.isFinite(Number(x.top)) && Number.isFinite(Number(x.left));
-  if (isSingle(a) || isSingle(b)) {
-    if (!isSingle(a) || !isSingle(b)) return false;
-    const x = normalizeBox(a), y = normalizeBox(b);
-    return x.top === y.top && x.bottom === y.bottom && x.right === y.right && x.left === y.left;
-  }
-  const keys = Object.keys(a || {}).sort();
-  const keysB = Object.keys(b || {}).sort();
-  if (keys.join(',') !== keysB.join(',')) return false;
-  for (const k of keys) {
-    const x = normalizeBox(a[k]), y = normalizeBox(b[k]);
-    if (x.top !== y.top || x.bottom !== y.bottom || x.right !== y.right || x.left !== y.left) return false;
-  }
-  return true;
-}
-
-module.exports = {
-  resolveShaarBox, isValidBox, normalizeBox, clampShaarBox, moveShaarBox, resizeShaarBox,
-  exportShaarItemsWithPositions, boxPositionsIdentical
-};
-
-};
-__modules["src/engine/decoration/ornament-fit.js"] = function (require, module, exports) {
-// src/engine/decoration/ornament-fit.js — fit-to-text JS measurement + divider height rules (REQ-ORN-01..04)
-'use strict';
-
-/**
- * מדידת DOM/JS בלבד (CSS fit-content נכשל — V3/V4). מקור שליטה אחד: אין !important מול inline (F-09).
- *
- * **S8:** הרחבה מלאה — התאמת עיטורי H2 לרוחב הטקסט, התאמת גובה צדדיים H3 לשורת הכותרת,
- * עיטור סיום־פרק בתקציב הפנוי (REQ-ORN-03), שמירת סימטריית מרווחים אפקטיביים (F-21),
- * הרמה אופטית −0.08em לעיטורי צד (שיעור V4), ומשמרות התאמה למפרידי כותרות (REQ-ORN-04).
- */
-
-/** התאמת עיטור H2 לרוחב הטקסט: מחזיר scalePx; sync re-fit בלי shift. */
-function fitOrnamentToText(ornamentWidthPx, textWidthPx, maxScale = 3) {
-  if (!ornamentWidthPx || ornamentWidthPx <= 0) return 1;
-  const scale = Math.min(maxScale, textWidthPx / ornamentWidthPx);
-  return Math.max(0.25, Number(scale.toFixed(4)));
-}
-
-/**
- * REQ-ORN-01: re-fit סינכרוני ללא הזזה — לאחר החלת הסקאלה רוחב העיטור
- * כבר שווה לרוחב הטקסט, ולכן ריצה חוזרת מחזירה סקאלה 1 (מתייצבת מיד —
- * שיעור F-08: אין פוסט־פרוסס מאוחר שמגלה גובה שלא תוקצב).
- */
-function refitStable(ornamentWidthPx, textWidthPx, maxScale) {
-  const s1 = fitOrnamentToText(ornamentWidthPx, textWidthPx, maxScale);
-  const appliedWidth = ornamentWidthPx * s1;
-  const s2 = fitOrnamentToText(appliedWidth, textWidthPx, maxScale);
-  return Math.abs(s2 - 1) <= 0.0001; // אחרי ההחלה — אין שינוי נוסף
-}
-
-/** גובה מפריד טורים = Math.min(גובה שני הטורים) − 8px (V4 rule). */
-function columnDividerHeightPx(colUsedHeights) {
-  return Math.max(0, Math.min(...colUsedHeights) - 8);
-}
-
-/**
- * fits() — בדיקת התאמה לפני הוספת עיטור **בכל** אתרי ההוספה (לקח Orange):
- * האם לעיטור יש מקום מתחת/מעל הבלוק בלי לגלוש מהטור?
- */
-function fits(budgetRemainingPx, ornamentHeightPx) {
-  return ornamentHeightPx > 0 && budgetRemainingPx >= ornamentHeightPx;
-}
-
-/** עיטורי H3 צדדיים: יישור למרכז־גופן (cap-height centering), לא baseline. */
-function sideOrnamentOffsetY(lineHeightPx, ornamentHeightPx) {
-  return Math.round((lineHeightPx - ornamentHeightPx) / 2);
-}
-
-/**
- * F-21 (שיעור מרווחים): מרווחי עיטורי H2 עליון/תחתון **שווים אפקטיבית**.
- * בזרימת flex-column אין התמטטות שוליים — השוואה חייבת להיעשות על הסכום
- * המצטבר (שולי כותרת + שולי עיטור), לא על ערכי CSS בודדים. כאן מקור אחד:
- * שני המרווחים נקבעים מאותה פונקציה ⇒ שווים מבנית.
- * @param {number} fontPx - גודל גופן הכותרת בפיקסלים
- * @returns {{top:number, bottom:number}} מרווחים אפקטיביים שווים (px)
- */
-function h2OrnamentMarginsPx(fontPx) {
-  const m = Math.max(2, Math.round(fontPx * 0.1)); // 0.1em — מרווח נשימה מינימלי
-  return { top: m, bottom: m }; // שווים מבנית — מקור אחד, אין צבירה לא־סימטרית
-}
-
-/**
- * שיעור V4 (F-09/H3): הרמה אופטית של עיטורי צד — margin-top: −0.08em.
- * עיטורים שממורכזים גיאומטרית נראים נמוכים לעין; ההרמה מפצה.
- * @param {number} fontPx - גודל גופן השורה המארחת
- */
-function sideOrnamentLiftPx(fontPx) {
-  return -Math.round(fontPx * 0.08 * 100) / 100; // −0.08em — שיעור מתועד (Handoff 2.12)
-}
-
-/**
- * **F-08 (שיעור הלב):** גובה שעיטורי H2 צורך חייב להיות **מוזמן בזמן הפריסה**
- * (L4) בגודלו הסופי — לא כ‑overlay מאוחר שמגלה גובה שלא תוקצב (זה שורש
- * "עמוד פתיחת כותרת 2 ארוך מדי"). מחשב את ההזמנה הנדרשת מעל/מתחת לכותרת
- * לפי הממדים הסופיים (אחרי fit-to-text) — מקור יחיד למידות ולהזמנה.
- * @param {number} titleWidthPx - רוחב הכותרת הנמדד (JS — לא CSS)
- * @param {object} settings
- * @param {number} h2FontPx - גוף הכותרת בפיקסלים
- */
-function h2OrnamentReservedHeight(titleWidthPx, settings, h2FontPx) {
-  const scope = h2OrnamentScope(settings);
-  if (!scope.any) return { topPx: 0, bottomPx: 0, scale: 1, ornW: 0, ornH: 0, margins: h2OrnamentMarginsPx(h2FontPx), scope };
-  const naturalW = H2_ORN_W_EM * h2FontPx, naturalH = H2_ORN_H_EM * h2FontPx;
-  const scale = settings['h2-orn-fit-to-text'] !== false ? fitOrnamentToText(naturalW, titleWidthPx) : 1;
-  const ornH = naturalH * scale, ornW = naturalW * scale;
-  const margins = h2OrnamentMarginsPx(h2FontPx);
-  const topPx = scope.signTop ? Math.round(ornH + margins.top) : 0;
-  const bottomPx = scope.signBottom ? Math.round(ornH + margins.bottom) : 0;
-  return { topPx, bottomPx, scale, ornW: Math.round(ornW), ornH: Math.round(ornH), margins, scope };
-}
-
-/**
- * REQ-ORN-02: היקף עיטורי H2 — סימן בלבד / כותרת בלבד / שניהם.
- * מצבי עיטור עצמאיים: עליון/תחתון לסימן + צדדיים לכותרת (V4).
- * @returns {{signTop:boolean, signBottom:boolean, titleSide:boolean, any:boolean, why:string}}
- */
-function h2OrnamentScope(settings) {
-  const scope = settings['h2-orn-scope'] || 'both';
-  const top = settings['h2-orn-top'] || 'none';
-  const bottom = settings['h2-orn-bottom'] || 'none';
-  const side = settings['h2-orn-side'] || 'none';
-  const sign = scope === 'sign' || scope === 'both';
-  const title = scope === 'title' || scope === 'both';
-  const signTop = sign && top !== 'none';
-  const signBottom = sign && bottom !== 'none';
-  const titleSide = title && side !== 'none';
-  return {
-    signTop, signBottom, titleSide,
-    any: signTop || signBottom || titleSide,
-    why: !sign && !title ? 'scope-off' : (signTop || signBottom || titleSide) ? 'on' : 'kinds-all-none'
-  };
-}
-
-/** סוגי עיטור סיום־פרק (REQ-ORN-03; Spec §6.7). */
-const CHAPTER_END_KINDS = ['none', 'pyramid', 'lance', 'shoshanta', 'scroll', 'image'];
-
-/** ממדים טבעיים של עיטורי H2 (em של גופן הכותרת). */
-const H2_ORN_W_EM = 3, H2_ORN_H_EM = 0.6;
-
-/**
- * REQ-ORN-03: התאמת עיטור סיום־פרק לתקציב הפנוי שנותר בטור.
- * - אף פעם לא דוחף תוכן ולא חוסם שער גאומטרי (invariant T1): אין מקום ⇒ לא מוצב + סיבה.
- * - scale יורד עד רצפה (0.5); מתחת לרצפה ⇒ דחייה מתועדת (לא כיווץ עיוור).
- * @returns {{placed:boolean, scale:number, wPx:number, hPx:number, reason:string}}
- */
-function chapterEndOrnamentFit(kind, wPx, hPx, budgetPx) {
-  if (!kind || kind === 'none') return { placed: false, scale: 1, wPx: 0, hPx: 0, reason: 'kind-none' };
-  if (!CHAPTER_END_KINDS.includes(kind)) return { placed: false, scale: 1, wPx: 0, hPx: 0, reason: 'kind-unknown' };
-  const w = Math.max(0, Number(wPx) || 0), h = Math.max(0, Number(hPx) || 0);
-  if (w <= 0 || h <= 0) return { placed: false, scale: 1, wPx: 0, hPx: 0, reason: 'dims-invalid' };
-  const budget = Math.max(0, Number(budgetPx) || 0);
-  if (budget <= 0) return { placed: false, scale: 1, wPx: 0, hPx: 0, reason: 'no-budget' };
-  // התאמה: סקאלה אחידה על שני הממדים, עד רצפה 0.5
-  const scale = Math.min(1, budget / h);
-  if (scale < 0.5) return { placed: false, scale, wPx: 0, hPx: 0, reason: 'below-min-scale' };
-  return { placed: true, scale: Number(scale.toFixed(4)), wPx: Math.round(w * scale), hPx: Math.round(h * scale), reason: 'fit' };
-}
-
-/**
- * REQ-ORN-04 משמרות מפרידי כותרות (שידרוג Orange): מפריד H3–H6 מוצב רק
- * כשהכותרת אינה בראש טור (אין עיטור תלוי מעל לא־כלום) והטור אינו ריק
- * (אין מפריד בעמוד ריק), ויש תקציב נמדד בפועל באתר ההצבה.
- * @param {Array} columnLines - השורות בטור שבו הכותרת הוצבה (לפניה)
- * @param {number} colIdx - אינדקס הטור
- * @returns {boolean} מותר להציב מפריד מתחת לכותרת זו
- */
-function dividerInsertable(columnLines, colIdx) {
-  void colIdx; // משמרת אחידה לכל הטורים — ראש טור 0 נדחה כמו ראש טור 1
-  if (!Array.isArray(columnLines) || columnLines.length === 0) return false; // טור ריק / עמוד ריק
-  if (columnLines.length <= 1) return false; // הכותרת היא ראש הטור — אין עיטור בראש טור
-  const last = columnLines[columnLines.length - 1];
-  return Boolean(last && last.kind === 'heading'); // מפריד רק מתחת לכותרת שהוצבה זה עתה
-}
-
-/**
- * F-09 single-source: הצהרת מקור־יחיד לממדי עיטור. הגודל נקבע במודל הגיאומטריה
- * בלבד (כאן); הרנדרר מצייר מה־rect ואסור לו לקבוע ממדים משלו (אין !important מול inline).
- * @returns {{ok:boolean, reason:string}} אמת כשלעיטור יש מקור יחיד תקין
- */
-function assertSingleSourceSizing(orn) {
-  if (!orn || typeof orn !== 'object') return { ok: false, reason: 'not-an-ornament' };
-  const hasRect = orn.w != null && orn.h != null && Number.isFinite(orn.w) && Number.isFinite(orn.h);
-  if (!hasRect) return { ok: false, reason: 'missing-rect' };
-  if (orn.cssWidthPx != null || orn.cssHeightPx != null) {
-    return { ok: false, reason: 'dual-source-sizing' }; // שני מקורות — אסור (F-09)
-  }
-  return { ok: true, reason: 'single-source' };
-}
-
-module.exports = {
-  fitOrnamentToText, refitStable, columnDividerHeightPx, fits, sideOrnamentOffsetY,
-  h2OrnamentMarginsPx, sideOrnamentLiftPx, h2OrnamentScope, chapterEndOrnamentFit,
-  h2OrnamentReservedHeight,
-  dividerInsertable, assertSingleSourceSizing, CHAPTER_END_KINDS, H2_ORN_W_EM, H2_ORN_H_EM
-};
-
-};
-__modules["src/engine/decoration/ornament-ink.js"] = function (require, module, exports) {
-// src/engine/decoration/ornament-ink.js — הדיו של העיטורים: מקור יחיד (EXT-4)
-'use strict';
-
-/**
- * **EXT-4 (צביעת עיטורים):** עד כאן העיטורים היו rectים נכונים ומבוקרים
- * (ornament-plan) בלי דיו — אין כללי .orn ב-CSS החי ו-pdf-writer לא צייר
- * כלום. כאן מוגדר מקור הדיו היחיד: לכל kindStyle — צורה וקטורית מובנית
- * (פורט מהמקור הצהוב) או SVG מספריית העיצובים (imud:...) או קו דק.
- * שלושת הצרכנים — ה-DOM (רקע data-URI), הפרויקטור וה-PDF (פענוח וקטורי
- * לפעולות מילוי) — שותפים לאותו מקור בדיוק.
- */
-
-const { resolveAssetRef } = require('./asset-registry');
-
-/** הצורות המובנות — פורט נאמן מ-decorations.js של המקור הצהוב:
- * pyramid = פירמידת וילנא (❖❖❖/❖❖/❖ — כאן כיהורים וקטוריים), lance = רומח
- * (spear), shoshanta = שושנתא (flourish), scroll = סלסול (swash). */
-const BUILTIN_SVGS = {
-  // פירמידת וילנא — 3+2+1 מעוינים; המקור השתמש בגליף ❖ בגדלים 10/9/8pt.
-  pyramid: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 34">
-<path fill="#000" d="M20 2 L28 10 L20 18 L12 10 Z M60 2 L68 10 L60 18 L52 10 Z M100 2 L108 10 L100 18 L92 10 Z"/>
-<path fill="#000" d="M40 19 L47 26 L40 33 L33 26 Z M80 19 L87 26 L80 33 L73 26 Z"/>
-<path fill="#000" d="M60 24 L66 30 L60 36 L54 30 Z"/>
-</svg>`,
-  // רומח — פורט מהמקור (SECTION_DIVIDERS.spear) עם עיגולי הפתיחה.
-  lance: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 40">
-<circle cx="200" cy="20" r="10" fill="none" stroke="#000" stroke-width="4.5"/>
-<circle cx="200" cy="20" r="4.5" fill="#000"/>
-<path d="M182,20 C182,24 165,27 140,27 C90,27 40,22 5,20 C40,18 90,13 140,13 C165,13 182,16 182,20 Z" fill="#000"/>
-<path d="M165,20 C165,22 150,24 130,24 C95,24 55,21 30,20 C55,19 95,16 130,16 C150,16 165,18 165,20 Z" fill="#fff"/>
-<path d="M218,20 C218,24 235,27 260,27 C310,27 360,22 395,20 C360,18 310,13 260,13 C235,13 218,16 218,20 Z" fill="#000"/>
-<path d="M235,20 C235,22 250,24 270,24 C305,24 345,21 370,20 C345,19 305,16 270,16 C250,16 235,18 235,20 Z" fill="#fff"/>
-</svg>`,
-  // שושנתא — פורט מהמקור (flourish).
-  shoshanta: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 90">
-<path fill="#000" d="M110,48 C105,44 92,30 82,30 C68,30 55,42 42,42 C30,42 22,32 22,22 C22,12 32,5 45,5 C60,5 72,18 78,28 C82,20 88,10 100,10 C108,10 114,16 114,24 C114,35 102,44 88,44 C72,44 58,35 48,22 C42,28 35,35 25,48 C15,62 10,72 20,82 C30,90 48,85 62,72 C78,58 92,54 110,48 Z"/>
-<path fill="#000" d="M130,48 C135,44 148,30 158,30 C172,30 185,42 198,42 C210,42 218,32 218,22 C218,12 208,5 195,5 C180,5 168,18 162,28 C158,20 152,10 140,10 C132,10 126,16 126,24 C126,35 138,44 152,44 C168,44 182,35 192,22 C198,28 205,35 215,48 C225,62 230,72 220,82 C210,90 192,85 178,72 C162,58 148,54 130,48 Z"/>
-</svg>`,
-  // סלסול — פורט מהמקור (swash).
-  scroll: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 28">
-<path fill="#111" d="M10,14 C60,14 85,4 125,4 C145,4 152,11 160,17 C168,11 175,4 195,4 C235,4 260,14 310,14 C260,14 235,24 195,24 C175,24 168,17 160,11 C152,17 145,24 125,24 C85,24 60,14 10,14 Z M160,7 C157.2,7 155,9.2 155,12 C155,14.8 157.2,17 160,17 C162.8,17 165,14.8 165,12 C165,9.2 162.8,7 160,7 Z"/>
-</svg>`,
-  // **D-89 (עיצוב שערים):** גל השער-משנה המובנה של המקור — פורט מדויק
-  // מ-defaultSubShaarOrnament ב-decorations.js (רוחב 140px, דיו #222;
-  // מדגם הייחוס: מדדנו את הדיו ב-(33,33,33) ≈ #212121 על עמ' 7).
-  'shaar-wave': `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 30">
-<path fill="#222" d="M10,15 Q75,5 140,15 Q145,10 150,5 Q155,10 160,15 Q225,5 290,15 Q225,25 160,15 Q155,20 150,25 Q145,20 140,15 Q75,25 10,15 Z"/>
-</svg>`,
-  // **D-89 (עיצוב שערים):** עיטור השער הראשי המובנה — פורט מ-defaultShaarMainOrnament
-  // (עיגול מוקף בשתי כנפיים, 180×24px). העיגול המקורי מוכתם (stroke) — כאן
-  // ממומש כטבעת בשכבות מילוי (שחור→לבן→שחור, סדר ציור = סדר מסמך) — אותו
-  // דיו בדיוק במדגם שלנו (חד-כיווני מילוי). מכויל מהייחוס עמ' 1: הדיו ב-x
-  // 231.5-363.3pt, y 265-272pt (מרכז 297.4pt = מרכז העמוד).
-  'shaar-main-orn': `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 40">
-<circle cx="200" cy="20" r="12.25" fill="#000"/>
-<circle cx="200" cy="20" r="7.75" fill="#fff"/>
-<circle cx="200" cy="20" r="4.5" fill="#000"/>
-<path fill="#000" d="M182,20 C182,24 165,27 140,27 C90,27 40,22 5,20 C40,18 90,13 140,13 C165,13 182,16 182,20 Z"/>
-<path fill="#000" d="M218,20 C218,24 235,27 260,27 C310,27 360,22 395,20 C360,18 310,13 260,13 C235,13 218,16 218,20 Z"/>
-</svg>`,
-  // **D-89 (עיצוב שערים):** שרשרת העלים של מסגרת השער הראשי — דפוס הנושא
-  // של הייחוס (עמ' 1: פס העלים החוזר בשולי הפאנלים, x≈81-88pt, עלה ≈6.7pt
-  // רוחב, מחזור ≈7.8pt). נבנה דטרמיניסטית בטעינת המודול: עלי דפה מחודדים
-  // מתחלפים (מעלה/מטה) במפגש בסיס-בבסיס + נקודה בכל צומת, לכל גובה העמוד.
-  'shaar-frame-chain': null,
-};
-
-/** בניית שרשרת העלים (1122.5px גובה) — נקרא פעם אחת בטעינה.
- * **D-89 (כיול מדוקדק מהייחוס, עמ' 1, רצועה x=73-95pt ב-300dpi):** המוטיב
- * המדויק — אלמנטים רחבים מעוגלים (רימון/עלה, ~26px רוחב × 40px גובה,
- * קודקוד-לקודקוד במפגשי הקצוות) באפור בהיר, עם "עין" עגולה בצבע הפס
- * (#FAFAFA) בכל אלמנט שני. */
-function buildShaarFrameChain() {
-  // **המוטיב (מפוענח ממפת הדיו של הייחוס ב-ASCII):** יחידה בת ~56px — שתי
-  // אונות מעוגלות (שמאל+ימין) שמתמזגות לפס מלא-רוחב, מתחתיו הדיו מתפצל
-  // לשתי רגליים המתכנסות לנקודת מרכז, וממנה יורד מעוין מרכזי לקודקוד
-  // (שרשרת פלר-דה-ליס); "העין" הלבנה = הרווח בין הרגליים למעוין.
-  const W = 30, H = 1122.5, UNIT = 56, cx = W / 2, F = '#D8D8D8';
-  let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}">`;
-  for (let y = 0; y + UNIT <= H + 0.01; y += UNIT) {
-    // שתי האונות העליונות
-    s += `<ellipse cx="${cx - 7.5}" cy="${y + 9}" rx="5.8" ry="7.5" fill="${F}"/>`;
-    s += `<ellipse cx="${cx + 7.5}" cy="${y + 9}" rx="5.8" ry="7.5" fill="${F}"/>`;
-    // הפס המלא-רוחב שאליו האונות מתמזגות
-    s += `<rect x="2" y="${y + 12}" width="26" height="11" rx="3.5" fill="${F}"/>`;
-    // שתי רגליים מתכנסות למרכז (שברון)
-    s += `<path fill="${F}" d="M2,${y + 22} L${cx},${y + 37} L28,${y + 22} L28,${y + 27} L${cx},${y + 42} L2,${y + 27} Z"/>`;
-    // המעוין המרכזי היורד לקודקוד
-    s += `<path fill="${F}" d="M${cx},${y + 35} L${cx + 5.5},${y + 43} L${cx},${y + 52} L${cx - 5.5},${y + 43} Z"/>`;
-  }
-  return s + '</svg>';
-}
-BUILTIN_SVGS['shaar-frame-chain'] = buildShaarFrameChain();
-
-/** הדיו של kindStyle — מקור יחיד.
- * @returns {{type:'svg', svg:string, uri:string}|{type:'rule'}|{type:'rect', color:number[]}|{type:'image', uri:string}|null} */
-function ornamentInk(kindStyle) {
-  const s = String(kindStyle || '');
-  if (!s || s === 'none' || s === 'custom_img') return null;
-  if (s === 'thin' || s === 'line') return { type: 'rule' };
-  // **D-89 (עיצוב שערים):** מלבן בצבע אחיד — rect:<#hex> — רקעי הפאנלים
-  // (#F4F4F4 של שער המשנה/האחורי, מסגרות השער הראשי, כלל הכותרת).
-  if (s.startsWith('rect:')) {
-    const col = parseColor(s.slice(5).trim());
-    return col ? { type: 'rect', color: col } : null;
-  }
-  if (BUILTIN_SVGS[s]) {
-    return { type: 'svg', svg: BUILTIN_SVGS[s], uri: svgToDataUri(BUILTIN_SVGS[s]) };
-  }
-  // הפניית ספריית עיצובים (imud:<collection>:<id>) — ה-SVG החיטוי מהרישום
-  if (s.startsWith('imud:') || s.startsWith('data:image/svg') || /\.svg($|\?)/i.test(s)) {
-    const r = resolveAssetRef(s);
-    if (r && (r.uri || '').startsWith('data:image/svg')) {
-      return { type: 'svg', svg: r.item ? r.item.svg : decodeDataUriSvg(r.uri), uri: r.uri };
-    }
-    if ((r && r.uri || '').startsWith('data:')) return { type: 'image', uri: r.uri };
-    return null;
-  }
-  if (/^https?:|^data:image\/(png|jpe?g|gif|webp)/i.test(s)) return { type: 'image', uri: s };
-  return null;
-}
-
-/** data-URI ל-SVG (percent-encoding — תואם url("...") ב-CSS). */
-function svgToDataUri(svg) {
-  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(String(svg));
-}
-function decodeDataUriSvg(uri) {
-  try { return decodeURIComponent(String(uri).replace(/^data:image\/svg\+xml;charset=utf-8,/, '')); }
-  catch (e) { return null; }
-}
-
-// ---------------------------------------------------------------------------
-// פענוח SVG → רשימת ציור (תת-קבוצת ה-SVG שקיימת בפועל בקטלוגים ובצורות):
-// viewBox, <g transform="translate(a,b) scale(sx,sy)">, <path d> בפקודות
-// M m L l H h V v C c Q q S s T t A a Z, <circle>, <rect>, <ellipse>,
-// <polygon>, <polyline>; מילוי בלבד (stroke=none בכל הקטלוג — נבדק).
-// ---------------------------------------------------------------------------
-
-/** מפענח מספרים ממחרוזת פקודות נתיב. */
-function parsePathD(d) {
-  const segs = [];
-  const re = /([MmLlHhVvCcSsQqTtAaZz])|(-?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)/g;
-  let m, cmd = null, args = [];
-  const flush = () => {
-    if (cmd) segs.push({ cmd: cmd.toUpperCase(), rel: cmd !== cmd.toUpperCase(), args });
-    cmd = null; args = [];
-  };
-  while ((m = re.exec(String(d || '')))) {
-    if (m[1]) { flush(); cmd = m[1]; }
-    else args.push(parseFloat(m[2]));
-  }
-  flush();
-  return segs;
-}
-
-/** המרת פקודות נתיב לרצף נקודות/בזייה במרחב ה-viewBox (absolute).
- * @returns {{subpaths: Array<Array<{op:'M'|'L'|'C', pts:number[]}>>, x0:number,y0:number}} */
-function pathToSubpaths(d, transform) {
-  const segs = parsePathD(d);
-  const subpaths = [];
-  let cur = null;      // תת-נתיב נוכחי
-  let x = 0, y = 0;    // נקודה נוכחית (מרחב מקורי, לפני transform)
-  let sx = 0, sy = 0;  // נקודת פתיחה של תת-הנתיב
-  let lastC2x = 0, lastC2y = 0, haveLastC = false;
-  const push = (op, pts) => {
-    if (!cur) { cur = []; subpaths.push(cur); }
-    cur.push({ op, pts: transform(pts) });
-  };
-  const cubicTo = (x1, y1, x2, y2, x3, y3) => { push('C', [x, y, x1, y1, x2, y2, x3, y3]); x = x3; y = y3; };
-  const quadTo = (x1, y1, x2, y2) => {
-    // Q → שני C (עליית מדרגה הרמיטית)
-    const cx1 = x + 2 / 3 * (x1 - x), cy1 = y + 2 / 3 * (y1 - y);
-    const cx2 = x2 + 2 / 3 * (x1 - x2), cy2 = y2 + 2 / 3 * (y1 - y2);
-    cubicTo(cx1, cy1, cx2, cy2, x2, y2);
-  };
-  const arcTo = (rx, ry, rot, laf, sf, x2, y2) => {
-    // קירוב קשת ב-8 מקטעי בזייה (דיוק חזותי מלא בגדלי עיטור) — endpoint→center
-    const x1 = x, y1 = y;
-    if (rx === 0 || ry === 0 || (x1 === x2 && y1 === y2)) { push('L', [x1, y1, x2, y2]); x = x2; y = y2; return; }
-    rx = Math.abs(rx); ry = Math.abs(ry);
-    const phi = rot * Math.PI / 180;
-    const cosP = Math.cos(phi), sinP = Math.sin(phi);
-    const dx2 = (x1 - x2) / 2, dy2 = (y1 - y2) / 2;
-    const x1p = cosP * dx2 + sinP * dy2, y1p = -sinP * dx2 + cosP * dy2;
-    const lam = (x1p * x1p) / (rx * rx) + (y1p * y1p) / (ry * ry);
-    if (lam > 1) { const s = Math.sqrt(lam); rx *= s; ry *= s; }
-    let num = rx * rx * ry * ry - rx * rx * y1p * y1p - ry * ry * x1p * x1p;
-    const den = rx * rx * y1p * y1p + ry * ry * x1p * x1p;
-    let co = Math.sqrt(Math.max(0, num / den));
-    if (laf === sf) co = -co;
-    const cxp = co * rx * y1p / ry, cyp = -co * ry * x1p / rx;
-    const cx = cosP * cxp - sinP * cyp + (x1 + x2) / 2;
-    const cy = sinP * cxp + cosP * cyp + (y1 + y2) / 2;
-    const ang = (ux, uy, vx, vy) => {
-      const dot = ux * vx + uy * vy, len = Math.sqrt(ux * ux + uy * uy) * Math.sqrt(vx * vx + vy * vy);
-      let a = Math.acos(Math.max(-1, Math.min(1, dot / (len || 1))));
-      if (ux * vy - uy * vx < 0) a = -a;
-      return a;
-    };
-    const theta1 = ang(1, 0, (x1p - cxp) / rx, (y1p - cyp) / ry);
-    let dTheta = ang((x1p - cxp) / rx, (y1p - cyp) / ry, (-x1p - cxp) / rx, (-y1p - cyp) / ry);
-    if (!sf && dTheta > 0) dTheta -= 2 * Math.PI;
-    if (sf && dTheta < 0) dTheta += 2 * Math.PI;
-    const N = 8;
-    const delta = dTheta / N;
-    const t = theta1;
-    let px = x1, py = y1;
-    for (let i = 1; i <= N; i++) {
-      const t2 = t + delta * i;
-      const px2 = cx + rx * Math.cos(t2) * cosP - ry * Math.sin(t2) * sinP;
-      const py2 = cy + rx * Math.cos(t2) * sinP + ry * Math.sin(t2) * cosP;
-      const tm = t + delta * (i - 0.5);
-      const cmx = cx + rx * Math.cos(tm) * cosP - ry * Math.sin(tm) * sinP;
-      const cmy = cy + rx * Math.cos(tm) * sinP + ry * Math.sin(tm) * cosP;
-      // נקודת בקרה בזייה לקשת מעגלית: k = 4/3·tan(δ/4)
-      const k = 4 / 3 * Math.tan(delta / 4);
-      const c1x = px + k * (-rx * Math.cos(t + delta * (i - 1)) * sinP - ry * Math.sin(t + delta * (i - 1)) * cosP);
-      const c1y = py + k * (rx * Math.cos(t + delta * (i - 1)) * cosP - ry * Math.sin(t + delta * (i - 1)) * sinP);
-      const c2x = px2 - k * (-rx * Math.cos(t2) * sinP - ry * Math.sin(t2) * cosP);
-      const c2y = py2 - k * (rx * Math.cos(t2) * cosP - ry * Math.sin(t2) * sinP);
-      void cmx; void cmy;
-      cubicTo(c1x, c1y, c2x, c2y, px2, py2);
-      px = px2; py = py2;
-    }
-  };
-  for (const { cmd, rel, args } of segs) {
-    const a = args;
-    switch (cmd) {
-      case 'M':
-        for (let i = 0; i + 1 < a.length; i += 2) {
-          x = rel ? x + a[i] : a[i]; y = rel ? y + a[i + 1] : a[i + 1];
-          if (i === 0) { cur = null; push('M', [x, y]); sx = x; sy = y; }
-          else push('L', [x, y, x, y]);
-        }
-        haveLastC = false;
-        break;
-      case 'L':
-        for (let i = 0; i + 1 < a.length; i += 2) {
-          const nx = rel ? x + a[i] : a[i], ny = rel ? y + a[i + 1] : a[i + 1];
-          push('L', [x, y, nx, ny]); x = nx; y = ny;
-        }
-        haveLastC = false;
-        break;
-      case 'H':
-        for (const v of a) { const nx = rel ? x + v : v; push('L', [x, y, nx, y]); x = nx; }
-        haveLastC = false;
-        break;
-      case 'V':
-        for (const v of a) { const ny = rel ? y + v : v; push('L', [x, y, x, ny]); y = ny; }
-        haveLastC = false;
-        break;
-      case 'C':
-        for (let i = 0; i + 5 < a.length; i += 6) {
-          const x1 = rel ? x + a[i] : a[i], y1 = rel ? y + a[i + 1] : a[i + 1];
-          const x2 = rel ? x + a[i + 2] : a[i + 2], y2 = rel ? y + a[i + 3] : a[i + 3];
-          const x3 = rel ? x + a[i + 4] : a[i + 4], y3 = rel ? y + a[i + 5] : a[i + 5];
-          cubicTo(x1, y1, x2, y2, x3, y3);
-          lastC2x = x2; lastC2y = y2; haveLastC = true;
-        }
-        break;
-      case 'S':
-        for (let i = 0; i + 3 < a.length; i += 4) {
-          const x2 = rel ? x + a[i] : a[i], y2 = rel ? y + a[i + 1] : a[i + 1];
-          const x3 = rel ? x + a[i + 2] : a[i + 2], y3 = rel ? y + a[i + 3] : a[i + 3];
-          const x1 = haveLastC ? 2 * x - lastC2x : x, y1 = haveLastC ? 2 * y - lastC2y : y;
-          cubicTo(x1, y1, x2, y2, x3, y3);
-          lastC2x = x2; lastC2y = y2; haveLastC = true;
-        }
-        break;
-      case 'Q':
-        for (let i = 0; i + 3 < a.length; i += 4) {
-          const x1 = rel ? x + a[i] : a[i], y1 = rel ? y + a[i + 1] : a[i + 1];
-          const x2 = rel ? x + a[i + 2] : a[i + 2], y2 = rel ? y + a[i + 3] : a[i + 3];
-          quadTo(x1, y1, x2, y2);
-          lastC2x = x1; lastC2y = y1; haveLastC = false;
-        }
-        break;
-      case 'T':
-        for (let i = 0; i + 1 < a.length; i += 2) {
-          const x2 = rel ? x + a[i] : a[i], y2 = rel ? y + a[i + 1] : a[i + 1];
-          const x1 = haveLastC ? 2 * x - lastC2x : x, y1 = haveLastC ? 2 * y - lastC2y : y;
-          quadTo(x1, y1, x2, y2);
-          lastC2x = x1; lastC2y = y1;
-        }
-        break;
-      case 'A':
-        for (let i = 0; i + 6 < a.length; i += 7) {
-          const rx = a[i], ry = a[i + 1], rot = a[i + 2];
-          const laf = a[i + 3], sf = a[i + 4];
-          const x2 = rel ? x + a[i + 5] : a[i + 5], y2 = rel ? y + a[i + 6] : a[i + 6];
-          arcTo(rx, ry, rot, laf, sf, x2, y2);
-        }
-        haveLastC = false;
-        break;
-      case 'Z':
-        if (cur && cur.length) push('L', [x, y, sx, sy]);
-        x = sx; y = sy;
-        haveLastC = false;
-        break;
-    }
-  }
-  return { subpaths, x, y };
-}
-
-/** פענוח SVG שלם → { vbW, vbH, shapes: [{subpaths, fill}] } (מרחב viewBox). */
-function parseSvgPaint(svg) {
-  const s = String(svg || '');
-  if (!s) return null;
-  const vb = /viewBox\s*=\s*"([^"]+)"/.exec(s);
-  let vbW = 0, vbH = 0;
-  if (vb) {
-    const p = vb[1].trim().split(/[\s,]+/).map(Number);
-    vbW = p[2] || 0; vbH = p[3] || 0;
-  }
-  const wm = /width\s*=\s*"([\d.]+)/.exec(s), hm = /height\s*=\s*"([\d.]+)/.exec(s);
-  if (!vbW && wm) vbW = parseFloat(wm[1]);
-  if (!vbH && hm) vbH = parseFloat(hm[1]);
-  if (!vbW || !vbH) return null;
-
-  // transform של <g> — **S70 (R6):** תמיכה מלאה ב-translate/scale/matrix
-  // (כולל רשימות) עם הרכבה לפי סדר SVG: הפונקציה השמאלית מוחלת אחרונה.
-  let tx = 0, ty = 0, sx = 1, sy = 1;
-  let mtx = null; // [a,b,c,d,e,f] כאשר x' = a·x + c·y + e ; y' = b·x + d·y + f
-  const gt = /<g\b[^>]*transform\s*=\s*"([^"]+)"/.exec(s);
-  if (gt) {
-    const tr = gt[1];
-    const funcs = [];
-    const fre = /(matrix|translate|scale)\s*\(\s*([^)]+)\)/g;
-    let fm;
-    while ((fm = fre.exec(tr))) {
-      const a = fm[2].split(/[\s,]+/).map(Number);
-      if (fm[1] === 'matrix' && a.length >= 6) funcs.push([a[0], a[1], a[2], a[3], a[4], a[5]]);
-      else if (fm[1] === 'translate') funcs.push([1, 0, 0, 1, a[0] || 0, a[1] || 0]);
-      else if (fm[1] === 'scale') {
-        const kx = a[0] != null ? a[0] : 1, ky = a[1] != null ? a[1] : (a[0] != null ? a[0] : 1);
-        funcs.push([kx, 0, 0, ky, 0, 0]);
-      }
-    }
-    // הרכבה לפי סדר SVG: השמאלית חיצונית (מוחלת אחרונה) — acc_new = acc ∘ F
-    // (אימות: "translate(10,0) scale(2)" ⇒ x'=2x+10 ✓)
-    let acc = [1, 0, 0, 1, 0, 0];
-    for (const F of funcs) {
-      acc = [
-        acc[0] * F[0] + acc[2] * F[1],
-        acc[1] * F[0] + acc[3] * F[1],
-        acc[0] * F[2] + acc[2] * F[3],
-        acc[1] * F[2] + acc[3] * F[3],
-        acc[0] * F[4] + acc[2] * F[5] + acc[4],
-        acc[1] * F[4] + acc[3] * F[5] + acc[5],
-      ];
-    }
-    mtx = acc;
-    // תאימות לאחור: טרנספורמציה בודדת translate/scale — שמירת tx/ty/sx/sy
-    const tm = /translate\(\s*([-\d.]+)[\s,]+([-\d.]+)/.exec(tr);
-    if (tm) { tx = parseFloat(tm[1]); ty = parseFloat(tm[2]); }
-    const sm = /scale\(\s*([-\d.]+)(?:[\s,]+([-\d.]+))?\)/.exec(tr);
-    if (sm) { sx = parseFloat(sm[1]); sy = sm[2] != null ? parseFloat(sm[2]) : sx; }
-  }
-  const transform = (pts) => {
-    const out = [];
-    for (let i = 0; i + 1 < pts.length; i += 2) {
-      if (mtx) {
-        out.push(mtx[0] * pts[i] + mtx[2] * pts[i + 1] + mtx[4], mtx[1] * pts[i] + mtx[3] * pts[i + 1] + mtx[5]);
-      } else {
-        out.push(pts[i] * sx + tx, pts[i + 1] * sy + ty);
-      }
-    }
-    return out;
-  };
-
-  const shapes = [];
-  const pushShape = (d, fillAttr, strokeAttr) => {
-    if (strokeAttr && strokeAttr !== 'none') return; // קווים חיצוניים — מחוץ לתת-הקבוצה (לא קיימים בקטלוג)
-    const { subpaths } = pathToSubpaths(d, transform);
-    if (!subpaths.length) return;
-    shapes.push({ subpaths, fill: parseColor(fillAttr) });
-  };
-
-  // <path> — fill מהאלמנט או מה-<g> שעוטף (inherit)
-  const gFill = /<g\b[^>]*\bfill\s*=\s*"([^"]+)"/.exec(s);
-  const gStroke = /<g\b[^>]*\bstroke\s*=\s*"([^"]+)"/.exec(s);
-  const pathRe = /<path\b([^>]*)>/g;
-  let m;
-  while ((m = pathRe.exec(s))) {
-    const attrs = m[1];
-    const d = /d\s*=\s*"([^"]+)"/.exec(attrs);
-    if (!d) continue;
-    const fill = /fill\s*=\s*"([^"]+)"/.exec(attrs);
-    const stroke = /stroke\s*=\s*"([^"]+)"/.exec(attrs);
-    pushShape(d[1], fill ? fill[1] : (gFill ? gFill[1] : '#000'), stroke ? stroke[1] : (gStroke ? gStroke[1] : 'none'));
-  }
-  // <circle>/<ellipse> — ארבע קשתות בזייה
-  const circRe = /<(circle|ellipse)\b([^>]*)>/g;
-  while ((m = circRe.exec(s))) {
-    const at = m[2];
-    const num = (k) => { const r = new RegExp(`\\b${k}\\s*=\\s*"([\\d.]+)"`).exec(at); return r ? parseFloat(r[1]) : null; };
-    const cx = num('cx') || 0, cy = num('cy') || 0;
-    const rx = m[1] === 'circle' ? (num('r') || 0) : (num('rx') || 0);
-    const ry = m[1] === 'circle' ? (num('r') || 0) : (num('ry') || 0);
-    if (!rx || !ry) continue;
-    const k = 0.5522847498;
-    const d = `M ${cx - rx} ${cy} C ${cx - rx} ${cy - ry * k} ${cx - rx * k} ${cy - ry} ${cx} ${cy - ry} `
-      + `C ${cx + rx * k} ${cy - ry} ${cx + rx} ${cy - ry * k} ${cx + rx} ${cy} `
-      + `C ${cx + rx} ${cy + ry * k} ${cx + rx * k} ${cy + ry} ${cx} ${cy + ry} `
-      + `C ${cx - rx * k} ${cy + ry} ${cx - rx} ${cy + ry * k} ${cx - rx} ${cy} Z`;
-    const fill = /fill\s*=\s*"([^"]+)"/.exec(at);
-    const stroke = /stroke\s*=\s*"([^"]+)"/.exec(at);
-    pushShape(d, fill ? fill[1] : '#000', stroke ? stroke[1] : 'none');
-  }
-  // <rect>
-  const rectRe = /<rect\b([^>]*)>/g;
-  while ((m = rectRe.exec(s))) {
-    const at = m[1];
-    const num = (k) => { const r = new RegExp(`\\b${k}\\s*=\\s*"([\\d.]+)"`).exec(at); return r ? parseFloat(r[1]) : 0; };
-    const x0 = num('x'), y0 = num('y'), w = num('width'), h = num('height');
-    if (!w || !h) continue;
-    const fill = /fill\s*=\s*"([^"]+)"/.exec(at);
-    pushShape(`M ${x0} ${y0} L ${x0 + w} ${y0} L ${x0 + w} ${y0 + h} L ${x0} ${y0 + h} Z`, fill ? fill[1] : '#000', 'none');
-  }
-  // **S70 (R6):** <polygon>/<polyline> — points לנתיב; polygon נסגר (Z)
-  // וממולא כברירת מחדל; polyline נצבע רק אם יש לו fill מפורש (קו-בלבד
-  // מחוץ לתת-הקבוצה — כמו stroked paths — תיעוד בראש המודול).
-  const polyRe = /<(polygon|polyline)\b([^>]*)>/g;
-  while ((m = polyRe.exec(s))) {
-    const at = m[2];
-    const ptsM = /points\s*=\s*"([^"]+)"/.exec(at);
-    if (!ptsM) continue;
-    const nums = ptsM[1].trim().split(/[\s,]+/).map(Number).filter((v) => Number.isFinite(v));
-    if (nums.length < 4) continue;
-    const fill = /fill\s*=\s*"([^"]+)"/.exec(at);
-    const stroke = /stroke\s*=\s*"([^"]+)"/.exec(at);
-    if (m[1] === 'polyline' && !fill && !gFill) continue;
-    let d = `M ${nums[0]} ${nums[1]}`;
-    for (let i = 2; i + 1 < nums.length; i += 2) d += ` L ${nums[i]} ${nums[i + 1]}`;
-    if (m[1] === 'polygon') d += ' Z';
-    pushShape(d, fill ? fill[1] : (gFill ? gFill[1] : '#000'), stroke ? stroke[1] : (gStroke ? gStroke[1] : 'none'));
-  }
-  if (!shapes.length) return null;
-  return { vbW, vbH, shapes };
-}
-
-/** צבע מילוי → [r,g,b] 0..1 ('#abc', '#aabbcc', שמות בסיסיים). */
-function parseColor(c) {
-  const s = String(c || '').trim();
-  if (!s || s === 'none' || s === 'transparent') return null;
-  // **תיקון url(#…):** מילוי דפוס (pattern) אינו צבע אחיד — עד כאן נפל
-  // לברירת המחדל והצורה נצבעה שחור בנתיב הווקטורי של ה-PDF (רקעים שלמים
-  // נמרחו שחור). אין ריצוף דפוס בנתיב זה — הצורה מדולגת (הר�סטר מכסה אותה
-  // בעיצובים העשירים).
-  if (/^url\(/i.test(s)) return null;
-  if (s === 'currentColor') return [0, 0, 0];
-  let m = /^#([0-9a-f])([0-9a-f])([0-9a-f])$/i.exec(s);
-  if (m) return [parseInt(m[1] + m[1], 16) / 255, parseInt(m[2] + m[2], 16) / 255, parseInt(m[3] + m[3], 16) / 255];
-  m = /^#([0-9a-f]{6})$/i.exec(s);
-  if (m) {
-    const n = parseInt(m[1], 16);
-    return [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
-  }
-  const named = { black: [0, 0, 0], white: [1, 1, 1], red: [1, 0, 0], blue: [0, 0, 1] };
-  if (named[s.toLowerCase()]) return named[s.toLowerCase()];
-  return [0, 0, 0]; // ברירת מחדל — שחור (כמו SVG)
-}
-
-/** פליטת פעולות PDF לציור העיטור בתוך rect (px, מרחב עמוד) עם התאמת
- * 'meet' (preserveAspectRatio) — מרכז התמונה במרכז התיבה בלי עיוות.
- * @param {object} paint — פלט parseSvgPaint
- * @param {{x,y,w,h}} rectPx — יעד בפיקסלים (שיטת הפרויקטור)
- * @param {number} hPt — גובה העמוד ב-pt (היפוך y)
- * @param {number} PX_TO_PT
- * @returns {string[]} פעולות PDF (m/l/c/h/f + rg) */
-function svgToPdfOps(paint, rectPx, hPt, PX_TO_PT) {
-  const { vbW, vbH, shapes } = paint;
-  // meet: סקייל אחיד מרבי שנכנס, ממורכז
-  const s = Math.min(rectPx.w / vbW, rectPx.h / vbH);
-  const drawW = vbW * s, drawH = vbH * s;
-  const offX = rectPx.x + (rectPx.w - drawW) / 2;
-  const offY = rectPx.y + (rectPx.h - drawH) / 2;
-  const X = (vx) => (offX + vx * s) * PX_TO_PT;
-  const Y = (vy) => hPt - (offY + vy * s) * PX_TO_PT;
-  const r2 = (v) => Math.round(v * 100) / 100;
-  const ops = [];
-  for (const sh of shapes) {
-    const col = sh.fill || [0, 0, 0];
-    ops.push(`${r2(col[0])} ${r2(col[1])} ${r2(col[2])} rg`);
-    for (const sub of sh.subpaths) {
-      let started = false;
-      for (const seg of sub) {
-        const p = seg.pts;
-        if (seg.op === 'M') {
-          if (started) ops.push('h f');
-          ops.push(`${r2(X(p[0]))} ${r2(Y(p[1]))} m`);
-          started = true;
-        } else if (seg.op === 'L') {
-          if (!started) { ops.push(`${r2(X(p[0]))} ${r2(Y(p[1]))} m`); started = true; }
-          ops.push(`${r2(X(p[2]))} ${r2(Y(p[3]))} l`);
-        } else if (seg.op === 'C') {
-          if (!started) { ops.push(`${r2(X(p[0]))} ${r2(Y(p[1]))} m`); started = true; }
-          ops.push(`${r2(X(p[2]))} ${r2(Y(p[3]))} ${r2(X(p[4]))} ${r2(Y(p[5]))} ${r2(X(p[6]))} ${r2(Y(p[7]))} c`);
-        }
-      }
-      if (started) ops.push('h f');
-    }
-  }
-  return ops;
-}
-
-/** תיבת הדיו **המדויקת** של הצורות הממוקמות בתוך rect (אותה התאמת
- * 'meet' כמו svgToPdfOps) — לחישוב inkBounds של המודל מול הרסטר.
- * @returns {{minX,minY,maxX,maxY}|null} בפיקסלים (מרחב עמוד) */
-function svgInkBBox(paint, rectPx) {
-  const { vbW, vbH, shapes } = paint;
-  const s = Math.min(rectPx.w / vbW, rectPx.h / vbH);
-  const drawW = vbW * s, drawH = vbH * s;
-  const offX = rectPx.x + (rectPx.w - drawW) / 2;
-  const offY = rectPx.y + (rectPx.h - drawH) / 2;
-  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-  for (const sh of shapes) {
-    if (sh.fill == null) continue; // צורה בלי מילוי — אין דיו
-    for (const sub of sh.subpaths) {
-      for (const seg of sub) {
-        const p = seg.pts;
-        for (let i = 0; i + 1 < p.length; i += 2) {
-          const x = offX + p[i] * s, y = offY + p[i + 1] * s;
-          if (x < minX) minX = x; if (x > maxX) maxX = x;
-          if (y < minY) minY = y; if (y > maxY) maxY = y;
-        }
-      }
-    }
-  }
-  if (minX === Infinity) return null;
-  return { minX, minY, maxX, maxY };
-}
-
-module.exports = {
-  BUILTIN_SVGS, ornamentInk, svgToDataUri,
-  parseSvgPaint, svgToPdfOps, svgInkBBox, parsePathD, pathToSubpaths, parseColor
-};
-
-};
-__modules["src/engine/layout/footnote-lanes.js"] = function (require, module, exports) {
-// src/engine/layout/footnote-lanes.js — מקור-אמת יחיד לחלוקת נתיבי מרזב ההערות (שלב 5; חילוץ שורש מ-PR #16, S78/D-107)
-'use strict';
-
-/**
- * **חלוקת LPT דטרמיניסטית — מימוש אחד, שלושה צרכנים.**
- *
- * עד כאן היו שלושה העתקים מקבילים של אותו אלגוריתם:
- *  1. `footnote-budget.getFootnotesReservedHeight` — התקציב בזמן ההצבה
- *     (סכום גבהים ממוין ⇐ מקסימום שני הנתיבים);
- *  2. `geometry-projector.projectFootnoteGutter` — הקרנת ה-PDF;
- *  3. `dom-renderer.renderFootnoteArea` — התצוגה החיה.
- *
- * מחלקת הכשל (ההיסטוריה של S70/S71.1): כל העתק שאינו מתוחזק בדיוק כמו
- * חבריו מייצר מצב "תקציב ≠ תצוגה ≠ ייצוא" — ההערה מתוקצבת בנתיב אחד
- * ומוצגת בנתיב אחר. כעת: הצרכנים קוראים `assignFootnoteLanes` בלבד.
- *
- * האלגוריתם (זהה מתמטית לשלושת המימושים הקודמים — נעול בבדיקת שקילות):
- *  - סדר עיבוד: לפי גובה יורד; שווי-גובה לפי אינדקס עולה (סדר מסמך).
- *  - הצבה חמדנית: כל הערה נכנסת לנתיב שסכומו המצטבר הנמוך; תיקו ⇒ נתיב 0
- *    (הנתיב הימני ב-RTL — "הראשון").
- *  - הסדר הפנימי בכל נתיב נשמר (סדר מסמך).
- *
- * @param {Array} notes - רשימת הערות (כל אובייקט; הגובה נקרא דרך heightOf)
- * @param {(n:object, i:number)=>number} [heightOf] - גובה אפקטיבי;
- *   ברירת מחדל (n) => n.heightPx || 0 (כמו המקרנים). התקציב מעביר נפילה
- *   ל-noteHeight — שקילות המימושים נשמרת כי בעמודי DP כל הערה חתומה
- *   ב-heightPx (ראה תיקון הניקוז בסוף המסמך ב-dp-planner).
- * @returns {{lanes:[number[], number[]], totals:[number, number]}}
- *   lanes[i] = אינדקסים ברשימת הקלט (בסדר מסמך) שהוקצו לנתיב i.
- */
-function assignFootnoteLanes(notes, heightOf) {
-  const h = typeof heightOf === 'function' ? heightOf : (n) => (n && n.heightPx) || 0;
-  const n = (notes || []).length;
-  const lanes = [[], []];
-  const totals = [0, 0];
-  if (!n) return { lanes, totals };
-  const order = notes.map((note, i) => ({ i, h: h(note, i) }))
-    .sort((a, b) => (b.h - a.h) || (a.i - b.i));
-  for (const s of order) {
-    const li = totals[0] <= totals[1] ? 0 : 1;
-    lanes[li].push(s.i);
-    totals[li] += s.h;
-  }
-  return { lanes, totals };
-}
-
-module.exports = { assignFootnoteLanes };
-
-};
 __modules["src/engine/output/line-font.js"] = function (require, module, exports) {
 // src/engine/output/line-font.js — מפרט גופן/גודל של שורה לפי סוגה (03.11(ג))
 'use strict';
@@ -16676,187 +14362,68 @@ function hexColorToRgb(hex) {
   ];
 }
 
-module.exports = { lineFontSizePt, lineFontFamily, ptToPx, hexColorToRgb };
+// הייצוא המלא בסוף הקובץ (כולל עזרי W-2)
 
+
+// ============ W-2 (cutover residue, מפת צרכנים 27.11): עזרי-סגנון משותפים ============
+// **PT_CLASS / bgRgba / fontStack** הועברו לכאן מ-dom-renderer (שארית cutover —
+// dom-renderer הוא אורקל בדיקות בלבד ואינו נאגד עוד בבאנדלי המוצר; המקרין
+// הקנוני pagemodel-dom-renderer צורך אותם מכאן). החוזה הציבורי של dom-renderer
+// נשמר במלואו — הוא מייבא מכאן ומייצא הלאה (אפס שינוי לבדיקות).
+
+const PT_CLASS = {
+  'regular': 'page page--regular',
+  'shaar-main': 'page page--shaar page--shaar-main',
+  'shaar-sub': 'page page--shaar page--shaar-sub',
+  'shaar-back': 'page page--shaar page--shaar-back',
+  'preface': 'page page--preface',
+  'sign-open': 'page page--sign-open',
+  'h3-spread': 'page page--h3-spread',
+  'endnotes': 'page page--endnotes',
+  'toc-general': 'page page--toc page--toc-general',
+  'toc-detail': 'page page--toc page--toc-detail',
+  'custom': 'page page--custom',
+  'filler': 'page page--filler',
+  // **Iteration-006 (RC-B1 — עמודי מילוי ריקים בפרופיל המאוחד):** המודל
+  // המאוחד מייצר עמודי blank (מילוי לפני שער-משנה שחייב recto — נמדד:
+  // 8 עמודים כאלה ב-very_long, תמיד צמודים ל-shaar-sub). בלי המיפוי הם
+  // קיבלו className='page' בלי page--* ⇒ TYPE_UNKNOWN באודיט החי (סיווג
+  // העמוד לא זיהה אף מחלקה). מחלקת CSS ייעודית לכל סוג עמוד.
+  'blank': 'page page--blank'
 };
-__modules["src/engine/output/shaar-content.js"] = function (require, module, exports) {
-// src/engine/output/shaar-content.js — מודל תוכן עמודי השער (03.11(ד))
-'use strict';
 
-/**
- * **מקור יחיד (F-09) לתוכן המובנה של עמודי השער** — פורט renderMainShaar/
- * renderSubShaar/renderBackShaar של הפרויקט המקורי. נצרך על ידי שני הנתיבים:
- * dom-renderer (תצוגה חיה + ייצוא HTML) ו-geometry-projector (ייצוא PDF) —
- * כך שהשער נראה אותו דבר בכל הפלטים (עד כאן ההיטל לא כלל את תוכן השער
- * וה־PDF הראה עמודים ריקים).
- *
- * **Iteration-003 (legacy parity — חוזה השערים של המקור):**
- *  - מקור התוכן של השער הראשי = המטא-דאטה של המסמך (כמו gateLinesFor במורשת:
- *    meta.bookTitle/subject/desc/edition/author). הגדרות imud-book-* הן שדות
- *    טופס שברירת המחדל שלהן ב-default_settings.json היא שמות מקום — הן
- *    גיבוי בלבד כשאין מטא. השער האחורי — להפך (שדות הפאנל קודם, מטא ממלא —
- *    כמו cfg.backCopyright || meta.copyright במורשת).
- *  - מיקומים אנכיים מכוילים מהייחוס (px@96dpi; המקור במ"מ — pt(v)=v×4/3):
- *    ראשי — כותרת 170.8, משנה 300.3, תיאור 547.1, מהדורה 744.0, מחבר 951.3;
- *    אחורי — כותרת-זכויות 255.7, זכויות 288.5, הוצאה 476.4, קשר 667.9,
- *    נוספים 859.1; משנה — כותרת 460.9, המשך 626.3.
- *  - גודל כותרת שער-המשנה = s-h1 (heading-1-size-pt, 50pt במקור) — לא 36
- *    קבוע. גופן ההמשך של שער-המשנה = David Libre (כמו ההקשחה המכוילת
- *    במורשת — הייחוס מציג אותו, לא את f-sh-sub).
- *  - אין בס״ד/שנה בשער הראשי ואין כתרים גרפיים — העיטורים הם רקע השער
- *    המכויל (decoration/gate-design.js) כמו במקור.
- */
-
-const MM_TO_PX = 96 / 25.4;
-const PT = (v) => v * (96 / 72); // "mm-ish" units of the legacy calibration → px
-
-/** תיבת השער לפי הסוג — מיקומי המקור (מ"מ → פיקסלים). */
-function shaarBoxOf(type, settings) {
-  const imudProf = !!(settings && (settings['_layout-profile'] === 'imud' || settings._imudRaw));
-  const mode = imudProf ? 'fixed' : null;
-  const mm = (v) => Math.round(v * MM_TO_PX);
-  if (type === 'shaar-main') {
-    return { top: mm(20), bottom: mm(16), right: mm(15), left: mm(15), mode: mode || 'between' };
-  }
-  if (type === 'shaar-sub') {
-    return { top: mm(20), bottom: mm(20), right: mm(95), left: mm(15), mode: mode || 'center' };
-  }
-  // shaar-back
-  return { top: mm(22), bottom: mm(18), right: mm(15), left: mm(95), mode: mode || 'center' };
+/** rgba() אמיתי מ‑background-color + background-opacity (תיקון P0-5). */
+function bgRgba(color, opacity) {
+  const hex = String(color || '#ffffff');
+  const m = hex.match(/^#([0-9a-f]{6})$/i);
+  const op = Number.isFinite(opacity) ? Math.max(0, Math.min(1, opacity)) : 1;
+  if (!m) return hex; // שם־צבע/תבנית אחרת — כמו שהוא
+  const n = parseInt(m[1], 16);
+  const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+  return `rgba(${r}, ${g}, ${b}, ${op})`;
 }
 
-/** פיצול מקף של כותרת חלק (renderSubShaar המקורי): main=לפני, sub=אחרי. */
-function splitPartTitle(text) {
-  let titleMain = String(text || '');
-  let titleSub = '';
-  if (/[-–—]/.test(titleMain)) {
-    const parts = titleMain.split(/[-–—]/);
-    titleMain = parts[0].trim();
-    titleSub = parts.slice(1).join(' - ').trim();
+/** **03.11(ד):** מחסנית גופן — תומכת גם בערך מרובה־משפחות ("'A', 'B', serif"
+ * מהמקור). גרשיים מנוטרלים (הזרקה בטוחה ל-CSS), משפחות גנריות (serif/sans-serif)
+ * עוברות כמו שהן, ופולבאקים עבריים נוספים רק אם אינם כבר ברשימה. */
+function fontStack(family) {
+  // ניקוי לפי משפחה: גרשיים מוסרים, ותווים מסוכנים להזרקת CSS (; : { } / וכו')
+  // נפסלים — נשארים אותיות (לטיניות ועבריות), ספרות, רווחים ומקפים בלבד.
+  const safe = (x) => String(x || '').replace(/'/g, '').replace(/[^\w\u0590-\u05FF\uFB1D-\uFB4F\s-]/g, '').trim();
+  const parts = String(family || '').split(',').map(safe).filter(Boolean);
+  if (!parts.length) return '';
+  const out = [];
+  const GENERIC = /^(serif|sans-serif|monospace|cursive|fantasy|system-ui)$/i;
+  for (const p of parts) {
+    out.push(GENERIC.test(p) ? p : `'${p}'`);
   }
-  return { titleMain, titleSub };
-}
-
-/**
- * בניית בלוקי תוכן השער. גישה מילולית להגדרות (דרישת סורק ה-phantom-key).
- * @param {object} page - עמוד CP5 (shaarInfo.title לשער־משנה, _metadata למטא)
- * @param {object} settings
- * @param {object} [metadata] - מטא המסמך (גובר _metadata)
- * @returns {{mode:string, box:object, blocks:Array<{cls,text,sizePt,bold,yTop,followGap?,fontFamily?}>}|null}
- */
-function buildShaarBlocks(page, settings, metadata) {
-  if (!page || !page.type || !/^shaar-/.test(page.type)) return null;
-  const meta = metadata || page._metadata || {};
-  const num = (v) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? n : 12; };
-  const box = shaarBoxOf(page.type, settings);
-  const B = [];
-
-  if (page.type === 'shaar-main') {
-    // **Iteration-003:** מקור התוכן = המטא של המסמך (כמו המורשת); ההגדרות גיבוי.
-    const bookTitle = meta['שם הספר'] || meta['ספר'] || meta['title'] || settings['imud-book-title'] || 'שם הספר';
-    const subtitle = meta['נושא'] || settings['imud-book-subtitle'] || '';
-    const desc = meta['נושא מפורט'] || settings['imud-book-desc'] || '';
-    const sections = meta['פרטי מהדורא'] || settings['imud-book-sections'] || '';
-    const author = meta['שם המחבר'] || settings['imud-book-author'] || '';
-    // **Iteration-003 (legacy parity):** בס״ד/שורת-שנה — תכונת פרופיל DP בלבד.
-    // שער ה-IMUD של המקור אינו מציג אף אחד מהם (נמדד בייחוס עמ' 1: חמש
-    // שורות בלבד — כותרת/נושא/תיאור/מהדורה/מחבר).
-    const imudProf = !!(settings && (settings['_layout-profile'] === 'imud' || settings._imudRaw));
-    if (!imudProf) {
-      B.push({ cls: 'bsd-header', text: 'בס״ד', sizePt: num(settings['shaar-year-size-pt']), bold: true, letterSpacingPx: 5 });
-    }
-    // **Iteration-006 (G8/F11 — עוגן כותרת השער הראשי):** בייחוס עמ' 1 שורת
-    // הכותרת «מקום בינה» (46pt) ב-y=123.5pt; העוגן הקודם (PT(128.1)) הניח
-    // אותה ב-142.4pt — נמוכה ב-18.9pt. הותאם ב-−18.9pt (bbox השורה נבדק
-    // מול הייחוס ברגרסיה). שאר הבלוקים (משנה/תיאור/מהדורה/מחבר) נשארים
-    // על עוגניהם — הם כבר תואמים (נמדד: 236.3 מול 237.4; 420.3 מול 420.9).
-    B.push({ cls: 'book-title-main', text: bookTitle, sizePt: num(settings['shaar-title-size-pt']), ...(imudProf ? { yTop: PT(109.2) } : {}) });
-    // **Iteration-003 (parity משקל):** בייחוס IMUD כותרת-המשנה ב-Livorna רגיל
-    // (ToraEx6="Livorna", לא Bold) — ההדגשה נשארת לעיצוב DP בלבד.
-    B.push({ cls: 'book-subtitle', text: subtitle, sizePt: num(settings['shaar-subtitle-size-pt']), bold: !imudProf, ...(imudProf ? { yTop: PT(225.2), followGap: 25 } : {}) });
-    if (!imudProf) {
-      B.push({ cls: 'shaar-crown', text: '', sizePt: 0, graphic: 'crown-main' });
-    }
-    B.push({ cls: 'book-description', text: desc, sizePt: num(settings['shaar-desc-size-pt']), ...(imudProf ? { yTop: PT(410.3) } : {}) });
-    // **Iteration-003 (parity משקל):** שורת פרטי-המהדורא בייחוס ב-David Libre
-    // רגיל (נמדד: ToraEx4="David Libre Regular", 11.5pt) — לא מודגש.
-    B.push({ cls: 'book-sections-summary', text: sections, sizePt: num(settings['shaar-sections-size-pt']), bold: !imudProf, ...(imudProf ? { yTop: PT(558.0) } : {}) });
-    B.push({ cls: 'author-block', text: author, sizePt: num(settings['shaar-author-size-pt']), ...(imudProf ? { yTop: PT(713.5) } : {}) });
-    if (!imudProf) {
-      const year = settings['imud-book-year'] || meta['מקום ושנת הוצאה'] || '';
-      if (year) B.push({ cls: 'publication-footer', text: year, sizePt: num(settings['shaar-year-size-pt']), bold: true, letterSpacingPx: 1 });
-    }
-  } else if (page.type === 'shaar-sub') {
-    const { titleMain, titleSub } = splitPartTitle(page.shaarInfo && page.shaarInfo.title);
-    const imudProf = !!(settings && (settings['_layout-profile'] === 'imud' || settings._imudRaw));
-    if (imudProf) {
-      // **Iteration-003:** גודל הכותרת מההגדרות (s-h1 ⇒ heading-1-size-pt; 50 במקור)
-      const h1Size = num(settings['heading-1-size-pt']);
-      B.push({ cls: 'book-title-main', text: titleMain, sizePt: h1Size, yTop: PT(345.7) });
-      if (titleSub) {
-        // ההמשך ב-David Libre המכויל (כמו ההקשחה במורשת — הייחוס בגופן זה);
-        // **Iteration-003 (parity משקל):** בייחוס רגיל (ToraEx4="David Libre
-        // Regular"), לא מודגש — המפתח המילולי בחותמת מביא את הקובץ הרגיל.
-        B.push({ cls: 'book-subtitle', text: titleSub, sizePt: num(settings['shaar-subtitle-size-pt']), bold: false, yTop: PT(469.7), followGap: 40.8, fontFamily: 'David Libre' });
-      }
-    } else {
-      B.push({ cls: 'book-title-main', text: titleMain, sizePt: 36 });
-      if (titleSub) {
-        B.push({ cls: 'shaar-crown', text: '', sizePt: 0, graphic: 'crown-sub' });
-        B.push({ cls: 'book-subtitle', text: titleSub, sizePt: num(settings['shaar-subtitle-size-pt']), bold: true });
-      }
-    }
-  } else {
-    // **9b.5 (D-107 + F-9a-8):** ארבעת מקטעי השער האחורי — פורט renderBackShaar
-    // של המקור. מקור הערך: שדה ההגדרה גובר (ייבוא inp-book-back-*;
-    // shaar-back-text ההיסטורי לזכויות); נפילה למטא המסמך (כמו המורשת).
-    // **אין כותרת-ספר/מחבר/שנה בשער האחורי** ו**אין ערכים מומצאים**.
-    const copyright = settings['imud-book-back-copyright'] || settings['shaar-back-text'] || meta['שמירת זכויות'] || '';
-    const publisher = settings['imud-book-back-publishing'] || meta['פרטי הוצאה לאור'] || '';
-    const contact = settings['imud-book-back-contact'] || meta['פרטי קשר'] || '';
-    const extra = settings['imud-book-back-extra'] || meta['פרטים נוספים'] || '';
-    const imudProf = !!(settings && (settings['_layout-profile'] === 'imud' || settings._imudRaw));
-    const pushSection = (value, sizePt, yTop) => {
-      String(value).split('\n').map(l => l.trim()).filter(Boolean)
-        .forEach(l => B.push({ cls: 'back-shaar-text-line', text: l, sizePt, ...(imudProf && yTop != null ? { yTop } : {}) }));
-    };
-    if (copyright) B.push({ cls: 'back-shaar-copyright-header', text: 'כל הזכויות שמורות', sizePt: 13.5, bold: !imudProf, ...(imudProf ? { yTop: PT(191.8) } : {}) });
-    pushSection(copyright, 10, PT(216.4));
-    pushSection(publisher, 11, PT(357.3));
-    pushSection(contact, 10, PT(500.9));
-    pushSection(extra, 9.5, PT(644.3));
+  for (const fb of ['Frank Ruhl Libre', 'David', 'serif']) {
+    const plain = `'${fb}'`;
+    if (!out.includes(plain) && !out.includes(fb)) out.push(GENERIC.test(fb) ? fb : plain);
   }
-  return { mode: box.mode, box, blocks: B.filter(b => String(b.text || '').length || b.graphic) };
+  return out.join(', ');
 }
-
-/** משפחות הגופן של הבלוקים — לפי ההגדרות (גישה מילולית לסורק). */
-function shaarFontOf(cls, settings) {
-  switch (true) {
-    case cls.includes('bsd-header'):
-    case cls.includes('publication-footer'): return settings['shaar-year-font'];
-    case cls.includes('book-title-main'): return settings['shaar-title-font'];
-    case cls.includes('book-subtitle'): return settings['shaar-subtitle-font'];
-    case cls.includes('book-description'): return settings['shaar-desc-font'];
-    case cls.includes('book-sections-summary'): return settings['shaar-sections-font'];
-    case cls.includes('author-block'): return settings['shaar-author-font'];
-    case cls.includes('back-shaar-copyright-header'):
-    case cls.includes('back-shaar-text-line'): return settings['shaar-back-text-font'];
-    default: return '';
-  }
-}
-
-/** **פרוסה 3 (§2.2 — הדיו מגיע מהמודל):** SVG הכתרים של השערים — מקור יחיד.
- * הוסרו מהתוכן ב-Iteration-003: עיטורי השער באים מעיצוב השער המכויל
- * (decoration/gate-design.js) כמו במקור — לא כבלוק גרפי בזרימת התוכן.
- * נשמר לצרכנים חיצוניים קיימים (בדיקות/תאימות). */
-function crownSvgOf(graphic) {
-  if (graphic === 'crown-sub') {
-    return '<svg viewBox="0 0 300 30" xmlns="http://www.w3.org/2000/svg"><path d="M10,15 Q75,5 140,15 Q145,10 150,5 Q155,10 160,15 Q225,5 290,15 Q225,25 160,15 Q155,20 150,25 Q145,20 140,15 Q75,25 10,15 Z" fill="#222"/></svg>';
-  }
-  return '<svg viewBox="0 0 400 40" xmlns="http://www.w3.org/2000/svg"><circle cx="200" cy="20" r="10" fill="none" stroke="#000" stroke-width="4.5"/><circle cx="200" cy="20" r="4.5" fill="#000"/><path d="M182,20 C182,24 165,27 140,27 C90,27 40,22 5,20 C40,18 90,13 140,13 C165,13 182,16 182,20 Z" fill="#000"/><path d="M218,20 C218,24 235,27 260,27 C310,27 360,22 395,20 C360,18 310,13 260,13 C235,13 218,16 218,20 Z" fill="#000"/></svg>';
-}
-
-module.exports = { buildShaarBlocks, shaarBoxOf, shaarFontOf, crownSvgOf, splitPartTitle, MM_TO_PX };
+module.exports = { lineFontSizePt, lineFontFamily, ptToPx, hexColorToRgb, PT_CLASS, bgRgba, fontStack };
 
 };
 __modules["src/ui/testing-tab.js"] = function (require, module, exports) {
@@ -20922,6 +18489,250 @@ module.exports = {
 };
 
 };
+__modules["src/engine/notes/markers.js"] = function (require, module, exports) {
+// src/engine/notes/markers.js — Unified note-marker module (S7.1.5/6, REQ-FN-05/06; D-30/D-41)
+'use strict';
+
+/**
+ * מקור־הסמכות היחיד לסמני הערות בכל המוצר: גוף, מרזב, עמודי הערות.
+ * לפני האיחוד היו שלושה ממירים שונים (pipeline `[n]` קשיח, dom-renderer markerFor,
+ * endnote-pages formatMarker) — מה שגרם לאי־עקביות מספור בין גוף לעמודי הערות (P1-3).
+ * כל שינוי סגנון/מדיניות נעשה כאן בלבד; כל הצרכנים קוראים מכאן (single source).
+ */
+
+const HEB_LETTERS = ['א','ב','ג','ד','ה','ו','ז','ח','ט','י','כ','ל','מ','נ','ס','ע','פ','צ','ק','ר','ש','ת'];
+
+/** **S5.2 (תיקון 10 — מוסכמת הגרשיים של הגיליון):** סיומת סמן לפי המוסכמה
+ *  שמממש folio.toHebrewNumber/finish: אות בודדת ⇒ אות+גרש (א׳);
+ *  שתי אותיות ומעלה ⇒ גרשיים **לפני האות האחרונה** (כ״ג — לא כג׳ הישן).
+ *  יישום מקומי בעל אותה צורה (shared-shaped) — בלי ייבוא folio.js
+ *  (מניעת תלות decoration↔notes; נבדק — folio.js אינו דורש את markers,
+ *  כך שאין מעגל, אבל ההפרדה מונעת תלות עתידית). */
+function hebrewMarkFinish(letters) {
+  if (letters.length <= 1) return letters + '\u05F3';            // א׳ — גרש
+  return letters.slice(0, -1) + '\u05F4' + letters.slice(-1);   // כ״ג — גרשיים לפני האחרונה
+}
+
+/** גימטריה בלבד (בלי סיומת) — על בסיס אותיות 22; מעל 999 — חלק אלפים בגרש
+ *  (כמו toGematria של המורשת — הגבול המפורש של D-108 לשדות שאינם פוליו). */
+function hebrewBare(index1Based) {
+  let i = index1Based - 1, s = '';
+  if (i < 0) return 'א';
+  do { s = HEB_LETTERS[i % 22] + s; i = Math.floor(i / 22) - 1; } while (i >= 0);
+  if (index1Based >= 1000) {
+    const th = Math.floor(index1Based / 1000);
+    let j = th - 1, ts = '';
+    do { ts = HEB_LETTERS[j % 22] + ts; j = Math.floor(j / 22) - 1; } while (j >= 0);
+    s = ts + '\u05F3' + hebrewBare(index1Based % 1000 || 1);
+  }
+  return s;
+}
+
+/** סמן בודד לפי סגנון הרישום (footnote-marker-style).
+ *  **Iteration-003 (legacy parity):** סגנון 'hebrew' — גימטריה + מפריד הרישום
+ *  (note-num-separator, ברירת מחדל '.') — בדיוק כמו markerWord של המורשת
+ *  (toGematria(n) + sep). הגרש מהמוסכמת של הגיליון (S5.2 תיקון 10) אינו
+ *  חל על סמני הערות — גבול D-108 עצמו ("אין להסיק מכלל זה דבר על ... גרש
+ *  בהערות"); 'hebrew-geresh' נשמר כבחירה מפורשת בלבד. */
+function markerFor(index1Based, style, opts) {
+  const separator = opts && opts.separator != null ? String(opts.separator) : '.';
+  switch (style) {
+    case 'decimal': return String(index1Based);
+    case 'parenthesis': return `(${index1Based})`;
+    case 'asterisk': {
+      const n = ((index1Based - 1) % 3) + 1; // *,**,*** ואז חוזר — policy מקובלת
+      return '*'.repeat(n) + (index1Based > 3 ? String(Math.ceil(index1Based / 3)) : '');
+    }
+    case 'hebrew':
+      return hebrewBare(index1Based) + separator;
+    case 'hebrew-geresh':
+    default: {
+      let i = index1Based - 1, s = '';
+      if (i < 0) return 'א׳';
+      do { s = HEB_LETTERS[i % 22] + s; i = Math.floor(i / 22) - 1; } while (i >= 0);
+      // **S5.2 (תיקון 10):** בעבר תמיד גרש בסוף (כג׳) — בניגוד למוסכמת
+      // הגרשיים של הגיליון. כעת hebrewMarkFinish: א׳/כ״ג.
+      return hebrewMarkFinish(s);
+    }
+  }
+}
+
+/**
+ * מספור לפי מדיניות איפוס (footnote-reset-policy):
+ *  - continuous: מונה כלל־מסמך אחד.
+ *  - page:       איפוס בכל עמוד (מרזב).
+ *  - section/part: איפוס בכל חלק (H1) — ברירת מחדל לעמודי הערות; shaar-sub ייתמך ב‑S8.
+ * מחזיר פונקציית next() שמקבלת הקשר {page, part} ומנפיקה מספור 1‑based.
+ */
+function makeCounter(policy, start = 0) {
+  let counter = start;
+  let lastKey = null;
+  const scopeKey = (ctx) => {
+    switch (policy) {
+      case 'page': return `p${ctx && ctx.page != null ? ctx.page : '?'}`;
+      case 'section':
+      case 'part': return `b${ctx && ctx.part != null ? ctx.part : '?'}`;
+      default: return 'doc'; // continuous
+    }
+  };
+  return function next(ctx = {}) {
+    const key = scopeKey(ctx);
+    if (policy === 'page' || policy === 'section' || policy === 'part') {
+      if (lastKey !== null && key !== lastKey) counter = 0; // איפוס בהחלפת היקף
+    }
+    lastKey = key;
+    counter++;
+    return counter;
+  };
+}
+
+// **S5.2 (תיקון 11):** splitPlaceholder הוסר — קוד מת מלכודתי: פיצול על ':'
+// היה מבתק שעות (12:30) אם אי־פעם היה נעשה בו שימוש חוזר; ה-placeholder
+// האמיתי של D-30 משתמש ב-U+E000 (ראה explodePlaceholderWord ב-pipeline).
+
+/**
+ * **S67 (R2-M4 — סגירת no-op):** מחדש-מספור סמני הערות-שוליים במדיניות
+ * footnote-reset-policy='page'. הרקע: הסמנים מוקצים בזמן הפענוח — בטרם
+ * ידוע לאיזה עמוד כל הערה תיפול — ולכן המונה במדיניות 'page' קיבל תמיד
+ * את אותו מפתח-היקף ('?') והתנהג כ-continuous (no-op). הפתרון: הקצאה
+ * עקבית-מסמך בפענוח (סמנים ישנים ייחודיים), ולאחר תכנון העמודים — כשכל
+ * הערה כבר קשורה לעמוד — מעבר מחדש-מספור לפי עמוד הופעתה הראשון.
+ *
+ * בטיחות גיאומטרית: מספר פר-עמוד תמיד ≤ המספר הרציף ⇒ הסמן רק מתקצר
+ * (או נשאר) ⇒ שום שורה לא מתארכת ואין סיכון עטיפה מחדש; שברי המשך
+ * ('split-rest') והצגות חוזרות יורשים את סמן ההופעה הראשונה (סמן אחיד — D-30).
+ *
+ * @param {Array} pages - עמודי המודל (לאחר planPages; footnotes מצורפות)
+ * @param {object} opts - { markerStyle, markersByToken, customMarks, blocks, eventLog }
+ *   markersByToken: Map tokenId→[{noteIndex,marker}] (הסמנים הישנים — מהפענוח)
+ *   customMarks: Set של סמני סגנונות-מותאמים — בהתנגשות עם סמן ישן מדלגים
+ *                בבטחה (אין דריסה עיוורת של סמן מותאם).
+ * @returns {{renumbered:number, skipped:string|null}} — כמה סמנים הוחלפו; אם דילוג — סיבתו.
+ */
+function renumberPageScopedMarkers(pages, opts) {
+  const { markerStyle, markerSeparator, markersByToken, customMarks, blocks, eventLog } = opts || {};
+  const tokenMark = new Map(); // tokenId → סמן חדש (מופע ראשון)
+
+  // שלב א (תכנון בלבד — בלי מוטציה): מספור פר-עמוד לפי סדר הופעה ראשון
+  let anyChange = false;
+  for (const pg of pages) {
+    let seq = 0;
+    for (const n of (pg.footnotes || [])) {
+      if (!n || n.tokenId == null) continue;
+      if (!tokenMark.has(n.tokenId)) {
+        seq += 1;
+        tokenMark.set(n.tokenId, markerFor(seq, markerStyle, { separator: markerSeparator != null ? markerSeparator : '.' }));
+      }
+      if (n.marker !== tokenMark.get(n.tokenId)) anyChange = true;
+    }
+  }
+  if (!anyChange) return { renumbered: 0, skipped: null };
+
+  // שלב ב: מפת סמן-ישן→סמן-חדש (הסמנים הישנים ייחודיים — הקצאה רציפה).
+  // הבדיקה קודמת לכל מוטציה: התנגשות עם סמן מותאם ⇒ דילוג מלא ונקי.
+  const oldToNew = new Map();
+  for (const [tokenId, assigns] of (markersByToken || new Map())) {
+    const nm = tokenMark.get(tokenId);
+    if (nm == null) continue;
+    for (const a of assigns) {
+      if (a.marker !== nm) oldToNew.set(a.marker, nm);
+    }
+  }
+  for (const oldM of oldToNew.keys()) {
+    if (customMarks && customMarks.has(oldM)) {
+      if (eventLog) eventLog.emit('notes', 'fn-renumber-page-skip', { reason: 'custom-marker-collision', marker: oldM });
+      return { renumbered: 0, skipped: 'custom-marker-collision' };
+    }
+  }
+  if (!oldToNew.size) return { renumbered: 0, skipped: null };
+
+  // שלב ג (החלה): מרזב — כל מופע/שבר/הצגה-חוזרת מקבל את סמן המופע הראשון
+  let renumbered = 0;
+  for (const pg of pages) {
+    for (const n of (pg.footnotes || [])) {
+      if (!n || n.tokenId == null) continue;
+      const nm = tokenMark.get(n.tokenId);
+      if (nm != null && n.marker !== nm) { n.marker = nm; renumbered++; }
+    }
+  }
+
+  // שלב ד: החלפה בגוף המסמך — שתי תבניות מילה:
+  //   (1) סמן מתויג (D-53): …\uE102סמן (לפני NBSP או בסוף המילה)
+  //   (2) הערה שנדחתה לגוף: סמן\uE000טקסט (בראש המילה)
+  const esc = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const res = [];
+  for (const [oldM, newM] of oldToNew) {
+    res.push([new RegExp('\\uE102' + esc(oldM) + '(?=\\u00A0|$)', 'g'), '\uE102' + newM]);
+    res.push([new RegExp('^' + esc(oldM) + '\\uE000'), newM + '\uE000']);
+  }
+  let touchedWords = 0;
+  for (const pg of pages) {
+    for (const col of (pg.columns || [])) {
+      for (const ln of col) {
+        if (!Array.isArray(ln.words)) continue;
+        for (let wi = 0; wi < ln.words.length; wi++) {
+          const w = ln.words[wi];
+          if (typeof w !== 'string') continue;
+          let out = w;
+          for (const [re, to] of res) out = out.replace(re, to);
+          if (out !== w) { ln.words[wi] = out; touchedWords++; }
+        }
+      }
+    }
+  }
+
+  // שלב ה: עדכון הרישומים (noteAssignments/rejectedNotes של הבלוקים) — אמת-דיווח
+  for (const [, assigns] of (markersByToken || new Map())) {
+    for (const a of assigns) {
+      const nm = oldToNew.get(a.marker);
+      if (nm != null) a.marker = nm;
+    }
+  }
+  for (const b of (blocks || [])) {
+    for (const n of (b.rejectedNotes || [])) {
+      const nm = oldToNew.get(n.marker);
+      if (nm != null) n.marker = nm;
+    }
+  }
+  if (eventLog) eventLog.emit('notes', 'fn-renumber-page', { renumbered, touchedWords });
+  return { renumbered, touchedWords, skipped: null };
+}
+
+/**
+ * **שלב 5 (חילוץ שורש מ-PR #16, S78/D-107 — עוזר זיהוי סמן מתויג):**
+ * חילוץ טקסט הסמן ממילת גוף — אותו פענוח של ה-pipeline (countKnown) ושל
+ * המתכנן (הערות עוקבות-עוגן): מקור יחיד לתבנית D-53.
+ *  - מילה עם E000 (הערה שנדחתה לגוף): הסמן הוא הפרגמנט שלפני ה-E000
+ *    (עשוי להיות ממוזג לעוגן ב-NBSP — מנורמל לרווח לפני הפיצול).
+ *  - מילה עם תג \uE102 (סמן מתויג): הפרגמנט שאחרי התג עד NBSP/רווח.
+ * @returns {string|null} — טקסט הסמן או null אם המילה אינה נושאת סמן.
+ */
+function markerFragmentOf(word) {
+  const sw = String(word);
+  if (sw.includes('\uE000')) {
+    const at = sw.indexOf('\uE000');
+    const frags = sw.slice(0, at).replace(/\u00A0/g, ' ').split(' ').filter(Boolean);
+    return frags.length ? frags[frags.length - 1] : null;
+  }
+  if (!sw.includes('\uE102')) return null;
+  const at = sw.indexOf('\uE102');
+  const frag = sw.slice(at + 1).split(/[\u00A0 ]/)[0];
+  return frag || null;
+}
+
+/** **Iteration-003:** סמן לפי ההגדרות המלאות — סגנון + מפריד (note-num-separator
+ *  מה-raw של IMUD כשקיים; ברירת מחדל '.') — מקור אחד לכל הצרכנים עם settings. */
+function markerForSettings(index1Based, settings) {
+  const s = settings || {};
+  const style = s['footnote-marker-style'];
+  const sep = s['note-num-separator'] != null ? s['note-num-separator']
+    : (s._imudRaw && s._imudRaw['note-num-separator'] != null ? s._imudRaw['note-num-separator'] : '.');
+  return markerFor(index1Based, style, { separator: sep });
+}
+
+module.exports = { markerFor, markerForSettings, makeCounter, hebrewMarkFinish, hebrewBare, HEB_LETTERS, renumberPageScopedMarkers, markerFragmentOf, MARK_TAG: '\uE102' };
+
+};
 __modules["src/engine/layout/retreat-loop.js"] = function (require, module, exports) {
 // src/engine/layout/retreat-loop.js — Unified retreat loop + oscillation detector (S5.1.5, K-3)
 'use strict';
@@ -21546,6 +19357,56 @@ function getFootnotesReservedHeight(pageNotes, settings, measure) {
 }
 
 module.exports = { getFootnotesReservedHeight, noteHeight, noteRowsOf, stampNoteMetrics, noteMetrics, laneWidth, NOTE_FONT_FACTORS, bodyFirstCaps, bodyFirstStartsFloorPx, bodyFirstBudgetPx, __resetRowsStats, __rowsStats };
+
+};
+__modules["src/engine/layout/footnote-lanes.js"] = function (require, module, exports) {
+// src/engine/layout/footnote-lanes.js — מקור-אמת יחיד לחלוקת נתיבי מרזב ההערות (שלב 5; חילוץ שורש מ-PR #16, S78/D-107)
+'use strict';
+
+/**
+ * **חלוקת LPT דטרמיניסטית — מימוש אחד, שלושה צרכנים.**
+ *
+ * עד כאן היו שלושה העתקים מקבילים של אותו אלגוריתם:
+ *  1. `footnote-budget.getFootnotesReservedHeight` — התקציב בזמן ההצבה
+ *     (סכום גבהים ממוין ⇐ מקסימום שני הנתיבים);
+ *  2. `geometry-projector.projectFootnoteGutter` — הקרנת ה-PDF;
+ *  3. `dom-renderer.renderFootnoteArea` — התצוגה החיה.
+ *
+ * מחלקת הכשל (ההיסטוריה של S70/S71.1): כל העתק שאינו מתוחזק בדיוק כמו
+ * חבריו מייצר מצב "תקציב ≠ תצוגה ≠ ייצוא" — ההערה מתוקצבת בנתיב אחד
+ * ומוצגת בנתיב אחר. כעת: הצרכנים קוראים `assignFootnoteLanes` בלבד.
+ *
+ * האלגוריתם (זהה מתמטית לשלושת המימושים הקודמים — נעול בבדיקת שקילות):
+ *  - סדר עיבוד: לפי גובה יורד; שווי-גובה לפי אינדקס עולה (סדר מסמך).
+ *  - הצבה חמדנית: כל הערה נכנסת לנתיב שסכומו המצטבר הנמוך; תיקו ⇒ נתיב 0
+ *    (הנתיב הימני ב-RTL — "הראשון").
+ *  - הסדר הפנימי בכל נתיב נשמר (סדר מסמך).
+ *
+ * @param {Array} notes - רשימת הערות (כל אובייקט; הגובה נקרא דרך heightOf)
+ * @param {(n:object, i:number)=>number} [heightOf] - גובה אפקטיבי;
+ *   ברירת מחדל (n) => n.heightPx || 0 (כמו המקרנים). התקציב מעביר נפילה
+ *   ל-noteHeight — שקילות המימושים נשמרת כי בעמודי DP כל הערה חתומה
+ *   ב-heightPx (ראה תיקון הניקוז בסוף המסמך ב-dp-planner).
+ * @returns {{lanes:[number[], number[]], totals:[number, number]}}
+ *   lanes[i] = אינדקסים ברשימת הקלט (בסדר מסמך) שהוקצו לנתיב i.
+ */
+function assignFootnoteLanes(notes, heightOf) {
+  const h = typeof heightOf === 'function' ? heightOf : (n) => (n && n.heightPx) || 0;
+  const n = (notes || []).length;
+  const lanes = [[], []];
+  const totals = [0, 0];
+  if (!n) return { lanes, totals };
+  const order = notes.map((note, i) => ({ i, h: h(note, i) }))
+    .sort((a, b) => (b.h - a.h) || (a.i - b.i));
+  for (const s of order) {
+    const li = totals[0] <= totals[1] ? 0 : 1;
+    lanes[li].push(s.i);
+    totals[li] += s.h;
+  }
+  return { lanes, totals };
+}
+
+module.exports = { assignFootnoteLanes };
 
 };
 __modules["src/engine/layout/notes-model.js"] = function (require, module, exports) {
@@ -22825,16 +20686,40 @@ async function rasterizeSvgBackgroundInks(model, opts = {}) {
     const decos = (page && Array.isArray(page.decorations)) ? page.decorations : [];
     for (let i = 0; i < decos.length; i++) {
       const d = decos[i];
-      if (!d || (d.slot !== 'page-background' && d.slot !== 'page-texture')) continue;
+      if (!d) continue;
       const ink = d.ink;
-      if (!ink || ink.type !== 'image' || typeof ink.uri !== 'string') continue;
-      if (!/^data:image\/svg\+xml/i.test(ink.uri)) continue; // רסטר — ה-Worker מצליח בעצמו
       const w = Number(d.w), h = Number(d.h);
       if (!(w > 0) || !(h > 0)) continue;
-      const key = ink.uri.length + '|' + simpleHash(ink.uri) + '|' + w + 'x' + h;
-      let r = cache.get(key);
-      if (r === undefined) { r = await svgUriToJpegViaImage(ink.uri, w * scale, h * scale); cache.set(key, r); }
-      if (r) out[`p${page.index}#${i}`] = r;
+      // **W-8:** רקעי עמודים — תמונת data-URI (SVG) בסלוטי page-background/texture
+      if ((d.slot === 'page-background' || d.slot === 'page-texture') &&
+          ink && ink.type === 'image' && typeof ink.uri === 'string' &&
+          /^data:image\/svg\+xml/i.test(ink.uri)) {
+        const key = ink.uri.length + '|' + simpleHash(ink.uri) + '|' + w + 'x' + h;
+        let r = cache.get(key);
+        if (r === undefined) { r = await svgUriToJpegViaImage(ink.uri, w * scale, h * scale); cache.set(key, r); }
+        if (r) out[`p${page.index}#${i}`] = r;
+        continue;
+      }
+      // **SHAAR-RASTER-01 (29.11 — הכרעה מבוצעת):** עיצובי שערים (וכל עיטור
+      // אחר) עם דיו SVG שהפענוח הווקטורי אינו מסוגל לו (use/pattern/stroke —
+      // svgNeedsRaster) מרוסטרים כאן, בתהליך הראשי, דרך HTMLImageElement —
+      // אותו דיו בדיוק כמו ה-DOM. עד כאן הריסטוריזציה שלהם ניסתה OffscreenCanvas
+      // ב-Worker (createImageBitmap אינו מפענח SVG ב-Chromium) ונכשלה בשקט
+      // בכל ההיסטוריה ⇒ כל ייצואי ה-PDF ציירו שערים וקטורית-חלקית ("שחורים
+      // ב-DOM, אפורים ב-PDF"). SVG שאינו זקוק לרסטר נשאר וקטורי (איכות מלאה,
+      // נייטרליות לעיצובים הפשוטים). הרסטר מועבר במפת ההעברה p<page>#<deco>
+      // וממוזג ב-Worker — מנגנון W-8 כמו שהוא.
+      if (ink && ink.type === 'svg' && typeof ink.svg === 'string' && ink.svg &&
+          svgNeedsRaster(ink.svg)) {
+        const key = 'shaar|' + w + 'x' + h + '|' + ink.svg.length + '|' + simpleHash(ink.svg);
+        let r = cache.get(key);
+        if (r === undefined) {
+          const uri = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(ink.svg);
+          r = await svgUriToJpegViaImage(uri, w * scale, h * scale);
+          cache.set(key, r);
+        }
+        if (r) out[`p${page.index}#${i}`] = r;
+      }
     }
   }
   return out;
@@ -22896,7 +20781,7 @@ __modules["src/engine/output/export-api.js"] = function (require, module, export
 // (03.11: הסמן הוסר מהערה זו — תגובה שהכילה אותו מילולית הטעתה את הבאנדלר לדלג
 // גם על require רגיל ⇒ קריסת ייצוא בדפדפן. הזיהוי כעת קפדני: אותה שורה בלבד.)
 const getDefaultSettings = require('../core/settings-registry').getDefaultSettings;
-const { renderPage } = require('./dom-renderer');
+// **W-2 (שארית cutover):** dom-renderer אינו נצרך עוד כאן — renderPage שייך לנתיב exportHtml המורשתי (export-api-legacy)
 const { buildStandaloneHtml } = require('./html-export');
 // **פרוסה 4 (§3):** המקרין הטהור מה-PageModel — אותו מקור גיאומטריה כמו
 // התצוגה החיה בפרופיל המאוחד. הייצוא הוא צילום-מצב של המודל: אין typeset
@@ -22931,36 +20816,13 @@ function elementOuterHtml(el) {
 // ============ HTML עצמאי (REQ-EXP-02) ============
 
 /**
- * ייצוא HTML עצמאי חד־קובץ. העמודים מרונדרים דרך dom-renderer (אותו מקור
- * כמו התצוגה החיה) אל doc שסופק (document אמיתי בדפדפן / shim בבדיקות).
- * @param {object} result — תוצאת typeset
- * @param {object} settings — הגדרות ממוזגות
- * @param {{createElement:Function}} doc — מפעל DOM
- * @param {object} [meta] — {title}
+ * **W-2 (שארית cutover — עטיפה עצלה):** נתיב מורשתי לבדיקות/כלים בלבד
+ * (אפס קוראי מוצר — מפת הצרכנים 27.11). המימוש ב-export-api-legacy; בבאנדלי
+ * המוצר המודול מוחרג (tools/build-worker-bundle.js) — אין קריאה חיה.
  */
 function exportHtml(result, settings, doc, meta = {}) {
-  // **זהות בתים עם הרינדור החי:** כל עמוד מוקרן דרך dom-renderer בדיוק כמו
-  // התצוגה — בלי מאפיינים נוספים (השוואת parity נעולה בבדיקות מילה־במילה).
-  // **03.11(ד):** בעבר הועבר result.metadata כארגומנט ה-header — טעות סוג:
-  // ההעברה הזו לא הציגה כותרת עליונה בייצוא (מטא־נתונים אינם header). מעתה
-  // renderPage נופל לברירת המחדל page.header שהצינור מצמיד לכל עמוד.
-  const pagesHtml = [];
-  for (const pg of result.pages) {
-    pagesHtml.push(elementOuterHtml(renderPage(pg, settings, doc)));
-  }
-  const sizeMm = pageMmOf(settings);
-  const pageRules = settings['export-html-page-rules'] !== false
-    ? `@page { size: ${round2mm(sizeMm.w)}mm ${round2mm(sizeMm.h)}mm; margin: 0 }\n`
-      + `.page{width:${Math.round(sizeMm.w * MM_TO_PX)}px;height:${Math.round(sizeMm.h * MM_TO_PX)}px}\n`
-    : '';
-  const html = buildStandaloneHtml(pagesHtml, settings, {
-    title: meta.title || (result.metadata && (result.metadata['ספר'] || result.metadata.title)) || 'ספר',
-    pageRules,
-    // **03.11:** הטמעת הגופנים בקובץ העצמאי (@font-face data-URI) — מסופק ע"י ה־UI
-    // מהספרייה (imud-library); ללא הגדרה — כמו קודם (fallback מערכת).
-    fontCss: meta.fontCss || ''
-  });
-  return html;
+  /* bundle-excluded */ const impl = require('./export-api-legacy');
+  return impl.exportHtml(result, settings, doc, meta);
 }
 
 /**
@@ -23003,395 +20865,14 @@ function exportHtmlFromModel(model, settings, doc, meta = {}) {
 // ============ PDF (REQ-EXP-03) ============
 
 /**
- * ייצוא PDF מלא: עימוד במדידת הגופן המוטמע → הקרנה → כתיבה.
- * @param {string} text — מסמך המקור
- * @param {object} settingsIn — הגדרות המשתמש
- * @param {Buffer} fontBytes — קובץ TTF להטמעה (למשל DejaVu)
- * @param {string} [fontName] — שם פרופיל (ברירת מחדל: body-font של ההגדרות)
- * @param {object} [env] — סביבת המנוע (S4.15: windowFontBytes/marginFontBytes — גופני
- *   מילת-החלון/הערות-הצד של המקור; בלעדיהם המדידה נופלת לגופן הגוף)
- * @returns {{ok:boolean, error?:string, bytes?:Buffer, result?:object, projected?:object, info?:object}}
+ * **W-2 (שארית cutover — עטיפה עצלה):** נתיב מורשתי לבדיקות/כלים בלבד
+ * (אפס קוראי מוצר — העימוד-ההקרנה שלו הוסר מהמוצר ב-9c.4). המימוש
+ * ב-export-api-legacy; בבאנדלי המוצר המודול מוחרג — אין קריאה חיה.
  */
 function exportPdf(text, settingsIn, fontBytes, fontName, env) {
   if (typeof Buffer === 'undefined') return { ok: false, error: 'no-buffer' }; // דפדפן — נתיב Node בלבד (מתועד)
-  /* node-only */ const { typeset } = require('../core/pipeline');
-  /* node-only */ const { registerFont, unregisterFont, restoreFontRegistration, registeredFonts: registeredFontsRef, MeasureAPI, resolveMeasureImpl } = require('../typography/measure-api');
-  /* node-only */ const { parseFont, glyphIdOf } = require('../typography/font-metrics');
-  /* node-only */ const { buildSubset, charInventory } = require('../typography/font-subset');
-  /* node-only */ const { projectDocument } = require('./geometry-projector');
-  /* node-only */ const { writePdf } = require('./pdf-writer');
-  const profileName = fontName || settingsIn['body-font'] || 'ToraExport';
-  // **S6.0 (R2-C1 — דליפת רישום גופן):** profileName עלול להיות שם הגופן
-  // של התצוגה החיה (body-font, למשל 'Frank Ruhl Libre' שנרשם ע"י ה-UI).
-  // בעבר: הייצוא דרס את הרישום וב-finally מחק אותו ⇒ אחרי ייצוא PDF אחד
-  // המדידה החיה נפלה בשקט ל'table' (סטיית עימוד 2–17% לפי EXT-13).
-  // כעת: שחזור הרישום הקודם בסוף הייצוא; ובכשל רישום — לא נמחק רישום
-  // קיים תקין (בעבר נמחק גם כשה-parse נכשל).
-  const hadPrevFont = registeredFontsRef.has(profileName);
-  const prevFont = hadPrevFont ? registeredFontsRef.get(profileName) : null;
-  const reg = registerFont(profileName, fontBytes);
-  if (!reg.ok) { if (!hadPrevFont) unregisterFont(profileName); return { ok: false, error: `font:${reg.error}` }; }
-  try {
-    const font = reg.profile;
-    // **סדר הפעולות (תיקון שורש):** עימוד → הקרנה → מלאי מ**כל הטקסט שמצויר
-    // בפועל** (גוף+פסים+TOC+מרזב+גיליון+כותרות) → מצמום → כתיבה.
-    // בעבר נבנה המלאי מטקסט המקור בלבד — וגרשיים נגזרים (גיליון כ״ב, תוויות
-    // TOC) הושמטו בשקט מהגופן ⇒ אובדן תוכן בייצוא.
-    const settings = {
-      ...getDefaultSettings(), ...settingsIn,
-      'body-font': profileName,
-      'measure-impl': 'font-metrics'
-    };
-    const result = typeset(text, settings, { noRecommendations: true, ...(env || {}) });
-    // המנוע המאוחד הוא היחיד — הקרנה דרך projectDocument (אין נתיב legacy-projector).
-    const projected = projectDocument(result, settings, new MeasureAPI(settings, resolveMeasureImpl(settings)));
-    const drawnParts = [];
-    for (const pg of projected.pages) {
-      for (const ln of [...(pg.spanning ? pg.spanning.lines : []), ...pg.lines]) for (const w of ln.words) drawnParts.push(w.text);
-      for (const fn of pg.footnotes) drawnParts.push(fn.marker || '', fn.text || '');
-      if (pg.folio && pg.folio.text) drawnParts.push(pg.folio.text);
-      if (pg.header) for (const s of pg.header.slots) drawnParts.push(s.text);
-    }
-    const inventory = charInventory(drawnParts.join(' '));
-    // **S5.2 (O1 — קריסת ייצוא על תו זר):** מלאי ה-F1 כלל גם תווים שחסרים
-    // בגוף הטקסט (כל אות לטינית — "PDF", ® וכו') ו-buildSubset נכשל
-    // (subset:tofu) לפני שרשת ה-fallback הפר-תו הספיקה לפעול: הדפדפן
-    // הציג את המילה דרך המחסנית וה-PDF סירב להיווצר — תצוגה≠ייצוא בכלל
-    // גרוע. כעת: מלאי ה-F1 = תווים שקיימים בו בפועל; השאר נופלים ל-/F4
-    // (הסריקה שלמטה אוספת אותם למלאי ה-F4) או מושמטים אם אינם בשום גופן.
-    const f1Inventory = inventory.filter(ch => glyphIdOf(font, ch) !== 0);
-    const subset = buildSubset(font, f1Inventory);
-    if (!subset.ok) return { ok: false, error: `subset:${subset.error}` };
-
-    // סימניות: H1 → רמה 1; H2 → רמה 2 (עץ מכותרות המודל)
-    const outline = [];
-    const firstPageByToken = new Map();
-    result.pages.forEach((pg) => {
-      for (const ln of [...(pg.spanning ? pg.spanning.lines : []), ...pg.columns.flat()]) {
-        const tok = ln.tokenId != null ? ln.tokenId : (ln.meta && ln.meta.tokenId);
-        if (tok != null && !firstPageByToken.has(tok)) firstPageByToken.set(tok, pg.index);
-      }
-    });
-    for (const b of result.tokens) {
-      if (b.type !== 'heading' || (b.level !== 1 && b.level !== 2)) continue;
-      const pg = firstPageByToken.get(b.id);
-      if (pg == null) continue;
-      outline.push({ title: b.text, page: pg, level: b.level });
-    }
-
-    // קישורי TOC: שורות tocPages עם targetPage נפתר (S9). מיקום השורות — פריסת
-    // הרנדרר (toc-rows: top 70, שורה ~24px) — מלבן לחיץ לכל שורה/פריט קבוצה.
-    const tocLinks = [];
-    for (const tp of result.tocPages || []) {
-      let yi = 0;
-      for (const row of (tp.toc && tp.toc.rows) || []) {
-        if (row.kind === 'group') {
-          let xi = 0;
-          for (const it of row.items || []) {
-            if (it.targetPage != null) tocLinks.push({ page: tp.index, x: 18 + xi, y: 70 + yi * 24, w: 60, h: 22, targetPage: it.targetPage });
-            xi += 80;
-          }
-        } else if (row.targetPage != null) {
-          tocLinks.push({ page: tp.index, x: 18, y: 70 + yi * 24, w: 700, h: 22, targetPage: row.targetPage });
-        }
-        yi++;
-      }
-    }
-
-    const pageSizeMm = pageMmOf(settings);
-    // **S74:** let — המדיניות מוחלת להלן בנתיב המאוחד (רוחבי הניקוד ב-/W מאופסים).
-    let fontForWriter = {
-      subsetBytes: subset.bytes,
-      widthsUnits: subset.widthsUnits,
-      unitsPerEm: subset.unitsPerEm,
-      cidOf: (ch) => {
-        const gNew = glyphIdOf(parseSubsetCache(subset), ch); // gid בתת־הגופן
-        return gNew;
-      },
-      charToGidEntries: () => [...subsetNewCmap(subset).entries()]
-    };
-    // **S4.15 (גופן משני — מילות-חלון FrankReal-Bold):** המקרן מסמן את
-    // מילות-החלון (fontKey='window'); כאן נבנה תת-גופן שלהן ונעביר לכותב
-    // ה-PDF (/F2) — ציור בגופן המקור + רוחב אמיתי (מונע חריגה מהשקע).
-    // הגופן נרשם ע"י typeset מ-env.windowFontBytes באותו תהליך.
-    let fontForWriter2 = null;
-    {
-      const winProfile = registeredFontsRef.get('FrankReal-Bold') || registeredFontsRef.get('FrankReal');
-      if (winProfile) {
-        const winParts = [];
-        for (const pg of projected.pages) {
-          for (const ln of [...(pg.spanning ? pg.spanning.lines : []), ...pg.lines]) {
-            for (const w of ln.words) if (w.fontKey === 'window') winParts.push(w.text);
-          }
-        }
-        if (winParts.length) {
-          const winSubset = buildSubset(winProfile, charInventory(winParts.join(' ')));
-          if (winSubset.ok) {
-            const winC2g = subsetNewCmap(winSubset);
-            fontForWriter2 = {
-              subsetBytes: winSubset.bytes,
-              widthsUnits: winSubset.widthsUnits,
-              unitsPerEm: winSubset.unitsPerEm,
-              cidOf: (ch) => {
-                const g = winC2g.get(ch);
-                return g != null ? g : glyphIdOf(parseSubsetCache(winSubset), ch);
-              },
-              charToGidEntries: () => [...winC2g.entries()]
-            };
-          }
-        }
-      }
-    }
-    // **S4.26 (גופן שלישי — DavidLibre-Bold, כותרות/TOC):** המקרן מסמן מילות
-    // כותרת (fontKey='heading'); כאן נבנה תת-גופן ונעביר לכותב ה-PDF (/F3) —
-    // כמו הייחוס (DavidLibre-Bold בכל הכותרות ושורות ה-TOC).
-    let fontForWriter3 = null;
-    {
-      const headProfile = registeredFontsRef.get('DavidLibre-Bold');
-      if (headProfile) {
-        const headParts = [];
-        for (const pg of projected.pages) {
-          for (const ln of [...(pg.spanning ? pg.spanning.lines : []), ...pg.lines]) {
-            for (const w of ln.words) if (w.fontKey === 'heading') headParts.push(w.text);
-          }
-        }
-        if (headParts.length) {
-          const headSubset = buildSubset(headProfile, charInventory(headParts.join(' ')));
-          if (headSubset.ok) {
-            const headC2g = subsetNewCmap(headSubset);
-            fontForWriter3 = {
-              subsetBytes: headSubset.bytes,
-              widthsUnits: headSubset.widthsUnits,
-              unitsPerEm: headSubset.unitsPerEm,
-              cidOf: (ch) => {
-                const g = headC2g.get(ch);
-                return g != null ? g : glyphIdOf(parseSubsetCache(headSubset), ch);
-              },
-              charToGidEntries: () => [...headC2g.entries()]
-            };
-          }
-        }
-      }
-    }
-    // **S4.26 (גופן רביעי — Frank Ruhl Libre, fallback לפיסוק):** תווים שחסרים
-    // בגוף הראשי (פיסוק בסיסי בגופנים תורניים — למשל ' . בגוטמן רש"י) מצוירים
-    // ב-/F4 — בדיוק כפי שהדפדפן נופל ל-'Frank Ruhl Libre' שבמחסנית, וכפי
-    // שהמדידה מודדת אותם (setMissingGlyphFallbackFont). בלי זה הפיסוק היה
-    // נעלם מהייצוא.
-    let fontForWriter4 = null;
-    {
-      const frlProfile = registeredFontsRef.get('Frank Ruhl Libre');
-      if (frlProfile && fontForWriter) {
-        const missingChars = new Set();
-        for (const pg of projected.pages) {
-          const scan = (lines) => {
-            for (const ln of lines) {
-              for (const w of (ln.words || [])) {
-                for (const ch of String(w.text || '')) {
-                  if (fontForWriter.cidOf(ch) === 0 && glyphIdOf(frlProfile, ch) !== 0) missingChars.add(ch);
-                }
-              }
-            }
-          };
-          scan(pg.spanning ? pg.spanning.lines : []);
-          scan(pg.lines || []);
-          for (const fn of (pg.footnotes || [])) scan([{ words: fn.words || [] }]);
-          // **S5.1 (תיקון C3):** הגיליון וסלוטי הכותרת העליונה לא נסרקו —
-          // תו שחסר בגוף ומופיע רק שם היה נעלם מה-PDF (ה-DOM הציג אותו).
-          if (pg.folio && pg.folio.text) scan([{ words: [{ text: pg.folio.text }] }]);
-          if (pg.header) for (const s of pg.header.slots || []) if (s && s.text) scan([{ words: [{ text: s.text }] }]);
-        }
-        if (missingChars.size) {
-          const punctSubset = buildSubset(frlProfile, charInventory([...missingChars].join('')));
-          if (punctSubset.ok) {
-            const punctC2g = subsetNewCmap(punctSubset);
-            fontForWriter4 = {
-              subsetBytes: punctSubset.bytes,
-              widthsUnits: punctSubset.widthsUnits,
-              unitsPerEm: punctSubset.unitsPerEm,
-              cidOf: (ch) => {
-                const g = punctC2g.get(ch);
-                return g != null ? g : glyphIdOf(parseSubsetCache(punctSubset), ch);
-              },
-              charToGidEntries: () => [...punctC2g.entries()]
-            };
-          }
-        }
-      }
-    }
-    // **S5.1 (תצוגה=ייצוא בגופנים — תיקון L3):** הגופן החמישי (Frank Ruhl
-    // Libre — גוף ההערה, fontKey 'fnbody') והשישי (Hadassah Friedlaender —
-    // הערות-צד, fontKey 'margin'). עד כאן צוירו בגוף הטקסט (/F1) בזמן שה-DOM
-    // מציג אותם ב-FRL/Hadassah — הייצוא ≠ התצוגה. מילים נאספות גם משורות
-    // הגוף (margin-note) וגם מסמני/גוף ההערה (footnotes.words).
-    let fontForWriter5 = null;
-    {
-      const fnProfile = registeredFontsRef.get('Frank Ruhl Libre');
-      if (fnProfile) {
-        const fnParts = [];
-        for (const pg of projected.pages) {
-          for (const ln of [...(pg.spanning ? pg.spanning.lines : []), ...pg.lines]) {
-            for (const w of ln.words) if (w.fontKey === 'fnbody') fnParts.push(w.text);
-          }
-          for (const fn of (pg.footnotes || [])) for (const w of (fn.words || [])) if (w.fontKey === 'fnbody') fnParts.push(w.text);
-        }
-        if (fnParts.length) {
-          const fnSubset = buildSubset(fnProfile, charInventory(fnParts.join(' ')));
-          if (fnSubset.ok) {
-            const fnC2g = subsetNewCmap(fnSubset);
-            fontForWriter5 = {
-              subsetBytes: fnSubset.bytes,
-              widthsUnits: fnSubset.widthsUnits,
-              unitsPerEm: fnSubset.unitsPerEm,
-              cidOf: (ch) => {
-                const g = fnC2g.get(ch);
-                return g != null ? g : glyphIdOf(parseSubsetCache(fnSubset), ch);
-              },
-              charToGidEntries: () => [...fnC2g.entries()]
-            };
-          }
-        }
-      }
-    }
-    let fontForWriter6 = null;
-    {
-      const mnProfile = registeredFontsRef.get('Hadassah Friedlaender');
-      if (mnProfile) {
-        const mnParts = [];
-        for (const pg of projected.pages) {
-          for (const ln of [...(pg.spanning ? pg.spanning.lines : []), ...pg.lines]) {
-            for (const w of ln.words) if (w.fontKey === 'margin') mnParts.push(w.text);
-          }
-        }
-        if (mnParts.length) {
-          const mnSubset = buildSubset(mnProfile, charInventory(mnParts.join(' ')));
-          if (mnSubset.ok) {
-            const mnC2g = subsetNewCmap(mnSubset);
-            fontForWriter6 = {
-              subsetBytes: mnSubset.bytes,
-              widthsUnits: mnSubset.widthsUnits,
-              unitsPerEm: mnSubset.unitsPerEm,
-              cidOf: (ch) => {
-                const g = mnC2g.get(ch);
-                return g != null ? g : glyphIdOf(parseSubsetCache(mnSubset), ch);
-              },
-              charToGidEntries: () => [...mnC2g.entries()]
-            };
-          }
-        }
-      }
-    }
-    // **S73 (תצוגה=ייצוא בגופנים — תיקון שורש):** גופני משפחה דינמיים. המקרנים
-    // (legacy+DP) מסמנים מילים ב-fontKey = שם משפחה מההגדרות (כותרות
-    // AlphaBlack/Lia Sgula, שורות שער Livorna/David Libre, כותרות עליונות,
-    // גיליון וכו') — כמו שה-DOM מציר. כאן נבנה תת-גופן ייעודי לכל משפחה
-    // רשומה שבשימוש בפועל (מילים/גיליון/סלוטים), ונעביר לכותב ה-PDF
-    // (/F7, /F8… בסדר ממוין — דטרמיניסטי: ייצוא כפול ⇒ בתים זהים).
-    // משפחה שאינה רשומה — המילים שלה נופלות לגוף הטקסט (/F1) בכותב (מתועד).
-    const ROLE_KEYS = new Set(['window', 'heading', 'fnbody', 'margin']);
-    const famWords = new Map(); // family → Set<word>
-    const collectFam = (text, fontKey) => {
-      if (!fontKey || ROLE_KEYS.has(fontKey) || !registeredFontsRef.has(fontKey)) return;
-      if (!famWords.has(fontKey)) famWords.set(fontKey, new Set());
-      famWords.get(fontKey).add(String(text));
-    };
-    for (const pg of projected.pages) {
-      for (const ln of [...(pg.spanning ? pg.spanning.lines : []), ...pg.lines]) {
-        for (const w of ln.words) collectFam(w.text, w.fontKey);
-      }
-      for (const fn of (pg.footnotes || [])) {
-        for (const w of (fn.words || [])) collectFam(w.text, w.fontKey);
-        if (fn.marker) collectFam(fn.marker, 'fnbody');
-      }
-      if (pg.folio && pg.folio.text && pg.folio.fontKey) collectFam(pg.folio.text, pg.folio.fontKey);
-      // **Iteration-003:** סלוטי כותרת בנתיב המודל — מילים לפי הטקסט וה-fontKey המוטבע
-      if (pg.header) for (const s of (pg.header.slots || [])) {
-        for (const w of (s.words || [])) collectFam(w.text, w.fontKey);
-        if ((!s.words || !s.words.length) && s.text) collectFam(s.text, s.fontKey);
-      }
-    }
-    const extraFonts = [];
-    for (const fam of [...famWords.keys()].sort()) {
-      const profile = registeredFontsRef.get(fam);
-      if (!profile) continue; // נבדק ב-collectFam — הגנה כפולה
-      const words = [...famWords.get(fam)].join(' ');
-      // **W-11 (תצוגה=ייצוא, גילוי 27.11 — דפוס S5.2-O1 של F1):** תו שחסר במשפחה
-      // (למשל טעם U+05A8 שאינו ב-FrankReal של מילת-החלון) הכשיל את כל
-      // ה-subset (tofu) ⇒ הגופן כולו נפל ל-/F1 והמילה נצבעה בגוף בעוד ה-DOM
-      // מציג אותה בגופן התפקיד. כעת: המלאי = תווים שקיימים בפועל במשפחה;
-      // החסרים נופלים בכותב לרשת הפר-תו (תפקיד→F1→F4) — כמו המחסנית בדפדפן.
-      const famInventory = charInventory(words).filter(ch => glyphIdOf(profile, ch) !== 0);
-      const sub = buildSubset(profile, famInventory);
-      if (!sub.ok) continue; // נפילה שקטה ל-/F1 — מתועם בכותב (משפחה בלי תווי המילה)
-      const c2g = subsetNewCmap(sub);
-      extraFonts.push({
-        key: fam,
-        font: {
-          subsetBytes: sub.bytes,
-          widthsUnits: sub.widthsUnits,
-          unitsPerEm: sub.unitsPerEm,
-          cidOf: (ch) => {
-            const g = c2g.get(ch);
-            return g != null ? g : glyphIdOf(parseSubsetCache(sub), ch);
-          },
-          charToGidEntries: () => [...c2g.entries()]
-        },
-        // **S73:** מטריקות אמת מפרופיל הגופן הרשום (hhea ascender/descender ÷
-        // unitsPerEm — ל-FontDescriptor); נפילה 0.8/0.2 (כמו הגוף) כשחסר.
-        ascentEm: Number.isFinite(profile.ascender) && profile.unitsPerEm
-          ? profile.ascender / profile.unitsPerEm : 0.8,
-        descentEm: Number.isFinite(profile.descender) && profile.unitsPerEm
-          ? Math.abs(profile.descender) / profile.unitsPerEm : 0.2
-      });
-    }
-    // **S74 (תיקון שורש — סמכות אחת למדידת ניקוד, 25.11):** המנוע המאוחד מודד
-    // סימנים משולבים ב-advance 0 ('_marks-advance=combined' — נקבע בתוך typeset
-    // על ההגדרות הפנימיות; RC-M4 ב-measure-api). ה-PDF מקרין את אותה החלטה:
-    // גליפי ניקוד ברוחב 0 במערך /W של כל גופן-כותב ⇒ רוחב המילה ב-PDF =
-    // רוחב המילה שהמודל תכנן.
-    fontForWriter = applyCombinedMarkPolicy(fontForWriter);
-    fontForWriter2 = applyCombinedMarkPolicy(fontForWriter2);
-    fontForWriter3 = applyCombinedMarkPolicy(fontForWriter3);
-    fontForWriter4 = applyCombinedMarkPolicy(fontForWriter4);
-    fontForWriter5 = applyCombinedMarkPolicy(fontForWriter5);
-    fontForWriter6 = applyCombinedMarkPolicy(fontForWriter6);
-    for (let i = 0; i < extraFonts.length; i++) {
-      extraFonts[i] = { ...extraFonts[i], font: applyCombinedMarkPolicy(extraFonts[i].font) };
-    }
-    const bytes = writePdf({
-      pages: projected.pages,
-      pageSizeMm,
-      font: fontForWriter,
-      font2: fontForWriter2,
-      font3: fontForWriter3,
-      font4: fontForWriter4,
-      font5: fontForWriter5,
-      font6: fontForWriter6,
-      extraFonts,
-      settings,
-      outline,
-      tocLinks
-    });
-    return {
-      ok: true, bytes, result, projected,
-      info: {
-        pages: result.pages.length,
-        glyphs: subset.kept,
-        fontBytes: subset.bytes.length,
-        outline: outline.length,
-        tocLinks: tocLinks.length,
-        layoutHash: result.layoutHash,
-        // **03.11 (חיזוק ביקורת):** נתוני היעדים בפועל — לבדיקת אמת שכל
-        // סימנייה/קישור מצביע לעמוד הנכון (לא רק מספרם).
-        outlineItems: outline,
-        tocLinkTargets: tocLinks.map(l => l.targetPage),
-        tocLinkPages: tocLinks.map(l => l.page)
-      }
-    };
-  } finally {
-    // **S6.0 (R2-C1):** שחזור הרישום שהיה קיים לפני הייצוא (או הסרה אם לא היה)
-    restoreFontRegistration(profileName, prevFont);
-  }
+  /* bundle-excluded */ const impl = require('./export-api-legacy');
+  return impl.exportPdf(text, settingsIn, fontBytes, fontName, env);
 }
 
 /**
@@ -23582,6 +21063,87 @@ function exportPdfFromModel(model, settingsIn, fontBytes, fontName, opts = {}) {
       const sub = buildSubset(registeredFontsRef.get(key), charInventory(wordsByRole.get(key).join(' ')));
       if (sub.ok) extraFonts.push({ key, font: mkFont(sub) });
     }
+    // ---- **TYP-SHAPING-01 שלב F (אופט-אין):** גופני ה-glyph המעוצבים ----
+    // איסוף מהמודל: GID-ים מקוריים + טקסט-cluster לכל גליף (מדיניות
+    // ToUnicode: הגליף הראשון של כל cluster נושא את טקסט ה-cluster המלא;
+    // גליפים נוספים של אותו cluster — ZWSP; נאמנות מלאה דרך ActualText
+    // פר-מילה שנפלט בכותב). תת-גופן לפי GID (סגירה טרנזיטיבית); כשל —
+    // שגיאת ייצוא מקודדת (אין נפילה שקטה לציור מחרוזות).
+    const shapedFontsForWriter = [];
+    {
+      const collector = new Map(); // fontId|hash → {fontId, sourceHash, unitsPerEm, gids:Set, text:Map(gid→text)}
+      const collectFromLine = (ln) => {
+        if (!ln || !Array.isArray(ln.shapedFonts)) return;
+        for (const w of (ln.words || [])) {
+          if (!w || !w.sg || w.sg.v !== 1 || !Array.isArray(w.sg.segs)) continue;
+          for (const seg of w.sg.segs) {
+            const fnt = ln.shapedFonts[seg.f];
+            if (!fnt) continue;
+            const key = fnt.fontId + '|' + fnt.sourceHash;
+            let entry = collector.get(key);
+            if (!entry) {
+              entry = { fontId: fnt.fontId, sourceHash: fnt.sourceHash, unitsPerEm: fnt.unitsPerEm, gids: new Set(), text: new Map() };
+              collector.set(key, entry);
+            }
+            // מיפוי cluster → הגליפים שלו (סדר לוגי) — הראשון נושא את הטקסט
+            const byCluster = new Map();
+            for (const g of seg.g) {
+              if (!byCluster.has(g[1])) byCluster.set(g[1], []);
+              byCluster.get(g[1]).push(g[0]);
+            }
+            const clusterText = new Map();
+            for (const c of (seg.cl || [])) clusterText.set(c[0], c[2]);
+            for (const [cluster, gidsOfCluster] of byCluster) {
+              const text = clusterText.get(cluster);
+              gidsOfCluster.forEach((gid, gi) => {
+                entry.gids.add(gid);
+                if (text == null) return;
+                if (gi === 0) {
+                  // ראשון ה-cluster — טקסט מלא; השדרוג מתבצע רק מ-ZWSP (מיפוי
+                  // אמיתי ראשון קובע — דטרמיניסטי לפי סדר המסמך)
+                  if (!entry.text.has(gid) || entry.text.get(gid) === '\u200B') entry.text.set(gid, text);
+                } else if (!entry.text.has(gid)) {
+                  entry.text.set(gid, '\u200B'); // המשך cluster — ZWSP (ActualText משלים)
+                }
+              });
+            }
+          }
+        }
+      };
+      for (const pg of pages) {
+        if (pg.spanning) for (const ln of pg.spanning.lines) collectFromLine(ln);
+        for (const ln of pg.lines) collectFromLine(ln);
+      }
+      if (collector.size) {
+        /* node-only */ const fontResolver = require('../typography/font-resolver');
+        /* node-only */ const { buildSubsetFromGids } = require('../typography/font-subset');
+        /* node-only */ const { MeasureAPI } = require('../typography/measure-api');
+        for (const entry of collector.values()) {
+          const resolution = fontResolver.resolveFontById(entry.fontId);
+          if (!resolution || !resolution.ok || !resolution.record ||
+              resolution.record.sourceHash !== entry.sourceHash) {
+            return { ok: false, error: `shaped-font-unresolved:${entry.fontId}` };
+          }
+          const sub = buildSubsetFromGids(resolution.record.font, entry.gids);
+          if (!sub.ok) return { ok: false, error: `shaped-subset:${entry.fontId}:${sub.error}` };
+          const fApi = MeasureAPI.forFontId(entry.fontId, {});
+          const gidToNew = sub.gidToNew;
+          shapedFontsForWriter.push({
+            fontId: entry.fontId,
+            sourceHash: entry.sourceHash,
+            subsetBytes: sub.bytes,
+            widthsUnits: sub.widthsUnits,
+            unitsPerEm: sub.unitsPerEm,
+            ascentEm: fApi ? fApi.ascentEm() : 0.8,
+            descentEm: fApi ? fApi.descentEm() : 0.2,
+            cidOf: (origGid) => { const n = gidToNew.get(origGid); return n != null ? n : 0; },
+            toUnicodeEntries: () => [...entry.text.entries()]
+              .map(([gid, text]) => [gidToNew.get(gid), text])
+              .filter(([cid]) => Number.isSafeInteger(cid) && cid > 0)
+          });
+        }
+      }
+    }
     // ---- סימניות וקישורים: מהמודל (נבנו בבונה מהטוקנים/החותמות) ----
     const outline = (model.document && model.document.outline) || [];
     const tocLinks = (model.document && model.document.tocLinks) || [];
@@ -23590,7 +21152,9 @@ function exportPdfFromModel(model, settingsIn, fontBytes, fontName, opts = {}) {
       pages, pageSizeMm,
       font: fontForWriter, font2: fontForWriter2, font3: fontForWriter3,
       font4: fontForWriter4, font5: fontForWriter5, font6: fontForWriter6,
-      extraFonts, settings, outline, tocLinks
+      extraFonts, settings, outline, tocLinks,
+      // **שלב F:** גופני glyph מעוצבים (אופט-אין — ריק בברירת המחדל)
+      shapedFonts: shapedFontsForWriter
     });
     return {
       ok: true, bytes,
@@ -23721,7 +21285,9 @@ function cleanSettings(settings) {
 }
 
 module.exports = {
-  exportHtml, exportHtmlFromModel, exportPdf, exportPdfFromModel, exportProjectZip, importProjectZip, pageMmOf
+  exportHtml, exportHtmlFromModel, exportPdf, exportPdfFromModel, exportProjectZip, importProjectZip, pageMmOf,
+  // **W-2 (שארית cutover):** עזרים משותפים לנתיב המורשתי (export-api-legacy)
+  parseSubsetCache, subsetNewCmap
 };
 
 };
@@ -23992,6 +21558,9 @@ function applyCombinedMarkPolicy(fontForWriter) {
 
 module.exports = { COMBINING_MARK_RE, isCombiningMark, applyCombinedMarkPolicy };
 
+};
+__modules["src/engine/output/export-api-legacy.js"] = function (require, module, exports) {
+throw new Error('bundle: module src/engine/output/export-api-legacy.js excluded from this bundle (by design — see tools/build-worker-bundle.js)');
 };
 __modules["src/ui/imud-library.js"] = function (require, module, exports) {
 // src/ui/imud-library.js — ספריית נכסי IMUD בדפדפן (03.11, EXT-14)
