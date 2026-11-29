@@ -1,6 +1,6 @@
 // ui/app.bundle.js — **נוצר אוטומטית** ע"י tools/build-worker-bundle.js (אין לערוך ידנית)
 // חבילת מעטפת ה־UI (המנוע רץ ב־Worker הנפרד)
-// מודולים: 69 · בלי חותמות זמן (דטרמיניזם)
+// מודולים: 70 · בלי חותמות זמן (דטרמיניזם)
 'use strict';
 
 var __crypto = (function () {
@@ -340,6 +340,7 @@ var __paths = {
   "src/engine/output/pagemodel-dom-renderer.js|../typography/font-keys": "src/engine/typography/font-keys.js",
   "src/engine/output/pagemodel-dom-renderer.js|../decoration/asset-registry": "src/engine/decoration/asset-registry.js",
   "src/engine/output/pagemodel-dom-renderer.js|./line-font": "src/engine/output/line-font.js",
+  "src/engine/output/pagemodel-dom-renderer.js|../typography/glyph-outlines": "src/engine/typography/glyph-outlines.js",
   "src/engine/typography/font-keys.js|./measure-api": "src/engine/typography/measure-api.js",
   "src/engine/typography/measure-api.js|./measure-table": "src/engine/typography/measure-table.js",
   "src/engine/typography/measure-api.js|./font-metrics": "src/engine/typography/font-metrics.js",
@@ -354,6 +355,7 @@ var __paths = {
   "src/engine/typography/font-resolver.js|./measure-api": "src/engine/typography/measure-api.js",
   "src/engine/typography/font-resolver.js|./measure-api": "src/engine/typography/measure-api.js",
   "src/engine/decoration/asset-registry.js|./svg-sanitize": "src/engine/decoration/svg-sanitize.js",
+  "src/engine/typography/glyph-outlines.js|./font-metrics": "src/engine/typography/font-metrics.js",
   "src/ui/testing-tab.js|../audit/report-schema": "src/audit/report-schema.js",
   "src/ui/testing-tab.js|../engine/core/ledger": "src/engine/core/ledger.js",
   "src/audit/report-schema.js|../engine/layout/dp-planner": "src/engine/layout/dp-planner.js",
@@ -401,7 +403,8 @@ var __paths = {
   "src/engine/output/export-api.js|./export-api-legacy": "src/engine/output/export-api-legacy.js",
   "src/ui/imud-library.js|../engine/decoration/asset-registry": "src/engine/decoration/asset-registry.js",
   "src/ui/imud-library.js|../engine/core/legacy-settings-map": "src/engine/core/legacy-settings-map.js",
-  "src/ui/imud-library.js|../engine/core/settings-registry": "src/engine/core/settings-registry.js"
+  "src/ui/imud-library.js|../engine/core/settings-registry": "src/engine/core/settings-registry.js",
+  "src/ui/imud-library.js|../engine/assets/hash256": "src/engine/assets/hash256.js"
 };
 __modules["src/ui/browser-entry.js"] = function (require, module, exports) {
 // src/ui/browser-entry.js — כניסת הדפדפן (מרוכז ל־ui/app.bundle.js ע"י הבונה)
@@ -502,7 +505,7 @@ function boot() {
   const mount = document.getElementById('app');
   if (!mount) return;
   injectPageBaseCss();
-  const ASSET_VERSION = '2026-11-29-typsdef-w2slim'; // cache-busting: מנע גרסה מיושנת מהמטמון אחרי פריסה
+  const ASSET_VERSION = '2026-11-29-stageg-w8c'; // cache-busting: מנע גרסה מיושנת מהמטמון אחרי פריסה
   // **S5.2:** התעבורה מקבלת מפעל () => new Worker(url) במקום מופע קיים —
   // cancel/קריסה (terminate) נטרלו בעבר את המנוע לצמיתות; עכשיו הפוסט הבא
   // בונה מופע חדש מאותו URL (כולל ?v=). בלי זה כל בקשה אחרי ביטול הוחברה
@@ -931,10 +934,24 @@ function createApp(doc, opts = {}) {
     onDebugDownload: (pageIndex) => opts.onDebugDownload && opts.onDebugDownload(buildDebugJson(pageIndex), pageIndex),
     // **S12 (REQ-EXP-01..04):** נתיב הייצוא האחיד — מקור יחיד לטקסט/הגדרות/הרחבות.
     onExport: (kind) => onExportRequest(kind),
+    // **שלב G (29.11 — TYP-SHAPING-01):** ספק גופנים מעוצבים למקרין — התצוגה
+    // החיה מציירת GID-ים מהמודל (מתארי גליף) במקום shaping של הדפדפן.
+    shapedGlyphs: (opts.imudLibrary && typeof opts.imudLibrary.shapedFontProvider === 'function')
+      ? opts.imudLibrary.shapedFontProvider() : null,
     // **פרוסה 3 (§2.3/§2.6-5):** שגיאת פרופיל ודיאגנוסטיקות מקרין המודל — גלויות
     // בפס המצב (אין השתקה; שום פריט לא נעלם בשקט).
     onProfileError: (msg) => status.setNotice('שגיאת תצוגה: ' + msg),
-    onModelDiagnostic: (pageIndex, d) => status.setNotice(`אבחון תצוגה (עמוד ${pageIndex + 1}): ${d.kind}`)
+    onModelDiagnostic: (pageIndex, d) => {
+      // **שלב G (29.11):** אבחון גלוי ומפורט — גוף/גליף חסר מדווח עם זהות
+      // וסיבה (לא רק סוג) — אחרת אין למשתמש/מאמת דרך לדעת מה נפל ולמה.
+      const detail = [
+        d.fontId != null ? `גופן ${String(d.fontId).slice(0, 18)}` : null,
+        d.gid != null ? `gid ${d.gid}` : null,
+        d.reason ? `סיבה: ${d.reason}` : null,
+        d.error ? `שגיאה: ${d.error}` : null
+      ].filter(Boolean).join(' · ');
+      status.setNotice(`אבחון תצוגה (עמוד ${pageIndex + 1}): ${d.kind}${detail ? ' — ' + detail : ''}`);
+    }
   });
 
   const testing = buildTestingTab(doc, {
@@ -1165,6 +1182,11 @@ function createApp(doc, opts = {}) {
       // שירשרה אותה כבר בדרך; זו אינה שגיאת מנוע אמיתית ואין להציג "שגיאה" למשתמש.
       if (msg === RESTART_ERROR) return;
       status.setEngineState('error', { message: msg });
+      // **שלב G (29.11, בדיקה חיה):** כישלון עימוד השאיר את הדגלים מאופסים
+      // (heavyDirty=false) בעוד התוצאה המוצגת ישנה מול ההגדרות — הייצוא היה
+      // מוציא בשקט את התוצאה הישנה (פער שקט תצוגה↔ייצוא, בדיוק מה ש-S5.2
+      // נועד למנוע). כישלון ⇒ התוצאה מיושנת ⇒ ⚡ חוזר עד עימוד מוצלח.
+      if (result) markHeavyDirty('העימוד נכשל — התוצאה המוצגת ישנה (⚡ לניסיון חוזר)');
     });
     });
   }
@@ -1331,15 +1353,20 @@ function createApp(doc, opts = {}) {
         status.setNotice('ייצוא PDF דורש גופן TTF — לגופן שנבחר לא נמצא קובץ מוטמע. נא לבחור גופן מהסט המוטמע או לטעון TTF.');
         return { ok: false, reason: 'no-embedded-font' };
       }
-      // **W-8 (29.11):** רקעי עמודים מסוג SVG — ה-Worker אינו יכול לפענח SVG
-      // (createImageBitmap כושל ב-Chromium) — הריסטוריזציה נעשית כאן, בתהליך
-      // הראשי (HTMLImageElement), ומועברת ל-Worker בתוך הבקשה. רקעי רסטר
-      // (PNG/JPEG) מרוסטרים ב-Worker כרגיל. כישלון ⇒ נפילה לווקטור המתועד.
+      // **W-8 (29.11) + ביקורת 29.11 ממצאים 3.1–3.3:** רקעי העמודים מרוכבים
+      // כאן, בתהליך הראשי (HTMLImageElement מפענח גם SVG; ה-Worker אינו
+      // יכול) — כל שכבות הרקע בהרכבה אחת עם האלפא האמיתית (בסיס לבן =
+      // צבע העמוד ב-PDF), וטעינת נכס מכל URI שהדפדפן טוען. כישלון נכס
+      // אינו מושתק עוד ב-info בלבד — נאסף ומוצג למשתמש כאזהרה גלויה
+      // (ממצא 3.3).
       let svgRasters = null;
+      const bgFailures = [];
       if (pageModelObj) {
         try {
           const { rasterizeSvgBackgroundInks } = require('../engine/output/svg-raster');
-          svgRasters = await rasterizeSvgBackgroundInks(pageModelObj);
+          svgRasters = await rasterizeSvgBackgroundInks(pageModelObj, {
+            onFailure: (f) => { if (bgFailures.length < 20) bgFailures.push(f); }
+          });
           if (!svgRasters || !Object.keys(svgRasters).length) svgRasters = null;
         } catch (e) { svgRasters = null; }
       }
@@ -1348,8 +1375,16 @@ function createApp(doc, opts = {}) {
       const fbNote = font.fallbackFor
         ? ` (הגופן «${font.fallbackFor}» אינו בספרייה — הוטמע «${font.name}» במקומו)`
         : '';
-      status.setNotice(`יוצא PDF — ${res.info && res.info.pages ? res.info.pages : '?'} עמודים, ${res.info && res.info.outline ? res.info.outline : 0} סימניות, טקסט נבחר.${fbNote}`);
-      return { ok: true, kind: 'pdf', data: res.bytes, info: res.info };
+      // **ממצא 3.3 — אזהרה גלויה:** נכס רקע שלא פוענח ⇒ הייצוא יצא חסר
+      // אותו דיו; המשתמש חייב לדעת (לא רק אבחון פנימי ב-info.w8).
+      if (bgFailures.length) {
+        const pagesList = [...new Set(bgFailures.map((f) => f.page))].slice(0, 5).join(', ');
+        const slotsList = [...new Set(bgFailures.map((f) => f.slot))].join('/');
+        status.setNotice(`אזהרה: ${bgFailures.length} נכסי רקע (${slotsList}) לא פוענחו ואינם ב-PDF — עמודים ${pagesList}${bgFailures.length > 5 ? ' ועוד' : ''}. בדקו את הגדרות הרקע/הטקסטורה (קובץ פגום או כתובת בלתי נגישה).`);
+      } else {
+        status.setNotice(`יוצא PDF — ${res.info && res.info.pages ? res.info.pages : '?'} עמודים, ${res.info && res.info.outline ? res.info.outline : 0} סימניות, טקסט נבחר.${fbNote}`);
+      }
+      return { ok: true, kind: 'pdf', data: res.bytes, info: res.info, bgFailures };
     } catch (e) {
       status.setNotice('ייצוא PDF נכשל: ' + (e && e.message ? e.message : String(e)));
       return { ok: false, error: String(e && e.message || e) };
@@ -1391,7 +1426,14 @@ function createApp(doc, opts = {}) {
           status.setNotice('ייצוא HTML דורש PageModel — אין נתיב חלופי (הפעילו עימוד מחדש).');
           return { ok: false, kind, reason: 'no-page-model' };
         }
-        const html = exportHtmlFromModel(pageModelObj, settings, doc, { title: (result.metadata && result.metadata['ספר']) || 'ספר', fontCss });
+        const html = exportHtmlFromModel(pageModelObj, settings, doc, {
+          title: (result.metadata && result.metadata['ספר']) || 'ספר',
+          fontCss,
+          // **שלב G (29.11 — TYP-SHAPING-01):** אותו ספק גופנים מעוצבים כמו התצוגה
+          // החיה — ה-HTML המיוצא מקרין את אותם GID-ים/מיקומים מאותו PageModel.
+          shapedGlyphs: (opts.imudLibrary && typeof opts.imudLibrary.shapedFontProvider === 'function')
+            ? opts.imudLibrary.shapedFontProvider() : null
+        });
         if (opts.onExportFile) opts.onExportFile('html', html, 'book.html');
         status.setNotice('יוצא HTML עצמאי מה-PageModel (חד־קובץ, offline, אין עימוד שני).');
         return { ok: true, kind, data: html };
@@ -10244,6 +10286,9 @@ function buildPreviewTab(doc, opts) {
   function buildPageEl(page) {
     const el = renderModelPage(page, virtual.settings, doc, {
       tocLinks: virtual.tocLinks,
+      // **שלב G (TYP-SHAPING-01):** ספק גופנים מעוצבים — מילים עם רשומות sg
+      // מצוירות ממתארי הגליף שבמודל; בלי ספק/גופן המקרין מדווח אבחון גלוי.
+      shapedGlyphs: opts.shapedGlyphs || null,
       onDiagnostic: (d) => { if (opts.onModelDiagnostic) opts.onModelDiagnostic(page.index, d); }
     });
     el.classList.add('preview-page');
@@ -10730,6 +10775,9 @@ const { scrubPUAText } = require('../core/pua-text');
 const { familyOfFontKey } = require('../typography/font-keys');
 const { resolveAssetRef } = require('../decoration/asset-registry');
 const { PT_CLASS, bgRgba, fontStack } = require('./line-font'); // **W-2 (שארית cutover):** עזרי-הסגנון — מקור יחיד; dom-renderer אינו נאגד עוד בבאנדל
+// **TYP-SHAPING-01 שלב G (29.11):** מקור מתארי הגליף לציור GID נאמן ב-DOM/HTML
+// (רינדר מתווי-גליף — הדפדפן אינו מעצב עוד את ה-Unicode של מילים מעוצבות).
+const { outlineSourceFor } = require('../typography/glyph-outlines');
 
 const PT_TO_PX = 96 / 72;
 const px2 = (v) => Math.round(v * 100) / 100;
@@ -10769,7 +10817,133 @@ function appendLineSep(container, doc, isFirstLogicalLine) {
   }
 }
 
-function renderModelLine(ml, doc, relX, relY) {
+// ─── TYP-SHAPING-01 שלב G (29.11): הקרנת GID ב-DOM/HTML — מתארי גליף מהמודל ───
+/**
+ * מילה עם רשומת glyph מעוצבת (wd.sg — שלב E) מצוירת מהגליפים והמיקומים
+ * שבמודל, באותה מתמטיקה כמו emitShapedWord ב-PDF (שלב F, 17cc000):
+ * הסגמנטים כבר בסדר חזותי (UAX#9 L2 — materialize); ריצת RTL מצוירת
+ * בהיפוך פלט-הריצה (שמאל→ימין); סקאלה = רוחב-המודל ÷ סך-יחידות-העיצוב
+ * (אין מקור מדידה שני); מיקום פר-גליף מהתקדמויות + היסטי x/y של ה-shaping.
+ * שכבת-טקסט שקופה שומרת בחירה/העתקה/נגישות ואת ספירת המילים של האודיט
+ * החי (חוזה §8.2) — הדיו עצמו מהמסלולים בלבד, מקור סמכות אחד.
+ *
+ * גופן/גליף חסר או סביבה בלי SVG API = אבחון גלוי (dataset + onDiagnostic)
+ * ונפילה מאובחנת לטקסט — לא השלמה שקטה ולא קריסת עמוד שלמה. גופני CFF
+ * אינם בהיקף (כמו subsetting ה-GID של שלב F ב-PDF — no-glyf-loca) —
+ * שגיאה מקודדת, לא ציור שגוי.
+ *
+ * @returns {boolean} האם הוקרן דיו-גליף (true) או שהמילה נפלה לטקסט (false)
+ */
+function appendShapedWord(span, wd, ml, doc, sctx) {
+  const sg = wd.sg;
+  if (!sg || sg.v !== 1 || !Array.isArray(sg.segs) || !sg.segs.length) return false;
+  if (!sctx || typeof sctx.provider !== 'function') {
+    if (sctx) sctx.diags.push({ kind: 'pmr-shaped-provider-missing' });
+    return false;
+  }
+  if (typeof doc.createElementNS !== 'function') {
+    sctx.diags.push({ kind: 'pmr-shaped-no-svg-api' });
+    return false;
+  }
+  // פענוח כל גופני המילה קודם — אין ציור חלקי (כל הפרוסות או כלום)
+  const fonts = [];
+  for (const seg of sg.segs) {
+    const fnt = ml.shapedFonts ? ml.shapedFonts[seg.f] : null;
+    if (!fnt) {
+      sctx.diags.push({ kind: 'pmr-shaped-font-missing', fontId: null, reason: 'no-font-entry' });
+      return false;
+    }
+    const key = String(fnt.fontId) + '|' + String(fnt.sourceHash);
+    let src = sctx.sources.get(key);
+    if (src === undefined) {
+      // **שלב G:** חריגה מהספק אינה מפילה את העמוד — נפילה מאובחנת לטקסט עם הסיבה
+      let res = null, provErr = null;
+      try { res = sctx.provider(fnt.fontId, fnt.sourceHash); } catch (e) { provErr = e && e.message; }
+      if (!res || !res.bytes) {
+        sctx.sources.set(key, null);
+        sctx.diags.push({ kind: 'pmr-shaped-font-missing', fontId: fnt.fontId, reason: provErr ? 'provider-threw:' + provErr : 'unresolved' });
+        return false;
+      }
+      const os = outlineSourceFor(res.bytes);
+      if (!os || !os.ok) {
+        sctx.sources.set(key, null);
+        sctx.diags.push({ kind: 'pmr-shaped-font-parse-failed', fontId: fnt.fontId, error: os && os.error });
+        return false;
+      }
+      src = os;
+      sctx.sources.set(key, src);
+    }
+    if (src === null) {
+      sctx.diags.push({ kind: 'pmr-shaped-font-missing', fontId: fnt.fontId, reason: 'unresolved' });
+      return false;
+    }
+    fonts.push(src);
+  }
+  // קו-בסיס — אותה העדפה כמו ה-PDF: מילה ← שורה ← נוסחת הנפילה (emitLines)
+  const baselineAbs = wd.baselineY != null ? wd.baselineY
+    : (ml.baselineY != null ? ml.baselineY
+      : ml.y + ml.h - (ml.sizePt != null ? ml.sizePt : 12) * PT_TO_PX * 0.78);
+  const baselineRel = baselineAbs - ml.y; // ה-span יושב ב-top:0 של השורה
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = doc.createElementNS(NS, 'svg');
+  svg.setAttribute('class', 'w-glyphs');
+  svg.setAttribute('aria-hidden', 'true'); // הטקסט הסמנטי בשכבה השקופה — המסלולים דקורטיביים
+  svg.setAttribute('width', String(px2(wd.w)));
+  svg.setAttribute('height', String(px2(ml.h)));
+  svg.setAttribute('viewBox', `0 0 ${px2(wd.w)} ${px2(ml.h)}`);
+  if (svg.style) {
+    svg.style.position = 'absolute';
+    svg.style.left = '0';
+    svg.style.top = '0';
+    svg.style.overflow = 'visible'; // דיו חורג (ניקוד עליון) אינו נחתך — כמו ב-PDF
+    svg.style.pointerEvents = 'none';
+  }
+  let painted = 0;
+  for (let si = 0; si < sg.segs.length; si++) {
+    const seg = sg.segs[si];
+    const src = fonts[si];
+    let totalUnits = 0;
+    for (const g of seg.g) totalUnits += g[2];
+    if (!(totalUnits > 0) || !(seg.w > 0)) continue; // פרוסת תווי-בקרה — אפס דיו (כמו ה-PDF)
+    const scale = seg.w / totalUnits; // px ליחידת גופן — מהמודל בלבד
+    const glyphsPaint = seg.rev ? seg.g.slice().reverse() : seg.g;
+    let flowPx = seg.o;
+    for (const g of glyphsPaint) {
+      const gid = g[0];
+      const originX = flowPx + g[4] * scale;      // היסט x מה-shaping
+      const originY = baselineRel - g[5] * scale;  // היסט y (מעלה חיובי)
+      if (src.has(gid)) {
+        const d = src.pathOf(gid);
+        if (d) {
+          const path = doc.createElementNS(NS, 'path');
+          path.setAttribute('d', d);
+          const s6 = Math.round(scale * 1e6) / 1e6;
+          path.setAttribute('transform', `translate(${px2(originX)} ${px2(originY)}) scale(${s6} ${-s6})`);
+          path.setAttribute('fill', 'currentColor'); // צבע המילה מה-CSS של ה-span
+          svg.appendChild(path);
+          painted++;
+        }
+      } else if (!sctx.missingGids.has(gid)) {
+        sctx.missingGids.add(gid);
+        sctx.diags.push({ kind: 'pmr-shaped-gid-missing', fontId: ((ml.shapedFonts || [])[seg.f] || {}).fontId || null, gid });
+      }
+      flowPx += g[2] * scale; // התקדמות המודל — אחרי קביעת המיקום (כמו ה-PDF)
+    }
+  }
+  // שכבת-טקסט שקופה — בחירה/העתקה/נגישות; הדיו מהמסלולים בלבד
+  const txt = doc.createElement('span');
+  txt.className = 'w-text';
+  if (txt.style) txt.style.color = 'transparent';
+  txt.textContent = scrubPUAText(wd.text);
+  span.classList.add('w--shaped');
+  if (span.style) span.style.width = `${px2(wd.w)}px`; // תיבת המילה מהמודל (לא מהדפדפן)
+  span.appendChild(svg);
+  span.appendChild(txt);
+  void painted; // אפס מסלולים חוקי (מילת בקרה/רווח) — הטקסט שקוף והדיו אפס, כמו ב-PDF
+  return true;
+}
+
+function renderModelLine(ml, doc, relX, relY, sctx) {
   const el = doc.createElement('div');
   el.className = 'line'
     + (ml.isLast ? ' line--last' : '')
@@ -10825,7 +10999,18 @@ function renderModelLine(ml, doc, relX, relY) {
     if (fam) span.style.fontFamily = fam;
     const col = nonBlack(wd.color);
     if (col) span.style.color = col;
-    span.textContent = scrubPUAText(wd.text);
+    // **שלב G (29.11):** מילה מעוצבת — דיו מהגליפים שבמודל (wd.sg) ולא
+    // מ-shaping של הדפדפן; הטקסט נשאר כשכבה סמנטית שקופה. נפילה לטקסט
+    // רק עם אבחון גלוי (dataset.shapedInk + onDiagnostic) — לא שקטה.
+    if (wd.sg) {
+      const shapedOk = appendShapedWord(span, wd, ml, doc, sctx);
+      if (!shapedOk) {
+        span.dataset.shapedInk = 'fallback';
+        span.textContent = scrubPUAText(wd.text);
+      }
+    } else {
+      span.textContent = scrubPUAText(wd.text);
+    }
     el.appendChild(span);
   }
   return el;
@@ -10888,6 +11073,11 @@ function renderModelDecoration(d, doc, diags) {
  */
 function renderModelPage(mp, settings, doc, opts = {}) {
   const diags = [];
+  // **שלב G (29.11):** הקשר הקרנת הגליפים — ספק הגופנים המעוצבים מהקריאה
+  // (תצוגה חיה: preview-tab; ייצוא HTML: exportHtmlFromModel — שניהם מספקים
+  // את אותם בתים שנמדדו/עוצבו ב-Worker לפי זהות תוכן fontId|sourceHash).
+  // מודל עם רשומות sg בלי ספק = אבחון גלוי — לא השלמה שקטה.
+  const sctx = { provider: typeof opts.shapedGlyphs === 'function' ? opts.shapedGlyphs : null, sources: new Map(), missingGids: new Set(), diags };
   const geo = mp.geometry || {};
   const root = doc.createElement('article');
   root.className = (PT_CLASS[mp.type] || 'page') + ' pmr-page';
@@ -10927,13 +11117,13 @@ function renderModelPage(mp, settings, doc, opts = {}) {
     wrap.style.width = `${px2(mp.shaar.box.w)}px`;
     wrap.style.height = `${px2(mp.shaar.box.h)}px`;
     for (const ln of mp.lines.filter(l => l.area === 'structural')) {
-      wrap.appendChild(renderModelLine(ln, doc, mp.shaar.box.x, mp.shaar.box.y));
+      wrap.appendChild(renderModelLine(ln, doc, mp.shaar.box.x, mp.shaar.box.y, sctx));
     }
     root.appendChild(wrap);
   } else if ((mp.lines || []).some(l => l.area === 'structural')) {
     // שורות מובנות בלי תיבה (TOC/כותרת הערות) — מוקרנות ישירות בקואורדינטות העמוד
     for (const ln of mp.lines.filter(l => l.area === 'structural')) {
-      root.appendChild(renderModelLine(ln, doc, 0, 0));
+      root.appendChild(renderModelLine(ln, doc, 0, 0, sctx));
     }
   }
 
@@ -10975,7 +11165,7 @@ function renderModelPage(mp, settings, doc, opts = {}) {
     for (const ln of mp.lines.filter(l => l.area === 'spanning')) {
       appendLineSep(band, doc, firstSpanningLine); // **RC-A1:** רווח בין שורות הפס
       firstSpanningLine = false;
-      band.appendChild(renderModelLine(ln, doc, mp.spanning.x, mp.spanning.y));
+      band.appendChild(renderModelLine(ln, doc, mp.spanning.x, mp.spanning.y, sctx));
     }
     root.appendChild(band);
   }
@@ -10999,7 +11189,7 @@ function renderModelPage(mp, settings, doc, opts = {}) {
       // **RC-A1:** רווח בין שורות של אותו פס (אותו token) — לא בין פסים שונים
       appendLineSep(mbWrap, doc, prevMidBandToken == null || ln.sourceTokenId !== prevMidBandToken);
       prevMidBandToken = ln.sourceTokenId != null ? ln.sourceTokenId : null;
-      mbWrap.appendChild(renderModelLine(ln, doc, 0, 0));
+      mbWrap.appendChild(renderModelLine(ln, doc, 0, 0, sctx));
     }
     root.appendChild(mbWrap);
   }
@@ -11031,7 +11221,7 @@ function renderModelPage(mp, settings, doc, opts = {}) {
         if (ln.sizePt != null) h.style.fontSize = `${px2(ln.sizePt * PT_TO_PX)}px`;
         const fam = familyOf((ln.words || [])[0] && ln.words[0].fontKey);
         if (fam) h.style.fontFamily = fam;
-        h.textContent = scrubPUATText((ln.words || []).map(w => w.text).join(' '));
+        h.textContent = scrubPUAText((ln.words || []).map(w => w.text).join(' '));
         enWrap.appendChild(h);
         continue;
       }
@@ -11043,7 +11233,7 @@ function renderModelPage(mp, settings, doc, opts = {}) {
       note.style.left = `${px2(ln.x)}px`;
       note.style.top = `${px2(ln.y)}px`;
       note.style.width = `${px2(ln.w)}px`;
-      note.appendChild(renderModelLine(ln, doc, ln.x, ln.y));
+      note.appendChild(renderModelLine(ln, doc, ln.x, ln.y, sctx));
       enWrap.appendChild(note);
     }
     root.appendChild(enWrap);
@@ -11068,7 +11258,7 @@ function renderModelPage(mp, settings, doc, opts = {}) {
     colEl.dataset.modelHeight = String(colHeight);
     colEl.dataset.modelBottom = String(colTops[ci] + colHeight);
     for (const ln of mp.lines.filter(l => l.area === 'column' && l.col === ci && l.projected !== false && l.midBand !== true)) {
-      colEl.appendChild(renderModelLine(ln, doc, c.x, colTops[ci]));
+      colEl.appendChild(renderModelLine(ln, doc, c.x, colTops[ci], sctx));
     }
     colsWrap.appendChild(colEl);
   });
@@ -11131,7 +11321,7 @@ function renderModelPage(mp, settings, doc, opts = {}) {
     for (const ln of own) {
       appendLineSep(el, doc, firstOwnLine);
       firstOwnLine = false;
-      el.appendChild(renderModelLine(ln, doc, sn.x, sn.yTop));
+      el.appendChild(renderModelLine(ln, doc, sn.x, sn.yTop, sctx));
     }
     if (!own.length && sn.text) {
       // רשומה בלי שורות מוקרנות — דיאגנוסטיק גלוי; הטקסט אינו נעלם (§2.4)
@@ -11155,7 +11345,7 @@ function renderModelPage(mp, settings, doc, opts = {}) {
   for (const ln of marginLines) {
     if (claimed.has(ln.id)) continue;
     diags.push({ kind: 'pmr-margin-line-orphan', lineId: ln.id || null });
-    const el = renderModelLine(ln, doc, 0, 0);
+    const el = renderModelLine(ln, doc, 0, 0, sctx);
     el.classList.add('pmr-orphan-margin');
     root.appendChild(el);
   }
@@ -14424,6 +14614,275 @@ function fontStack(family) {
   return out.join(', ');
 }
 module.exports = { lineFontSizePt, lineFontFamily, ptToPx, hexColorToRgb, PT_CLASS, bgRgba, fontStack };
+
+};
+__modules["src/engine/typography/glyph-outlines.js"] = function (require, module, exports) {
+// src/engine/typography/glyph-outlines.js — חילוץ מתארי גליף מ-glyf לציור GID נאמן (TYP-SHAPING-01 שלב G)
+'use strict';
+
+/**
+ * חוזה (נספח ביקורת 29.11 §7 — "היעד ההנדסי הבא: הקרנת GID ב-DOM/HTML — רינדר
+ * מתווי-גליף"): המקרין הקנוני צריך לצייר את אותם GID-ים/מיקומים שה-PDF מצייר
+ * (שלב F, 17cc000), בלי לתת לדפדפן לבצע shaping מחדש של Unicode דרך
+ * textContent. מודול זה הוא מקור המתארים: פענוח טבלת glyf (גליפים פשוטים
+ * TrueType ריבועיים + קומפוזיטיביים עם שטיחה אפינית רקורסיבית) לנתיבי SVG
+ * בקואורדינטות יחידות-גופן (y כלפי מעלה).
+ *
+ * עקרונות:
+ *  - קריאה טהורה מהבתים שכבר נטענו (אותה זהות תוכן שנמדדה/עוצבה ב-Worker —
+ *    אין מקור גופן שני ואין המרה); פענוח עצל לפי GID עם מטמון לכל גליף.
+ *  - אין כאן מדידה, החלטות עימוד או fallback: GID חסר/בלתי-נתון מדווח במפורש
+ *    (errorOf), וגליף ריק (רווח) הוא חוקי — נתיב null ללא שגיאה.
+ *  - גליף קומפוזיטיבי בהתאמת-נקודות (ARGS_ARE_XY_VALUES=0) אינו נתמך —
+ *    שגיאה מקודדת, לא ציור שגוי בשקט (נדיר בפועל בגופני sfnt מודרניים).
+ */
+
+const fm = require('./font-metrics');
+
+function rdU16(b, o) { return (b[o] << 8) | b[o + 1]; }
+function rdS16(b, o) { const v = rdU16(b, o); return v >= 0x8000 ? v - 0x10000 : v; }
+function rdS8(b, o) { const v = b[o]; return v >= 0x80 ? v - 0x100 : v; }
+function rdU32(b, o) { return ((b[o] << 24) | (b[o + 1] << 16) | (b[o + 2] << 8) | b[o + 3]) >>> 0; }
+/** F2Dot14 (נעילה קוונטית 1/16384) → צף */
+function f2dot14(b, o) { return rdS16(b, o) / 16384; }
+
+const MAX_COMPOSITE_DEPTH = 8;
+
+/** עיגול לשתי ספרות — דיוק 0.01 יחידות-גופן ≪ פיקסל אחד בכל גודל ריאלי. */
+const r2c = (v) => Math.round(v * 100) / 100;
+
+/**
+ * המרת קווי-מתאר (נקודות on/off TrueType) לנתיב SVG.
+ * רצף off-curve בין שתי on-curve מיוצג כ-Q כפולים עם נקודות-אמצע משתמעות;
+ * קו-מתאר שכולו off-curve נפתח מנקודת-האמצע המשתמעת של קצה→פתיחה.
+ * @param {Array<Array<{x:number,y:number,on:boolean}>>} contours
+ * @returns {string|null} נתיב SVG ביחידות גופן (y כלפי מעלה); null כשאין דיו
+ */
+function contoursToPath(contours) {
+  if (!contours || !contours.length) return null;
+  let d = '';
+  for (const pts of contours) {
+    const n = pts.length;
+    if (!n) continue;
+    let firstOn = -1;
+    for (let i = 0; i < n; i++) { if (pts[i].on) { firstOn = i; break; } }
+    let sx, sy;
+    const allOff = firstOn < 0;
+    if (allOff) {
+      sx = (pts[n - 1].x + pts[0].x) / 2;
+      sy = (pts[n - 1].y + pts[0].y) / 2;
+    } else {
+      sx = pts[firstOn].x;
+      sy = pts[firstOn].y;
+    }
+    d += `M${r2c(sx)} ${r2c(sy)}`;
+    let ctrl = null;
+    const startIdx = allOff ? 0 : 1; // נקודת ה-M כבר נצרכה כשהיא on-curve
+    for (let k = startIdx; k < n; k++) {
+      const p = pts[(firstOn + k + n) % n];
+      if (p.on) {
+        if (ctrl) { d += `Q${r2c(ctrl.x)} ${r2c(ctrl.y)} ${r2c(p.x)} ${r2c(p.y)}`; ctrl = null; }
+        else d += `L${r2c(p.x)} ${r2c(p.y)}`;
+      } else if (ctrl) {
+        // שתי off רצופות — נקודת-אמצע משתמעת סוגרת מקטע קודם
+        const mx = (ctrl.x + p.x) / 2;
+        const my = (ctrl.y + p.y) / 2;
+        d += `Q${r2c(ctrl.x)} ${r2c(ctrl.y)} ${r2c(mx)} ${r2c(my)}`;
+        ctrl = p;
+      } else {
+        ctrl = p;
+      }
+    }
+    if (ctrl) d += `Q${r2c(ctrl.x)} ${r2c(ctrl.y)} ${r2c(sx)} ${r2c(sy)}`;
+    d += 'Z';
+  }
+  return d || null;
+}
+
+/**
+ * מקור מתארי-גליף לגופן sfnt אחד.
+ * @param {Uint8Array|ArrayBuffer|Buffer} bytes — בתי הגופן המקוריים (TTF/sfnt)
+ * @returns {{ok:boolean, error?:string, unitsPerEm?:number, numGlyphs?:number,
+ *   has?:(gid:number)=>boolean, pathOf?:(gid:number)=>string|null,
+ *   errorOf?:(gid:number)=>string|null}}
+ */
+function createGlyphOutlineSource(bytes) {
+  if (!bytes) return { ok: false, error: 'no-bytes' };
+  // **תיקון שלב G (29.11, בדיקה חיה):** הספק בתהליך הראשי מוסר ArrayBuffer
+  // גולמי (bytesRaw) — ל-ArrayBuffer אין .length (רק .byteLength) והבדיקה
+  // הקודמת דחתה אותו כ-no-bytes ⇒ כל מילה מעוצבת נפלה לטקסט בדפדפן (ב-Node
+  // עבר כי הועבר Buffer). מנרמלים קודם, בודקים אורך אחרי הנרמול.
+  const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  if (!u8.length) return { ok: false, error: 'no-bytes' };
+  const parsed = fm.parseFont(u8);
+  if (!parsed || !parsed.ok) return { ok: false, error: 'unparseable:' + (parsed && parsed.error) };
+  const font = parsed.font;
+  const locaOff = font.tables.loca ? font.tables.loca.offset : null;
+  const glyfOff = font.tables.glyf ? font.tables.glyf.offset : null;
+  if (locaOff == null || glyfOff == null) return { ok: false, error: 'no-glyf-loca' };
+  const locFormat = font.indexToLocFormat;
+  const numGlyphs = font.numGlyphs;
+  const glyphStart = (g) => locFormat === 0 ? rdU16(u8, locaOff + g * 2) * 2 : rdU32(u8, locaOff + g * 4);
+  const glyphEnd = (g) => locFormat === 0 ? rdU16(u8, locaOff + (g + 1) * 2) * 2 : rdU32(u8, locaOff + (g + 1) * 4);
+
+  /** נקודות גליף פשוט (numberOfContours ≥ 0). ראשית הגליף ב-s (מוחלט). */
+  function simpleContours(s) {
+    const nContours = rdS16(u8, s);
+    if (nContours <= 0) return []; // 0 קווי-מתאר — גליף ריק חוקי (רווח וכד')
+    let off = s + 10;
+    const endPts = [];
+    for (let i = 0; i < nContours; i++) endPts.push(rdU16(u8, off + i * 2));
+    off += nContours * 2;
+    const instrLen = rdU16(u8, off);
+    off += 2 + instrLen;
+    const nPts = endPts[nContours - 1] + 1;
+    if (nPts <= 0) return [];
+    // דגלים (0x01 on-curve, 0x02 x-short, 0x04 y-short, 0x08 repeat,
+    // 0x10 x-same/positive, 0x20 y-same/positive)
+    const flags = new Uint8Array(nPts);
+    let fi = 0;
+    while (fi < nPts) {
+      const fl = u8[off++];
+      flags[fi++] = fl;
+      if (fl & 0x08) {
+        const rep = u8[off++];
+        for (let rr = 0; rr < rep && fi < nPts; rr++) flags[fi++] = fl;
+      }
+    }
+    const xs = new Int32Array(nPts);
+    let x = 0;
+    for (let i = 0; i < nPts; i++) {
+      const fl = flags[i];
+      if (fl & 0x02) { const dv = u8[off++]; x += (fl & 0x10) ? dv : -dv; }
+      else if (!(fl & 0x10)) { x += rdS16(u8, off); off += 2; }
+      xs[i] = x;
+    }
+    const ys = new Int32Array(nPts);
+    let y = 0;
+    for (let i = 0; i < nPts; i++) {
+      const fl = flags[i];
+      if (fl & 0x04) { const dv = u8[off++]; y += (fl & 0x20) ? dv : -dv; }
+      else if (!(fl & 0x20)) { y += rdS16(u8, off); off += 2; }
+      ys[i] = y;
+    }
+    const contours = [];
+    let start = 0;
+    for (const ep of endPts) {
+      const pts = [];
+      for (let i = start; i <= ep; i++) pts.push({ x: xs[i], y: ys[i], on: !!(flags[i] & 0x01) });
+      if (pts.length) contours.push(pts);
+      start = ep + 1;
+    }
+    return contours;
+  }
+
+  /** רכיבי גליף קומפוזיטיבי עם מטריצות אפיניות (XY-values בלבד). */
+  function compositeComponents(s) {
+    const comps = [];
+    let off = s + 10;
+    for (;;) {
+      const flags = rdU16(u8, off);
+      const gid = rdU16(u8, off + 2);
+      if (!(flags & 0x0002)) return { error: 'composite-point-matching' };
+      let e, f;
+      if (flags & 0x0001) { e = rdS16(u8, off + 4); f = rdS16(u8, off + 6); off += 8; }
+      else { e = rdS8(u8, off + 4); f = rdS8(u8, off + 5); off += 6; }
+      let a = 1, b = 0, c = 0, d = 1;
+      if (flags & 0x0008) { a = f2dot14(u8, off); d = a; off += 2; }
+      else if (flags & 0x0040) { a = f2dot14(u8, off); d = f2dot14(u8, off + 2); off += 4; }
+      else if (flags & 0x0080) {
+        a = f2dot14(u8, off); b = f2dot14(u8, off + 2);
+        c = f2dot14(u8, off + 4); d = f2dot14(u8, off + 6); off += 8;
+      }
+      comps.push({ gid, a, b, c, d, e, f });
+      if (!(flags & 0x0020)) break;
+    }
+    return { comps };
+  }
+
+  const entryCache = new Map(); // gid → { d, contours?, error? }
+
+  function buildEntry(gid, depth, seen) {
+    if (!(gid >= 0 && gid < numGlyphs)) return { d: null, error: 'gid-out-of-range:' + gid };
+    if (depth > MAX_COMPOSITE_DEPTH) return { d: null, error: 'composite-depth' };
+    if (seen && seen.has(gid)) return { d: null, error: 'composite-cycle' };
+    const s = glyfOff + glyphStart(gid);
+    const e = glyfOff + glyphEnd(gid);
+    if (e <= s) return { d: null }; // גליף ריק — חוקי
+    if (e - s < 10) return { d: null };
+    const nContours = rdS16(u8, s);
+    let contours;
+    if (nContours >= 0) {
+      contours = simpleContours(s);
+    } else {
+      const cc = compositeComponents(s);
+      if (cc.error) return { d: null, error: cc.error };
+      contours = [];
+      const nextSeen = seen ? new Set(seen) : new Set();
+      nextSeen.add(gid);
+      for (const comp of cc.comps) {
+        if (!(comp.gid >= 0 && comp.gid < numGlyphs)) return { d: null, error: 'component-out-of-range:' + comp.gid };
+        const sub = glyphEntry(comp.gid, depth + 1, nextSeen);
+        if (sub.error) return { d: null, error: sub.error };
+        // העתקה אפינית של נקודות הרכיב — בזייה נשאר בזייה תחת אפיני
+        for (const pts of (sub.contours || [])) {
+          const out = new Array(pts.length);
+          for (let i = 0; i < pts.length; i++) {
+            const p = pts[i];
+            out[i] = {
+              x: comp.a * p.x + comp.c * p.y + comp.e,
+              y: comp.b * p.x + comp.d * p.y + comp.f,
+              on: p.on
+            };
+          }
+          contours.push(out);
+        }
+      }
+    }
+    return { d: contoursToPath(contours), contours };
+  }
+
+  function glyphEntry(gid, depth, seen) {
+    if (depth === 0 && entryCache.has(gid)) return entryCache.get(gid);
+    const entry = buildEntry(gid, depth, seen);
+    if (depth === 0) entryCache.set(gid, entry);
+    return entry;
+  }
+
+  return {
+    ok: true,
+    unitsPerEm: font.unitsPerEm,
+    numGlyphs,
+    has: (gid) => Number.isInteger(gid) && gid >= 0 && gid < numGlyphs,
+    pathOf: (gid) => {
+      const en = glyphEntry(gid, 0, null);
+      return en.d || null;
+    },
+    errorOf: (gid) => {
+      const en = glyphEntry(gid, 0, null);
+      return en.error || null;
+    }
+  };
+}
+
+/** מטמון פר-אובייקט-בתים — הספק אמור להחזיר את אותו אובייקט בתים בין קריאות. */
+const _byBytes = new WeakMap();
+
+/**
+ * מקור מתארים לפי בתים (עם מטמון WeakMap — בלי פענוח כפול של אותו גופן).
+ * @param {Uint8Array|ArrayBuffer|Buffer} bytes
+ */
+function outlineSourceFor(bytes) {
+  if (!bytes) return null;
+  let src = _byBytes.get(bytes);
+  if (!src) {
+    src = createGlyphOutlineSource(bytes);
+    _byBytes.set(bytes, src);
+  }
+  return src;
+}
+
+module.exports = { createGlyphOutlineSource, outlineSourceFor, contoursToPath };
 
 };
 __modules["src/ui/testing-tab.js"] = function (require, module, exports) {
@@ -20611,10 +21070,16 @@ async function imageUriToJpeg(uri, outW, outH) {
   return null;
 }
 
-/** עבור כל עיטורי ה-SVG העשירים במודל — ריסטוריזציה לפי תיבת העיטור.
- * מפתח: `p<pageIndex>#<decorationIndex>` — יציב בין המיפוי ב-export לציור.
- * **W-8:** גם דיו-תמונה (ink.type='image' — רקעי עמודים, תמונות רסטר)
- * עובר ריסטוריזציה לגיאומטריית העיטור — ה-PDF מקבל את אותו דיו כמו ה-DOM.
+/** עיטורי רקע עמודים (page-background/page-texture) — בבעלות התהליך הראשי
+ *  (ראו rasterizeMainProcessInks): שם מרוכבות כל שכבות הרקע עם שקיפות אמיתית
+ *  לפני ההטמעה (ממצא 3.1 של ביקורת 29.11 — JPEG שרוף-לבן כיסה את שכבת
+ *  התמונה שמתחת לטקסטורה). ה-Worker אינו מרסטר אותם עוד. */
+const BACKGROUND_SLOTS = new Set(['page-background', 'page-texture']);
+
+/** ריסטוריזציה של כל עיטורי המודל בצד ה-Worker (SVG-ink בלבד — שערים/עיטורים
+ *  שהפענוח הווקטורי אינו מסוגל להם). דיו-תמונה של רקעי עמודים אינו כאן —
+ *  התהליך הראשי מרכב את מלוא מחסנית השכבות (bg→texture) בקנבס אחד עם
+ *  אלפא נכונה ומעביר בבקשת הייצוא.
  * @param {object} model — PageModel (לקריאה בלבד; אין שינוי — המודל קפוא)
  * @param {{scale?:number}} opts — scale: רזולוציית יתר (ברירת מחדל 2 — חדות רטינה)
  * @returns {Promise<Map<string,{jpeg:Uint8Array,w:number,h:number}>>} */
@@ -20644,7 +21109,11 @@ async function rasterizeModelDecorations(model, opts = {}) {
         if (r === undefined) { r = await rasterSvgToJpeg(ink.svg, w * scale, h * scale); rasterCache.set(key, r); }
         if (r) out.set(`p${page.index}#${i}`, r);
       } else if (ink.type === 'image' && ink.uri) {
-        // **W-8:** תמונת רקע/רסטר — מתיחה מלאה לתיבה (כמו background-size:100% 100%)
+        // **W-8 ממצא 3.1 (ביקורת 29.11):** רקעי עמודים אינם מרוסטרים כאן
+        // עוד — כל שכבות הרקע מרוכבות בתהליך הראשי (HTMLImageElement מפענח
+        // גם SVG; שם נשמרת השקיפות בין השכבות לפני ההטמעה). שאר דיו-תמונה
+        // (למשל תמונות שער מרוחקות) נותר בנתיב זה כמו קודם.
+        if (d.slot && BACKGROUND_SLOTS.has(d.slot)) continue;
         const key = 'img|' + w + 'x' + h + '|' + simpleHash(ink.uri);
         let r = rasterCache.get(key);
         if (r === undefined) { r = await imageUriToJpeg(ink.uri, w * scale, h * scale); rasterCache.set(key, r); }
@@ -20664,16 +21133,30 @@ function simpleHash(s) {
 }
 
 /**
- * **W-8 (29.11) — ריסטוריזציית רקעי-SVG בתהליך הראשי בלבד:** ב-Chromium,
- * ‏createImageBitmap אינו מפענח Blob של SVG (כשל מתועד: "The source image
- * could not be decoded" — נכון גם לריסטוריזציית השערים הקיימת; שם הנפילה
- * לווקטור שקטה ומתועדת כאן כממצא פתוח). בתהליך הראשי קיים HTMLImageElement
- * שכן מפענח SVG — לכן רקעי עמודים מסוג SVG מרוסטרים כאן ומועברים ל-Worker
- * בתור בקשת הייצוא (מיזוג ב-engine-worker-main). היקף: סלוטי page-background/
- * page-texture בלבד — שערי הספר אינם בהיקף W-8 (שינוי דיו-ברירתי דורש הכרעה
- * נפרדת).
- * @param {object} model — PageModel (המודל המוסע לתהליך הראשי)
- * @param {{scale?:number}} opts
+ * **W-8 + ביקורת 29.11 ממצאים 3.1–3.3 — ריסטוריזציית דיו בתהליך הראשי.**
+ * ב-Chromium, ‏createImageBitmap אינו מפענח Blob של SVG וב-Worker אין
+ * HTMLImageElement — לכן הדיו שדורש דפדפן-אמת מרוסטר כאן ומועבר ל-Worker
+ * בתוך בקשת הייצוא (מנגנון W-8). היקף:
+ *
+ *  (א) **מחסנית רקעי העמודים (ממצא 3.1 + 3.2):** page-background ואחריו
+ *      page-texture מרוכבים לקנבס אחד — התמונה מצוירת ראשונה והטקסטורה
+ *      מעליה **עם האלפא שלה** (drawImage שומר שקיפות בקומפוזיציה — כמו
+ *      שכיבת ה-div-ים ב-DOM). בעבר כל שכבה נצרבה בנפרד על לבן (JPEG) —
+ *      טקסטורה שקופה כיסתה את תמונת הרקע שמתחתיה ב-PDF. הרכבה נעשית
+ *      על בסיס לבן (=צבע העמוד ב-PDF) ומוטמעת כ-JPEG אחד תחת מפתח
+ *      העיטור התחתון — העליון אינו מצויר בנפרד (אין ציור כפול).
+ *      טעינת נכס: **כל URI שהדפדפן טוען** (data: רסטר/SVG, http(s) —
+ *      ממצא 3.2: אין עוד הגבלה ל-data:SVG בלבד); http(s) נטען עם
+ *      crossOrigin=anonymous (בלי CORS הקנבס נצבע — הכשל מדווח גלוי);
+ *  (ב) **עיטורי SVG שהפענוח הווקטורי אינו מסוגל להם** (SHAAR-RASTER-01 —
+ *      use/pattern/stroke ⇒ svgNeedsRaster) — כמו קודם, דרך אותו מנגנון.
+ *
+ * **ממצא 3.3 (אזהרה גלויה):** כל נכס שנכשל בטעינה/פענוח מדווח מיד דרך
+ * `opts.onFailure({page, slot, reason})` — ה-UI מציג אזהרה גלויה למשתמש
+ * לפני/אחרי הייצוא; אין עוד השתקה ב-info בלבד.
+ *
+ * @param {object} model — PageModel (המודל שהוסע לתהליך הראשי)
+ * @param {{scale?:number, onFailure?:(f:{page:number,slot:string,reason:string})=>void}} opts
  * @returns {Promise<Object<string,{jpeg:Uint8Array,w:number,h:number}>>} מפת 'p<page>#<deco>' — ערכי העברה ל-Worker
  */
 async function rasterizeSvgBackgroundInks(model, opts = {}) {
@@ -20681,34 +21164,100 @@ async function rasterizeSvgBackgroundInks(model, opts = {}) {
   const out = {};
   if (!model || !Array.isArray(model.pages)) return out;
   if (typeof Image === 'undefined' || typeof document === 'undefined') return out; // תהליך ראשי בלבד
-  const cache = new Map();
+  const onFailure = typeof opts.onFailure === 'function' ? opts.onFailure : null;
+  const fail = (page, slot, reason) => {
+    if (onFailure) onFailure({ page, slot, reason });
+  };
+  const cache = new Map(); // uri → HTMLImageElement|null (טעינה חד-פעמית לכל URI)
+  const loadImg = async (uri) => {
+    if (cache.has(uri)) return cache.get(uri);
+    let img = null;
+    try {
+      img = await loadImageElement(uri);
+    } catch (e) {
+      img = null;
+    }
+    cache.set(uri, img);
+    return img;
+  };
   for (const page of model.pages) {
     const decos = (page && Array.isArray(page.decorations)) ? page.decorations : [];
+    if (!decos.length) continue;
+    // (א) מחסנית רקעי העמוד — תחתונה עליונה, הרכבה אחת. סימון הטופלוּת
+    // בקבוצת אינדקסים — המודל קפוא בצד המקבל ואינו משתנה כאן (deepFreeze).
+    const compositedIdx = new Set();
+    const bgIdxs = [];
     for (let i = 0; i < decos.length; i++) {
       const d = decos[i];
-      if (!d) continue;
+      if (d && BACKGROUND_SLOTS.has(d.slot) && d.ink && d.ink.type === 'image' &&
+          typeof d.ink.uri === 'string' && d.ink.uri && Number(d.w) > 0 && Number(d.h) > 0) {
+        bgIdxs.push(i);
+      }
+    }
+    if (bgIdxs.length) {
+      // סדר שכבות לפי zOrder עולה (תחתון ראשון) — כמו סדר ה-div-ים ב-DOM
+      const layers = bgIdxs
+        .map((i) => ({ i, d: decos[i], z: Number(decos[i].zOrder != null ? decos[i].zOrder : 0) }))
+        .sort((a, b) => a.z - b.z);
+      const base = layers[0].d; // התיבה של השכבה התחתונה (כולן חולקות אותה מהחותמת)
+      const W = Math.max(1, Math.round(Number(base.w) * scale));
+      const H = Math.max(1, Math.round(Number(base.h) * scale));
+      const stackKey = layers.map((l) => l.d.ink.uri.length + '|' + simpleHash(l.d.ink.uri)).join('||') + '|' + W + 'x' + H;
+      let composited = null;
+      if (cache.has('#stack|' + stackKey)) {
+        composited = cache.get('#stack|' + stackKey);
+      } else {
+        let drewAny = false;
+        try {
+          const canvas = new OffscreenCanvas(W, H);
+          const ctx = canvas.getContext('2d');
+          if (ctx) {
+            ctx.fillStyle = '#ffffff'; // בסיס = צבע העמוד ב-PDF (ממצא 3.1)
+            ctx.fillRect(0, 0, W, H);
+            for (const layer of layers) {
+              const img = await loadImg(layer.d.ink.uri);
+              if (!img) {
+                // **ממצא 3.3:** כשל פענוח נכס — דיווח גלוי; השכבות שמעליו עדיין
+                // מורכבות (אין אובדן דיו נוסף בגלל נכס אחד פגום).
+                fail(page.index, layer.d.slot, 'image-decode-failed:' + String(layer.d.ink.uri).slice(0, 40));
+                continue;
+              }
+              // מתיחה לתיבת השכבה ביחס לתיבת הבסיס — כמו background-size:100% 100%
+              const lx = (Number(layer.d.x) - Number(base.x)) * scale;
+              const ly = (Number(layer.d.y) - Number(base.y)) * scale;
+              ctx.drawImage(img, Math.round(lx), Math.round(ly), Math.round(Number(layer.d.w) * scale), Math.round(Number(layer.d.h) * scale));
+              drewAny = true;
+            }
+          }
+          if (drewAny) {
+            const blob = await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.92 });
+            if (blob) {
+              const buf = await blob.arrayBuffer();
+              composited = { jpeg: new Uint8Array(buf), w: W, h: H };
+            }
+          }
+        } catch (e) {
+          composited = null;
+        }
+        cache.set('#stack|' + stackKey, composited);
+      }
+      if (composited) {
+        // מפתח = השכבה התחתונה; העליונה כבורה בתוך הרכב — אינה מצוירת בנפרד
+        // (לכל שאר שכבות הרקע אין רסטר משלהן ⇒ הן נשמטות מה-PDF כפי שצריך).
+        out[`p${page.index}#${layers[0].i}`] = composited;
+      } else {
+        for (const layer of layers) fail(page.index, layer.d.slot, 'composite-failed');
+      }
+      // השכבות שכבר טופלו בהרכב — לא לטפל בהן שוב בהמשך הלולאה
+      for (const layer of layers) compositedIdx.add(layer.i);
+    }
+    // (ב) עיטורי SVG שהפענוח הווקטורי אינו מסוגל להם (SHAAR-RASTER-01)
+    for (let i = 0; i < decos.length; i++) {
+      const d = decos[i];
+      if (!d || compositedIdx.has(i)) continue;
       const ink = d.ink;
       const w = Number(d.w), h = Number(d.h);
       if (!(w > 0) || !(h > 0)) continue;
-      // **W-8:** רקעי עמודים — תמונת data-URI (SVG) בסלוטי page-background/texture
-      if ((d.slot === 'page-background' || d.slot === 'page-texture') &&
-          ink && ink.type === 'image' && typeof ink.uri === 'string' &&
-          /^data:image\/svg\+xml/i.test(ink.uri)) {
-        const key = ink.uri.length + '|' + simpleHash(ink.uri) + '|' + w + 'x' + h;
-        let r = cache.get(key);
-        if (r === undefined) { r = await svgUriToJpegViaImage(ink.uri, w * scale, h * scale); cache.set(key, r); }
-        if (r) out[`p${page.index}#${i}`] = r;
-        continue;
-      }
-      // **SHAAR-RASTER-01 (29.11 — הכרעה מבוצעת):** עיצובי שערים (וכל עיטור
-      // אחר) עם דיו SVG שהפענוח הווקטורי אינו מסוגל לו (use/pattern/stroke —
-      // svgNeedsRaster) מרוסטרים כאן, בתהליך הראשי, דרך HTMLImageElement —
-      // אותו דיו בדיוק כמו ה-DOM. עד כאן הריסטוריזציה שלהם ניסתה OffscreenCanvas
-      // ב-Worker (createImageBitmap אינו מפענח SVG ב-Chromium) ונכשלה בשקט
-      // בכל ההיסטוריה ⇒ כל ייצואי ה-PDF ציירו שערים וקטורית-חלקית ("שחורים
-      // ב-DOM, אפורים ב-PDF"). SVG שאינו זקוק לרסטר נשאר וקטורי (איכות מלאה,
-      // נייטרליות לעיצובים הפשוטים). הרסטר מועבר במפת ההעברה p<page>#<deco>
-      // וממוזג ב-Worker — מנגנון W-8 כמו שהוא.
       if (ink && ink.type === 'svg' && typeof ink.svg === 'string' && ink.svg &&
           svgNeedsRaster(ink.svg)) {
         const key = 'shaar|' + w + 'x' + h + '|' + ink.svg.length + '|' + simpleHash(ink.svg);
@@ -20723,6 +21272,20 @@ async function rasterizeSvgBackgroundInks(model, opts = {}) {
     }
   }
   return out;
+}
+
+/** טעינת תמונה מכל URI שהדפדפן טוען (data: רסטר/SVG, http(s)) דרך
+ * HTMLImageElement — אותו מנוע פענוח שה-DOM משתמש בו. http(s) נטען
+ * crossOrigin=anonymous (בלי כותרות CORS הקנבס היה נצבע). */
+function loadImageElement(uri) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.decoding = 'async';
+    if (/^https?:\/\//i.test(uri)) img.crossOrigin = 'anonymous';
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error('image-load-failed'));
+    img.src = uri;
+  });
 }
 
 /** SVG (data-URI או טקסט) → JPEG במתיחה מלאה — דרך HTMLImageElement (תהליך ראשי). */
@@ -20846,7 +21409,10 @@ function exportHtmlFromModel(model, settings, doc, meta = {}) {
   // אין עוד הוספת קישורים ידנית כאן (מנע סטייה בין התצוגה לייצוא).
   const tocLinks = (model.document && Array.isArray(model.document.tocLinks)) ? model.document.tocLinks : [];
   for (const mp of model.pages) {
-    pagesHtml.push(elementOuterHtml(renderModelPage(mp, settings, doc, { tocLinks })));
+    // **שלב G (29.11 — TYP-SHAPING-01):** ספק הגופנים המעוצבים עובר למקרין —
+    // מילים עם רשומות sg (measure-impl='shaped') מוקרנות כאן גם הן ממתארי
+    // הגליף (GID) ולא דרך textContent שהדפדפן מעצב מחדש — תצוגה=ייצוא=PDF.
+    pagesHtml.push(elementOuterHtml(renderModelPage(mp, settings, doc, { tocLinks, shapedGlyphs: meta.shapedGlyphs || null })));
   }
   const sizeMm = pageMmOf(settings);
   const pageRules = settings['export-html-page-rules'] !== false
@@ -21593,8 +22159,12 @@ const DESIGN_FILES = {
   'hdr-orn': 'header_ornaments.json'
 };
 
+// **TYP-SHAPING-01 שלב G (29.11):** זהות תוכן לגופנים — מפתח מ-fnt-<sha256[:14]>
+// (אותה נוסחה כמו font-resolver ב-Worker) לבתים שנטענו בתהליך הראשי.
+const { sha256Hex } = require('../engine/assets/hash256');
+
 function createImudLibrary(engine) {
-  const fontCatalog = { loaded: false, loading: null, families: [], byFamily: new Map(), bytesB64: new Map(), faces: new Set(), extended: [], extendedByFamily: new Map() };
+  const fontCatalog = { loaded: false, loading: null, families: [], byFamily: new Map(), bytesB64: new Map(), bytesRaw: new Map(), faces: new Set(), extended: [], extendedByFamily: new Map() };
   const designs = new Map(); // collection → {loaded, items:[{id,name,box}], raw:Map|null, registered:Set}
   const designLoads = new Map(); // **P-1:** collection → Promise (משיכת הקובץ המלא — single-flight)
   const appliedFontsReady = new Map(); // family → Promise<ArrayBuffer|null>
@@ -21674,6 +22244,9 @@ function createImudLibrary(engine) {
       const r = await fetch(`${BASE}/fonts/${file}`);
       if (!r.ok) return null;
       const buf = await r.arrayBuffer();
+      // **שלב G:** בתים חיים לספק הגליפים של התצוגה/הייצוא — אותו אובייקט
+      // לכל הקריאות (יציבות זהות למטמון ה-WeakMap של glyph-outlines).
+      fontCatalog.bytesRaw.set(family, buf);
       // בסיס 64 לייצוא HTML העצמאי (@font-face data-URI) — מחושב פעם אחת בטעינה
       try {
         const u8 = new Uint8Array(buf);
@@ -21899,6 +22472,7 @@ function createImudLibrary(engine) {
       const r = await fetch(`${BASE}/fonts/FrankReal-Bold.ttf`);
       if (!r.ok) return null;
       const buf = await r.arrayBuffer();
+      fontCatalog.bytesRaw.set('FrankReal', buf); // **שלב G:** בתים חיים לספק הגליפים
       const u8 = new Uint8Array(buf);
       try {
         let bin = '';
@@ -21940,6 +22514,7 @@ function createImudLibrary(engine) {
       const r = await fetch(`${BASE}/fonts/DavidLibre-Bold.ttf`);
       if (!r.ok) return null;
       const buf = await r.arrayBuffer();
+      fontCatalog.bytesRaw.set('DavidLibre-Bold', buf); // **שלב G:** בתים חיים לספק הגליפים
       try {
         await engine.registerFont({ name: 'DavidLibre-Bold', bytes: buf.slice(0) });
       } catch (e) {
@@ -21970,6 +22545,40 @@ function createImudLibrary(engine) {
       css += `@font-face{font-family:'${family}';src:url(data:font/${fmt};base64,${b64}) format('${fmt === 'woff2' ? 'woff2' : 'truetype'}');font-display:swap}\n`;
     }
     return css;
+  }
+
+  // ---- **TYP-SHAPING-01 שלב G (29.11): ספק גופנים מעוצבים למקרין הקנוני** ----
+  // אינדקס מצטבר של fontId → בתים מהגופנים שנטענו (אותה נוסחת זהות כמו
+  // font-resolver ב-Worker: fnt-<sha256(bytes)[:14]>). הגופן שעיצב את המסמך
+  // נרשם בהכרח גם כאן (נטען דרך loadFont לפני העימוד) — לכן זיהוי לפי
+  // זהות תוכן הוא מדויק, ואי-התאמה sourceHash מדווחת ככשל מפורש (D-113).
+  const fontIdIndex = new Map(); // fontId → { hash, buf }
+  const hashedFamilies = new Set();
+  function indexFontIds() {
+    for (const [family, buf] of fontCatalog.bytesRaw) {
+      if (hashedFamilies.has(family)) continue;
+      hashedFamilies.add(family);
+      try {
+        const hash = sha256Hex(new Uint8Array(buf));
+        fontIdIndex.set('fnt-' + hash.slice(0, 14), { hash, buf });
+      } catch (e) { /* גופן שלא ניתן לחישוב זהות — פשוט לא באינדקס (המקרין ידווח) */ }
+    }
+  }
+
+  /**
+   * ספק גופנים מעוצבים למקרין ה-DOM/HTML (שלב G): (fontId, sourceHash) →
+   * { bytes } | null. מאומת מול זהות התוכן המלאה (sha256) — אין התאמה
+   * חלקית/שקטה. המקרין מטמון את הפענוח לפי אובייקט הבתים (WeakMap).
+   * @returns {function(string, string): {bytes:ArrayBuffer}|null}
+   */
+  function shapedFontProvider() {
+    return function shapedFontOf(fontId, sourceHash) {
+      indexFontIds();
+      const hit = fontIdIndex.get(String(fontId || ''));
+      if (!hit) return null;
+      if (sourceHash != null && hit.hash !== String(sourceHash)) return null; // זהות שונה — לא אותו גופן
+      return { bytes: hit.buf };
+    };
   }
 
   /** **S6.2 (בקשת משתמש — "האם כל העיטורים, שערים... יובאו?"): הפעלת
@@ -22007,7 +22616,7 @@ function createImudLibrary(engine) {
     return fontCatalog.loaded ? new Set(fontCatalog.byFamily.keys()) : null;
   }
 
-  return { loadFontCatalog, loadFont, loadDefaultExportFont, listDesigns, ensureDesign, ensureThemeSet, loadLegacyDefaults, loadHeadingFont, exportFontCss, resolveFamily, loadFontStack, catalogFamilies, listSettingSets, loadSettingSet, fontStatus, catalogEntries };
+  return { loadFontCatalog, loadFont, loadDefaultExportFont, listDesigns, ensureDesign, ensureThemeSet, loadLegacyDefaults, loadHeadingFont, exportFontCss, resolveFamily, loadFontStack, catalogFamilies, listSettingSets, loadSettingSet, fontStatus, catalogEntries, shapedFontProvider };
 }
 
 module.exports = { createImudLibrary, DESIGN_FILES };
