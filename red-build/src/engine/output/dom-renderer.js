@@ -26,42 +26,13 @@
  *  - הערות צד: מיקום מוחלט לפי yTop/x מה‑placement (S7.1.2).
  */
 
-const PT_CLASS = {
-  'regular': 'page page--regular',
-  'shaar-main': 'page page--shaar page--shaar-main',
-  'shaar-sub': 'page page--shaar page--shaar-sub',
-  'shaar-back': 'page page--shaar page--shaar-back',
-  'preface': 'page page--preface',
-  'sign-open': 'page page--sign-open',
-  'h3-spread': 'page page--h3-spread',
-  'endnotes': 'page page--endnotes',
-  'toc-general': 'page page--toc page--toc-general',
-  'toc-detail': 'page page--toc page--toc-detail',
-  'custom': 'page page--custom',
-  'filler': 'page page--filler',
-  // **Iteration-006 (RC-B1 — עמודי מילוי ריקים בפרופיל המאוחד):** המודל
-  // המאוחד מייצר עמודי blank (מילוי לפני שער-משנה שחייב recto — נמדד:
-  // 8 עמודים כאלה ב-very_long, תמיד צמודים ל-shaar-sub). בלי המיפוי הם
-  // קיבלו className='page' בלי page--* ⇒ TYPE_UNKNOWN באודיט החי (סיווג
-  // העמוד לא זיהה אף מחלקה). מחלקת CSS ייעודית לכל סוג עמוד.
-  'blank': 'page page--blank'
-};
+// **W-2 (שארית cutover):** PT_CLASS הועבר ל-line-font (מקור יחיד); מיוצא הלאה לשמירת החוזה.
 
 // **שלב 8 פרוסה 1-ביקורת (§3.1):** scrubPUAText עבר למודול הניטרלי core/pua-text —
 // הליבה (materialize) כבר אינה מייבאת מהרנדרר. כאן נצרך מהמקור היחיד ומיוצא
 // הלאה לצרכנים קיימים (חוזה המודול נשמר: scrubPUAText ב-export).
 const { scrubPUAText } = require('../core/pua-text');
 
-/** rgba() אמיתי מ‑background-color + background-opacity (תיקון P0-5). */
-function bgRgba(color, opacity) {
-  const hex = String(color || '#ffffff');
-  const m = hex.match(/^#([0-9a-f]{6})$/i);
-  const op = Number.isFinite(opacity) ? Math.max(0, Math.min(1, opacity)) : 1;
-  if (!m) return hex; // שם־צבע/תבנית אחרת — כמו שהוא
-  const n = parseInt(m[1], 16);
-  const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
-  return `rgba(${r}, ${g}, ${b}, ${op})`;
-}
 
 /**
  * S7 — צריכת footnote-marker-style (enum) דרך מקור אחיד: notes/markers.
@@ -77,7 +48,7 @@ const { ornamentInk } = require('../decoration/ornament-ink'); // **03.11:** imu
 const { MM_TO_PX } = require('../layout/page-templates');
 const { isCssFrame } = require('../decoration/folio'); // **S9:** מסגרות גיליון CSS (circle/square)
 const { assignFootnoteLanes } = require('../layout/footnote-lanes'); // **שלב 5:** מקור-אמת יחיד לחלוקת נתיבי המרזב
-const { lineFontSizePt, lineFontFamily, ptToPx } = require('./line-font');
+const { lineFontSizePt, lineFontFamily, ptToPx, PT_CLASS, bgRgba, fontStack } = require('./line-font'); // **W-2:** עזרי-הסגנון הועברו לכאן מכאן (אורקל בדיקות בלבד)
 const { buildShaarBlocks, shaarFontOf } = require('./shaar-content'); // **03.11(ד)** // **03.11(ג):** מקור יחיד לגופן/גודל שורה
 
 /** S9 — body-last-line-align (center|right|stretch): יישור שורה אחרונה של פסקה. */
@@ -89,26 +60,6 @@ function lastLineClass(ln, settings) {
   return ' line--last-center';
 }
 
-/** **03.11(ד):** מחסנית גופן — תומכת גם בערך מרובה־משפחות ("'A', 'B', serif"
- * מהמקור). גרשיים מנוטרלים (הזרקה בטוחה ל-CSS), משפחות גנריות (serif/sans-serif)
- * עוברות כמו שהן, ופולבאקים עבריים נוספים רק אם אינם כבר ברשימה. */
-function fontStack(family) {
-  // ניקוי לפי משפחה: גרשיים מוסרים, ותווים מסוכנים להזרקת CSS (; : { } / וכו')
-  // נפסלים — נשארים אותיות (לטיניות ועבריות), ספרות, רווחים ומקפים בלבד.
-  const safe = (x) => String(x || '').replace(/'/g, '').replace(/[^\w\u0590-\u05FF\uFB1D-\uFB4F\s-]/g, '').trim();
-  const parts = String(family || '').split(',').map(safe).filter(Boolean);
-  if (!parts.length) return '';
-  const out = [];
-  const GENERIC = /^(serif|sans-serif|monospace|cursive|fantasy|system-ui)$/i;
-  for (const p of parts) {
-    out.push(GENERIC.test(p) ? p : `'${p}'`);
-  }
-  for (const fb of ['Frank Ruhl Libre', 'David', 'serif']) {
-    const plain = `'${fb}'`;
-    if (!out.includes(plain) && !out.includes(fb)) out.push(GENERIC.test(fb) ? fb : plain);
-  }
-  return out.join(', ');
-}
 
 function renderLine(ln, doc, settings = {}) {
   const el = doc.createElement('div');

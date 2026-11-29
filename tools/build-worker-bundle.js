@@ -19,7 +19,16 @@ const BUNDLES = [
     name: 'worker',
     entry: 'src/ui/engine-worker-main.js',
     out: 'ui/engine-worker.bundle.js',
-    exclude: [], // למנוע אין החרגות — כל המודולים נדרשים
+    // **W-2 (שארית cutover, מפת צרכנים 27.11):** מודולי המורשת שאין להם אף
+    // קורא מוצר חי — export-api-legacy (exportHtml/exportPdf המורשתיים;
+    // המוצר מייצא דרך FromModel בלבד), dom-renderer (אורקל 25+ סוויטות;
+    // שלושת עזרי-הסגנון שלו עברו ל-line-font) ו-geometry-projector (תלות
+    // האורקל). החרגה = סטאב שנזרק ברעש אם יידרשו — אין קריאה חיה כזו.
+    exclude: [
+      'src/engine/output/export-api-legacy.js',
+      'src/engine/output/dom-renderer.js',
+      'src/engine/output/geometry-projector.js'
+    ],
     // **03.11 (ייצוא PDF/ZIP בדפדפן):** בחבילת ה־Worker נאגדים גם הנתיבים הכבדים
     // שסומנו node-only — הם אינם נכנסים לחבילת ה־UI בלבד. בלי זה, require העצל
     // של export-api היה נכשל בזמן ריצה (unresolved) גם ב־Worker.
@@ -29,7 +38,13 @@ const BUNDLES = [
     name: 'app',
     entry: 'src/ui/browser-entry.js',
     out: 'ui/app.bundle.js',
-    exclude: ['src/ui/inline-transport.js'], // דפדפן: Worker אמיתי; ה-inline היה גורר את המנוע
+    exclude: [
+      'src/ui/inline-transport.js', // דפדפן: Worker אמיתי; ה-inline היה גורר את המנוע
+      // **W-2 (שארית cutover):** כמו בבאנדל ה-Worker — אפס קוראי מוצר
+      'src/engine/output/export-api-legacy.js',
+      'src/engine/output/dom-renderer.js',
+      'src/engine/output/geometry-projector.js'
+    ],
     skipNodeOnly: true // הנתיבים הכבדים (PDF/ZIP מלאים) — ב־Worker בלבד (D-65)
   }
 ];
