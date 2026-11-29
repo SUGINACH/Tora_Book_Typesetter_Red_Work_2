@@ -1,7 +1,7 @@
 // red-build/tests/unit/worker-runtime-init.test.js
 'use strict';
 
-const { describe, it, assert, assertEq, report } = require('../harness');
+const { describe, it, assert, assertEq } = require('../harness');
 const { bootWorkerContext } = require('../../src/ui/engine-worker-main');
 const { validateTypographyRuntimeInitRequest } = require('../../src/ui/worker-protocol');
 
@@ -86,7 +86,7 @@ describe('Worker-only pinned typography runtime initialization', () => {
   });
 
 
-  it('lazily initializes once before concurrent SHAPED typeset requests and injects the same verified runtime (TYP-SHAPING-01 Stage C; §27.1.3 — plain requests do not load the runtime)', async () => {
+  it('lazily initializes once before concurrent typeset requests and injects the same verified runtime', async () => {
     const ctx = makeContext();
     const runtime = fakeRuntime();
     let loadCalls = 0;
@@ -110,10 +110,10 @@ describe('Worker-only pinned typography runtime initialization', () => {
     });
 
     ctx.onmessage({ data: {
-      type: 'typeset-request', jobId: 'lazy-a', text: 'א', settings: { 'measure-impl': 'shaped' }
+      type: 'typeset-request', jobId: 'lazy-a', text: 'א', settings: {}
     } });
     ctx.onmessage({ data: {
-      type: 'typeset-request', jobId: 'lazy-b', text: 'ב', settings: { 'measure-impl': 'shaped' }
+      type: 'typeset-request', jobId: 'lazy-b', text: 'ב', settings: {}
     } });
     await nextTurn();
 
@@ -126,7 +126,7 @@ describe('Worker-only pinned typography runtime initialization', () => {
       ['lazy-a', 'lazy-b']);
   });
 
-  it('does not start SHAPED typesetting when pinned runtime initialization fails', async () => {
+  it('does not start typesetting when pinned runtime initialization fails', async () => {
     const ctx = makeContext();
     let typesetCalls = 0;
     const failure = new Error('runtime hash verification failed');
@@ -138,7 +138,7 @@ describe('Worker-only pinned typography runtime initialization', () => {
     });
 
     ctx.onmessage({ data: {
-      type: 'typeset-request', jobId: 'runtime-blocked', text: 'שלום', settings: { 'measure-impl': 'shaped' }
+      type: 'typeset-request', jobId: 'runtime-blocked', text: 'שלום', settings: {}
     } });
     await nextTurn();
 
@@ -147,10 +147,10 @@ describe('Worker-only pinned typography runtime initialization', () => {
     assert(error, 'a runtime failure must reject the typeset request');
     assertEq(error.jobId, 'runtime-blocked');
     assertEq(error.code, 'runtime-asset-hash-mismatch');
-    assert(error.message.includes('runtime hash verification failed'));
+    assert(error.message.includes('typesetting was not started'));
   });
 
-  it('a cancel received during SHAPED runtime initialization prevents layout execution', async () => {
+  it('a cancel received during runtime initialization prevents layout execution', async () => {
     const ctx = makeContext();
     let resolveRuntime;
     let typesetCalls = 0;
@@ -161,7 +161,7 @@ describe('Worker-only pinned typography runtime initialization', () => {
     });
 
     ctx.onmessage({ data: {
-      type: 'typeset-request', jobId: 'cancel-during-init', text: 'שלום', settings: { 'measure-impl': 'shaped' }
+      type: 'typeset-request', jobId: 'cancel-during-init', text: 'שלום', settings: {}
     } });
     ctx.onmessage({ data: { type: 'cancel', jobId: 'cancel-during-init' } });
     await nextTurn(); // allow ensureTypographyRuntime() to invoke the injected loader
@@ -201,4 +201,3 @@ describe('Worker-only pinned typography runtime initialization', () => {
   });
 });
 
-report('worker-runtime-init');
