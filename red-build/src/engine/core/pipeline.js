@@ -171,21 +171,15 @@ function typeset(rawText, settingsIn, env = {}) {
   });
   const notesMode = settings['note-placement-mode'];
   const parenScale = Number(settings['paren-style-scale']) || 1;
-  // **S75 (בקשה 1) — מנוע יחיד (2ae45b9+) + W-4 (F-2.2, 27.11):** מצב הצבת
-  // ההערות מתועד בכל ריצה. המנוע המאוחד מפעיל את שער תקציב-ההערות בלבד
-  // (האופציה 'legacy' של fn-placement-mode) — ומאז W-4 ברירת המחדל ברישום
-  // משקפת זאת (אמת-חוזה; לפני כן עמדה על body-first שהמנוע מתעלם ממנו).
-  // מצב 'body-first' (הגוף ממלא, ההערות מתחת — תקרה 50%) הובל למנוע המאוחד בפורט של 29.11
-  // הישן; ההגדרה נותקה ב-UI עם הפורט (unifiedSupport הוסר) — ההמשך היסטורי של
-  // השלמה הושלמה בפורט של 29.11 — וברירת המחדל חזרה ל-body-first (S75).
-  // האירוע המפורש הזה מונע שקר-שקט: המשתמש רואה בטרייס/בדוח איזה מנגנון
-  // פעל בפועל.
+  // **S75 (בקשה 1) + פורט 29.11 (משימה 5, 7f580ac):** מצב הצבת ההערות מתועד
+  // בכל ריצה. **הפורט הושלם** — המנוע המאוחד מריץ את שני המנגנונים:
+  // 'body-first' (ברירת המחדל — הכרעת S75: הגוף ממלא, ההערות מתחת עד
+  // תקרה 50%, רצפת פתיחה, המשכים במקביל) ו-'legacy' (שער תקציב-ההערות
+  // של S74 — נתיב קפוא). ההערות הישנות שאמרו שהמנוע מפעיל את השער בלבד
+  // ומתעלם מ-body-first הוסרו (29.11 — ניקוי לפי נספח ביקורת §4.1; אין
+  // להחזירן). האירוע המפורש הזה מונע שקר-שקט: המשתמש רואה בטרייס/בדוח
+  // איזה מנגנון פעל בפועל.
   const fnPlacement = settings['fn-placement-mode'];
-  // **S75-port (29.11): the port is complete** — the unified engine now runs both
-  // mechanisms: 'body-first' (default — the user's S75 decision: body fills, gutter
-  // below up to the relative 50% cap, starts floor, continuations in parallel) and
-  // 'legacy' (the S74 budget gate — frozen path). This explicit event keeps
-  // preventing silent lies: the user sees in the trace which mechanism actually ran.
   eventLog.emit('notes-budget', 'fn-placement-mode', {
     requested: fnPlacement != null ? String(fnPlacement) : 'body-first',
     active: (settings['footnotes-enabled'] && String(fnPlacement) === 'body-first')
