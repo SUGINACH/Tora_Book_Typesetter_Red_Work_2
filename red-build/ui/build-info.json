@@ -1,7 +1,7 @@
 {
  "profile": "unified",
  "branch": "fix/pdf-header-baseline-20261127",
- "commit": "d7a7581fb70f5efe2a8a784496411e911247c099PENDING",
+ "commit": "8a1c71c134623ac75a3a69322945e1ea9244e93c",
  "builtAt": "2026-11-30T00:30:00Z",
  "mode": "manual-gh-pages-deploy-no-workflows",
  "note": "P1-images (29.11, לילה) לפי תכנית-על פורנזית §10: תמונות DOCX מקצה לקצה (w:drawing/wp:inline+wp:anchor/w:pict VML + rels + word/media; אזהרות מפורשות לפורמט/חיצוני/חסר/הערות-וורד — לעולם לא השלטה שקטה) + תמונות בהערות שוליים תחתונות (יחידה אטומה, D-107ג) + סמנטיקת רוחב אמיתית (.50/.c50/.l30/.rNN — עד כה המספר לא הופעל) + מילות-marker אינן דיו (הוקרנו כטקסט גולמי בכל הפלטים; צף נוכפל K פעמים — contentPreserved תוקן) + SHAAR-RASTER-01 אומת בארטיפקט חי (רקע SVG מורכב pattern/use/stroke מהספרייה ⇒ רסטר 1587×2245 מוטמע ב-PDF). ברירת המחדל: A/B קורפוס קבוע 679 עמ׳ זהה-ביטים (0dc22f1e). + תיקון עוקב: wrap משולב (חלון+צף) נושא float/linesSpanned — מנע קריסת itemId בשורת העוגן (נמצא בחי). + תיקון עוקב 2: אובדן שורות במקטע-חלון שנצרך כולו (פגם קדום — continue דילג על lines.push; מקטע טקסט קצר לפני תמונה ממורכזת) + נרמול ArrayBuffer בפתיחת פרויקט."
