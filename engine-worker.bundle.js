@@ -10546,7 +10546,11 @@ function layoutSequence(sequence, opts = {}) {
       widthAt: (li) => (li < 2 ? Math.max(40, maxWidthPx - opts.window.widthPx) : maxWidthPx)
     } : null;
     const wrap = floatWrap && windowWrap
-      ? { widthAt: (li) => Math.min(floatWrap.widthAt(li), windowWrap.widthAt(li)) }
+      // **P1 (D-107ג — תיקון המשך):** האילוץ המשולב נושא גם את רשומת הצף
+      // (float/linesSpanned) — בעבר האובייקט המשולב היה חסר אותן, והגישה
+      // אל wrap.float בשורת העוגן קרסה (הקוד הישן בדק linesSpanned=undefined
+      // ⇒ הצף הושמט בשקט מהמלאי במקרה חלון+צף).
+      ? { float: floatWrap.float, linesSpanned: floatWrap.linesSpanned, widthAt: (li) => Math.min(floatWrap.widthAt(li), windowWrap.widthAt(li)) }
       : (floatWrap || windowWrap);
 const res = breakItemSequence(ex.kept, maxWidthPx, {
       runts: opts.runts,
@@ -10739,7 +10743,7 @@ function assembleLine(items, cut, maxWidthPx, wrap, opts, policy, sequence, line
   // נקבעת מהאזור בשורת העוגן (y=ראש הצף); wrap.linesSpanned ממשיך לתאר
   // את היקף אילוץ הרוחב (מנגנון ה-wrap אינו נוגע — הוא חי ב-layoutSequence).
   const floatAreas = [];
-  if (wrap && lineIdxInSeg === 0) {
+  if (wrap && wrap.float && lineIdxInSeg === 0) {
     const f = wrap.float;
     floatAreas.push({
       itemId: f.itemId, sourceItemId: f.sourceItemId, side: f.side,
