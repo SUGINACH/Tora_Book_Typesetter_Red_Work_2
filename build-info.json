@@ -1,7 +1,7 @@
 {
  "profile": "unified",
  "branch": "fix/pdf-header-baseline-20261127",
- "commit": "43152fc3126768cb5428828ab111ec54b2e79f64",
+ "commit": "d7a7581fb70f5efe2a8a784496411e911247c099",
  "builtAt": "2026-11-29T23:59:00Z",
  "mode": "manual-gh-pages-deploy-no-workflows",
  "note": "P1-images (29.11, לילה) לפי תכנית-על פורנזית §10: תמונות DOCX מקצה לקצה (w:drawing/wp:inline+wp:anchor/w:pict VML + rels + word/media; אזהרות מפורשות לפורמט/חיצוני/חסר/הערות-וורד — לעולם לא השלטה שקטה) + תמונות בהערות שוליים תחתונות (יחידה אטומה, D-107ג) + סמנטיקת רוחב אמיתית (.50/.c50/.l30/.rNN — עד כה המספר לא הופעל) + מילות-marker אינן דיו (הוקרנו כטקסט גולמי בכל הפלטים; צף נוכפל K פעמים — contentPreserved תוקן) + SHAAR-RASTER-01 אומת בארטיפקט חי (רקע SVG מורכב pattern/use/stroke מהספרייה ⇒ רסטר 1587×2245 מוטמע ב-PDF). ברירת המחדל: A/B קורפוס קבוע 679 עמ׳ זהה-ביטים (0dc22f1e). + תיקון עוקב: wrap משולב (חלון+צף) נושא float/linesSpanned — מנע קריסת itemId בשורת העוגן (נמצא בחי)."
