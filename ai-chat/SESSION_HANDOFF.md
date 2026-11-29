@@ -577,16 +577,21 @@ Push Protection — קובץ הטוקן נכלל בטעות בקומיט (git ad
    `python3 api-push.py <branch> <local-sha> <msg-file>`; ניסיונות חוזרים
    על 5xx). כך נדחפו main ‏(3c09df7) ו-gh-pages ‏(b2335ca) של S5.4. אין
    השפעה על ה-Actions — הכל ירה כרגיל. אם git push חוזר לעבוד — להעדיף אותו.
-6. **טוקן GitHub:** נשמר בסנדבוקס בלבד:
+6. **טוקן GitHub (עודכן 30.11.2026):** נשמר בסנדבוקס בלבד בשני נתיבים
+   זהים: `/home/z/my-project/.github-token` (העיקרי) וגם
    `/home/z/my-project/.secrets/github_token.txt` (chmod 600, מחוץ לריפו
-   הפומבי!). הרימוט מוגדר עם הטוקן. **אסור בתכלית להדפיסו או להעלותו
-   לריפו.** אם נמחק — לבקש טוקן חדש מהמשתמש (93 תווים; 92 = פגום).
+   הפומבי; שניהם חריגים ב-.gitignore של ריפו-המעקב המקומי בסנדבוקס).
+   **מנגנון הדחיפה (הוכח עובד 30.11):** `GIT_ASKPASS=/home/z/my-project/
+   scripts/github-askpass.sh` + `GIT_TERMINAL_PROMPT=0` ואז `git push`
+   רגיל — הטוקן לא מופיע ב-argv, לא ב-.git/config ולא ברימוט. אימות
+   מוקדם: `GET /user` (צריך להחזיר SUGINACH). **אסור בתכלית להדפיסו או
+   להעלותו לריפו.** אם נמחק — לבקש טוקן חדש מהמשתמש (93 תווים; 92 = פגום).
 
 ## 2. הפרויקט בקצרה
 
-- **ריפו:** `SUGINACH/Tora_Book_Typesetter_Red` (פומבי). **ענפים:** `main`
+- **ריפו:** `SUGINACH/Tora_Book_Typesetter_Red_Work_2` (פומבי). **ענפים:** `main`
   (קוד+בדיקות+כלים) ו-`gh-pages` (orphan: ה-UI הבנוי בלבד).
-- **אתר חי:** https://suginach.github.io/Tora_Book_Typesetter_Red/
+- **אתר חי:** https://suginach.github.io/Tora_Book_Typesetter_Red_Work_2/
 - **מבנה:** `red-build/` (מנוע+UI+בדיקות, אפס תלויות), `tools/`
   (בונדלר, אודיטים, parity), `audits/` (קורפוסים, בהם `very_long_test_text.txt`
   — 3.4MB → ‏**706 עמודים** במורשת), `spec/`, `ai-chat/`.
