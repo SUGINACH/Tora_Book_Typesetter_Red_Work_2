@@ -172,6 +172,28 @@ function validateRequest(msg) {
     if (msg.fontBytes != null && !(msg.fontBytes instanceof ArrayBuffer) && !(msg.fontBytes && msg.fontBytes.byteLength != null)) {
       throw new Error('protocol: fontBytes must be ArrayBuffer/TypedArray or null');
     }
+    // **29.11 (השלמת D-121 — §7.4.1):** נכסי תמונת המסמך לייצוא ZIP —
+    // מערך {path,bytes} בלבד; מסלול חוקי תחת images/ בלבד (אין .., אין
+    // תווים אסורים) — אותו ביטוי-כלל כמו בכותב ה-ZIP עצמו.
+    if (msg.docAssets != null) {
+      if (!Array.isArray(msg.docAssets)) throw new Error('protocol: docAssets must be array');
+      for (const a of msg.docAssets) {
+        if (!a || typeof a.path !== 'string' || !/^images\/[A-Za-z0-9א-ת._-]+$/.test(a.path)) {
+          throw new Error('protocol: docAssets entry path must be images/* (safe)');
+        }
+        if (!(a.bytes instanceof ArrayBuffer) && !(a.bytes && a.bytes.byteLength != null)) {
+          throw new Error('protocol: docAssets bytes must be ArrayBuffer/TypedArray');
+        }
+      }
+    }
+    return true;
+  }
+  // **29.11 (השלמת D-121 — §7.4.1):** פתיחת חבילת פרויקט ZIP במנוע ה-Worker
+  if (msg.type === 'import-project-zip') {
+    if (typeof msg.jobId !== 'string' || !msg.jobId) throw new Error('protocol: jobId required');
+    if (!(msg.bytes instanceof ArrayBuffer) && !(msg.bytes && msg.bytes.byteLength != null)) {
+      throw new Error('protocol: bytes (ArrayBuffer/TypedArray) required');
+    }
     return true;
   }
   throw new Error(`protocol: unknown message type ${msg && msg.type}`);

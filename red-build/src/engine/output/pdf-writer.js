@@ -367,9 +367,13 @@ function writePdf(opts) {
     // המפתחות שנמצאו בעמודים ובכלל. חסר רסטר (נכס לא פוענח/סביבה בלי
     // OffscreenCanvas) ⇒ התמונה אינה מצוירת ואינה מוטמעת — המפתחות
     // מדווחים על ידי הפרוטוקול (missing), לא השמטה שקטה בכותב.
+    // **תיקון alpha (29.11, §7.4.2):** רסטר מסמך הוא אחד משניים — אטום
+    // ({jpeg} — DCTDecode כמקודם) או שקוף ({rgb,smask} — FlateDecode+SMask,
+    // הוכן ב-document-image-raster מנתוני הפיקסלים). עיטורי W-8 נשארים
+    // jpeg בלבד (עברו רסטוריזציה מ-SVG — אין להם שקיפות מקור).
     for (const im of (pg.images || [])) {
       const raster = im && im.assetId != null && docImages ? docImages.get(String(im.assetId)) : null;
-      if (!raster || !raster.jpeg) continue;
+      if (!raster || !(raster.jpeg || (raster.rgb && raster.smask))) continue;
       if (!imageByRaster.has(raster)) {
         const entry = { raster, id: pdf.reserve(), name: `Im${imageEntries.length + 1}` };
         imageByRaster.set(raster, entry);
@@ -378,6 +382,21 @@ function writePdf(opts) {
     }
   }
   for (const entry of imageEntries) {
+    if (entry.raster.rgb && entry.raster.smask) {
+      // **תיקון alpha (29.11, §7.4.2):** תמונת מסמך שקופה — שני אובייקטים:
+      // התמונה (DeviceRGB FlateDecode) + /SMask (DeviceGray FlateDecode).
+      // הנתונים כבר נדחסו ב-zlib (CompressionStream 'deflate') — פורמט
+      // FlateDecode של PDF מילולית. שקיפות נשמרת זהה ל-DOM (data:URI).
+      const rgb = entry.raster.rgb;
+      const sm = entry.raster.smask;
+      const smaskId = pdf.reserve();
+      entry.smaskId = smaskId;
+      const head = Buffer.from(`<< /Type /XObject /Subtype /Image /Width ${entry.raster.w} /Height ${entry.raster.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode /SMask ${smaskId} 0 R /Length ${rgb.length} >>\nstream\n`, 'latin1');
+      pdf.put(entry.id, Buffer.concat([head, Buffer.from(rgb), Buffer.from('\nendstream', 'latin1')]));
+      const shead = Buffer.from(`<< /Type /XObject /Subtype /Image /Width ${entry.raster.w} /Height ${entry.raster.h} /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /FlateDecode /Length ${sm.length} >>\nstream\n`, 'latin1');
+      pdf.put(smaskId, Buffer.concat([shead, Buffer.from(sm), Buffer.from('\nendstream', 'latin1')]));
+      continue;
+    }
     const jpeg = entry.raster.jpeg;
     const head = Buffer.from(`<< /Type /XObject /Subtype /Image /Width ${entry.raster.w} /Height ${entry.raster.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>\nstream\n`, 'latin1');
     pdf.put(entry.id, Buffer.concat([head, Buffer.from(jpeg), Buffer.from('\nendstream', 'latin1')]));
@@ -429,7 +448,7 @@ function writePdf(opts) {
     for (const im of (pg.images || [])) {
       if (!im || im.x == null || im.y == null || im.w == null || im.h == null) continue;
       const raster = im.assetId != null && docImages ? docImages.get(String(im.assetId)) : null;
-      if (!raster || !raster.jpeg) continue;
+      if (!raster || !(raster.jpeg || (raster.rgb && raster.smask))) continue;
       const entry = imageByRaster.get(raster);
       if (!entry) continue;
       const ixPt = im.x * PX_TO_PT;

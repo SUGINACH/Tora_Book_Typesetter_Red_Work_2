@@ -165,11 +165,24 @@ class WorkerEngineClient {
 
   /** **03.11:** בקשת ייצוא PDF/ZIP במנוע המלא שב־Worker. bytes חוזר כ-Uint8Array.
    * **W-8 (29.11):** svgRasters — מפת רסטרים 'p<page>#<deco>' שחושבה בתהליך
-   * הראשי (רקעי SVG — ה-Worker אינו יכול לפענח SVG ב-Chromium). */
-  requestExport({ kind, text, settings, fontBytes, fontName, extensions, svgRasters }) {
+   * הראשי (רקעי SVG — ה-Worker אינו יכול לפענח SVG ב-Chromium).
+   * **29.11 (השלמת D-121 — §7.4.1):** docAssets — מערך {path,bytes} של
+   * נכסי תמונות המסמך, לשמירה בחבילת הפרויקט (ZIP בלבד; PDF מוסיף
+   * לשלם דרך המודל+resolver). */
+  requestExport({ kind, text, settings, fontBytes, fontName, extensions, svgRasters, docAssets }) {
     this._maybeReplayRegistrations(); // **S70 (R8-M2):** הייצוא מודד כמו העימוד — גופנים חייבים להיות רשומים
     const { jobId, promise } = this._newPendingJob('export');
-    this.transport.post({ type: 'export-request', jobId, kind, text, settings, fontBytes: fontBytes || null, fontName: fontName || null, extensions: extensions || null, svgRasters: svgRasters || null });
+    this.transport.post({ type: 'export-request', jobId, kind, text, settings, fontBytes: fontBytes || null, fontName: fontName || null, extensions: extensions || null, svgRasters: svgRasters || null, docAssets: docAssets || null });
+    return promise;
+  }
+
+  /** **29.11 (השלמת D-121 — §7.4.1):** פתיחת חבילת פרויקט ZIP במנוע ה-Worker
+   * (מסמך+הגדרות+הרחבות+ערכה+נכסי תמונה). עבודת צד — כמו registerFont.
+   * @param {{bytes:(ArrayBuffer|Uint8Array)}} req
+   * @returns {Promise<{ok:boolean,text?:string,settings?:object,extensions?:object,theme?:object,docAssets?:Array,assetIssues?:Array,unknownKeys?:Array,issues?:Array}>} */
+  requestImportProject({ bytes }) {
+    const { jobId, promise } = this._newPendingJob('import');
+    this.transport.post({ type: 'import-project-zip', jobId, bytes: bytes || null });
     return promise;
   }
 

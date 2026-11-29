@@ -442,7 +442,12 @@ function subsetNewCmap(subset) {
 // ============ חבילת פרויקט ZIP (REQ-EXP-04) ============
 
 /**
- * ייצוא חבילת פרויקט: מסמך + הגדרות (עם settings_version) + הרחבות + תבנית ערכה.
+ * ייצוא חבילת פרויקט: מסמך + הגדרות (עם settings_version) + הרחבות + תבנית ערכה
+ * + **נכסי תמונות המסמך (29.11, השלמת D-121 — §7.4.1 של נספח הביקורת):**
+ * extras.docAssets (מערך {path,bytes}) נכתב כרשומות `assets/<path>` —
+ * בתים גולמיים, בדיוק כפי שנמדדו/הוטמעו (מקור זהה לעימוד ולייצוא). ה-manifest
+ * מועלה ל-format_version 2 ומראה את רשימת הנכסים — ייבוא v1 ישן מתעלם
+ * מרשומות שאינו מכיר (קורא לפי שמות מפורשים), ולהפך — תאימות מלאה.
  * כל החלקים JSON מובנה — אפס תבניות מחרוזות (שיעור regex-replacement).
  * @returns {Buffer} — ZIP
  */
@@ -456,24 +461,51 @@ function exportProjectZip(text, settings, extras = {}) {
     ? exportExtensions(extras.extensions)
     : exportExtensions({ styles: [], pages: [], images: [] });
   const themeJson = JSON.stringify(extras.theme || { 'theme-set-id': settings['theme-set-id'] || 'default' }, null, 2);
+  // **נכסי תמונה (v2):** מערך {path,bytes} — הולך ל-ZIP כ-bytes גולמיים
+  // (אין base64 — הפרדה ברורה בין ה-JSON המובנה לבינארי). מסלול safe:
+  // תחת assets/ בלבד, בלי .. — אחרת נדחה רשומה (הייצוא נכשל ברעש, לא שקט).
+  const docAssets = Array.isArray(extras.docAssets) ? extras.docAssets : [];
+  const assetEntries = [];
+  const assetList = [];
+  for (const a of docAssets) {
+    const p = String(a && a.path || '');
+    const b = a && a.bytes;
+    if (!p || !/^images\/[A-Za-z0-9א-ת._-]+$/.test(p)) {
+      throw new Error(`project-zip: illegal asset path ${JSON.stringify(p)}`);
+    }
+    const u8 = b instanceof Uint8Array ? b : (b && b.byteLength != null ? new Uint8Array(b.buffer || b, b.byteOffset || 0, b.length != null ? b.length : b.byteLength) : null);
+    if (!u8 || !u8.length) {
+      throw new Error(`project-zip: empty asset bytes for ${JSON.stringify(p)}`);
+    }
+    // המרה ל-Buffer (buildZip עובד Buffer; השימה ב-Worker מקבלת Uint8Array)
+    const buf = Buffer.from(u8);
+    assetEntries.push({ name: `assets/${p}`, data: buf });
+    assetList.push({ path: p, bytes: u8.length });
+  }
+  const parts = ['document.txt', 'settings.json', 'extensions.json', 'theme.json', ...(assetEntries.length ? ['assets/*'] : [])];
   const manifest = JSON.stringify({
     format: 'tora-typesetter-project-zip',
-    format_version: 1,
-    parts: ['document.txt', 'settings.json', 'extensions.json', 'theme.json'],
+    format_version: 2,
+    parts,
+    ...(assetList.length ? { assets: assetList } : {}),
     settings_version: 2
   }, null, 2);
-  return buildZip([
+  const entries = [
     { name: 'manifest.json', data: manifest },
     { name: 'document.txt', data: String(text || '') },
     { name: 'settings.json', data: settingsJson },
     { name: 'extensions.json', data: extensionsJson },
     { name: 'theme.json', data: themeJson }
-  ]);
+  ];
+  for (const e of assetEntries) entries.push(e);
+  return buildZip(entries);
 }
 
 /**
  * ייבוא חבילת פרויקט.
- * @returns {{ok:boolean, error?:string, text?:string, settings?:object, extensions?:object, theme?:object, unknownKeys?:Array, issues?:Array}}
+ * **v2 (29.11):** רשומות `assets/<path>` (תמונות המסמך) מוחזרות כ-docAssets —
+ * מערך {path,bytes} גולמי; חבילות v1 ללא נכסים ⇒ מערך ריק (תאימות מלאה).
+ * @returns {{ok:boolean, error?:string, text?:string, settings?:object, extensions?:object, theme?:object, docAssets?:Array<{path:string,bytes:Uint8Array}>, unknownKeys?:Array, issues?:Array}}
  */
 function importProjectZip(bytes) {
   if (typeof Buffer === 'undefined') return { ok: false, error: 'no-buffer' };
@@ -500,11 +532,26 @@ function importProjectZip(bytes) {
   let theme = null;
   const themeE = entry('theme.json');
   if (themeE) { try { theme = JSON.parse(utf8Decode(themeE.data)); } catch (e) { return { ok: false, error: `theme:${e.message}` }; } }
+  // **נכסי תמונה (v2):** כל רשומה שמתחילה ב-assets/ — המסלול חייב להיות
+  // תחת images/ ובטוח; רשומה חריגה מדווחת ומדולגת (לא נפילת כל הייבוא,
+  // לא הזרקת נתיב שרירותי למאגר הנכסים). הסופרים מדווחים ב-issues.
+  const docAssets = [];
+  const assetIssues = [];
+  for (const e of zip.entries) {
+    if (!e || typeof e.name !== 'string' || !e.name.startsWith('assets/')) continue;
+    const p = e.name.slice('assets/'.length);
+    if (!/^images\/[A-Za-z0-9א-ת._-]+$/.test(p)) { assetIssues.push({ path: p, reason: 'illegal-path' }); continue; }
+    const data = e.data instanceof Uint8Array ? e.data : (e.data && e.data.byteLength != null ? new Uint8Array(e.data) : null);
+    if (!data || !data.length) { assetIssues.push({ path: p, reason: 'empty' }); continue; }
+    docAssets.push({ path: p, bytes: data });
+  }
   return {
     ok: true,
     text: utf8Decode(docE.data),
     settings: proj.settings,
     extensions, theme,
+    docAssets,
+    ...(assetIssues.length ? { assetIssues } : {}),
     unknownKeys: proj.unknownKeys,
     issues: proj.issues
   };

@@ -556,6 +556,9 @@ function boot() {
     imudLibrary: imud,
     onRequestTxtImport: () => pickFile('.txt,text/plain', (text) => app.onDocumentAction('import-txt', text)),
     onRequestDocxImport: () => pickBinaryFile('.docx', (bytes, name) => app.importDocxFile(bytes, name)), // **S11**
+    // **29.11 (השלמת D-121 — §7.4.1):** פתיחת פרויקט ZIP — חבילה מלאה כולל
+    // תמונות המסמך; הפענוח ב-Worker, ההחלה ב-app-shell.
+    onRequestProjectImport: () => pickBinaryFile('.zip,application/zip', (bytes, name) => app.openProjectZipFile(bytes, name)),
     onRequestExtensionsImport: () => pickFile('.json,application/json', (json) => app.extensions.importFromText(json, 'הרחבות.json')), // **S11**
     onSaveExtensions: (json) => downloadJson('tora-extensions.json', json), // **S11**
     onSaveTemplate: (json) => downloadJson('settings-template.json', json),
@@ -807,6 +810,80 @@ function createApp(doc, opts = {}) {
       status.setNotice('הוספת תמונה נכשלה: ' + (e && e.message ? e.message : String(e)));
     }
   }
+  /**
+   * **29.11 (השלמת D-121 — §7.4.1):** החלפת נכסי התמונות של המסמך ממערך
+   * {path,bytes} (מייבוא פרויקט) — ניקוי הקודם ורישום מחדש בשני המאגרים
+   * (resolver לעימוד/ייצוא + מפת הבתים לתצוגה/HTML) — מקור בתים אחד,
+   * אותם בתים בדיוק שנשמרו בחבילה. נכס שלא נרשם (מסלול בלתי-חוקי) —
+   * מדווח ומדולג, לא מפיל את הפרויקט.
+   * @returns {{registered:number, skipped:Array<string>}}
+   */
+  function setDocumentAssets(assets) {
+    const skipped = [];
+    let registered = 0;
+    try { docAssetBytes.clear(); docAssetResolver = new AssetResolver(); } catch (e) { /* best-effort */ }
+    for (const a of (Array.isArray(assets) ? assets : [])) {
+      try {
+        const p = String(a && a.path || '');
+        const b = a && a.bytes;
+        const u8 = b instanceof Uint8Array ? b : (b && b.byteLength != null ? new Uint8Array(b) : null);
+        if (!p || !u8 || !u8.length || !/^images\/[A-Za-z0-9א-ת._-]+$/.test(p)) { skipped.push(p || '(ריק)'); continue; }
+        const added = docAssetResolver.addBytes(p, u8);
+        if (!added || added.ok === false) { skipped.push(p); continue; }
+        docAssetBytes.set(p, u8);
+        registered++;
+      } catch (e) { skipped.push(String(a && a.path || '(שגיאה)')); }
+    }
+    return { registered, skipped };
+  }
+
+  /**
+   * **29.11 (השלמת D-121 — §7.4.1):** פתיחת חבילת פרויקט ZIP מהקובץ —
+   * פענוח ב-Worker (אותה נקודת קריאה של DOCX) והחלה כאן: מסמך (נתיב
+   * 'open' מפורש), הגדרות (מיזוג ה-migrations/sanitize של project-io —
+   * ערך בלתי-חוקי נפל לברירת מחדל ומדווח, לא בשקט), הרחבות, ערכה,
+   * ותמונות המסמך (setDocumentAssets). עימוד מיידי בסוף — פרויקט שנפתח
+   * מוצג, לא נטען לחצאין.
+   */
+  async function openProjectZipFile(bytes, fileName) {
+    try {
+      if (!bytes || !bytes.length) { status.setNotice('פתיחת הפרויקט נכשלה: הקובץ ריק'); return false; }
+      status.setEngineState('working', { label: 'פותח פרויקט…' });
+      const res = await engine.requestImportProject({ bytes });
+      if (!res || res.ok !== true) {
+        status.setEngineState('idle');
+        status.setNotice('פתיחת הפרויקט נכשלה: ' + (res && res.error ? res.error : 'חבילה לא מוכרת'));
+        return false;
+      }
+      // נכסי התמונה קודם — העימוד שאחרי ההחלה צריך אותם ב-resolver
+      const assetsRes = setDocumentAssets(res.docAssets || []);
+      // הגדרות: מיזוג מלא דרך project-io כבר בוצע ב-Worker; כאן החלה ישירה
+      // (settings שהתקבלו כבר merged+migrated — mergeWithDefaults רץ שם)
+      for (const [k, v] of Object.entries(res.settings || {})) settings[k] = v;
+      if (res.theme && res.theme['theme-set-id'] != null) settings['theme-set-id'] = res.theme['theme-set-id'];
+      settingsPanel.refreshValues();
+      schedulePersistSettings();
+      // הרחבות: תוצאת importExtensions מה-Worker — אותה צורה ש-importFromText
+      // מזין ל-setBundle; אין קריאת קובץ שנייה.
+      if (res.extensions && res.extensions.ok) {
+        extensions.setBundle(res.extensions, `ההרחבות מהפרויקט נטענו${fileName ? ` («${fileName}»)` : ''}.`);
+      }
+      // מסמך — נתיב מפורש
+      text = String(res.text != null ? res.text : '');
+      editor.setText(text);
+      const assetNote = assetsRes.registered
+        ? ` · תמונות: ${assetsRes.registered} נטענו${assetsRes.skipped.length ? `, ${assetsRes.skipped.length} דולגו` : ''}`
+        : (assetsRes.skipped.length ? ` · תמונות: ${assetsRes.skipped.length} דולגו` : '');
+      const issueNote = (res.assetIssues && res.assetIssues.length) ? ` · אזהרות נכסים: ${res.assetIssues.length}` : '';
+      status.setNotice(`הפרויקט נפתח${fileName ? ` («${fileName}»)` : ''}${assetNote}${issueNote} — מעומד כעת.`);
+      onExplicitRetypeset(); // הצג מיידית
+      return true;
+    } catch (e) {
+      status.setEngineState('idle');
+      status.setNotice('פתיחת הפרויקט נכשלה: ' + (e && e.message ? e.message : String(e)));
+      return false;
+    }
+  }
   let caretMapObj = null;
   let lightDirty = false, heavyDirty = false;
   let typesetGen = 0; // **S5.2 (5):** דור עימוד — מונה תוצאות שהושלמו; חוזה: st.gen (אודיט חי בוחן שינוי)
@@ -913,7 +990,10 @@ function createApp(doc, opts = {}) {
     onOpenVeryLongDocument: () => onOpenVeryLongDocument(),
     // **D-121 (הכרעה #5 — יכולת הוספת תמונות למסמך):** העורך מציג את הכפתור;
     // הלוגיקה (קריאת בתים, נתיב בטוח, רישום נכס, הזרקת התחביר) ב-app-shell.
-    onRequestImageImport: (file) => onAddImageFile(file)
+    onRequestImageImport: (file) => onAddImageFile(file),
+    // **29.11 (השלמת D-121 — §7.4.1):** פתיחת פרויקט ZIP — הכפתור בעורך,
+    // בחירת הקובץ ב-boot (F-06), הפענוח ב-Worker וההחלה — openProjectZipFile.
+    onImportProject: () => opts.onRequestProjectImport && opts.onRequestProjectImport()
   });
 
   const settingsPanel = buildSettingsTab(doc, {
@@ -1523,9 +1603,16 @@ function createApp(doc, opts = {}) {
 
   async function runRemoteZipExport() {
     try {
-      const res = await engine.requestExport({ kind: 'zip', text, settings, extensions: extensions.getBundle ? extensions.getBundle() : null });
+      // **29.11 (השלמת D-121 — §7.4.1):** נכסי תמונות המסמך נשמרים כעת בחבילה
+      // (assets/<path>) — אותם בתים שהועברו לעימוד/הוצגו/הוטמעו. מערך
+      // {path,bytes} — structured-clone ל-Worker, בלי מצב משותף.
+      const docAssets = [];
+      for (const [p, b] of docAssetBytes) docAssets.push({ path: p, bytes: b });
+      const res = await engine.requestExport({ kind: 'zip', text, settings, extensions: extensions.getBundle ? extensions.getBundle() : null, ...(docAssets.length ? { docAssets } : {}) });
       if (opts.onExportFile) opts.onExportFile('zip', res.bytes, 'book-project.zip');
-      status.setNotice('יוצאה חבילת פרויקט ZIP (מסמך+הגדרות+הרחבות+ערכה).');
+      status.setNotice(docAssets.length
+        ? `יוצאה חבילת פרויקט ZIP (מסמך+הגדרות+הרחבות+ערכה+${docAssets.length} תמונות).`
+        : 'יוצאה חבילת פרויקט ZIP (מסמך+הגדרות+הרחבות+ערכה).');
       return { ok: true, kind: 'zip', data: res.bytes };
     } catch (e) {
       status.setNotice('ייצוא ZIP נכשל: ' + (e && e.message ? e.message : String(e)));
@@ -1611,7 +1698,9 @@ function createApp(doc, opts = {}) {
           return { ok: true, kind, pending: true };
         }
         const bytes = exportProjectZip(text, settings, {
-          extensions: extensions.getBundle ? extensions.getBundle() : null
+          extensions: extensions.getBundle ? extensions.getBundle() : null,
+          // **29.11 (§7.4.1):** נכסי התמונות בחבילה — גם בנתיב ה-Node הישיר
+          docAssets: (() => { const out = []; for (const [p, b] of docAssetBytes) out.push({ path: p, bytes: b }); return out; })()
         });
         if (opts.onExportFile) opts.onExportFile('zip', bytes, 'book-project.zip');
         status.setNotice('יוצאה חבילת פרויקט ZIP (מסמך+הגדרות+הרחבות+ערכה).');
@@ -1845,6 +1934,7 @@ function createApp(doc, opts = {}) {
     onCancelTypeset, // **S1-ה/U-1:** נתיב ביטול מפורש (לבדיקות/אבחון)
     scheduleLightRefresh, activateFinding, saveTemplateJson, loadTemplateJson, buildDebugJson,
     importDocxFile, applyRecommendation, // **S11:** ייבוא DOCX + החלת המלצות
+    openProjectZipFile, // **29.11 (§7.4.1):** פתיחת פרויקט ZIP (מסמך+הגדרות+הרחבות+תמונות)
     exportRequest: onExportRequest, // **S12:** ייצוא (html/pdf/zip) — קריאה בלבד
     refreshFontCatalog: (families) => settingsPanel.refreshFontCatalog && settingsPanel.refreshFontCatalog(families), // **03.11**
     imudLibrary: opts.imudLibrary || null, // **03.11:** ספריית IMUD לניפוי/הרחבות
@@ -3750,11 +3840,19 @@ function buildEditorTab(doc, opts) {
   });
   btnImg.addEventListener('click', () => fileImg.click());
   btnImg.appendChild(fileImg);
+  // **29.11 (השלמת D-121 — §7.4.1):** פתיחת פרויקט ZIP — חבילה מלאה
+  // (מסמך+הגדרות+הרחבות+ערכה+תמונות המסמך). F-06: הכפתור קורא callback
+  // בלבד; בחירת הקובץ ב-boot, הפענוח ב-Worker וההחלה ב-app-shell.
+  const btnProj = doc.createElement('button');
+  btnProj.type = 'button'; btnProj.className = 'btn'; btnProj.textContent = '📦 פתח פרויקט';
+  btnProj.title = 'פתיחת חבילת פרויקט ZIP שיוצאה מהאפליקציה — משוחזרים המסמך, ההגדרות, ההרחבות, הערכה ותמונות המסמך';
+  btnProj.setAttribute('aria-label', 'פתיחת פרויקט ZIP');
+  btnProj.addEventListener('click', () => opts.onImportProject && opts.onImportProject());
   const btnClear = doc.createElement('button');
   btnClear.type = 'button'; btnClear.className = 'btn btn--ghost'; btnClear.textContent = '🗑 נקה';
   btnClear.setAttribute('aria-label', 'ניקוי העורך');
   btnClear.addEventListener('click', () => opts.onClearDocument && opts.onClearDocument());
-  bar.appendChild(btnTxt); bar.appendChild(btnDocx); bar.appendChild(btnImg); bar.appendChild(btnClear);
+  bar.appendChild(btnTxt); bar.appendChild(btnDocx); bar.appendChild(btnImg); bar.appendChild(btnProj); bar.appendChild(btnClear);
   root.appendChild(bar);
 
   // ---- מונים (תווים/מילים/שורות/פסקאות) — חי ----
@@ -20723,11 +20821,24 @@ class WorkerEngineClient {
 
   /** **03.11:** בקשת ייצוא PDF/ZIP במנוע המלא שב־Worker. bytes חוזר כ-Uint8Array.
    * **W-8 (29.11):** svgRasters — מפת רסטרים 'p<page>#<deco>' שחושבה בתהליך
-   * הראשי (רקעי SVG — ה-Worker אינו יכול לפענח SVG ב-Chromium). */
-  requestExport({ kind, text, settings, fontBytes, fontName, extensions, svgRasters }) {
+   * הראשי (רקעי SVG — ה-Worker אינו יכול לפענח SVG ב-Chromium).
+   * **29.11 (השלמת D-121 — §7.4.1):** docAssets — מערך {path,bytes} של
+   * נכסי תמונות המסמך, לשמירה בחבילת הפרויקט (ZIP בלבד; PDF מוסיף
+   * לשלם דרך המודל+resolver). */
+  requestExport({ kind, text, settings, fontBytes, fontName, extensions, svgRasters, docAssets }) {
     this._maybeReplayRegistrations(); // **S70 (R8-M2):** הייצוא מודד כמו העימוד — גופנים חייבים להיות רשומים
     const { jobId, promise } = this._newPendingJob('export');
-    this.transport.post({ type: 'export-request', jobId, kind, text, settings, fontBytes: fontBytes || null, fontName: fontName || null, extensions: extensions || null, svgRasters: svgRasters || null });
+    this.transport.post({ type: 'export-request', jobId, kind, text, settings, fontBytes: fontBytes || null, fontName: fontName || null, extensions: extensions || null, svgRasters: svgRasters || null, docAssets: docAssets || null });
+    return promise;
+  }
+
+  /** **29.11 (השלמת D-121 — §7.4.1):** פתיחת חבילת פרויקט ZIP במנוע ה-Worker
+   * (מסמך+הגדרות+הרחבות+ערכה+נכסי תמונה). עבודת צד — כמו registerFont.
+   * @param {{bytes:(ArrayBuffer|Uint8Array)}} req
+   * @returns {Promise<{ok:boolean,text?:string,settings?:object,extensions?:object,theme?:object,docAssets?:Array,assetIssues?:Array,unknownKeys?:Array,issues?:Array}>} */
+  requestImportProject({ bytes }) {
+    const { jobId, promise } = this._newPendingJob('import');
+    this.transport.post({ type: 'import-project-zip', jobId, bytes: bytes || null });
     return promise;
   }
 
@@ -22581,7 +22692,12 @@ function subsetNewCmap(subset) {
 // ============ חבילת פרויקט ZIP (REQ-EXP-04) ============
 
 /**
- * ייצוא חבילת פרויקט: מסמך + הגדרות (עם settings_version) + הרחבות + תבנית ערכה.
+ * ייצוא חבילת פרויקט: מסמך + הגדרות (עם settings_version) + הרחבות + תבנית ערכה
+ * + **נכסי תמונות המסמך (29.11, השלמת D-121 — §7.4.1 של נספח הביקורת):**
+ * extras.docAssets (מערך {path,bytes}) נכתב כרשומות `assets/<path>` —
+ * בתים גולמיים, בדיוק כפי שנמדדו/הוטמעו (מקור זהה לעימוד ולייצוא). ה-manifest
+ * מועלה ל-format_version 2 ומראה את רשימת הנכסים — ייבוא v1 ישן מתעלם
+ * מרשומות שאינו מכיר (קורא לפי שמות מפורשים), ולהפך — תאימות מלאה.
  * כל החלקים JSON מובנה — אפס תבניות מחרוזות (שיעור regex-replacement).
  * @returns {Buffer} — ZIP
  */
@@ -22595,24 +22711,51 @@ function exportProjectZip(text, settings, extras = {}) {
     ? exportExtensions(extras.extensions)
     : exportExtensions({ styles: [], pages: [], images: [] });
   const themeJson = JSON.stringify(extras.theme || { 'theme-set-id': settings['theme-set-id'] || 'default' }, null, 2);
+  // **נכסי תמונה (v2):** מערך {path,bytes} — הולך ל-ZIP כ-bytes גולמיים
+  // (אין base64 — הפרדה ברורה בין ה-JSON המובנה לבינארי). מסלול safe:
+  // תחת assets/ בלבד, בלי .. — אחרת נדחה רשומה (הייצוא נכשל ברעש, לא שקט).
+  const docAssets = Array.isArray(extras.docAssets) ? extras.docAssets : [];
+  const assetEntries = [];
+  const assetList = [];
+  for (const a of docAssets) {
+    const p = String(a && a.path || '');
+    const b = a && a.bytes;
+    if (!p || !/^images\/[A-Za-z0-9א-ת._-]+$/.test(p)) {
+      throw new Error(`project-zip: illegal asset path ${JSON.stringify(p)}`);
+    }
+    const u8 = b instanceof Uint8Array ? b : (b && b.byteLength != null ? new Uint8Array(b.buffer || b, b.byteOffset || 0, b.length != null ? b.length : b.byteLength) : null);
+    if (!u8 || !u8.length) {
+      throw new Error(`project-zip: empty asset bytes for ${JSON.stringify(p)}`);
+    }
+    // המרה ל-Buffer (buildZip עובד Buffer; השימה ב-Worker מקבלת Uint8Array)
+    const buf = Buffer.from(u8);
+    assetEntries.push({ name: `assets/${p}`, data: buf });
+    assetList.push({ path: p, bytes: u8.length });
+  }
+  const parts = ['document.txt', 'settings.json', 'extensions.json', 'theme.json', ...(assetEntries.length ? ['assets/*'] : [])];
   const manifest = JSON.stringify({
     format: 'tora-typesetter-project-zip',
-    format_version: 1,
-    parts: ['document.txt', 'settings.json', 'extensions.json', 'theme.json'],
+    format_version: 2,
+    parts,
+    ...(assetList.length ? { assets: assetList } : {}),
     settings_version: 2
   }, null, 2);
-  return buildZip([
+  const entries = [
     { name: 'manifest.json', data: manifest },
     { name: 'document.txt', data: String(text || '') },
     { name: 'settings.json', data: settingsJson },
     { name: 'extensions.json', data: extensionsJson },
     { name: 'theme.json', data: themeJson }
-  ]);
+  ];
+  for (const e of assetEntries) entries.push(e);
+  return buildZip(entries);
 }
 
 /**
  * ייבוא חבילת פרויקט.
- * @returns {{ok:boolean, error?:string, text?:string, settings?:object, extensions?:object, theme?:object, unknownKeys?:Array, issues?:Array}}
+ * **v2 (29.11):** רשומות `assets/<path>` (תמונות המסמך) מוחזרות כ-docAssets —
+ * מערך {path,bytes} גולמי; חבילות v1 ללא נכסים ⇒ מערך ריק (תאימות מלאה).
+ * @returns {{ok:boolean, error?:string, text?:string, settings?:object, extensions?:object, theme?:object, docAssets?:Array<{path:string,bytes:Uint8Array}>, unknownKeys?:Array, issues?:Array}}
  */
 function importProjectZip(bytes) {
   if (typeof Buffer === 'undefined') return { ok: false, error: 'no-buffer' };
@@ -22639,11 +22782,26 @@ function importProjectZip(bytes) {
   let theme = null;
   const themeE = entry('theme.json');
   if (themeE) { try { theme = JSON.parse(utf8Decode(themeE.data)); } catch (e) { return { ok: false, error: `theme:${e.message}` }; } }
+  // **נכסי תמונה (v2):** כל רשומה שמתחילה ב-assets/ — המסלול חייב להיות
+  // תחת images/ ובטוח; רשומה חריגה מדווחת ומדולגת (לא נפילת כל הייבוא,
+  // לא הזרקת נתיב שרירותי למאגר הנכסים). הסופרים מדווחים ב-issues.
+  const docAssets = [];
+  const assetIssues = [];
+  for (const e of zip.entries) {
+    if (!e || typeof e.name !== 'string' || !e.name.startsWith('assets/')) continue;
+    const p = e.name.slice('assets/'.length);
+    if (!/^images\/[A-Za-z0-9א-ת._-]+$/.test(p)) { assetIssues.push({ path: p, reason: 'illegal-path' }); continue; }
+    const data = e.data instanceof Uint8Array ? e.data : (e.data && e.data.byteLength != null ? new Uint8Array(e.data) : null);
+    if (!data || !data.length) { assetIssues.push({ path: p, reason: 'empty' }); continue; }
+    docAssets.push({ path: p, bytes: data });
+  }
   return {
     ok: true,
     text: utf8Decode(docE.data),
     settings: proj.settings,
     extensions, theme,
+    docAssets,
+    ...(assetIssues.length ? { assetIssues } : {}),
     unknownKeys: proj.unknownKeys,
     issues: proj.issues
   };

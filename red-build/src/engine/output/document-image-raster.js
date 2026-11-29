@@ -1,19 +1,32 @@
-// src/engine/output/document-image-raster.js — תמונות מסמך → JPEG להטמעה ב-PDF (D-121)
+// src/engine/output/document-image-raster.js — תמונות מסמך → הטמעה ב-PDF (D-121)
 'use strict';
 
 /**
- * **D-121 (30.11 — הכרעת משתמש #4 "להוסיף תמיכה לתמונות"):** עד כאן תמונות
+ * **D-121 (29.11 — הכרעת משתמש #4 "להוסיף תמיכה לתמונות"):** עד כאן תמונות
  * המסמך (פריטי inline מהדקדוק `#path/to/img.png.c50#`) הוצהרו, נמדדו
  * והוצבו ב-PageModel — אך **לא הוטמעו ב-PDF כלל** (רק עיטורי רקע/שערים
  * עברו דרך מנגנון ה-raster של W-8). מודול זה ממיר בתים של נכס-תמונה
- * לרשומת JPEG להטמעה (DCTDecode) בכותב ה-PDF:
- *  - **JPEG (jpg/jpeg):** מעבר ישיר של הבתים המקוריים (ללא קידוד-מחדש —
- *    ללא איבוד איכות) + קריאת הממדים מסמני SOF.
- *  - **PNG/GIF/BMP/WebP:** פענוח וקידוד-מחדש JPEG דרך createImageBitmap +
- *    OffscreenCanvas (אותו מנגנון שהוכח ב-Worker ב-W-8) — איכות 0.92.
+ * לרשומת הטמעה בכותב ה-PDF:
+ *  - **JPEG (jpg/jpeg):** מעבר ישיר של הבתים המקוריים (DCTDecode — ללא
+ *    קידוד-מחדש וללא איבוד איכות) + קריאת הממדים מסמני SOF.
+ *  - **PNG/GIF/BMP/WebP אטומים:** פענוח וקידוד-מחדש JPEG דרך createImageBitmap
+ *    + OffscreenCanvas (אותו מנגנון שהוכח ב-Worker ב-W-8) — איכות 0.92.
+ *  - **PNG/GIF/BMP/WebP עם שקיפות (29.11, תיקון חוסם alpha — נספח ביקורת
+ *    29.11 §7.4.2):** שימור alpha **מלא** ב-PDF — מישורי RGB ו-Alpha
+ *    (DeviceGray) נדחסים ב-FlateDecode (CompressionStream 'deflate' = פורמט
+ *    zlib, בדיוק תחביר FlateDecode של PDF) ונכתבים כ-XObject תמונה עם
+ *    /SMask. כך ה-DOM (data:URI שקוף) וה-PDF (SMask) מציגים אותה שקיפות.
+ *    אין CompressionStream בסביבה ⇒ **compositing מוגדר** על רקע לבן
+ *    (מדיניות גלויה ומתועדת: נכס עם שקיפות מורכב על לבן — כמו דף נייר)
+ *    — לעולם לא השחרה ברירת-מחדל של canvas שקוף ⇒ JPEG.
  *  - **SVG:** אינו נתמך כאן (נכסי עיצוב SVG עוברים דרך svg-raster).
  * סביבה ללא OffscreenCanvas/createImageBitmap (Node) ⇒ null מתועד —
  * הפריט אינו מוטמע ואין נפילה שקטה (הפרוטוקול מדווח missing).
+ *
+ * **צורת הרשומה** (אחת משתיים; הכותב בוחר לפי השדה הקיים):
+ *  - אטום: `{jpeg:Uint8Array, w:number, h:number}` — DCTDecode כמקודם.
+ *  - שקוף: `{rgb:Uint8Array, smask:Uint8Array, w:number, h:number}` — שניהם
+ *    deflated (zlib); /ColorSpace /DeviceRGB ו-/DeviceGray בהתאמה.
  */
 
 /** קריאת ממדי JPEG מסמני SOF0..SOF15 (אין decode מלא — מעבר ישיר). */
@@ -53,7 +66,40 @@ function imageFormatOf(bytes, resourcePath) {
   return null;
 }
 
-/** רסטוריזציה/הכנת נכס-תמונה אחד להטמעה. @returns {Promise<{jpeg:Uint8Array,w:number,h:number}|null>} */
+/** דחיסת zlib (CompressionStream 'deflate') — בדיוק פורמט FlateDecode של PDF.
+ * @returns {Promise<Uint8Array|null>} — null כשאין CompressionStream בסביבה. */
+async function deflateBytes(u8) {
+  try {
+    if (typeof CompressionStream !== 'function') return null;
+    const stream = new Blob([u8]).stream().pipeThrough(new CompressionStream('deflate'));
+    const buf = await new Response(stream).arrayBuffer();
+    const out = new Uint8Array(buf);
+    return out.length ? out : null;
+  } catch (e) { return null; }
+}
+
+/** האם לתמונה שקיפות אמיתית (סריקת ערוץ ה-alpha ב-ImageData). */
+function imageDataHasAlpha(imgData) {
+  const d = imgData.data;
+  for (let i = 3; i < d.length; i += 4) if (d[i] !== 255) return true;
+  return false;
+}
+
+/** מישורי RGB ו-Alpha מ-ImageData (RGBA). */
+function planesOfImageData(imgData) {
+  const d = imgData.data;
+  const n = d.length >> 2;
+  const rgb = new Uint8Array(n * 3);
+  const a = new Uint8Array(n);
+  for (let i = 0, j = 0, k = 0; i < d.length; i += 4, j += 3, k++) {
+    rgb[j] = d[i]; rgb[j + 1] = d[i + 1]; rgb[j + 2] = d[i + 2];
+    a[k] = d[i + 3];
+  }
+  return { rgb, alpha: a };
+}
+
+/** רסטוריזציה/הכנת נכס-תמונה אחד להטמעה.
+ * @returns {Promise<{jpeg:Uint8Array,w:number,h:number}|{rgb:Uint8Array,smask:Uint8Array,w:number,h:number}|null>} */
 async function documentImageToJpeg(bytes, resourcePath) {
   try {
     const fmt = imageFormatOf(bytes, resourcePath);
@@ -72,7 +118,27 @@ async function documentImageToJpeg(bytes, resourcePath) {
       const ctx = canvas.getContext('2d');
       if (!ctx) return null;
       ctx.drawImage(bmp, 0, 0);
-      const outBlob = await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.92 });
+      // **תיקון alpha (29.11, §7.4.2):** קודם בדיקת שקיפות אמיתית מהפיקסלים —
+      // לא מהפורמט. תמונה אטומה ⇒ JPEG כמקודם (התנהגות D-121 הקיימת); תמונה
+      // שקופה ⇒ שימור alpha ב-PDF (SMask) או compositing-לבן מוגדר אם אין
+      // CompressionStream — לעולם לא JPEG של canvas שקוף (השחרה).
+      let imgData = null;
+      try { imgData = ctx.getImageData(0, 0, bmp.width, bmp.height); } catch (e) { imgData = null; }
+      if (imgData && imageDataHasAlpha(imgData)) {
+        const planes = planesOfImageData(imgData);
+        const rgbZ = await deflateBytes(planes.rgb);
+        const alphaZ = await deflateBytes(planes.alpha);
+        if (rgbZ && alphaZ) return { rgb: rgbZ, smask: alphaZ, w: bmp.width, h: bmp.height };
+        // אין CompressionStream ⇒ מדיניות compositing מוגדרת: רקע לבן (נייר)
+        // — גלויה ומתועדת, לא השחרת ברירת-מחדל.
+      }
+      const flat = new OffscreenCanvas(bmp.width, bmp.height);
+      const fctx = flat.getContext('2d');
+      if (!fctx) return null;
+      fctx.fillStyle = '#FFFFFF';
+      fctx.fillRect(0, 0, bmp.width, bmp.height);
+      fctx.drawImage(bmp, 0, 0);
+      const outBlob = await flat.convertToBlob({ type: 'image/jpeg', quality: 0.92 });
       const buf = new Uint8Array(await outBlob.arrayBuffer());
       return { jpeg: buf, w: bmp.width, h: bmp.height };
     } finally {
@@ -87,7 +153,7 @@ async function documentImageToJpeg(bytes, resourcePath) {
  * בניית מפת הרסטרים לכל תמונות המסמך ב-PageModel (לפי assetId — מנופה).
  * @param {object} pageModel — PageModel (pages[].images עם assetId)
  * @param {object} assetResolver — AssetResolver של הריצה (bytes לפי resourcePath)
- * @returns {Promise<Map<string,{jpeg:Uint8Array,w:number,h:number}>>} assetId → raster
+ * @returns {Promise<Map<string,{jpeg,w,h}|{rgb,smask,w,h}>>} assetId → raster
  */
 async function buildDocumentImageRasters(pageModel, assetResolver) {
   const out = new Map();

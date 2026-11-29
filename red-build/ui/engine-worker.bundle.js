@@ -301,6 +301,7 @@ var __paths = {
   "src/ui/engine-worker-main.js|../engine/output/export-api": "src/engine/output/export-api.js",
   "src/ui/engine-worker-main.js|../engine/output/svg-raster": "src/engine/output/svg-raster.js",
   "src/ui/engine-worker-main.js|../engine/output/document-image-raster": "src/engine/output/document-image-raster.js",
+  "src/ui/engine-worker-main.js|../engine/output/export-api": "src/engine/output/export-api.js",
   "src/engine/core/pipeline.js|./settings-registry": "src/engine/core/settings-registry.js",
   "src/engine/core/pipeline.js|./h3-contract": "src/engine/core/h3-contract.js",
   "src/engine/core/pipeline.js|../parser/dfa-lexer": "src/engine/parser/dfa-lexer.js",
@@ -711,13 +712,44 @@ async function handleExportRequest(msg, post) {
       return;
     }
     if (msg.kind === 'zip') {
-      const bytes = exportProjectZip(msg.text, msg.settings, { extensions: msg.extensions || null });
+      // **29.11 (השלמת D-121 — §7.4.1):** נכסי תמונות המסמך נשמרים כעת
+      // בחבילת הפרויקט (assets/<path> — בתים גולמיים, אותו מקור שהועבר
+      // לעימוד). מערך {path,bytes} עובר כאן כלאחר-heap (structured-clone) —
+      // אין מצב משותף עם התהליך הראשי.
+      const bytes = exportProjectZip(msg.text, msg.settings, { extensions: msg.extensions || null, docAssets: msg.docAssets || null });
       post({ type: 'export-result', jobId: msg.jobId, kind: 'zip', ok: true, bytes: new Uint8Array(bytes) });
       return;
     }
     post({ type: 'export-error', jobId: msg.jobId, message: `unknown export kind ${msg.kind}` });
   } catch (e) {
     post({ type: 'export-error', jobId: msg.jobId, message: e && e.message ? e.message : String(e) });
+  }
+}
+
+/** **29.11 (השלמת D-121 — §7.4.1):** טיפול import-project-zip — פתיחת חבילת
+ * פרויקט (מסמך+הגדרות+הרחבות+ערכה+נכסי תמונה) במנוע המלא שב-Worker
+ * (zip-reader חי כאן; אותה נקודת פענוח של DOCX). התוצאה חוזרת לתהליך
+ * הראשי — החלת ההגדרות/הטקסט/הנכסים היא שם (UI), לא כאן. */
+function handleImportProjectZip(msg, post) {
+  try {
+    const { importProjectZip } = require('../engine/output/export-api');
+    const u8 = msg.bytes instanceof ArrayBuffer ? new Uint8Array(msg.bytes) : (msg.bytes && msg.bytes.byteLength != null
+      ? new Uint8Array(msg.bytes.buffer, msg.bytes.byteOffset, msg.bytes.length) : null);
+    if (!u8 || !u8.length) {
+      post({ type: 'import-project-zip-result', jobId: msg.jobId, ok: false, error: 'no-bytes' });
+      return;
+    }
+    const res = importProjectZip(u8);
+    if (!res || res.ok !== true) {
+      post({ type: 'import-project-zip-result', jobId: msg.jobId, ok: false, error: res && res.error ? res.error : 'unknown' });
+      return;
+    }
+    // docAssets: מערך {path,bytes} — הבתים מועתקים ל-Uint8Array טהור לפני
+    // ה-post (בלי byteOffset — structured-clone בטוח), כמו bytes של הייצוא.
+    const docAssets = (res.docAssets || []).map(a => ({ path: String(a.path), bytes: new Uint8Array(a.bytes) }));
+    post({ type: 'import-project-zip-result', jobId: msg.jobId, ok: true, text: res.text, settings: res.settings, extensions: res.extensions || null, theme: res.theme || null, docAssets, ...(res.assetIssues && res.assetIssues.length ? { assetIssues: res.assetIssues } : {}), unknownKeys: res.unknownKeys || [], issues: res.issues || [] });
+  } catch (e) {
+    post({ type: 'import-project-zip-result', jobId: msg.jobId, ok: false, error: e && e.message ? e.message : String(e) });
   }
 }
 
@@ -753,6 +785,7 @@ function createEngineWorkerMain(post, options = {}) {
     if (msg.type === 'register-font') { handleRegisterFont(msg, post); return; }
     if (msg.type === 'register-assets') { handleRegisterAssets(msg, post); return; }
     if (msg.type === 'export-request') { handleExportRequest(msg, post); return; }
+    if (msg.type === 'import-project-zip') { handleImportProjectZip(msg, post); return; }
     const jobId = msg.jobId;
     const runTypesetJob = () => {
     try {
@@ -25939,6 +25972,28 @@ function validateRequest(msg) {
     if (msg.fontBytes != null && !(msg.fontBytes instanceof ArrayBuffer) && !(msg.fontBytes && msg.fontBytes.byteLength != null)) {
       throw new Error('protocol: fontBytes must be ArrayBuffer/TypedArray or null');
     }
+    // **29.11 (השלמת D-121 — §7.4.1):** נכסי תמונת המסמך לייצוא ZIP —
+    // מערך {path,bytes} בלבד; מסלול חוקי תחת images/ בלבד (אין .., אין
+    // תווים אסורים) — אותו ביטוי-כלל כמו בכותב ה-ZIP עצמו.
+    if (msg.docAssets != null) {
+      if (!Array.isArray(msg.docAssets)) throw new Error('protocol: docAssets must be array');
+      for (const a of msg.docAssets) {
+        if (!a || typeof a.path !== 'string' || !/^images\/[A-Za-z0-9א-ת._-]+$/.test(a.path)) {
+          throw new Error('protocol: docAssets entry path must be images/* (safe)');
+        }
+        if (!(a.bytes instanceof ArrayBuffer) && !(a.bytes && a.bytes.byteLength != null)) {
+          throw new Error('protocol: docAssets bytes must be ArrayBuffer/TypedArray');
+        }
+      }
+    }
+    return true;
+  }
+  // **29.11 (השלמת D-121 — §7.4.1):** פתיחת חבילת פרויקט ZIP במנוע ה-Worker
+  if (msg.type === 'import-project-zip') {
+    if (typeof msg.jobId !== 'string' || !msg.jobId) throw new Error('protocol: jobId required');
+    if (!(msg.bytes instanceof ArrayBuffer) && !(msg.bytes && msg.bytes.byteLength != null)) {
+      throw new Error('protocol: bytes (ArrayBuffer/TypedArray) required');
+    }
     return true;
   }
   throw new Error(`protocol: unknown message type ${msg && msg.type}`);
@@ -29588,7 +29643,12 @@ function subsetNewCmap(subset) {
 // ============ חבילת פרויקט ZIP (REQ-EXP-04) ============
 
 /**
- * ייצוא חבילת פרויקט: מסמך + הגדרות (עם settings_version) + הרחבות + תבנית ערכה.
+ * ייצוא חבילת פרויקט: מסמך + הגדרות (עם settings_version) + הרחבות + תבנית ערכה
+ * + **נכסי תמונות המסמך (29.11, השלמת D-121 — §7.4.1 של נספח הביקורת):**
+ * extras.docAssets (מערך {path,bytes}) נכתב כרשומות `assets/<path>` —
+ * בתים גולמיים, בדיוק כפי שנמדדו/הוטמעו (מקור זהה לעימוד ולייצוא). ה-manifest
+ * מועלה ל-format_version 2 ומראה את רשימת הנכסים — ייבוא v1 ישן מתעלם
+ * מרשומות שאינו מכיר (קורא לפי שמות מפורשים), ולהפך — תאימות מלאה.
  * כל החלקים JSON מובנה — אפס תבניות מחרוזות (שיעור regex-replacement).
  * @returns {Buffer} — ZIP
  */
@@ -29602,24 +29662,51 @@ function exportProjectZip(text, settings, extras = {}) {
     ? exportExtensions(extras.extensions)
     : exportExtensions({ styles: [], pages: [], images: [] });
   const themeJson = JSON.stringify(extras.theme || { 'theme-set-id': settings['theme-set-id'] || 'default' }, null, 2);
+  // **נכסי תמונה (v2):** מערך {path,bytes} — הולך ל-ZIP כ-bytes גולמיים
+  // (אין base64 — הפרדה ברורה בין ה-JSON המובנה לבינארי). מסלול safe:
+  // תחת assets/ בלבד, בלי .. — אחרת נדחה רשומה (הייצוא נכשל ברעש, לא שקט).
+  const docAssets = Array.isArray(extras.docAssets) ? extras.docAssets : [];
+  const assetEntries = [];
+  const assetList = [];
+  for (const a of docAssets) {
+    const p = String(a && a.path || '');
+    const b = a && a.bytes;
+    if (!p || !/^images\/[A-Za-z0-9א-ת._-]+$/.test(p)) {
+      throw new Error(`project-zip: illegal asset path ${JSON.stringify(p)}`);
+    }
+    const u8 = b instanceof Uint8Array ? b : (b && b.byteLength != null ? new Uint8Array(b.buffer || b, b.byteOffset || 0, b.length != null ? b.length : b.byteLength) : null);
+    if (!u8 || !u8.length) {
+      throw new Error(`project-zip: empty asset bytes for ${JSON.stringify(p)}`);
+    }
+    // המרה ל-Buffer (buildZip עובד Buffer; השימה ב-Worker מקבלת Uint8Array)
+    const buf = Buffer.from(u8);
+    assetEntries.push({ name: `assets/${p}`, data: buf });
+    assetList.push({ path: p, bytes: u8.length });
+  }
+  const parts = ['document.txt', 'settings.json', 'extensions.json', 'theme.json', ...(assetEntries.length ? ['assets/*'] : [])];
   const manifest = JSON.stringify({
     format: 'tora-typesetter-project-zip',
-    format_version: 1,
-    parts: ['document.txt', 'settings.json', 'extensions.json', 'theme.json'],
+    format_version: 2,
+    parts,
+    ...(assetList.length ? { assets: assetList } : {}),
     settings_version: 2
   }, null, 2);
-  return buildZip([
+  const entries = [
     { name: 'manifest.json', data: manifest },
     { name: 'document.txt', data: String(text || '') },
     { name: 'settings.json', data: settingsJson },
     { name: 'extensions.json', data: extensionsJson },
     { name: 'theme.json', data: themeJson }
-  ]);
+  ];
+  for (const e of assetEntries) entries.push(e);
+  return buildZip(entries);
 }
 
 /**
  * ייבוא חבילת פרויקט.
- * @returns {{ok:boolean, error?:string, text?:string, settings?:object, extensions?:object, theme?:object, unknownKeys?:Array, issues?:Array}}
+ * **v2 (29.11):** רשומות `assets/<path>` (תמונות המסמך) מוחזרות כ-docAssets —
+ * מערך {path,bytes} גולמי; חבילות v1 ללא נכסים ⇒ מערך ריק (תאימות מלאה).
+ * @returns {{ok:boolean, error?:string, text?:string, settings?:object, extensions?:object, theme?:object, docAssets?:Array<{path:string,bytes:Uint8Array}>, unknownKeys?:Array, issues?:Array}}
  */
 function importProjectZip(bytes) {
   if (typeof Buffer === 'undefined') return { ok: false, error: 'no-buffer' };
@@ -29646,11 +29733,26 @@ function importProjectZip(bytes) {
   let theme = null;
   const themeE = entry('theme.json');
   if (themeE) { try { theme = JSON.parse(utf8Decode(themeE.data)); } catch (e) { return { ok: false, error: `theme:${e.message}` }; } }
+  // **נכסי תמונה (v2):** כל רשומה שמתחילה ב-assets/ — המסלול חייב להיות
+  // תחת images/ ובטוח; רשומה חריגה מדווחת ומדולגת (לא נפילת כל הייבוא,
+  // לא הזרקת נתיב שרירותי למאגר הנכסים). הסופרים מדווחים ב-issues.
+  const docAssets = [];
+  const assetIssues = [];
+  for (const e of zip.entries) {
+    if (!e || typeof e.name !== 'string' || !e.name.startsWith('assets/')) continue;
+    const p = e.name.slice('assets/'.length);
+    if (!/^images\/[A-Za-z0-9א-ת._-]+$/.test(p)) { assetIssues.push({ path: p, reason: 'illegal-path' }); continue; }
+    const data = e.data instanceof Uint8Array ? e.data : (e.data && e.data.byteLength != null ? new Uint8Array(e.data) : null);
+    if (!data || !data.length) { assetIssues.push({ path: p, reason: 'empty' }); continue; }
+    docAssets.push({ path: p, bytes: data });
+  }
   return {
     ok: true,
     text: utf8Decode(docE.data),
     settings: proj.settings,
     extensions, theme,
+    docAssets,
+    ...(assetIssues.length ? { assetIssues } : {}),
     unknownKeys: proj.unknownKeys,
     issues: proj.issues
   };
@@ -32041,9 +32143,13 @@ function writePdf(opts) {
     // המפתחות שנמצאו בעמודים ובכלל. חסר רסטר (נכס לא פוענח/סביבה בלי
     // OffscreenCanvas) ⇒ התמונה אינה מצוירת ואינה מוטמעת — המפתחות
     // מדווחים על ידי הפרוטוקול (missing), לא השמטה שקטה בכותב.
+    // **תיקון alpha (29.11, §7.4.2):** רסטר מסמך הוא אחד משניים — אטום
+    // ({jpeg} — DCTDecode כמקודם) או שקוף ({rgb,smask} — FlateDecode+SMask,
+    // הוכן ב-document-image-raster מנתוני הפיקסלים). עיטורי W-8 נשארים
+    // jpeg בלבד (עברו רסטוריזציה מ-SVG — אין להם שקיפות מקור).
     for (const im of (pg.images || [])) {
       const raster = im && im.assetId != null && docImages ? docImages.get(String(im.assetId)) : null;
-      if (!raster || !raster.jpeg) continue;
+      if (!raster || !(raster.jpeg || (raster.rgb && raster.smask))) continue;
       if (!imageByRaster.has(raster)) {
         const entry = { raster, id: pdf.reserve(), name: `Im${imageEntries.length + 1}` };
         imageByRaster.set(raster, entry);
@@ -32052,6 +32158,21 @@ function writePdf(opts) {
     }
   }
   for (const entry of imageEntries) {
+    if (entry.raster.rgb && entry.raster.smask) {
+      // **תיקון alpha (29.11, §7.4.2):** תמונת מסמך שקופה — שני אובייקטים:
+      // התמונה (DeviceRGB FlateDecode) + /SMask (DeviceGray FlateDecode).
+      // הנתונים כבר נדחסו ב-zlib (CompressionStream 'deflate') — פורמט
+      // FlateDecode של PDF מילולית. שקיפות נשמרת זהה ל-DOM (data:URI).
+      const rgb = entry.raster.rgb;
+      const sm = entry.raster.smask;
+      const smaskId = pdf.reserve();
+      entry.smaskId = smaskId;
+      const head = Buffer.from(`<< /Type /XObject /Subtype /Image /Width ${entry.raster.w} /Height ${entry.raster.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode /SMask ${smaskId} 0 R /Length ${rgb.length} >>\nstream\n`, 'latin1');
+      pdf.put(entry.id, Buffer.concat([head, Buffer.from(rgb), Buffer.from('\nendstream', 'latin1')]));
+      const shead = Buffer.from(`<< /Type /XObject /Subtype /Image /Width ${entry.raster.w} /Height ${entry.raster.h} /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /FlateDecode /Length ${sm.length} >>\nstream\n`, 'latin1');
+      pdf.put(smaskId, Buffer.concat([shead, Buffer.from(sm), Buffer.from('\nendstream', 'latin1')]));
+      continue;
+    }
     const jpeg = entry.raster.jpeg;
     const head = Buffer.from(`<< /Type /XObject /Subtype /Image /Width ${entry.raster.w} /Height ${entry.raster.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>\nstream\n`, 'latin1');
     pdf.put(entry.id, Buffer.concat([head, Buffer.from(jpeg), Buffer.from('\nendstream', 'latin1')]));
@@ -32103,7 +32224,7 @@ function writePdf(opts) {
     for (const im of (pg.images || [])) {
       if (!im || im.x == null || im.y == null || im.w == null || im.h == null) continue;
       const raster = im.assetId != null && docImages ? docImages.get(String(im.assetId)) : null;
-      if (!raster || !raster.jpeg) continue;
+      if (!raster || !(raster.jpeg || (raster.rgb && raster.smask))) continue;
       const entry = imageByRaster.get(raster);
       if (!entry) continue;
       const ixPt = im.x * PX_TO_PT;
@@ -33959,22 +34080,35 @@ module.exports = { svgNeedsRaster, rasterSvgToJpeg, rasterImageSourceToJpeg, ima
 
 };
 __modules["src/engine/output/document-image-raster.js"] = function (require, module, exports) {
-// src/engine/output/document-image-raster.js — תמונות מסמך → JPEG להטמעה ב-PDF (D-121)
+// src/engine/output/document-image-raster.js — תמונות מסמך → הטמעה ב-PDF (D-121)
 'use strict';
 
 /**
- * **D-121 (30.11 — הכרעת משתמש #4 "להוסיף תמיכה לתמונות"):** עד כאן תמונות
+ * **D-121 (29.11 — הכרעת משתמש #4 "להוסיף תמיכה לתמונות"):** עד כאן תמונות
  * המסמך (פריטי inline מהדקדוק `#path/to/img.png.c50#`) הוצהרו, נמדדו
  * והוצבו ב-PageModel — אך **לא הוטמעו ב-PDF כלל** (רק עיטורי רקע/שערים
  * עברו דרך מנגנון ה-raster של W-8). מודול זה ממיר בתים של נכס-תמונה
- * לרשומת JPEG להטמעה (DCTDecode) בכותב ה-PDF:
- *  - **JPEG (jpg/jpeg):** מעבר ישיר של הבתים המקוריים (ללא קידוד-מחדש —
- *    ללא איבוד איכות) + קריאת הממדים מסמני SOF.
- *  - **PNG/GIF/BMP/WebP:** פענוח וקידוד-מחדש JPEG דרך createImageBitmap +
- *    OffscreenCanvas (אותו מנגנון שהוכח ב-Worker ב-W-8) — איכות 0.92.
+ * לרשומת הטמעה בכותב ה-PDF:
+ *  - **JPEG (jpg/jpeg):** מעבר ישיר של הבתים המקוריים (DCTDecode — ללא
+ *    קידוד-מחדש וללא איבוד איכות) + קריאת הממדים מסמני SOF.
+ *  - **PNG/GIF/BMP/WebP אטומים:** פענוח וקידוד-מחדש JPEG דרך createImageBitmap
+ *    + OffscreenCanvas (אותו מנגנון שהוכח ב-Worker ב-W-8) — איכות 0.92.
+ *  - **PNG/GIF/BMP/WebP עם שקיפות (29.11, תיקון חוסם alpha — נספח ביקורת
+ *    29.11 §7.4.2):** שימור alpha **מלא** ב-PDF — מישורי RGB ו-Alpha
+ *    (DeviceGray) נדחסים ב-FlateDecode (CompressionStream 'deflate' = פורמט
+ *    zlib, בדיוק תחביר FlateDecode של PDF) ונכתבים כ-XObject תמונה עם
+ *    /SMask. כך ה-DOM (data:URI שקוף) וה-PDF (SMask) מציגים אותה שקיפות.
+ *    אין CompressionStream בסביבה ⇒ **compositing מוגדר** על רקע לבן
+ *    (מדיניות גלויה ומתועדת: נכס עם שקיפות מורכב על לבן — כמו דף נייר)
+ *    — לעולם לא השחרה ברירת-מחדל של canvas שקוף ⇒ JPEG.
  *  - **SVG:** אינו נתמך כאן (נכסי עיצוב SVG עוברים דרך svg-raster).
  * סביבה ללא OffscreenCanvas/createImageBitmap (Node) ⇒ null מתועד —
  * הפריט אינו מוטמע ואין נפילה שקטה (הפרוטוקול מדווח missing).
+ *
+ * **צורת הרשומה** (אחת משתיים; הכותב בוחר לפי השדה הקיים):
+ *  - אטום: `{jpeg:Uint8Array, w:number, h:number}` — DCTDecode כמקודם.
+ *  - שקוף: `{rgb:Uint8Array, smask:Uint8Array, w:number, h:number}` — שניהם
+ *    deflated (zlib); /ColorSpace /DeviceRGB ו-/DeviceGray בהתאמה.
  */
 
 /** קריאת ממדי JPEG מסמני SOF0..SOF15 (אין decode מלא — מעבר ישיר). */
@@ -34014,7 +34148,40 @@ function imageFormatOf(bytes, resourcePath) {
   return null;
 }
 
-/** רסטוריזציה/הכנת נכס-תמונה אחד להטמעה. @returns {Promise<{jpeg:Uint8Array,w:number,h:number}|null>} */
+/** דחיסת zlib (CompressionStream 'deflate') — בדיוק פורמט FlateDecode של PDF.
+ * @returns {Promise<Uint8Array|null>} — null כשאין CompressionStream בסביבה. */
+async function deflateBytes(u8) {
+  try {
+    if (typeof CompressionStream !== 'function') return null;
+    const stream = new Blob([u8]).stream().pipeThrough(new CompressionStream('deflate'));
+    const buf = await new Response(stream).arrayBuffer();
+    const out = new Uint8Array(buf);
+    return out.length ? out : null;
+  } catch (e) { return null; }
+}
+
+/** האם לתמונה שקיפות אמיתית (סריקת ערוץ ה-alpha ב-ImageData). */
+function imageDataHasAlpha(imgData) {
+  const d = imgData.data;
+  for (let i = 3; i < d.length; i += 4) if (d[i] !== 255) return true;
+  return false;
+}
+
+/** מישורי RGB ו-Alpha מ-ImageData (RGBA). */
+function planesOfImageData(imgData) {
+  const d = imgData.data;
+  const n = d.length >> 2;
+  const rgb = new Uint8Array(n * 3);
+  const a = new Uint8Array(n);
+  for (let i = 0, j = 0, k = 0; i < d.length; i += 4, j += 3, k++) {
+    rgb[j] = d[i]; rgb[j + 1] = d[i + 1]; rgb[j + 2] = d[i + 2];
+    a[k] = d[i + 3];
+  }
+  return { rgb, alpha: a };
+}
+
+/** רסטוריזציה/הכנת נכס-תמונה אחד להטמעה.
+ * @returns {Promise<{jpeg:Uint8Array,w:number,h:number}|{rgb:Uint8Array,smask:Uint8Array,w:number,h:number}|null>} */
 async function documentImageToJpeg(bytes, resourcePath) {
   try {
     const fmt = imageFormatOf(bytes, resourcePath);
@@ -34033,7 +34200,27 @@ async function documentImageToJpeg(bytes, resourcePath) {
       const ctx = canvas.getContext('2d');
       if (!ctx) return null;
       ctx.drawImage(bmp, 0, 0);
-      const outBlob = await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.92 });
+      // **תיקון alpha (29.11, §7.4.2):** קודם בדיקת שקיפות אמיתית מהפיקסלים —
+      // לא מהפורמט. תמונה אטומה ⇒ JPEG כמקודם (התנהגות D-121 הקיימת); תמונה
+      // שקופה ⇒ שימור alpha ב-PDF (SMask) או compositing-לבן מוגדר אם אין
+      // CompressionStream — לעולם לא JPEG של canvas שקוף (השחרה).
+      let imgData = null;
+      try { imgData = ctx.getImageData(0, 0, bmp.width, bmp.height); } catch (e) { imgData = null; }
+      if (imgData && imageDataHasAlpha(imgData)) {
+        const planes = planesOfImageData(imgData);
+        const rgbZ = await deflateBytes(planes.rgb);
+        const alphaZ = await deflateBytes(planes.alpha);
+        if (rgbZ && alphaZ) return { rgb: rgbZ, smask: alphaZ, w: bmp.width, h: bmp.height };
+        // אין CompressionStream ⇒ מדיניות compositing מוגדרת: רקע לבן (נייר)
+        // — גלויה ומתועדת, לא השחרת ברירת-מחדל.
+      }
+      const flat = new OffscreenCanvas(bmp.width, bmp.height);
+      const fctx = flat.getContext('2d');
+      if (!fctx) return null;
+      fctx.fillStyle = '#FFFFFF';
+      fctx.fillRect(0, 0, bmp.width, bmp.height);
+      fctx.drawImage(bmp, 0, 0);
+      const outBlob = await flat.convertToBlob({ type: 'image/jpeg', quality: 0.92 });
       const buf = new Uint8Array(await outBlob.arrayBuffer());
       return { jpeg: buf, w: bmp.width, h: bmp.height };
     } finally {
@@ -34048,7 +34235,7 @@ async function documentImageToJpeg(bytes, resourcePath) {
  * בניית מפת הרסטרים לכל תמונות המסמך ב-PageModel (לפי assetId — מנופה).
  * @param {object} pageModel — PageModel (pages[].images עם assetId)
  * @param {object} assetResolver — AssetResolver של הריצה (bytes לפי resourcePath)
- * @returns {Promise<Map<string,{jpeg:Uint8Array,w:number,h:number}>>} assetId → raster
+ * @returns {Promise<Map<string,{jpeg,w,h}|{rgb,smask,w,h}>>} assetId → raster
  */
 async function buildDocumentImageRasters(pageModel, assetResolver) {
   const out = new Map();
