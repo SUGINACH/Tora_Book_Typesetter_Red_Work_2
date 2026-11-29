@@ -83,7 +83,10 @@ function exportHtmlFromModel(model, settings, doc, meta = {}) {
   // אין עוד הוספת קישורים ידנית כאן (מנע סטייה בין התצוגה לייצוא).
   const tocLinks = (model.document && Array.isArray(model.document.tocLinks)) ? model.document.tocLinks : [];
   for (const mp of model.pages) {
-    pagesHtml.push(elementOuterHtml(renderModelPage(mp, settings, doc, { tocLinks })));
+    // **שלב G (29.11 — TYP-SHAPING-01):** ספק הגופנים המעוצבים עובר למקרין —
+    // מילים עם רשומות sg (measure-impl='shaped') מוקרנות כאן גם הן ממתארי
+    // הגליף (GID) ולא דרך textContent שהדפדפן מעצב מחדש — תצוגה=ייצוא=PDF.
+    pagesHtml.push(elementOuterHtml(renderModelPage(mp, settings, doc, { tocLinks, shapedGlyphs: meta.shapedGlyphs || null })));
   }
   const sizeMm = pageMmOf(settings);
   const pageRules = settings['export-html-page-rules'] !== false

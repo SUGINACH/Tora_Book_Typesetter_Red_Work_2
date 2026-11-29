@@ -88,8 +88,13 @@ function contoursToPath(contours) {
  *   errorOf?:(gid:number)=>string|null}}
  */
 function createGlyphOutlineSource(bytes) {
-  if (!bytes || !bytes.length) return { ok: false, error: 'no-bytes' };
+  if (!bytes) return { ok: false, error: 'no-bytes' };
+  // **תיקון שלב G (29.11, בדיקה חיה):** הספק בתהליך הראשי מוסר ArrayBuffer
+  // גולמי (bytesRaw) — ל-ArrayBuffer אין .length (רק .byteLength) והבדיקה
+  // הקודמת דחתה אותו כ-no-bytes ⇒ כל מילה מעוצבת נפלה לטקסט בדפדפן (ב-Node
+  // עבר כי הועבר Buffer). מנרמלים קודם, בודקים אורך אחרי הנרמול.
   const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  if (!u8.length) return { ok: false, error: 'no-bytes' };
   const parsed = fm.parseFont(u8);
   if (!parsed || !parsed.ok) return { ok: false, error: 'unparseable:' + (parsed && parsed.error) };
   const font = parsed.font;

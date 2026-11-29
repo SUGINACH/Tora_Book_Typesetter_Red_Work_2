@@ -22,6 +22,9 @@ const { scrubPUAText } = require('../core/pua-text');
 const { familyOfFontKey } = require('../typography/font-keys');
 const { resolveAssetRef } = require('../decoration/asset-registry');
 const { PT_CLASS, bgRgba, fontStack } = require('./line-font'); // **W-2 (שארית cutover):** עזרי-הסגנון — מקור יחיד; dom-renderer אינו נאגד עוד בבאנדל
+// **TYP-SHAPING-01 שלב G (29.11):** מקור מתארי הגליף לציור GID נאמן ב-DOM/HTML
+// (רינדר מתווי-גליף — הדפדפן אינו מעצב עוד את ה-Unicode של מילים מעוצבות).
+const { outlineSourceFor } = require('../typography/glyph-outlines');
 
 const PT_TO_PX = 96 / 72;
 const px2 = (v) => Math.round(v * 100) / 100;
@@ -61,7 +64,133 @@ function appendLineSep(container, doc, isFirstLogicalLine) {
   }
 }
 
-function renderModelLine(ml, doc, relX, relY) {
+// ─── TYP-SHAPING-01 שלב G (29.11): הקרנת GID ב-DOM/HTML — מתארי גליף מהמודל ───
+/**
+ * מילה עם רשומת glyph מעוצבת (wd.sg — שלב E) מצוירת מהגליפים והמיקומים
+ * שבמודל, באותה מתמטיקה כמו emitShapedWord ב-PDF (שלב F, 17cc000):
+ * הסגמנטים כבר בסדר חזותי (UAX#9 L2 — materialize); ריצת RTL מצוירת
+ * בהיפוך פלט-הריצה (שמאל→ימין); סקאלה = רוחב-המודל ÷ סך-יחידות-העיצוב
+ * (אין מקור מדידה שני); מיקום פר-גליף מהתקדמויות + היסטי x/y של ה-shaping.
+ * שכבת-טקסט שקופה שומרת בחירה/העתקה/נגישות ואת ספירת המילים של האודיט
+ * החי (חוזה §8.2) — הדיו עצמו מהמסלולים בלבד, מקור סמכות אחד.
+ *
+ * גופן/גליף חסר או סביבה בלי SVG API = אבחון גלוי (dataset + onDiagnostic)
+ * ונפילה מאובחנת לטקסט — לא השלמה שקטה ולא קריסת עמוד שלמה. גופני CFF
+ * אינם בהיקף (כמו subsetting ה-GID של שלב F ב-PDF — no-glyf-loca) —
+ * שגיאה מקודדת, לא ציור שגוי.
+ *
+ * @returns {boolean} האם הוקרן דיו-גליף (true) או שהמילה נפלה לטקסט (false)
+ */
+function appendShapedWord(span, wd, ml, doc, sctx) {
+  const sg = wd.sg;
+  if (!sg || sg.v !== 1 || !Array.isArray(sg.segs) || !sg.segs.length) return false;
+  if (!sctx || typeof sctx.provider !== 'function') {
+    if (sctx) sctx.diags.push({ kind: 'pmr-shaped-provider-missing' });
+    return false;
+  }
+  if (typeof doc.createElementNS !== 'function') {
+    sctx.diags.push({ kind: 'pmr-shaped-no-svg-api' });
+    return false;
+  }
+  // פענוח כל גופני המילה קודם — אין ציור חלקי (כל הפרוסות או כלום)
+  const fonts = [];
+  for (const seg of sg.segs) {
+    const fnt = ml.shapedFonts ? ml.shapedFonts[seg.f] : null;
+    if (!fnt) {
+      sctx.diags.push({ kind: 'pmr-shaped-font-missing', fontId: null, reason: 'no-font-entry' });
+      return false;
+    }
+    const key = String(fnt.fontId) + '|' + String(fnt.sourceHash);
+    let src = sctx.sources.get(key);
+    if (src === undefined) {
+      // **שלב G:** חריגה מהספק אינה מפילה את העמוד — נפילה מאובחנת לטקסט עם הסיבה
+      let res = null, provErr = null;
+      try { res = sctx.provider(fnt.fontId, fnt.sourceHash); } catch (e) { provErr = e && e.message; }
+      if (!res || !res.bytes) {
+        sctx.sources.set(key, null);
+        sctx.diags.push({ kind: 'pmr-shaped-font-missing', fontId: fnt.fontId, reason: provErr ? 'provider-threw:' + provErr : 'unresolved' });
+        return false;
+      }
+      const os = outlineSourceFor(res.bytes);
+      if (!os || !os.ok) {
+        sctx.sources.set(key, null);
+        sctx.diags.push({ kind: 'pmr-shaped-font-parse-failed', fontId: fnt.fontId, error: os && os.error });
+        return false;
+      }
+      src = os;
+      sctx.sources.set(key, src);
+    }
+    if (src === null) {
+      sctx.diags.push({ kind: 'pmr-shaped-font-missing', fontId: fnt.fontId, reason: 'unresolved' });
+      return false;
+    }
+    fonts.push(src);
+  }
+  // קו-בסיס — אותה העדפה כמו ה-PDF: מילה ← שורה ← נוסחת הנפילה (emitLines)
+  const baselineAbs = wd.baselineY != null ? wd.baselineY
+    : (ml.baselineY != null ? ml.baselineY
+      : ml.y + ml.h - (ml.sizePt != null ? ml.sizePt : 12) * PT_TO_PX * 0.78);
+  const baselineRel = baselineAbs - ml.y; // ה-span יושב ב-top:0 של השורה
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = doc.createElementNS(NS, 'svg');
+  svg.setAttribute('class', 'w-glyphs');
+  svg.setAttribute('aria-hidden', 'true'); // הטקסט הסמנטי בשכבה השקופה — המסלולים דקורטיביים
+  svg.setAttribute('width', String(px2(wd.w)));
+  svg.setAttribute('height', String(px2(ml.h)));
+  svg.setAttribute('viewBox', `0 0 ${px2(wd.w)} ${px2(ml.h)}`);
+  if (svg.style) {
+    svg.style.position = 'absolute';
+    svg.style.left = '0';
+    svg.style.top = '0';
+    svg.style.overflow = 'visible'; // דיו חורג (ניקוד עליון) אינו נחתך — כמו ב-PDF
+    svg.style.pointerEvents = 'none';
+  }
+  let painted = 0;
+  for (let si = 0; si < sg.segs.length; si++) {
+    const seg = sg.segs[si];
+    const src = fonts[si];
+    let totalUnits = 0;
+    for (const g of seg.g) totalUnits += g[2];
+    if (!(totalUnits > 0) || !(seg.w > 0)) continue; // פרוסת תווי-בקרה — אפס דיו (כמו ה-PDF)
+    const scale = seg.w / totalUnits; // px ליחידת גופן — מהמודל בלבד
+    const glyphsPaint = seg.rev ? seg.g.slice().reverse() : seg.g;
+    let flowPx = seg.o;
+    for (const g of glyphsPaint) {
+      const gid = g[0];
+      const originX = flowPx + g[4] * scale;      // היסט x מה-shaping
+      const originY = baselineRel - g[5] * scale;  // היסט y (מעלה חיובי)
+      if (src.has(gid)) {
+        const d = src.pathOf(gid);
+        if (d) {
+          const path = doc.createElementNS(NS, 'path');
+          path.setAttribute('d', d);
+          const s6 = Math.round(scale * 1e6) / 1e6;
+          path.setAttribute('transform', `translate(${px2(originX)} ${px2(originY)}) scale(${s6} ${-s6})`);
+          path.setAttribute('fill', 'currentColor'); // צבע המילה מה-CSS של ה-span
+          svg.appendChild(path);
+          painted++;
+        }
+      } else if (!sctx.missingGids.has(gid)) {
+        sctx.missingGids.add(gid);
+        sctx.diags.push({ kind: 'pmr-shaped-gid-missing', fontId: ((ml.shapedFonts || [])[seg.f] || {}).fontId || null, gid });
+      }
+      flowPx += g[2] * scale; // התקדמות המודל — אחרי קביעת המיקום (כמו ה-PDF)
+    }
+  }
+  // שכבת-טקסט שקופה — בחירה/העתקה/נגישות; הדיו מהמסלולים בלבד
+  const txt = doc.createElement('span');
+  txt.className = 'w-text';
+  if (txt.style) txt.style.color = 'transparent';
+  txt.textContent = scrubPUAText(wd.text);
+  span.classList.add('w--shaped');
+  if (span.style) span.style.width = `${px2(wd.w)}px`; // תיבת המילה מהמודל (לא מהדפדפן)
+  span.appendChild(svg);
+  span.appendChild(txt);
+  void painted; // אפס מסלולים חוקי (מילת בקרה/רווח) — הטקסט שקוף והדיו אפס, כמו ב-PDF
+  return true;
+}
+
+function renderModelLine(ml, doc, relX, relY, sctx) {
   const el = doc.createElement('div');
   el.className = 'line'
     + (ml.isLast ? ' line--last' : '')
@@ -117,7 +246,18 @@ function renderModelLine(ml, doc, relX, relY) {
     if (fam) span.style.fontFamily = fam;
     const col = nonBlack(wd.color);
     if (col) span.style.color = col;
-    span.textContent = scrubPUAText(wd.text);
+    // **שלב G (29.11):** מילה מעוצבת — דיו מהגליפים שבמודל (wd.sg) ולא
+    // מ-shaping של הדפדפן; הטקסט נשאר כשכבה סמנטית שקופה. נפילה לטקסט
+    // רק עם אבחון גלוי (dataset.shapedInk + onDiagnostic) — לא שקטה.
+    if (wd.sg) {
+      const shapedOk = appendShapedWord(span, wd, ml, doc, sctx);
+      if (!shapedOk) {
+        span.dataset.shapedInk = 'fallback';
+        span.textContent = scrubPUAText(wd.text);
+      }
+    } else {
+      span.textContent = scrubPUAText(wd.text);
+    }
     el.appendChild(span);
   }
   return el;
@@ -180,6 +320,11 @@ function renderModelDecoration(d, doc, diags) {
  */
 function renderModelPage(mp, settings, doc, opts = {}) {
   const diags = [];
+  // **שלב G (29.11):** הקשר הקרנת הגליפים — ספק הגופנים המעוצבים מהקריאה
+  // (תצוגה חיה: preview-tab; ייצוא HTML: exportHtmlFromModel — שניהם מספקים
+  // את אותם בתים שנמדדו/עוצבו ב-Worker לפי זהות תוכן fontId|sourceHash).
+  // מודל עם רשומות sg בלי ספק = אבחון גלוי — לא השלמה שקטה.
+  const sctx = { provider: typeof opts.shapedGlyphs === 'function' ? opts.shapedGlyphs : null, sources: new Map(), missingGids: new Set(), diags };
   const geo = mp.geometry || {};
   const root = doc.createElement('article');
   root.className = (PT_CLASS[mp.type] || 'page') + ' pmr-page';
@@ -219,13 +364,13 @@ function renderModelPage(mp, settings, doc, opts = {}) {
     wrap.style.width = `${px2(mp.shaar.box.w)}px`;
     wrap.style.height = `${px2(mp.shaar.box.h)}px`;
     for (const ln of mp.lines.filter(l => l.area === 'structural')) {
-      wrap.appendChild(renderModelLine(ln, doc, mp.shaar.box.x, mp.shaar.box.y));
+      wrap.appendChild(renderModelLine(ln, doc, mp.shaar.box.x, mp.shaar.box.y, sctx));
     }
     root.appendChild(wrap);
   } else if ((mp.lines || []).some(l => l.area === 'structural')) {
     // שורות מובנות בלי תיבה (TOC/כותרת הערות) — מוקרנות ישירות בקואורדינטות העמוד
     for (const ln of mp.lines.filter(l => l.area === 'structural')) {
-      root.appendChild(renderModelLine(ln, doc, 0, 0));
+      root.appendChild(renderModelLine(ln, doc, 0, 0, sctx));
     }
   }
 
@@ -267,7 +412,7 @@ function renderModelPage(mp, settings, doc, opts = {}) {
     for (const ln of mp.lines.filter(l => l.area === 'spanning')) {
       appendLineSep(band, doc, firstSpanningLine); // **RC-A1:** רווח בין שורות הפס
       firstSpanningLine = false;
-      band.appendChild(renderModelLine(ln, doc, mp.spanning.x, mp.spanning.y));
+      band.appendChild(renderModelLine(ln, doc, mp.spanning.x, mp.spanning.y, sctx));
     }
     root.appendChild(band);
   }
@@ -291,7 +436,7 @@ function renderModelPage(mp, settings, doc, opts = {}) {
       // **RC-A1:** רווח בין שורות של אותו פס (אותו token) — לא בין פסים שונים
       appendLineSep(mbWrap, doc, prevMidBandToken == null || ln.sourceTokenId !== prevMidBandToken);
       prevMidBandToken = ln.sourceTokenId != null ? ln.sourceTokenId : null;
-      mbWrap.appendChild(renderModelLine(ln, doc, 0, 0));
+      mbWrap.appendChild(renderModelLine(ln, doc, 0, 0, sctx));
     }
     root.appendChild(mbWrap);
   }
@@ -323,7 +468,7 @@ function renderModelPage(mp, settings, doc, opts = {}) {
         if (ln.sizePt != null) h.style.fontSize = `${px2(ln.sizePt * PT_TO_PX)}px`;
         const fam = familyOf((ln.words || [])[0] && ln.words[0].fontKey);
         if (fam) h.style.fontFamily = fam;
-        h.textContent = scrubPUATText((ln.words || []).map(w => w.text).join(' '));
+        h.textContent = scrubPUAText((ln.words || []).map(w => w.text).join(' '));
         enWrap.appendChild(h);
         continue;
       }
@@ -335,7 +480,7 @@ function renderModelPage(mp, settings, doc, opts = {}) {
       note.style.left = `${px2(ln.x)}px`;
       note.style.top = `${px2(ln.y)}px`;
       note.style.width = `${px2(ln.w)}px`;
-      note.appendChild(renderModelLine(ln, doc, ln.x, ln.y));
+      note.appendChild(renderModelLine(ln, doc, ln.x, ln.y, sctx));
       enWrap.appendChild(note);
     }
     root.appendChild(enWrap);
@@ -360,7 +505,7 @@ function renderModelPage(mp, settings, doc, opts = {}) {
     colEl.dataset.modelHeight = String(colHeight);
     colEl.dataset.modelBottom = String(colTops[ci] + colHeight);
     for (const ln of mp.lines.filter(l => l.area === 'column' && l.col === ci && l.projected !== false && l.midBand !== true)) {
-      colEl.appendChild(renderModelLine(ln, doc, c.x, colTops[ci]));
+      colEl.appendChild(renderModelLine(ln, doc, c.x, colTops[ci], sctx));
     }
     colsWrap.appendChild(colEl);
   });
@@ -423,7 +568,7 @@ function renderModelPage(mp, settings, doc, opts = {}) {
     for (const ln of own) {
       appendLineSep(el, doc, firstOwnLine);
       firstOwnLine = false;
-      el.appendChild(renderModelLine(ln, doc, sn.x, sn.yTop));
+      el.appendChild(renderModelLine(ln, doc, sn.x, sn.yTop, sctx));
     }
     if (!own.length && sn.text) {
       // רשומה בלי שורות מוקרנות — דיאגנוסטיק גלוי; הטקסט אינו נעלם (§2.4)
@@ -447,7 +592,7 @@ function renderModelPage(mp, settings, doc, opts = {}) {
   for (const ln of marginLines) {
     if (claimed.has(ln.id)) continue;
     diags.push({ kind: 'pmr-margin-line-orphan', lineId: ln.id || null });
-    const el = renderModelLine(ln, doc, 0, 0);
+    const el = renderModelLine(ln, doc, 0, 0, sctx);
     el.classList.add('pmr-orphan-margin');
     root.appendChild(el);
   }

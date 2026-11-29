@@ -155,6 +155,9 @@ function buildPreviewTab(doc, opts) {
   function buildPageEl(page) {
     const el = renderModelPage(page, virtual.settings, doc, {
       tocLinks: virtual.tocLinks,
+      // **שלב G (TYP-SHAPING-01):** ספק גופנים מעוצבים — מילים עם רשומות sg
+      // מצוירות ממתארי הגליף שבמודל; בלי ספק/גופן המקרין מדווח אבחון גלוי.
+      shapedGlyphs: opts.shapedGlyphs || null,
       onDiagnostic: (d) => { if (opts.onModelDiagnostic) opts.onModelDiagnostic(page.index, d); }
     });
     el.classList.add('preview-page');

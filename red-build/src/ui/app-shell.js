@@ -274,10 +274,24 @@ function createApp(doc, opts = {}) {
     onDebugDownload: (pageIndex) => opts.onDebugDownload && opts.onDebugDownload(buildDebugJson(pageIndex), pageIndex),
     // **S12 (REQ-EXP-01..04):** נתיב הייצוא האחיד — מקור יחיד לטקסט/הגדרות/הרחבות.
     onExport: (kind) => onExportRequest(kind),
+    // **שלב G (29.11 — TYP-SHAPING-01):** ספק גופנים מעוצבים למקרין — התצוגה
+    // החיה מציירת GID-ים מהמודל (מתארי גליף) במקום shaping של הדפדפן.
+    shapedGlyphs: (opts.imudLibrary && typeof opts.imudLibrary.shapedFontProvider === 'function')
+      ? opts.imudLibrary.shapedFontProvider() : null,
     // **פרוסה 3 (§2.3/§2.6-5):** שגיאת פרופיל ודיאגנוסטיקות מקרין המודל — גלויות
     // בפס המצב (אין השתקה; שום פריט לא נעלם בשקט).
     onProfileError: (msg) => status.setNotice('שגיאת תצוגה: ' + msg),
-    onModelDiagnostic: (pageIndex, d) => status.setNotice(`אבחון תצוגה (עמוד ${pageIndex + 1}): ${d.kind}`)
+    onModelDiagnostic: (pageIndex, d) => {
+      // **שלב G (29.11):** אבחון גלוי ומפורט — גוף/גליף חסר מדווח עם זהות
+      // וסיבה (לא רק סוג) — אחרת אין למשתמש/מאמת דרך לדעת מה נפל ולמה.
+      const detail = [
+        d.fontId != null ? `גופן ${String(d.fontId).slice(0, 18)}` : null,
+        d.gid != null ? `gid ${d.gid}` : null,
+        d.reason ? `סיבה: ${d.reason}` : null,
+        d.error ? `שגיאה: ${d.error}` : null
+      ].filter(Boolean).join(' · ');
+      status.setNotice(`אבחון תצוגה (עמוד ${pageIndex + 1}): ${d.kind}${detail ? ' — ' + detail : ''}`);
+    }
   });
 
   const testing = buildTestingTab(doc, {
@@ -508,6 +522,11 @@ function createApp(doc, opts = {}) {
       // שירשרה אותה כבר בדרך; זו אינה שגיאת מנוע אמיתית ואין להציג "שגיאה" למשתמש.
       if (msg === RESTART_ERROR) return;
       status.setEngineState('error', { message: msg });
+      // **שלב G (29.11, בדיקה חיה):** כישלון עימוד השאיר את הדגלים מאופסים
+      // (heavyDirty=false) בעוד התוצאה המוצגת ישנה מול ההגדרות — הייצוא היה
+      // מוציא בשקט את התוצאה הישנה (פער שקט תצוגה↔ייצוא, בדיוק מה ש-S5.2
+      // נועד למנוע). כישלון ⇒ התוצאה מיושנת ⇒ ⚡ חוזר עד עימוד מוצלח.
+      if (result) markHeavyDirty('העימוד נכשל — התוצאה המוצגת ישנה (⚡ לניסיון חוזר)');
     });
     });
   }
@@ -734,7 +753,14 @@ function createApp(doc, opts = {}) {
           status.setNotice('ייצוא HTML דורש PageModel — אין נתיב חלופי (הפעילו עימוד מחדש).');
           return { ok: false, kind, reason: 'no-page-model' };
         }
-        const html = exportHtmlFromModel(pageModelObj, settings, doc, { title: (result.metadata && result.metadata['ספר']) || 'ספר', fontCss });
+        const html = exportHtmlFromModel(pageModelObj, settings, doc, {
+          title: (result.metadata && result.metadata['ספר']) || 'ספר',
+          fontCss,
+          // **שלב G (29.11 — TYP-SHAPING-01):** אותו ספק גופנים מעוצבים כמו התצוגה
+          // החיה — ה-HTML המיוצא מקרין את אותם GID-ים/מיקומים מאותו PageModel.
+          shapedGlyphs: (opts.imudLibrary && typeof opts.imudLibrary.shapedFontProvider === 'function')
+            ? opts.imudLibrary.shapedFontProvider() : null
+        });
         if (opts.onExportFile) opts.onExportFile('html', html, 'book.html');
         status.setNotice('יוצא HTML עצמאי מה-PageModel (חד־קובץ, offline, אין עימוד שני).');
         return { ok: true, kind, data: html };
