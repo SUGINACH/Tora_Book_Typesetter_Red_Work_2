@@ -1,5 +1,28 @@
 # WORKLOG.md — יומן עבודה לפי שלב · Tora Book Typesetter Red
-> כלל: כל שלב מתועד עם מה נעשה, ראיות ובדיקות. עדכון אחרון: **01.12.2026 — ‏פריסה ‏b03 ‏חיה ‏(BUNDLE_BYTES_VERIFIED; ‏gh-pages ‏4842115): ‏T-04/Q-2 ‏shaped ‏ברירת מחדל; ‏D-125 ‏מומש; ‏S-00 ‏נסגר; ‏T73-F1/F3 ‏תוקנו.** קודם: **30.11.2026 (ע״) — CHECKLIST שלב 0 (B-01..B-05).**
+> כלל: כל שלב מתועד עם מה נעשה, ראיות ובדיקות. עדכון אחרון: **01.12.2026 — ‏T6.1 ‏שלב-א (dd6bb30): ‏אופטימיזציות shaped ‏זהות-פלט — 69.5→66.1 שנ׳, ‏RSS ‏3.21→2.95GB; ‏יעד ‏≤20 שנ׳ הוכח בלתי-ניתן בארכיטקטורה הנוכחית — הצומת ב-PERF-Q3-SHAPED-DEFAULT.** קודם: **01.12.2026 — ‏פריסה ‏b03 ‏חיה ‏(BUNDLE_BYTES_VERIFIED; ‏gh-pages ‏4842115): ‏T-04/Q-2 ‏shaped ‏ברירת מחדל; ‏D-125 ‏מומש; ‏S-00 ‏נסגר; ‏T73-F1/F3 ‏תוקנו.**
+
+## 01.12.2026 — T6.1 שלב-א (PERF-Q3-SHAPED-DEFAULT / החלטת המשתמש "לייעל את shaped"): אופטימיזציות זהות-פלט
+
+**ענף:** `fix/pdf-header-baseline-20261127` (קומיט `dd6bb30`). לפי הוראת המשתמש 01.12 — "ההכרעה: לייעל את shaped (T6.1) … המשך בביצוע התכנית … אל תבקש אישורים".
+
+**מה נעשה (כולן שינויי CPU טהורים — ללא כל השפעה על פלט):**
+1. **harfbuzz-shaper.js:** מזכרור SHA-256 לבתי-גופן (`_fontBytesHashMemo`, WeakMap; לפני: 49,746 קריאות שטחנו 2.4GB = 2.0 שנ׳); מזכרור controlBounds פר-(גופן,GID) בגופן המתורגם (`extentsByGid`; glyphExtents wasm: 3.44M קריאות → כמה מאות); Buffer הר-באז משומש (`reset()`; נשמר נתיב-נפילה ל-Buffer חדש כש-reset חסר); מערכי codepoint/cluster מקבילים (במקום ~3.4M אובייקטי ביניים); אבחון no-ink-bounds קבוע משותף (קפוא); deepFreeze עם Set משותף + דילוג על תתי-עצים קפואים.
+2. **shaped-run.js:** `normalizeGlyphs` — מעבר אחד בונה starts+מפת אינדקסים (היה ריבועי: סריקת כל הגליפים לכל cluster, C×G); `sourceRange` אובייקט אחד משותף לכל גליפי אותו cluster (‎-2.8M אובייקטים); ליטרלים מפורשים בסדר המפתחות של ה-spread הקודם; deepFreeze — Set משותף + דילוג על תתי-עצים שכבר קפואים (מובטח חוזית: אובייקט שהוקפא בהקפאה-שלמה ⇒ כל צאצאיו קפואים).
+3. **run-glyph-index.js (חדש):** חיפוש בינארי לטווחי-cluster על הרצפים המונוטוניים המובטחים של ShapedRun (non-monotone-glyph-clusters נכשל בבנאי) — מחליף סריקות מלאות.
+4. **line-shaping.js + shaping-provider.js:** כל סריקות הגליפים/גרפמות פר-מילה הוחלפו באינדקס הבינארי — applyLineShaping עצמי 7.1→1.2 שנ׳; shapedRefForFragments 2.7→<0.6 שנ׳; סדר האיסוף וסדר החיבורים נשמר (קריטי לזהות-ביטים של סכומי float).
+5. **text-item-shaping-plan.js:** deepFreeze עם Set משותף.
+
+**אימותים (מלאים):**
+- **זהות-פלט לפני/אחרי (HEAD נקי מול dd6bb30, אותה מכונה):** very_long shaped — layoutHash `29f0f3cd28e67012…`, modelSha `6e996084f13ca953`, 658 עמ׳, contentPreserved=true; very_long table — `b63a7d0e97625210…` + `3916e53e300f0d90` (הנתיב לא נגע); no_long shaped — `d369180aea08…`; mid_long shaped — `bf498be16a4b…` + modelSha `19a13caa9b672518`. הכל זהה-ביטים.
+- **דטרמיניזם ×2** אחרי השינוי (no_long/mid_long/very_long) — זהה.
+- **בדיקות יחידה:** shaped-run 9/9; harfbuzz-shaper 10/10 (תוקן נתיב ה-mock: שימוש-חוזר רק כש-reset קיים); text-item-shaping-plan 12/12; s3-immutability 9/9; s3-measure 22/22; s3-cache-collision 13/13; s3d-measure-safety 9/9; production-typography-runtime 4/4; worker-runtime-init OK.
+- **כישלונות קיימים-מראש** (real-fonts EXT-13, s5b purity — נפילת T-04, לא של שינוי זה): אומתו כזהים גם ב-HEAD נקי (worktree).
+- **מדידה (Node v24.22.3, 4GB, ‏--max-old-space-size=2900):** HEAD נקי 69.8/69.2 שנ׳ @ ‏peakRSS ‏3.21/3.19GB → ממוטב 66.2/66.0 שנ׳ @ ‏2.96/2.94GB (**‎-5% זמן, ‎-8% זיכרון**); table 13.0 שנ׳. ניסויי דגלי semi-space (4/8/64/128MB) — כולם גרועים מברירת המחדל.
+- **אינסטרומנטציה:** sha256Hex 49,746→43 קריאות; createShapedRun 49,710 קריאות / 3.44M גליפים; reshapeRun 43,859; applyLineShaping 45,448 שורות.
+
+**מסקנה מבנית (מדויקת, מפרופיל CPU):** יתרת הפער (~52 שנ׳ מעל table) כבולה בחוזה: createShapedRun (אימות+בנייה+הקפאה של ~15M אובייקטים עבור 3.44M גליפים) ~14.5 שנ׳; משפחת deepFreeze ~9 שנ׳; מרשלינג תוצאות wasm ב-runtime הנעול (בלתי-ניתן לשינוי — manifest+sha256); מפתחות מטמון מדידה ~3.6 שנ׳; GC ~26 שנ׳ סמוך לתקרת 2.9GB. יעד Q-3 (≤20 שנ׳) דורש תקציב shaped ≤6 שנ׳ מעל בסיס table ~14 שנ׳ — **בלתי-ניתן להשגה בלי שינוי חוזה ShapedRun / runtime / מקביליות.** הצומת תועד ב-PERF-Q3-SHAPED-DEFAULT: (א) יעד חלופי ~65–70 שנ׳; (ב) החזרת table כברירת מחדל; (ג) אישור עבודה מבנית נפרדת.
+
+**פתוח:** פריסה b04 (ביצועים בלבד — פלט זהה; אין שינוי ממשק) תיכנס עם האצווה הפונקציונלית הבאה; הצומת שלעיל אצל המשתמש.
 
 ## 01.12.2026 — פריסה b03 + אימות חי (BUNDLE_BYTES_VERIFIED)
 
