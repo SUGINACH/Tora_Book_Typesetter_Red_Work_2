@@ -2673,6 +2673,15 @@ function typeset(rawText, settingsIn, env = {}) {
   // (אין שקר-שקט): אפס פריטים מעוצבים תחת impl='shaped' היא תקלה.
   if (shapingProvider) {
     eventLog.emit('measure', 'shaped-measurement-summary', shapingProvider.stats());
+    // **T3.1 (30.11 — AC-T3):** גרפמות שאף גופן רשום אינו מכסה — הפריט
+    // הוצא ממסלול ה-shaping והוקרן כטקסט גלוי בכל היעדים (פולבק מפורש
+    // ברמת המילה). האבחון חייב להיות גלוי: הוא נרשם כממצא בדוח
+    // (ledger→findings→לשונית הבדיקה) — אין נפילה שקטה ואין כישלון עימוד
+    // שלם בגלל תו בודד. דה-דופליקציה לפי itemId (הספק אוסף פעם לכל פריט).
+    const shapedStats = shapingProvider.stats();
+    for (const d of (shapedStats.uncoveredDiagnostics || [])) {
+      ledger.create('line-engine', `shaped-uncovered:${d.itemId}`, null, d, 'measure');
+    }
   }
 
   return {
@@ -2757,7 +2766,7 @@ const registry = [
   K('binding-offset-px', 'number', 0, P.GRID, 'rng-binding-offset', ['layout/page-templates'], 'fx:binding', { note: 'שולי תפירה א־סימטריים recto/verso' }),
   K('h2-top-offset', 'number', 33, P.GRID, 'rng-h2-top-offset', ['layout/page-templates'], 'fx:h2-top-offset', { note: 'PT-05: מרחק עליון נפרד H2' }),
   K('column-divider-style', 'enum', 'none', P.GRID, 'sel-col-divider', ['decoration/dividers'], 'fx:col-divider', { enum: ['none', 'thin', 'dashed', 'double'], note: 'גובה = Math.min(שני הטורים) − 8px' }),
-  K('page-num-format', 'enum', 'hebrew', P.GRID, 'sel-page-num-format', ['decoration/folio'], 'fx:folio-format', { enum: ['hebrew', 'decimal', 'daf-hebrew'] }),
+  K('page-num-format', 'enum', 'hebrew', P.GRID, 'sel-page-num-format', ['decoration/folio'], 'fx:folio-format', { enum: ['hebrew', 'decimal', 'daf-hebrew', 'gematria'], note: 'F-J2 (30.11, T4.2): גימטריא נוספה ל-enum — ערך קנוני עובד של ערכות IMUD שפעל עד כה דרך ענף ברירת המחדל ב-folio.js (D-108); כעת מוצהר ומאומת בייבוא/ברישום' }),
   // **D-118 (30.11 — הכרעת משתמש #1: "מיספור עמודים\הערות עם\ללא גרשיים, אלו
   // 2 אפשרויות לבחירה בלוח ההגדרות. ברירת מחדל = ללא גרשיים"):** גרש במספור
   // הגימטריה — הן בגיליון ובתוויות ה-TOC (folio.formatPageNumber) והן בסמני
@@ -4057,16 +4066,18 @@ function runsToItems(parsed, parentId, baseOffset, ordinalBase, canonicalBase, d
         // מקום קנוני אחד: המודל. l = צד הסיום (שמאל ב-RTL) צף;
         // r = צד ההתחלה (ימין ב-RTL) צף; c = בלוק ממורכז; ללא סיווות = inline
         // אטומי. מנוע השורות קורא את האילוצים מכאן (§4.1-7) — אין החלטות גיאומטריה מפוזרות במנוע או ברינדר.
-        constraints: (run.align === 'left' || run.align === 'right' || run.align === 'center')
+        constraints: (run.align === 'left' || run.align === 'right' || run.align === 'center' || run.align === 'band')
           ? {
               atomic: true,
               participates: run.align === 'center' ? IMAGE_PLACEMENT.CENTERED : PARTICIPATION.INLINE,
               ...(run.align === 'left' ? { wrap: 'end' } : {}),
               ...(run.align === 'right' ? { wrap: 'start' } : {}),
+              ...(run.align === 'band' ? { wrap: 'band' } : {}), // **T2.5:** גלישה דו-צדדית (מרכז)
               splittable: SPLIT_POLICIES.NEVER, overflow: 'move',
               placement: run.align === 'center' ? IMAGE_PLACEMENT.CENTERED
                 : run.align === 'left' ? IMAGE_PLACEMENT.FLOAT_END
-                : IMAGE_PLACEMENT.FLOAT_START
+                : run.align === 'right' ? IMAGE_PLACEMENT.FLOAT_START
+                : IMAGE_PLACEMENT.FLOAT_BAND
             }
           : { atomic: true, participates: PARTICIPATION.INLINE, splittable: SPLIT_POLICIES.NEVER, overflow: 'move', placement: IMAGE_PLACEMENT.INLINE },
         diagnostics: (assets ? [] : [{ code: 'asset-dimensions-pending-stage3', message: 'מידות הנכס ייפתרו בשלב 3 (AssetResolver); הזהות והמקור כבר קבועים.' }])
@@ -4534,9 +4545,12 @@ function parseImagePayload(raw) {
   // **P1 DOCX-images (29.11):** האות (l/c/r) הפכה אופציונלית בסיומת —
   // `#images/x.png.50#` = inline ברוחב 50% (בלי יישור); `#x.png.c50#` נשאר
   // ממורזז; `#x.png#` נשאר inline בגודל טבעי. תחביר ישן נתמך מילולית.
-  const suffix = resourcePath.match(/\.([lcr]?)(\d{1,3})$/i);
+  // **T2.5 (30.11 — bands, D-107ג):** `b` = גלישה דו-צדדית — התמונה במרכז
+  // הטור והטקסט זורם משני צדדיה (BandSpec). אות חדשה כדי לא לשנות את
+  // הסמנטיקה המאומתת של `.c` (בלוק ממורכז — D-121; כפתור העורך מזריק .c50).
+  const suffix = resourcePath.match(/\.([lcrb]?)(\d{1,3})$/i);
   if (suffix && (suffix[1] || suffix[2])) {
-    align = suffix[1] ? ({ l: 'left', c: 'center', r: 'right' })[suffix[1].toLowerCase()] : null;
+    align = suffix[1] ? ({ l: 'left', c: 'center', r: 'right', b: 'band' })[suffix[1].toLowerCase()] : null;
     widthPct = Number(suffix[2]);
     resourcePath = resourcePath.slice(0, suffix.index);
   }
@@ -5044,7 +5058,8 @@ const IMAGE_PLACEMENT = Object.freeze({
   BLOCK: 'block',          // \u05d1\u05dc\u05d5\u05e7 \u05de\u05e9\u05d5\u05d8\u05e3 \u2014 \u05d8\u05d5\u05e8 \u05de\u05dc\u05d0, \u05e9\u05d5\u05e8\u05d5\u05ea \u05d2\u05d5\u05e3 \u05dc\u05d0\u05d7\u05e8\u05d9\u05d5
   CENTERED: 'centered',    // \u05d1\u05dc\u05d5\u05e7 \u05de\u05de\u05d5\u05e8\u05db\u05d6 \u05d1\u05e8\u05d5\u05d7\u05d1 \u05d4\u05e4\u05e1/\u05d4\u05e2\u05de\u05d5\u05d3
   FLOAT_START: 'float-start', // \u05d6\u05e8\u05d9\u05de\u05ea \u05d8\u05e7\u05e1\u05d8 \u05de\u05e1\u05d1\u05d9\u05d1 \u2014 \u05de\u05d5\u05e6\u05de\u05d3 \u05dc\u05e6\u05d3 \u05d4\u05d4\u05ea\u05d7\u05dc\u05d4 (\u05d1\u05de\u05e1\u05de\u05da RTL: \u05d9\u05de\u05d9\u05df)
-  FLOAT_END: 'float-end'      // \u05de\u05d5\u05e6\u05de\u05d3 \u05dc\u05e6\u05d3 \u05d4\u05e1\u05d9\u05d5\u05dd
+  FLOAT_END: 'float-end',      // \u05de\u05d5\u05e6\u05de\u05d3 \u05dc\u05e6\u05d3 \u05d4\u05e1\u05d9\u05d5\u05dd
+  FLOAT_BAND: 'float-band'     // **T2.5:** \u05de\u05de\u05d5\u05e8\u05db\u05d6 \u2014 \u05d4\u05d8\u05e7\u05e1\u05d8 \u05d6\u05d5\u05e8\u05dd \u05de\u05e9\u05e0\u05d9 \u05e6\u05d3\u05d3\u05d9\u05d4 (\u05e8\u05e6\u05d5\u05e2\u05d5\u05ea/band)
 });
 
 /** סוגי נכסים (assetId namespace). */
@@ -8257,6 +8272,14 @@ const SHAPED_REF_IMPL = 'shaped-v1';
  * שאין לו מדיניות נכשל במפורש ב-createTextItemShapingPlan). עברית ולטינית
  * מכסות את קורפוס המוצר; כתב נוסף ייכשל עם missing-script-language מאובחן. */
 const DEFAULT_LANGUAGE_BY_SCRIPT = Object.freeze({ Hebr: 'he', Latn: 'en' });
+// **T3.1 (30.11):** קודי כישלון-תוכנית שמתורגמים לפולבק מפורש ברמת המילה
+// (הפריט יוצא ממסלול ה-shaping ומוקרן כטקסט גלוי + אבחון). כל קוד אחר —
+// הפרת חוזה — עולה כשל מפורש כמקודם (אין השתקה של באגים).
+const SHAPE_POLICY_FALLBACK_CODES = Object.freeze(new Set([
+  'font-unavailable-for-grapheme',
+  'missing-script-language',
+  'missing-script-features'
+]));
 const DEFAULT_FEATURES_BY_SCRIPT = Object.freeze({
   Hebr: Object.freeze([
     Object.freeze({ tag: 'kern', value: 1 }),
@@ -8332,7 +8355,14 @@ function createShapingProvider(options = {}) {
     items: 0, scriptRuns: 0, glyphs: 0, fragments: 0,
     fragmentGlyphs: 0, fragmentAdvanceUnits: 0,
     // **שלב D:** סטטיסטיקת עיצוב-מחדש שפת-שורה (מדווח ב-pipeline)
-    linesShaped: 0, runsReshaped: 0, linesRebroken: 0, wordsAdjusted: 0
+    linesShaped: 0, runsReshaped: 0, linesRebroken: 0, wordsAdjusted: 0,
+    // **T3.1 (30.11 — כלל grapheme-מעורב):** פריטים שהוצאו ממסלול ה-shaping
+    // בגלל גרפמה שאף גופן רשום אינו מכסה (פולבק מפורש ברמת המילה — ראה למטה).
+    itemsUnshapable: 0,
+    uncoveredDiagnostics: [],
+    // **T3.1:** גרפמות שנפתרו בגופן אחר מהמבוקש (סריקת-רישום/מחסנית) —
+    // פעולה תקינה (כמו רשת ה-F1→F4 הקלאסית), מדווחת לצפייה בלבד.
+    graphemeFallbacks: 0
   };
   const shapedByItem = new Map();
   const shapedById = new Map();
@@ -8340,7 +8370,18 @@ function createShapingProvider(options = {}) {
   /** מעצב פריט טקסט שלם (לפני הפיצול למילים) ומחזיר רשומה קפואה לשימוש
    *  boxItemFor. כישלון — exception עם קוד (אין פילבק שקט; הפריט לא נמדד
    *  במקור אחר). styleHints.familyOverride — כותרות (familyOverridesRuns):
-   *  כל הגרפמות נפענחות בגופן הרמה, כמו המדידה והתצוגה (S4.26). */
+   *  כל הגרפמות נפענחות בגופן הרמה, כמו המדידה והתצוגה (S4.26).
+   *
+   *  **T3.1 (30.11) — הכלל היחיד לגרפמה בגופן מעורב (AC-T3; משלים את
+   *  D-119 ברמת הגרפמה):** (1) תפקיד — גופן הריצה של הגרפמה, אם הוא
+   *  מכסה את ה-EGC כולו; (2) רשום — סריקת-רישום דטרמיניסטית לכיסוי מלא
+   *  (font-resolver, עם אבחון גלוי grapheme-coverage-registered-sweep);
+   *  (3) פולבק מפורש ברמת המילה — גרפמה שאף גופן רשום אינו מכסה: הפריט
+   *  כולו מוצא ממסלול ה-shaping ומילותיו נמדדות ומוקרנות כטקסט גלוי בכל
+   *  שלושת היעדים (המסלול הרגיל — מדידה פר-גופן, DOM/HTML טקסט, PDF
+   *  בנתיב הטקסט הקלאסי) עם אבחון גלוי font-unavailable-for-grapheme
+   *  (לדוח הממצאים ולפס המצב דרך ה-ledger). אין כשל עימוד שלם, אין
+   *  נפילה שקטה, אין פיצול EGC ואין גליף בלתי-נראה — המילה נשארת גלויה. */
   function shapeTextItem(item, styleHints = {}) {
     if (!item || item.kind !== 'text' || !item.payload || !Array.isArray(item.payload.runs) ||
         !item.payload.runs.length) {
@@ -8351,16 +8392,59 @@ function createShapingProvider(options = {}) {
 
     const familyOverride = styleHints.familyOverride == null
       ? null : String(styleHints.familyOverride);
-    const plan = createTextItemShapingPlan(item, {
-      bidiRuntime: runtime.unicode,
-      fontResolver,
-      direction,
-      defaultFamily: styleHints.defaultFamily || defaultFamily || null,
-      familyOverride,
-      languageByScript,
-      featuresByScript,
-      variationAxesByFontId
-    });
+    // **T3.1:** התוכנית נשארת קפדנית — גרפמה בלתי-מכוסה היא כשל מקודד של
+    // התוכנית; הכלל (תפקיד→רשום→פולבק-מילה) מיושם כאן, בספק: הפריט
+    // מסומן unshapable וממשיך במסלול הטקסט הגלוי. כל קוד אחר — עולה כמו שהוא.
+    let plan;
+    try {
+      plan = createTextItemShapingPlan(item, {
+        bidiRuntime: runtime.unicode,
+        fontResolver,
+        direction,
+        defaultFamily: styleHints.defaultFamily || defaultFamily || null,
+        familyOverride,
+        languageByScript,
+        featuresByScript,
+        variationAxesByFontId
+      });
+    } catch (error) {
+      // **T3.1 — השלב השלישי של הכלל (פולבק מפורש ברמת המילה):** הפריט
+      // לא יימדד/יוקרן דרך ה-shaping; מילותיו נשארות גלויות כטקסט בכל
+      // היעדים, והסיבה מדווחת כממצא גלוי (ledger→דוח→פס מצב). שתי סיבות
+      // מכוסות — שתיהן "הפריט מחוץ למדיניות ה-shaping המפורשת":
+      // (1) font-unavailable-for-grapheme — גרפמה שאף גופן רשום אינו מכסה;
+      // (2) missing-script-language / missing-script-features — כתב ללא
+      // מדיניות עיצוב מפורשת (שפה/פיצ'רים). כל קוד אחר — עולה כמו שהוא
+      // (הפרות חוזה הן באגים וחייבות להיכשל בקול). האבחון נאסף פעם אחת
+      // לכל פריט (הרשומה במטמון — דה-דופליקציה טבעית).
+      if (error && SHAPE_POLICY_FALLBACK_CODES.has(error.code)) {
+        const reason = error.code === 'font-unavailable-for-grapheme'
+          ? 'גרפמה שאף גופן רשום אינו מכסה'
+          : 'כתב ללא מדיניות עיצוב מפורשת (שפה/פיצ׳רים)';
+        const rec = Object.freeze({
+          unshapable: true,
+          code: error.code,
+          itemId: item.id,
+          message: String(error.message || '')
+        });
+        shapedByItem.set(item, rec);
+        shapedById.set(item.id, rec);
+        stats.itemsUnshapable++;
+        stats.uncoveredDiagnostics.push({
+          code: error.code,
+          itemId: item.id,
+          message: `${reason} — המילה מוקרנת כטקסט גלוי (פולבק מפורש T3.1): ` +
+            String(error.message || '').slice(0, 200)
+        });
+        return rec;
+      }
+      throw error;
+    }
+    // **T3.1:** הפולבקים ברמת-הגרפמה נספרים לאירוע הסיכום (צפיות; פעולה תקינה —
+    // לא ממצא). דוגמה: תו לטיני בגוף גוטמן-רש"י שנפתר בסריקת-רישום.
+    if (Array.isArray(plan.diagnostics) && plan.diagnostics.length) {
+      stats.graphemeFallbacks += plan.diagnostics.length;
+    }
     const shaped = shaper.shapeTextItemPlan(plan);
 
     // אינדקס גרפמות לבדיקת חוקיות גבולות פרוסות (איסור חיתוך EGC).
@@ -8438,15 +8522,19 @@ function createShapingProvider(options = {}) {
     return { impl: SHAPED_REF_IMPL, runs: runsOut };
   }
 
-  /** רשומת ה-shaping שכבר חושבה לפריט (null אם לא עוצב) — לשימוש boxItemFor. */
+  /** רשומת ה-shaping שכבר חושבה לפריט (null אם לא עוצב — **T3.1:** גם
+   *  אם הפריט הוצא ממסלול ה-shaping בגלל גרפמה בלתי-מכוסה) — לשימוש
+   *  boxItemFor: בלי רשומה לא מוצמד shapedRef והמילה נשארת במסלול הטקסט. */
   function shapedRecordFor(item) {
-    return shapedByItem.get(item) || null;
+    const rec = shapedByItem.get(item) || null;
+    return rec && rec.unshapable ? null : rec;
   }
 
   /** **שלב D:** רשומת ה-shaping לפי מזהה פריט (מסלול מנוע השורות — לפי
    * sourceItemId שעל השורות; אין אחיזת אובייקט-פריט שם). */
   function shapedRecordById(itemId) {
-    return shapedById.get(String(itemId)) || null;
+    const rec = shapedById.get(String(itemId)) || null;
+    return rec && rec.unshapable ? null : rec;
   }
 
   /** **שלב D:** עיצוב מחדש של פרוסת ריצה בהקשר שורה (BOT/EOT של השורה). */
@@ -10498,7 +10586,11 @@ function layoutSequence(sequence, opts = {}) {
     //    החסום) יחול על כל שורות הזרימה של המקטע יחד — כולל שורות החלון.
     const segLines = [];
     let windowPreCountSeg = 0;
-    if (opts.window && !windowDone && ex.kept.length && ex.kept[0].role === 'box') {
+    // **T2.5 (band):** פסקת-band אינה פסקת-חלון — האילוץ הדו-תיבתי מחליף את
+    // אילוץ החלון (החלון בשורות 0–1 של אותו מקטע היה סותר לגיאומטריית ה-band;
+    // שילוב שניהם — מחוץ ל-v1, מגבלה מתועדת).
+    const hasBandFloat = ex.floats.some((fl) => fl && fl.side === 'band');
+    if (opts.window && !windowDone && !hasBandFloat && ex.kept.length && ex.kept[0].role === 'box') {
       let wEnd = 1;
       while (wEnd + 1 < ex.kept.length && ex.kept[wEnd].role === 'glue' && ex.kept[wEnd].internal && ex.kept[wEnd + 1].role === 'box') wEnd += 2;
       const winBoxes = ex.kept.slice(0, wEnd);
@@ -10563,6 +10655,31 @@ function layoutSequence(sequence, opts = {}) {
       // ⇒ הצף הושמט בשקט מהמלאי במקרה חלון+צף).
       ? { float: floatWrap.float, linesSpanned: floatWrap.linesSpanned, widthAt: (li) => Math.min(floatWrap.widthAt(li), windowWrap.widthAt(li)) }
       : (floatWrap || windowWrap);
+    // **T2.5 (band):** הרכבת החיתוכים מודעת-band — שורות וירטואליות זוג-זוג
+    // (ימנית, שמאלית) מוצמדות לשורת-פלט אחת (mergeBandSubLine): קיבולת
+    // העמוד, מיפוי 1:1 ב-PageModel וחשבונאות השימור נשארים שורה=שורה.
+    // חיתוך בודד בלי בן-זוג (סוף פסקה באמצע ה-band) — שורה חד-תיבתית
+    // מהתיבה שלו. מקטע רגיל — בדיוק הלולאה הקודמת (זהות-ביטים).
+    const assembleCutsOfSegment = (cuts) => {
+      const out = [];
+      const isBand = !!(wrap && wrap.band && !wrap.degenerate);
+      const vLimit = isBand ? (wrap.virtualLines || 0) : Infinity;
+      for (let ci = 0; ci < cuts.length; ci++) {
+        const cut = cuts[ci];
+        // lineIdxInSeg = אינדקס השורה הווירטואלית (= אינדקס החיתוך): במקטע רגיל
+        // שורה=חיתוך 1:1 (זהה ללולאה הקודמת); ב-band — חיתוך זוגי (2i=ימנית,
+        // 2i+1=שמאלית) והצמדת הזוג מיד אחרי הרכבת הימנית.
+        const lm = assembleLine(ex.kept, cut, maxWidthPx, wrap, opts, policy, sequence, ci, ex.floats);
+        if (!lm) continue;
+        if (isBand && ci % 2 === 0 && ci + 1 < cuts.length && ci + 1 < vLimit) {
+          const cutL = cuts[ci + 1];
+          const lmL = assembleLine(ex.kept, cutL, maxWidthPx, wrap, opts, policy, sequence, ci + 1, ex.floats);
+          if (lmL) { mergeBandSubLine(lm, lmL); ci++; }
+        }
+        out.push(lm);
+      }
+      return out;
+    };
 const res = breakItemSequence(ex.kept, maxWidthPx, {
       runts: opts.runts,
       raggedEnd: opts.raggedEnd,
@@ -10570,25 +10687,19 @@ const res = breakItemSequence(ex.kept, maxWidthPx, {
       policy: breakPolicyOf(opts.settings) // **RC-A2:** גרידי לפרופיל המקור (IMUD), KP לברירת המחדל
     });
     for (const d of res.diagnostics) diagnostics.push(d);
-    let lineIdxInSeg = 0;
-    for (const cut of res.lines) {
-      const lm = assembleLine(ex.kept, cut, maxWidthPx, wrap, opts, policy, sequence, lineIdxInSeg, ex.floats);
-      if (lm) { segLines.push(lm); lineIdxInSeg++; }
+    if (wrap && wrap.band && wrap.degenerate) {
+      diagnostics.push({
+        code: 'band-degenerate',
+        message: `הטור צר מדי לגלישה דו-צדדית (רצועה צרה מ-${BAND_MIN_BOX_PX}px) — נפילה מפורשת לאילוץ חד-צדדי: ${floatWrap.float.itemId}`
+      });
     }
+    segLines.push(...assembleCutsOfSegment(res.lines));
     // ── **TYP-SHAPING-01 שלב D:** עיצוב-מחדש שפת-שורה (BOT/EOT של השורה,
     //    סדר חזותי, רוחב סופי) + שיקול-מחדש דטרמיניסטי חסום (מעבר שבירה
     //    אחד נוסף עם הרוחבים הסופיים; אם עדיין אין התאמה — אבחון מפורש,
     //    התוצאה נשמרת — אין גלישה שקטה ואין טלאי מקומי).
     if (shapingProvider && segLines.length) {
-      const assembleCuts = (cuts) => {
-        const out = [];
-        let idx = 0;
-        for (const cut of cuts) {
-          const lm = assembleLine(ex.kept, cut, maxWidthPx, wrap, opts, policy, sequence, idx, ex.floats);
-          if (lm) { out.push(lm); idx++; }
-        }
-        return out;
-      };
+      const assembleCuts = assembleCutsOfSegment;
       const fit = applyLineShaping(segLines, shapingProvider, { diagnostics });
       if (fit.overflow.length) {
         // שיקול-מחדש חסום: רוחבי התיבות מוזנים מהמדידה בהקשר השורה (מעבר 1)
@@ -10753,6 +10864,28 @@ function assembleLine(items, cut, maxWidthPx, wrap, opts, policy, sequence, line
   // השימור (contentPreserved=false) והוצבה בכל שורה. הגיאומטריה של הצף
   // נקבעת מהאזור בשורת העוגן (y=ראש הצף); wrap.linesSpanned ממשיך לתאר
   // את היקף אילוץ הרוחב (מנגנון ה-wrap אינו נוגע — הוא חי ב-layoutSequence).
+  // **T2.5/FLOAT-BOX-01 (30.11 — תיקון שורש, נמצא בבדיקת ה-bands):** אילוץ
+  // תיבת הטקסט של שורות הצף. שורות 0..K-1 של המקטע נשברו ברוחב מוקטן
+  // (wrapConstraintOf) — אך ההקרנה ציירה אותן בתיבת הטור המלאה (המילים
+  // מיושרות-ימין נמתחות עד שפת הטור וחופפות את דיו התמונה בכל שלושת
+  // היעדים — הוכח ב-PDF אמיתי: 8 מילים בתוך תיבת התמונה). כעת כל שורה
+  // בטווח הצף נושאת את אילוץ התיבה וההקרנה מצמצמת/מזיזה אותה בהתאם:
+  // start (ימין ב-RTL) ⇒ תיבה (x=colX, w=colW−imgW); end (שמאל ב-RTL)
+  // ⇒ תיבה (x=colX+imgW, w=colW−imgW). מסמך בלי צף — אין שדה, פלט זהה.
+  // **T2.5 (band):** שורות ה-band נושאות את שתי התיבות (right/left) +
+  // imgW/imgL/gapPx; subSplit (מספר התיבות בתת-השורה הימנית) מוטבע
+  // ב-mergeBandSubLine אחרי הצמדת הזוג.
+  let floatBox = null;
+  const spanLimit = (wrap && wrap.band) ? (wrap.virtualLines || 0) : (wrap && Number.isFinite(wrap.linesSpanned) ? wrap.linesSpanned : 0);
+  if (wrap && wrap.float && lineIdxInSeg < spanLimit) {
+    if (wrap.band && !wrap.degenerate && wrap.bandBoxes) {
+      const bb = wrap.bandBoxes;
+      floatBox = { side: 'band', imgW: bb.imgW, imgL: bb.imgL, gapPx: bb.gapPx, right: { ...bb.right }, left: { ...bb.left }, subSplit: null };
+    } else if (wrap.float.side === 'start' || wrap.float.side === 'end') {
+      floatBox = { side: wrap.float.side, imgW: round3(wrap.float.widthPx || 0) };
+    }
+  }
+
   const floatAreas = [];
   if (wrap && wrap.float && lineIdxInSeg === 0) {
     const f = wrap.float;
@@ -10814,6 +10947,7 @@ function assembleLine(items, cut, maxWidthPx, wrap, opts, policy, sequence, line
     naturalWidthPx: round3(natural),
     effectiveMaxWidthPx: round3(effMax),
     floatAreas,
+    ...(floatBox ? { floatBox } : {}),
     assets,
     glue,
     baseline: { ascentPx: round3(ascent), descentPx: round3(descent) },
@@ -10832,6 +10966,50 @@ function assembleLine(items, cut, maxWidthPx, wrap, opts, policy, sequence, line
 }
 
 // ─── תמונות ──────────────────────────────────────────────────────────────────
+
+/** **T2.5 (30.11):** הצמדת תת-שורה שמאלית לשורת-הפלט של ה-band — שורת-פלט
+ *  אחת נושאת את שני תתי-השורות (קריאה RTL: ימנית ואז שמאלית). המיזוג
+ *  שומר את סדר הפריטים וה-flow (שחזור המקור §22 — אותו סדר לוגי), מעדכן
+ *  את הגובה למקסימום של הזוג ומטביע את subSplit (מספר התיבות בתת-השורה
+ *  הימנית) ב-floatBox להקרנה. האילוץ של שתי התיבות כבר נחתם על שתי
+ *  השורות בהרכבתן (אותה גיאומטריית band). */
+function mergeBandSubLine(lmR, lmL) {
+  // **T2.5:** subSplit נקבע כמספר ה**מילים** בתת-השורה הימנית (תצוגת
+  // legacyViewOfLines בונה מילים מה-flow: רצפי תיבות מופרדים ב-glue
+  // רגיל; ה-breakGlue שבין התתי-שורות סוגר מילה) — לפני מיזוג ה-flow
+  // של השמאלית. ההקרנה (projectLine) קופצת לתיבה השמאלית במילה הזו.
+  const wordCountOfFlow = (flow) => {
+    let n = 0, inWord = false;
+    for (const step of (flow || [])) {
+      if (step.type === 'box') { if (!inWord) { n++; inWord = true; } }
+      else if (step.internal) { /* הצמדה פנימית — המשך מילה */ }
+      else { inWord = false; }
+    }
+    return n;
+  };
+  const rWordCount = wordCountOfFlow(lmR.flow);
+  lmR.fragments.push(...lmL.fragments);
+  lmR.flow.push(...lmL.flow);
+  lmR.itemIds.push(...lmL.itemIds);
+  lmR.naturalWidthPx = round3(lmR.naturalWidthPx + lmL.naturalWidthPx);
+  lmR.effectiveMaxWidthPx = round3(Math.max(lmR.effectiveMaxWidthPx, lmL.effectiveMaxWidthPx));
+  lmR.lineHeightPx = round3(Math.max(lmR.lineHeightPx, lmL.lineHeightPx));
+  lmR.baseline.ascentPx = round3(Math.max(lmR.baseline.ascentPx, lmL.baseline.ascentPx));
+  lmR.baseline.descentPx = round3(Math.max(lmR.baseline.descentPx, lmL.baseline.descentPx));
+  for (const g of (lmL.glue || [])) lmR.glue.push(g);
+  if (lmL.isLast) lmR.isLast = true;
+  if (lmR.floatBox) lmR.floatBox.subSplit = rWordCount;
+  // **T2.5 (צפיות):** אבחון לתת-שורה חד-מילית (רגיסטר בלבד — אין כיווץ
+  // שקט; כלל הארכיטקטורה — נרשם ב-ISSUE_REGISTRY).
+  const lWordCount = wordCountOfFlow(lmL.flow);
+  if (rWordCount <= 1 || lWordCount <= 1) {
+    lmR.diagnostics.push({
+      code: 'band-subline-ragged',
+      message: 'תת-שורת band בת מילה אחת — שורה דלילה ברצועה (מאובחן, לא נדחס בשקט)'
+    });
+  }
+  return lmR;
+}
 
 /** תמונה בלוק/ממורכזת — שורה בפני עצמה לפי כלל הפריסה שבאילוצים (§4.1-7). */
 function centeredImageLine(item, maxWidthPx, sequence) {
@@ -10891,7 +11069,7 @@ function extractFloats(items) {
   for (let i = 0; i < items.length; i++) {
     const it = items[i];
     if (it.role === 'box' && it.kind === 'image' && it.constraints
-      && (it.constraints.wrap === 'start' || it.constraints.wrap === 'end')
+      && (it.constraints.wrap === 'start' || it.constraints.wrap === 'end' || it.constraints.wrap === 'band')
       && String(it.constraints.participates || 'inline') === 'inline') {
       let nextBox = null;
       for (let k = i + 1; k < items.length && !nextBox; k++) {
@@ -10921,6 +11099,48 @@ function extractFloats(items) {
   return { floats, kept };
 }
 
+/** **T2.5 (30.11 — D-107ג, Spec/T25_IMAGE_WRAP_ARCHITECTURE):** גלישה
+ * דו-צדדית — התמונה במרכז הטור והטקסט זורם משני צדדיה ב-K שורות
+ * (K = ceil(imgH/lineH)). השבירה פועלת על תקציבי-רוחב לסירוגין: כל
+ * "שורה וירטואלית" אחת = זוג תת-שורות (ימנית, שמאלית) בגובה 1×lineH —
+ * סדר הקריאה (RTL): ימנית(i) ← שמאלית(i) ← ימנית(i+1). הצמדת הזוג
+ * לשורת-פלט אחת מתבצעת ב-layoutSequence (mergeBandSubLine) — כך הקיבולת
+ * והמיפוי ב-PageModel נשארים 1:1 שורה=שורה. גיאומטריה: ריווח ברירת
+ * מחדל 8px (הצעת התכנית); אי-זוגיות — לימין רוחב עודף (RTL-טבעי, R-27).
+ * תיבה צרה מדי (< BAND_MIN_BOX_PX) ⇒ נפילה מפורשת לאילוץ חד-צדדי
+ * (start) + אבחון band-degenerate — לא כיווץ שקט. */
+const BAND_GAP_PX = 8;
+const BAND_MIN_BOX_PX = 60;
+
+function bandConstraintOf(f, maxWidthPx, lineH) {
+  const imgW = Math.max(0, f.widthPx || 0);
+  const imgH = Math.max(0, f.heightPx || 0);
+  const rows = Math.max(1, Math.ceil(imgH / lineH));
+  const avail = maxWidthPx - imgW - 2 * BAND_GAP_PX;
+  const rightW = Math.ceil(avail / 2);
+  const leftW = avail - rightW;
+  if (!(rightW >= BAND_MIN_BOX_PX) || !(leftW >= BAND_MIN_BOX_PX)) {
+    // נפילה מפורשת: הטור צר מדי לשתי רצועות — חד-צדדי + אבחון (לא שקט)
+    return {
+      band: true, degenerate: true,
+      float: { ...f, side: 'start' }, linesSpanned: rows,
+      widthAt: (li) => (li < rows ? Math.max(0, maxWidthPx - imgW) : maxWidthPx)
+    };
+  }
+  const imgL = (maxWidthPx - imgW) / 2;
+  return {
+    band: true,
+    float: f, linesSpanned: rows, virtualLines: rows * 2,
+    bandBoxes: {
+      imgL: Math.round(imgL * 1000) / 1000, imgW: Math.round(imgW * 1000) / 1000,
+      gapPx: BAND_GAP_PX,
+      right: { x: Math.round((imgL + imgW + BAND_GAP_PX) * 1000) / 1000, w: rightW },
+      left: { x: 0, w: leftW }
+    },
+    widthAt: (li) => (li < rows * 2 ? (li % 2 === 0 ? rightW : leftW) : maxWidthPx)
+  };
+}
+
 /**
  * אילוץ אזור לתמונות הצפות של מקטע: הצפה הראשונה קובעת את הרוחב לשורות
  * 0..K-1 כאשר K = ceil(displayH / lineHeight). דטרמיניסטי, מנוסח פעם אחת;
@@ -10932,6 +11152,8 @@ function wrapConstraintOf(floats, maxWidthPx, opts) {
   const f = floats[0];
   const imgH = f.heightPx || 0;
   const lineH = Number(opts.lineHeightPx) > 0 ? Number(opts.lineHeightPx) : (imgH || 1);
+  // **T2.5:** band — אילוץ דו-תיבתי (ראה bandConstraintOf)
+  if (f.side === 'band') return bandConstraintOf(f, maxWidthPx, lineH);
   const linesSpanned = Math.max(1, Math.ceil(imgH / lineH));
   const reduced = Math.max(0, maxWidthPx - (f.widthPx || 0));
   return {
@@ -23953,8 +24175,17 @@ function buildPageModel(result, opts = {}) {
             // (מההקרנה). הרנדרר מקבל x/y סופיים ואינו גוזר גאומטריה (§2.2).
             const colBox = (tpl.columns || [])[ci] || null;
             let fx = null;
+            // **T2.5/FLOAT-BOX-01 (30.11 — תיקון שורש):** עוגן הצד תוקן —
+            // side הוא 'start'/'end' (כיווני זרימה), לא 'left'/'right': ב-RTL,
+            // start = צד ימין (עוגן ימני) ו-end = צד שמאל (עוגן שמאלי). עד
+            // כאן כל צף שאינו 'left' (כלומר גם 'end') עוגן לימין — בדיוק לצד
+            // שהטקסט ה-RTL נצמד אליו ⇒ חפיפה שיטתית. 'left' ההיסטורי נשמר
+            // כעוגן שמאלי מילולית (תאימות לאחור לערכים ישנים).
             if (colBox && ml) {
-              fx = a.side === 'left' ? colBox.x : (colBox.x + colBox.w - (a.widthPx || 0));
+              // **T2.5 (band):** תמונת-band ממורכזת בטור — עוגן מרכזי.
+              fx = a.side === 'band'
+                ? (colBox.x + (colBox.w - (a.widthPx || 0)) / 2)
+                : ((a.side === 'end' || a.side === 'left') ? colBox.x : (colBox.x + colBox.w - (a.widthPx || 0)));
             }
             images.push({
               itemId: a.itemId, placement: 'float', side: a.side || null,
@@ -24806,9 +25037,18 @@ function projectPage(page, settings, apiOrOpts) {
         // נפלטת בשפה בגודל 1.5× בגופן החלון (window — FrankReal-Bold),
         // בסיס +2px מתחת לבסיס השורה (כמו winBase במקרן המורשת וב-DOM).
         const winShift = ln.window && Number.isFinite(ln.windowW) ? ln.windowW : 0;
+        // **T2.5/FLOAT-BOX-01 (30.11 — תיקון שורש):** תיבת הטקסט של שורות-הצף
+        // מוזזת/מצומצמת לפי אילוץ התיבה מה-LineModel (floatBox; ראה
+        // line-model.js): start ⇒ התיבה נחתכת מהצד הימני (התמונה שם); end ⇒
+        // התיבה נדחפת ימינה מעבר לתמונה שמאלה. בלי צף — אין שדה, התיבה כמו
+        // קודם (זהות-ביטים למסמכים רגילים). המילים עצמן ממוקמות-מוחלט
+        // בתוך התיבה המוקטנת — דיו טקסט ודיו תמונה אינם חופפים עוד.
+        const fBox = ln.lineModel ? (ln.lineModel.floatBox || null) : null;
+        const fShiftX = fBox && fBox.side === 'end' ? fBox.imgW : 0;
+        const fReduceW = fBox && fBox.side !== 'band' ? fBox.imgW : 0;
         // **RTL:** השפה הימנית של תיבת השורה זזה שמאלה מעבר לחלון (כמו
         // right=windowW ב-DOM) — השפה השמאלית נשארת בשפת הטור.
-        const lnProj = projectLine(ln, col.x, y, col.w - winShift, settings, measure, lineAlignOf(ln, settings), production);
+        const lnProj = projectLine(ln, col.x + fShiftX, y, col.w - winShift - fReduceW, settings, measure, lineAlignOf(ln, settings), production);
         // **Iteration-006 (RC-W1 — דגלי חלון בהקרנה):** הפרופיל המאוחד מצר את
         // שתי השורות הראשונות של פסקת-חלון וממקם את מילת-החלון מחוץ לתיבה —
         // אך הדגלים (window/windowW/windowWords) נשארו על שורת התוכנית ולא
@@ -25750,19 +25990,54 @@ function projectLine(ln, colX, y, colW, settings, measure, align, production) {
   // שורה אחרונה — רווח בסיס.
   // **EXT-20:** ה-AQ כבר אינו מוחל כאן — מקדם המתיחה הוא אנכי (גובה שורה)
   // ומיושם בלולאת ה-y של הטור; כאן רווחים גיאוגטריים בלבד.
+  // **T2.5 (30.11 — band):** שורת-band = שתי תיבות (ימנית/שמאלית סביב
+  // תמונה ממורכזת). המילים [0,subSplit) ממוקמות בתיבה הימנית (יישור
+  // עצמאי בתוכה) והשאר בשמאלית (השמאלית — שורת-הסיום כשהשורה אחרונה).
+  // הקרנה טהורה: הגיאומטריה מה-LineModel (floatBox) בלבד.
+  const fbBand = ln && ln.lineModel && ln.lineModel.floatBox && ln.lineModel.floatBox.side === 'band'
+    && Number.isFinite(ln.lineModel.floatBox.subSplit) ? ln.lineModel.floatBox : null;
+  const bandSub = fbBand ? Math.max(0, Math.min(words.length, fbBand.subSplit)) : words.length;
+  const sumOf = (from, to) => { let s = 0; for (let i = from; i < to; i++) s += widths[i]; return s; };
+  const liveGapsOf = (from, to) => { let s = 0; for (let i = from; i < to; i++) if (i < words.length - 1 && !gapDead[i]) s++; return s; };
   let gapW = spaceW;
   if (align === 'justify' && gaps > 0 && sumW + gaps * spaceW < colW) {
     gapW = (colW - sumW) / gaps;
   }
+  // **T2.5:** רווחי-המתיחה וקצה-העט של כל תיבה נקבעים בנפרד (justify בתוך
+  // התיבה; מרכוז p-end בתיבה השמאלית בלבד כשהשורה אחרונה). המעבר בין
+  // תתי-השורות הוא שבירת-שורה וירטואלית — הרווח שבה מת (לא נמתח/לא מצויר).
+  let rightBox = null, leftBox = null, gapL = spaceW;
+  if (fbBand) {
+    if (bandSub > 0 && bandSub < words.length) gapDead[bandSub - 1] = true; // הרווח שבין התתי-שורות
+    rightBox = { x: colX + fbBand.right.x, w: fbBand.right.w };
+    leftBox = { x: colX + fbBand.left.x, w: fbBand.left.w };
+    const rGaps = liveGapsOf(0, bandSub);
+    const lGaps = liveGapsOf(bandSub, words.length);
+    const rSum = sumOf(0, bandSub), lSum = sumOf(bandSub, words.length);
+    if (align === 'justify' && rGaps > 0 && rSum + rGaps * spaceW < rightBox.w) gapW = (rightBox.w - rSum) / rGaps;
+    if (align === 'justify' && lGaps > 0 && lSum + lGaps * spaceW < leftBox.w) gapL = (leftBox.w - lSum) / lGaps;
+  }
 
   const lineW = sumW + gaps * gapW;
   let xRight; // הקצה הימני של השורה
-  if (align === 'center') xRight = colX + (colW + lineW) / 2;
+  if (fbBand) {
+    // שורת-band: המילים הראשונות מצמידות לשפת התיבה הימנית; העט "מתחיל מחדש"
+    // בתיבה השמאלית בהגיע אל subSplit.
+    xRight = rightBox.x + rightBox.w;
+  } else if (align === 'center') xRight = colX + (colW + lineW) / 2;
   else if (align === 'right') xRight = colX + colW;
   else xRight = colX + colW; // justify: מילה ראשונה נצמדת לימין, האחרונה לשמאל
 
   const wordPos = [];
   let cursor = xRight;
+  // **T2.5:** מעבר בין תתי-השורות — העט קופץ לשפה הימנית של התיבה השמאלית
+  // (בשורה אחרונה: התיבה השמאלית ממורכזת בתוך עצמה) ורוחב הרווח מוחלף.
+  const bandJumpAt = fbBand ? bandSub : -1;
+  const bandLeftRight = fbBand
+    ? (align === 'center'
+      ? leftBox.x + (leftBox.w + sumOf(bandSub, words.length) + liveGapsOf(bandSub, words.length) * gapL) / 2
+      : leftBox.x + leftBox.w)
+    : 0;
   // **פרוסה 3 (סמן מודבק — פיצול בסמכות ההקרנה):** מילה שטוחה "מילה+סמן הערה"
   // נמדדה בשני גדלים (גוף + גודל הרישום) אך הוקרנה כמילה אחת בגודל השורה —
   // הסמן הוצג גדול מכפי שנמדד וגלש מהטור (נמדד +8px; ברינדור הזרימה הישן
@@ -25840,6 +26115,13 @@ function projectLine(ln, colX, y, colW, settings, measure, align, production) {
     });
   };
   for (let i = 0; i < words.length; i++) {
+    // **T2.5 (band):** הגעה לתת-השורה השמאלית — העט קופץ לתיבה השמאלית
+    // (רווחי המתיחה שלה) וממשיך בכיוון הקריאה. הקפיצה היא הקרנה טהורה
+    // של החלטת השבירה (זוג תתי-שורות בשורת-פלט אחת).
+    if (i === bandJumpAt) {
+      cursor = bandLeftRight;
+      gapW = gapL;
+    }
     const eff = effSizeOf(i);
     const frags = (lm && lm.wordFrags && lm.wordFrags[i]) || null;
     // **U-17/U-16 (ביקורת שלמות 20.11 — סמן בכל מוקד במילה):** עד כאן זוהה
@@ -25908,7 +26190,12 @@ function projectLine(ln, colX, y, colW, settings, measure, align, production) {
   }
 
   return {
-    x: colX, y, w: colW, h: (ln.heightPx || 0) * (ln.aqStretch || 1),
+    // **T2.5 (band):** תיבת השורה = איחוד שתי תיבות התת-שורה (המילים
+    // ממוקמות-מוחלט בתוכן); שורה רגילה — כמו קודם, ובלי band זהה-ביטים.
+    x: fbBand ? leftBox.x : colX,
+    y,
+    w: fbBand ? (rightBox.x + rightBox.w - leftBox.x) : colW,
+    h: (ln.heightPx || 0) * (ln.aqStretch || 1),
     words: wordPos, align, kind: ln.kind || 'paragraph',
     level: ln.level, isLast: !!ln.isLast, sizePt,
     tokenId: ln.tokenId != null ? ln.tokenId : (ln.meta && ln.meta.tokenId),

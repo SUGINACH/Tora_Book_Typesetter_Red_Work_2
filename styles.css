@@ -265,3 +265,11 @@ html, body { margin: 0; height: 100%; background: var(--bg-2); color: var(--ink)
   background: rgba(224, 49, 49, .12); color: #c92a2a; border: 1px solid rgba(224, 49, 49, .35);
   border-radius: 9px; padding: 0 6px; font-size: .62rem; line-height: 1.5;
   font-family: 'Assistant', 'Frank Ruhl Libre', sans-serif; white-space: nowrap; }
+
+/* **T8.3 (30.11 — AC-U4):** פאנל מגבלות ידועות — גלוי בממשק לפני כל השמטה. */
+.limitations-panel{margin-top:14px;border:1px solid #d8d2c6;border-radius:8px;background:#faf7f0}
+.limitations-panel>summary{cursor:pointer;padding:10px 14px;font-weight:600;color:#6b5d3f}
+.limitations-list{padding:4px 16px 14px}
+.limitation-row{padding:6px 0;border-top:1px dashed #e4dcc9;font-size:13px;line-height:1.5;color:#444}
+.limitation-row:first-child{border-top:none}
+.limitation-row strong{color:#7a4a1e}

@@ -514,7 +514,7 @@ function boot() {
   const mount = document.getElementById('app');
   if (!mount) return;
   injectPageBaseCss();
-  const ASSET_VERSION = '2026-11-30-t86'; // cache-busting: מנע גרסה מיושנת מהמטמון אחרי פריסה
+  const ASSET_VERSION = '2026-11-30-t87'; // cache-busting: מנע גרסה מיושנת מהמטמון אחרי פריסה
   // **S5.2:** התעבורה מקבלת מפעל () => new Worker(url) במקום מופע קיים —
   // cancel/קריסה (terminate) נטרלו בעבר את המנוע לצמיתות; עכשיו הפוסט הבא
   // בונה מופע חדש מאותו URL (כולל ?v=). בלי זה כל בקשה אחרי ביטול הוחברה
@@ -934,20 +934,42 @@ function createApp(doc, opts = {}) {
   }
 
   /** שחזור ההפרש השמור מעל ברירות-המחדל (נקרא מה-boot אחרי applyLegacyDefaults).
-   * מפתחות לא מוכרים ברישום נדלגים; מפתחות _ פנימיים (הרחבות) עוברים כמו שהם. */
+   * מפתחות לא מוכרים ברישום נדלגים; מפתחות _ פנימיים (הרחבות) עוברים כמו שהם.
+   * **T7.1 (30.11 — AC-U2, חיטוי פר-מפתח בשחזור localStorage):** כל ערך מאומת
+   * מול הרישום (enum/מספר-טווח/bool/string/font) — ערך בלתי-חוקי (פריצה,
+   * גרסה ישנה או פורמט שהשתנה) מושמט **לבדו** ואינו מגיע למנוע; אין דחיית
+   * המטען כולו ואין החלה שקטה של ערך פגום. ההשמטות מדווחות בגלוי (פס המצב). */
   function restorePersistedSettings() {
     if (!persist) return { restored: 0, skipped: [] };
     const diff = persist.load();
     if (!diff) return { restored: 0, skipped: [] };
     const { getSettingDefs } = require('../engine/core/settings-registry');
-    const regKeys = new Set(getSettingDefs().map(r => r.id));
+    const defs = getSettingDefs();
+    const regKeys = new Set(defs.map(r => r.id));
+    const defById = new Map(defs.map(r => [r.id, r]));
     let applied = 0;
     const skipped = [];
+    const invalid = [];
     for (const [k, v] of Object.entries(diff)) {
       if (k.startsWith('_')) { settings[k] = v; applied++; continue; } // הרחבות/מצב פנימי
       if (k === 'settings_version' || !regKeys.has(k)) { skipped.push(k); continue; }
+      // **T7.1:** חיטוי פר-מפתח — אותו כלל אימות כמו ייבוא תבנית (enum/min/max/סוג)
+      const def = defById.get(k);
+      let bad = false;
+      if (def) {
+        if (def.type === 'enum' && Array.isArray(def.enum) && !def.enum.includes(v)) bad = true;
+        else if (def.type === 'number') bad = !(typeof v === 'number' && Number.isFinite(v)
+          && (def.min == null || v >= def.min) && (def.max == null || v <= def.max));
+        else if (def.type === 'bool') bad = typeof v !== 'boolean';
+        else if (def.type === 'font' || def.type === 'string') bad = typeof v !== 'string';
+      }
+      if (bad) { invalid.push(k); skipped.push(k + ':invalid-value'); continue; }
       settings[k] = v;
       applied++;
+    }
+    if (invalid.length) {
+      // גלוי, לא שקט: המשתמש יודע שערך שמור הושמט ולמה (פס המצב)
+      status.setNotice(`הושמטו ${invalid.length} ערכי הגדרות שמורים שאינם חוקיים עוד (${invalid.slice(0, 3).join(', ')}${invalid.length > 3 ? ' ועוד' : ''}) — יושמו ברירות המחדל.`);
     }
     if (applied) {
       settingsPanel.refreshValues();
@@ -956,7 +978,7 @@ function createApp(doc, opts = {}) {
       loadFontsForCurrentSettings().catch(() => { /* fallback מערכת — מתועד */ });
       if (result) markHeavyDirty('הגדרות שמורות הוחלו — נדרש עימוד (⚡)');
     }
-    return { restored: applied, skipped };
+    return { restored: applied, skipped, invalid };
   }
   // ================= סוף פער 2 =================
 
@@ -2062,7 +2084,7 @@ const registry = [
   K('binding-offset-px', 'number', 0, P.GRID, 'rng-binding-offset', ['layout/page-templates'], 'fx:binding', { note: 'שולי תפירה א־סימטריים recto/verso' }),
   K('h2-top-offset', 'number', 33, P.GRID, 'rng-h2-top-offset', ['layout/page-templates'], 'fx:h2-top-offset', { note: 'PT-05: מרחק עליון נפרד H2' }),
   K('column-divider-style', 'enum', 'none', P.GRID, 'sel-col-divider', ['decoration/dividers'], 'fx:col-divider', { enum: ['none', 'thin', 'dashed', 'double'], note: 'גובה = Math.min(שני הטורים) − 8px' }),
-  K('page-num-format', 'enum', 'hebrew', P.GRID, 'sel-page-num-format', ['decoration/folio'], 'fx:folio-format', { enum: ['hebrew', 'decimal', 'daf-hebrew'] }),
+  K('page-num-format', 'enum', 'hebrew', P.GRID, 'sel-page-num-format', ['decoration/folio'], 'fx:folio-format', { enum: ['hebrew', 'decimal', 'daf-hebrew', 'gematria'], note: 'F-J2 (30.11, T4.2): גימטריא נוספה ל-enum — ערך קנוני עובד של ערכות IMUD שפעל עד כה דרך ענף ברירת המחדל ב-folio.js (D-108); כעת מוצהר ומאומת בייבוא/ברישום' }),
   // **D-118 (30.11 — הכרעת משתמש #1: "מיספור עמודים\הערות עם\ללא גרשיים, אלו
   // 2 אפשרויות לבחירה בלוח ההגדרות. ברירת מחדל = ללא גרשיים"):** גרש במספור
   // הגימטריה — הן בגיליון ובתוויות ה-TOC (folio.formatPageNumber) והן בסמני
@@ -4616,6 +4638,44 @@ function buildSettingsTab(doc, opts) {
   }
 
   root.appendChild(Object.assign(doc.createElement('div'), { className: 'settings-count', textContent: `${BINDINGS.length} הגדרות ב־${PANELS.length} פאנלים` }));
+
+  // ---- **T8.3 (30.11 — AC-U4):** פאנל מגבלות ידועות — מוצג בממשק לפני כל
+  // השמטה/נפילה (מסמך המטרה §8: מגבלה מותרת רק אם מוצגת ומתועדת). מקור
+  // הרשימה: ISSUE_REGISTRY (שורות מגבלה מתועדות) — עדכון הרשימה מחייב עדכון
+  // הרישום באותו קומיט (כלל הגבולות §0).
+  const lim = doc.createElement('details');
+  lim.className = 'acc-panel limitations-panel';
+  lim.setAttribute('dir', 'rtl');
+  const limHead = doc.createElement('summary');
+  limHead.className = 'acc-header';
+  limHead.textContent = 'ℹ מגבלות ידועות (מוצהרות — שום דבר לא נופל בשקט)';
+  lim.appendChild(limHead);
+  const limBody = doc.createElement('div');
+  limBody.className = 'acc-body limitations-list';
+  const LIMITATIONS = [
+    ['גופני CFF/OTF (sfnt OTTO)', 'המדידה והעיצוב (shaping) עובדים; ציור הקווים בתצוגה/HTML והטמעה ב-PDF אינם נתמכים — נפילה מאובחנת גלויה (לא ציור שקוי).'],
+    ['גופני WOFF2', 'תצוגה בלבד (FontFace של הדפדפן); המדידה נופלת בשקיפות לטבלה המכוילת.'],
+    ['גופני מערכת (queryLocalFonts)', 'לא זמינים בגרסה זו; הספרייה המוטמעת (1,315 משפחות) נטענת לפי בקשה.'],
+    ['סמן הערה ככתב-עילי + סוג/גודל מספר', 'לא מומש בגרסה זו (מספור ההערות נתמך במלואו).'],
+    ['גרירת תיבות שער בעכבר', 'לא מומשה בגרסה זו; הגיאומטריה נקבעת מערכת הנושא/ההגדרות.'],
+    ['תצוגה דו-עמודית (spread)', 'לא מומשה בגרסה זו; התצוגה חד-עמודית עם התאמה לרוחב (A4 מדויק).'],
+    ['גלישה דו-צדדית (.bNN) חוצת עמודים', 'שורות ה-band שומרות את תיבותיהן גם בהמשך עמוד; דחיקת ה-band השלם לעמוד הבא — עתידית.'],
+    ['תו שאף גופן רשום אינו מכסה', 'מוצג כטקסט גלוי בתצוגה/HTML + ממצא בדוח; בנתיב הטקסט של ה-PDF התו מושמט (מתועד עם ממצא — לא בשקט).'],
+    ['תמונות בהערות-צד/סיום', 'מחוץ לתחולת D-107ג — סמן התמונה נשאר טקסט; הערות שוליים תחתונות נתמכות.'],
+    ['SVG כתמונת מסמך', 'רקעי SVG של העמוד נתמכים (דרך רסטר); קובץ SVG כתמונה inline אינו נתמך.'],
+    ['תמונות DOCX חריגות', 'EMF/תמונות חיצוניות/הערות-וורד — אזהרה מפורשת לפני ההשמטה (לעולם לא השמטה שקטה).']
+  ];
+  for (const [title, body] of LIMITATIONS) {
+    const row = doc.createElement('div');
+    row.className = 'limitation-row';
+    const t = doc.createElement('strong');
+    t.textContent = title + ' — ';
+    row.appendChild(t);
+    row.appendChild(doc.createTextNode(body));
+    limBody.appendChild(row);
+  }
+  lim.appendChild(limBody);
+  root.appendChild(lim);
 
   return { root, refreshValues, refreshFontCatalog, searchInput: search, getSearchHits: () => searchHits };
 }
@@ -21389,9 +21449,12 @@ function parseImagePayload(raw) {
   // **P1 DOCX-images (29.11):** האות (l/c/r) הפכה אופציונלית בסיומת —
   // `#images/x.png.50#` = inline ברוחב 50% (בלי יישור); `#x.png.c50#` נשאר
   // ממורזז; `#x.png#` נשאר inline בגודל טבעי. תחביר ישן נתמך מילולית.
-  const suffix = resourcePath.match(/\.([lcr]?)(\d{1,3})$/i);
+  // **T2.5 (30.11 — bands, D-107ג):** `b` = גלישה דו-צדדית — התמונה במרכז
+  // הטור והטקסט זורם משני צדדיה (BandSpec). אות חדשה כדי לא לשנות את
+  // הסמנטיקה המאומתת של `.c` (בלוק ממורכז — D-121; כפתור העורך מזריק .c50).
+  const suffix = resourcePath.match(/\.([lcrb]?)(\d{1,3})$/i);
   if (suffix && (suffix[1] || suffix[2])) {
-    align = suffix[1] ? ({ l: 'left', c: 'center', r: 'right' })[suffix[1].toLowerCase()] : null;
+    align = suffix[1] ? ({ l: 'left', c: 'center', r: 'right', b: 'band' })[suffix[1].toLowerCase()] : null;
     widthPct = Number(suffix[2]);
     resourcePath = resourcePath.slice(0, suffix.index);
   }
@@ -21899,7 +21962,8 @@ const IMAGE_PLACEMENT = Object.freeze({
   BLOCK: 'block',          // \u05d1\u05dc\u05d5\u05e7 \u05de\u05e9\u05d5\u05d8\u05e3 \u2014 \u05d8\u05d5\u05e8 \u05de\u05dc\u05d0, \u05e9\u05d5\u05e8\u05d5\u05ea \u05d2\u05d5\u05e3 \u05dc\u05d0\u05d7\u05e8\u05d9\u05d5
   CENTERED: 'centered',    // \u05d1\u05dc\u05d5\u05e7 \u05de\u05de\u05d5\u05e8\u05db\u05d6 \u05d1\u05e8\u05d5\u05d7\u05d1 \u05d4\u05e4\u05e1/\u05d4\u05e2\u05de\u05d5\u05d3
   FLOAT_START: 'float-start', // \u05d6\u05e8\u05d9\u05de\u05ea \u05d8\u05e7\u05e1\u05d8 \u05de\u05e1\u05d1\u05d9\u05d1 \u2014 \u05de\u05d5\u05e6\u05de\u05d3 \u05dc\u05e6\u05d3 \u05d4\u05d4\u05ea\u05d7\u05dc\u05d4 (\u05d1\u05de\u05e1\u05de\u05da RTL: \u05d9\u05de\u05d9\u05df)
-  FLOAT_END: 'float-end'      // \u05de\u05d5\u05e6\u05de\u05d3 \u05dc\u05e6\u05d3 \u05d4\u05e1\u05d9\u05d5\u05dd
+  FLOAT_END: 'float-end',      // \u05de\u05d5\u05e6\u05de\u05d3 \u05dc\u05e6\u05d3 \u05d4\u05e1\u05d9\u05d5\u05dd
+  FLOAT_BAND: 'float-band'     // **T2.5:** \u05de\u05de\u05d5\u05e8\u05db\u05d6 \u2014 \u05d4\u05d8\u05e7\u05e1\u05d8 \u05d6\u05d5\u05e8\u05dd \u05de\u05e9\u05e0\u05d9 \u05e6\u05d3\u05d3\u05d9\u05d4 (\u05e8\u05e6\u05d5\u05e2\u05d5\u05ea/band)
 });
 
 /** סוגי נכסים (assetId namespace). */
