@@ -514,7 +514,7 @@ function boot() {
   const mount = document.getElementById('app');
   if (!mount) return;
   injectPageBaseCss();
-  const ASSET_VERSION = '2026-11-30-gem1'; // cache-busting: מנע גרסה מיושנת מהמטמון אחרי פריסה
+  const ASSET_VERSION = '2026-11-30-t12diag'; // cache-busting: מנע גרסה מיושנת מהמטמון אחרי פריסה
   // **S5.2:** התעבורה מקבלת מפעל () => new Worker(url) במקום מופע קיים —
   // cancel/קריסה (terminate) נטרלו בעבר את המנוע לצמיתות; עכשיו הפוסט הבא
   // בונה מופע חדש מאותו URL (כולל ?v=). בלי זה כל בקשה אחרי ביטול הוחברה
@@ -749,6 +749,14 @@ function createApp(doc, opts = {}) {
   let text = '';
   let result = null;            // תוצאה מסוריאליזת פרוטוקול (D-65)
   let pageModelObj = null;      // **שלב 8 פרוסה 2 (§4.4):** PageModel שהתקבל מה-Worker — מאומת וקפוא מחדש
+  // **T1.2 (30.11 — AC-T5):** צבירת אבחוני הקרנה (pmr-*) למונה גלוי בפס המצב;
+  // מתאפסת בכל עימוד חדש/ניקוי מסמך. וירטואליזציה: נספרים העמודים שרוכמו
+  // בפועל בעימוד הנוכחי — המונה מתעדכן תוך כדי גלילה/רינדור.
+  let modelDiagMap = new Map();
+  function resetModelDiagnostics() {
+    modelDiagMap = new Map();
+    status.setDiagnostics(0, '');
+  }
   const engineProfile = 'unified'; // **מנוע יחיד (2ae45b9):** אין עוד פרופיל legacy — קבוע לכל התוצאות
   // ==================== D-121 (הכרעות #4+#5 — תמונות מסמך) ====================
   // מאגר נכסי-התמונה של המסמך הנוכחי (resourcePath → bytes). הבתים מועברים
@@ -1120,13 +1128,27 @@ function createApp(doc, opts = {}) {
     onModelDiagnostic: (pageIndex, d) => {
       // **שלב G (29.11):** אבחון גלוי ומפורט — גוף/גליף חסר מדווח עם זהות
       // וסיבה (לא רק סוג) — אחרת אין למשתמש/מאמת דרך לדעת מה נפל ולמה.
+      // **T1.2 (30.11):** בנוסף להודעה — צבירה במונה גלוי בפס המצב
+      // (דה-דופליקציה לפי kind+זהות; ספירת מופעים) — אין השתקה.
       const detail = [
         d.fontId != null ? `גופן ${String(d.fontId).slice(0, 18)}` : null,
         d.gid != null ? `gid ${d.gid}` : null,
         d.reason ? `סיבה: ${d.reason}` : null,
         d.error ? `שגיאה: ${d.error}` : null
       ].filter(Boolean).join(' · ');
-      status.setNotice(`אבחון תצוגה (עמוד ${pageIndex + 1}): ${d.kind}${detail ? ' — ' + detail : ''}`);
+      const key = `${d.kind}|${d.fontId != null ? d.fontId : ''}|${d.gid != null ? d.gid : ''}|${d.reason || d.error || ''}`;
+      const prev = modelDiagMap.get(key) || { count: 0, sample: null, pages: new Set() };
+      prev.count += 1;
+      prev.pages.add(pageIndex);
+      prev.sample = prev.sample || { kind: d.kind, detail };
+      modelDiagMap.set(key, prev);
+      const total = Array.from(modelDiagMap.values()).reduce((a, v) => a + v.count, 0);
+      const kindsLine = Array.from(modelDiagMap.entries())
+        .slice(0, 6).map(([k, v]) => `${k.split('|')[0]} ×${v.count}`).join(' · ');
+      status.setDiagnostics(total, `אבחוני pmr-* (דה-דופליקציה לפי סוג+זהות):\n${kindsLine}${modelDiagMap.size > 6 ? ` · +${modelDiagMap.size - 6} סוגים נוספים` : ''}`);
+      if (prev.count === 1) {
+        status.setNotice(`אבחון תצוגה (עמוד ${pageIndex + 1}): ${d.kind}${detail ? ' — ' + detail : ''}`);
+      }
     }
   });
 
@@ -1342,6 +1364,7 @@ function createApp(doc, opts = {}) {
         }
       }
       typesetGen++; // **S5.2 (5):** +1 על כל עימוד שהושלם (בדיוק במקום ההשמה ל-result) — ביטול/החלפה אינם נספרים
+      resetModelDiagnostics(); // **T1.2:** מונה אבחוני ההקרנה מתחיל עימוד חדש נקי
       applyResultToViews();
       status.setEngineState('idle');
       // **9c.3:** מספר העמודים בסטטוס מהמקור הקנוני — ה-PageModel במאוחד
@@ -1355,6 +1378,23 @@ function createApp(doc, opts = {}) {
         pages: canonicalPages().length, ms: perf.now() - started,
         contentPreserved: result.contentPreserved, engineVersion
       });
+      // **T3.6 (30.11 — D-119 "fonts-resolved מוצג למשתמש ב-no-fonts"):** אירוע
+      // החלטת-הגופנים של המנוע נחשף למשתמש: מצב ללא-גופנים-רשומים ⇒ הודעת
+      // אזהרה מפורשת (מדידה בטבלאות קירוב); נפילות/בלתי-פתורים גם כשרשומים
+      // קיימים ⇒ הודעה. הפירוט המלא (תפקידים/רשימות) נשאר ב-trace של לשונית
+      // הבדיקה — כאן התצוגה הגלויה בלבד. אין שינוי פריסה (קריאת אירוע בלבד).
+      try {
+        const frEv = (result.trace && Array.isArray(result.trace.events)
+          ? result.trace.events : []).find((ev) => ev && ev.label === 'fonts-resolved');
+        if (frEv && frEv.payload) {
+          const fr = frEv.payload;
+          if (fr.anyRegistered === false) {
+            status.setNotice('מדידה ללא גופנים רשומים (D-119): כל התפקידים נפלו לברירות מחדל — מדידה בטבלאות מכוילות. פירוט ב-trace של לשונית הבדיקה.');
+          } else if (fr.unresolvedCount > 0 || fr.fallbackCount > 0) {
+            status.setNotice(`החלטת גופנים (D-119): ${fr.resolvedCount} נפתרו · ${fr.fallbackCount} בנפילה · ${fr.unresolvedCount} בלתי-פתורים — פירוט ב-trace.`);
+          }
+        }
+      } catch (eFr) { /* תצוגה בלבד — אין הפלה */ }
     }).catch((e) => {
       const msg = e && e.message ? e.message : String(e);
       // **S5.2:** בקשה שהוחלפה/בוטלה (single-flight) — ה-Worker הוזרם מחדש והבקשה
@@ -1402,6 +1442,7 @@ function createApp(doc, opts = {}) {
       status.setPending({ light: false, heavy: false });
       status.setEngineState('idle');
       status.setRunInfo({}); // **S1-ה/U-2:** ניקוי המסמך מרוקן גם את מידע הריצה
+      resetModelDiagnostics(); // **T1.2:** ניקוי המסמך מאפס גם את מונה האבחונים
       return;
     }
     if (action === 'paste' || action === 'import-txt' || action === 'open' || action === 'insert-text') {
@@ -3098,6 +3139,15 @@ function buildStatusStrip(doc, opts) {
   runInfo.setAttribute('aria-live', 'polite');
   runInfo.textContent = '';
 
+  // ---- **T1.2 (30.11 — Stage G/AC-T5):** מונה אבחוני הקרנה (pmr-*) ----
+  // גלוי רק כשיש אבחונים; מתאפס בכל עימוד חדש. הפירוט המלא ב-tooltip.
+  const diag = doc.createElement('span');
+  diag.className = 'chip chip--diag';
+  diag.setAttribute('role', 'status');
+  diag.setAttribute('aria-live', 'polite');
+  diag.style.display = 'none';
+  diag.textContent = '';
+
   // ---- הודעות חולפות (S11: ייבוא/סירוב פורמט/החלת המלצה — חוק 14 בלי חלונות) ----
   const notice = doc.createElement('span');
   notice.className = 'chip chip--notice';
@@ -3106,7 +3156,7 @@ function buildStatusStrip(doc, opts) {
   notice.textContent = '';
   let noticeTimer = null;
 
-  for (const el of [engine, progress, pending, bolt, cancelBtn, offline, fonts, pages, runInfo, notice]) root.appendChild(el);
+  for (const el of [engine, progress, pending, bolt, cancelBtn, offline, fonts, pages, runInfo, diag, notice]) root.appendChild(el);
 
   return {
     root, bolt, cancelBtn,
@@ -3189,6 +3239,17 @@ function buildStatusStrip(doc, opts) {
         commit ? `מקור: ${commit}` : null,
         builtAt ? `נבנה: ${builtAt}` : null
       ].filter(Boolean).join('\n');
+    },
+    /** **T1.2 (30.11):** מונה אבחוני הקרנה גלוי — pmr-* מהעמודים שרוכמו
+     * בעימוד הנוכחי (דה-דופליקציה לפי kind+זהות). count=0 ⇒ הצ'יפ מוסתר.
+     * detail — סיכום ל-tooltip (סוגים ופירוט מקוצר). */
+    setDiagnostics(count, detail) {
+      const n = Math.max(0, Number(count) || 0);
+      if (!n) { diag.style.display = 'none'; diag.textContent = ''; diag.title = ''; diag.classList.remove('chip--warn'); return; }
+      diag.style.display = '';
+      diag.textContent = `⚠️ אבחוני הקרנה: ${n}`;
+      diag.title = String(detail || 'אבחוני pmr-* מהמקרין — ראה דוח בדיקה/ייצוא');
+      diag.classList.add('chip--warn');
     },
     setNotice(text) {
       notice.textContent = String(text != null ? text : '');
@@ -23532,6 +23593,11 @@ function exportHtmlFromModel(model, settings, doc, meta = {}) {
   // הקישור (document.tocLinks) כשכבת-על לחיצה — אותו קוד כמו התצוגה החיה;
   // אין עוד הוספת קישורים ידנית כאן (מנע סטייה בין התצוגה לייצוא).
   const tocLinks = (model.document && Array.isArray(model.document.tocLinks)) ? model.document.tocLinks : [];
+  // **T1.2 (30.11 — AC-T5, "דוח ייצוא"):** אבחוני המקרין (pmr-*) נאספים
+  // בזמן ההקרנה ומוצמדים לקובץ כפס אבחון גלוי בסוף המסמך — הכשל גלוי גם
+  // בקובץ העצמאי האופליין. אין אבחונים ⇒ הפלט זהה-ביטים לקודם.
+  const exportDiags = [];
+  const onDiag = (d) => exportDiags.push(d);
   for (const mp of model.pages) {
     // **שלב G (29.11 — TYP-SHAPING-01):** ספק הגופנים המעוצבים עובר למקרין —
     // מילים עם רשומות sg (measure-impl='shaped') מוקרנות כאן גם הן ממתארי
@@ -23540,8 +23606,24 @@ function exportHtmlFromModel(model, settings, doc, meta = {}) {
     // (resourcePath → data:URI מהבתים שבידי הקורא — offline שלם).
     pagesHtml.push(elementOuterHtml(renderModelPage(mp, settings, doc, {
       tocLinks, shapedGlyphs: meta.shapedGlyphs || null,
-      resolveDocumentAsset: typeof meta.resolveDocumentAsset === 'function' ? meta.resolveDocumentAsset : null
+      resolveDocumentAsset: typeof meta.resolveDocumentAsset === 'function' ? meta.resolveDocumentAsset : null,
+      onDiagnostic: onDiag // **T1.2:** איסוף לדוח הייצוא
     })));
+  }
+  if (exportDiags.length) {
+    const byKind = new Map();
+    for (const d of exportDiags) {
+      const k = d.kind || 'unknown';
+      byKind.set(k, (byKind.get(k) || 0) + 1);
+    }
+    const rows = Array.from(byKind.entries())
+      .map(([k, n]) => `<tr><td>${k}</td><td>${n}</td></tr>`).join('');
+    pagesHtml.push(
+      '<section class="pm-diagnostics-report" dir="rtl" aria-label="דוח אבחוני הקרנה">' +
+      '<h2>דוח אבחוני הקרנה (pmr-*)</h2>' +
+      '<p>המקרין דיווח אבחונים בזמן ההקרנה — שום פריט לא נעלם בשקט. פירוט מלא: פס המצב/לשונית הבדיקה באפליקציה.</p>' +
+      `<table><thead><tr><th>סוג אבחון</th><th>מופעים</th></tr></thead><tbody>${rows}</tbody></table>` +
+      '</section>');
   }
   const sizeMm = pageMmOf(settings);
   const pageRules = settings['export-html-page-rules'] !== false
