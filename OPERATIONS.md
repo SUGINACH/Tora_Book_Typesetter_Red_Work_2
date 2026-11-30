@@ -1,5 +1,16 @@
 # מדריך הפעלה ותפעול (OPERATIONS)
 
+## קורפוסים קנוניים (B-03, CHECKLIST שלב 0, 30.11.2026)
+
+מקור האמת לקלטי בדיקה: **`audits/*_test_text.txt` בלבד** (אין להשתמש בעותקים שב-`tests/fixtures` — תוכן שונה; ראו P-04 במסמך המטרה V2). `ui/_vl.txt` זהה-ביטים ל-`very_long` (md5 להלן). כל דוח/אימות מצטט **SHA קוד + SHA/‏md5 קלט**:
+
+| קובץ | md5 | בתים |
+|---|---|---:|
+| `audits/very_long_test_text.txt` | `1d944dcfe00114f65b26416729dd021f` | 3,403,990 |
+| `audits/mid_long_test_text.txt` | `44c3ec5ab7b258a21314e1b776d69943` | 667,220 |
+| `audits/no_long_test_text.txt` | `9ceb50b4d55682dd7cb8b1f5daa1f8b8` | 233,739 |
+| `audits/long_test_text.txt` | `161d0e4ce43da31ec2b494d5aba84135` | 2,718,900 |
+
 ## הרצה מקומית (אופליין מלא)
 
 ```bash

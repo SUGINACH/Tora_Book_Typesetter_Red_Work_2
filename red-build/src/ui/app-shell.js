@@ -717,7 +717,7 @@ function createApp(doc, opts = {}) {
       // **S1-ה/U-2 (תכנית אב §7.1):** כל תוצאת עימוד מציגה hash, שימור, עמודים
       // וזמן ריצה; הפרטים המלאים (מזהה ריצה, hash קלט, גרסה) ב-tooltip של הצ'יפ.
       status.setRunInfo({
-        jobId, layoutHash: result.layoutHash, contentHashIn: result.contentHashIn || null,
+        jobId, layoutHash: result.layoutHash, modelHash: result.modelHash || null, contentHashIn: result.contentHashIn || null,
         pages: canonicalPages().length, ms: perf.now() - started,
         contentPreserved: result.contentPreserved, engineVersion
       });

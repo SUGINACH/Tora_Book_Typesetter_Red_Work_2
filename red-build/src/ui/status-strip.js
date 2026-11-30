@@ -156,7 +156,10 @@ function buildStatusStrip(doc, opts) {
         return;
       }
       const short = String(info.layoutHash).slice(0, 8);
-      const parts = [`🔒 ${short}`];
+      // **B-05 (30.11):** חתימת המודל המלאה לצד ה-layoutHash — מכסה גם גאומטריה/
+      // גופנים/כותרות/קישורים (להשוואות A/B ו-Node↔דפדפן); null בתוצאות ישנות.
+      const mShort = info.modelHash ? ` 🧬 ${String(info.modelHash).slice(0, 8)}` : '';
+      const parts = [`🔒 ${short}${mShort}`];
       if (info.contentPreserved != null) parts.push(info.contentPreserved ? 'שימור ✓' : 'שימור ✗');
       if (info.pages != null) parts.push(`${info.pages} עמ׳`);
       if (info.ms != null && Number.isFinite(info.ms)) {
@@ -167,6 +170,7 @@ function buildStatusStrip(doc, opts) {
       const tip = [];
       if (info.jobId) tip.push(`מזהה ריצה: ${info.jobId}`);
       tip.push(`hash פריסה: ${info.layoutHash}`);
+      if (info.modelHash) tip.push(`hash מודל (B-05): ${info.modelHash}`);
       if (info.contentHashIn) tip.push(`hash קלט: ${info.contentHashIn}`);
       if (info.engineVersion) tip.push(`גרסת נכסים: ${info.engineVersion}`);
       runInfo.title = tip.join('\n');

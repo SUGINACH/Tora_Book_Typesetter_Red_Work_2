@@ -94,6 +94,9 @@ function serializeTypesetResult(result) {
     // שדה legacyProfile הוסר — אין עוד נתיב מורשת.
     legacyProfile: false,
     layoutHash: result.layoutHash,
+    // **B-05 (CHECKLIST שלב 0, 30.11):** חתימה מצטברת על ה-PageModel המלא —
+    // להשוואות A/B ו-Node↔דפדפן; additive לחוזה ui-result-v1 (ברירת-מחדל null).
+    modelHash: result.modelHash || null,
     plannedLayoutHash: result.plannedLayoutHash,
     contentHashIn: result.contentHashIn,
     contentPreserved: result.contentPreserved,

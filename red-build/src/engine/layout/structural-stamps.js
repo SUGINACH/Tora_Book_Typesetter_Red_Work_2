@@ -124,7 +124,25 @@ function stampTocLayout(page, settings, measure) {
         if (cur.words.length) cur.w += cur.spaceW;
         cur.words.push(word);
         cur.w += word.w;
-        if (box && box.line !== cur) { box.line = cur; cur.items.push(box); box.words = []; }
+        // **B-02 (CHECKLIST שלב 0, 30.11 — קישור ת״ע ברוחב אפס):** עד כאן פריט
+        // שנשבר בין שורות החזיק אובייקט box יחיד משותף: במעבר לשורה הבאה
+        // box.words התאפס וההפניה נשארה גם ב-items של השורה הקודמת ⇒ במעבר
+        // תיבות-הקישור קיבלה השורה הראשונה x=∞/w=−∞ (40 קישורים מנוונים ב-PDF
+        // אמיתי של mid_long) והפריט לא היה לחיץ בשתי שורותיו. כעת: בכל מעבר
+        // שורה השורה הקודמת שומרת לעצמה רשומה נפרדת (המילים שנצברו עד שם,
+        // אותו פריט ואותו targetPage), וה-box ממשיך ריק לשורה החדשה. מיקומי
+        // המילים עצמם לא משתנים כלל (רק סדר הבנייה של תיבות הקישור).
+        if (box && box.line !== cur) {
+          if (box.line && box.words.length) {
+            const carried = { it: box.it, words: box.words, line: box.line };
+            const arr = box.line.items;
+            const idx = arr.indexOf(box);
+            if (idx >= 0) arr[idx] = carried;
+          }
+          box.line = cur;
+          box.words = [];
+          if (!cur.items.includes(box)) cur.items.push(box);
+        }
         if (box) box.words.push(word);
       };
       for (const it of items) {

@@ -1663,6 +1663,20 @@ function typeset(rawText, settingsIn, env = {}) {
     contentHashIn: hashIn,
     contentPreserved,
     layoutHash: finalHash,
+    // **B-05 (CHECKLIST שלב 0, 30.11 — חתימה שמכסה גאומטריה):** layoutHash מכסה
+    // רק את חלוקת המילים לטורים ומספר ההערות (canonPages) — לא מיקומים, גדלים,
+    // גופנים, כותרות וקישורים; הסתמכות עליו לבדו אינה מוכיחה זהות גיאומטרית.
+    // modelHash = ‏SHA-256 ‏מצטבר על ה-PageModel המלא עמוד-עמוד (אותה נוסחה
+    // כמו run.js של ה-verify — ההשוואה בין הצדדים חלקה). layoutHash נשאר לצדו.
+    modelHash: (() => {
+      const h = require('crypto').createHash('sha256');
+      for (const p of pageModelResult.model.pages) h.update(JSON.stringify(p));
+      // **B-02:** גם מסמך-העל (תיבות קישורי ת״ע/סימניות) — עמוד-עמוד לבדו היה
+      // עיוור לתיבות הקישור (הן ב-model.document, לא בדפים); כך שינוי תיבות
+      // בלבד נראה ב-modelHash ורק בו (layoutHash לא מושפע — כמקורב).
+      if (pageModelResult.model.document) h.update(JSON.stringify(pageModelResult.model.document));
+      return h.digest('hex');
+    })(),
     plannedLayoutHash: planned.hash,
     geometryNeutralVerified,
     ornaments: ornamentPass,
