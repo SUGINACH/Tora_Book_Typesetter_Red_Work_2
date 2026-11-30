@@ -1642,6 +1642,15 @@ function typeset(rawText, settingsIn, env = {}) {
   // (אין שקר-שקט): אפס פריטים מעוצבים תחת impl='shaped' היא תקלה.
   if (shapingProvider) {
     eventLog.emit('measure', 'shaped-measurement-summary', shapingProvider.stats());
+    // **T3.1 (30.11 — AC-T3):** גרפמות שאף גופן רשום אינו מכסה — הפריט
+    // הוצא ממסלול ה-shaping והוקרן כטקסט גלוי בכל היעדים (פולבק מפורש
+    // ברמת המילה). האבחון חייב להיות גלוי: הוא נרשם כממצא בדוח
+    // (ledger→findings→לשונית הבדיקה) — אין נפילה שקטה ואין כישלון עימוד
+    // שלם בגלל תו בודד. דה-דופליקציה לפי itemId (הספק אוסף פעם לכל פריט).
+    const shapedStats = shapingProvider.stats();
+    for (const d of (shapedStats.uncoveredDiagnostics || [])) {
+      ledger.create('line-engine', `shaped-uncovered:${d.itemId}`, null, d, 'measure');
+    }
   }
 
   return {

@@ -19,6 +19,14 @@ const SHAPED_REF_IMPL = 'shaped-v1';
  * שאין לו מדיניות נכשל במפורש ב-createTextItemShapingPlan). עברית ולטינית
  * מכסות את קורפוס המוצר; כתב נוסף ייכשל עם missing-script-language מאובחן. */
 const DEFAULT_LANGUAGE_BY_SCRIPT = Object.freeze({ Hebr: 'he', Latn: 'en' });
+// **T3.1 (30.11):** קודי כישלון-תוכנית שמתורגמים לפולבק מפורש ברמת המילה
+// (הפריט יוצא ממסלול ה-shaping ומוקרן כטקסט גלוי + אבחון). כל קוד אחר —
+// הפרת חוזה — עולה כשל מפורש כמקודם (אין השתקה של באגים).
+const SHAPE_POLICY_FALLBACK_CODES = Object.freeze(new Set([
+  'font-unavailable-for-grapheme',
+  'missing-script-language',
+  'missing-script-features'
+]));
 const DEFAULT_FEATURES_BY_SCRIPT = Object.freeze({
   Hebr: Object.freeze([
     Object.freeze({ tag: 'kern', value: 1 }),
@@ -94,7 +102,14 @@ function createShapingProvider(options = {}) {
     items: 0, scriptRuns: 0, glyphs: 0, fragments: 0,
     fragmentGlyphs: 0, fragmentAdvanceUnits: 0,
     // **שלב D:** סטטיסטיקת עיצוב-מחדש שפת-שורה (מדווח ב-pipeline)
-    linesShaped: 0, runsReshaped: 0, linesRebroken: 0, wordsAdjusted: 0
+    linesShaped: 0, runsReshaped: 0, linesRebroken: 0, wordsAdjusted: 0,
+    // **T3.1 (30.11 — כלל grapheme-מעורב):** פריטים שהוצאו ממסלול ה-shaping
+    // בגלל גרפמה שאף גופן רשום אינו מכסה (פולבק מפורש ברמת המילה — ראה למטה).
+    itemsUnshapable: 0,
+    uncoveredDiagnostics: [],
+    // **T3.1:** גרפמות שנפתרו בגופן אחר מהמבוקש (סריקת-רישום/מחסנית) —
+    // פעולה תקינה (כמו רשת ה-F1→F4 הקלאסית), מדווחת לצפייה בלבד.
+    graphemeFallbacks: 0
   };
   const shapedByItem = new Map();
   const shapedById = new Map();
@@ -102,7 +117,18 @@ function createShapingProvider(options = {}) {
   /** מעצב פריט טקסט שלם (לפני הפיצול למילים) ומחזיר רשומה קפואה לשימוש
    *  boxItemFor. כישלון — exception עם קוד (אין פילבק שקט; הפריט לא נמדד
    *  במקור אחר). styleHints.familyOverride — כותרות (familyOverridesRuns):
-   *  כל הגרפמות נפענחות בגופן הרמה, כמו המדידה והתצוגה (S4.26). */
+   *  כל הגרפמות נפענחות בגופן הרמה, כמו המדידה והתצוגה (S4.26).
+   *
+   *  **T3.1 (30.11) — הכלל היחיד לגרפמה בגופן מעורב (AC-T3; משלים את
+   *  D-119 ברמת הגרפמה):** (1) תפקיד — גופן הריצה של הגרפמה, אם הוא
+   *  מכסה את ה-EGC כולו; (2) רשום — סריקת-רישום דטרמיניסטית לכיסוי מלא
+   *  (font-resolver, עם אבחון גלוי grapheme-coverage-registered-sweep);
+   *  (3) פולבק מפורש ברמת המילה — גרפמה שאף גופן רשום אינו מכסה: הפריט
+   *  כולו מוצא ממסלול ה-shaping ומילותיו נמדדות ומוקרנות כטקסט גלוי בכל
+   *  שלושת היעדים (המסלול הרגיל — מדידה פר-גופן, DOM/HTML טקסט, PDF
+   *  בנתיב הטקסט הקלאסי) עם אבחון גלוי font-unavailable-for-grapheme
+   *  (לדוח הממצאים ולפס המצב דרך ה-ledger). אין כשל עימוד שלם, אין
+   *  נפילה שקטה, אין פיצול EGC ואין גליף בלתי-נראה — המילה נשארת גלויה. */
   function shapeTextItem(item, styleHints = {}) {
     if (!item || item.kind !== 'text' || !item.payload || !Array.isArray(item.payload.runs) ||
         !item.payload.runs.length) {
@@ -113,16 +139,59 @@ function createShapingProvider(options = {}) {
 
     const familyOverride = styleHints.familyOverride == null
       ? null : String(styleHints.familyOverride);
-    const plan = createTextItemShapingPlan(item, {
-      bidiRuntime: runtime.unicode,
-      fontResolver,
-      direction,
-      defaultFamily: styleHints.defaultFamily || defaultFamily || null,
-      familyOverride,
-      languageByScript,
-      featuresByScript,
-      variationAxesByFontId
-    });
+    // **T3.1:** התוכנית נשארת קפדנית — גרפמה בלתי-מכוסה היא כשל מקודד של
+    // התוכנית; הכלל (תפקיד→רשום→פולבק-מילה) מיושם כאן, בספק: הפריט
+    // מסומן unshapable וממשיך במסלול הטקסט הגלוי. כל קוד אחר — עולה כמו שהוא.
+    let plan;
+    try {
+      plan = createTextItemShapingPlan(item, {
+        bidiRuntime: runtime.unicode,
+        fontResolver,
+        direction,
+        defaultFamily: styleHints.defaultFamily || defaultFamily || null,
+        familyOverride,
+        languageByScript,
+        featuresByScript,
+        variationAxesByFontId
+      });
+    } catch (error) {
+      // **T3.1 — השלב השלישי של הכלל (פולבק מפורש ברמת המילה):** הפריט
+      // לא יימדד/יוקרן דרך ה-shaping; מילותיו נשארות גלויות כטקסט בכל
+      // היעדים, והסיבה מדווחת כממצא גלוי (ledger→דוח→פס מצב). שתי סיבות
+      // מכוסות — שתיהן "הפריט מחוץ למדיניות ה-shaping המפורשת":
+      // (1) font-unavailable-for-grapheme — גרפמה שאף גופן רשום אינו מכסה;
+      // (2) missing-script-language / missing-script-features — כתב ללא
+      // מדיניות עיצוב מפורשת (שפה/פיצ'רים). כל קוד אחר — עולה כמו שהוא
+      // (הפרות חוזה הן באגים וחייבות להיכשל בקול). האבחון נאסף פעם אחת
+      // לכל פריט (הרשומה במטמון — דה-דופליקציה טבעית).
+      if (error && SHAPE_POLICY_FALLBACK_CODES.has(error.code)) {
+        const reason = error.code === 'font-unavailable-for-grapheme'
+          ? 'גרפמה שאף גופן רשום אינו מכסה'
+          : 'כתב ללא מדיניות עיצוב מפורשת (שפה/פיצ׳רים)';
+        const rec = Object.freeze({
+          unshapable: true,
+          code: error.code,
+          itemId: item.id,
+          message: String(error.message || '')
+        });
+        shapedByItem.set(item, rec);
+        shapedById.set(item.id, rec);
+        stats.itemsUnshapable++;
+        stats.uncoveredDiagnostics.push({
+          code: error.code,
+          itemId: item.id,
+          message: `${reason} — המילה מוקרנת כטקסט גלוי (פולבק מפורש T3.1): ` +
+            String(error.message || '').slice(0, 200)
+        });
+        return rec;
+      }
+      throw error;
+    }
+    // **T3.1:** הפולבקים ברמת-הגרפמה נספרים לאירוע הסיכום (צפיות; פעולה תקינה —
+    // לא ממצא). דוגמה: תו לטיני בגוף גוטמן-רש"י שנפתר בסריקת-רישום.
+    if (Array.isArray(plan.diagnostics) && plan.diagnostics.length) {
+      stats.graphemeFallbacks += plan.diagnostics.length;
+    }
     const shaped = shaper.shapeTextItemPlan(plan);
 
     // אינדקס גרפמות לבדיקת חוקיות גבולות פרוסות (איסור חיתוך EGC).
@@ -200,15 +269,19 @@ function createShapingProvider(options = {}) {
     return { impl: SHAPED_REF_IMPL, runs: runsOut };
   }
 
-  /** רשומת ה-shaping שכבר חושבה לפריט (null אם לא עוצב) — לשימוש boxItemFor. */
+  /** רשומת ה-shaping שכבר חושבה לפריט (null אם לא עוצב — **T3.1:** גם
+   *  אם הפריט הוצא ממסלול ה-shaping בגלל גרפמה בלתי-מכוסה) — לשימוש
+   *  boxItemFor: בלי רשומה לא מוצמד shapedRef והמילה נשארת במסלול הטקסט. */
   function shapedRecordFor(item) {
-    return shapedByItem.get(item) || null;
+    const rec = shapedByItem.get(item) || null;
+    return rec && rec.unshapable ? null : rec;
   }
 
   /** **שלב D:** רשומת ה-shaping לפי מזהה פריט (מסלול מנוע השורות — לפי
    * sourceItemId שעל השורות; אין אחיזת אובייקט-פריט שם). */
   function shapedRecordById(itemId) {
-    return shapedById.get(String(itemId)) || null;
+    const rec = shapedById.get(String(itemId)) || null;
+    return rec && rec.unshapable ? null : rec;
   }
 
   /** **שלב D:** עיצוב מחדש של פרוסת ריצה בהקשר שורה (BOT/EOT של השורה). */

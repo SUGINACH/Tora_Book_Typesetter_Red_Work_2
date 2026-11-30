@@ -1,0 +1,28 @@
+{
+  "task": "T3.1",
+  "date": "2026-11-30",
+  "method": "Node, fonts via fontResolver.registerFont (worker entry point), settings=getDefaultSettings()+IMUD import, runtime=loadProductionTypographyRuntime (Unicode 18.0.0)",
+  "cases": [
+    {
+      "case": "clean-shaped / clean-default",
+      "text": "hebrew paragraph x30",
+      "before": "hash 4325a9c5d73aaff7",
+      "after": "hash 4325a9c5d73aaff7 — bit-identical, neutral"
+    },
+    {
+      "case": "latin-in-hebrew (Guttman Rashi body + 'conclusion of the sugya')",
+      "before": "hash f031015077ca8afa (sweep resolves)",
+      "after": "hash f031015077ca8afa identical; shapedItems=1; graphemeFallbacks=20 (registered-sweep, counted in shaped-measurement-summary event)"
+    },
+    {
+      "case": "uncovered-cjk (Script Hani, no registered font covers)",
+      "before": "typeset THREW missing-script-language — whole document failed under measure-impl=shaped",
+      "after": "OK pages=3 hash=a8b65b9f8afb83b4 contentPreserved=true unshapable=1 uncoveredDiags=1 ledgerFindings=1 (font-unavailable/missing-script-language -> shaped-uncovered:<itemId>); word-in-model=true; deterministic x2; PDF exported 90679 bytes, Hebrew extractable (PyMuPDF), CJK char omitted in PDF classic text path (documented limitation, finding visible)"
+    },
+    {
+      "case": "regression mid_long default",
+      "after": "pages=129 hash=4863d78487e9fee6 — identical to pre-change live value (4863d784…d29c)"
+    }
+  ],
+  "t34": "E2 source reading: applyCombinedMarkPolicy applied only to classic writer fonts (export-api mkFont: F1..F6+extras) and bundle-excluded legacy path; shaped writer fonts (buildSubsetFromGids) exempt — S74 confined to the table/classic path as required"
+}
