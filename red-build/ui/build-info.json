@@ -1,7 +1,7 @@
 {
  "profile": "unified",
  "branch": "fix/pdf-header-baseline-20261127",
- "commit": "PENDING-BACKFILL",
+ "commit": "731dc7e53cea09cb882095e2fa368c37b6e056d8",
  "builtAt": "2026-11-30T02:30:00Z",
  "mode": "manual-gh-pages-deploy-no-workflows",
  "note": "GEM-1/D-122 (30.11): גימטריא אמיתית במיספור הערות שוליים — תיקון שורש כפול: notes/markers.js המיר לרצף אלפביתי בסיס-22 (11=כ, 15=ס, 22=ת) ו-dp-planner toGematria החזיק טבלה שבורה מעל 120; שניהם עברו למקור היחיד החדש core/gematria.js (11=יא, 12=יב, 13=יג, 14=יד, 15=טו, 16=טז, 22=כב, 121=קכא, 999=תתקצט; אלפים בגרש מעל 999). folio.js לא נוגע (D-108). ראיות: מטריצת Node מלאה + parity 1..999 מול folio בשתי מוסכבות + markerFor≡markerWord; A/B very_long — contentPreserved=true (1110→1111 עמ׳, הארכת סמנים מכוונת); איפוס-נזק sample.txt hash זהה-ביטים; ארטיפקט work/live-verify/gematria_fn_LIVE.pdf — PyMuPDF 30/30."
