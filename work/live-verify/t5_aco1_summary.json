@@ -1,0 +1,87 @@
+{
+ "date": "2026-11-30",
+ "task": "T5 continuation (AC-O1 triangle + T5.2 + T5-2 + T5-F1)",
+ "deployment": {
+  "site": "suginach.github.io/Tora_Book_Typesetter_Red_Work_2",
+  "ASSET_VERSION": "2026-11-30-t25b",
+  "build_commit": "13b3fc4f"
+ },
+ "node_run": {
+  "corpus": "mid_long",
+  "pages": 129,
+  "layoutHash": "4863d78487e9fee6",
+  "contentPreserved": true
+ },
+ "very_long": {
+  "pages": 658,
+  "layoutHash": "bf890192c84ab99f",
+  "live_identical": true,
+  "near_empty": "8 pages, all structural (6 shaar-sub + 2 PG-06 blank)"
+ },
+ "aco1_model_to_pdf_node": {
+  "words_total": 70590,
+  "exact_anchor": 63184,
+  "merged_by_extractor": 7406,
+  "truly_missing": 0,
+  "dx_max_pt": 0.0050292968749090505,
+  "dy_max_pt": 0.005268825695793566
+ },
+ "aco1_model_to_pdf_live_ui": {
+  "words_total": 70590,
+  "exact_anchor": 63184,
+  "merged": 7406,
+  "missing": 0
+ },
+ "aco1_model_to_dom_live": {
+  "gate_window_words": 1290,
+  "text_equal": 1290,
+  "dx_max_px": 0.025,
+  "lines_matched": "128/128 (dy max 0.013px)",
+  "regular_page_words_matched": 332,
+  "regular_dx_max_px": 0.033,
+  "header_slots_x": [
+   537,
+   347,
+   202
+  ]
+ },
+ "t52_headers": {
+  "regular_pages": 95,
+  "above_rule": 95,
+  "folio_centered": 95
+ },
+ "d120_align_modes": {
+  "center": [
+   537,
+   347,
+   202
+  ],
+  "right": [
+   638.01,
+   427.81,
+   308.61
+  ],
+  "left": [
+   436.09,
+   265.89,
+   95.69
+  ],
+  "mirror": [
+   436.09,
+   347,
+   308.61
+  ]
+ },
+ "toc_links_live": {
+  "links": 221,
+  "invalid_goto": 0,
+  "bookmarks": 17
+ },
+ "t5f1_image_live_path": {
+  "dom": ".pmr-img with real JPEG data-URI",
+  "pdf_xobject": "300x200 DeviceRGB at [255.6,311.0,356.7,378.3] trim-pt",
+  "leaked_reference_text": 0,
+  "status": "RESOLVED (artifact of pre-43152fc3 code)"
+ },
+ "folio_note": "cross-environment stamp width (Node harness w=12 vs Worker w=10) -> 1px left-edge shift in cross-comparison; centered in both; layoutHash unaffected; within-environment model->PDF exact"
+}
