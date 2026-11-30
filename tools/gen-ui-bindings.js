@@ -30,8 +30,12 @@ const L = {
   'dh-color': 'צבע דיבור־המתחיל', 'heading-0-body-color': 'צבע גוף ההקדמה',
   'endnote-title-color': 'צבע כותרת עמודי ההערות',
   'f-note-body-color': 'צבע גוף הערת־שוליים', 's-note-body-color': 'צבע גוף הערת־צד',
-  'count-shaar-pages': 'מניית עמודי שער במספור', 'count-toc-pages': 'מניית עמודי תוכן־עניינים',
-  'count-endnote-pages': 'מניית עמודי הערות־סיום',
+  // **D-125 (Q-11) — בחירה כפולה בלוח: (1) מי נספר; (2) מי מציג:**
+  'count-shaar-pages': 'שער ראשי — נספר במספור', 'count-shaar-back-pages': 'שער אחורי — נספר במספור',
+  'count-shaar-sub-pages': 'שער משנה — נספר במספור', 'count-toc-pages': 'תוכן עניינים — נספר במספור',
+  'count-blank-pages': 'עמודים ריקים — נספרים במספור', 'count-endnote-pages': 'מניית עמודי הערות־סיום',
+  'show-folio-shaar-main': 'שער ראשי — הצגת מספר העמוד (כשנספר)', 'show-folio-shaar-back': 'שער אחורי — הצגת מספר העמוד (כשנספר)',
+  'show-folio-shaar-sub': 'שער משנה — הצגת מספר העמוד (כשנספר)', 'show-folio-blank': 'עמודים ריקים — הצגת מספר העמוד (כשנספרים)',
   // TYPO
   'body-font': 'גופן גוף הטקסט', 'body-font-size-pt': 'גודל גוף הטקסט (pt)',
   'body-line-height': 'גובה שורה (יחס)', 'paren-style-scale': 'סקאלת סוגריים',

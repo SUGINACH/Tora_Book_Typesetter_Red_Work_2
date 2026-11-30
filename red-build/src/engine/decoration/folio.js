@@ -147,8 +147,14 @@ function assignNumbers(pages, settings) {
     let counted = !!tpl.counts;
     // **Iteration-003 (legacy parity):** המקור מונה שער-משנה בפוליו אך לא ראשי/אחורי —
     // בקרה פר-סוג (sub-shaar-count-numbering=true, main/back=false ברירת המקור).
-    if (p.type === 'shaar-main' || p.type === 'shaar-back') counted = counted && settings['count-shaar-pages'];
+    // **D-125 (Q-11, 01.12) — בחירה (1) אילו עמודים נספרים:** שער אחורי קיבל
+    // בקרה נפרדת (count-shaar-back-pages — עד כאן מוזגה עם count-shaar-pages);
+    // עמודים ריקים (blank/PG-06) — בקרה חדשה count-blank-pages (ברירת מחדל true:
+    // נספרים, כמו שהיה עד כאן בפועל).
+    if (p.type === 'shaar-main') counted = counted && settings['count-shaar-pages'];
+    if (p.type === 'shaar-back') counted = counted && settings['count-shaar-back-pages'];
     if (p.type === 'shaar-sub') counted = counted && (settings['count-shaar-sub-pages'] === true || settings['count-shaar-pages']);
+    if (p.type === 'blank') counted = counted && (settings['count-blank-pages'] !== false);
     // עמודי התוכן — מקור יחיד: count-toc-pages. דגלי המקור
     // (general/detailed-toc-count-numbering=true) ממופים אליו בייבוא
     // (legacy-settings-map — לאחר תיקון הכפילות); עד כאן נקראו גם כאן
@@ -170,9 +176,18 @@ function assignNumbers(pages, settings) {
     const imud = !!(settings && (settings['_layout-profile'] === 'imud' || settings._imudRaw));
     const suppressDisplay = p.chapterOpening === true && !imud;
     // D-62: show-numbering של עמודי תוכן־העניינים (מוחל רק כשנספרים)
+    // **D-125 (Q-11, 01.12) — בחירה (2) אילו עמודים (הנספרים) מציגים את המספר:**
+    // שער-משנה ועמודים ריקים — נספרים אך אינם מציגים כברירת מחדל; בשערים
+    // הראשי/אחורי ההצגה נשלטת לחוד כשמופעלת המנייה. שעת תצוגה זו מתווספת
+    // לתנאים הקיימים (suppressDisplay של D-36 ממשיך לחול על פתיחות
+    // פרק/סימן — היא אינה מוסרת עקב הגדרה זו).
     let showFlag = true;
     if (p.type === 'toc-general') showFlag = settings['general-toc-show-numbering'] !== false;
     if (p.type === 'toc-detail') showFlag = settings['detailed-toc-show-numbering'] !== false;
+    if (p.type === 'shaar-main') showFlag = settings['show-folio-shaar-main'] === true;
+    if (p.type === 'shaar-back') showFlag = settings['show-folio-shaar-back'] === true;
+    if (p.type === 'shaar-sub') showFlag = settings['show-folio-shaar-sub'] === true;
+    if (p.type === 'blank') showFlag = settings['show-folio-blank'] === true;
     const visible = ordinal >= startIdx; // V1: הצגה רק מ‑start‑idx ואילך
     const display = visible ? frameNumber(formatPageNumber(effective, settings), settings['page-num-frame']) : '';
     return {

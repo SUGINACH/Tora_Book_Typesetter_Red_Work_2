@@ -374,6 +374,10 @@ function readConfig(imudRaw, settings) {
     // Shaar
     'show-main-shaar': 'show-main-shaar', 'show-back-shaar': 'show-back-shaar', 'show-sub-shaar': 'show-sub-shaar',
     'count-shaar-pages': 'count-shaar-pages', 'count-toc-pages': 'count-toc-pages',
+    // **D-125 (Q-11):** בקרות המנייה/התצוגה החדשות — עברות במסלול DP (לא ghost)
+    'count-shaar-back-pages': 'count-shaar-back-pages', 'count-blank-pages': 'count-blank-pages',
+    'show-folio-shaar-main': 'show-folio-shaar-main', 'show-folio-shaar-back': 'show-folio-shaar-back',
+    'show-folio-shaar-sub': 'show-folio-shaar-sub', 'show-folio-blank': 'show-folio-blank',
     'main-shaar-count-numbering': 'main-shaar-count-numbering', 'main-shaar-show-number': 'main-shaar-show-number',
     'back-shaar-count-numbering': 'back-shaar-count-numbering', 'back-shaar-show-number': 'back-shaar-show-number',
     'sub-shaar-count-numbering': 'sub-shaar-count-numbering', 'sub-shaar-show-number': 'sub-shaar-show-number',

@@ -65,9 +65,19 @@ const registry = [
   // **S9 (D-61):** page-num-start-idx — שחזור V1 מלא (REQ-HDR-03): מספור מוצג רק מסוד ה‑counted
   // הזה ואילך; הערך האפקטיבי = סוד − start‑idx + initial‑value (נוסחת V1 formatPageNumberDisplay).
   K('page-num-start-idx', 'number', 1, P.GRID, 'inp-page-num-start-idx', ['decoration/folio'], 'fx:folio-start-idx', { min: 1, max: 999, note: 'שוחזר מ‑V1 (REQ-HDR-03): סוד העמוד הנספר שממנו מתחיל התצוגה' }),
-  K('count-shaar-pages', 'bool', false, P.GRID, 'chk-count-shaar', ['decoration/folio'], 'fx:count-shaar'),
-  K('count-shaar-sub-pages', 'bool', false, P.GRID, 'chk-count-shaar-sub', ['decoration/folio'], 'fx:count-shaar-sub', { note: 'Iteration-003: המקור מונה שערי-משנה בפוליו אך לא את השערים הראשי/אחורי (sub-shaar-count-numbering=true, main/back=false) — בקרה פר-סוג' }),
-  K('count-toc-pages', 'bool', false, P.GRID, 'chk-count-toc', ['decoration/folio'], 'fx:count-toc'),
+  // **D-125 (Q-11, הכרעת משתמש 01.12) — מספור נשלט מהלוח, בחירה כפולה:**
+  // (1) אילו עמודים נספרים במספור; (2) אילו עמודים (הנספרים) מציגים את המספר.
+  // ברירות המחדל (מכוון — לא נפילה): שער ראשי/אחורי ותוכן-עניינים — לא נספרים;
+  // שער-משנה ועמודים ריקים — נספרים אך אינם מציגים גיליון.
+  K('count-shaar-pages', 'bool', false, P.GRID, 'chk-count-shaar', ['decoration/folio'], 'fx:count-shaar', { note: 'D-125 בחירה (1): שער ראשי — האם נספר במספור העמודים' }),
+  K('count-shaar-back-pages', 'bool', false, P.GRID, 'chk-count-shaar-back', ['decoration/folio'], 'fx:count-shaar-back', { note: 'D-125 (הרחבה לשער אחורי): בקרת מנייה נפרדת — עד כאן מוזגה עם count-shaar-pages (EXT-18)' }),
+  K('count-shaar-sub-pages', 'bool', true, P.GRID, 'chk-count-shaar-sub', ['decoration/folio'], 'fx:count-shaar-sub', { note: 'D-125 בחירה (1): שער-משנה נספר כברירת מחדל (כמו המקור: sub-shaar-count-numbering=true) — ברירת המחדל ברישום הועלתה מ-false ל-true בהכרעה מכוונת; הצגת הגיליון נשלטת ב-show-folio-shaar-sub' }),
+  K('count-toc-pages', 'bool', false, P.GRID, 'chk-count-toc', ['decoration/folio'], 'fx:count-toc', { note: 'D-125 בחירה (1): תוכן-עניינים אינו נספר כברירת מחדל — שינוי מכוון (בפרופיל המקור נספר; ייבוא הדגל הופסק — legacy-settings-map)' }),
+  K('count-blank-pages', 'bool', true, P.GRID, 'chk-count-blank', ['decoration/folio'], 'fx:count-blank', { note: 'D-125 (הרחבה לעמודים ריקים): עמודי PG-06 (החדרות אי-זוגיות) נספרים כברירת מחדל; הצגת הגיליון ב-show-folio-blank' }),
+  K('show-folio-shaar-main', 'bool', false, P.GRID, 'chk-show-folio-shaar-main', ['decoration/folio'], 'fx:show-folio-shaar-main', { note: 'D-125 בחירה (2): הצגת מספר העמוד בשער ראשי — חלה רק כשהשער נספר (count-shaar-pages)' }),
+  K('show-folio-shaar-back', 'bool', false, P.GRID, 'chk-show-folio-shaar-back', ['decoration/folio'], 'fx:show-folio-shaar-back', { note: 'D-125 בחירה (2): הצגת מספר העמוד בשער אחורי — חלה רק כשנספר (count-shaar-back-pages)' }),
+  K('show-folio-shaar-sub', 'bool', false, P.GRID, 'chk-show-folio-shaar-sub', ['decoration/folio'], 'fx:show-folio-shaar-sub', { note: 'D-125 בחירה (2): הצגת מספר העמוד בשער-משנה — ברירת המחדל אינה מציגה (שינוי מכוון; בפרופיל IMUD הוצג עד כאן)' }),
+  K('show-folio-blank', 'bool', false, P.GRID, 'chk-show-folio-blank', ['decoration/folio'], 'fx:show-folio-blank', { note: 'D-125 בחירה (2): הצגת מספר העמוד בעמודים ריקים — ברירת המחדל אינה מציגה (בייחוס הוצג עד כאן)' }),
   K('count-endnote-pages', 'bool', false, P.GRID, 'chk-count-endnotes', ['decoration/folio', 'core/pipeline'], 'fx:count-endnotes', { note: 'S7.1.1: אם true — עמודי הערות נספרים במספור ומקבלים גיליון' }),
 
   // ---- טיפוגרפיה (TYPO) ----

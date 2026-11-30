@@ -317,14 +317,21 @@ const DISPOSITIONS = {
   // במפת עצם JS האחרון מנצח, והם דרסו את המיפויים החדשים (בדוק: ייבוא
   // הניח count-toc-pages=false מול raw=true). הוסרו — מקור אחד לכל מפתח.
   'sub-shaar-count-numbering': { kind: 'mapped', to: 'count-shaar-sub-pages', transform: (v) => v !== false && v !== 'false', reason: 'מניית שער-משנה בפוליו — כמו המקור' },
-  'general-toc-count-numbering': { kind: 'mapped', to: 'count-toc-pages', transform: (v) => v !== false && v !== 'false', reason: 'Iteration-003: במקור = מניית עמודי התוכן בפוליו (לא מספרי שורות — המורשת לא מציגה אותם מעולם)' },
-  'detailed-toc-count-numbering': { kind: 'mapped', to: 'count-toc-pages', transform: (v) => v !== false && v !== 'false', reason: 'Iteration-003: מניית עמודי התוכן המפורט בפוליו' },
+  // **D-125 (Q-11, הכרעת משתמש 01.12 — בחירה (1) בלוח):** ברירת המחדל הקנונית
+  // השתנתה בהכרעה מפורשת — תוכן-עניינים **אינו נספר** במספור (עד כאן יובא
+  // raw=true ונספר). ייבוא הדגל הופסק; הערך הגולמי נשמר בפרופיל (D-112 —
+  // נאמנות פרופיל) ובקרת המנייה בלוח ההגדרות (count-toc-pages) קובעת.
+  'general-toc-count-numbering': { kind: 'ui-state', reason: 'D-125: ברירת המחדל הקנונית — תוכ״ע לא נספר; הבקרה בלוח (count-toc-pages). הערך הגולמי נשמר לתיעוד הפרופיל' },
+  'detailed-toc-count-numbering': { kind: 'ui-state', reason: 'D-125: כנ"ל general-toc-count-numbering' },
   // **Iteration-003 (הפרדת סמנטיקה):** מפתחות ה-show כותבים עד כאן אל
   // count-shaar-pages (דגל מנייה!) — הצגה ומנייה הן שתי סמנטיקות שונות;
   // במנוע המאוחד השערים אינם מציגים גיליון ממילא (chapterOpening ⇒ דיכוי
   // תצוגה). הערכים נשמרים כ-ui-state (EXT-18) ואינם משחיתים את דגל המנייה.
   'main-shaar-show-number': { kind: 'ui-state', reason: 'הצגת מספר בשער ראשי — השערים אינם מציגים גיליון במנוע המאוחד (chapterOpening); Iteration-003: הוסר הכתיב אל count-shaar-pages (הפרדת show מ-count)', issue: 'EXT-18' },
-  'back-shaar-count-numbering': { kind: 'merged', to: 'count-shaar-pages', reason: 'מניית שער אחורי — RED מונה עמודי שער גלובלית', issue: 'EXT-18' },
+  // **D-125 (הרחבה לשער אחורי):** בקרת מנייה נפרדת (עד כאן מוזגה עם
+  // count-shaar-pages). ערך המקור (False) זהה לברירת המחדל החדשה — אין שינוי
+  // אפקטיבי בפרופיל; ההפרדה מאפשרת בקרה עצמאית בלוח.
+  'back-shaar-count-numbering': { kind: 'mapped', to: 'count-shaar-back-pages', transform: (v) => v !== false && v !== 'false', reason: 'D-125: מניית שער אחורי — בקרה נפרדת מהשער הראשי (EXT-18 נסגר)' },
   'back-shaar-show-number': { kind: 'ui-state', reason: 'הצגת מספר בשער אחורי — כנ"ל main-shaar-show-number; Iteration-003: הוסר הכתיב אל count-shaar-pages', issue: 'EXT-18' },
   'sub-shaar-show-number': { kind: 'ui-state', reason: 'הצגת מספר בשער-משנה — השער נספר (count-shaar-sub-pages) אך אינו מציג (chapterOpening); Iteration-003: הוסר הכתיב אל count-shaar-pages', issue: 'EXT-18' },
   'general-toc-show-numbering': { kind: 'mapped', to: 'general-toc-show-numbering' },
