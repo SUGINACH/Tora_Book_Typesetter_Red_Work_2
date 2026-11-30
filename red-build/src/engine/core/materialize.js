@@ -318,7 +318,7 @@ function projectPage(page, settings, apiOrOpts) {
         // בתוך התיבה המוקטנת — דיו טקסט ודיו תמונה אינם חופפים עוד.
         const fBox = ln.lineModel ? (ln.lineModel.floatBox || null) : null;
         const fShiftX = fBox && fBox.side === 'end' ? fBox.imgW : 0;
-        const fReduceW = fBox ? fBox.imgW : 0;
+        const fReduceW = fBox && fBox.side !== 'band' ? fBox.imgW : 0;
         // **RTL:** השפה הימנית של תיבת השורה זזה שמאלה מעבר לחלון (כמו
         // right=windowW ב-DOM) — השפה השמאלית נשארת בשפת הטור.
         const lnProj = projectLine(ln, col.x + fShiftX, y, col.w - winShift - fReduceW, settings, measure, lineAlignOf(ln, settings), production);
@@ -1263,19 +1263,54 @@ function projectLine(ln, colX, y, colW, settings, measure, align, production) {
   // שורה אחרונה — רווח בסיס.
   // **EXT-20:** ה-AQ כבר אינו מוחל כאן — מקדם המתיחה הוא אנכי (גובה שורה)
   // ומיושם בלולאת ה-y של הטור; כאן רווחים גיאוגטריים בלבד.
+  // **T2.5 (30.11 — band):** שורת-band = שתי תיבות (ימנית/שמאלית סביב
+  // תמונה ממורכזת). המילים [0,subSplit) ממוקמות בתיבה הימנית (יישור
+  // עצמאי בתוכה) והשאר בשמאלית (השמאלית — שורת-הסיום כשהשורה אחרונה).
+  // הקרנה טהורה: הגיאומטריה מה-LineModel (floatBox) בלבד.
+  const fbBand = ln && ln.lineModel && ln.lineModel.floatBox && ln.lineModel.floatBox.side === 'band'
+    && Number.isFinite(ln.lineModel.floatBox.subSplit) ? ln.lineModel.floatBox : null;
+  const bandSub = fbBand ? Math.max(0, Math.min(words.length, fbBand.subSplit)) : words.length;
+  const sumOf = (from, to) => { let s = 0; for (let i = from; i < to; i++) s += widths[i]; return s; };
+  const liveGapsOf = (from, to) => { let s = 0; for (let i = from; i < to; i++) if (i < words.length - 1 && !gapDead[i]) s++; return s; };
   let gapW = spaceW;
   if (align === 'justify' && gaps > 0 && sumW + gaps * spaceW < colW) {
     gapW = (colW - sumW) / gaps;
   }
+  // **T2.5:** רווחי-המתיחה וקצה-העט של כל תיבה נקבעים בנפרד (justify בתוך
+  // התיבה; מרכוז p-end בתיבה השמאלית בלבד כשהשורה אחרונה). המעבר בין
+  // תתי-השורות הוא שבירת-שורה וירטואלית — הרווח שבה מת (לא נמתח/לא מצויר).
+  let rightBox = null, leftBox = null, gapL = spaceW;
+  if (fbBand) {
+    if (bandSub > 0 && bandSub < words.length) gapDead[bandSub - 1] = true; // הרווח שבין התתי-שורות
+    rightBox = { x: colX + fbBand.right.x, w: fbBand.right.w };
+    leftBox = { x: colX + fbBand.left.x, w: fbBand.left.w };
+    const rGaps = liveGapsOf(0, bandSub);
+    const lGaps = liveGapsOf(bandSub, words.length);
+    const rSum = sumOf(0, bandSub), lSum = sumOf(bandSub, words.length);
+    if (align === 'justify' && rGaps > 0 && rSum + rGaps * spaceW < rightBox.w) gapW = (rightBox.w - rSum) / rGaps;
+    if (align === 'justify' && lGaps > 0 && lSum + lGaps * spaceW < leftBox.w) gapL = (leftBox.w - lSum) / lGaps;
+  }
 
   const lineW = sumW + gaps * gapW;
   let xRight; // הקצה הימני של השורה
-  if (align === 'center') xRight = colX + (colW + lineW) / 2;
+  if (fbBand) {
+    // שורת-band: המילים הראשונות מצמידות לשפת התיבה הימנית; העט "מתחיל מחדש"
+    // בתיבה השמאלית בהגיע אל subSplit.
+    xRight = rightBox.x + rightBox.w;
+  } else if (align === 'center') xRight = colX + (colW + lineW) / 2;
   else if (align === 'right') xRight = colX + colW;
   else xRight = colX + colW; // justify: מילה ראשונה נצמדת לימין, האחרונה לשמאל
 
   const wordPos = [];
   let cursor = xRight;
+  // **T2.5:** מעבר בין תתי-השורות — העט קופץ לשפה הימנית של התיבה השמאלית
+  // (בשורה אחרונה: התיבה השמאלית ממורכזת בתוך עצמה) ורוחב הרווח מוחלף.
+  const bandJumpAt = fbBand ? bandSub : -1;
+  const bandLeftRight = fbBand
+    ? (align === 'center'
+      ? leftBox.x + (leftBox.w + sumOf(bandSub, words.length) + liveGapsOf(bandSub, words.length) * gapL) / 2
+      : leftBox.x + leftBox.w)
+    : 0;
   // **פרוסה 3 (סמן מודבק — פיצול בסמכות ההקרנה):** מילה שטוחה "מילה+סמן הערה"
   // נמדדה בשני גדלים (גוף + גודל הרישום) אך הוקרנה כמילה אחת בגודל השורה —
   // הסמן הוצג גדול מכפי שנמדד וגלש מהטור (נמדד +8px; ברינדור הזרימה הישן
@@ -1353,6 +1388,13 @@ function projectLine(ln, colX, y, colW, settings, measure, align, production) {
     });
   };
   for (let i = 0; i < words.length; i++) {
+    // **T2.5 (band):** הגעה לתת-השורה השמאלית — העט קופץ לתיבה השמאלית
+    // (רווחי המתיחה שלה) וממשיך בכיוון הקריאה. הקפיצה היא הקרנה טהורה
+    // של החלטת השבירה (זוג תתי-שורות בשורת-פלט אחת).
+    if (i === bandJumpAt) {
+      cursor = bandLeftRight;
+      gapW = gapL;
+    }
     const eff = effSizeOf(i);
     const frags = (lm && lm.wordFrags && lm.wordFrags[i]) || null;
     // **U-17/U-16 (ביקורת שלמות 20.11 — סמן בכל מוקד במילה):** עד כאן זוהה
@@ -1421,7 +1463,12 @@ function projectLine(ln, colX, y, colW, settings, measure, align, production) {
   }
 
   return {
-    x: colX, y, w: colW, h: (ln.heightPx || 0) * (ln.aqStretch || 1),
+    // **T2.5 (band):** תיבת השורה = איחוד שתי תיבות התת-שורה (המילים
+    // ממוקמות-מוחלט בתוכן); שורה רגילה — כמו קודם, ובלי band זהה-ביטים.
+    x: fbBand ? leftBox.x : colX,
+    y,
+    w: fbBand ? (rightBox.x + rightBox.w - leftBox.x) : colW,
+    h: (ln.heightPx || 0) * (ln.aqStretch || 1),
     words: wordPos, align, kind: ln.kind || 'paragraph',
     level: ln.level, isLast: !!ln.isLast, sizePt,
     tokenId: ln.tokenId != null ? ln.tokenId : (ln.meta && ln.meta.tokenId),

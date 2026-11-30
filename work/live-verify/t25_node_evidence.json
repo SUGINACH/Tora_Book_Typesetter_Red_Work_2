@@ -1,0 +1,20 @@
+{
+  "task": "T2.5 (+ FLOAT-BOX-01 root fix)",
+  "date": "2026-11-30",
+  "syntax": "#images/box.jpg.b30# — b = band (two-sided wrap), width 30% of column; .c semantics unchanged (D-121 centered block)",
+  "float_box_root_fix": {
+    "before": "float text lines projected at the FULL column box (words right-aligned stretch into the image ink); image anchor side inverted for 'end' — real-PDF proof: 8 words overlapping the image bbox on .l",
+    "after": "LineModel.floatBox {side,imgW} on spanned rows; materialize shifts/reduces the line box (start: w-imgW; end: x+imgW); page-model anchors 'end' LEFT / 'start' RIGHT; PDF proof: 0 real overlaps on .l, .r (words reach exactly the image edge); justify stretches within the reduced box"
+  },
+  "band": {
+    "geometry": "col 403.61..673.02px, image b30 -> x=497.9 centered ((269.41-80.82)/2); two text boxes per row: right [imgR+8 .. colR], left [colL .. imgL-8]; odd px to the right (RTL)",
+    "pdf": "real overlaps 0; row words: 'לפני' x=495.4-513.3 (right box) + 'התמונה' x=311.2-343.7 (left box) same y; next row 'אמר'+'רבי'",
+    "degenerate": "b50 in a 269px column -> avail=118.7 -> leftW=58.7 < 60 -> explicit single-sided fallback + ledger finding band-degenerate (not silent)",
+    "determinism": "default hash beacc5cc x2; shaped hash c0c1ba01 x2; contentPreserved=true everywhere"
+  },
+  "neutrality": {
+    "mid_long_default": "4863d78487e9fee6 — identical before/after (129 pages)",
+    "t31_cases": "4325a9c5 unchanged (clean default==shaped)",
+    "note": "documents without band/float syntax are bit-identical; the float anchor fix changes only documents with explicit .l/.r syntax (bug fix)"
+  }
+}

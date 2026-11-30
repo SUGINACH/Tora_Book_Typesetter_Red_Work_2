@@ -136,7 +136,11 @@ function layoutSequence(sequence, opts = {}) {
     //    החסום) יחול על כל שורות הזרימה של המקטע יחד — כולל שורות החלון.
     const segLines = [];
     let windowPreCountSeg = 0;
-    if (opts.window && !windowDone && ex.kept.length && ex.kept[0].role === 'box') {
+    // **T2.5 (band):** פסקת-band אינה פסקת-חלון — האילוץ הדו-תיבתי מחליף את
+    // אילוץ החלון (החלון בשורות 0–1 של אותו מקטע היה סותר לגיאומטריית ה-band;
+    // שילוב שניהם — מחוץ ל-v1, מגבלה מתועדת).
+    const hasBandFloat = ex.floats.some((fl) => fl && fl.side === 'band');
+    if (opts.window && !windowDone && !hasBandFloat && ex.kept.length && ex.kept[0].role === 'box') {
       let wEnd = 1;
       while (wEnd + 1 < ex.kept.length && ex.kept[wEnd].role === 'glue' && ex.kept[wEnd].internal && ex.kept[wEnd + 1].role === 'box') wEnd += 2;
       const winBoxes = ex.kept.slice(0, wEnd);
@@ -201,6 +205,31 @@ function layoutSequence(sequence, opts = {}) {
       // ⇒ הצף הושמט בשקט מהמלאי במקרה חלון+צף).
       ? { float: floatWrap.float, linesSpanned: floatWrap.linesSpanned, widthAt: (li) => Math.min(floatWrap.widthAt(li), windowWrap.widthAt(li)) }
       : (floatWrap || windowWrap);
+    // **T2.5 (band):** הרכבת החיתוכים מודעת-band — שורות וירטואליות זוג-זוג
+    // (ימנית, שמאלית) מוצמדות לשורת-פלט אחת (mergeBandSubLine): קיבולת
+    // העמוד, מיפוי 1:1 ב-PageModel וחשבונאות השימור נשארים שורה=שורה.
+    // חיתוך בודד בלי בן-זוג (סוף פסקה באמצע ה-band) — שורה חד-תיבתית
+    // מהתיבה שלו. מקטע רגיל — בדיוק הלולאה הקודמת (זהות-ביטים).
+    const assembleCutsOfSegment = (cuts) => {
+      const out = [];
+      const isBand = !!(wrap && wrap.band && !wrap.degenerate);
+      const vLimit = isBand ? (wrap.virtualLines || 0) : Infinity;
+      for (let ci = 0; ci < cuts.length; ci++) {
+        const cut = cuts[ci];
+        // lineIdxInSeg = אינדקס השורה הווירטואלית (= אינדקס החיתוך): במקטע רגיל
+        // שורה=חיתוך 1:1 (זהה ללולאה הקודמת); ב-band — חיתוך זוגי (2i=ימנית,
+        // 2i+1=שמאלית) והצמדת הזוג מיד אחרי הרכבת הימנית.
+        const lm = assembleLine(ex.kept, cut, maxWidthPx, wrap, opts, policy, sequence, ci, ex.floats);
+        if (!lm) continue;
+        if (isBand && ci % 2 === 0 && ci + 1 < cuts.length && ci + 1 < vLimit) {
+          const cutL = cuts[ci + 1];
+          const lmL = assembleLine(ex.kept, cutL, maxWidthPx, wrap, opts, policy, sequence, ci + 1, ex.floats);
+          if (lmL) { mergeBandSubLine(lm, lmL); ci++; }
+        }
+        out.push(lm);
+      }
+      return out;
+    };
 const res = breakItemSequence(ex.kept, maxWidthPx, {
       runts: opts.runts,
       raggedEnd: opts.raggedEnd,
@@ -208,25 +237,19 @@ const res = breakItemSequence(ex.kept, maxWidthPx, {
       policy: breakPolicyOf(opts.settings) // **RC-A2:** גרידי לפרופיל המקור (IMUD), KP לברירת המחדל
     });
     for (const d of res.diagnostics) diagnostics.push(d);
-    let lineIdxInSeg = 0;
-    for (const cut of res.lines) {
-      const lm = assembleLine(ex.kept, cut, maxWidthPx, wrap, opts, policy, sequence, lineIdxInSeg, ex.floats);
-      if (lm) { segLines.push(lm); lineIdxInSeg++; }
+    if (wrap && wrap.band && wrap.degenerate) {
+      diagnostics.push({
+        code: 'band-degenerate',
+        message: `הטור צר מדי לגלישה דו-צדדית (רצועה צרה מ-${BAND_MIN_BOX_PX}px) — נפילה מפורשת לאילוץ חד-צדדי: ${floatWrap.float.itemId}`
+      });
     }
+    segLines.push(...assembleCutsOfSegment(res.lines));
     // ── **TYP-SHAPING-01 שלב D:** עיצוב-מחדש שפת-שורה (BOT/EOT של השורה,
     //    סדר חזותי, רוחב סופי) + שיקול-מחדש דטרמיניסטי חסום (מעבר שבירה
     //    אחד נוסף עם הרוחבים הסופיים; אם עדיין אין התאמה — אבחון מפורש,
     //    התוצאה נשמרת — אין גלישה שקטה ואין טלאי מקומי).
     if (shapingProvider && segLines.length) {
-      const assembleCuts = (cuts) => {
-        const out = [];
-        let idx = 0;
-        for (const cut of cuts) {
-          const lm = assembleLine(ex.kept, cut, maxWidthPx, wrap, opts, policy, sequence, idx, ex.floats);
-          if (lm) { out.push(lm); idx++; }
-        }
-        return out;
-      };
+      const assembleCuts = assembleCutsOfSegment;
       const fit = applyLineShaping(segLines, shapingProvider, { diagnostics });
       if (fit.overflow.length) {
         // שיקול-מחדש חסום: רוחבי התיבות מוזנים מהמדידה בהקשר השורה (מעבר 1)
@@ -399,11 +422,19 @@ function assembleLine(items, cut, maxWidthPx, wrap, opts, policy, sequence, line
   // בטווח הצף נושאת את אילוץ התיבה וההקרנה מצמצמת/מזיזה אותה בהתאם:
   // start (ימין ב-RTL) ⇒ תיבה (x=colX, w=colW−imgW); end (שמאל ב-RTL)
   // ⇒ תיבה (x=colX+imgW, w=colW−imgW). מסמך בלי צף — אין שדה, פלט זהה.
-  const floatBox = (wrap && wrap.float && Number.isFinite(wrap.linesSpanned)
-    && lineIdxInSeg < wrap.linesSpanned
-    && (wrap.float.side === 'start' || wrap.float.side === 'end'))
-    ? { side: wrap.float.side, imgW: round3(wrap.float.widthPx || 0) }
-    : null;
+  // **T2.5 (band):** שורות ה-band נושאות את שתי התיבות (right/left) +
+  // imgW/imgL/gapPx; subSplit (מספר התיבות בתת-השורה הימנית) מוטבע
+  // ב-mergeBandSubLine אחרי הצמדת הזוג.
+  let floatBox = null;
+  const spanLimit = (wrap && wrap.band) ? (wrap.virtualLines || 0) : (wrap && Number.isFinite(wrap.linesSpanned) ? wrap.linesSpanned : 0);
+  if (wrap && wrap.float && lineIdxInSeg < spanLimit) {
+    if (wrap.band && !wrap.degenerate && wrap.bandBoxes) {
+      const bb = wrap.bandBoxes;
+      floatBox = { side: 'band', imgW: bb.imgW, imgL: bb.imgL, gapPx: bb.gapPx, right: { ...bb.right }, left: { ...bb.left }, subSplit: null };
+    } else if (wrap.float.side === 'start' || wrap.float.side === 'end') {
+      floatBox = { side: wrap.float.side, imgW: round3(wrap.float.widthPx || 0) };
+    }
+  }
 
   const floatAreas = [];
   if (wrap && wrap.float && lineIdxInSeg === 0) {
@@ -486,6 +517,50 @@ function assembleLine(items, cut, maxWidthPx, wrap, opts, policy, sequence, line
 
 // ─── תמונות ──────────────────────────────────────────────────────────────────
 
+/** **T2.5 (30.11):** הצמדת תת-שורה שמאלית לשורת-הפלט של ה-band — שורת-פלט
+ *  אחת נושאת את שני תתי-השורות (קריאה RTL: ימנית ואז שמאלית). המיזוג
+ *  שומר את סדר הפריטים וה-flow (שחזור המקור §22 — אותו סדר לוגי), מעדכן
+ *  את הגובה למקסימום של הזוג ומטביע את subSplit (מספר התיבות בתת-השורה
+ *  הימנית) ב-floatBox להקרנה. האילוץ של שתי התיבות כבר נחתם על שתי
+ *  השורות בהרכבתן (אותה גיאומטריית band). */
+function mergeBandSubLine(lmR, lmL) {
+  // **T2.5:** subSplit נקבע כמספר ה**מילים** בתת-השורה הימנית (תצוגת
+  // legacyViewOfLines בונה מילים מה-flow: רצפי תיבות מופרדים ב-glue
+  // רגיל; ה-breakGlue שבין התתי-שורות סוגר מילה) — לפני מיזוג ה-flow
+  // של השמאלית. ההקרנה (projectLine) קופצת לתיבה השמאלית במילה הזו.
+  const wordCountOfFlow = (flow) => {
+    let n = 0, inWord = false;
+    for (const step of (flow || [])) {
+      if (step.type === 'box') { if (!inWord) { n++; inWord = true; } }
+      else if (step.internal) { /* הצמדה פנימית — המשך מילה */ }
+      else { inWord = false; }
+    }
+    return n;
+  };
+  const rWordCount = wordCountOfFlow(lmR.flow);
+  lmR.fragments.push(...lmL.fragments);
+  lmR.flow.push(...lmL.flow);
+  lmR.itemIds.push(...lmL.itemIds);
+  lmR.naturalWidthPx = round3(lmR.naturalWidthPx + lmL.naturalWidthPx);
+  lmR.effectiveMaxWidthPx = round3(Math.max(lmR.effectiveMaxWidthPx, lmL.effectiveMaxWidthPx));
+  lmR.lineHeightPx = round3(Math.max(lmR.lineHeightPx, lmL.lineHeightPx));
+  lmR.baseline.ascentPx = round3(Math.max(lmR.baseline.ascentPx, lmL.baseline.ascentPx));
+  lmR.baseline.descentPx = round3(Math.max(lmR.baseline.descentPx, lmL.baseline.descentPx));
+  for (const g of (lmL.glue || [])) lmR.glue.push(g);
+  if (lmL.isLast) lmR.isLast = true;
+  if (lmR.floatBox) lmR.floatBox.subSplit = rWordCount;
+  // **T2.5 (צפיות):** אבחון לתת-שורה חד-מילית (רגיסטר בלבד — אין כיווץ
+  // שקט; כלל הארכיטקטורה — נרשם ב-ISSUE_REGISTRY).
+  const lWordCount = wordCountOfFlow(lmL.flow);
+  if (rWordCount <= 1 || lWordCount <= 1) {
+    lmR.diagnostics.push({
+      code: 'band-subline-ragged',
+      message: 'תת-שורת band בת מילה אחת — שורה דלילה ברצועה (מאובחן, לא נדחס בשקט)'
+    });
+  }
+  return lmR;
+}
+
 /** תמונה בלוק/ממורכזת — שורה בפני עצמה לפי כלל הפריסה שבאילוצים (§4.1-7). */
 function centeredImageLine(item, maxWidthPx, sequence) {
   const m = item.measured;
@@ -544,7 +619,7 @@ function extractFloats(items) {
   for (let i = 0; i < items.length; i++) {
     const it = items[i];
     if (it.role === 'box' && it.kind === 'image' && it.constraints
-      && (it.constraints.wrap === 'start' || it.constraints.wrap === 'end')
+      && (it.constraints.wrap === 'start' || it.constraints.wrap === 'end' || it.constraints.wrap === 'band')
       && String(it.constraints.participates || 'inline') === 'inline') {
       let nextBox = null;
       for (let k = i + 1; k < items.length && !nextBox; k++) {
@@ -574,6 +649,48 @@ function extractFloats(items) {
   return { floats, kept };
 }
 
+/** **T2.5 (30.11 — D-107ג, Spec/T25_IMAGE_WRAP_ARCHITECTURE):** גלישה
+ * דו-צדדית — התמונה במרכז הטור והטקסט זורם משני צדדיה ב-K שורות
+ * (K = ceil(imgH/lineH)). השבירה פועלת על תקציבי-רוחב לסירוגין: כל
+ * "שורה וירטואלית" אחת = זוג תת-שורות (ימנית, שמאלית) בגובה 1×lineH —
+ * סדר הקריאה (RTL): ימנית(i) ← שמאלית(i) ← ימנית(i+1). הצמדת הזוג
+ * לשורת-פלט אחת מתבצעת ב-layoutSequence (mergeBandSubLine) — כך הקיבולת
+ * והמיפוי ב-PageModel נשארים 1:1 שורה=שורה. גיאומטריה: ריווח ברירת
+ * מחדל 8px (הצעת התכנית); אי-זוגיות — לימין רוחב עודף (RTL-טבעי, R-27).
+ * תיבה צרה מדי (< BAND_MIN_BOX_PX) ⇒ נפילה מפורשת לאילוץ חד-צדדי
+ * (start) + אבחון band-degenerate — לא כיווץ שקט. */
+const BAND_GAP_PX = 8;
+const BAND_MIN_BOX_PX = 60;
+
+function bandConstraintOf(f, maxWidthPx, lineH) {
+  const imgW = Math.max(0, f.widthPx || 0);
+  const imgH = Math.max(0, f.heightPx || 0);
+  const rows = Math.max(1, Math.ceil(imgH / lineH));
+  const avail = maxWidthPx - imgW - 2 * BAND_GAP_PX;
+  const rightW = Math.ceil(avail / 2);
+  const leftW = avail - rightW;
+  if (!(rightW >= BAND_MIN_BOX_PX) || !(leftW >= BAND_MIN_BOX_PX)) {
+    // נפילה מפורשת: הטור צר מדי לשתי רצועות — חד-צדדי + אבחון (לא שקט)
+    return {
+      band: true, degenerate: true,
+      float: { ...f, side: 'start' }, linesSpanned: rows,
+      widthAt: (li) => (li < rows ? Math.max(0, maxWidthPx - imgW) : maxWidthPx)
+    };
+  }
+  const imgL = (maxWidthPx - imgW) / 2;
+  return {
+    band: true,
+    float: f, linesSpanned: rows, virtualLines: rows * 2,
+    bandBoxes: {
+      imgL: Math.round(imgL * 1000) / 1000, imgW: Math.round(imgW * 1000) / 1000,
+      gapPx: BAND_GAP_PX,
+      right: { x: Math.round((imgL + imgW + BAND_GAP_PX) * 1000) / 1000, w: rightW },
+      left: { x: 0, w: leftW }
+    },
+    widthAt: (li) => (li < rows * 2 ? (li % 2 === 0 ? rightW : leftW) : maxWidthPx)
+  };
+}
+
 /**
  * אילוץ אזור לתמונות הצפות של מקטע: הצפה הראשונה קובעת את הרוחב לשורות
  * 0..K-1 כאשר K = ceil(displayH / lineHeight). דטרמיניסטי, מנוסח פעם אחת;
@@ -585,6 +702,8 @@ function wrapConstraintOf(floats, maxWidthPx, opts) {
   const f = floats[0];
   const imgH = f.heightPx || 0;
   const lineH = Number(opts.lineHeightPx) > 0 ? Number(opts.lineHeightPx) : (imgH || 1);
+  // **T2.5:** band — אילוץ דו-תיבתי (ראה bandConstraintOf)
+  if (f.side === 'band') return bandConstraintOf(f, maxWidthPx, lineH);
   const linesSpanned = Math.max(1, Math.ceil(imgH / lineH));
   const reduced = Math.max(0, maxWidthPx - (f.widthPx || 0));
   return {

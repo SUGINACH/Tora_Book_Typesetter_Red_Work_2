@@ -308,7 +308,10 @@ function buildPageModel(result, opts = {}) {
             // שהטקסט ה-RTL נצמד אליו ⇒ חפיפה שיטתית. 'left' ההיסטורי נשמר
             // כעוגן שמאלי מילולית (תאימות לאחור לערכים ישנים).
             if (colBox && ml) {
-              fx = (a.side === 'end' || a.side === 'left') ? colBox.x : (colBox.x + colBox.w - (a.widthPx || 0));
+              // **T2.5 (band):** תמונת-band ממורכזת בטור — עוגן מרכזי.
+              fx = a.side === 'band'
+                ? (colBox.x + (colBox.w - (a.widthPx || 0)) / 2)
+                : ((a.side === 'end' || a.side === 'left') ? colBox.x : (colBox.x + colBox.w - (a.widthPx || 0)));
             }
             images.push({
               itemId: a.itemId, placement: 'float', side: a.side || null,
