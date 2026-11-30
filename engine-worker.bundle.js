@@ -13592,10 +13592,22 @@ function planPages(blocks, settings, eventLog, ledger = new Ledger(), env = {}) 
             // **FX-6 (פרוסה 2):** החלק הראשון של הפיצול הוא פתיחת בלוק בפועל
             // בטור שמתחתיו תוכן קיים — חותמת פער כמו כל פתיחת בלוק (בעבר חלק
             // הפיצול לא סומן כלל כ-firstOfBlock ⇒ הפער לא נגבה גם כשער כניסה).
+            // **T4.8 (30.11 — עמוד של שורה-אחת מהפיצול; AC-X3 טור ריק):** עד
+            // כאן ה-flush אחרי החלק הראשון היה חסר-תנאי. כששורת הסיום של
+            // החלק הראשון גולשת בעצמה לעמוד חדש (pushLines-overflow —
+            // אי-התאמת הקיבולת של findSplit מול ההצבה בפועל, נמדד 615 מול
+            // 624 עם תקציב-הערה), ה-flush הכפול כולא את השורה הגולשת בעמוד
+            // פרטי של שורה-אחת עם טור שני ריק לגמרי (נמדד: mid_long עמ' 105 —
+            // 1 שורה + טור ריק; שוחזר ב-47KB וב-4.4KB בודדים). העמוד שנפתח
+            // בגלישה הוא-הוא עמוד ההמשך של הפיצול — ה-rest זורם אליו ישירות;
+            // ה-flush מבוצע רק כשהחלק הראשון נשאר בעמוד המקורי של הפיצול.
+            const pageAtSplitStart = cur;
             pushLines(blk.lines.slice(0, splitAt - 1), { tokenId: blk.tokenId, part: 'first', firstOfBlock: true, docPart: blk.part });
             pushLines([blk.lines[splitAt - 1]], { tokenId: blk.tokenId, part: 'first', isLast: true });
-            flushPage(); cur = newPage(PAGE_TYPES.REGULAR);
-            cur.openedBy = blk.tokenId; // מעבר עמוד בפיצול — הבלוק פתח את העמוד החדש
+            if (cur === pageAtSplitStart) {
+              flushPage(); cur = newPage(PAGE_TYPES.REGULAR);
+              cur.openedBy = blk.tokenId; // מעבר עמוד בפיצול — הבלוק פתח את העמוד החדש
+            }
             if (blk.kind === 'paragraph' && splitMIdx >= splitAt) reserveNotes(blk);
             pushLines(blk.lines.slice(splitAt), { tokenId: blk.tokenId, part: 'rest', docPart: blk.part });
             continue;
