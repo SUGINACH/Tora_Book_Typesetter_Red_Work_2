@@ -699,6 +699,23 @@ function createApp(doc, opts = {}) {
         pages: canonicalPages().length, ms: perf.now() - started,
         contentPreserved: result.contentPreserved, engineVersion
       });
+      // **T3.6 (30.11 — D-119 "fonts-resolved מוצג למשתמש ב-no-fonts"):** אירוע
+      // החלטת-הגופנים של המנוע נחשף למשתמש: מצב ללא-גופנים-רשומים ⇒ הודעת
+      // אזהרה מפורשת (מדידה בטבלאות קירוב); נפילות/בלתי-פתורים גם כשרשומים
+      // קיימים ⇒ הודעה. הפירוט המלא (תפקידים/רשימות) נשאר ב-trace של לשונית
+      // הבדיקה — כאן התצוגה הגלויה בלבד. אין שינוי פריסה (קריאת אירוע בלבד).
+      try {
+        const frEv = (result.trace && Array.isArray(result.trace.events)
+          ? result.trace.events : []).find((ev) => ev && ev.label === 'fonts-resolved');
+        if (frEv && frEv.payload) {
+          const fr = frEv.payload;
+          if (fr.anyRegistered === false) {
+            status.setNotice('מדידה ללא גופנים רשומים (D-119): כל התפקידים נפלו לברירות מחדל — מדידה בטבלאות מכוילות. פירוט ב-trace של לשונית הבדיקה.');
+          } else if (fr.unresolvedCount > 0 || fr.fallbackCount > 0) {
+            status.setNotice(`החלטת גופנים (D-119): ${fr.resolvedCount} נפתרו · ${fr.fallbackCount} בנפילה · ${fr.unresolvedCount} בלתי-פתורים — פירוט ב-trace.`);
+          }
+        }
+      } catch (eFr) { /* תצוגה בלבד — אין הפלה */ }
     }).catch((e) => {
       const msg = e && e.message ? e.message : String(e);
       // **S5.2:** בקשה שהוחלפה/בוטלה (single-flight) — ה-Worker הוזרם מחדש והבקשה
