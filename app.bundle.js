@@ -514,7 +514,7 @@ function boot() {
   const mount = document.getElementById('app');
   if (!mount) return;
   injectPageBaseCss();
-  const ASSET_VERSION = '2026-11-30-b02'; // cache-busting: מנע גרסה מיושנת מהמטמון אחרי פריסה
+  const ASSET_VERSION = '2026-12-01-b03'; // cache-busting: מנע גרסה מיושנת מהמטמון אחרי פריסה
   // **S5.2:** התעבורה מקבלת מפעל () => new Worker(url) במקום מופע קיים —
   // cancel/קריסה (terminate) נטרלו בעבר את המנוע לצמיתות; עכשיו הפוסט הבא
   // בונה מופע חדש מאותו URL (כולל ?v=). בלי זה כל בקשה אחרי ביטול הוחברה
@@ -2106,9 +2106,19 @@ const registry = [
   // **S9 (D-61):** page-num-start-idx — שחזור V1 מלא (REQ-HDR-03): מספור מוצג רק מסוד ה‑counted
   // הזה ואילך; הערך האפקטיבי = סוד − start‑idx + initial‑value (נוסחת V1 formatPageNumberDisplay).
   K('page-num-start-idx', 'number', 1, P.GRID, 'inp-page-num-start-idx', ['decoration/folio'], 'fx:folio-start-idx', { min: 1, max: 999, note: 'שוחזר מ‑V1 (REQ-HDR-03): סוד העמוד הנספר שממנו מתחיל התצוגה' }),
-  K('count-shaar-pages', 'bool', false, P.GRID, 'chk-count-shaar', ['decoration/folio'], 'fx:count-shaar'),
-  K('count-shaar-sub-pages', 'bool', false, P.GRID, 'chk-count-shaar-sub', ['decoration/folio'], 'fx:count-shaar-sub', { note: 'Iteration-003: המקור מונה שערי-משנה בפוליו אך לא את השערים הראשי/אחורי (sub-shaar-count-numbering=true, main/back=false) — בקרה פר-סוג' }),
-  K('count-toc-pages', 'bool', false, P.GRID, 'chk-count-toc', ['decoration/folio'], 'fx:count-toc'),
+  // **D-125 (Q-11, הכרעת משתמש 01.12) — מספור נשלט מהלוח, בחירה כפולה:**
+  // (1) אילו עמודים נספרים במספור; (2) אילו עמודים (הנספרים) מציגים את המספר.
+  // ברירות המחדל (מכוון — לא נפילה): שער ראשי/אחורי ותוכן-עניינים — לא נספרים;
+  // שער-משנה ועמודים ריקים — נספרים אך אינם מציגים גיליון.
+  K('count-shaar-pages', 'bool', false, P.GRID, 'chk-count-shaar', ['decoration/folio'], 'fx:count-shaar', { note: 'D-125 בחירה (1): שער ראשי — האם נספר במספור העמודים' }),
+  K('count-shaar-back-pages', 'bool', false, P.GRID, 'chk-count-shaar-back', ['decoration/folio'], 'fx:count-shaar-back', { note: 'D-125 (הרחבה לשער אחורי): בקרת מנייה נפרדת — עד כאן מוזגה עם count-shaar-pages (EXT-18)' }),
+  K('count-shaar-sub-pages', 'bool', true, P.GRID, 'chk-count-shaar-sub', ['decoration/folio'], 'fx:count-shaar-sub', { note: 'D-125 בחירה (1): שער-משנה נספר כברירת מחדל (כמו המקור: sub-shaar-count-numbering=true) — ברירת המחדל ברישום הועלתה מ-false ל-true בהכרעה מכוונת; הצגת הגיליון נשלטת ב-show-folio-shaar-sub' }),
+  K('count-toc-pages', 'bool', false, P.GRID, 'chk-count-toc', ['decoration/folio'], 'fx:count-toc', { note: 'D-125 בחירה (1): תוכן-עניינים אינו נספר כברירת מחדל — שינוי מכוון (בפרופיל המקור נספר; ייבוא הדגל הופסק — legacy-settings-map)' }),
+  K('count-blank-pages', 'bool', true, P.GRID, 'chk-count-blank', ['decoration/folio'], 'fx:count-blank', { note: 'D-125 (הרחבה לעמודים ריקים): עמודי PG-06 (החדרות אי-זוגיות) נספרים כברירת מחדל; הצגת הגיליון ב-show-folio-blank' }),
+  K('show-folio-shaar-main', 'bool', false, P.GRID, 'chk-show-folio-shaar-main', ['decoration/folio'], 'fx:show-folio-shaar-main', { note: 'D-125 בחירה (2): הצגת מספר העמוד בשער ראשי — חלה רק כשהשער נספר (count-shaar-pages)' }),
+  K('show-folio-shaar-back', 'bool', false, P.GRID, 'chk-show-folio-shaar-back', ['decoration/folio'], 'fx:show-folio-shaar-back', { note: 'D-125 בחירה (2): הצגת מספר העמוד בשער אחורי — חלה רק כשנספר (count-shaar-back-pages)' }),
+  K('show-folio-shaar-sub', 'bool', false, P.GRID, 'chk-show-folio-shaar-sub', ['decoration/folio'], 'fx:show-folio-shaar-sub', { note: 'D-125 בחירה (2): הצגת מספר העמוד בשער-משנה — ברירת המחדל אינה מציגה (שינוי מכוון; בפרופיל IMUD הוצג עד כאן)' }),
+  K('show-folio-blank', 'bool', false, P.GRID, 'chk-show-folio-blank', ['decoration/folio'], 'fx:show-folio-blank', { note: 'D-125 בחירה (2): הצגת מספר העמוד בעמודים ריקים — ברירת המחדל אינה מציגה (בייחוס הוצג עד כאן)' }),
   K('count-endnote-pages', 'bool', false, P.GRID, 'chk-count-endnotes', ['decoration/folio', 'core/pipeline'], 'fx:count-endnotes', { note: 'S7.1.1: אם true — עמודי הערות נספרים במספור ומקבלים גיליון' }),
 
   // ---- טיפוגרפיה (TYPO) ----
@@ -2214,7 +2224,11 @@ const registry = [
   // בעמוד הסמן; המשכים זורמים במקביל למילוי הגוף.
   // legacy — שער תקציב-הערות של S74 (נתיב קפוא, ללא שינוי).
   K('fn-placement-mode', 'enum', 'body-first', P.NOTES, 'sel-fn-placement', ['core/pipeline', 'layout/dp-planner'], 'fx:fn-placement', { enum: ['body-first', 'legacy'], note: 'S75 (בקשה 1 — 12.11, הכרעת משתמש) · פורט המנוע המאוחד 29.11: body-first (ברירת המחדל) — הגוף ממלא את אזור הטקסט תמיד, המרזב בחלל שמתחת עד תקרה יחסית 50% (fn-bar-max-height-px חיובי גובר), רצפת התחלות בעמוד הסמן, המשכים זורמים במקביל למילוי הגוף. legacy — שער תקציב-הערות של S74 (נתיב קפוא). pipeline מתעד את המנגנון הפעיל באירוע מפורש בכל ריצה.' }),
-  K('endnotes-enabled', 'bool', false, P.NOTES, 'chk-endnotes', ['layout/endnote-pages'], 'fx:endnotes-on', { note: 'נגזר מ‑note-placement-mode=endnotes (D-39); קלט ישן true ממופה ל‑mode=endnotes בהגירה (project-io)' }),
+  // **D-127 (T73-F1, הכרעת משתמש 01.12): הסרת השורה לגמרי** — הפקד chk-endnotes
+  // נמחק מקטלוג הפקדים והקישורים (control=null ⇒ אין שורה בלוח, אין רישום ב-bindings);
+  // ההגדרה היא **ערך פנימי של המנוע בלבד** — נגזרת תמיד מ-note-placement-mode
+  // (derivePlacementFlags, D-39), כפי שקרה בפועל ממילא. אין שינוי עימוד.
+  K('endnotes-enabled', 'bool', false, P.NOTES, null, ['layout/endnote-pages'], null, { internal: true, note: 'D-127 (T73-F1): ערך פנימי של המנוע בלבד — אין פקד UI. נגזר תמיד מ‑note-placement-mode (endnotes⇒true; אחרת⇒false — derivePlacementFlags, D-39); קלט ישן true ממופה ל‑mode=endnotes בהגירה (project-io)' }),
   K('endnote-title-text', 'string', 'הערות', P.NOTES, 'inp-endnote-title', ['layout/endnote-pages'], 'fx:endnote-title'),
   K('endnote-columns', 'number', 1, P.NOTES, 'sel-en-cols', ['layout/endnote-pages'], 'fx:en-cols', { enum: [1, 2], note: 'S7.1.1: טור אחד או שניים בעמודי הערות' }),
   K('f-note-body-font', 'font', 'אסיסטנט קל מאוד', P.NOTES, 'sel-fnote-body-font', ['layout/footnote-budget', 'layout/dp-planner', 'layout/notes-model', 'line/line-items', 'output/export-api'], 'fx:fnote-body-font', { note: 'S74 (בעיה 5): ברירת המחדל של הרינדור בפועל של הגרסה הישנה — Assistant ExtraLight 8.5pt (נמדד בייחוס עמ׳ 31/37: כל שורות גוף ההערה; הסמן בלבד FRL 8pt). הגדרת f-note-body הישנה (FRL) לא חוברה לרינדור בפועל במקור' }),
@@ -2384,7 +2398,14 @@ const registry = [
   K('debounce-light-change-ms', 'number', 350, P.ADVANCED, 'rng-debounce-ms', ['ui/retypeset-policy'], 'fx:debounce', { min: 50, max: 2000, step: 50, note: 'REQ-UI-02: ריכוז שינויים קלים (רקע/נושא/שער) לפני רינדור מחדש — 350–400ms לפי Spec §5.3' }),
 
   // ---- ייצוא ומדידה (EXPORT — S12; REQ-EXP-01..04, REQ-LB-01 impl B, D-18) ----
-  K('measure-impl', 'enum', 'table', P.ADVANCED, 'sel-measure-impl', ['typography/measure-api', 'core/pipeline'], 'fx:measure-impl', { enum: ['table', 'font-metrics', 'shaped'], note: 'S12 D-72: מימוש מדידה — table = טבלאות מכוילות (ברירת מחדל); font-metrics = טבלאות אמת מגופן רשום (hmtx/cmap/kern/GPOS); shaped (TYP-SHAPING-01 שלב C, אופט-אין) = shaping מלא (HarfBuzz/Unicode 18) לפני שבירת השורות — רוחב מסכום התקדמויות גליפים; דורש גופנים רשומים ואתחול runtime. שקילות שבירות מוכחה על הקורפוס הקנוני לפני החלפת ברירת מחדל.' }),
+  // **D-124א (Q-2, הכרעת משתמש 01.12): shaped הופך לברירת המחדל.** כל שערי T-04
+  // הוכחו (סוללת T3.3 + אימות חוזר 01.12: contentPreserved, ‏0 ‏חסר ‏(V-5),
+  // דטרמיניזם ×2, ‏שקילות שבירות בקורפוס ברירת-המחדל — hash ‏זהה; ‏שונה בגופנים
+  // אחרים — מתועד). **מתחם פתוח עם Q-3:** shaped ‏איטי ב-~×3 (very_long: ‏66–69
+  // שנ׳ מול 18–20 בנתיב הקודם; ‏זיכרון שיא ‏3GB ‏ב-Node) — ‏יעד Q-3 (658≤20 שנ׳)
+  // אינו עומד בנתיב ברירת המחדל החדש עד לעבודת הביצועים (T6.1); ‏נרשם ב-ISSUE_REGISTRY.
+  // החזרה להתנהגות הקודמת: הגדרת measure-impl=table.
+  K('measure-impl', 'enum', 'shaped', P.ADVANCED, 'sel-measure-impl', ['typography/measure-api', 'core/pipeline'], 'fx:measure-impl', { enum: ['table', 'font-metrics', 'shaped'], note: 'D-124א (Q-2, 01.12): shaped = ברירת המחדל — shaping מלא (HarfBuzz/Unicode 18) לפני שבירת השורות; דורש אתחול runtime (ב-Worker החי — אוטומטי; ב-Node — טעינה מראש דרך run.js המעודכן). table = טבלאות מכוילות (הברירה הקודמת); font-metrics = טבלאות אמת מגופן רשום. עלות: shaped איטי ב-~×3 (Q-3 במתחן — ראה ISSUE_REGISTRY)' }),
   K('pdf-crop-marks', 'bool', false, P.ADVANCED, 'chk-crop-marks', ['output/pdf-writer'], 'fx:crop-marks', { note: 'REQ-EXP-03: סימני חיתוך מחוץ לתבנית החיתוך (TrimBox) בייצוא PDF' }),
   K('export-bleed-mm', 'number', 3, P.ADVANCED, 'rng-bleed-mm', ['output/pdf-writer'], 'fx:bleed-mm', { min: 0, max: 6, note: 'REQ-EXP-03: דם הדפסה (BleedBox) במ״מ סביב החיתוך' }),
   K('export-html-page-rules', 'bool', true, P.EXPORT, 'chk-html-page-rules', ['output/html-export'], 'fx:html-page-rules', { note: 'REQ-EXP-02: כללי @page (גודל עמוד מהרישום) בייצוא HTML עצמאי — מדפיס מדויק' }),
@@ -2864,14 +2885,21 @@ const DISPOSITIONS = {
   // במפת עצם JS האחרון מנצח, והם דרסו את המיפויים החדשים (בדוק: ייבוא
   // הניח count-toc-pages=false מול raw=true). הוסרו — מקור אחד לכל מפתח.
   'sub-shaar-count-numbering': { kind: 'mapped', to: 'count-shaar-sub-pages', transform: (v) => v !== false && v !== 'false', reason: 'מניית שער-משנה בפוליו — כמו המקור' },
-  'general-toc-count-numbering': { kind: 'mapped', to: 'count-toc-pages', transform: (v) => v !== false && v !== 'false', reason: 'Iteration-003: במקור = מניית עמודי התוכן בפוליו (לא מספרי שורות — המורשת לא מציגה אותם מעולם)' },
-  'detailed-toc-count-numbering': { kind: 'mapped', to: 'count-toc-pages', transform: (v) => v !== false && v !== 'false', reason: 'Iteration-003: מניית עמודי התוכן המפורט בפוליו' },
+  // **D-125 (Q-11, הכרעת משתמש 01.12 — בחירה (1) בלוח):** ברירת המחדל הקנונית
+  // השתנתה בהכרעה מפורשת — תוכן-עניינים **אינו נספר** במספור (עד כאן יובא
+  // raw=true ונספר). ייבוא הדגל הופסק; הערך הגולמי נשמר בפרופיל (D-112 —
+  // נאמנות פרופיל) ובקרת המנייה בלוח ההגדרות (count-toc-pages) קובעת.
+  'general-toc-count-numbering': { kind: 'ui-state', reason: 'D-125: ברירת המחדל הקנונית — תוכ״ע לא נספר; הבקרה בלוח (count-toc-pages). הערך הגולמי נשמר לתיעוד הפרופיל' },
+  'detailed-toc-count-numbering': { kind: 'ui-state', reason: 'D-125: כנ"ל general-toc-count-numbering' },
   // **Iteration-003 (הפרדת סמנטיקה):** מפתחות ה-show כותבים עד כאן אל
   // count-shaar-pages (דגל מנייה!) — הצגה ומנייה הן שתי סמנטיקות שונות;
   // במנוע המאוחד השערים אינם מציגים גיליון ממילא (chapterOpening ⇒ דיכוי
   // תצוגה). הערכים נשמרים כ-ui-state (EXT-18) ואינם משחיתים את דגל המנייה.
   'main-shaar-show-number': { kind: 'ui-state', reason: 'הצגת מספר בשער ראשי — השערים אינם מציגים גיליון במנוע המאוחד (chapterOpening); Iteration-003: הוסר הכתיב אל count-shaar-pages (הפרדת show מ-count)', issue: 'EXT-18' },
-  'back-shaar-count-numbering': { kind: 'merged', to: 'count-shaar-pages', reason: 'מניית שער אחורי — RED מונה עמודי שער גלובלית', issue: 'EXT-18' },
+  // **D-125 (הרחבה לשער אחורי):** בקרת מנייה נפרדת (עד כאן מוזגה עם
+  // count-shaar-pages). ערך המקור (False) זהה לברירת המחדל החדשה — אין שינוי
+  // אפקטיבי בפרופיל; ההפרדה מאפשרת בקרה עצמאית בלוח.
+  'back-shaar-count-numbering': { kind: 'mapped', to: 'count-shaar-back-pages', transform: (v) => v !== false && v !== 'false', reason: 'D-125: מניית שער אחורי — בקרה נפרדת מהשער הראשי (EXT-18 נסגר)' },
   'back-shaar-show-number': { kind: 'ui-state', reason: 'הצגת מספר בשער אחורי — כנ"ל main-shaar-show-number; Iteration-003: הוסר הכתיב אל count-shaar-pages', issue: 'EXT-18' },
   'sub-shaar-show-number': { kind: 'ui-state', reason: 'הצגת מספר בשער-משנה — השער נספר (count-shaar-sub-pages) אך אינו מציג (chapterOpening); Iteration-003: הוסר הכתיב אל count-shaar-pages', issue: 'EXT-18' },
   'general-toc-show-numbering': { kind: 'mapped', to: 'general-toc-show-numbering' },
@@ -4309,8 +4337,14 @@ function assignNumbers(pages, settings) {
     let counted = !!tpl.counts;
     // **Iteration-003 (legacy parity):** המקור מונה שער-משנה בפוליו אך לא ראשי/אחורי —
     // בקרה פר-סוג (sub-shaar-count-numbering=true, main/back=false ברירת המקור).
-    if (p.type === 'shaar-main' || p.type === 'shaar-back') counted = counted && settings['count-shaar-pages'];
+    // **D-125 (Q-11, 01.12) — בחירה (1) אילו עמודים נספרים:** שער אחורי קיבל
+    // בקרה נפרדת (count-shaar-back-pages — עד כאן מוזגה עם count-shaar-pages);
+    // עמודים ריקים (blank/PG-06) — בקרה חדשה count-blank-pages (ברירת מחדל true:
+    // נספרים, כמו שהיה עד כאן בפועל).
+    if (p.type === 'shaar-main') counted = counted && settings['count-shaar-pages'];
+    if (p.type === 'shaar-back') counted = counted && settings['count-shaar-back-pages'];
     if (p.type === 'shaar-sub') counted = counted && (settings['count-shaar-sub-pages'] === true || settings['count-shaar-pages']);
+    if (p.type === 'blank') counted = counted && (settings['count-blank-pages'] !== false);
     // עמודי התוכן — מקור יחיד: count-toc-pages. דגלי המקור
     // (general/detailed-toc-count-numbering=true) ממופים אליו בייבוא
     // (legacy-settings-map — לאחר תיקון הכפילות); עד כאן נקראו גם כאן
@@ -4332,9 +4366,18 @@ function assignNumbers(pages, settings) {
     const imud = !!(settings && (settings['_layout-profile'] === 'imud' || settings._imudRaw));
     const suppressDisplay = p.chapterOpening === true && !imud;
     // D-62: show-numbering של עמודי תוכן־העניינים (מוחל רק כשנספרים)
+    // **D-125 (Q-11, 01.12) — בחירה (2) אילו עמודים (הנספרים) מציגים את המספר:**
+    // שער-משנה ועמודים ריקים — נספרים אך אינם מציגים כברירת מחדל; בשערים
+    // הראשי/אחורי ההצגה נשלטת לחוד כשמופעלת המנייה. שעת תצוגה זו מתווספת
+    // לתנאים הקיימים (suppressDisplay של D-36 ממשיך לחול על פתיחות
+    // פרק/סימן — היא אינה מוסרת עקב הגדרה זו).
     let showFlag = true;
     if (p.type === 'toc-general') showFlag = settings['general-toc-show-numbering'] !== false;
     if (p.type === 'toc-detail') showFlag = settings['detailed-toc-show-numbering'] !== false;
+    if (p.type === 'shaar-main') showFlag = settings['show-folio-shaar-main'] === true;
+    if (p.type === 'shaar-back') showFlag = settings['show-folio-shaar-back'] === true;
+    if (p.type === 'shaar-sub') showFlag = settings['show-folio-shaar-sub'] === true;
+    if (p.type === 'blank') showFlag = settings['show-folio-blank'] === true;
     const visible = ordinal >= startIdx; // V1: הצגה רק מ‑start‑idx ואילך
     const display = visible ? frameNumber(formatPageNumber(effective, settings), settings['page-num-frame']) : '';
     return {
@@ -4991,12 +5034,13 @@ const BINDINGS = [
     "enum": [
       "hebrew",
       "decimal",
-      "daf-hebrew"
+      "daf-hebrew",
+      "gematria"
     ],
     "min": null,
     "max": null,
     "step": null,
-    "note": null
+    "note": "F-J2 (30.11, T4.2): גימטריא נוספה ל-enum — ערך קנוני עובד של ערכות IMUD שפעל עד כה דרך ענף ברירת המחדל ב-folio.js (D-108); כעת מוצהר ומאומת בייבוא/ברישום"
   },
   {
     "id": "gematria-geresh",
@@ -5134,42 +5178,126 @@ const BINDINGS = [
     "control": "chk-count-shaar",
     "panel": "רשת העמוד ומספור",
     "panelKey": "GRID",
-    "labelHe": "מניית עמודי שער במספור",
+    "labelHe": "שער ראשי — נספר במספור",
     "type": "bool",
     "def": false,
     "enum": null,
     "min": null,
     "max": null,
     "step": null,
-    "note": null
+    "note": "D-125 בחירה (1): שער ראשי — האם נספר במספור העמודים"
+  },
+  {
+    "id": "count-shaar-back-pages",
+    "control": "chk-count-shaar-back",
+    "panel": "רשת העמוד ומספור",
+    "panelKey": "GRID",
+    "labelHe": "שער אחורי — נספר במספור",
+    "type": "bool",
+    "def": false,
+    "enum": null,
+    "min": null,
+    "max": null,
+    "step": null,
+    "note": "D-125 (הרחבה לשער אחורי): בקרת מנייה נפרדת — עד כאן מוזגה עם count-shaar-pages (EXT-18)"
   },
   {
     "id": "count-shaar-sub-pages",
     "control": "chk-count-shaar-sub",
     "panel": "רשת העמוד ומספור",
     "panelKey": "GRID",
-    "labelHe": "count-shaar-sub-pages",
+    "labelHe": "שער משנה — נספר במספור",
     "type": "bool",
-    "def": false,
+    "def": true,
     "enum": null,
     "min": null,
     "max": null,
     "step": null,
-    "note": "Iteration-003: המקור מונה שערי-משנה בפוליו אך לא את השערים הראשי/אחורי (sub-shaar-count-numbering=true, main/back=false) — בקרה פר-סוג"
+    "note": "D-125 בחירה (1): שער-משנה נספר כברירת מחדל (כמו המקור: sub-shaar-count-numbering=true) — ברירת המחדל ברישום הועלתה מ-false ל-true בהכרעה מכוונת; הצגת הגיליון נשלטת ב-show-folio-shaar-sub"
   },
   {
     "id": "count-toc-pages",
     "control": "chk-count-toc",
     "panel": "רשת העמוד ומספור",
     "panelKey": "GRID",
-    "labelHe": "מניית עמודי תוכן־עניינים",
+    "labelHe": "תוכן עניינים — נספר במספור",
     "type": "bool",
     "def": false,
     "enum": null,
     "min": null,
     "max": null,
     "step": null,
-    "note": null
+    "note": "D-125 בחירה (1): תוכן-עניינים אינו נספר כברירת מחדל — שינוי מכוון (בפרופיל המקור נספר; ייבוא הדגל הופסק — legacy-settings-map)"
+  },
+  {
+    "id": "count-blank-pages",
+    "control": "chk-count-blank",
+    "panel": "רשת העמוד ומספור",
+    "panelKey": "GRID",
+    "labelHe": "עמודים ריקים — נספרים במספור",
+    "type": "bool",
+    "def": true,
+    "enum": null,
+    "min": null,
+    "max": null,
+    "step": null,
+    "note": "D-125 (הרחבה לעמודים ריקים): עמודי PG-06 (החדרות אי-זוגיות) נספרים כברירת מחדל; הצגת הגיליון ב-show-folio-blank"
+  },
+  {
+    "id": "show-folio-shaar-main",
+    "control": "chk-show-folio-shaar-main",
+    "panel": "רשת העמוד ומספור",
+    "panelKey": "GRID",
+    "labelHe": "שער ראשי — הצגת מספר העמוד (כשנספר)",
+    "type": "bool",
+    "def": false,
+    "enum": null,
+    "min": null,
+    "max": null,
+    "step": null,
+    "note": "D-125 בחירה (2): הצגת מספר העמוד בשער ראשי — חלה רק כשהשער נספר (count-shaar-pages)"
+  },
+  {
+    "id": "show-folio-shaar-back",
+    "control": "chk-show-folio-shaar-back",
+    "panel": "רשת העמוד ומספור",
+    "panelKey": "GRID",
+    "labelHe": "שער אחורי — הצגת מספר העמוד (כשנספר)",
+    "type": "bool",
+    "def": false,
+    "enum": null,
+    "min": null,
+    "max": null,
+    "step": null,
+    "note": "D-125 בחירה (2): הצגת מספר העמוד בשער אחורי — חלה רק כשנספר (count-shaar-back-pages)"
+  },
+  {
+    "id": "show-folio-shaar-sub",
+    "control": "chk-show-folio-shaar-sub",
+    "panel": "רשת העמוד ומספור",
+    "panelKey": "GRID",
+    "labelHe": "שער משנה — הצגת מספר העמוד (כשנספר)",
+    "type": "bool",
+    "def": false,
+    "enum": null,
+    "min": null,
+    "max": null,
+    "step": null,
+    "note": "D-125 בחירה (2): הצגת מספר העמוד בשער-משנה — ברירת המחדל אינה מציגה (שינוי מכוון; בפרופיל IMUD הוצג עד כאן)"
+  },
+  {
+    "id": "show-folio-blank",
+    "control": "chk-show-folio-blank",
+    "panel": "רשת העמוד ומספור",
+    "panelKey": "GRID",
+    "labelHe": "עמודים ריקים — הצגת מספר העמוד (כשנספרים)",
+    "type": "bool",
+    "def": false,
+    "enum": null,
+    "min": null,
+    "max": null,
+    "step": null,
+    "note": "D-125 בחירה (2): הצגת מספר העמוד בעמודים ריקים — ברירת המחדל אינה מציגה (בייחוס הוצג עד כאן)"
   },
   {
     "id": "count-endnote-pages",
@@ -6970,20 +7098,6 @@ const BINDINGS = [
     "max": null,
     "step": null,
     "note": "S75 (בקשה 1 — 12.11, הכרעת משתמש) · פורט המנוע המאוחד 29.11: body-first (ברירת המחדל) — הגוף ממלא את אזור הטקסט תמיד, המרזב בחלל שמתחת עד תקרה יחסית 50% (fn-bar-max-height-px חיובי גובר), רצפת התחלות בעמוד הסמן, המשכים זורמים במקביל למילוי הגוף. legacy — שער תקציב-הערות של S74 (נתיב קפוא). pipeline מתעד את המנגנון הפעיל באירוע מפורש בכל ריצה."
-  },
-  {
-    "id": "endnotes-enabled",
-    "control": "chk-endnotes",
-    "panel": "הערות שוליים וסיום",
-    "panelKey": "NOTES",
-    "labelHe": "הערות סיום מופעלות",
-    "type": "bool",
-    "def": false,
-    "enum": null,
-    "min": null,
-    "max": null,
-    "step": null,
-    "note": "נגזר מ‑note-placement-mode=endnotes (D-39); קלט ישן true ממופה ל‑mode=endnotes בהגירה (project-io)"
   },
   {
     "id": "endnote-title-text",
@@ -9772,7 +9886,11 @@ function buildPageTemplate(type, settings, isRecto = true, opts = {}) {
     h2TopOffset: type === PAGE_TYPES.SIGN_OPEN ? settings['h2-top-offset'] : 0,
     contentBox: { top: textTop, bottom: textBottom, height: Math.max(0, textBottom - textTop) },
     numbered: ![PAGE_TYPES.SHAAR_MAIN, PAGE_TYPES.SHAAR_SUB, PAGE_TYPES.SHAAR_BACK, PAGE_TYPES.TOC_GENERAL, PAGE_TYPES.TOC_DETAIL, PAGE_TYPES.FILLER].includes(type)
-      ? true : (type.startsWith('shaar') ? settings['count-shaar-pages'] : settings['count-toc-pages']),
+      // **D-125 (Q-11):** בקרת מנייה פר-סוג — שער אחורי נפרד מהראשי
+      ? true : (type === PAGE_TYPES.SHAAR_MAIN ? settings['count-shaar-pages']
+        : type === PAGE_TYPES.SHAAR_BACK ? settings['count-shaar-back-pages']
+        : type === PAGE_TYPES.SHAAR_SUB ? settings['count-shaar-sub-pages']
+        : settings['count-toc-pages']),
     counts: ![PAGE_TYPES.FILLER].includes(type),
     // **03.11(ד):** עמודי תוכן־העניינים מציגים כותרת עליונה כמו המקור
     // (renderPaginatedTOC של המקור מרנדר top-header-grid בכל עמודי התוכן).
@@ -16760,6 +16878,10 @@ function readConfig(imudRaw, settings) {
     // Shaar
     'show-main-shaar': 'show-main-shaar', 'show-back-shaar': 'show-back-shaar', 'show-sub-shaar': 'show-sub-shaar',
     'count-shaar-pages': 'count-shaar-pages', 'count-toc-pages': 'count-toc-pages',
+    // **D-125 (Q-11):** בקרות המנייה/התצוגה החדשות — עברות במסלול DP (לא ghost)
+    'count-shaar-back-pages': 'count-shaar-back-pages', 'count-blank-pages': 'count-blank-pages',
+    'show-folio-shaar-main': 'show-folio-shaar-main', 'show-folio-shaar-back': 'show-folio-shaar-back',
+    'show-folio-shaar-sub': 'show-folio-shaar-sub', 'show-folio-blank': 'show-folio-blank',
     'main-shaar-count-numbering': 'main-shaar-count-numbering', 'main-shaar-show-number': 'main-shaar-show-number',
     'back-shaar-count-numbering': 'back-shaar-count-numbering', 'back-shaar-show-number': 'back-shaar-show-number',
     'sub-shaar-count-numbering': 'sub-shaar-count-numbering', 'sub-shaar-show-number': 'sub-shaar-show-number',
