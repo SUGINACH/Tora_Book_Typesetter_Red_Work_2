@@ -391,6 +391,20 @@ function assembleLine(items, cut, maxWidthPx, wrap, opts, policy, sequence, line
   // השימור (contentPreserved=false) והוצבה בכל שורה. הגיאומטריה של הצף
   // נקבעת מהאזור בשורת העוגן (y=ראש הצף); wrap.linesSpanned ממשיך לתאר
   // את היקף אילוץ הרוחב (מנגנון ה-wrap אינו נוגע — הוא חי ב-layoutSequence).
+  // **T2.5/FLOAT-BOX-01 (30.11 — תיקון שורש, נמצא בבדיקת ה-bands):** אילוץ
+  // תיבת הטקסט של שורות הצף. שורות 0..K-1 של המקטע נשברו ברוחב מוקטן
+  // (wrapConstraintOf) — אך ההקרנה ציירה אותן בתיבת הטור המלאה (המילים
+  // מיושרות-ימין נמתחות עד שפת הטור וחופפות את דיו התמונה בכל שלושת
+  // היעדים — הוכח ב-PDF אמיתי: 8 מילים בתוך תיבת התמונה). כעת כל שורה
+  // בטווח הצף נושאת את אילוץ התיבה וההקרנה מצמצמת/מזיזה אותה בהתאם:
+  // start (ימין ב-RTL) ⇒ תיבה (x=colX, w=colW−imgW); end (שמאל ב-RTL)
+  // ⇒ תיבה (x=colX+imgW, w=colW−imgW). מסמך בלי צף — אין שדה, פלט זהה.
+  const floatBox = (wrap && wrap.float && Number.isFinite(wrap.linesSpanned)
+    && lineIdxInSeg < wrap.linesSpanned
+    && (wrap.float.side === 'start' || wrap.float.side === 'end'))
+    ? { side: wrap.float.side, imgW: round3(wrap.float.widthPx || 0) }
+    : null;
+
   const floatAreas = [];
   if (wrap && wrap.float && lineIdxInSeg === 0) {
     const f = wrap.float;
@@ -452,6 +466,7 @@ function assembleLine(items, cut, maxWidthPx, wrap, opts, policy, sequence, line
     naturalWidthPx: round3(natural),
     effectiveMaxWidthPx: round3(effMax),
     floatAreas,
+    ...(floatBox ? { floatBox } : {}),
     assets,
     glue,
     baseline: { ascentPx: round3(ascent), descentPx: round3(descent) },

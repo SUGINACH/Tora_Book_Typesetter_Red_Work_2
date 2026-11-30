@@ -310,9 +310,18 @@ function projectPage(page, settings, apiOrOpts) {
         // נפלטת בשפה בגודל 1.5× בגופן החלון (window — FrankReal-Bold),
         // בסיס +2px מתחת לבסיס השורה (כמו winBase במקרן המורשת וב-DOM).
         const winShift = ln.window && Number.isFinite(ln.windowW) ? ln.windowW : 0;
+        // **T2.5/FLOAT-BOX-01 (30.11 — תיקון שורש):** תיבת הטקסט של שורות-הצף
+        // מוזזת/מצומצמת לפי אילוץ התיבה מה-LineModel (floatBox; ראה
+        // line-model.js): start ⇒ התיבה נחתכת מהצד הימני (התמונה שם); end ⇒
+        // התיבה נדחפת ימינה מעבר לתמונה שמאלה. בלי צף — אין שדה, התיבה כמו
+        // קודם (זהות-ביטים למסמכים רגילים). המילים עצמן ממוקמות-מוחלט
+        // בתוך התיבה המוקטנת — דיו טקסט ודיו תמונה אינם חופפים עוד.
+        const fBox = ln.lineModel ? (ln.lineModel.floatBox || null) : null;
+        const fShiftX = fBox && fBox.side === 'end' ? fBox.imgW : 0;
+        const fReduceW = fBox ? fBox.imgW : 0;
         // **RTL:** השפה הימנית של תיבת השורה זזה שמאלה מעבר לחלון (כמו
         // right=windowW ב-DOM) — השפה השמאלית נשארת בשפת הטור.
-        const lnProj = projectLine(ln, col.x, y, col.w - winShift, settings, measure, lineAlignOf(ln, settings), production);
+        const lnProj = projectLine(ln, col.x + fShiftX, y, col.w - winShift - fReduceW, settings, measure, lineAlignOf(ln, settings), production);
         // **Iteration-006 (RC-W1 — דגלי חלון בהקרנה):** הפרופיל המאוחד מצר את
         // שתי השורות הראשונות של פסקת-חלון וממקם את מילת-החלון מחוץ לתיבה —
         // אך הדגלים (window/windowW/windowWords) נשארו על שורת התוכנית ולא

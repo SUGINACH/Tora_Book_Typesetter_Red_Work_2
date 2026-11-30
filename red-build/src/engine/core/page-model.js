@@ -301,8 +301,14 @@ function buildPageModel(result, opts = {}) {
             // (מההקרנה). הרנדרר מקבל x/y סופיים ואינו גוזר גאומטריה (§2.2).
             const colBox = (tpl.columns || [])[ci] || null;
             let fx = null;
+            // **T2.5/FLOAT-BOX-01 (30.11 — תיקון שורש):** עוגן הצד תוקן —
+            // side הוא 'start'/'end' (כיווני זרימה), לא 'left'/'right': ב-RTL,
+            // start = צד ימין (עוגן ימני) ו-end = צד שמאל (עוגן שמאלי). עד
+            // כאן כל צף שאינו 'left' (כלומר גם 'end') עוגן לימין — בדיוק לצד
+            // שהטקסט ה-RTL נצמד אליו ⇒ חפיפה שיטתית. 'left' ההיסטורי נשמר
+            // כעוגן שמאלי מילולית (תאימות לאחור לערכים ישנים).
             if (colBox && ml) {
-              fx = a.side === 'left' ? colBox.x : (colBox.x + colBox.w - (a.widthPx || 0));
+              fx = (a.side === 'end' || a.side === 'left') ? colBox.x : (colBox.x + colBox.w - (a.widthPx || 0));
             }
             images.push({
               itemId: a.itemId, placement: 'float', side: a.side || null,
