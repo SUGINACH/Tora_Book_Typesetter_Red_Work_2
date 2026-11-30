@@ -70,6 +70,14 @@ function createApp(doc, opts = {}) {
   let text = '';
   let result = null;            // תוצאה מסוריאליזת פרוטוקול (D-65)
   let pageModelObj = null;      // **שלב 8 פרוסה 2 (§4.4):** PageModel שהתקבל מה-Worker — מאומת וקפוא מחדש
+  // **T1.2 (30.11 — AC-T5):** צבירת אבחוני הקרנה (pmr-*) למונה גלוי בפס המצב;
+  // מתאפסת בכל עימוד חדש/ניקוי מסמך. וירטואליזציה: נספרים העמודים שרוכמו
+  // בפועל בעימוד הנוכחי — המונה מתעדכן תוך כדי גלילה/רינדור.
+  let modelDiagMap = new Map();
+  function resetModelDiagnostics() {
+    modelDiagMap = new Map();
+    status.setDiagnostics(0, '');
+  }
   const engineProfile = 'unified'; // **מנוע יחיד (2ae45b9):** אין עוד פרופיל legacy — קבוע לכל התוצאות
   // ==================== D-121 (הכרעות #4+#5 — תמונות מסמך) ====================
   // מאגר נכסי-התמונה של המסמך הנוכחי (resourcePath → bytes). הבתים מועברים
@@ -441,13 +449,27 @@ function createApp(doc, opts = {}) {
     onModelDiagnostic: (pageIndex, d) => {
       // **שלב G (29.11):** אבחון גלוי ומפורט — גוף/גליף חסר מדווח עם זהות
       // וסיבה (לא רק סוג) — אחרת אין למשתמש/מאמת דרך לדעת מה נפל ולמה.
+      // **T1.2 (30.11):** בנוסף להודעה — צבירה במונה גלוי בפס המצב
+      // (דה-דופליקציה לפי kind+זהות; ספירת מופעים) — אין השתקה.
       const detail = [
         d.fontId != null ? `גופן ${String(d.fontId).slice(0, 18)}` : null,
         d.gid != null ? `gid ${d.gid}` : null,
         d.reason ? `סיבה: ${d.reason}` : null,
         d.error ? `שגיאה: ${d.error}` : null
       ].filter(Boolean).join(' · ');
-      status.setNotice(`אבחון תצוגה (עמוד ${pageIndex + 1}): ${d.kind}${detail ? ' — ' + detail : ''}`);
+      const key = `${d.kind}|${d.fontId != null ? d.fontId : ''}|${d.gid != null ? d.gid : ''}|${d.reason || d.error || ''}`;
+      const prev = modelDiagMap.get(key) || { count: 0, sample: null, pages: new Set() };
+      prev.count += 1;
+      prev.pages.add(pageIndex);
+      prev.sample = prev.sample || { kind: d.kind, detail };
+      modelDiagMap.set(key, prev);
+      const total = Array.from(modelDiagMap.values()).reduce((a, v) => a + v.count, 0);
+      const kindsLine = Array.from(modelDiagMap.entries())
+        .slice(0, 6).map(([k, v]) => `${k.split('|')[0]} ×${v.count}`).join(' · ');
+      status.setDiagnostics(total, `אבחוני pmr-* (דה-דופליקציה לפי סוג+זהות):\n${kindsLine}${modelDiagMap.size > 6 ? ` · +${modelDiagMap.size - 6} סוגים נוספים` : ''}`);
+      if (prev.count === 1) {
+        status.setNotice(`אבחון תצוגה (עמוד ${pageIndex + 1}): ${d.kind}${detail ? ' — ' + detail : ''}`);
+      }
     }
   });
 
@@ -663,6 +685,7 @@ function createApp(doc, opts = {}) {
         }
       }
       typesetGen++; // **S5.2 (5):** +1 על כל עימוד שהושלם (בדיוק במקום ההשמה ל-result) — ביטול/החלפה אינם נספרים
+      resetModelDiagnostics(); // **T1.2:** מונה אבחוני ההקרנה מתחיל עימוד חדש נקי
       applyResultToViews();
       status.setEngineState('idle');
       // **9c.3:** מספר העמודים בסטטוס מהמקור הקנוני — ה-PageModel במאוחד
@@ -723,6 +746,7 @@ function createApp(doc, opts = {}) {
       status.setPending({ light: false, heavy: false });
       status.setEngineState('idle');
       status.setRunInfo({}); // **S1-ה/U-2:** ניקוי המסמך מרוקן גם את מידע הריצה
+      resetModelDiagnostics(); // **T1.2:** ניקוי המסמך מאפס גם את מונה האבחונים
       return;
     }
     if (action === 'paste' || action === 'import-txt' || action === 'open' || action === 'insert-text') {

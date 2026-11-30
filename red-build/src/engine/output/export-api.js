@@ -82,6 +82,11 @@ function exportHtmlFromModel(model, settings, doc, meta = {}) {
   // הקישור (document.tocLinks) כשכבת-על לחיצה — אותו קוד כמו התצוגה החיה;
   // אין עוד הוספת קישורים ידנית כאן (מנע סטייה בין התצוגה לייצוא).
   const tocLinks = (model.document && Array.isArray(model.document.tocLinks)) ? model.document.tocLinks : [];
+  // **T1.2 (30.11 — AC-T5, "דוח ייצוא"):** אבחוני המקרין (pmr-*) נאספים
+  // בזמן ההקרנה ומוצמדים לקובץ כפס אבחון גלוי בסוף המסמך — הכשל גלוי גם
+  // בקובץ העצמאי האופליין. אין אבחונים ⇒ הפלט זהה-ביטים לקודם.
+  const exportDiags = [];
+  const onDiag = (d) => exportDiags.push(d);
   for (const mp of model.pages) {
     // **שלב G (29.11 — TYP-SHAPING-01):** ספק הגופנים המעוצבים עובר למקרין —
     // מילים עם רשומות sg (measure-impl='shaped') מוקרנות כאן גם הן ממתארי
@@ -90,8 +95,24 @@ function exportHtmlFromModel(model, settings, doc, meta = {}) {
     // (resourcePath → data:URI מהבתים שבידי הקורא — offline שלם).
     pagesHtml.push(elementOuterHtml(renderModelPage(mp, settings, doc, {
       tocLinks, shapedGlyphs: meta.shapedGlyphs || null,
-      resolveDocumentAsset: typeof meta.resolveDocumentAsset === 'function' ? meta.resolveDocumentAsset : null
+      resolveDocumentAsset: typeof meta.resolveDocumentAsset === 'function' ? meta.resolveDocumentAsset : null,
+      onDiagnostic: onDiag // **T1.2:** איסוף לדוח הייצוא
     })));
+  }
+  if (exportDiags.length) {
+    const byKind = new Map();
+    for (const d of exportDiags) {
+      const k = d.kind || 'unknown';
+      byKind.set(k, (byKind.get(k) || 0) + 1);
+    }
+    const rows = Array.from(byKind.entries())
+      .map(([k, n]) => `<tr><td>${k}</td><td>${n}</td></tr>`).join('');
+    pagesHtml.push(
+      '<section class="pm-diagnostics-report" dir="rtl" aria-label="דוח אבחוני הקרנה">' +
+      '<h2>דוח אבחוני הקרנה (pmr-*)</h2>' +
+      '<p>המקרין דיווח אבחונים בזמן ההקרנה — שום פריט לא נעלם בשקט. פירוט מלא: פס המצב/לשונית הבדיקה באפליקציה.</p>' +
+      `<table><thead><tr><th>סוג אבחון</th><th>מופעים</th></tr></thead><tbody>${rows}</tbody></table>` +
+      '</section>');
   }
   const sizeMm = pageMmOf(settings);
   const pageRules = settings['export-html-page-rules'] !== false

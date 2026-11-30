@@ -87,6 +87,15 @@ function buildStatusStrip(doc, opts) {
   runInfo.setAttribute('aria-live', 'polite');
   runInfo.textContent = '';
 
+  // ---- **T1.2 (30.11 — Stage G/AC-T5):** מונה אבחוני הקרנה (pmr-*) ----
+  // גלוי רק כשיש אבחונים; מתאפס בכל עימוד חדש. הפירוט המלא ב-tooltip.
+  const diag = doc.createElement('span');
+  diag.className = 'chip chip--diag';
+  diag.setAttribute('role', 'status');
+  diag.setAttribute('aria-live', 'polite');
+  diag.style.display = 'none';
+  diag.textContent = '';
+
   // ---- הודעות חולפות (S11: ייבוא/סירוב פורמט/החלת המלצה — חוק 14 בלי חלונות) ----
   const notice = doc.createElement('span');
   notice.className = 'chip chip--notice';
@@ -95,7 +104,7 @@ function buildStatusStrip(doc, opts) {
   notice.textContent = '';
   let noticeTimer = null;
 
-  for (const el of [engine, progress, pending, bolt, cancelBtn, offline, fonts, pages, runInfo, notice]) root.appendChild(el);
+  for (const el of [engine, progress, pending, bolt, cancelBtn, offline, fonts, pages, runInfo, diag, notice]) root.appendChild(el);
 
   return {
     root, bolt, cancelBtn,
@@ -178,6 +187,17 @@ function buildStatusStrip(doc, opts) {
         commit ? `מקור: ${commit}` : null,
         builtAt ? `נבנה: ${builtAt}` : null
       ].filter(Boolean).join('\n');
+    },
+    /** **T1.2 (30.11):** מונה אבחוני הקרנה גלוי — pmr-* מהעמודים שרוכמו
+     * בעימוד הנוכחי (דה-דופליקציה לפי kind+זהות). count=0 ⇒ הצ'יפ מוסתר.
+     * detail — סיכום ל-tooltip (סוגים ופירוט מקוצר). */
+    setDiagnostics(count, detail) {
+      const n = Math.max(0, Number(count) || 0);
+      if (!n) { diag.style.display = 'none'; diag.textContent = ''; diag.title = ''; diag.classList.remove('chip--warn'); return; }
+      diag.style.display = '';
+      diag.textContent = `⚠️ אבחוני הקרנה: ${n}`;
+      diag.title = String(detail || 'אבחוני pmr-* מהמקרין — ראה דוח בדיקה/ייצוא');
+      diag.classList.add('chip--warn');
     },
     setNotice(text) {
       notice.textContent = String(text != null ? text : '');
