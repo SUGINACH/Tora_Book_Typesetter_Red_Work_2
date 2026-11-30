@@ -357,7 +357,14 @@ const registry = [
   K('debounce-light-change-ms', 'number', 350, P.ADVANCED, 'rng-debounce-ms', ['ui/retypeset-policy'], 'fx:debounce', { min: 50, max: 2000, step: 50, note: 'REQ-UI-02: ריכוז שינויים קלים (רקע/נושא/שער) לפני רינדור מחדש — 350–400ms לפי Spec §5.3' }),
 
   // ---- ייצוא ומדידה (EXPORT — S12; REQ-EXP-01..04, REQ-LB-01 impl B, D-18) ----
-  K('measure-impl', 'enum', 'table', P.ADVANCED, 'sel-measure-impl', ['typography/measure-api', 'core/pipeline'], 'fx:measure-impl', { enum: ['table', 'font-metrics', 'shaped'], note: 'S12 D-72: מימוש מדידה — table = טבלאות מכוילות (ברירת מחדל); font-metrics = טבלאות אמת מגופן רשום (hmtx/cmap/kern/GPOS); shaped (TYP-SHAPING-01 שלב C, אופט-אין) = shaping מלא (HarfBuzz/Unicode 18) לפני שבירת השורות — רוחב מסכום התקדמויות גליפים; דורש גופנים רשומים ואתחול runtime. שקילות שבירות מוכחה על הקורפוס הקנוני לפני החלפת ברירת מחדל.' }),
+  // **D-124א (Q-2, הכרעת משתמש 01.12): shaped הופך לברירת המחדל.** כל שערי T-04
+  // הוכחו (סוללת T3.3 + אימות חוזר 01.12: contentPreserved, ‏0 ‏חסר ‏(V-5),
+  // דטרמיניזם ×2, ‏שקילות שבירות בקורפוס ברירת-המחדל — hash ‏זהה; ‏שונה בגופנים
+  // אחרים — מתועד). **מתחם פתוח עם Q-3:** shaped ‏איטי ב-~×3 (very_long: ‏66–69
+  // שנ׳ מול 18–20 בנתיב הקודם; ‏זיכרון שיא ‏3GB ‏ב-Node) — ‏יעד Q-3 (658≤20 שנ׳)
+  // אינו עומד בנתיב ברירת המחדל החדש עד לעבודת הביצועים (T6.1); ‏נרשם ב-ISSUE_REGISTRY.
+  // החזרה להתנהגות הקודמת: הגדרת measure-impl=table.
+  K('measure-impl', 'enum', 'shaped', P.ADVANCED, 'sel-measure-impl', ['typography/measure-api', 'core/pipeline'], 'fx:measure-impl', { enum: ['table', 'font-metrics', 'shaped'], note: 'D-124א (Q-2, 01.12): shaped = ברירת המחדל — shaping מלא (HarfBuzz/Unicode 18) לפני שבירת השורות; דורש אתחול runtime (ב-Worker החי — אוטומטי; ב-Node — טעינה מראש דרך run.js המעודכן). table = טבלאות מכוילות (הברירה הקודמת); font-metrics = טבלאות אמת מגופן רשום. עלות: shaped איטי ב-~×3 (Q-3 במתחן — ראה ISSUE_REGISTRY)' }),
   K('pdf-crop-marks', 'bool', false, P.ADVANCED, 'chk-crop-marks', ['output/pdf-writer'], 'fx:crop-marks', { note: 'REQ-EXP-03: סימני חיתוך מחוץ לתבנית החיתוך (TrimBox) בייצוא PDF' }),
   K('export-bleed-mm', 'number', 3, P.ADVANCED, 'rng-bleed-mm', ['output/pdf-writer'], 'fx:bleed-mm', { min: 0, max: 6, note: 'REQ-EXP-03: דם הדפסה (BleedBox) במ״מ סביב החיתוך' }),
   K('export-html-page-rules', 'bool', true, P.EXPORT, 'chk-html-page-rules', ['output/html-export'], 'fx:html-page-rules', { note: 'REQ-EXP-02: כללי @page (גודל עמוד מהרישום) בייצוא HTML עצמאי — מדפיס מדויק' }),
