@@ -56,7 +56,7 @@ const L = {
   'note-placement-mode': 'אופן הצבת הערות', 'footnotes-enabled': 'הערות שוליים מופעלות',
   'footnote-marker-style': 'סגנון סמן הערה', 'footnote-reset-policy': 'מדיניות איפוס מונה הערות',
   'footnote-columns': 'מספר טורי הערות שוליים', 'footnote-separator-rule': 'קו הפרדה של סרגל הערות',
-  'fn-layout-mode': 'אופן פריסת הערות (בלוק/רציף)', 'endnotes-enabled': 'הערות סיום מופעלות',
+  'fn-layout-mode': 'אופן פריסת הערות (בלוק/רציף)',
   // **S75 (בקשה 1):** בחירת מנגנון הצבת ההערות — body-first (ברירת המחדל) / legacy.
   'fn-placement-mode': 'מנגנון הצבת הערות (גוף תחילה / ישן)',
   'endnote-title-text': 'כותרת עמודי הערות', 'endnote-columns': 'מספר טורי הערות־סיום',
@@ -166,7 +166,11 @@ const PANEL_ORDER = [
   { key: 'ADVANCED', label: PANELS.ADVANCED, kind: 'settings' }
 ];
 
-const bindings = registry.map(r => ({
+// **D-127 (T73-F1):** רשומות רישום בלי פקד (control=null — ערכים פנימיים של המנוע,
+// למשל endnotes-enabled הנגזר מ-note-placement-mode) אינן נכנסות לקטלוג הפקדים
+// ולקישורים — הן אינן מרונדרות בלוח ההגדרות.
+const internal = registry.filter(r => !r.control).map(r => r.id);
+const bindings = registry.filter(r => r.control).map(r => ({
   id: r.id,
   control: r.control,
   panel: r.panel,
@@ -197,7 +201,11 @@ module.exports = { BINDINGS, PANELS };
 const outPath = path.join(RED, 'src', 'ui', 'bindings.generated.js');
 fs.writeFileSync(outPath, out, 'utf8');
 console.log(`gen-ui-bindings: ${bindings.length} bindings, ${PANEL_ORDER.length} panels → ${path.relative(process.cwd(), outPath)}`);
-// אימות: כל מזהה פקד מופיע מילולית (סורק dead-control יעבור)
-const missing = registry.filter(r => !out.includes(`"${r.control}"`));
+if (internal.length) console.log(`internal (no-control, engine-only): ${internal.join(', ')}`);
+// אימות: כל מזהה פקד מופיע מילולית (סורק dead-control יעבור) — רק לרשומות שיש להן פקד
+const missing = registry.filter(r => r.control && !out.includes(`"${r.control}"`));
 if (missing.length) { console.error('MISSING CONTROLS:', missing.map(m => m.control)); process.exit(1); }
-console.log('all control ids present literally ✓');
+// אימות D-127: ערך פנימי של המנוע אינו מופיע בקטלוג הפקדים כלל
+const leaked = internal.filter(id => out.includes(`"${id}"`));
+if (leaked.length) { console.error('INTERNAL KEYS LEAKED INTO CATALOG:', leaked); process.exit(1); }
+console.log('all control ids present literally ✓ (internal engine-only keys excluded from catalog)');

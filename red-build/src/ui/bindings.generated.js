@@ -166,12 +166,13 @@ const BINDINGS = [
     "enum": [
       "hebrew",
       "decimal",
-      "daf-hebrew"
+      "daf-hebrew",
+      "gematria"
     ],
     "min": null,
     "max": null,
     "step": null,
-    "note": null
+    "note": "F-J2 (30.11, T4.2): גימטריא נוספה ל-enum — ערך קנוני עובד של ערכות IMUD שפעל עד כה דרך ענף ברירת המחדל ב-folio.js (D-108); כעת מוצהר ומאומת בייבוא/ברישום"
   },
   {
     "id": "gematria-geresh",
@@ -2145,20 +2146,6 @@ const BINDINGS = [
     "max": null,
     "step": null,
     "note": "S75 (בקשה 1 — 12.11, הכרעת משתמש) · פורט המנוע המאוחד 29.11: body-first (ברירת המחדל) — הגוף ממלא את אזור הטקסט תמיד, המרזב בחלל שמתחת עד תקרה יחסית 50% (fn-bar-max-height-px חיובי גובר), רצפת התחלות בעמוד הסמן, המשכים זורמים במקביל למילוי הגוף. legacy — שער תקציב-הערות של S74 (נתיב קפוא). pipeline מתעד את המנגנון הפעיל באירוע מפורש בכל ריצה."
-  },
-  {
-    "id": "endnotes-enabled",
-    "control": "chk-endnotes",
-    "panel": "הערות שוליים וסיום",
-    "panelKey": "NOTES",
-    "labelHe": "הערות סיום מופעלות",
-    "type": "bool",
-    "def": false,
-    "enum": null,
-    "min": null,
-    "max": null,
-    "step": null,
-    "note": "נגזר מ‑note-placement-mode=endnotes (D-39); קלט ישן true ממופה ל‑mode=endnotes בהגירה (project-io)"
   },
   {
     "id": "endnote-title-text",

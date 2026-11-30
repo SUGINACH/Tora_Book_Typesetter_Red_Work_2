@@ -173,7 +173,11 @@ const registry = [
   // בעמוד הסמן; המשכים זורמים במקביל למילוי הגוף.
   // legacy — שער תקציב-הערות של S74 (נתיב קפוא, ללא שינוי).
   K('fn-placement-mode', 'enum', 'body-first', P.NOTES, 'sel-fn-placement', ['core/pipeline', 'layout/dp-planner'], 'fx:fn-placement', { enum: ['body-first', 'legacy'], note: 'S75 (בקשה 1 — 12.11, הכרעת משתמש) · פורט המנוע המאוחד 29.11: body-first (ברירת המחדל) — הגוף ממלא את אזור הטקסט תמיד, המרזב בחלל שמתחת עד תקרה יחסית 50% (fn-bar-max-height-px חיובי גובר), רצפת התחלות בעמוד הסמן, המשכים זורמים במקביל למילוי הגוף. legacy — שער תקציב-הערות של S74 (נתיב קפוא). pipeline מתעד את המנגנון הפעיל באירוע מפורש בכל ריצה.' }),
-  K('endnotes-enabled', 'bool', false, P.NOTES, 'chk-endnotes', ['layout/endnote-pages'], 'fx:endnotes-on', { note: 'נגזר מ‑note-placement-mode=endnotes (D-39); קלט ישן true ממופה ל‑mode=endnotes בהגירה (project-io)' }),
+  // **D-127 (T73-F1, הכרעת משתמש 01.12): הסרת השורה לגמרי** — הפקד chk-endnotes
+  // נמחק מקטלוג הפקדים והקישורים (control=null ⇒ אין שורה בלוח, אין רישום ב-bindings);
+  // ההגדרה היא **ערך פנימי של המנוע בלבד** — נגזרת תמיד מ-note-placement-mode
+  // (derivePlacementFlags, D-39), כפי שקרה בפועל ממילא. אין שינוי עימוד.
+  K('endnotes-enabled', 'bool', false, P.NOTES, null, ['layout/endnote-pages'], null, { internal: true, note: 'D-127 (T73-F1): ערך פנימי של המנוע בלבד — אין פקד UI. נגזר תמיד מ‑note-placement-mode (endnotes⇒true; אחרת⇒false — derivePlacementFlags, D-39); קלט ישן true ממופה ל‑mode=endnotes בהגירה (project-io)' }),
   K('endnote-title-text', 'string', 'הערות', P.NOTES, 'inp-endnote-title', ['layout/endnote-pages'], 'fx:endnote-title'),
   K('endnote-columns', 'number', 1, P.NOTES, 'sel-en-cols', ['layout/endnote-pages'], 'fx:en-cols', { enum: [1, 2], note: 'S7.1.1: טור אחד או שניים בעמודי הערות' }),
   K('f-note-body-font', 'font', 'אסיסטנט קל מאוד', P.NOTES, 'sel-fnote-body-font', ['layout/footnote-budget', 'layout/dp-planner', 'layout/notes-model', 'line/line-items', 'output/export-api'], 'fx:fnote-body-font', { note: 'S74 (בעיה 5): ברירת המחדל של הרינדור בפועל של הגרסה הישנה — Assistant ExtraLight 8.5pt (נמדד בייחוס עמ׳ 31/37: כל שורות גוף ההערה; הסמן בלבד FRL 8pt). הגדרת f-note-body הישנה (FRL) לא חוברה לרינדור בפועל במקור' }),
