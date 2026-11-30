@@ -514,7 +514,7 @@ function boot() {
   const mount = document.getElementById('app');
   if (!mount) return;
   injectPageBaseCss();
-  const ASSET_VERSION = '2026-11-30-t73f2'; // cache-busting: מנע גרסה מיושנת מהמטמון אחרי פריסה
+  const ASSET_VERSION = '2026-11-30-b02'; // cache-busting: מנע גרסה מיושנת מהמטמון אחרי פריסה
   // **S5.2:** התעבורה מקבלת מפעל () => new Worker(url) במקום מופע קיים —
   // cancel/קריסה (terminate) נטרלו בעבר את המנוע לצמיתות; עכשיו הפוסט הבא
   // בונה מופע חדש מאותו URL (כולל ?v=). בלי זה כל בקשה אחרי ביטול הוחברה
@@ -1396,7 +1396,7 @@ function createApp(doc, opts = {}) {
       // **S1-ה/U-2 (תכנית אב §7.1):** כל תוצאת עימוד מציגה hash, שימור, עמודים
       // וזמן ריצה; הפרטים המלאים (מזהה ריצה, hash קלט, גרסה) ב-tooltip של הצ'יפ.
       status.setRunInfo({
-        jobId, layoutHash: result.layoutHash, contentHashIn: result.contentHashIn || null,
+        jobId, layoutHash: result.layoutHash, modelHash: result.modelHash || null, contentHashIn: result.contentHashIn || null,
         pages: canonicalPages().length, ms: perf.now() - started,
         contentPreserved: result.contentPreserved, engineVersion
       });
@@ -3233,7 +3233,10 @@ function buildStatusStrip(doc, opts) {
         return;
       }
       const short = String(info.layoutHash).slice(0, 8);
-      const parts = [`🔒 ${short}`];
+      // **B-05 (30.11):** חתימת המודל המלאה לצד ה-layoutHash — מכסה גם גאומטריה/
+      // גופנים/כותרות/קישורים (להשוואות A/B ו-Node↔דפדפן); null בתוצאות ישנות.
+      const mShort = info.modelHash ? ` 🧬 ${String(info.modelHash).slice(0, 8)}` : '';
+      const parts = [`🔒 ${short}${mShort}`];
       if (info.contentPreserved != null) parts.push(info.contentPreserved ? 'שימור ✓' : 'שימור ✗');
       if (info.pages != null) parts.push(`${info.pages} עמ׳`);
       if (info.ms != null && Number.isFinite(info.ms)) {
@@ -3244,6 +3247,7 @@ function buildStatusStrip(doc, opts) {
       const tip = [];
       if (info.jobId) tip.push(`מזהה ריצה: ${info.jobId}`);
       tip.push(`hash פריסה: ${info.layoutHash}`);
+      if (info.modelHash) tip.push(`hash מודל (B-05): ${info.modelHash}`);
       if (info.contentHashIn) tip.push(`hash קלט: ${info.contentHashIn}`);
       if (info.engineVersion) tip.push(`גרסת נכסים: ${info.engineVersion}`);
       runInfo.title = tip.join('\n');
