@@ -1,6 +1,6 @@
 // ui/app.bundle.js — **נוצר אוטומטית** ע"י tools/build-worker-bundle.js (אין לערוך ידנית)
 // חבילת מעטפת ה־UI (המנוע רץ ב־Worker הנפרד)
-// מודולים: 75 · בלי חותמות זמן (דטרמיניזם)
+// מודולים: 76 · בלי חותמות זמן (דטרמיניזם)
 'use strict';
 
 var __crypto = (function () {
@@ -361,6 +361,7 @@ var __paths = {
   "src/ui/testing-tab.js|../engine/core/ledger": "src/engine/core/ledger.js",
   "src/audit/report-schema.js|../engine/layout/dp-planner": "src/engine/layout/dp-planner.js",
   "src/engine/layout/dp-planner.js|../core/canonical-hash": "src/engine/core/canonical-hash.js",
+  "src/engine/layout/dp-planner.js|../core/gematria": "src/engine/core/gematria.js",
   "src/engine/layout/dp-planner.js|../core/h3-contract": "src/engine/core/h3-contract.js",
   "src/engine/layout/dp-planner.js|./page-templates": "src/engine/layout/page-templates.js",
   "src/engine/layout/dp-planner.js|../core/imud-geometry": "src/engine/core/imud-geometry.js",
@@ -386,6 +387,7 @@ var __paths = {
   "src/engine/layout/balancing.js|./column-flow": "src/engine/layout/column-flow.js",
   "src/engine/layout/balancing.js|./constraint-matrix": "src/engine/layout/constraint-matrix.js",
   "src/engine/layout/column-flow.js|./page-templates": "src/engine/layout/page-templates.js",
+  "src/engine/notes/markers.js|../core/gematria": "src/engine/core/gematria.js",
   "src/engine/layout/candidate-generator.js|./column-flow": "src/engine/layout/column-flow.js",
   "src/engine/layout/candidate-generator.js|./constraint-matrix": "src/engine/layout/constraint-matrix.js",
   "src/engine/typography/protectors.js|../line/breaks": "src/engine/line/breaks.js",
@@ -512,7 +514,7 @@ function boot() {
   const mount = document.getElementById('app');
   if (!mount) return;
   injectPageBaseCss();
-  const ASSET_VERSION = '2026-11-29-p1-images-c'; // cache-busting: מנע גרסה מיושנת מהמטמון אחרי פריסה
+  const ASSET_VERSION = '2026-11-30-gem1'; // cache-busting: מנע גרסה מיושנת מהמטמון אחרי פריסה
   // **S5.2:** התעבורה מקבלת מפעל () => new Worker(url) במקום מופע קיים —
   // cancel/קריסה (terminate) נטרלו בעבר את המנוע לצמיתות; עכשיו הפוסט הבא
   // בונה מופע חדש מאותו URL (כולל ?v=). בלי זה כל בקשה אחרי ביטול הוחברה
@@ -16177,6 +16179,7 @@ __modules["src/engine/layout/dp-planner.js"] = function (require, module, export
 'use strict';
 
 const { sha256OfJsonArrayElements } = require('../core/canonical-hash');
+const { gematriaBare } = require('../core/gematria'); // **D-122/GEM-1 (30.11):** מקור יחיד לגימטריה — תיקון שורש (ראה למטה ליד toGematria)
 // **חוזה H3 (D-S2H3/CSS parity):** ריפודי פס כותרת 3 ממקור יחיד —
 // אותו חוזה כמו מדידת ה-pipeline.
 const { H3_TOP_PAD_PX, H3_BOTTOM_PAD_PX, H3_MARGIN_BOTTOM_PX, H3_FOLLOW_MIN_PX, h3BandHeightPx, h3BandRoomThresholdPx } = require('../core/h3-contract');
@@ -16405,40 +16408,16 @@ class LineBreaker {
   }
 }
 
-// Hebrew gematria helper
+// Hebrew gematria helper — **D-122/GEM-1 (30.11 — תיקון שורש):**
+// עד כה הייתה כאן טבלת lookup בת ~200 ערכים שהייתה נכונה רק עד 120; מעל
+// 121 חסרה קידומת ה-ק (121=ככא, 130=ככל, 140=ככמ — במקום קכא/קל/קמ) ומעל
+// 199 הייתה נופלת ל-'א' (letters[n] undefined). הוחלפה במקור היחיד
+// core/gematria.js — גימטריה אמיתית לכל ערך: 11=יא, 15=טו, 16=טז, 22=כב,
+// 121=קכא, 999=תתקצט; אלפים נשמרים כמו שהיו (1000=א׳, 1001=א׳א, 5702=ה׳תשב)
+// — כך ש-markerWord זהה כעת ל-markerFor('hebrew') של המאוחד (parity סמנים,
+// סגירת אי-העקביות P1-3 עד הסוף). ערכי 1..120 ומעל 999 זהים-ביטים לקודם.
 function toGematria(n) {
-  const letters = [
-    '', 'א', 'ב', 'ג', 'ד', 'ה', 'ו', 'ז', 'ח', 'ט', 'י',
-    'יא', 'יב', 'יג', 'יד', 'טו', 'טז', 'יז', 'יח', 'יט', 'כ',
-    'כא', 'כב', 'כג', 'כד', 'כה', 'כו', 'כז', 'כח', 'כט', 'ל',
-    'לא', 'לב', 'לג', 'לד', 'לה', 'לו', 'לז', 'לח', 'לט', 'מ',
-    'מא', 'מב', 'מג', 'מד', 'מה', 'מו', 'מז', 'מח', 'מט', 'נ',
-    'נא', 'נב', 'נג', 'נד', 'נה', 'נו', 'נז', 'נח', 'נט', 'ס',
-    'סא', 'סב', 'סג', 'סד', 'סה', 'סו', 'סז', 'סח', 'סט', 'ע',
-    'עא', 'עב', 'עג', 'עד', 'עה', 'עו', 'עז', 'עח', 'עט', 'פ',
-    'פא', 'פב', 'פג', 'פד', 'פה', 'פו', 'פז', 'פח', 'פט', 'צ',
-    'צא', 'צב', 'צג', 'צד', 'צה', 'צו', 'צז', 'צח', 'צט', 'ק',
-    'קא', 'קב', 'קג', 'קד', 'קה', 'קו', 'קז', 'קח', 'קט', 'קי',
-    'קיא', 'קיב', 'קיג', 'קיד', 'קטו', 'קטז', 'קיז', 'קיח', 'קיט', 'ככ',
-    'ככא', 'ככב', 'ככג', 'ככד', 'ככה', 'ככו', 'ככז', 'ככח', 'ככט', 'ככל',
-    'ככלא', 'ככלב', 'ככלג', 'ככלד', 'ככלה', 'ככלו', 'ככלז', 'ככלח', 'ככלט', 'ככלמ',
-    'ככלמא', 'ככלמב', 'ככלמג', 'ככלמד', 'ככלמה', 'ככלמו', 'ככלמז', 'ככלמח', 'ככלמט', 'כככנ',
-    'כככנא', 'כככנב', 'כככנג', 'כככנד', 'כככנה', 'כככנו', 'כככנז', 'כככנח', 'כככנט', 'כככס',
-    'כככסא', 'כככסב', 'כככסג', 'כככסד', 'כככסה', 'כככסו', 'כככסז', 'כככסח', 'כככסט', 'כככע',
-    'כככעא', 'כככעב', 'כככעג', 'כככעד', 'כככעה', 'כככעו', 'כככעז', 'כככעח', 'כככעט', 'כככפ'
-  ];
-  let result = '';
-  if (n >= 1000) {
-    const thousands = Math.floor(n / 1000);
-    const remainder = n % 1000;
-    result = (letters[thousands] || 'א') + '׳';
-    if (remainder > 0) {
-      result += letters[remainder] || '';
-    }
-  } else {
-    result = letters[n] || 'א';
-  }
-  return result;
+  return gematriaBare(n);
 }
 
 /** גובה פריט כותרת inline (h4/h5/h6) בטור — גודל×1.45.
@@ -18415,6 +18394,102 @@ function sha256OfJsonArrayElements(elems) {
 module.exports = { sha256OfJsonArrayElements };
 
 };
+__modules["src/engine/core/gematria.js"] = function (require, module, exports) {
+// src/engine/core/gematria.js — גימטריה עברית קנונית (D-122 / GEM-1, 30.11)
+'use strict';
+
+/**
+ * **מקור-הסמכות היחיד להמרת מספר→אותיות לשדות שאינם פוליו** (סמני הערות,
+ * סימני מדורים וכל צרכן שאינו מספרי עמודים מודפסים). עד כה היו שלושה ממירים
+ * סותרים: `notes/markers.js` (רצף אלפביתי **בסיס-22 ביוטייבי** — 11=כ, 12=ל,
+ * 15=ס, 22=ת — שלא לפי גימטריה כלל), `layout/dp-planner.js`‏ `toGematria`
+ * (טבלת lookup שהייתה נכונה רק עד 120; מעל 121 חסרה קידומת ה-ק — 121=ככא,
+ * 130=ככל — ומעל 199 הייתה נופלת ל-'א'), ו-`decoration/folio.js` (גימטריה
+ * נכונה, אך נעולה לפוליו/TOC בלבד — D-108).
+ *
+ * **D-122 (הכרעת משתמש 30.11, מילולית):** "תיקון מיספור הערות שוליים לא
+ * בוצע — הגימטריא של המספור העברי לא נכונה! עכשיו זה כך: 11=כ, 12=ל, 13=מ,
+ * 14=נ, 15=ס, 16=ע, 22=ת. אמור להיות כך: 11=יא, 12=יב, 13=יג, 14=יד, 15=טו,
+ * 16=טז, 22=כב." — כלומר **גימטריה אמיתית**, ולא רצף אותיות האלפבית.
+ *
+ * החוזה כאן (והפרשנות שננקטה לכל המספרים שאינם בדוגמה המילולית):
+ *  - 1..9 = א..ט; 10=י; 11=יא, 12=יב, 13=יג, 14=יד; **15=טו, 16=טז** (מניעת
+ *    כתיב יה/יו — מוסכמה עברית קנונית, נהוגה גם בפוליו D-108); 17=יז,
+ *    18=יח, 19=יט; 20=כ, 21=כא, 22=כב … 100=ק, 121=קכא, 400=ת, 500=תק,
+ *    900=תתק, 999=תתקצט — זהה-ביטים ל-`folio.toBareGematria` בטווח 1..999.
+ *  - מעל 999 (גבול D-108 לשדות שאינם פוליו, כמו `toGematria` של המורשת):
+ *    חלק אלפים **בגרש** (׳) ואז השארית: 1000=א׳, 1001=א׳א, 5702=ה׳תשב.
+ *
+ * `decoration/folio.js` **אינו משתנה** (D-108 נעול — פוליו/TOC בגימטריה חשופה
+ * בלי מפריד בכל ערך); פריטי ה-parity מוכחים בבדיקת rc-gem1 (השוואת
+ * gematria001999 מול toBareGematria ו-gematriaWithGeresh מול toHebrewNumber
+ * על כל 1..999 — חוזה זהה-ביטים).
+ */
+
+// ערכי הגימטריה: יחידות 1..9, עשרות 10..90, מאות 100..300 (400+ נבנה בתים)
+const GEM_UNITS = ['', 'א', 'ב', 'ג', 'ד', 'ה', 'ו', 'ז', 'ח', 'ט'];
+const GEM_TENS = ['', 'י', 'כ', 'ל', 'מ', 'נ', 'ס', 'ע', 'פ', 'צ'];
+const GEM_HUNDREDS = ['', 'ק', 'ר', 'ש'];
+
+/** גימטריה של 1..999 בלי שום סיומת — הליבה המשותפת לשתי הצורות.
+ *  זהה-ביטית ל-`folio.toBareGematria` בטווח זה (נבדק ב-rc-gem1 על כל הערכים). */
+function gematria001999(n) {
+  let s = '';
+  let h = Math.floor(n / 100);
+  while (h >= 4) { s += 'ת'; h -= 4; } // 400=ת, 500..900=תק..תתק (כמו folio)
+  if (h > 0) s += GEM_HUNDREDS[h];
+  const r = n % 100;
+  if (r === 15) s += 'טו'; // 15/טו ו-16/טז — גם בתוך מאות: 115=קטו, 916=תתקטז
+  else if (r === 16) s += 'טז';
+  else s += GEM_TENS[Math.floor(r / 10)] + GEM_UNITS[r % 10];
+  return s;
+}
+
+/** סיומת גרש/גרשיים קנונית (אותה צורה כמו folio.finish — D-37):
+ *  אות בודדת ⇒ א׳; שתיים ומעלה ⇒ גרשיים לפני האות האחרונה (י״א, ט״ו, כ״ב).
+ *  שארית של אות בודדת אחרי סימן אלפים לא מקבלת גרש משלה (1001 ⇒ א׳א). */
+function finishGeresh(thousands, letters) {
+  let body = letters;
+  if (thousands && body.length === 1) {
+    // א׳א (1001), ה׳ב (5002) — אות שארית בודדת בלי גרש נוסף
+  } else if (body.length === 1) {
+    body += '\u05F3';                                   // אות בודדת ⇒ גרש
+  } else if (body.length >= 2) {
+    body = body.slice(0, -1) + '\u05F4' + body.slice(-1); // גרשיים לפני האחרונה
+  }
+  return thousands ? thousands + body : body;
+}
+
+/** גימטריה חשופה לשדות שאינם פוליו: 1..999 בלי סיומת (11=יא, 15=טו, 22=כב);
+ *  מעל 999 — חלק אלפים בגרש + שארית חשופה: 1000=א׳, 1001=א׳א, 5702=ה׳תשב.
+ *  ערך לא-חיובי/בלתי-נבדל ⇒ 'א' (ברירת המחדל ההיסטורית של שני הצרכנים). */
+function gematriaBare(n) {
+  n = Math.floor(Number(n));
+  if (!Number.isFinite(n) || n < 1) return 'א';
+  if (n < 1000) return gematria001999(n);
+  const th = Math.floor(n / 1000), rem = n % 1000;
+  const thPart = gematria001999(th) + '\u05F3';
+  return rem > 0 ? thPart + gematria001999(rem) : thPart;
+}
+
+/** גימטריה במוסכמת הגרש/גרשיים (D-37) לשדות שאינם פוליו — זהה-ביטית
+ *  ל-`folio.toHebrewNumber` (נבדק ב-rc-gem1 על כל 1..999 + נקודות אלפים):
+ *  1=א׳, 3=ג׳, 11=י״א, 15=ט״ו, 16=ט״ז, 21=כ״א, 22=כ״ב, 702=תש״ב,
+ *  1000=א׳, 1001=א׳א, 5702=ה׳תש״ב. */
+function gematriaWithGeresh(n) {
+  if (!Number.isInteger(n) || n <= 0) return String(n);
+  if (n < 1000) return finishGeresh('', gematria001999(n));
+  const th = Math.floor(n / 1000), rem = n % 1000;
+  // סימן אלפים — גרש אחרי חלק האלפים, אלא אם כבר ישנו (5 ⇒ ה׳)
+  let thPart = gematriaWithGeresh(th);
+  if (!/[\u05F3\u05F4]$/.test(thPart)) thPart += '\u05F3';
+  if (rem === 0) return thPart;
+  return finishGeresh(thPart, gematria001999(rem));
+}
+
+module.exports = { gematria001999, gematriaBare, gematriaWithGeresh, finishGeresh };
+
+};
 __modules["src/engine/core/h3-contract.js"] = function (require, module, exports) {
 'use strict';
 
@@ -19770,6 +19845,13 @@ __modules["src/engine/notes/markers.js"] = function (require, module, exports) {
 
 const HEB_LETTERS = ['א','ב','ג','ד','ה','ו','ז','ח','ט','י','כ','ל','מ','נ','ס','ע','פ','צ','ק','ר','ש','ת'];
 
+// **D-122/GEM-1 (30.11):** המרת מספר→אותיות עברה למקור היחיד core/gematria.js —
+// גימטריה אמיתית (11=יא, 15=טו, 16=טז, 22=כב). עד כה היה כאן רצף אלפביתי
+// בסיס-22 ביוטייבי (11=כ, 12=ל, 15=ס, 22=ת) — הפרת parity מול markerWord של
+// DP/המורשת ומול הגיליון, ובניגוד להכרעת המשתמש. HEB_LETTERS נשמר לייצוא
+// (צרכנים חיצוניים/בדיקות) — הוא אינו משמש עוד להמרה.
+const { gematriaBare, gematriaWithGeresh } = require('../core/gematria');
+
 /** **S5.2 (תיקון 10 — מוסכמת הגרשיים של הגיליון):** סיומת סמן לפי המוסכמה
  *  שמממש folio.toHebrewNumber/finish: אות בודדת ⇒ אות+גרש (א׳);
  *  שתי אותיות ומעלה ⇒ גרשיים **לפני האות האחרונה** (כ״ג — לא כג׳ הישן).
@@ -19781,19 +19863,14 @@ function hebrewMarkFinish(letters) {
   return letters.slice(0, -1) + '\u05F4' + letters.slice(-1);   // כ״ג — גרשיים לפני האחרונה
 }
 
-/** גימטריה בלבד (בלי סיומת) — על בסיס אותיות 22; מעל 999 — חלק אלפים בגרש
- *  (כמו toGematria של המורשת — הגבול המפורש של D-108 לשדות שאינם פוליו). */
+/** **D-122/GEM-1 (30.11 — תיקון שורש):** גימטריה אמיתית בלבד (בלי סיומת) —
+ *  11=יא, 12=יב, 13=יג, 14=יד, 15=טו, 16=טז, 17=יז, 22=כב, 121=קכא
+ *  (עד כה היה רצף אלפביתי בסיס-22: 11=כ, 15=ס, 22=ת). מעל 999 — חלק אלפים
+ *  בגרש (כמו toGematria של המורשת — הגבול המפורש של D-108 לשדות שאינם
+ *  פוליו): 1000=א׳, 1001=א׳א, 5702=ה׳תשב. מקור יחיד: core/gematria.js —
+ *  זהות מלאה ל-markerWord של DP/המורשת (parity סמנים מאוחד↔מורשת). */
 function hebrewBare(index1Based) {
-  let i = index1Based - 1, s = '';
-  if (i < 0) return 'א';
-  do { s = HEB_LETTERS[i % 22] + s; i = Math.floor(i / 22) - 1; } while (i >= 0);
-  if (index1Based >= 1000) {
-    const th = Math.floor(index1Based / 1000);
-    let j = th - 1, ts = '';
-    do { ts = HEB_LETTERS[j % 22] + ts; j = Math.floor(j / 22) - 1; } while (j >= 0);
-    s = ts + '\u05F3' + hebrewBare(index1Based % 1000 || 1);
-  }
-  return s;
+  return gematriaBare(index1Based);
 }
 
 /** סמן בודד לפי סגנון הרישום (footnote-marker-style).
@@ -19820,16 +19897,19 @@ function markerFor(index1Based, style, opts) {
     }
     case 'hebrew': {
       const bare = hebrewBare(index1Based);
-      return (withGeresh ? hebrewMarkFinish(bare) : bare) + separator;
+      // **D-118 + D-122:** geresh=true => מוסכנת הגרש/גרשיים (י״א/ט״ו/כ״ב)
+      // על גימטריה אמיתית — זהה ל-folio.toHebrewNumber (עד 999; מעל זה —
+      // החוזה של core/gematria); ברירת המחדל — חשוף+מפריד (יא./טו./כב.).
+      return (withGeresh ? gematriaWithGeresh(index1Based) : bare) + separator;
     }
     case 'hebrew-geresh':
     default: {
-      let i = index1Based - 1, s = '';
-      if (i < 0) return 'א׳';
-      do { s = HEB_LETTERS[i % 22] + s; i = Math.floor(i / 22) - 1; } while (i >= 0);
-      // **S5.2 (תיקון 10):** בעבר תמיד גרש בסוף (כג׳) — בניגוד למוסכמת
-      // הגרשיים של הגיליון. כעת hebrewMarkFinish: א׳/כ״ג.
-      return hebrewMarkFinish(s);
+      // **D-122/GEM-1:** גם כאן גימטריה אמיתית + מוסכנת הגיליון — 11=י״א,
+      // 15=ט״ו, 16=ט״ז, 22=כ״ב (בעבר היה רצף אלפביתי: 11=כ׳, 15=ס׳,
+      // 22=ת׳, 23=א״א). אותו מקור יחיד core/gematria.js; סימון S5.2
+      // (תיקון 10) נשמר: א׳/כ״ב — לא הצורה הישנה כג׳.
+      if (!(Number(index1Based) >= 1)) return 'א׳';
+      return gematriaWithGeresh(index1Based);
     }
   }
 }
