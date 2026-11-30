@@ -1,4 +1,6 @@
 > **תוכנית הביצוע המחייבת — עודכן 15.11.2026:** [תוכנית השלמת המנוע בעשרה שלבים](spec/00_CURRENT_ENGINE_COMPLETION_PLAN.md). זהו מסמך הביצוע היחיד והנוכחי. [מפת מסמכי התכנון](spec/README.md) מבהירה אילו מסמכים ישנים נשארים כמקורות דרישות/היסטוריה ואילו תוכניות הוחלפו. אין לבצע את סדרי העבודה הישנים. העיקרון המנחה: מודל פריטים אחיד, צינור עימוד יחיד, מדידה ושבירה פעם אחת, PageModel יחיד ומקרינים שאינם מקבלים החלטות עימוד. P6/P7 אינם חלק מהתוכנית.
+> **התכנית המחייבת — 30.11.2026:** [תכנית ייצור מאוחדת 2026-11-30](https://github.com/SUGINACH/Tora_Book_Typesetter_Red_Work_2/blob/docs/unified-final-goal-and-plan-20261129/UNIFIED_PRODUCTION_PLAN_2026-11-30.md) + [מסמך מטרה סופי](https://github.com/SUGINACH/Tora_Book_Typesetter_Red_Work_2/blob/docs/unified-final-goal-and-plan-20261129/UNIFIED_FINAL_GOAL_2026-11-30.md) (ענף `docs/unified-final-goal-and-plan-20261129`). ענף הביצוע: `fix/pdf-header-baseline-20261127`. **מצב האמת המחייב: ‏WORKLOG.md + ISSUE_REGISTRY.md + DECISIONS.md בענף הביצוע.** מסמכי התכנות הקודמים (לרבות תכנית 15.11 למטה) — היסטוריים/מקור דרישות בלבד. אין CI, אין בדיקות, אין workflows — אימות ידני בלבד (Q9).
+
 
 # Tora Book Typesetter — RED
 **מנוע עימוד תורני (RTL, עברית) — בנייה מאפס, אפס תלויות ריצה.**
