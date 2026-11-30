@@ -23,6 +23,11 @@
 ### ג. שינוי הקוד (יחיד)
 `src/engine/output/export-api.js` — ‏exportPdfFromModel: ‏pageSizeMm מ-`model.pages[0].geometry` ‏(נפילה ל-pageMmOf לנתיב ללא גאומטריה). ברירת המחדל: ‏layoutHash ‏זהה, ‏פריסה זהה, ‏PDF ‏y≤0.01pt. לא נוגע ב-Planner/מדידה/ברירות-מחדל.
 
+### ד. פריסת t73f2 — 2026-11-30-t73f2 (30.11.2026)
+- **ענף הקוד:** `fix/pdf-header-baseline-20261127` נדחק עד `ae086a0` (קוד `896f1c8` — התיקון+האודיט; פריסה `ae086a0` — ‏ASSET_VERSION ‏`2026-11-30-t73f2` ב-browser-entry + index.html יחד, כלל 59ca03d; באנדלים נבנו: ‏worker ‏106 ‏מודולים/1725.2KB, ‏app ‏76/1131.6KB; build-info backfill ‏`896f1c8`).
+- **פריסת gh-pages:** ‏`f7cf6ac` ‏(worktree ‏ידני, ‏ללא ‏workflows). ‏**אימות חי (AC-D2, ‏BUNDLE_BYTES_VERIFIED):** ‏sha256 ‏מהאתר — ‏app ‏`de99cb2e…`, ‏worker ‏`c0146be1…` — זהים-ביטים לבנייה המקומית; ‏build-info ‏חי = ‏commit ‏896f1c8; ‏`?v=2026-11-30-t73f2` ‏חי.
+- **הוכחת התיקון בחי (E3+E4):** ‏הגדרת ‏page-size=A5 ‏בלוח החי → ייצוא PDF ‏מה-UI: ‏**trim ‏595.28×841.88pt = A4 = התצוגה** (עד כאן היה מיוצא A5 עם דיו A4 חתוך); ‏0 ‏שגיאות; ‏הארטיפקט ‏work/live-verify/t73f2_live_A5.pdf.
+
 ## תכנית מאוחדת 30.11 — שלב 5: T5 המשך — סגירת פעולות ההמשך של §5ב (AC-O1, T5.2, T5-2, T5-F1) (30.11.2026)
 
 **ענף:** `fix/pdf-header-baseline-20261127` (בסיס `68dd510`; פריסה חיה `gh-pages@cbebea4` — ‏ASSET_VERSION ‏`2026-11-30-t25b`, build `13b3fc4f`). **מקור ההוראה:** תכנית מאוחדת T5 + §5ב «פעולות הבאות» + הוראת ההמשך העומדת. **שינוי קוד: אין** — אימות בלבד + רישום (ISSUE_REGISTRY T5-F1/F2/F3; ראיות ב-work/live-verify/t5_*). הארנסים מחוץ לריפו (כלל §0).
