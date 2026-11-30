@@ -25,7 +25,7 @@ function engineTypeset(text, settings, env) {
   return _typeset(text, settings, env);
 }
 const { lexDocument } = require('../parser/dfa-lexer');
-const { tokenize, normalizeText } = require('../parser/block-tokenizer');
+const { tokenize, normalizeText, normalizeStage } = require('../parser/block-tokenizer');
 const { applyEdit } = require('./text-edits'); // **S11:** מקור יחיד טהור — גם ל־UI (בלי pipeline)
 
 const QUALIFYING_KINDS = ['runt-line', 'column-imbalance', 'containment'];
@@ -58,20 +58,39 @@ function qualifyingFindings(result) {
  * @returns {{lines:string[], tokenLineIdx:Map<string,number>, tokens:Array}|null}
  */
 function mapTokensToRawLines(rawText) {
-  const { bodyLines } = lexDocument(rawText);
+  // **T8.7 (30.11 — שורש raw-mapping-failed):** עד כאן המיפוי הניח טוקן=שורה
+  // אחת. הדבקת הערה חוצת-שורות (9b.4/D-91) מאחדת שורות עוקבות לטוקן יחיד
+  // (חיבור ' ' של normalizeStage().pre) — בקורפוסים אמתיים (mid_long: 19
+  // טוקנים נמפו ואז נכשל) ההנחה הפילה את כל מערכת ההמלצות בשקט
+  // (reason=raw-mapping-failed). כעת ההליכה מצטברת: שורות עוקבות-לא-ריקות
+  // נאספות באותו חיבור עד להתאמה ל-raw של הטוקן; שורה ריקה סוגרת הצטברות
+  // (ההדבקה לא חוצה שורה ריקה — אותו כלל כמו הטוקנייזר); חריגה באורך
+  // בלי התאמה ⇒ null שקוף (אין מיפוי מטעה). הליכה מתחילה ב-bodyLineStart
+  // (שורות מטא-דאטה בראש לא נצרכות — במקום הסברה ההיסטורית).
+  const { bodyLines, bodyLineStart } = lexDocument(rawText);
   const tokens = tokenize(bodyLines);
-  const rawLines = String(rawText).split('\n');
+  const rawLines = String(rawText).replace(/\r\n?/g, '\n').split('\n');
   const tokenLineIdx = new Map();
   let ti = 0;
-  for (let li = 0; li < rawLines.length && ti < tokens.length; li++) {
-    const trimmed = rawLines[li].trim();
-    if (!trimmed) continue; // שורה ריקה — לא טוקן
-    if (normalizeText(trimmed) === normalizeText(tokens[ti].raw || '')) {
-      tokenLineIdx.set(tokens[ti].id, li);
+  let buf = null;
+  let bufStart = -1;
+  const start = Math.max(0, Number.isFinite(bodyLineStart) ? bodyLineStart : 0);
+  for (let li = start; li < rawLines.length && ti < tokens.length; li++) {
+    const pre = normalizeStage(rawLines[li]).pre;
+    if (!pre) { buf = null; bufStart = -1; continue; } // שורה ריקה — סוגרת הצטברות
+    buf = buf == null ? pre : buf + ' ' + pre;
+    if (bufStart < 0) bufStart = li;
+    const normTok = normalizeText(tokens[ti].raw || '');
+    const normBuf = normalizeText(buf);
+    if (normBuf === normTok) {
+      tokenLineIdx.set(tokens[ti].id, bufStart); // עוגן הפסקה = שורתהּ הראשונה
       ti++;
+      buf = null;
+      bufStart = -1;
+    } else if (normBuf.length > normTok.length) {
+      return null; // הצטברות חורגת בלי התאמה — מיפוי לא שלם (שקוף)
     }
-    // שורת מטא־דאטה בראש (לפני הטוקן הראשון) — לא צורכת טוקן; מזוהה בהמשך
-    // ע"י אי־התאמה. ההוכחה החיה מגינה מפני זיהוי שגוי: עריכה שלא משנה hash נפסלת.
+    // קצר מהטוקן — הצטברות נמשכת (המשך הדבקה/פסקה)
   }
   if (ti < tokens.length) return null; // מיפוי לא שלם — לא מייצרים המלצות (שקוף)
   return { lines: rawLines, tokenLineIdx, tokens };
