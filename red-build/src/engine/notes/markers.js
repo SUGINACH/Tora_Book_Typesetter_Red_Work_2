@@ -10,6 +10,13 @@
 
 const HEB_LETTERS = ['א','ב','ג','ד','ה','ו','ז','ח','ט','י','כ','ל','מ','נ','ס','ע','פ','צ','ק','ר','ש','ת'];
 
+// **D-122/GEM-1 (30.11):** המרת מספר→אותיות עברה למקור היחיד core/gematria.js —
+// גימטריה אמיתית (11=יא, 15=טו, 16=טז, 22=כב). עד כה היה כאן רצף אלפביתי
+// בסיס-22 ביוטייבי (11=כ, 12=ל, 15=ס, 22=ת) — הפרת parity מול markerWord של
+// DP/המורשת ומול הגיליון, ובניגוד להכרעת המשתמש. HEB_LETTERS נשמר לייצוא
+// (צרכנים חיצוניים/בדיקות) — הוא אינו משמש עוד להמרה.
+const { gematriaBare, gematriaWithGeresh } = require('../core/gematria');
+
 /** **S5.2 (תיקון 10 — מוסכמת הגרשיים של הגיליון):** סיומת סמן לפי המוסכמה
  *  שמממש folio.toHebrewNumber/finish: אות בודדת ⇒ אות+גרש (א׳);
  *  שתי אותיות ומעלה ⇒ גרשיים **לפני האות האחרונה** (כ״ג — לא כג׳ הישן).
@@ -21,19 +28,14 @@ function hebrewMarkFinish(letters) {
   return letters.slice(0, -1) + '\u05F4' + letters.slice(-1);   // כ״ג — גרשיים לפני האחרונה
 }
 
-/** גימטריה בלבד (בלי סיומת) — על בסיס אותיות 22; מעל 999 — חלק אלפים בגרש
- *  (כמו toGematria של המורשת — הגבול המפורש של D-108 לשדות שאינם פוליו). */
+/** **D-122/GEM-1 (30.11 — תיקון שורש):** גימטריה אמיתית בלבד (בלי סיומת) —
+ *  11=יא, 12=יב, 13=יג, 14=יד, 15=טו, 16=טז, 17=יז, 22=כב, 121=קכא
+ *  (עד כה היה רצף אלפביתי בסיס-22: 11=כ, 15=ס, 22=ת). מעל 999 — חלק אלפים
+ *  בגרש (כמו toGematria של המורשת — הגבול המפורש של D-108 לשדות שאינם
+ *  פוליו): 1000=א׳, 1001=א׳א, 5702=ה׳תשב. מקור יחיד: core/gematria.js —
+ *  זהות מלאה ל-markerWord של DP/המורשת (parity סמנים מאוחד↔מורשת). */
 function hebrewBare(index1Based) {
-  let i = index1Based - 1, s = '';
-  if (i < 0) return 'א';
-  do { s = HEB_LETTERS[i % 22] + s; i = Math.floor(i / 22) - 1; } while (i >= 0);
-  if (index1Based >= 1000) {
-    const th = Math.floor(index1Based / 1000);
-    let j = th - 1, ts = '';
-    do { ts = HEB_LETTERS[j % 22] + ts; j = Math.floor(j / 22) - 1; } while (j >= 0);
-    s = ts + '\u05F3' + hebrewBare(index1Based % 1000 || 1);
-  }
-  return s;
+  return gematriaBare(index1Based);
 }
 
 /** סמן בודד לפי סגנון הרישום (footnote-marker-style).
@@ -60,16 +62,19 @@ function markerFor(index1Based, style, opts) {
     }
     case 'hebrew': {
       const bare = hebrewBare(index1Based);
-      return (withGeresh ? hebrewMarkFinish(bare) : bare) + separator;
+      // **D-118 + D-122:** geresh=true => מוסכנת הגרש/גרשיים (י״א/ט״ו/כ״ב)
+      // על גימטריה אמיתית — זהה ל-folio.toHebrewNumber (עד 999; מעל זה —
+      // החוזה של core/gematria); ברירת המחדל — חשוף+מפריד (יא./טו./כב.).
+      return (withGeresh ? gematriaWithGeresh(index1Based) : bare) + separator;
     }
     case 'hebrew-geresh':
     default: {
-      let i = index1Based - 1, s = '';
-      if (i < 0) return 'א׳';
-      do { s = HEB_LETTERS[i % 22] + s; i = Math.floor(i / 22) - 1; } while (i >= 0);
-      // **S5.2 (תיקון 10):** בעבר תמיד גרש בסוף (כג׳) — בניגוד למוסכמת
-      // הגרשיים של הגיליון. כעת hebrewMarkFinish: א׳/כ״ג.
-      return hebrewMarkFinish(s);
+      // **D-122/GEM-1:** גם כאן גימטריה אמיתית + מוסכנת הגיליון — 11=י״א,
+      // 15=ט״ו, 16=ט״ז, 22=כ״ב (בעבר היה רצף אלפביתי: 11=כ׳, 15=ס׳,
+      // 22=ת׳, 23=א״א). אותו מקור יחיד core/gematria.js; סימון S5.2
+      // (תיקון 10) נשמר: א׳/כ״ב — לא הצורה הישנה כג׳.
+      if (!(Number(index1Based) >= 1)) return 'א׳';
+      return gematriaWithGeresh(index1Based);
     }
   }
 }
