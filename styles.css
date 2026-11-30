@@ -251,3 +251,17 @@ html, body { margin: 0; height: 100%; background: var(--bg-2); color: var(--ink)
   background-repeat: no-repeat;
   background-size: contain;
 }
+
+/* ---- AC-X7 / T8.6 (30.11): שכבת-על של מיקומי שבירה בתוך הטקסט ---- */
+.editor-area-host { position: relative; display: block; }
+.editor-break-overlay { position: absolute; inset: 0; pointer-events: none;
+  overflow: hidden; border: 1px solid transparent; border-radius: 8px; }
+.editor-break-inner { position: absolute; top: 0; left: 0; right: 0; will-change: transform; }
+.editor-break-mirror { padding: 12px; font-size: 1rem;
+  font-family: 'Frank Ruhl Libre', 'David', serif; white-space: pre-wrap;
+  color: transparent; overflow-wrap: break-word; word-break: normal; }
+.editor-break-badges { position: absolute; inset: 0; pointer-events: none; }
+.brk-badge { position: absolute; pointer-events: none; z-index: 2;
+  background: rgba(224, 49, 49, .12); color: #c92a2a; border: 1px solid rgba(224, 49, 49, .35);
+  border-radius: 9px; padding: 0 6px; font-size: .62rem; line-height: 1.5;
+  font-family: 'Assistant', 'Frank Ruhl Libre', sans-serif; white-space: nowrap; }
