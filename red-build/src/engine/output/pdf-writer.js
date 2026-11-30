@@ -664,6 +664,24 @@ function writePdf(opts) {
         emitWord(w, cx, baseY, fs);
       }
     }
+    // **T73-F3 (D-126):** פתרון הגופן של הגיליון + התקדמות תו — למירכוז המספר
+    // במסגרת floral (אותו סדר פתרון כמו emitWord: extra → F2/F3/F5/F6 → F1).
+    const folioFontOf = (fontKey) => {
+      const ex = fontKey != null ? extraByKeys.get(fontKey) : null;
+      if (ex) return ex.font;
+      if (font2 && fontKey === 'window') return font2;
+      if (font3 && fontKey === 'heading') return font3;
+      if (font5 && fontKey === 'fnbody') return font5;
+      if (font6 && fontKey === 'margin') return font6;
+      return font;
+    };
+    const advancePtOf = (f, ch, sizePt) => {
+      const gid = f.cidOf(ch);
+      if (!gid || !f.widthsUnits || !f.unitsPerEm) return 0;
+      const units = f.widthsUnits.get ? f.widthsUnits.get(gid) : null;
+      if (units == null) return 0;
+      return (units / f.unitsPerEm) * sizePt;
+    };
     // גיליון — מקור יחיד (D-81): מיקום/רוחב מהקרן; נפילה לנוסחה הישנה רק אם חסר
     // **S73:** גופן/צבע הגיליון מההגדרות (page-num-font/page-num-color) —
     // כמו ה-DOM; fontKey של משפחה רשומה מצויר בגופן שלה, אחרת גוף הטקסט.
@@ -671,7 +689,91 @@ function writePdf(opts) {
       const fw = pg.folio.w != null ? pg.folio.w : pg.folio.text.length * 6;
       const fx = pg.folio.x != null ? pg.folio.x : pg.width / 2 - fw / 2;
       const fy = pg.folio.baselineY != null ? pg.folio.baselineY : pg.folio.y + 10;
-      emitWord(pg.folio.text, fx, fy, pg.folio.sizePt || 10, pg.folio.fontKey || null, pg.folio.color);
+      // **T73-F3 (D-126 — הכרעת משתמש 01.12): דיו מסגרת הגיליון גם ב-PDF.**
+      // עד כאן המסגרות המצוירות היו ב-DOM בלבד: circle/square (badge CSS) לא
+      // הופיעו כאן כלל; floral — תווי U+2766 הושמטו מהטקסט (אינם באף גופן
+      // מוטמע שנבדק — 444) והמספר נפל ממורכז. כעת: circle/square — טבעת/תיבה
+      // במדדי ה-badge של ה-DOM (CSS: תוכן 22/20px, border 1.2px #333, radius
+      // 50%/3px); floral — המספר ממורכז + שני פלרונים וקטוריים משני צדדיו
+      // (קירוב ❦). הגיאומטריה מה-PageModel בלבד (folio.x/w/y/baselineY) —
+      // אין מדידה חדשה ואין החלטת פריסה חדשה; הכותב מקרין בלבד (כמו סימני
+      // החיתוך). ברירת המחדל none — פלט זהה-ביטים לקודם.
+      const frameV = String(settings['page-num-frame'] || 'none');
+      if (frameV === 'floral') {
+        // המספר בלבד, ממורכז בתיבת הגיליון — כמו ב-DOM (התווית המלאה
+        // "❦ n ❦" ממורכזת שם; המספר במרכזה). הפלרונים נצבעים לאחר הטקסט.
+        const sizePt = pg.folio.sizePt || 10;
+        const numText = String(pg.folio.text).replace(/\u2766/g, '').trim();
+        if (numText) {
+          // רוחב המספר לפי התקדמויות תת-הגופן (אותו פתרון-גופן כמו emitWord)
+          const ffn = folioFontOf(pg.folio.fontKey || null);
+          let numWpt = 0;
+          for (const ch of numText) numWpt += advancePtOf(ffn, ch, sizePt);
+          if (numWpt <= 0) numWpt = sizePt * 0.6;
+          const cxPt = (fx + fw / 2) * PX_TO_PT;
+          emitWord(numText, (cxPt - numWpt / 2) / PX_TO_PT, fy, sizePt, pg.folio.fontKey || null, pg.folio.color);
+          // שני פלרונים וקטוריים (לב-פרחוני + גיד מרכזי) — גודל ~0.7em, מרווח
+          // 0.35em, צבע הגיליון (כמו הטקסט ב-DOM). מיקום אנכי: מרכז חזותי
+          // הסמן (בסיס השורה ‎− 0.3em‎) — גובה האותיות.
+          const flW = 0.72 * sizePt, flH = 0.64 * sizePt, gap = 0.35 * sizePt;
+          const sizePx = sizePt * (96 / 72);
+          const cGlyphPx = fy - 0.30 * sizePx;
+          const cGlyphPt = hPt - cGlyphPx * PX_TO_PT;
+          const fc = (Array.isArray(pg.folio.color) && pg.folio.color.length === 3) ? pg.folio.color : [0, 0, 0];
+          const colOp = `${round2(fc[0])} ${round2(fc[1])} ${round2(fc[2])}`;
+          for (const x0 of [cxPt - numWpt / 2 - gap - flW, cxPt + numWpt / 2 + gap]) {
+            const P = (ux, uy) => `${round2(x0 + ux * flW)} ${round2(cGlyphPt + (uy - 0.5) * flH)}`;
+            ops.push(`${colOp} rg`);
+            ops.push(`${P(0.5, 0.03)} m`);
+            ops.push(`${P(0.24, 0.22)} ${P(0.10, 0.42)} ${P(0.12, 0.60)} c`);
+            ops.push(`${P(0.14, 0.78)} ${P(0.32, 0.88)} ${P(0.5, 0.72)} c`);
+            ops.push(`${P(0.68, 0.88)} ${P(0.86, 0.78)} ${P(0.88, 0.60)} c`);
+            ops.push(`${P(0.90, 0.42)} ${P(0.76, 0.22)} ${P(0.5, 0.03)} c`);
+            ops.push('h f');
+            // גיד מרכזי (קו דק מהקצה התחתון על עומק הלב)
+            ops.push(`${colOp} RG ${round2(0.07 * sizePt)} w`);
+            ops.push(`${P(0.5, 0.10)} m ${P(0.5, 0.68)} l S`);
+          }
+        }
+      } else {
+        emitWord(pg.folio.text, fx, fy, pg.folio.sizePt || 10, pg.folio.fontKey || null, pg.folio.color);
+      }
+      if (frameV === 'circle' || frameV === 'square') {
+        // מרכז המסגרת = מרכז תיבת השורה (ה-badge ב-DOM ממורכז על השורה:
+        // y+lineHeight/2 = (y+baselineY)/2 — הנוסחה של הפרויקטור).
+        const sizePt = pg.folio.sizePt || 10;
+        const yTop = pg.folio.y != null ? pg.folio.y : fy - Math.round(1.2 * sizePt * (96 / 72));
+        const cxFr = (fx + fw / 2) * PX_TO_PT;
+        const cyFr = hPt - ((yTop + fy) / 2) * PX_TO_PT;
+        // מדדי ה-badge (CSS .page-num-frame-circle/box; content-box 22/20px)
+        const wPx = Math.max(22, fw) + (frameV === 'circle' ? 4.4 : 10.4);
+        const hPx = frameV === 'circle' ? 24.4 : 23.4;
+        const wBox = wPx * PX_TO_PT, hBox = hPx * PX_TO_PT;
+        const x0 = cxFr - wBox / 2, y0 = cyFr - hBox / 2;
+        ops.push(`0.9 w 0.2 0.2 0.2 RG`); // border 1.2px×0.75; #333 — כמו ה-CSS
+        if (frameV === 'circle') {
+          // אליפסה (radius 50%) — 4 עקומות בזייה עם קבוע 0.5523
+          const rx = wBox / 2, ry = hBox / 2, k = 0.5523, ox = rx * k, oy = ry * k;
+          ops.push(`${round2(cxFr - rx)} ${round2(cyFr)} m`);
+          ops.push(`${round2(cxFr - rx)} ${round2(cyFr + oy)} ${round2(cxFr - ox)} ${round2(cyFr + ry)} ${round2(cxFr)} ${round2(cyFr + ry)} c`);
+          ops.push(`${round2(cxFr + ox)} ${round2(cyFr + ry)} ${round2(cxFr + rx)} ${round2(cyFr + oy)} ${round2(cxFr + rx)} ${round2(cyFr)} c`);
+          ops.push(`${round2(cxFr + rx)} ${round2(cyFr - oy)} ${round2(cxFr + ox)} ${round2(cyFr - ry)} ${round2(cxFr)} ${round2(cyFr - ry)} c`);
+          ops.push(`${round2(cxFr - ox)} ${round2(cyFr - ry)} ${round2(cxFr - rx)} ${round2(cyFr - oy)} ${round2(cxFr - rx)} ${round2(cyFr)} c`);
+          ops.push('S');
+        } else {
+          // תיבה מעוגלת (radius 3px×0.75) — 4 קשתות פינה בזייה
+          const r = 3 * PX_TO_PT, kr = r * 0.5523;
+          ops.push(`${round2(x0 + r)} ${round2(y0)} m ${round2(x0 + wBox - r)} ${round2(y0)} l`);
+          ops.push(`${round2(x0 + wBox - r + kr)} ${round2(y0)} ${round2(x0 + wBox)} ${round2(y0 + r - kr)} ${round2(x0 + wBox)} ${round2(y0 + r)} c`);
+          ops.push(`${round2(x0 + wBox)} ${round2(y0 + hBox - r)} l`);
+          ops.push(`${round2(x0 + wBox)} ${round2(y0 + hBox - r + kr)} ${round2(x0 + wBox - r + kr)} ${round2(y0 + hBox)} ${round2(x0 + wBox - r)} ${round2(y0 + hBox)} c`);
+          ops.push(`${round2(x0 + r)} ${round2(y0 + hBox)} l`);
+          ops.push(`${round2(x0 + r - kr)} ${round2(y0 + hBox)} ${round2(x0)} ${round2(y0 + hBox - r + kr)} ${round2(x0)} ${round2(y0 + hBox - r)} c`);
+          ops.push(`${round2(x0)} ${round2(y0 + r)} l`);
+          ops.push(`${round2(x0)} ${round2(y0 + r - kr)} ${round2(x0 + r - kr)} ${round2(y0)} ${round2(x0 + r)} ${round2(y0)} c`);
+          ops.push('S');
+        }
+      }
     }
     // כותרת עליונה — סלוטים לפי מיקום פיזי מהקרן (D-81); נפילה מתועדת לנוסחה הישנה
     if (pg.header) {
