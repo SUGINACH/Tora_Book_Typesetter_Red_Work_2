@@ -4,7 +4,7 @@
 'use strict';
 
 const { sha256Hex } = require('../assets/hash256');
-const { createShapedRun } = require('./shaped-run');
+const { createShapedRun, createShapedRunFromTyped, SHAPED_RUN_CONTRACT_VERSION } = require('./shaped-run');
 
 const SHAPED_TEXT_ITEM_VERSION = 'shaped-text-item-v1';
 const MAX_HARFBUZZ_CLUSTER = 0xFFFFFFFF;
@@ -448,10 +448,23 @@ function createHarfBuzzShaper(options = {}) {
     const instance = resolveFontInstance(planRun.font);
     // **T6.1 (01.12):** שני מערכים מקבילים במקום מערך אובייקטי {codePoint,
     // cluster} — אותם ערכים בדיוק, בלי ~3.4M אובייקטי ביניים לספר.
+    // **T6.1 phase-2 (01.12):** הגרפמות מועברות הלאה כ-SoA (gStarts/gEnds/
+    // gTexts) — createShapedRunFromTyped מייצר ShapedRun v2 ישירות, בלי
+    // אובייקטי-גליף קבועים כלל (אותם ערכים, אותו סדר, אותם קודי כשל).
     const inputCodepoints = [];
     const inputClusters = [];
+    const graphemeCount = planRun.graphemes.length;
+    const gStarts = new Int32Array(graphemeCount);
+    const gEnds = new Int32Array(graphemeCount);
+    const gTexts = new Array(graphemeCount);
     const graphemeStarts = [];
-    for (const grapheme of planRun.graphemes) graphemeStarts.push(grapheme.start);
+    for (let gi = 0; gi < graphemeCount; gi++) {
+      const grapheme = planRun.graphemes[gi];
+      graphemeStarts.push(grapheme.start);
+      gStarts[gi] = grapheme.start;
+      gEnds[gi] = grapheme.end;
+      gTexts[gi] = grapheme.text;
+    }
     const allowedStarts = new Set(graphemeStarts);
     let offset = 0;
     let graphemeIndex = 0;
@@ -520,17 +533,27 @@ function createHarfBuzzShaper(options = {}) {
       fail('incomplete-shaped-source-prefix',
         'HarfBuzz emitted no cluster for the beginning of the shaping run; source mapping cannot be inferred safely');
     }
-    const clusterEndByStart = new Map();
-    for (let i = 0; i < sortedStarts.length; i++) {
-      clusterEndByStart.set(sortedStarts[i],
-        i + 1 < sortedStarts.length ? sortedStarts[i + 1] : planRun.sourceRange.end);
-    }
+
+    // **T6.1 phase-2 (01.12):** מרשלינג ישיר ל-SoA — אותן בדיקות, אותם קודי
+    // כשל ואותו סדר אימות כמו קודם, אבל בלי ~10M אובייקטי-גליף קבועים.
+    const n = infos.length;
+    const outGids = new Int32Array(n);
+    const outClustersArr = new Int32Array(n);
+    const outXAdv = new Float64Array(n);
+    const outYAdv = new Float64Array(n);
+    const outXOff = new Float64Array(n);
+    const outYOff = new Float64Array(n);
+    const outFlags = new Int32Array(n);
+    const cbValid = new Uint8Array(n);
+    const cbXMin = new Float64Array(n), cbYMin = new Float64Array(n), cbXMax = new Float64Array(n), cbYMax = new Float64Array(n);
+    const ibValid = new Uint8Array(n);
+    const ibXMin = new Float64Array(n), ibYMin = new Float64Array(n), ibXMax = new Float64Array(n), ibYMax = new Float64Array(n);
 
     const diagnostics = [];
-    const glyphs = infos.map((info, index) => {
-      const gid = requireInteger(Number(info.codepoint), 1, 'missing-glyph-coverage', 'HarfBuzz GID (.notdef is not valid coverage)');
-      const cluster = outputClusters[index];
+    for (let index = 0; index < n; index++) {
+      const info = infos[index];
       const position = positions[index];
+      const gid = requireInteger(Number(info.codepoint), 1, 'missing-glyph-coverage', 'HarfBuzz GID (.notdef is not valid coverage)');
       const controlBounds = controlBoundsForGid(instance, gid);
       const inkBounds = typeof inkBoundsProvider === 'function'
         ? inkBoundsProvider({
@@ -543,23 +566,33 @@ function createHarfBuzzShaper(options = {}) {
         fail('ink-bounds-unavailable',
           'A required tight ink-bounds provider returned no bounds for font ' + planRun.font.fontId + ', GID ' + gid);
       }
-      return {
-        gid,
-        cluster,
-        xAdvance: requireFinite(Number(position.xAdvance), 'invalid-harfbuzz-position', 'xAdvance'),
-        yAdvance: requireFinite(Number(position.yAdvance), 'invalid-harfbuzz-position', 'yAdvance'),
-        xOffset: requireFinite(Number(position.xOffset), 'invalid-harfbuzz-position', 'xOffset'),
-        yOffset: requireFinite(Number(position.yOffset), 'invalid-harfbuzz-position', 'yOffset'),
-        flags: requireInteger(Number(info.flags || 0), 0, 'invalid-harfbuzz-glyph-flags', 'glyph flags'),
-        controlBounds,
-        inkBounds
-      };
-    });
+      outGids[index] = gid;
+      outClustersArr[index] = outputClusters[index];
+      outXAdv[index] = requireFinite(Number(position.xAdvance), 'invalid-harfbuzz-position', 'xAdvance');
+      outYAdv[index] = requireFinite(Number(position.yAdvance), 'invalid-harfbuzz-position', 'yAdvance');
+      outXOff[index] = requireFinite(Number(position.xOffset), 'invalid-harfbuzz-position', 'xOffset');
+      outYOff[index] = requireFinite(Number(position.yOffset), 'invalid-harfbuzz-position', 'yOffset');
+      outFlags[index] = requireInteger(Number(info.flags || 0), 0, 'invalid-harfbuzz-glyph-flags', 'glyph flags');
+      if (controlBounds != null) {
+        cbValid[index] = 1;
+        cbXMin[index] = controlBounds.xMin;
+        cbYMin[index] = controlBounds.yMin;
+        cbXMax[index] = controlBounds.xMax;
+        cbYMax[index] = controlBounds.yMax;
+      }
+      if (inkBounds != null) {
+        ibValid[index] = 1;
+        ibXMin[index] = inkBounds.xMin;
+        ibYMin[index] = inkBounds.yMin;
+        ibXMax[index] = inkBounds.xMax;
+        ibYMax[index] = inkBounds.yMax;
+      }
+    }
     if (!inkBoundsProvider) {
       diagnostics.push(NO_INK_BOUNDS_DIAGNOSTIC);
     }
 
-    return createShapedRun({
+    return createShapedRunFromTyped({
       id: planRun.id,
       text: planRun.text,
       sourceRange: planRun.sourceRange,
@@ -578,8 +611,18 @@ function createHarfBuzzShaper(options = {}) {
         variationAxes: planRun.font.variationAxes,
         features: planRun.features
       },
-      graphemes: planRun.graphemes,
-      glyphs,
+      gStarts,
+      gEnds,
+      gTexts,
+      gids: outGids,
+      clustersArr: outClustersArr,
+      xAdv: outXAdv,
+      yAdv: outYAdv,
+      xOff: outXOff,
+      yOff: outYOff,
+      flags: outFlags,
+      cbValid, cbXMin, cbYMin, cbXMax, cbYMax,
+      ibValid, ibXMin, ibYMin, ibXMax, ibYMax,
       diagnostics
     });
   }
@@ -610,7 +653,7 @@ function createHarfBuzzShaper(options = {}) {
    * ShapedRun חדש (אותו חוזה) עם id '#reshape' — הריצה המקורית אינה נפגעת. */
   function reshapeRun(run, opts = {}) {
     requireRecord(run, 'invalid-shaped-run', 'run');
-    if (run.kind !== 'ShapedRun' || run.contractVersion !== 'shaped-run-v1') {
+    if (run.kind !== 'ShapedRun' || run.contractVersion !== SHAPED_RUN_CONTRACT_VERSION) {
       fail('invalid-shaped-run', 'reshapeRun accepts a canonical ShapedRun');
     }
     const start = requireInteger(opts.start, 0, 'invalid-reshape-range', 'opts.start');
@@ -620,8 +663,19 @@ function createHarfBuzzShaper(options = {}) {
     }
     const bot = opts.bot === true;
     const eot = opts.eot === true;
-    const graphemes = (run.graphemes || []).filter((g) => g.start >= start && g.end <= end);
-    if (!graphemes.length || graphemes[0].start !== start || graphemes[graphemes.length - 1].end !== end) {
+    // **T6.1 phase-2 (01.12):** סינון הגרפמות על ה-SoA (חיפוש בינארי על רצף
+    // עולה-רצוף) — אותן גרפמות, באותו סדר ובאותם תנאי-כשל, בלי לממש את
+    // חזית ה-v1 (שהיתה מקפיאה ~3.4M אובייקטים חיים בזיכרון).
+    const gStarts = run.gStarts;
+    const gEnds = run.gEnds;
+    const gTexts = run.gTexts;
+    let gLo = 0;
+    let gHi = gStarts.length;
+    while (gLo < gHi && gStarts[gLo] < start) gLo++;
+    let gLast = gLo;
+    while (gLast < gHi && gEnds[gLast] <= end) gLast++;
+    const graphemeCount = gLast - gLo;
+    if (graphemeCount <= 0 || gStarts[gLo] !== start || gEnds[gLast - 1] !== end) {
       fail('reshape-boundary-not-grapheme',
         'Reshape range [' + start + ',' + end + ') must begin and end at grapheme boundaries of the run');
     }
@@ -639,7 +693,14 @@ function createHarfBuzzShaper(options = {}) {
       bidiLevel: run.shaping.bidiLevel,
       bot,
       eot,
-      graphemes: graphemes.map((g) => ({ start: g.start, end: g.end, text: g.text })),
+      graphemes: (function buildGraphemes() {
+        const out = new Array(graphemeCount);
+        for (let i = 0; i < graphemeCount; i++) {
+          const idx = gLo + i;
+          out[i] = { start: gStarts[idx], end: gEnds[idx], text: gTexts[idx] };
+        }
+        return out;
+      })(),
       font: {
         fontId: run.font.fontId, sourceHash: run.font.sourceHash,
         faceIndex: run.font.faceIndex, unitsPerEm: run.font.unitsPerEm,

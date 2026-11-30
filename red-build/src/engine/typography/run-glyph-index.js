@@ -12,6 +12,61 @@
 // אומת על very_long (layoutHash/modelSha זהים לפני ואחרי, סוללת T-04).
 'use strict';
 
+/** **T6.1 phase-2 (01.12):** גרסת SoA — [lo,hi) על ה-clustersArr המסוגג של
+ * ShapedRun v2, בלי מימוש חזית אובייקטים ובלי הקצאת מערך אינדקסים.
+ * זהה-ביטים ל-glyphIndicesForRange (אותם גבולות, אותו סדר עולה). */
+function glyphRangeLoHi(run, start, end) {
+  const clustersArr = run.clustersArr;
+  const n = run.glyphCount;
+  if (!n || end <= start) return [0, 0];
+  const ascending = clustersArr[n - 1] >= clustersArr[0];
+  let lo, hi;
+  if (ascending) {
+    lo = _boundAsc(clustersArr, n, start);
+    hi = _boundAsc(clustersArr, n, end);
+  } else {
+    lo = _boundDesc(clustersArr, n, end);
+    hi = _boundDesc(clustersArr, n, start);
+  }
+  return lo <= hi ? [lo, hi] : [0, 0];
+}
+
+function _boundAsc(arr, n, v) {
+  let lo = 0, hi = n;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (arr[mid] < v) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
+function _boundDesc(arr, n, v) {
+  let lo = 0, hi = n;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (arr[mid] >= v) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
+/** **T6.1 phase-2:** גרפמות בטווח [ds,de) מעל ה-SoA (gStarts עולה-רצוף) —
+ * זהה-ביטים ל-graphemeIndicesWithin. מחזיר [lo,hi) (עצירה בחריגה ראשונה). */
+function graphemeRangeLoHi(gStarts, gEnds, ds, de) {
+  const n = gStarts && gStarts.length;
+  if (!n || de <= ds) return [0, 0];
+  let lo = 0, hi = n;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (gStarts[mid] < ds) lo = mid + 1;
+    else hi = mid;
+  }
+  let last = lo;
+  while (last < n && gEnds[last] <= de) last++;
+  return lo <= last ? [lo, last] : [0, 0];
+}
+
 /**
  * אינדקסים (בסדר המערך המקורי) של גליפים ש-cluster שלהם בטווח [start,end).
  * שקול-ביטים ל: for (i) if (c[i] >= start && c[i] < end) push(i)
@@ -87,4 +142,4 @@ function graphemeIndicesWithin(graphemes, ds, de) {
   return out;
 }
 
-module.exports = { glyphIndicesForRange, graphemeIndicesWithin };
+module.exports = { glyphIndicesForRange, graphemeIndicesWithin, glyphRangeLoHi, graphemeRangeLoHi };

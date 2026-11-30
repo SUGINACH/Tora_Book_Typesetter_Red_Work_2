@@ -1,8 +1,20 @@
 // red-build/src/engine/typography/shaped-run.js
 // Canonical immutable ShapedRun/ShapedGlyph contract — production model layer.
+//
+// **T6.1 phase-2 (01.12, Q-3/D-128):** the internal storage of ShapedRun moved
+// to parallel typed arrays (SoA). The v1 OBJECT facade (`glyphs`, `clusters`,
+// `graphemes`) is preserved EXACTLY — materialized lazily on first access and
+// cached (tests + any external consumer see bit-identical structures). The
+// engine's hot paths consume the typed arrays directly (run-glyph-index,
+// shaping-provider, line-shaping, harfbuzz-shaper). Motivation (CPU profile,
+// 2-core 4GB, very_long 658pp): 39.5% wall in GC driven by ~15M live frozen
+// objects for 3.44M glyphs + 13% in deepFreeze traversal. SoA cuts live heap
+// ~3x and removes the per-object freeze entirely. Output is bit-identical:
+// every numeric value, ordering of float summations, string content, fail
+// code and validation precedence are preserved (see D-128).
 'use strict';
 
-const SHAPED_RUN_CONTRACT_VERSION = 'shaped-run-v1';
+const SHAPED_RUN_CONTRACT_VERSION = 'shaped-run-v2';
 const CLUSTER_LEVEL = 'monotone-characters';
 
 function fail(code, message) {
@@ -206,6 +218,352 @@ function normalizeBounds(input, code, label) {
   return out;
 }
 
+/** **T6.1 phase-2:** מזכרור מחרוזות-גרפמה (אינטרנינג) — טקסט תורה חוזר
+ * על אותן גרפמות אלפי פעמים; הערכים זהים (מחרוזות הן ערכים), רק
+ * ההפניות משותפות — חיסכון חי ב-heap ללא כל השפעה על פלט. */
+const _stringIntern = new Map();
+function internString(value) {
+  const existing = _stringIntern.get(value);
+  if (existing !== undefined) return existing;
+  _stringIntern.set(value, value);
+  return value;
+}
+
+// ─── SoA core ─────────────────────────────────────────────────────────────
+// All glyph/grapheme/cluster data lives in parallel typed arrays; the v1
+// object facade materializes on demand (see makeV1Facade).
+
+/** binary search: first index in [0,n) with arr[i] >= v (arr ascending) */
+function lowerBoundAsc(arr, n, v) {
+  let lo = 0, hi = n;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (arr[mid] < v) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
+/** [lo,hi) glyph-index range with cluster in [start,end) — identical
+ * semantics to run-glyph-index.glyphIndicesForRange, on typed arrays. */
+function glyphRangeLoHi(clustersArr, n, start, end, ascending) {
+  if (!n || end <= start) return EMPTY_RANGE;
+  let lo, hi;
+  if (ascending) {
+    lo = lowerBoundAsc(clustersArr, n, start);
+    hi = lowerBoundAsc(clustersArr, n, end);
+  } else {
+    // descending: first index with arr[i] < end, then < start
+    lo = lowerBoundDesc(clustersArr, n, end);
+    hi = lowerBoundDesc(clustersArr, n, start);
+  }
+  return lo <= hi ? [lo, hi] : EMPTY_RANGE;
+}
+
+function lowerBoundDesc(arr, n, v) {
+  let lo = 0, hi = n;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (arr[mid] >= v) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
+const EMPTY_RANGE = [0, 0];
+
+/**
+ * Shared construction from validated/typed inputs. Performs the same
+ * cluster-derivation validations (same codes, same precedence) as the old
+ * normalizeGlyphs cluster stage: incomplete-shaped-source-prefix,
+ * invalid-shaped-cluster-range, empty-shaped-cluster.
+ */
+function buildTypedRun(core) {
+  const gids = core.gids;
+  const clustersArr = core.clustersArr;
+  const n = gids.length;
+  const sourceRange = core.sourceRange;
+  const direction = core.shaping.direction;
+  const ascending = direction !== 'rtl';
+
+  // unique cluster starts, ascending (same as the old startsSeen/starts.sort)
+  const startsSeen = new Set();
+  const starts = [];
+  for (let i = 0; i < n; i++) {
+    const c = clustersArr[i];
+    if (!startsSeen.has(c)) {
+      startsSeen.add(c);
+      starts.push(c);
+    }
+  }
+  starts.sort((a, b) => a - b);
+  if (starts[0] !== sourceRange.start) {
+    fail('incomplete-shaped-source-prefix', 'first shaped cluster must begin at the ShapedRun source start');
+  }
+
+  const gStarts = core.gStarts;
+  const gEnds = core.gEnds;
+  const graphemeCount = gStarts.length;
+
+  // grapheme index for an offset: binary search over ascending gStarts
+  const graphemeIndexAt = (offset) => {
+    const idx = lowerBoundAsc(gStarts, graphemeCount, offset);
+    if (idx >= graphemeCount || gStarts[idx] !== offset) return -1;
+    return idx;
+  };
+
+  const clusterCount = starts.length;
+  const clusterStarts = new Int32Array(clusterCount);
+  const clusterEnds = new Int32Array(clusterCount);
+  const clusterGraphemeLo = new Int32Array(clusterCount);
+  const clusterGraphemeHi = new Int32Array(clusterCount);
+  const clusterGlyphLo = new Int32Array(clusterCount);
+  const clusterGlyphHi = new Int32Array(clusterCount);
+  for (let index = 0; index < clusterCount; index++) {
+    const start = starts[index];
+    const end = index + 1 < clusterCount ? starts[index + 1] : sourceRange.end;
+    const graphemeStart = graphemeIndexAt(start);
+    const graphemeEnd = end === sourceRange.end
+      ? graphemeCount
+      : graphemeIndexAt(end);
+    if (graphemeStart < 0 || graphemeEnd < 0 || graphemeEnd <= graphemeStart) {
+      fail('invalid-shaped-cluster-range', 'shaped cluster boundaries must align to canonical grapheme boundaries');
+    }
+    const gr = glyphRangeLoHi(clustersArr, n, start, end, ascending);
+    if (gr[1] <= gr[0]) {
+      fail('empty-shaped-cluster', 'every shaped cluster must reference at least one glyph');
+    }
+    clusterStarts[index] = start;
+    clusterEnds[index] = end;
+    clusterGraphemeLo[index] = graphemeStart;
+    clusterGraphemeHi[index] = graphemeEnd;
+    clusterGlyphLo[index] = gr[0];
+    clusterGlyphHi[index] = gr[1];
+  }
+
+  // advance sums — same sequential order as the old reduce
+  let advanceX = 0;
+  let advanceY = 0;
+  const xAdv = core.xAdv;
+  const yAdv = core.yAdv;
+  for (let i = 0; i < n; i++) {
+    advanceX += xAdv[i];
+    advanceY += yAdv[i];
+  }
+  if (!Number.isFinite(advanceX) || !Number.isFinite(advanceY)) {
+    fail('invalid-run-advance', 'sum of shaped glyph advances must remain finite');
+  }
+
+  const gTexts = core.gTexts;
+  for (let i = 0; i < gTexts.length; i++) gTexts[i] = internString(gTexts[i]);
+
+  const run = {
+    kind: 'ShapedRun',
+    contractVersion: SHAPED_RUN_CONTRACT_VERSION,
+    id: core.id,
+    sourceRange: core.sourceRange,
+    text: core.text,
+    font: core.font,
+    shaping: core.shaping,
+    advance: { x: advanceX, y: advanceY },
+    diagnostics: core.diagnostics
+  };
+  // typed storage — non-enumerable: invisible to Object.keys / JSON /
+  // deepFreeze traversal; the v1 facade accessors below are enumerable.
+  defineHidden(run, 'glyphCount', n);
+  defineHidden(run, 'gids', gids);
+  defineHidden(run, 'clustersArr', clustersArr);
+  defineHidden(run, 'xAdv', xAdv);
+  defineHidden(run, 'yAdv', yAdv);
+  defineHidden(run, 'xOff', core.xOff);
+  defineHidden(run, 'yOff', core.yOff);
+  defineHidden(run, 'glyphFlags', core.flags);
+  defineHidden(run, 'cbValid', core.cbValid);
+  defineHidden(run, 'cbXMin', core.cbXMin);
+  defineHidden(run, 'cbYMin', core.cbYMin);
+  defineHidden(run, 'cbXMax', core.cbXMax);
+  defineHidden(run, 'cbYMax', core.cbYMax);
+  defineHidden(run, 'ibValid', core.ibValid);
+  defineHidden(run, 'ibXMin', core.ibXMin);
+  defineHidden(run, 'ibYMin', core.ibYMin);
+  defineHidden(run, 'ibXMax', core.ibXMax);
+  defineHidden(run, 'ibYMax', core.ibYMax);
+  defineHidden(run, 'clusterStarts', clusterStarts);
+  defineHidden(run, 'clusterEnds', clusterEnds);
+  defineHidden(run, 'clusterGraphemeLo', clusterGraphemeLo);
+  defineHidden(run, 'clusterGraphemeHi', clusterGraphemeHi);
+  defineHidden(run, 'clusterGlyphLo', clusterGlyphLo);
+  defineHidden(run, 'clusterGlyphHi', clusterGlyphHi);
+  defineHidden(run, 'gStarts', gStarts);
+  defineHidden(run, 'gEnds', gEnds);
+  defineHidden(run, 'gTexts', gTexts);
+
+  installV1Facade(run);
+
+  // nested metadata is frozen the way the old v1 deepFreeze did (small
+  // object trees — font/shaping/sourceRange/advance/diagnostics); the glyph
+  // facades freeze lazily at materialization.
+  deepFreeze(run.sourceRange);
+  deepFreeze(run.font);
+  deepFreeze(run.shaping);
+  deepFreeze(run.diagnostics);
+  deepFreeze(run.advance);
+
+  return Object.freeze(run);
+}
+
+function defineHidden(obj, name, value) {
+  Object.defineProperty(obj, name, {
+    value,
+    writable: false,
+    enumerable: false,
+    configurable: false
+  });
+}
+
+// ─── v1 object facade (lazy, cached, frozen) ──────────────────────────────
+const _facadeCache = new WeakMap();
+
+function facadeState(run) {
+  let state = _facadeCache.get(run);
+  if (!state) {
+    state = {};
+    _facadeCache.set(run, state);
+  }
+  return state;
+}
+
+function getGraphemes() {
+  /* eslint-disable no-invalid-this */
+  return facadeOf(this, 'graphemes');
+}
+
+function getClusters() {
+  /* eslint-disable no-invalid-this */
+  return facadeOf(this, 'clusters');
+}
+
+function getGlyphs() {
+  /* eslint-disable no-invalid-this */
+  return facadeOf(this, 'glyphs');
+}
+
+function facadeOf(run, key) {
+  const state = facadeState(run);
+  let value = state[key];
+  if (value === undefined) {
+    value = key === 'glyphs' ? materializeGlyphs(run)
+      : key === 'clusters' ? materializeClusters(run)
+        : materializeGraphemes(run);
+    state[key] = value;
+  }
+  return value;
+}
+
+function materializeGraphemes(run) {
+  const n = run.gStarts.length;
+  const out = new Array(n);
+  for (let i = 0; i < n; i++) {
+    out[i] = Object.freeze({ start: run.gStarts[i], end: run.gEnds[i], text: run.gTexts[i] });
+  }
+  return Object.freeze(out);
+}
+
+function materializeClusters(run) {
+  const m = run.clusterStarts.length;
+  const out = new Array(m);
+  for (let i = 0; i < m; i++) {
+    const lo = run.clusterGlyphLo[i];
+    const hi = run.clusterGlyphHi[i];
+    const glyphIndices = new Array(hi - lo);
+    for (let k = 0; k < glyphIndices.length; k++) glyphIndices[k] = lo + k;
+    out[i] = Object.freeze({
+      start: run.clusterStarts[i],
+      end: run.clusterEnds[i],
+      text: run.gTexts.slice(run.clusterGraphemeLo[i], run.clusterGraphemeHi[i]).join(''),
+      graphemeStart: run.clusterGraphemeLo[i],
+      graphemeEnd: run.clusterGraphemeHi[i],
+      glyphIndices: Object.freeze(glyphIndices)
+    });
+  }
+  return Object.freeze(out);
+}
+
+function materializeGlyphs(run) {
+  const n = run.gids.length;
+  const out = new Array(n);
+  // shared sourceRange per cluster (as in the old normalizeGlyphs)
+  const m = run.clusterStarts.length;
+  const sharedRanges = new Array(m);
+  const clusterIndexByStart = new Map();
+  for (let i = 0; i < m; i++) {
+    sharedRanges[i] = Object.freeze({ start: run.clusterStarts[i], end: run.clusterEnds[i] });
+    clusterIndexByStart.set(run.clusterStarts[i], i);
+  }
+  for (let i = 0; i < n; i++) {
+    const cluster = run.clustersArr[i];
+    const clusterIndex = clusterIndexByStart.get(cluster);
+    out[i] = Object.freeze({
+      gid: run.gids[i],
+      cluster,
+      xAdvance: run.xAdv[i],
+      yAdvance: run.yAdv[i],
+      xOffset: run.xOff[i],
+      yOffset: run.yOff[i],
+      flags: run.glyphFlags[i],
+      controlBounds: boundsAt(run, 'cb', i),
+      inkBounds: boundsAt(run, 'ib', i),
+      sourceRange: sharedRanges[clusterIndex],
+      clusterIndex
+    });
+  }
+  return Object.freeze(out);
+}
+
+function boundsAt(run, prefix, i) {
+  if (!run[prefix + 'Valid'][i]) return null;
+  return Object.freeze({
+    xMin: run[prefix + 'XMin'][i],
+    yMin: run[prefix + 'YMin'][i],
+    xMax: run[prefix + 'XMax'][i],
+    yMax: run[prefix + 'YMax'][i]
+  });
+}
+
+function installV1Facade(run) {
+  Object.defineProperty(run, 'graphemes', {
+    enumerable: true,
+    configurable: false,
+    get: getGraphemes
+  });
+  Object.defineProperty(run, 'clusters', {
+    enumerable: true,
+    configurable: false,
+    get: getClusters
+  });
+  Object.defineProperty(run, 'glyphs', {
+    enumerable: true,
+    configurable: false,
+    get: getGlyphs
+  });
+}
+
+// ─── deepFreeze (kept for the v1 facade path + ShapedTextItem wrapper) ────
+/** **T6.1 (01.12):** Set משותף להקפאות ברמת-על — הקצאת Set חדש לכל
+ * createShapedRun נמדדה כעלות GC טהורה. ה-Set מתנקה בכל קריאת-על. */
+const _deepFreezeSeen = new Set();
+function deepFreeze(value, seen) {
+  if (!seen) { _deepFreezeSeen.clear(); seen = _deepFreezeSeen; }
+  if (!value || typeof value !== 'object') return value;
+  if (Object.isFrozen(value)) return value;
+  if (seen.has(value)) return value;
+  seen.add(value);
+  for (const key of Object.keys(value)) deepFreeze(value[key], seen);
+  return Object.freeze(value);
+}
+
+// ─── object entry (full v1 validation — tests + external callers) ─────────
+
 function normalizeGlyphs(input, sourceRange, graphemes, direction) {
   if (!Array.isArray(input) || input.length === 0) {
     fail('empty-glyph-output', 'A non-shaping or empty run cannot be represented as ShapedRun');
@@ -239,107 +597,7 @@ function normalizeGlyphs(input, sourceRange, graphemes, direction) {
         'HarfBuzz MONOTONE_CHARACTERS output clusters must follow the visual run direction');
     }
   }
-
-  // **T6.1 (01.12):** מעבר אחד על הגליפים בונה את התחלות ה-clusters הממוינות
-  // ואת מפת האינדקסים-לפי-cluster יחד — במקום סריקת כל הגליפים מחדש לכל
-  // cluster (ריבועיות C×G שנמדדה כעלות ממשית בספרים ארוכים). סדר האינדקסים
-  // בתוך כל cluster נשמר (סריקה עולה באינדקס) — זהה-ביטים לקודם.
-  const glyphIndicesByCluster = new Map();
-  const starts = [];
-  const startsSeen = new Set();
-  for (let glyphIndex = 0; glyphIndex < glyphs.length; glyphIndex++) {
-    const cluster = glyphs[glyphIndex].cluster;
-    if (!startsSeen.has(cluster)) {
-      startsSeen.add(cluster);
-      starts.push(cluster);
-    }
-    let indices = glyphIndicesByCluster.get(cluster);
-    if (indices === undefined) {
-      indices = [];
-      glyphIndicesByCluster.set(cluster, indices);
-    }
-    indices.push(glyphIndex);
-  }
-  starts.sort((a, b) => a - b);
-  if (starts[0] !== sourceRange.start) {
-    fail('incomplete-shaped-source-prefix', 'first shaped cluster must begin at the ShapedRun source start');
-  }
-  const graphemeIndexByStart = new Map(graphemes.map((item, index) => [item.start, index]));
-  const clusters = starts.map((start, index) => {
-    const end = index + 1 < starts.length ? starts[index + 1] : sourceRange.end;
-    const graphemeStart = graphemeIndexByStart.get(start);
-    const graphemeEnd = end === sourceRange.end
-      ? graphemes.length
-      : graphemeIndexByStart.get(end);
-    if (graphemeStart == null || graphemeEnd == null || graphemeEnd <= graphemeStart) {
-      fail('invalid-shaped-cluster-range', 'shaped cluster boundaries must align to canonical grapheme boundaries');
-    }
-    const glyphIndices = glyphIndicesByCluster.get(start);
-    if (!glyphIndices || !glyphIndices.length) {
-      fail('empty-shaped-cluster', 'every shaped cluster must reference at least one glyph');
-    }
-    return {
-      start, end,
-      text: graphemes.slice(graphemeStart, graphemeEnd).map((item) => item.text).join(''),
-      graphemeStart, graphemeEnd,
-      glyphIndices
-    };
-  });
-
-  // **T6.1 (01.12):** אובייקט sourceRange אחד משותף לכל הגליפים של אותו
-  // cluster (הערכים זהים ממילא; זהות-אובייקט אינה נצפית בשום פלט —
-  // JSON/hash/deepFreeze מקפיאים פעם אחת). חוסך ~2.8M אובייקטים בספר
-  // ארוך. בנייה בליטרל מפורש בסדר המפתחות של ה-spread הקודם.
-  const clusterByStart = new Map();
-  for (let index = 0; index < clusters.length; index++) {
-    const cluster = clusters[index];
-    clusterByStart.set(cluster.start, {
-      cluster, index,
-      sharedRange: { start: cluster.start, end: cluster.end }
-    });
-  }
-  const shapedGlyphs = new Array(glyphs.length);
-  for (let i = 0; i < glyphs.length; i++) {
-    const glyph = glyphs[i];
-    const entry = clusterByStart.get(glyph.cluster);
-    if (!entry) fail('orphan-shaped-glyph', 'glyph references a missing shaped cluster');
-    shapedGlyphs[i] = {
-      gid: glyph.gid,
-      cluster: glyph.cluster,
-      xAdvance: glyph.xAdvance,
-      yAdvance: glyph.yAdvance,
-      xOffset: glyph.xOffset,
-      yOffset: glyph.yOffset,
-      flags: glyph.flags,
-      controlBounds: glyph.controlBounds,
-      inkBounds: glyph.inkBounds,
-      sourceRange: entry.sharedRange,
-      clusterIndex: entry.index
-    };
-  }
-
-  return { clusters, glyphs: shapedGlyphs };
-}
-
-/** **T6.1 (01.12, Q-3/D-124):** Set משותף להקפאות ברמת-על — הקצאת Set
- * חדש לכל createShapedRun (‎~50 אלף לספר) נמדדה כעלות GC טהורה. ה-Set
- * מתנקה בכל קריאת-על; הרקורסיה מעבירה אותו הלאה. חד-חוטי ומעבר אחד —
- * אין קריאות מקוננות. סמנטיקה ופלט זהים-ביטים (הקפאה אינה תלויה-זהות
- * ה-Set, רק בשמירה על ירידה מוקדמת במעגלים — מה שנשמר כאן כשהיה). */
-const _deepFreezeSeen = new Set();
-function deepFreeze(value, seen) {
-  if (!seen) { _deepFreezeSeen.clear(); seen = _deepFreezeSeen; }
-  if (!value || typeof value !== 'object') return value;
-  // **T6.1 (01.12):** דילוג על תת-עץ שכבר קפוא: אובייקט שהוקפא בהקפאה-שלמה
-  // (על-ידי פונקציה זו, או תוכניות/ריצות קפואות שנכנסות כאן בנתיבי
-  // shapeRun/slice) מובטח עם כל צאצאיו קפואים — הקפאה חוזרת מיותרת.
-  // הקפאה אידמפוטנטית ⇒ פלט זהה-ביטים; החיסכון — מיליוני מערכי
-  // Object.keys חולפים שהאכילו את ה-GC (נמדד בפרופיל).
-  if (Object.isFrozen(value)) return value;
-  if (seen.has(value)) return value;
-  seen.add(value);
-  for (const key of Object.keys(value)) deepFreeze(value[key], seen);
-  return Object.freeze(value);
+  return glyphs;
 }
 
 /**
@@ -356,14 +614,7 @@ function createShapedRun(input) {
   const font = normalizeFont(data.font);
   const shaping = normalizeShaping(data.shaping);
   const graphemes = normalizeGraphemes(data.graphemes, sourceRange, text);
-  const normalizedGlyphs = normalizeGlyphs(data.glyphs, sourceRange, graphemes, shaping.direction);
-  const advance = normalizedGlyphs.glyphs.reduce((sum, glyph) => ({
-    x: sum.x + glyph.xAdvance,
-    y: sum.y + glyph.yAdvance
-  }), { x: 0, y: 0 });
-  if (!Number.isFinite(advance.x) || !Number.isFinite(advance.y)) {
-    fail('invalid-run-advance', 'sum of shaped glyph advances must remain finite');
-  }
+  const glyphs = normalizeGlyphs(data.glyphs, sourceRange, graphemes, shaping.direction);
 
   if (data.diagnostics != null && !Array.isArray(data.diagnostics)) {
     fail('invalid-shaped-run-diagnostic', 'diagnostics must be an array when supplied');
@@ -377,20 +628,169 @@ function createShapedRun(input) {
     };
   });
 
-  return deepFreeze({
-    kind: 'ShapedRun',
-    contractVersion: SHAPED_RUN_CONTRACT_VERSION,
-    id,
-    sourceRange,
-    text,
-    font,
-    shaping,
-    graphemes,
-    clusters: normalizedGlyphs.clusters,
-    glyphs: normalizedGlyphs.glyphs,
-    advance,
-    diagnostics
+  // SoA storage from the validated v1 input
+  const n = glyphs.length;
+  const gids = new Int32Array(n);
+  const clustersArr = new Int32Array(n);
+  const xAdv = new Float64Array(n);
+  const yAdv = new Float64Array(n);
+  const xOff = new Float64Array(n);
+  const yOff = new Float64Array(n);
+  const flags = new Int32Array(n);
+  const cbValid = new Uint8Array(n);
+  const cbXMin = new Float64Array(n), cbYMin = new Float64Array(n), cbXMax = new Float64Array(n), cbYMax = new Float64Array(n);
+  const ibValid = new Uint8Array(n);
+  const ibXMin = new Float64Array(n), ibYMin = new Float64Array(n), ibXMax = new Float64Array(n), ibYMax = new Float64Array(n);
+  for (let i = 0; i < n; i++) {
+    const glyph = glyphs[i];
+    gids[i] = glyph.gid;
+    clustersArr[i] = glyph.cluster;
+    xAdv[i] = glyph.xAdvance;
+    yAdv[i] = glyph.yAdvance;
+    xOff[i] = glyph.xOffset;
+    yOff[i] = glyph.yOffset;
+    flags[i] = glyph.flags;
+    if (glyph.controlBounds != null) {
+      cbValid[i] = 1;
+      cbXMin[i] = glyph.controlBounds.xMin;
+      cbYMin[i] = glyph.controlBounds.yMin;
+      cbXMax[i] = glyph.controlBounds.xMax;
+      cbYMax[i] = glyph.controlBounds.yMax;
+    }
+    if (glyph.inkBounds != null) {
+      ibValid[i] = 1;
+      ibXMin[i] = glyph.inkBounds.xMin;
+      ibYMin[i] = glyph.inkBounds.yMin;
+      ibXMax[i] = glyph.inkBounds.xMax;
+      ibYMax[i] = glyph.inkBounds.yMax;
+    }
+  }
+  const m = graphemes.length;
+  const gStarts = new Int32Array(m);
+  const gEnds = new Int32Array(m);
+  const gTexts = new Array(m);
+  for (let i = 0; i < m; i++) {
+    gStarts[i] = graphemes[i].start;
+    gEnds[i] = graphemes[i].end;
+    gTexts[i] = graphemes[i].text;
+  }
+
+  return buildTypedRun({
+    id, text, sourceRange, font, shaping, diagnostics,
+    gids, clustersArr, xAdv, yAdv, xOff, yOff, flags,
+    cbValid, cbXMin, cbYMin, cbXMax, cbYMax,
+    ibValid, ibXMin, ibYMin, ibXMax, ibYMax,
+    gStarts, gEnds, gTexts
   });
+}
+
+/**
+ * **T6.1 phase-2:** typed entry point for the production shaper path.
+ * Inputs are structurally validated at marshalling (integers in Int32Array,
+ * finite font-unit positions in Float64Array) — this entry re-checks the
+ * run-level invariants with the SAME fail codes and precedence as the object
+ * entry: empty-glyph-output, missing-glyph-coverage, invalid-glyph-cluster,
+ * non-monotone-glyph-clusters, invalid-glyph-bounds.
+ */
+function createShapedRunFromTyped(input) {
+  const data = requireRecord(input, 'invalid-shaped-run', 'ShapedRun typed input');
+  const id = requireString(data.id, 'invalid-shaped-run', 'ShapedRun.id');
+  const text = requireString(data.text, 'invalid-shaped-run', 'ShapedRun.text');
+  const sourceRange = normalizeSourceRange(data.sourceRange, text);
+  const font = normalizeFont(data.font);
+  const shaping = normalizeShaping(data.shaping);
+
+  const gStarts = requireTypedArray(data.gStarts, 'invalid-graphemes');
+  const gEnds = requireTypedArray(data.gEnds, 'invalid-graphemes');
+  const gTexts = data.gTexts;
+  if (!Array.isArray(gTexts) || gTexts.length !== gStarts.length) {
+    fail('invalid-graphemes', 'gTexts must be a string array aligned to gStarts');
+  }
+  if (gStarts.length === 0) {
+    fail('invalid-graphemes', 'graphemes must be a non-empty array from the canonical itemizer');
+  }
+  // contiguous ascending partition (same as normalizeGraphemes' contract)
+  if (gStarts[0] !== sourceRange.start) {
+    fail('invalid-grapheme-partition', 'graphemes must be an exact contiguous UTF-16 partition of the ShapedRun source');
+  }
+  for (let i = 0; i < gStarts.length; i++) {
+    if (typeof gTexts[i] !== 'string' || gEnds[i] <= gStarts[i] ||
+        gStarts[i] < sourceRange.start || gEnds[i] > sourceRange.end ||
+        (i > 0 && gStarts[i] !== gEnds[i - 1])) {
+      fail('invalid-grapheme-partition', 'graphemes must be an exact contiguous UTF-16 partition of the ShapedRun source');
+    }
+  }
+
+  const gids = requireTypedArray(data.gids, 'invalid-glyph');
+  const clustersArr = requireTypedArray(data.clustersArr, 'invalid-glyph');
+  const xAdv = requireTypedArrayFloat(data.xAdv, 'invalid-glyph-position');
+  const yAdv = requireTypedArrayFloat(data.yAdv, 'invalid-glyph-position');
+  const xOff = requireTypedArrayFloat(data.xOff, 'invalid-glyph-position');
+  const yOff = requireTypedArrayFloat(data.yOff, 'invalid-glyph-position');
+  const flags = requireTypedArray(data.flags, 'invalid-glyph');
+  const n = gids.length;
+  if (n === 0) {
+    fail('empty-glyph-output', 'A non-shaping or empty run cannot be represented as ShapedRun');
+  }
+  if (clustersArr.length !== n || xAdv.length !== n || yAdv.length !== n ||
+      xOff.length !== n || yOff.length !== n || flags.length !== n) {
+    fail('invalid-glyph', 'glyph typed arrays must be parallel');
+  }
+
+  const ascending = shaping.direction !== 'rtl';
+  for (let i = 0; i < n; i++) {
+    if (gids[i] < 1) {
+      fail('missing-glyph-coverage', 'HarfBuzz GID (.notdef is not valid coverage)');
+    }
+  }
+  // cluster ∈ grapheme starts (binary search — same membership as the old Set)
+  for (let i = 0; i < n; i++) {
+    const cluster = clustersArr[i];
+    if (cluster < sourceRange.start || cluster >= sourceRange.end) {
+      fail('invalid-glyph-cluster', 'glyph cluster must be an absolute UTF-16 start of an input grapheme');
+    }
+    const idx = lowerBoundAsc(gStarts, gStarts.length, cluster);
+    if (idx >= gStarts.length || gStarts[idx] !== cluster) {
+      fail('invalid-glyph-cluster', 'glyph cluster must be an absolute UTF-16 start of an input grapheme');
+    }
+  }
+  // monotonicity in the run direction
+  for (let i = 1; i < n; i++) {
+    const previous = clustersArr[i - 1];
+    const current = clustersArr[i];
+    const monotone = ascending ? current >= previous : current <= previous;
+    if (!monotone) {
+      fail('non-monotone-glyph-clusters',
+        'HarfBuzz MONOTONE_CHARACTERS output clusters must follow the visual run direction');
+    }
+  }
+
+  const diagnostics = (data.diagnostics || []).map((item, index) => {
+    const diagnostic = requireRecord(item, 'invalid-shaped-run-diagnostic', 'diagnostics[' + index + ']');
+    return {
+      code: requireString(diagnostic.code, 'invalid-shaped-run-diagnostic', 'diagnostics[' + index + '].code'),
+      message: requireString(diagnostic.message, 'invalid-shaped-run-diagnostic', 'diagnostics[' + index + '].message'),
+      ...(diagnostic.severity != null ? { severity: requireString(diagnostic.severity, 'invalid-shaped-run-diagnostic', 'diagnostics[' + index + '].severity') } : {})
+    };
+  });
+
+  return buildTypedRun({
+    id, text, sourceRange, font, shaping, diagnostics,
+    gids, clustersArr, xAdv, yAdv, xOff, yOff, flags,
+    cbValid: data.cbValid, cbXMin: data.cbXMin, cbYMin: data.cbYMin, cbXMax: data.cbXMax, cbYMax: data.cbYMax,
+    ibValid: data.ibValid, ibXMin: data.ibXMin, ibYMin: data.ibYMin, ibXMax: data.ibXMax, ibYMax: data.ibYMax,
+    gStarts, gEnds, gTexts
+  });
+}
+
+function requireTypedArray(value, code) {
+  if (!(value instanceof Int32Array)) fail(code, 'typed Int32Array storage is required');
+  return value;
+}
+
+function requireTypedArrayFloat(value, code) {
+  if (!(value instanceof Float64Array)) fail(code, 'typed Float64Array storage is required');
+  return value;
 }
 
 /**
@@ -415,6 +815,8 @@ function sliceShapedRun(shapedRun, start, end, sliceId) {
       'ShapedRun slices are legal only at output cluster boundaries; an EGC boundary inside a ligature is insufficient');
   }
 
+  // **T6.1 phase-2:** the v1 object path is preserved verbatim (test/exapath;
+  // the engine's hot paths slice via typed ranges or reshapeRun instead).
   const clusters = shapedRun.clusters.filter((cluster) =>
     cluster.start >= start && cluster.end <= end);
   if (!clusters.length || clusters[0].start !== start || clusters[clusters.length - 1].end !== end) {
@@ -470,6 +872,7 @@ module.exports = {
   SHAPED_RUN_CONTRACT_VERSION,
   CLUSTER_LEVEL,
   createShapedRun,
+  createShapedRunFromTyped,
   sliceShapedRun,
   isShapedRun,
   isShapedClusterBoundary

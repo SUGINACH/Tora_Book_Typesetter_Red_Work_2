@@ -294,6 +294,23 @@ function deepFreeze(value, seen) {
   return Object.freeze(value);
 }
 
+/** **T6.1 phase-2 (01.12, Q-3/D-128):** הקפאת מעטפת לתוכנית — המעטפת
+ * עצמה והמערכים ברמה העליונה קפואים; הרשומות בתוך המערכים (גרפמות,
+ * ריצות, sourceSegments) נשארות קפואות-ערך-בלבד. התוכנית היא נתון
+ * חולף (נבנת, נצרכה ב-same-tick על-ידי validatePlan/shapeRun ואינה
+ * נשמרת בחיים לאחר מכן); אין מוטציה בין הבנייה לצריכה (חד-חוטי,
+ * סינכרוני) ושום צרכן אינו בודק הקפאה של הרשומות. חוסך את מעבר
+ * ההקפאה על ~15M רשומות-גרפמה לספר (נמדד ~3.3 שנ׳ בפרופיל). הערכים,
+ * הסדר וכל הפלט — זהים-ביטים. */
+function freezePlanShell(value) {
+  if (!value || typeof value !== 'object') return value;
+  for (const key of Object.keys(value)) {
+    const child = value[key];
+    if (Array.isArray(child)) Object.freeze(child);
+  }
+  return Object.freeze(value);
+}
+
 /**
  * Build the paragraph-level shaping plan before splitTextItem.
  * No glyph metrics are generated here. The output is the deterministic,
@@ -582,7 +599,7 @@ function createTextItemShapingPlan(item, options = {}) {
   const nonShapingRuns = itemization.nonShapingRuns.map(projectSourceRun);
   const sourceRuns = itemization.sourceRuns.map(projectSourceRun);
 
-  return deepFreeze({
+  return freezePlanShell({
     kind: 'TextItemShapingPlan',
     version: PLAN_VERSION,
     itemId: item.id,

@@ -12,7 +12,7 @@
 
 const { createTextItemShapingPlan } = require('./text-item-shaping-plan');
 const fontResolver = require('./font-resolver');
-const { glyphIndicesForRange } = require('./run-glyph-index');
+const { glyphIndicesForRange, graphemeIndicesWithin, glyphRangeLoHi } = require('./run-glyph-index');
 
 const SHAPED_REF_IMPL = 'shaped-v1';
 
@@ -49,18 +49,19 @@ function fail(code, message) {
 }
 
 /** גבול חוקי לפרוסת fragment: אסור שיחתוך EGC (בסיס+ניקוד). גבול חוקי =
- * לא בתוך אף גרפמה באופן מחמיר (ראשית גרפמה, סוף גרפמה, או מחוץ לטווח). */
-function boundarySplitsGrapheme(boundary, graphemeStartsSorted, graphemesByStart) {
+ * לא בתוך אף גרפמה באופן מחמיר (ראשית גרפמה, סוף גרפמה, או מחוץ לטווח).
+ * **T6.1 phase-2:** מעל SoA — gStarts עולה-רצוף (חיפוש בינארי), בלי מימוש
+ * חזית. זהה-ביטים לגרסה האובייקטית. */
+function boundarySplitsGrapheme(boundary, gStartsSorted, gEndsSorted) {
   // הגרפמה האחרונה שמתחילה בגבול או לפניו: אם היא מסתיימת אחריו — הגבול חותך אותה.
-  let lo = 0, hi = graphemeStartsSorted.length - 1, idx = -1;
+  let lo = 0, hi = gStartsSorted.length - 1, idx = -1;
   while (lo <= hi) {
     const mid = (lo + hi) >> 1;
-    if (graphemeStartsSorted[mid] <= boundary) { idx = mid; lo = mid + 1; }
+    if (gStartsSorted[mid] <= boundary) { idx = mid; lo = mid + 1; }
     else hi = mid - 1;
   }
   if (idx < 0) return false; // לפני הגרפמה הראשונה — חוקי (רווחים מובילים וכד')
-  const g = graphemesByStart.get(graphemeStartsSorted[idx]);
-  return boundary > g.start && boundary < g.end;
+  return boundary > gStartsSorted[idx] && boundary < gEndsSorted[idx];
 }
 
 /**
@@ -196,24 +197,37 @@ function createShapingProvider(options = {}) {
     const shaped = shaper.shapeTextItemPlan(plan);
 
     // אינדקס גרפמות לבדיקת חוקיות גבולות פרוסות (איסור חיתוך EGC).
-    const graphemesByStart = new Map();
+    // **T6.1 phase-2:** מיזוג SoA של גרפמות הריצות — הריצות מחלקות את הפריט
+    // לטווחים עולים זרים (validatePlan: previousLocalEnd) ⇒ השרשור ממוין
+    // ממילא; מאומת בסריקת עלייה זולה (fail גלוי אם ההנחה מופרת). אותו
+    // סדר ואותם ערכים כמו המיון הישן.
+    let graphemeTotal = 0;
+    for (const run of shaped.shapedRuns) graphemeTotal += run.gStarts.length;
+    const gStartsSorted = new Int32Array(graphemeTotal);
+    const gEndsSorted = new Int32Array(graphemeTotal);
+    let mergedIdx = 0;
     for (const run of shaped.shapedRuns) {
-      for (const g of run.graphemes) {
-        if (!graphemesByStart.has(g.start)) graphemesByStart.set(g.start, { start: g.start, end: g.end });
+      gStartsSorted.set(run.gStarts, mergedIdx);
+      gEndsSorted.set(run.gEnds, mergedIdx);
+      mergedIdx += run.gStarts.length;
+    }
+    for (let i = 1; i < graphemeTotal; i++) {
+      if (gStartsSorted[i] < gStartsSorted[i - 1]) {
+        fail('shaped-item-graphemes-unordered',
+          'ShapedRun graphemes are not ascending across the item runs — SoA merge assumption violated');
       }
     }
-    const graphemeStartsSorted = Array.from(graphemesByStart.keys()).sort((a, b) => a - b);
 
     let glyphTotal = 0;
-    for (const run of shaped.shapedRuns) glyphTotal += run.glyphs.length;
+    for (const run of shaped.shapedRuns) glyphTotal += run.glyphCount;
     stats.items++;
     stats.scriptRuns += shaped.shapedRuns.length;
     stats.glyphs += glyphTotal;
 
     const record = Object.freeze({
       shaped,
-      graphemeStartsSorted: Object.freeze(graphemeStartsSorted),
-      graphemesByStart
+      gStartsSorted,
+      gEndsSorted
     });
     shapedByItem.set(item, record);
     shapedById.set(item.id, record);
@@ -234,8 +248,8 @@ function createShapingProvider(options = {}) {
         fail('shaped-fragment-range-invalid', 'Fragment document range is invalid');
       }
       // חוקיות: אף גבול אינו חותך גרפמה (base/mark נשארים יחד באותה פרוסה).
-      if (boundarySplitsGrapheme(f.docStart, record.graphemeStartsSorted, record.graphemesByStart) ||
-          boundarySplitsGrapheme(f.docEnd, record.graphemeStartsSorted, record.graphemesByStart)) {
+      if (boundarySplitsGrapheme(f.docStart, record.gStartsSorted, record.gEndsSorted) ||
+          boundarySplitsGrapheme(f.docEnd, record.gStartsSorted, record.gEndsSorted)) {
         fail('shaped-fragment-splits-grapheme',
           'Fragment boundary [' + f.docStart + ',' + f.docEnd + ') splits an extended grapheme cluster');
       }
@@ -243,14 +257,16 @@ function createShapingProvider(options = {}) {
       let glyphCount = 0;
       let font = null;
       for (const run of record.shaped.shapedRuns) {
-        // **T6.1 (01.12):** חיפוש בינארי על הרצף המונוטוני המובטח (במקום
-        // סריקה מלאה של גליפי הפריט לכל fragment) — אותם גליפים, באותו
-        // סדר ובאותו סדר חיבורים: פלט זהה-ביטים.
-        const matchedIdx = glyphIndicesForRange(run, f.docStart, f.docEnd);
-        for (let k = 0; k < matchedIdx.length; k++) {
-          const glyph = run.glyphs[matchedIdx[k]];
-          advanceUnits += glyph.xAdvance;
-          glyphCount++;
+        // **T6.1 phase-2 (01.12):** חיפוש בינארי על ה-SoA — אותם גליפים,
+        // באותו סדר ובאותו סדר חיבורים (עולה בתוך הריצה, ריצות בסדר
+        // המערך): פלט זהה-ביטים לסריקת האינדקסים הקודמת.
+        const range = glyphRangeLoHi(run, f.docStart, f.docEnd);
+        const lo = range[0];
+        const hi = range[1];
+        if (hi > lo) {
+          const xAdv = run.xAdv;
+          for (let i = lo; i < hi; i++) advanceUnits += xAdv[i];
+          glyphCount += hi - lo;
           if (font === null) font = run.font;
           else if (font.fontId !== run.font.fontId || font.sourceHash !== run.font.sourceHash) {
             fail('shaped-fragment-font-mixed',
