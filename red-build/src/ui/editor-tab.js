@@ -128,7 +128,85 @@ function buildEditorTab(doc, opts) {
 
   let lastBreaks = [];
 
-  /** עדכון מפת השבירות מתוצאת העימוד: [{tokenIndex, pageIndex, firstWord}] */
+  // ---- AC-X7 / T8.6 (30.11): שכבת-על מוטמעת של מיקומי השבירה בתוך הטקסט ----
+  // מראה שקופה (אותו גופן/רוחב/ריווח/white-space כמו ה-textarea ⇒ אותן נקודות
+  // שבירת-גלישה) + תגי ⏎ ממוקמים ב-Range של מיקום ה-caret של כל שבירה.
+  // F-01 מובטח פיזית: pointer-events:none, הטקסט במראה שקוף, ו-getText()
+  // מחזיר תמיד את ערך ה-textarea המקורי — הבייטים לעולם אינם משתנים.
+  const overlay = doc.createElement('div');
+  overlay.className = 'editor-break-overlay';
+  overlay.setAttribute('aria-hidden', 'true');
+  const overlayInner = doc.createElement('div');
+  overlayInner.className = 'editor-break-inner';
+  const mirror = doc.createElement('div');
+  mirror.className = 'editor-break-mirror';
+  const badgeLayer = doc.createElement('div');
+  badgeLayer.className = 'editor-break-badges';
+  overlayInner.appendChild(mirror);
+  overlayInner.appendChild(badgeLayer);
+  overlay.appendChild(overlayInner);
+  // מסגרת: ה-textarea והשכבה באותו תא גלישה ממוצע (wrap)
+  const areaPositioned = (typeof getComputedStyle === 'function')
+    ? getComputedStyle(area).position !== 'static'
+    : false;
+  if (areaPositioned) {
+    // ה-textarea כבר ממוקם — השכבה נצמדת אליו ישירות
+    area.insertAdjacentElement('afterend', overlay);
+  } else {
+    // עוטף יחסי חדש סביב ה-textarea; הרוחב נשמר (block)
+    const host = doc.createElement('div');
+    host.className = 'editor-area-host';
+    area.parentElement.replaceChild(host, area);
+    host.appendChild(area);
+    host.appendChild(overlay);
+  }
+
+  /** מדידת מיקום כל שבירה ב-Range של צומת הטקסט של המראה → תגים מוחלטים. */
+  function renderBreakOverlay() {
+    const text = area.value || '';
+    mirror.textContent = text;
+    badgeLayer.textContent = '';
+    const node = mirror.firstChild;
+    if (!node || node.nodeType !== 3 || !text.length) return;
+    const base = mirror.getBoundingClientRect();
+    for (const b of lastBreaks) {
+      if (b == null || b.caret == null) continue;
+      const off = Math.max(0, Math.min(Number(b.caret), node.length));
+      try {
+        const r = doc.createRange();
+        r.setStart(node, off); r.setEnd(node, off);
+        const rect = r.getBoundingClientRect();
+        if (!rect || (rect.top === 0 && rect.left === 0)) continue;
+        const badge = doc.createElement('span');
+        badge.className = 'brk-badge';
+        badge.textContent = '⏎' + toHebrewNumber(b.pageIndex + 1);
+        badge.title = 'שבירת עמוד — מיקום תצוגה בלבד (לא חלק מהטקסט)';
+        badge.style.left = Math.round(rect.left - base.left) + 'px';
+        badge.style.top = Math.round(rect.top - base.top - 2) + 'px';
+        badgeLayer.appendChild(badge);
+      } catch (e) { /* מיקום חורג — תג מדולג; המפה הצדדית נותרת */ }
+    }
+  }
+
+  // סנכרון גלילה — השכבה עוקבת אחרי ה-textarea (בלי להאט: transform בלבד)
+  area.addEventListener('scroll', () => {
+    overlayInner.style.transform = `translateY(${-area.scrollTop}px)`;
+  });
+  // שינוי טקסט/רוחב ⇒ התגים פגי-תוקף עד עימוד חדש (אין סימון מטעה)
+  area.addEventListener('input', () => { badgeLayer.textContent = ''; });
+  let overlayResizeTimer = null;
+  const scheduleOverlayRender = () => {
+    if (overlayResizeTimer != null) clearTimeout(overlayResizeTimer);
+    overlayResizeTimer = setTimeout(() => { overlayResizeTimer = null; renderBreakOverlay(); }, 200);
+  };
+  if (typeof ResizeObserver !== 'undefined') {
+    const ro = new ResizeObserver(scheduleOverlayRender);
+    ro.observe(area);
+  } else if (typeof window !== 'undefined' && window.addEventListener) {
+    window.addEventListener('resize', scheduleOverlayRender);
+  }
+
+  /** עדכון מפת השבירות מתוצאת העימוד: [{tokenIndex, pageIndex, firstWord, caret}] */
   function setPageBreaks(breaks) {
     lastBreaks = breaks || [];
     markersList.textContent = '';
@@ -140,6 +218,9 @@ function buildEditorTab(doc, opts) {
       li.addEventListener('click', () => opts.onJumpToPage && opts.onJumpToPage(b.pageIndex));
       markersList.appendChild(li);
     }
+    // AC-X7: השכבה המוטמעת — מיקומי השבירה בתוך הטקסט (פריסה אחרי צבירת ה-DOM)
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(renderBreakOverlay);
+    else renderBreakOverlay();
   }
 
   // ---- אירועי טקסט ----

@@ -1124,7 +1124,10 @@ function createApp(doc, opts = {}) {
       const tok = tokId ? result.tokens.find(t => t.id === tokId) : null;
       breaks.push({
         pageIndex: pg.index,
-        firstWord: tok ? String(tok.raw || '').split(/\s+/)[0] || '' : ''
+        firstWord: tok ? String(tok.raw || '').split(/\s+/)[0] || '' : '',
+        // **T8.6 (AC-X7, 30.11):** מיקום ה-caret של פתיחת העמוד — מזין את
+        // שכבת-העל המוטמעת של העורך (תגי ⏎ בתוך הטקסט, תצוגה בלבד; F-01).
+        caret: caretMapObj && caretMapObj.pageToCaret ? caretMapObj.pageToCaret(pg.index) : null
       });
     }
     editor.setPageBreaks(breaks);
