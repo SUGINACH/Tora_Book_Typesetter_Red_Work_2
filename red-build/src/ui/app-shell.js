@@ -255,20 +255,42 @@ function createApp(doc, opts = {}) {
   }
 
   /** שחזור ההפרש השמור מעל ברירות-המחדל (נקרא מה-boot אחרי applyLegacyDefaults).
-   * מפתחות לא מוכרים ברישום נדלגים; מפתחות _ פנימיים (הרחבות) עוברים כמו שהם. */
+   * מפתחות לא מוכרים ברישום נדלגים; מפתחות _ פנימיים (הרחבות) עוברים כמו שהם.
+   * **T7.1 (30.11 — AC-U2, חיטוי פר-מפתח בשחזור localStorage):** כל ערך מאומת
+   * מול הרישום (enum/מספר-טווח/bool/string/font) — ערך בלתי-חוקי (פריצה,
+   * גרסה ישנה או פורמט שהשתנה) מושמט **לבדו** ואינו מגיע למנוע; אין דחיית
+   * המטען כולו ואין החלה שקטה של ערך פגום. ההשמטות מדווחות בגלוי (פס המצב). */
   function restorePersistedSettings() {
     if (!persist) return { restored: 0, skipped: [] };
     const diff = persist.load();
     if (!diff) return { restored: 0, skipped: [] };
     const { getSettingDefs } = require('../engine/core/settings-registry');
-    const regKeys = new Set(getSettingDefs().map(r => r.id));
+    const defs = getSettingDefs();
+    const regKeys = new Set(defs.map(r => r.id));
+    const defById = new Map(defs.map(r => [r.id, r]));
     let applied = 0;
     const skipped = [];
+    const invalid = [];
     for (const [k, v] of Object.entries(diff)) {
       if (k.startsWith('_')) { settings[k] = v; applied++; continue; } // הרחבות/מצב פנימי
       if (k === 'settings_version' || !regKeys.has(k)) { skipped.push(k); continue; }
+      // **T7.1:** חיטוי פר-מפתח — אותו כלל אימות כמו ייבוא תבנית (enum/min/max/סוג)
+      const def = defById.get(k);
+      let bad = false;
+      if (def) {
+        if (def.type === 'enum' && Array.isArray(def.enum) && !def.enum.includes(v)) bad = true;
+        else if (def.type === 'number') bad = !(typeof v === 'number' && Number.isFinite(v)
+          && (def.min == null || v >= def.min) && (def.max == null || v <= def.max));
+        else if (def.type === 'bool') bad = typeof v !== 'boolean';
+        else if (def.type === 'font' || def.type === 'string') bad = typeof v !== 'string';
+      }
+      if (bad) { invalid.push(k); skipped.push(k + ':invalid-value'); continue; }
       settings[k] = v;
       applied++;
+    }
+    if (invalid.length) {
+      // גלוי, לא שקט: המשתמש יודע שערך שמור הושמט ולמה (פס המצב)
+      status.setNotice(`הושמטו ${invalid.length} ערכי הגדרות שמורים שאינם חוקיים עוד (${invalid.slice(0, 3).join(', ')}${invalid.length > 3 ? ' ועוד' : ''}) — יושמו ברירות המחדל.`);
     }
     if (applied) {
       settingsPanel.refreshValues();
@@ -277,7 +299,7 @@ function createApp(doc, opts = {}) {
       loadFontsForCurrentSettings().catch(() => { /* fallback מערכת — מתועד */ });
       if (result) markHeavyDirty('הגדרות שמורות הוחלו — נדרש עימוד (⚡)');
     }
-    return { restored: applied, skipped };
+    return { restored: applied, skipped, invalid };
   }
   // ================= סוף פער 2 =================
 
