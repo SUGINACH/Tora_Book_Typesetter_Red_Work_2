@@ -1,14 +1,14 @@
 # Project Engineering & Architecture Rules
 
-## 0. סמכות ואימות (Q9 — 30.11.2026, תכנית מאוחדת)
+## 0. סמכות ואימות (D-129 — 01.12.2026; Q9)
 
 **סדר הסמכות (מחייב):**
-1. `UNIFIED_FINAL_GOAL_2026-11-30.md` + `UNIFIED_PRODUCTION_PLAN_2026-11-30.md` (ענף `docs/unified-final-goal-and-plan-20261129`).
-2. `DECISIONS.md` (W2:D-n; מרחבי מספור — ראה טבלת ההתאמה בסוף הקובץ), `ISSUE_REGISTRY.md`, `WORKLOG.md`, `spec/UNIFIED_REQUIREMENTS_REGISTER_2026-11-30.md` — בענף הביצוע `fix/pdf-header-baseline-20261127`.
-3. קטלוג ההגדרות (`spec/קטלוג…`) — מקור תיעודי; **הרישום בקוד (settings-registry.js) הוא מקור האמת להגדרות** (261; ראה `audits/SETTINGS_COUNT_RECONCILIATION_2026-11-30.md`).
-4. כל מסמך אחר — היסטוריה/ראיות בלבד (מסומן כך ב-`audits/MAIN_DOCS_UNIFICATION_2026-11-30.md`).
+1. `docs/production-v3/FINAL_GOAL_V3_2026-12-01.md` (מסמך המטרה) + `docs/production-v3/PRODUCTION_PLAN_V3_2026-12-01.md` (התכנית) — המסמכים העדכניים והמחייבים לביצוע. פרומפט ביצוע מוכן לכל שלב: `docs/production-v3/prompts/STAGE_<A–G>_PROMPT.md`; מפתח: `docs/production-v3/README.md`.
+2. `DECISIONS.md` (W2:D-n; מרחבי מספור — ראה טבלת ההתאמה בסוף הקובץ) — החלטה מפורשת של המשתמש שנרשמה אחרי 01.12.2026 גוברת על המסמכים.
+3. `ISSUE_REGISTRY.md` ו-`WORKLOG.md` בענף הביצוע `fix/pdf-header-baseline-20261127` — ראיות בלבד.
+4. כל השאר — היסטוריה/ראיות: `UNIFIED_*`, `FINAL_GOAL_V2_2026-11-30.md`, `CHECKLIST_TO_PRODUCTION_2026-11-30.md` ו-`PRODUCTION_*` (ענף `docs/unified-final-goal-and-plan-20261129`; לא ממזגים אותו — מיזוגו מוחק את `audits/*`), התכנית הפורנזית שבשורש, `spec/00_CURRENT_ENGINE_COMPLETION_PLAN.md`, `spec/agent-prompts/*` ו-`spec/UNIFIED_REQUIREMENTS_REGISTER_2026-11-30.md` (עקיבות דרישות; בסתירה — V3 גובר). קטלוג ההגדרות (`spec/קטלוג…`) הוא מקור תיעודי; **הרישום בקוד (`settings-registry.js`) הוא מקור האמת להגדרות** — 267 מפתחות ב-`6fb94084` (הספירה הקודמת, 261 ב-`1a845dcc`: `audits/SETTINGS_COUNT_RECONCILIATION_2026-11-30.md`).
 
-**אימות ידני מותר (Q9, הופעל):** קריאת מקור; הרצת מנוע ידנית ב-Node; הפקת HTML/PDF מהמוצר; ניתוח קריאה-בלבד של PDF/HTML (PyMuPDF/pdfplumber/fontTools); שימוש חי בדפדפן במועמד הפרוס. **אסור:** ‏GitHub Actions/CI, ‏npm test/סוכני בדיקה/E2E אוטומטי/coverage/benchmark, קובצי בדיקה (מעבר ל-T0.2 שבוצע), סקריפט אימות בריפו. מחויב: ‏commit-ים `[skip ci]` לענף הייעודי (לא `main`), בנייה ידנית, ראיות E0–E5 לפי התכנית.
+**אימות ידני מותר (Q9, הופעל):** קריאת מקור; הרצת מנוע ידנית ב-Node; הפקת HTML/PDF מהמוצר; ניתוח קריאה-בלבד של PDF/HTML (PyMuPDF/pdfplumber/fontTools); שימוש חי בדפדפן במועמד הפרוס. **אסור:** ‏GitHub Actions/CI, ‏npm test/סוכני בדיקה/E2E אוטומטי/coverage/benchmark, קובצי בדיקה (מעבר ל-T0.2 שבוצע), סקריפט אימות בריפו. מחויב: ‏commit-ים `[skip ci]` לענף הייעודי (לא `main`), בנייה ידנית, ראיות לפי נוהלי V-1 עד V-13 בתכנית.
 
 
 This project is a JavaScript typesetting engine built from scratch with a large, multi-layered configuration system. Every session MUST follow these mandatory workflows and load the corresponding skills from `.claude/skills/`.
