@@ -2694,6 +2694,20 @@ function typeset(rawText, settingsIn, env = {}) {
     contentHashIn: hashIn,
     contentPreserved,
     layoutHash: finalHash,
+    // **B-05 (CHECKLIST שלב 0, 30.11 — חתימה שמכסה גאומטריה):** layoutHash מכסה
+    // רק את חלוקת המילים לטורים ומספר ההערות (canonPages) — לא מיקומים, גדלים,
+    // גופנים, כותרות וקישורים; הסתמכות עליו לבדו אינה מוכיחה זהות גיאומטרית.
+    // modelHash = ‏SHA-256 ‏מצטבר על ה-PageModel המלא עמוד-עמוד (אותה נוסחה
+    // כמו run.js של ה-verify — ההשוואה בין הצדדים חלקה). layoutHash נשאר לצדו.
+    modelHash: (() => {
+      const h = require('crypto').createHash('sha256');
+      for (const p of pageModelResult.model.pages) h.update(JSON.stringify(p));
+      // **B-02:** גם מסמך-העל (תיבות קישורי ת״ע/סימניות) — עמוד-עמוד לבדו היה
+      // עיוור לתיבות הקישור (הן ב-model.document, לא בדפים); כך שינוי תיבות
+      // בלבד נראה ב-modelHash ורק בו (layoutHash לא מושפע — כמקורב).
+      if (pageModelResult.model.document) h.update(JSON.stringify(pageModelResult.model.document));
+      return h.digest('hex');
+    })(),
     plannedLayoutHash: planned.hash,
     geometryNeutralVerified,
     ornaments: ornamentPass,
@@ -22813,7 +22827,25 @@ function stampTocLayout(page, settings, measure) {
         if (cur.words.length) cur.w += cur.spaceW;
         cur.words.push(word);
         cur.w += word.w;
-        if (box && box.line !== cur) { box.line = cur; cur.items.push(box); box.words = []; }
+        // **B-02 (CHECKLIST שלב 0, 30.11 — קישור ת״ע ברוחב אפס):** עד כאן פריט
+        // שנשבר בין שורות החזיק אובייקט box יחיד משותף: במעבר לשורה הבאה
+        // box.words התאפס וההפניה נשארה גם ב-items של השורה הקודמת ⇒ במעבר
+        // תיבות-הקישור קיבלה השורה הראשונה x=∞/w=−∞ (40 קישורים מנוונים ב-PDF
+        // אמיתי של mid_long) והפריט לא היה לחיץ בשתי שורותיו. כעת: בכל מעבר
+        // שורה השורה הקודמת שומרת לעצמה רשומה נפרדת (המילים שנצברו עד שם,
+        // אותו פריט ואותו targetPage), וה-box ממשיך ריק לשורה החדשה. מיקומי
+        // המילים עצמם לא משתנים כלל (רק סדר הבנייה של תיבות הקישור).
+        if (box && box.line !== cur) {
+          if (box.line && box.words.length) {
+            const carried = { it: box.it, words: box.words, line: box.line };
+            const arr = box.line.items;
+            const idx = arr.indexOf(box);
+            if (idx >= 0) arr[idx] = carried;
+          }
+          box.line = cur;
+          box.words = [];
+          if (!cur.items.includes(box)) cur.items.push(box);
+        }
         if (box) box.words.push(word);
       };
       for (const it of items) {
@@ -26619,6 +26651,9 @@ function serializeTypesetResult(result) {
     // שדה legacyProfile הוסר — אין עוד נתיב מורשת.
     legacyProfile: false,
     layoutHash: result.layoutHash,
+    // **B-05 (CHECKLIST שלב 0, 30.11):** חתימה מצטברת על ה-PageModel המלא —
+    // להשוואות A/B ו-Node↔דפדפן; additive לחוזה ui-result-v1 (ברירת-מחדל null).
+    modelHash: result.modelHash || null,
     plannedLayoutHash: result.plannedLayoutHash,
     contentHashIn: result.contentHashIn,
     contentPreserved: result.contentPreserved,
