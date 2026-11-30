@@ -1,3 +1,5 @@
+> **הוחלף ב-V3 (01.12.2026, D-129) — מסמך היסטורי, לא לביצוע.** המסמכים המחייבים לביצוע נמצאים בענף `fix/pdf-header-baseline-20261127`, בתיקייה [`docs/production-v3/`](https://github.com/SUGINACH/Tora_Book_Typesetter_Red_Work_2/tree/fix/pdf-header-baseline-20261127/docs/production-v3): [מסמך מטרה סופי V3](https://github.com/SUGINACH/Tora_Book_Typesetter_Red_Work_2/blob/fix/pdf-header-baseline-20261127/docs/production-v3/FINAL_GOAL_V3_2026-12-01.md), [תכנית עבודה אחת עד לפרודקשן](https://github.com/SUGINACH/Tora_Book_Typesetter_Red_Work_2/blob/fix/pdf-header-baseline-20261127/docs/production-v3/PRODUCTION_PLAN_V3_2026-12-01.md) ו[פרומפט לכל שלב](https://github.com/SUGINACH/Tora_Book_Typesetter_Red_Work_2/tree/fix/pdf-header-baseline-20261127/docs/production-v3/prompts). אין לעדכן מסמך זה, ואין למזג את הענף הזה (מיזוגו מוחק את `audits/*`). מיפוי כל פריט כאן למשימה החדשה — בסעיף «מיפוי מהצ׳קליסט הקודם» בתכנית; המעקב עובר ל-`WORKLOG.md` ול-`ISSUE_REGISTRY.md` בענף הביצוע.
+
 # צ'קליסט עד פרודקשן — 2026-11-30
 
 בסיס: `fix/pdf-header-baseline-20261127` @ `ab45a74`. מטרה: `FINAL_GOAL_V2_2026-11-30.md`. מחליף את `UNIFIED_PRODUCTION_PLAN_2026-11-30.md`.

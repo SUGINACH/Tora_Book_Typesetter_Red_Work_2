@@ -1,3 +1,5 @@
+> **הוחלף ב-V3 (01.12.2026, D-129) — מסמך היסטורי, לא לביצוע.** המסמכים המחייבים לביצוע נמצאים בענף `fix/pdf-header-baseline-20261127`, בתיקייה [`docs/production-v3/`](https://github.com/SUGINACH/Tora_Book_Typesetter_Red_Work_2/tree/fix/pdf-header-baseline-20261127/docs/production-v3): [מסמך מטרה סופי V3](https://github.com/SUGINACH/Tora_Book_Typesetter_Red_Work_2/blob/fix/pdf-header-baseline-20261127/docs/production-v3/FINAL_GOAL_V3_2026-12-01.md), [תכנית עבודה אחת עד לפרודקשן](https://github.com/SUGINACH/Tora_Book_Typesetter_Red_Work_2/blob/fix/pdf-header-baseline-20261127/docs/production-v3/PRODUCTION_PLAN_V3_2026-12-01.md) ו[פרומפט לכל שלב](https://github.com/SUGINACH/Tora_Book_Typesetter_Red_Work_2/tree/fix/pdf-header-baseline-20261127/docs/production-v3/prompts). אין לעדכן מסמך זה, ואין למזג את הענף הזה (מיזוגו מוחק את `audits/*`).
+
 # Tora Book Typesetter RED Work 2 — מסמך מטרה סופי ומדויק לגרסת Production
 
 **תאריך:** 29.11.2026
