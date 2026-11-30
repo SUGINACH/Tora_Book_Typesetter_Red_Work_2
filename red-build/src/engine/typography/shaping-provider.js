@@ -12,6 +12,7 @@
 
 const { createTextItemShapingPlan } = require('./text-item-shaping-plan');
 const fontResolver = require('./font-resolver');
+const { glyphIndicesForRange } = require('./run-glyph-index');
 
 const SHAPED_REF_IMPL = 'shaped-v1';
 
@@ -242,16 +243,19 @@ function createShapingProvider(options = {}) {
       let glyphCount = 0;
       let font = null;
       for (const run of record.shaped.shapedRuns) {
-        for (const glyph of run.glyphs) {
-          if (glyph.cluster >= f.docStart && glyph.cluster < f.docEnd) {
-            advanceUnits += glyph.xAdvance;
-            glyphCount++;
-            if (font === null) font = run.font;
-            else if (font.fontId !== run.font.fontId || font.sourceHash !== run.font.sourceHash) {
-              fail('shaped-fragment-font-mixed',
-                'Fragment [' + f.docStart + ',' + f.docEnd + ') mixes shaped fonts (' +
-                font.fontId + ' + ' + run.font.fontId + ') — per-glyph font fallback is not implemented');
-            }
+        // **T6.1 (01.12):** חיפוש בינארי על הרצף המונוטוני המובטח (במקום
+        // סריקה מלאה של גליפי הפריט לכל fragment) — אותם גליפים, באותו
+        // סדר ובאותו סדר חיבורים: פלט זהה-ביטים.
+        const matchedIdx = glyphIndicesForRange(run, f.docStart, f.docEnd);
+        for (let k = 0; k < matchedIdx.length; k++) {
+          const glyph = run.glyphs[matchedIdx[k]];
+          advanceUnits += glyph.xAdvance;
+          glyphCount++;
+          if (font === null) font = run.font;
+          else if (font.fontId !== run.font.fontId || font.sourceHash !== run.font.sourceHash) {
+            fail('shaped-fragment-font-mixed',
+              'Fragment [' + f.docStart + ',' + f.docEnd + ') mixes shaped fonts (' +
+              font.fontId + ' + ' + run.font.fontId + ') — per-glyph font fallback is not implemented');
           }
         }
       }

@@ -9,6 +9,22 @@ const { createShapedRun } = require('./shaped-run');
 const SHAPED_TEXT_ITEM_VERSION = 'shaped-text-item-v1';
 const MAX_HARFBUZZ_CLUSTER = 0xFFFFFFFF;
 
+/** **T6.1 (01.12, Q-3/D-124):** מזכרוּר SHA-256 של בתי הגופן — בתי הגופן
+ * הם נכסים מְמודים-תוכן שהוקפאו בהרשמה (font-resolver); ההַשׁ מחדש לכל
+ * shapeRun (‎~50 אלף קריאות לספר, ‎2.4GB נטחנו) נמדד כעלות טהורה ללא ערך
+ * אבחנתי. המזכרוֹר מוּכָּל-זהות-אובייקט: בתים חדשים (אפילו זהים) נטחנים
+ * פעם אחת. הבטחת השלמות נשמרת לכל מופע בתים. */
+const _fontBytesHashMemo = new WeakMap();
+
+/** **T6.1 (01.12):** אבחון קבוע משותף — לכל ריצה ללא inkBoundsProvider נדחף
+ * אותו אובייקט קפוא (הערכים זהים; createShapedRun ממפה לאובייקט חדש
+ * בכל קריאה — הפלט זהה-ביטים). */
+const NO_INK_BOUNDS_DIAGNOSTIC = Object.freeze({
+  code: 'tight-ink-bounds-not-computed',
+  message: 'No validated ink-bounds provider was supplied; control bounds are preserved separately',
+  severity: 'warning'
+});
+
 function fail(code, message) {
   const error = new TypeError(message);
   error.code = code;
@@ -41,8 +57,15 @@ function requireInteger(value, min, code, label) {
   return value;
 }
 
-function deepFreeze(value, seen = new Set()) {
-  if (!value || typeof value !== 'object' || seen.has(value)) return value;
+/** **T6.1 (01.12, Q-3/D-124):** Set משותף + דילוג על תת-עצים קפואים (ראה
+ * shaped-run.js) — ה-ShapedTextItem עוטף shapedRuns שכבר הוקפאו במלואם
+ * ב-createShapedRun; המעבר החוזר עליהם (נמדד ~2 שנ׳ לספר) מיותר. */
+const _shaperFreezeSeen = new Set();
+function deepFreeze(value, seen) {
+  if (!seen) { _shaperFreezeSeen.clear(); seen = _shaperFreezeSeen; }
+  if (!value || typeof value !== 'object') return value;
+  if (Object.isFrozen(value)) return value;
+  if (seen.has(value)) return value;
   seen.add(value);
   for (const key of Object.keys(value)) deepFreeze(value[key], seen);
   return Object.freeze(value);
@@ -352,7 +375,16 @@ function createHarfBuzzShaper(options = {}) {
       fail('font-source-hash-mismatch', 'FontResolver content hash changed after TextItem shaping plan creation');
     }
     const bytes = record.font.bytes;
-    if (!bytes || !bytes.length || sha256Hex(bytes) !== fontSpec.sourceHash) {
+    if (!bytes || !bytes.length) {
+      fail('font-bytes-integrity-failure', 'Font bytes no longer match their canonical SHA-256 identity');
+    }
+    // **T6.1 (01.12):** הַשׁ אחד לכל מופע בתים (ראה _fontBytesHashMemo למעלה).
+    let bytesHash = _fontBytesHashMemo.get(bytes);
+    if (bytesHash === undefined) {
+      bytesHash = sha256Hex(bytes);
+      _fontBytesHashMemo.set(bytes, bytesHash);
+    }
+    if (bytesHash !== fontSpec.sourceHash) {
       fail('font-bytes-integrity-failure', 'Font bytes no longer match their canonical SHA-256 identity');
     }
     if (record.unitsPerEm !== fontSpec.unitsPerEm || record.font.unitsPerEm !== fontSpec.unitsPerEm) {
@@ -389,14 +421,35 @@ function createHarfBuzzShaper(options = {}) {
     // the layout boundary after the line-breaker has consumed these advances.
     font.setScale(face.upem, face.upem);
     if (variations.length) font.setVariations(variations);
-    const instance = { blob, face, font, sourceHash: fontSpec.sourceHash };
+    const instance = { blob, face, font, sourceHash: fontSpec.sourceHash, extentsByGid: new Map() };
     fontCache.set(cacheKey, instance);
     return instance;
   }
 
+  /** **T6.1 (01.12):** controlBounds ממוזכר לכל (גופן, GID) — glyphExtents
+   * הוא פונקציה טהורה של הגופן והגליף; אובייקט התוצאה המנוֹרמל משותף
+   * לכל הגליפים עם אותו GID (ערכים זהים; זהות-אובייקט בלתי-נצפית). */
+  function controlBoundsForGid(instance, gid) {
+    const cached = instance.extentsByGid.get(gid);
+    if (cached !== undefined) return cached;
+    const bounds = normalizeExtents(instance.font.glyphExtents(gid), gid);
+    instance.extentsByGid.set(gid, bounds);
+    return bounds;
+  }
+
+  // **T6.1 (01.12):** Buffer משומש בין ריצות — reset() לפני כל שימוש מחזיר
+  // אותו למצב ההִתחלה; כל מאפייני הקלט (כיוון/כתב/שפה/רמת-cluster/דגלים)
+  // נקבעים מחדש בכל קריאה, כך שמצב הקלט ל-hb.shape זהה ליצירת Buffer
+  // חדש (‎~50 אלף הקצאות wasm נחסכות). דטרמיניזם נשמר — אומת ב-hash
+  // זהה לפני/אחרי על very_long (סוללת T-04).
+  let _reusableBuffer = null;
+
   function shapeRun(planRun, plan) {
     const instance = resolveFontInstance(planRun.font);
+    // **T6.1 (01.12):** שני מערכים מקבילים במקום מערך אובייקטי {codePoint,
+    // cluster} — אותם ערכים בדיוק, בלי ~3.4M אובייקטי ביניים לספר.
     const inputCodepoints = [];
+    const inputClusters = [];
     const graphemeStarts = [];
     for (const grapheme of planRun.graphemes) graphemeStarts.push(grapheme.start);
     const allowedStarts = new Set(graphemeStarts);
@@ -414,15 +467,24 @@ function createHarfBuzzShaper(options = {}) {
       if (cluster > MAX_HARFBUZZ_CLUSTER) {
         fail('harfbuzz-cluster-domain-overflow', 'Document UTF-16 offset exceeds HarfBuzz uint32 cluster domain');
       }
-      inputCodepoints.push({ codePoint, cluster });
+      inputCodepoints.push(codePoint);
+      inputClusters.push(cluster);
       offset += codePoint > 0xFFFF ? 2 : 1;
     }
-    if (!inputCodepoints.length || inputCodepoints[0].cluster !== planRun.sourceRange.start) {
+    if (!inputCodepoints.length || inputClusters[0] !== planRun.sourceRange.start) {
       fail('invalid-plan-codepoint-map', 'Shaping run does not begin with its first canonical grapheme cluster');
     }
 
-    const buffer = new hb.Buffer();
-    for (const input of inputCodepoints) buffer.add(input.codePoint, input.cluster);
+    // **T6.1 (01.12):** שימוש-חוזר רק כש-reset() קיים ב-runtime (בפינות
+    // הפקודה — harfbuzzjs 1.6.4 הנעול — קיים תמיד); בלי reset — Buffer חדש
+    // לכל ריצה, בדיוק כמו ההתנהגות המקורית (אין שימוש-חוזר בלי איפוס).
+    if (_reusableBuffer && typeof _reusableBuffer.reset === 'function') {
+      _reusableBuffer.reset();
+    } else {
+      _reusableBuffer = new hb.Buffer();
+    }
+    const buffer = _reusableBuffer;
+    for (let i = 0; i < inputCodepoints.length; i++) buffer.add(inputCodepoints[i], inputClusters[i]);
     buffer.setDirection(planRun.direction === 'rtl' ? hb.Direction.RTL : hb.Direction.LTR);
     buffer.setScript(planRun.script);
     buffer.setLanguage(planRun.language);
@@ -469,7 +531,7 @@ function createHarfBuzzShaper(options = {}) {
       const gid = requireInteger(Number(info.codepoint), 1, 'missing-glyph-coverage', 'HarfBuzz GID (.notdef is not valid coverage)');
       const cluster = outputClusters[index];
       const position = positions[index];
-      const controlBounds = normalizeExtents(instance.font.glyphExtents(gid), gid);
+      const controlBounds = controlBoundsForGid(instance, gid);
       const inkBounds = typeof inkBoundsProvider === 'function'
         ? inkBoundsProvider({
             font: instance.font, face: instance.face, fontId: planRun.font.fontId,
@@ -494,11 +556,7 @@ function createHarfBuzzShaper(options = {}) {
       };
     });
     if (!inkBoundsProvider) {
-      diagnostics.push({
-        code: 'tight-ink-bounds-not-computed',
-        message: 'No validated ink-bounds provider was supplied; control bounds are preserved separately',
-        severity: 'warning'
-      });
+      diagnostics.push(NO_INK_BOUNDS_DIAGNOSTIC);
     }
 
     return createShapedRun({

@@ -283,7 +283,11 @@ function validateItemization(text, result) {
   }
 }
 
-function deepFreeze(value, seen = new Set()) {
+/** **T6.1 (01.12, Q-3/D-124):** Set משותף להקפאות ברמת-על (ראה shaped-run.js)
+ * — אותה סמנטיקה, בלי הקצאת Set חדש לכל תוכנית. פלט זהה-ביטים. */
+const _planDeepFreezeSeen = new Set();
+function deepFreeze(value, seen) {
+  if (!seen) { _planDeepFreezeSeen.clear(); seen = _planDeepFreezeSeen; }
   if (!value || typeof value !== 'object' || seen.has(value)) return value;
   seen.add(value);
   for (const key of Object.keys(value)) deepFreeze(value[key], seen);

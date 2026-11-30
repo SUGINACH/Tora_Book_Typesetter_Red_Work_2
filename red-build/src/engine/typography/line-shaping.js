@@ -17,6 +17,8 @@
 // (measure-impl='shaped'). ברירת המחדל — הפונקציות אינן נקראות כלל.
 'use strict';
 
+const { glyphIndicesForRange, graphemeIndicesWithin } = require('./run-glyph-index');
+
 const LINE_SHAPED_VERSION = 'line-shaped-v1';
 
 function fail(code, message) {
@@ -228,12 +230,17 @@ function applyLineShaping(lines, provider, ctx = {}) {
         const lineGlyphs = [];
         let font = null;
         for (const r of paraRuns) {
-          for (const g of r.glyphs) {
-            if (g.cluster >= ds && g.cluster < de) paraGlyphs.push({ g, r });
+          // **T6.1 (01.12):** איתור אינדקסים בחיפוש בינארי על הרצף המונוטוני
+          // המובטח (במקום סריקה מלאה של כל גליפי הפסקה לכל מילה) — סדר
+          // האיסוף וסדר החיבורים זהים-ביטים לסריקה הלינארית.
+          const paraIdx = glyphIndicesForRange(r, ds, de);
+          for (let pi = 0; pi < paraIdx.length; pi++) {
+            paraGlyphs.push({ g: r.glyphs[paraIdx[pi]], r });
           }
           const lr = item.slices.get(r.id) || r;
-          for (const g of lr.glyphs) {
-            if (g.cluster >= ds && g.cluster < de) lineGlyphs.push({ g, r: lr });
+          const lineIdx = glyphIndicesForRange(lr, ds, de);
+          for (let li = 0; li < lineIdx.length; li++) {
+            lineGlyphs.push({ g: lr.glyphs[lineIdx[li]], r: lr });
           }
           if (font === null) font = r.font;
           else if (font.fontId !== r.font.fontId || font.sourceHash !== r.font.sourceHash) {
@@ -257,8 +264,11 @@ function applyLineShaping(lines, provider, ctx = {}) {
             const d2s = wf2.docStart, d2e = wf2.docEnd;
             if (!Number.isFinite(d2s) || !Number.isFinite(d2e) || d2e <= d2s) continue;
             for (const r of paraRuns) {
-              for (const g of r.glyphs) {
-                if (g.cluster >= d2s && g.cluster < d2e) { boxUnits += g.xAdvance; boxPx += Number(wf2.advancePx) || 0; }
+              // **T6.1 (01.12):** חיפוש בינארי — אותם גליפים באותו סדר (חיבור
+              // ה-xAdvance/advancePx נשמר סדרתי-זהה).
+              const idx2 = glyphIndicesForRange(r, d2s, d2e);
+              for (let k = 0; k < idx2.length; k++) {
+                boxUnits += r.glyphs[idx2[k]].xAdvance; boxPx += Number(wf2.advancePx) || 0;
               }
             }
           }
@@ -278,9 +288,13 @@ function applyLineShaping(lines, provider, ctx = {}) {
           const segRun = lineGlyphs[0].r;
           // רשימת הגרפמות של הפריסה (מהריצה בהקשר השורה) — למיפוי
           // cluster→טקסט-מקור ב-ToUnicode (חוזה שלב F).
+          // **T6.1 (01.12):** איתור בחיפוש בינארי על הרצף העולה-הרצוף —
+          // אותן גרפמות באותו סדר.
           const clusters = [];
-          for (const g of segRun.graphemes) {
-            if (g.start >= ds && g.end <= de) clusters.push([g.start, g.end, g.text]);
+          const gIdx = graphemeIndicesWithin(segRun.graphemes, ds, de);
+          for (let gi = 0; gi < gIdx.length; gi++) {
+            const g = segRun.graphemes[gIdx[gi]];
+            clusters.push([g.start, g.end, g.text]);
           }
           segsOut.push({
             runId: segRun.id,

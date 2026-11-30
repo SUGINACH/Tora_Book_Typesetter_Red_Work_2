@@ -240,7 +240,27 @@ function normalizeGlyphs(input, sourceRange, graphemes, direction) {
     }
   }
 
-  const starts = Array.from(new Set(glyphs.map((glyph) => glyph.cluster))).sort((a, b) => a - b);
+  // **T6.1 (01.12):** מעבר אחד על הגליפים בונה את התחלות ה-clusters הממוינות
+  // ואת מפת האינדקסים-לפי-cluster יחד — במקום סריקת כל הגליפים מחדש לכל
+  // cluster (ריבועיות C×G שנמדדה כעלות ממשית בספרים ארוכים). סדר האינדקסים
+  // בתוך כל cluster נשמר (סריקה עולה באינדקס) — זהה-ביטים לקודם.
+  const glyphIndicesByCluster = new Map();
+  const starts = [];
+  const startsSeen = new Set();
+  for (let glyphIndex = 0; glyphIndex < glyphs.length; glyphIndex++) {
+    const cluster = glyphs[glyphIndex].cluster;
+    if (!startsSeen.has(cluster)) {
+      startsSeen.add(cluster);
+      starts.push(cluster);
+    }
+    let indices = glyphIndicesByCluster.get(cluster);
+    if (indices === undefined) {
+      indices = [];
+      glyphIndicesByCluster.set(cluster, indices);
+    }
+    indices.push(glyphIndex);
+  }
+  starts.sort((a, b) => a - b);
   if (starts[0] !== sourceRange.start) {
     fail('incomplete-shaped-source-prefix', 'first shaped cluster must begin at the ShapedRun source start');
   }
@@ -254,11 +274,10 @@ function normalizeGlyphs(input, sourceRange, graphemes, direction) {
     if (graphemeStart == null || graphemeEnd == null || graphemeEnd <= graphemeStart) {
       fail('invalid-shaped-cluster-range', 'shaped cluster boundaries must align to canonical grapheme boundaries');
     }
-    const glyphIndices = [];
-    for (let glyphIndex = 0; glyphIndex < glyphs.length; glyphIndex++) {
-      if (glyphs[glyphIndex].cluster === start) glyphIndices.push(glyphIndex);
+    const glyphIndices = glyphIndicesByCluster.get(start);
+    if (!glyphIndices || !glyphIndices.length) {
+      fail('empty-shaped-cluster', 'every shaped cluster must reference at least one glyph');
     }
-    if (!glyphIndices.length) fail('empty-shaped-cluster', 'every shaped cluster must reference at least one glyph');
     return {
       start, end,
       text: graphemes.slice(graphemeStart, graphemeEnd).map((item) => item.text).join(''),
@@ -267,26 +286,59 @@ function normalizeGlyphs(input, sourceRange, graphemes, direction) {
     };
   });
 
-  const clusterByStart = new Map(clusters.map((cluster, index) => [cluster.start, { cluster, index }]));
-  const shapedGlyphs = glyphs.map((glyph) => {
+  // **T6.1 (01.12):** אובייקט sourceRange אחד משותף לכל הגליפים של אותו
+  // cluster (הערכים זהים ממילא; זהות-אובייקט אינה נצפית בשום פלט —
+  // JSON/hash/deepFreeze מקפיאים פעם אחת). חוסך ~2.8M אובייקטים בספר
+  // ארוך. בנייה בליטרל מפורש בסדר המפתחות של ה-spread הקודם.
+  const clusterByStart = new Map();
+  for (let index = 0; index < clusters.length; index++) {
+    const cluster = clusters[index];
+    clusterByStart.set(cluster.start, {
+      cluster, index,
+      sharedRange: { start: cluster.start, end: cluster.end }
+    });
+  }
+  const shapedGlyphs = new Array(glyphs.length);
+  for (let i = 0; i < glyphs.length; i++) {
+    const glyph = glyphs[i];
     const entry = clusterByStart.get(glyph.cluster);
     if (!entry) fail('orphan-shaped-glyph', 'glyph references a missing shaped cluster');
-    return {
-      ...glyph,
-      sourceRange: { start: entry.cluster.start, end: entry.cluster.end },
+    shapedGlyphs[i] = {
+      gid: glyph.gid,
+      cluster: glyph.cluster,
+      xAdvance: glyph.xAdvance,
+      yAdvance: glyph.yAdvance,
+      xOffset: glyph.xOffset,
+      yOffset: glyph.yOffset,
+      flags: glyph.flags,
+      controlBounds: glyph.controlBounds,
+      inkBounds: glyph.inkBounds,
+      sourceRange: entry.sharedRange,
       clusterIndex: entry.index
     };
-  });
+  }
 
   return { clusters, glyphs: shapedGlyphs };
 }
 
+/** **T6.1 (01.12, Q-3/D-124):** Set משותף להקפאות ברמת-על — הקצאת Set
+ * חדש לכל createShapedRun (‎~50 אלף לספר) נמדדה כעלות GC טהורה. ה-Set
+ * מתנקה בכל קריאת-על; הרקורסיה מעבירה אותו הלאה. חד-חוטי ומעבר אחד —
+ * אין קריאות מקוננות. סמנטיקה ופלט זהים-ביטים (הקפאה אינה תלויה-זהות
+ * ה-Set, רק בשמירה על ירידה מוקדמת במעגלים — מה שנשמר כאן כשהיה). */
+const _deepFreezeSeen = new Set();
 function deepFreeze(value, seen) {
+  if (!seen) { _deepFreezeSeen.clear(); seen = _deepFreezeSeen; }
   if (!value || typeof value !== 'object') return value;
-  const visited = seen || new Set();
-  if (visited.has(value)) return value;
-  visited.add(value);
-  for (const key of Object.keys(value)) deepFreeze(value[key], visited);
+  // **T6.1 (01.12):** דילוג על תת-עץ שכבר קפוא: אובייקט שהוקפא בהקפאה-שלמה
+  // (על-ידי פונקציה זו, או תוכניות/ריצות קפואות שנכנסות כאן בנתיבי
+  // shapeRun/slice) מובטח עם כל צאצאיו קפואים — הקפאה חוזרת מיותרת.
+  // הקפאה אידמפוטנטית ⇒ פלט זהה-ביטים; החיסכון — מיליוני מערכי
+  // Object.keys חולפים שהאכילו את ה-GC (נמדד בפרופיל).
+  if (Object.isFrozen(value)) return value;
+  if (seen.has(value)) return value;
+  seen.add(value);
+  for (const key of Object.keys(value)) deepFreeze(value[key], seen);
   return Object.freeze(value);
 }
 
