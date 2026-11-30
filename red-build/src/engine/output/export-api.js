@@ -416,7 +416,16 @@ function exportPdfFromModel(model, settingsIn, fontBytes, fontName, opts = {}) {
     // ---- סימניות וקישורים: מהמודל (נבנו בבונה מהטוקנים/החותמות) ----
     const outline = (model.document && model.document.outline) || [];
     const tocLinks = (model.document && model.document.tocLinks) || [];
-    const pageSizeMm = pageMmOf(settings);
+    // **T7.3/T73-F2 (30.11 — גודל עמוד הייצוא מהמודל; תצוגה=ייצוא):** ה-PageModel
+    // הוא מקור האמת היחיד לגאומטריה וההקרנות אינן מחליטות. עד כאן נגזר מ-
+    // settings['page-size'] בלבד: תחת פרופיל IMUD הפריסה קבועה A4 (imud-geometry)
+    // והפקד שינה את תיבת ה-PDF בלבד ⇒ המשתמש ראה A4 וקיבל A5 עם דיו שנחתך
+    // (פער תצוגה↔ייצוא). כעת התיבה נגזרת מהגאומטריה שבמודל; pageMmOf נותר
+    // נפילה בלבד לנתיב ללא גאומטריה (ישן). ברירת המחדל זהה-ביטים (A4=A4).
+    const modelGeo = model.pages[0] && model.pages[0].geometry;
+    const pageSizeMm = (modelGeo && Number(modelGeo.width) > 0 && Number(modelGeo.height) > 0)
+      ? { w: modelGeo.width / MM_TO_PX, h: modelGeo.height / MM_TO_PX }
+      : pageMmOf(settings);
     const bytes = writePdf({
       pages, pageSizeMm,
       font: fontForWriter, font2: fontForWriter2, font3: fontForWriter3,

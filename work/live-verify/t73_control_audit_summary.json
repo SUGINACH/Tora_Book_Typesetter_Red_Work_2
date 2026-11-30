@@ -1,0 +1,35 @@
+{
+ "date": "2026-11-30",
+ "task": "T7.3/AC-U1 control audit",
+ "method": "per-key A/B: full materialized PageModel digest (SHA-256 of JSON + layoutHash + pages); synthetic + mid_long + no_long corpora; all-enum deep probes; PDF projection A/B; live browser E3 spot checks",
+ "keys_total": 261,
+ "stage1_synthetic": {
+  "affects": 105,
+  "neutral": 152,
+  "no_alt": 4
+ },
+ "stage2_midlong": {
+  "model_affects": 34,
+  "projection": 3
+ },
+ "stage3_deep_noLong": {
+  "STILL-DEAD": 94,
+  "CONNECTED": 21
+ },
+ "targeted_recovered": [
+  "shaar-sections-font",
+  "shaar-author-font",
+  "en-line-prefix",
+  "endnote-columns",
+  "endnote-title-text",
+  "count-endnote-pages (endnotes mode)"
+ ],
+ "connected_total": 167,
+ "findings": [
+  "T73-F1 endnotes-enabled inert control (derived D-39) — OPEN",
+  "T73-F2 page-size view!=export — FIXED (export box from model geometry)",
+  "T73-F3 folio drawn frames DOM-only (circle/square/floral) — OPEN",
+  "T73-F4 show-shaar-sub masked by shaar-sub-enabled — documented"
+ ],
+ "dispositions": "corpus-gated ~30; IMUD-geometry-locked 7; gated-by-open-Q-D107f 3; asset/browser-only ~18; domain-non-layout ~8; registry-rows-without-UI ~14 (Q-N9 extension); misc 4"
+}

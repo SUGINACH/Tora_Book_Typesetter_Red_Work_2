@@ -1,5 +1,27 @@
 # WORKLOG.md — יומן עבודה לפי שלב · Tora Book Typesetter Red
-> כלל: כל שלב מתועד עם מה נעשה, ראיות ובדיקות. עדכון אחרון: **30.11.2026 (נ״) — T5 המשך: כל פעולות ההמשך של §5ב נסגרו — very_long 658/hash ‏bf890192 זהה לחי ברישום גופנים; משולש AC-O1 מלא (DOM↔מודל↔PDF, ‏max 0.033px/0.0067px); ‏T5.2 ‏95/95; ‏D-120 ‏4 מצבים; ‏T5-F1 ‏נסגר (ארטיפקט קדם-43152fc; מסלול חי נקי).** קודם: **30.11.2026 (מ״) — T4.2+T4.3+T4.4.**
+> כלל: כל שלב מתועד עם מה נעשה, ראיות ובדיקות. עדכון אחרון: **30.11.2026 (ס״) — תכנית מאוחדת T7.3/AC-U1 — ביקורת כל 261 הפקדים (A/B מרובה-שלבים + E3 חי); 167 מחוברים; T73-F2 תוקן בשורש (תיבת ייצוא מהמודל — תצוגה=ייצוא); T73-F1/F3 פתוחים להכרעתך.** קודם: **30.11.2026 (נ״) — T5 המשך.**
+
+## תכנית מאוחדת 30.11 — שלב 7: T7.3 ביקורת פקדים + תיקון שורש T73-F2 (30.11.2026)
+
+**ענף:** `fix/pdf-header-baseline-20261127`. **מקור ההוראה:** תכנית מאוחדת T7.3/AC-U1. **תוצר:** `audits/T73_CONTROL_AUDIT_2026-11-30.md` + ISSUE_REGISTRY ‏(T73-F1..F4). **ראיות:** work/live-verify/t73_control_audit_summary.json (+ t73_ab/classify2/deep בסביבת הבדיקה). הארנסים מחוץ לריפו (§0).
+
+### א. הביקורת (261 מפתחות; ‏A/B פר-מפתח על digest מלא של ה-PageModel הממומש)
+- **שלב 1** (קורפוס סינתטי, ‏8 עמ׳): ‏105 AFFECTS / ‏152 NEUTRAL / ‏4 NO-ALT.
+- **שלב 2** (mid_long ‏129 עמ׳): ‏+34 ‏MODEL-AFFECTS.
+- **שלב 3 — גלוש ערכים** (כל ערכי ה-enum, ‏דלתות מספר, ‏מזהי ערכות אמיתיים; ‏no_long): ‏+21 ‏CONNECTED (למשל page-num-frame=parenthesis/squares, ‏heading-0-font/size/color, ‏heading-1-mode=side-note, ‏toc-level-5/6, ‏imbalance-max-delta-px).
+- **שלב 4 — הקרנת PDF** (אותו מודל, ‏הגדרות שונות): ‏+3 ‏(page-size, ‏pdf-crop-marks, ‏export-bleed-mm — תיבות-ייצוא).
+- **מקרים ממוקדים:** ‏endnotes במצב `note-placement-mode=endnotes` ‏(עמודי endnotes נבנים; ‏endnote-columns/title-text/count AFFECTS); ‏shaar-sections/author-font; ‏en-line-prefix. **סה״כ מחובר: ‏167/261.**
+- **סיוות ה-94 הנותרים** (סיבות מתועדות באודיט): ‏קורפוס-מרובה-תנאים ~30; ‏נעיל-גאומטריית-IMUD ‏7 (קוד מת מתחת ל-return ב-buildPageTemplate); ‏מרוסן-Q-D107f ‏3 (header-opening-*); ‏נכסים/דפדפן-בלבד ~18 (theme-set-id וכו' — הארנס Node עיוור ל-assets; ‏מסלול הרקעים עצמו אומת ב-T4.7/SHAAR-RASTER-01); ‏מפתחות-תחום ~8 (trace/diagnostics/offline-guard — לא-פריסה מעצם תפקידם); ‏**שורות רישום ללא פקד-UI ~14 — הועברו לרשימת Q-N9-הרחבה**.
+- **E3 חי:** background-color ‏EFFECT ‏(DOM); ‏page-num-frame=circle ‏EFFECT ב-DOM בלבד; ‏measure-impl=shaped ‏hash ‏זהה בקורפוס ברירת-המחדל (שקילות מתועדת; ‏שונה בגופנים אחרים — T3.3); ‏endnotes-enabled/show-shaar-sub no-change (מוסבר בממצאים).
+
+### ב. הממצאים
+- **T73-F1 (פתוח להכרעתך):** ‏`ctl-chk-endnotes` פקד מת — ‏`derivePlacementFlags` ‏(D-39) גוזר תמיד את `endnotes-enabled` מ-`note-placement-mode`; הקלט נדרס. אפשרויות: הסתרה/סימון-derived/הסרה.
+- **T73-F2 (תוקן בשורש — קומיט זה):** ‏תיבת עמוד הייצוא נגזרת כעת מהגאומטריה שב-PageModel ולא מ-settings['page-size'] בלבד — תצוגה=ייצוא (עד כאן: פריסה A4 קבועה אך ייצוא A5 עם דיו חתוך). הוכחות: ‏A5⇒מיוצא A4=תצוגה; ‏layoutHash ‏זהה; ‏A/B ‏stash — y ‏≤0.01pt ‏(ביטול מעבר-המ״מ; ‏התיבה כעת זהה למודל 841.875pt→841.88 מול 841.89 קודם).
+- **T73-F3 (פתוח להכרעתך):** ‏מסגרות גיליון מצוירות (circle/square/floral) ב-DOM בלבד — אין דיו ב-PDF (parenthesis/squares טקסט — תקינות).
+- **T73-F4 (מתועד):** ‏`show-shaar-sub` מוסתר ע"י `shaar-sub-enabled` (דגל תאימות).
+
+### ג. שינוי הקוד (יחיד)
+`src/engine/output/export-api.js` — ‏exportPdfFromModel: ‏pageSizeMm מ-`model.pages[0].geometry` ‏(נפילה ל-pageMmOf לנתיב ללא גאומטריה). ברירת המחדל: ‏layoutHash ‏זהה, ‏פריסה זהה, ‏PDF ‏y≤0.01pt. לא נוגע ב-Planner/מדידה/ברירות-מחדל.
 
 ## תכנית מאוחדת 30.11 — שלב 5: T5 המשך — סגירת פעולות ההמשך של §5ב (AC-O1, T5.2, T5-2, T5-F1) (30.11.2026)
 

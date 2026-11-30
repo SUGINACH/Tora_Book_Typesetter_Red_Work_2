@@ -4,6 +4,15 @@
 > **פורמט חובה (תכנית עבודה 0.1.2):** מזהה | חומרה | מצב | ראיות | קומיט תיקון | בדיקת רגרסיה.
 > מקור הממצאים: דוח הביקורת העצמאי `audits/01_PROGRESS_AUDIT.md` (6 ממצאי P0 + 8 ממצאי P1).
 
+## T7.3 — ביקורת פקדים: שינוי → תצוגה → PDF (30.11.2026; audits/T73_CONTROL_AUDIT)
+
+| מזהה | חומרה | מצב | ראיות | קומיט תיקון | בדיקת רגרסיה |
+|---|---|---|---|---|---|
+| T73-F1-ENDNOTE-CHECKBOX-INERT | בינונית (AC-U1: פקד מת; תיבת סימון בלוח שאינה יכולה להשפיע) | **פתוח להכרעתך (30.11)** | ‏`derivePlacementFlags` ‏(D-39/P0-4, ‏settings-registry:379-389) גוזר תמיד את ‏`endnotes-enabled` ‏מ-`note-placement-mode` (endnotes⇒true; אחרת⇒false) — קלט המשתמש בצ'קבוקס `ctl-chk-endnotes` נדרס בכל ריצה. ההכרעה עצמה תקינה (מקור-אמת יחיד); הליקוי — חשיפת פקד נגזר כאילו היה עצמאי. אפשרויות: הסתרה בלוח / סימון derived / הסרת שורה — כל אחת שינוי-ממשק ⇒ להחלטתך. | audits/T73_CONTROL_AUDIT_2026-11-30.md; work/live-verify/t73_control_audit_summary.json | — (קוד קיים) | E3 חי (30.11): החלפה בלוח ⇒ no-change מאומת |
+| T73-F2-PAGESIZE-VIEW-EXPORT | גבוהה (תצוגה≠ייצוא: A5 מיוצא עם דיו A4 חתוך; סטופ-שיפ פוטנציאלי של AC-O1) | **תוקן בשורש (30.11 — תיבת הייצוא מהמודל)** | עד כאן `pageMmOf(settings)` ב-`exportPdfFromModel` — תיבת ה-PDF מ-`settings['page-size']` בעוד הפריסה קבועה A4 (imud-geometry) ⇒ פקד משנה את הייצוא בלבד. תוקן: התיבה נגזרת מ-`model.pages[0].geometry` (מקור האמת; ההקרנות אינן מחליטות); pageMmOf נותר נפילה. הוכחות: ‏A5⇒מיוצא A4=תצוגה (טרים 595.28×841.88pt בשניהם); ‏layoutHash ‏זהה ‏021def9e; ‏A/B ‏stash: ‏y ‏≤0.01pt ‏(ביטול מעבר-המ״מ — מדויק יותר מקודם); ברירת המחדל ללא שינוי פריסה. | /tmp/pre.pdf↔post.pdf A/B; audits/T73_CONTROL_AUDIT | (קומיט זה) | ידני Node: ‏טרים-בוקס לפני/אחרי + השוואת hash |
+| T73-F3-FOLIO-FRAME-PDF-INK | בינונית (AC-U4/AC-O: מסגרת גיליון ב-DOM בלבד) | **פתוח להכרעתך (30.11)** | `page-num-frame` ‏circle/square/floral: ‏DOM ‏מצייר (`folio--frame-*` ‏CSS — אומת חי: ‏frame-none→frame-circle); ‏ה-PDF ‏אינו מצייר (אין אופנציות-דיו למסגרת; ‏A/B ‏בתים — אפס שינוי). parenthesis/squares הן טקסט — עוברות לשלושת היעדים תקין. אפשרויות: מימוש דיו ב-pdf-writer או הצהרת מגבלה בפאנל T8.3. | audits/T73_CONTROL_AUDIT; work/live-verify/t73_* | — | PyMuPDF + ‏E3 ‏DOM ‏class |
+| T73-F4-SHOWSHAARSUB-MASKED | נמוכה (פקד מוסתר — סמנטיקת תאימות) | **מתועד (30.11)** | `shaar-pages.js:47`: ‏תנאי הצגה ‏`shaar-sub-enabled‖show-shaar-sub‖themeActive` — ברירת המחדל shaar-sub-enabled=true ⇒ כיבוי ה-checkbox אינו מורגש. דגל תאימות-מורשת (legacy-settings-map). אין תיקון — תיעוד בלבד. | audits/T73_CONTROL_AUDIT | — | A/B מודל + ‏E3 ‏חי |
+
 ## T5 — אימות ידני של תוצרים אמיתיים, המשך (30.11.2026 — AC-O1/T5.1/T5.2/T5-F1)
 
 | מזהה | חומרה | מצב | ראיות | קומיט תיקון | בדיקת רגרסיה |
