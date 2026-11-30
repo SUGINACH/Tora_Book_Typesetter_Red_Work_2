@@ -287,6 +287,44 @@ function buildSettingsTab(doc, opts) {
 
   root.appendChild(Object.assign(doc.createElement('div'), { className: 'settings-count', textContent: `${BINDINGS.length} הגדרות ב־${PANELS.length} פאנלים` }));
 
+  // ---- **T8.3 (30.11 — AC-U4):** פאנל מגבלות ידועות — מוצג בממשק לפני כל
+  // השמטה/נפילה (מסמך המטרה §8: מגבלה מותרת רק אם מוצגת ומתועדת). מקור
+  // הרשימה: ISSUE_REGISTRY (שורות מגבלה מתועדות) — עדכון הרשימה מחייב עדכון
+  // הרישום באותו קומיט (כלל הגבולות §0).
+  const lim = doc.createElement('details');
+  lim.className = 'acc-panel limitations-panel';
+  lim.setAttribute('dir', 'rtl');
+  const limHead = doc.createElement('summary');
+  limHead.className = 'acc-header';
+  limHead.textContent = 'ℹ מגבלות ידועות (מוצהרות — שום דבר לא נופל בשקט)';
+  lim.appendChild(limHead);
+  const limBody = doc.createElement('div');
+  limBody.className = 'acc-body limitations-list';
+  const LIMITATIONS = [
+    ['גופני CFF/OTF (sfnt OTTO)', 'המדידה והעיצוב (shaping) עובדים; ציור הקווים בתצוגה/HTML והטמעה ב-PDF אינם נתמכים — נפילה מאובחנת גלויה (לא ציור שקוי).'],
+    ['גופני WOFF2', 'תצוגה בלבד (FontFace של הדפדפן); המדידה נופלת בשקיפות לטבלה המכוילת.'],
+    ['גופני מערכת (queryLocalFonts)', 'לא זמינים בגרסה זו; הספרייה המוטמעת (1,315 משפחות) נטענת לפי בקשה.'],
+    ['סמן הערה ככתב-עילי + סוג/גודל מספר', 'לא מומש בגרסה זו (מספור ההערות נתמך במלואו).'],
+    ['גרירת תיבות שער בעכבר', 'לא מומשה בגרסה זו; הגיאומטריה נקבעת מערכת הנושא/ההגדרות.'],
+    ['תצוגה דו-עמודית (spread)', 'לא מומשה בגרסה זו; התצוגה חד-עמודית עם התאמה לרוחב (A4 מדויק).'],
+    ['גלישה דו-צדדית (.bNN) חוצת עמודים', 'שורות ה-band שומרות את תיבותיהן גם בהמשך עמוד; דחיקת ה-band השלם לעמוד הבא — עתידית.'],
+    ['תו שאף גופן רשום אינו מכסה', 'מוצג כטקסט גלוי בתצוגה/HTML + ממצא בדוח; בנתיב הטקסט של ה-PDF התו מושמט (מתועד עם ממצא — לא בשקט).'],
+    ['תמונות בהערות-צד/סיום', 'מחוץ לתחולת D-107ג — סמן התמונה נשאר טקסט; הערות שוליים תחתונות נתמכות.'],
+    ['SVG כתמונת מסמך', 'רקעי SVG של העמוד נתמכים (דרך רסטר); קובץ SVG כתמונה inline אינו נתמך.'],
+    ['תמונות DOCX חריגות', 'EMF/תמונות חיצוניות/הערות-וורד — אזהרה מפורשת לפני ההשמטה (לעולם לא השמטה שקטה).']
+  ];
+  for (const [title, body] of LIMITATIONS) {
+    const row = doc.createElement('div');
+    row.className = 'limitation-row';
+    const t = doc.createElement('strong');
+    t.textContent = title + ' — ';
+    row.appendChild(t);
+    row.appendChild(doc.createTextNode(body));
+    limBody.appendChild(row);
+  }
+  lim.appendChild(limBody);
+  root.appendChild(lim);
+
   return { root, refreshValues, refreshFontCatalog, searchInput: search, getSearchHits: () => searchHits };
 }
 
