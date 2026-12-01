@@ -12,7 +12,7 @@
  *    שב-`page.columns[i]` עצמו — לא עותק). PageModel העתידי (שלב 7) ייבנה
  *    מה-PagePlan ולא לצידו; PagePlan הוא חוזה תכנון, לא מודל ציור.
  *  - **מקורות הסמכות נשארים אחדים:** הקיבולת נגזרת מ-colCapacityOf, הגובה
- *    התפוס מ-planningUsedHeight (column-flow), הפערים מהחותמות gapBeforePx
+ *    התפוס בפועל (heightPx × aqStretch + gapBeforePx — C-05/E-3), הפערים מהחותמות gapBeforePx
  *    על השורות. ה-descriptor מחשב מהם ואינו מחזיק נוסחאות משלו.
  *  - **validation:** אינווריאנטים מבניים (סדר קריאה RTL, מונוטוניות seq,
  *    שימור LineModel, חוקיות חותמות פער, קיבולת או דיווח חריגה). הפרה
@@ -24,7 +24,7 @@
  *    תכנון מחדש; אין mutation מאוחר במקרין (§7.1-12 של התוכנית).
  */
 
-const { colCapacityOf, capacityReservationsOf, planningUsedHeight, blockGapPx } = require('./column-flow');
+const { colCapacityOf, capacityReservationsOf, blockGapPx } = require('./column-flow');
 const { CAPACITY_EPS, GAP_HEAD_POLICY } = require('./constraint-matrix');
 
 const PAGE_PLAN_SCHEMA = 'page-plan-v1';
@@ -50,7 +50,10 @@ function buildColumnModel(page, ci, ctx) {
   let gapsPx = 0;
   let overflow = null;
   for (const ln of col) gapsPx += ln.gapBeforePx || 0;
-  const usedPx = planningUsedHeight(col, page);
+  // **C-05 (E-3 — מדידה = דיו):** הגובה בפועל כפי שיוקרן — כולל המקדם האנכי
+  // (aqStretch: הידוק סוף-פרק לפי D-133, כיווץ/מתיחת AQ) ופערי הבלוקים.
+  let usedPx = 0;
+  for (const ln of col) usedPx += (ln.heightPx || 0) * (ln.aqStretch || 1) + (ln.gapBeforePx || 0);
   // **U-8 (19.11):** capPx מודע-תקציב-הערות לכל טור — כמו המרזב המוקרן
   // (רוחב תיבת-התוכן כולה); usedPx = שורות בלבד. בעבר התקציב נכלל רק
   // ב-usedPx של הטור האחרון — הטור הימני חדר למרזב וגלאי החריגה היה עיוור לו.
