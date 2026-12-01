@@ -985,7 +985,10 @@ const RULE_STYLES = {
     circles: { w: 1.1, color: [0, 0, 0], dash: [0.75, 1.7] },
     sparkle: { w: 1.1, color: [0.42, 0.42, 0.42], dash: [2.25, 2.25] },
     star: { w: 0.75, color: [0.29, 0.29, 0.29], double: 1.5 },
-    diamond: { w: 1.1, color: [0, 0, 0], scaleX: 0.6 }
+    diamond: { w: 1.1, color: [0, 0, 0], scaleX: 0.6 },
+    // **D-12 (N-3):** מפרידי סמלים — שלושה סמלים וקטוריים ממורכזים (◦◦◦ / ❖❖❖)
+    'symbols-circles': { w: 0.75, color: [0, 0, 0], symbol: 'circle' },
+    'symbols-diamonds': { w: 0.75, color: [0, 0, 0], symbol: 'diamond' }
   },
   'col-divider': {
     thin: { w: 0.75, color: [0.6, 0.6, 0.6] },
@@ -1006,14 +1009,47 @@ function pushRuleDecoration(out, tpl, spec) {
   const r2 = (v) => Math.round(v * 100) / 100;
   const col = st.color;
   const ops = [];
+  const vectorLines = []; // **D-12:** אותם פרימיטיבים לתצוגה (DOM) — תצוגה = PDF
   const emit = (x1, y1, x2, y2) => {
     ops.push(`${r2(col[0])} ${r2(col[1])} ${r2(col[2])} RG`);
     if (st.dash) ops.push(`[${st.dash.map(r2).join(' ')}] 0 d`);
     ops.push(`${r2(st.w)} w`);
     ops.push(`${r2(x1 * PX_TO_PT)} ${r2(hPt - y1 * PX_TO_PT)} m ${r2(x2 * PX_TO_PT)} ${r2(hPt - y2 * PX_TO_PT)} l S`);
     if (st.dash) ops.push('[] 0 d');
+    vectorLines.push({ t: 'line', x1: r2(x1), y1: r2(y1), x2: r2(x2), y2: r2(y2), w: st.w, color: col, ...(st.dash ? { dash: st.dash } : {}) });
   };
   let inkX = spec.x, inkY = spec.y, inkW = spec.w || 0, inkH = spec.h != null ? spec.h : 1;
+  // **D-12 (N-3):** מפריד סמלים — שלושה סמלים ממורכזים על קו המפריד (◦ עיגול חלול /
+  // ❖ מעוין מלא), וקטוריים: אותם פרימיטיבים לציור ה-PDF ולציור התצוגה (vector).
+  const vector = [];
+  if (st.symbol && !spec.vertical) {
+    const R = 2.6, GAP = 9; // px — רדיוס סמל ומרווח בין מרכזים
+    const cx0 = spec.x + (spec.w || 0) / 2;
+    const cy = spec.y;
+    for (const k of [-1, 0, 1]) {
+      const cx = cx0 + k * GAP;
+      if (st.symbol === 'circle') {
+        // עיגול חלול בארבע עקומות בזייה (קירוב 0.5523)
+        const c = 0.5523 * R, P = (x, y) => `${r2(x * PX_TO_PT)} ${r2(hPt - y * PX_TO_PT)}`;
+        ops.push(`${r2(col[0])} ${r2(col[1])} ${r2(col[2])} RG`, `${r2(st.w)} w`,
+          `${P(cx + R, cy)} m ${P(cx + R, cy - c)} ${P(cx + c, cy - R)} ${P(cx, cy - R)} c ${P(cx - c, cy - R)} ${P(cx - R, cy - c)} ${P(cx - R, cy)} c ${P(cx - R, cy + c)} ${P(cx - c, cy + R)} ${P(cx, cy + R)} c ${P(cx + c, cy + R)} ${P(cx + R, cy + c)} ${P(cx + R, cy)} c S`);
+        vector.push({ t: 'circle', cx, cy, r: R, w: st.w, color: col });
+      } else {
+        const P = (x, y) => `${r2(x * PX_TO_PT)} ${r2(hPt - y * PX_TO_PT)}`;
+        ops.push(`${r2(col[0])} ${r2(col[1])} ${r2(col[2])} rg`,
+          `${P(cx, cy - R)} m ${P(cx + R, cy)} l ${P(cx, cy + R)} l ${P(cx - R, cy)} l h f`);
+        vector.push({ t: 'diamond', cx, cy, r: R, color: col });
+      }
+    }
+    inkX = cx0 - GAP - R; inkW = 2 * (GAP + R); inkY = spec.y - R; inkH = 2 * R;
+    if (!out.decorations) out.decorations = [];
+    out.decorations.push({
+      x: inkX, y: inkY, w: inkW, h: inkH,
+      kind: spec.kind, slot: null, kindStyle: null,
+      inkType: 'rule', inkUri: null, paint: null, pdfOps: ops, vector
+    });
+    return;
+  }
   if (spec.vertical) {
     emit(spec.x, spec.y, spec.x, spec.y + spec.h);
     if (st.double) emit(spec.x + st.double, spec.y, spec.x + st.double, spec.y + spec.h);
@@ -1033,7 +1069,7 @@ function pushRuleDecoration(out, tpl, spec) {
   out.decorations.push({
     x: inkX, y: inkY, w: inkW, h: Math.max(0.75, inkH),
     kind: spec.kind, slot: null, kindStyle: null,
-    inkType: 'rule', inkUri: null, paint: null, pdfOps: ops
+    inkType: 'rule', inkUri: null, paint: null, pdfOps: ops, vector: vectorLines
   });
 }
 

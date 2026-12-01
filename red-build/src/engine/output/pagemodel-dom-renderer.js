@@ -351,6 +351,41 @@ function renderModelDecoration(d, doc, diags) {
   if (d.ornId) el.dataset.ornId = d.ornId;
   if (d.zOrder != null) el.style.zIndex = String(d.zOrder);
   const ink = d.ink || (d.image ? { type: 'image', uri: null, ref: d.image } : null);
+  // **D-12 (N-3):** קו/סמלי מפריד — ציור מהפרימיטיבים של המודל (אותם שה-PDF מצייר).
+  // עד כאן קו שאין לו ink נשאר div ריק בתצוגה (המפריד לא נראה), ו-ink 'rule' צויר
+  // כקו אחיד בלי סגנון.
+  if (Array.isArray(d.vector) && d.vector.length && typeof doc.createElementNS === 'function') {
+    const NS = 'http://www.w3.org/2000/svg';
+    const svg = doc.createElementNS(NS, 'svg');
+    svg.setAttribute('class', 'rule-vector');
+    svg.setAttribute('width', String(px2(Math.max(1, d.w))));
+    svg.setAttribute('height', String(px2(Math.max(1, d.h))));
+    if (svg.style) { svg.style.position = 'absolute'; svg.style.left = '0'; svg.style.top = '0'; svg.style.overflow = 'visible'; }
+    const rgb = (c) => `rgb(${(c || [0, 0, 0]).map(v => Math.max(0, Math.min(255, Math.round(Number(v) * 255)))).join(',')})`;
+    const PT2PX = 96 / 72;
+    for (const v of d.vector) {
+      let e;
+      if (v.t === 'line') {
+        e = doc.createElementNS(NS, 'line');
+        e.setAttribute('x1', String(px2(v.x1 - d.x))); e.setAttribute('y1', String(px2(v.y1 - d.y)));
+        e.setAttribute('x2', String(px2(v.x2 - d.x))); e.setAttribute('y2', String(px2(v.y2 - d.y)));
+        e.setAttribute('stroke', rgb(v.color)); e.setAttribute('stroke-width', String(px2(v.w * PT2PX)));
+        if (Array.isArray(v.dash)) e.setAttribute('stroke-dasharray', v.dash.map(x => px2(x * PT2PX)).join(' '));
+      } else if (v.t === 'circle') {
+        e = doc.createElementNS(NS, 'circle');
+        e.setAttribute('cx', String(px2(v.cx - d.x))); e.setAttribute('cy', String(px2(v.cy - d.y))); e.setAttribute('r', String(px2(v.r)));
+        e.setAttribute('fill', 'none'); e.setAttribute('stroke', rgb(v.color)); e.setAttribute('stroke-width', String(px2(v.w * PT2PX)));
+      } else if (v.t === 'diamond') {
+        e = doc.createElementNS(NS, 'polygon');
+        const cx = v.cx - d.x, cy = v.cy - d.y, r = v.r;
+        e.setAttribute('points', `${px2(cx)},${px2(cy - r)} ${px2(cx + r)},${px2(cy)} ${px2(cx)},${px2(cy + r)} ${px2(cx - r)},${px2(cy)}`);
+        e.setAttribute('fill', rgb(v.color));
+      }
+      if (e) svg.appendChild(e);
+    }
+    el.appendChild(svg);
+    return el;
+  }
   if (ink && ink.type === 'image') {
     const uri = (ink.ref ? (resolveAssetRef(ink.ref) || {}).uri : null) || ink.uri || (d.image ? (resolveAssetRef(d.image) || {}).uri : null);
     if (uri) {

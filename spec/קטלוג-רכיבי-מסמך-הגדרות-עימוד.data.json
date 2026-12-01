@@ -4253,18 +4253,20 @@
     "circles",
     "sparkle",
     "star",
-    "diamond"
+    "diamond",
+    "symbols-circles",
+    "symbols-diamonds"
    ],
    "min": null,
    "max": null,
    "step": null,
-   "note": "",
+   "note": "Unified: יוצר fn-rule decoration ו-pdfOps בתוך PageModel; שינוי מחייב עימוד מחדש. D-12 (N-3): regular=קו, circles=קו נקודות, sparkle=קו מקווקו אפור, star=קו כפול, diamond=קו מקוצר; symbols-circles=◦◦◦, symbols-diamonds=❖❖❖ (וקטוריים)",
    "element": {
     "code": "notes",
     "name": "מערכת ההערות",
     "description": "מיקום, מספור, מדידה, פיצול וגופני ההערות."
    },
-   "description": "קו הפרדה של סרגל הערות: מיקום, מספור, מדידה, פיצול וגופני ההערות.",
+   "description": "קו הפרדה של סרגל הערות: Unified: יוצר fn-rule decoration ו-pdfOps בתוך PageModel; שינוי מחייב עימוד מחדש. D-12 (N-3): regular=קו, circles=קו נקודות, sparkle=קו מקווקו אפור, star=קו כפול, diamond=קו מקוצר; symbols-circles=◦◦◦, symbols-diamonds=❖❖❖ (וקטוריים)",
    "history": "note-rule-style: star ⇒ star (enum זהה ב-RED) C-09/D-131 (01.12.2026): ברירת המחדל ברישום עודכנה מ-\"regular\" ל-\"none\" (ערך האתר; שכבה אחת).",
    "legacyKeys": [
     "note-rule-style"

@@ -2419,12 +2419,14 @@ const BINDINGS = [
       "circles",
       "sparkle",
       "star",
-      "diamond"
+      "diamond",
+      "symbols-circles",
+      "symbols-diamonds"
     ],
     "min": null,
     "max": null,
     "step": null,
-    "note": "Unified: יוצר fn-rule decoration ו-pdfOps בתוך PageModel; שינוי מחייב עימוד מחדש"
+    "note": "Unified: יוצר fn-rule decoration ו-pdfOps בתוך PageModel; שינוי מחייב עימוד מחדש. D-12 (N-3): regular=קו, circles=קו נקודות, sparkle=קו מקווקו אפור, star=קו כפול, diamond=קו מקוצר; symbols-circles=◦◦◦, symbols-diamonds=❖❖❖ (וקטוריים)"
   },
   {
     "id": "fn-layout-mode",

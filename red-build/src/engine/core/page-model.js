@@ -425,6 +425,8 @@ function buildPageModel(result, opts = {}) {
         // **פרוסה 5 (§4):** פעולות הציור שחושבו בהקרנה (svgToPdfOps) —
         // הכותב מהמודל אוסף אותן כמו שהכותב הקיים אוסף מהפרויקטור.
         ...(Array.isArray(d.pdfOps) ? { pdfOps: d.pdfOps } : {}),
+        // **D-12:** פרימיטיבים וקטוריים של קו/סמל מפריד — התצוגה מציירת מהם (תצוגה = PDF)
+        ...(Array.isArray(d.vector) && d.vector.length ? { vector: d.vector } : {}),
         ...(d.ink ? { ink: { ...d.ink } } : {}),
         ...(d.inkMissing ? { inkMissing: true } : {}),
         ...(d.natural ? { natural: { w: d.natural.w, h: d.natural.h } } : {}),
