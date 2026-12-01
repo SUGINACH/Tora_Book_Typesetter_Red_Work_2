@@ -587,7 +587,7 @@ function boot() {
   const mount = document.getElementById('app');
   if (!mount) return;
   injectPageBaseCss();
-  const ASSET_VERSION = '2026-12-02-d11b'; // cache-busting: מנע גרסה מיושנת מהמטמון אחרי פריסה
+  const ASSET_VERSION = '2026-12-02-d12'; // cache-busting: מנע גרסה מיושנת מהמטמון אחרי פריסה
   // **S5.2:** התעבורה מקבלת מפעל () => new Worker(url) במקום מופע קיים —
   // cancel/קריסה (terminate) נטרלו בעבר את המנוע לצמיתות; עכשיו הפוסט הבא
   // בונה מופע חדש מאותו URL (כולל ?v=). בלי זה כל בקשה אחרי ביטול הוחברה
@@ -12631,6 +12631,29 @@ function buildPreviewTab(doc, opts) {
   const bar = doc.createElement('div');
   bar.className = 'preview-bar';
 
+  // **D-04 (U-11/D-124ד/D-158): תצוגת כפולה לפי כיוון כריכה עברי.**
+  // כמו ספר עברי כרוך (כריכה מימין): עמודים אי-זוגיים בצד **שמאל**, זוגיים
+  // בצד ימין. השורה הראשונה — עמוד 1 לבדו משמאל (הגב של הכריכה מימין);
+  // אחריה הצמדים הפיזיים הפונים זה לזה: [3|2], [5|4]… — כמו בספר פתוח.
+  // עמודים ריקים (כולל ריקים מכוונים לאי-זוגי) נכנסים למקומם בכפולה.
+  // מצב ממשק בלבד (כמו גלילה אנכית/אופקית) — אינו נוגע למנוע/לייצוא.
+  let spread = false;
+  const spreadBtn = doc.createElement('button');
+  spreadBtn.type = 'button'; spreadBtn.className = 'btn btn--toggle';
+  spreadBtn.textContent = '📖 כפולה';
+  spreadBtn.setAttribute('aria-label', 'תצוגת כפולה — ספר פתוח, אי-זוגיים משמאל');
+  spreadBtn.addEventListener('click', () => {
+    spread = !spread;
+    canvas.classList.toggle('canvas--spread', spread);
+    spreadBtn.textContent = spread ? '📄 בודדים' : '📖 כפולה';
+    if (spread && horizontal) { // המצבים מוכרים הדדית — הכפולה היא אנכית
+      horizontal = false;
+      canvas.classList.remove('canvas--horizontal');
+      scrollMode.textContent = '↕ גלילה אנכית';
+    }
+    onVirtualScroll(); // חישוב טווח הרינדור מחדש לפריסה החדשה
+  });
+
   const scrollMode = doc.createElement('button');
   scrollMode.type = 'button'; scrollMode.className = 'btn btn--toggle';
   scrollMode.textContent = '↕ גלילה אנכית';
@@ -12640,6 +12663,11 @@ function buildPreviewTab(doc, opts) {
     horizontal = !horizontal;
     canvas.classList.toggle('canvas--horizontal', horizontal);
     scrollMode.textContent = horizontal ? '↔ גלילה אופקית' : '↕ גלילה אנכית';
+    if (horizontal && spread) { // אופקי מכבה כפולה — המצבים מוכרים הדדית
+      spread = false;
+      canvas.classList.remove('canvas--spread');
+      spreadBtn.textContent = '📖 כפולה';
+    }
   });
 
   const zoomOut = doc.createElement('button');
@@ -12693,7 +12721,7 @@ function buildPreviewTab(doc, opts) {
   exportBar.appendChild(mkExport('pdf', '📄 PDF', 'ייצוא PDF עם טקסט נבחר, סימניות וקישורי תוכן'));
   exportBar.appendChild(mkExport('zip', '🗜 חבילת פרויקט', 'ייצוא חבילת פרויקט ZIP (מסמך+הגדרות+הרחבות)'));
 
-  bar.appendChild(scrollMode); bar.appendChild(zoomOut); bar.appendChild(zoomPct); bar.appendChild(zoomIn); bar.appendChild(zoomFit);
+  bar.appendChild(scrollMode); bar.appendChild(spreadBtn); bar.appendChild(zoomOut); bar.appendChild(zoomPct); bar.appendChild(zoomIn); bar.appendChild(zoomFit);
   bar.appendChild(jumpInput); bar.appendChild(jumpBtn); bar.appendChild(pageIndicator);
   bar.appendChild(exportBar);
   root.appendChild(bar);
@@ -12724,6 +12752,18 @@ function buildPreviewTab(doc, opts) {
   // הנתיב היחיד — היעדר מודל הוא **שגיאה מפורשת** — לא נפילה שקטה (§2.3).
   let profileError = null;
   let scrollRaf = null;
+
+  /** **D-04:** מקום העמוד בכפולה — משתני CSS שחלים רק תחת ‎.canvas--spread
+   * (עמוד p אי-זוגי ⇒ שורה (p+1)/2 בעמודה השמאלית; זוגי ⇒ שורה p/2+1 בעמודה
+   * הימנית; עמוד 1 לבדו בשורה הראשונה). נקבע בבניית האלמנט — החלפת המצב
+   * אינה דורשת רינדור מחדש. */
+  function applySpreadSlot(el, index) {
+    const p = index + 1;
+    const row = (p % 2 === 1) ? (p + 1) / 2 : (p / 2) + 1;
+    const col = (p % 2 === 1) ? 1 : 2;
+    el.style.setProperty('--spread-row', String(row));
+    el.style.setProperty('--spread-col', String(col));
+  }
 
   /** בניית אלמנט עמוד אחד (מקור יחיד לרינדור מלא ולווירטואלי) — כולל ⏬ ולחיצה.
    * העמוד הוא עמוד PageModel והרינדור טהור מהמודל (§2.2).
@@ -12763,6 +12803,7 @@ function buildPreviewTab(doc, opts) {
     if (typeof opts.onPageElement === 'function') {
       try { opts.onPageElement(el, page.index); } catch (e) { /* עורך אינו חוסם */ }
     }
+    applySpreadSlot(el, page.index); // **D-04:** מקום בכפולה (בתוקף רק כשהמצב דלוק)
     return el;
   }
 
@@ -12772,6 +12813,7 @@ function buildPreviewTab(doc, opts) {
     ph.className = 'preview-page preview-page--placeholder';
     ph.setAttribute('data-page-index', String(i));
     ph.setAttribute('aria-hidden', 'true');
+    applySpreadSlot(ph, i); // **D-04:** מקום בכפולה גם ל-placeholder (וירטואלי)
     const page = virtual.pages[i];
     // **פרוסה 3 (§2.5) + W-2:** מידות ה-placeholder מה-PageModel — כל עמודי
     // המודל נושאים geometry; נפילה לגודל ברירת-המחדל רק אם הוא חסר.
