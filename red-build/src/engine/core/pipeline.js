@@ -403,7 +403,7 @@ function _typesetCore(rawText, settingsIn, env = {}) {
   // **Iteration-003 (legacy parity):** בפרופיל IMUD טור השוליים המכויל —
   // GEO.MARGIN_W (50.5px, margin-col של המקור). עד כאן ~101px — חרג מהשטח
   // הזמין ודרס את שולי העמוד (נמדד: אזור 76pt מול 37pt בייחוס).
-  if (settings['_layout-profile'] === 'imud' || settings._imudRaw) {
+  if (isImudProfile(settings)) {
     settings._sideNoteColWidthPx = GEO.MARGIN_W; // **G4/RC-4c:** מדויק (50.5) — כמו wrapText של המקור; עיגול ל-51 שינה נקודות שבירה
   } else {
     settings._sideNoteColWidthPx = Math.max(24, Math.min(
@@ -473,7 +473,7 @@ function _typesetCore(rawText, settingsIn, env = {}) {
       // דו-שורתיים; המנוע המאוחד מדד ברוחב מלא ⇒ פסים ארוכים נשארו שורה
       // אחת (דוח v4/F1: «ד. בשם הוצאה…» — שתי שורות בישן, אחת בחדש) ⇒
       // גובה פס שגוי והסחת עימוד. אותו רוחב תיבה כמו H2 — מקור יחיד.
-      const h23TitleW = (settings['_layout-profile'] === 'imud' || settings._imudRaw) && (t.level === 2 || t.level === 3)
+      const h23TitleW = isImudProfile(settings) && (t.level === 2 || t.level === 3)
         ? H23_TITLE_W
         : null;
       const wLimit = h23TitleW != null ? h23TitleW
@@ -748,7 +748,7 @@ function _typesetCore(rawText, settingsIn, env = {}) {
     // לא מתחילה בסוגריים, המילה הראשונה בלי סמן הערה (S4.13/S6.0/F1).
     // **היקף:** IMUD בלבד — ב-DP מנגנון ה-drop הגיאומטרי-ניטרלי של RED
     // (applyDropWord) נשאר כפי שננעל.
-    const imudWin = !!(settings['_layout-profile'] === 'imud' || settings._imudRaw)
+    const imudWin = isImudProfile(settings)
       && String(settings['first-word-mode'] || '') === 'drop';
     let winSpec = null;
     if (imudWin) {
@@ -1026,14 +1026,14 @@ function _typesetCore(rawText, settingsIn, env = {}) {
     // לא מספרי שורות. נצרך ב-legacy-settings-map ל-count-toc-pages).
     if (settings['toc-general-enabled'] !== false) {
       const model = buildTocModel(headingsAll.filter(h => h.level >= 1 && h.level <= 6), settings);
-      const imudTocProf = !!(settings['_layout-profile'] === 'imud' || settings._imudRaw);
+      const imudTocProf = isImudProfile(settings);
       numberRows(model.rows, imudTocProf ? (settings['toc-count-row-numbers'] === true) : (settings['general-toc-count-numbering'] !== false));
       const built = buildTocPages(model, 'toc-general', imudTocProf ? 'תוכן עניינים כללי' : 'תוכן העניינים', settings, measureToc, lineHToc, { ledger, eventLog, measureOfFamily: measureOfFamilyToc });
       tocPagesAll = tocPagesAll.concat(built.pages);
     }
     if (settings['toc-detail-enabled'] !== false) {
       const model = buildTocModel(headingsAll.filter(h => h.level >= 2 && h.level <= 6), settings);
-      const imudTocProf2 = !!(settings['_layout-profile'] === 'imud' || settings._imudRaw);
+      const imudTocProf2 = isImudProfile(settings);
       numberRows(model.rows, imudTocProf2 ? (settings['toc-count-row-numbers'] === true) : (settings['detailed-toc-count-numbering'] !== false));
       const built = buildTocPages(model, 'toc-detail', imudTocProf2 ? 'תוכן עניינים מפורט' : 'תוכן העניינים המפורט', settings, measureToc, lineHToc, { ledger, eventLog, measureOfFamily: measureOfFamilyToc });
       tocPagesAll = tocPagesAll.concat(built.pages);
@@ -1315,7 +1315,7 @@ function _typesetCore(rawText, settingsIn, env = {}) {
       // בצד המקור (כמו F11 במורשת §3561) כדי שהשוואת הרב-קבוצה תהיה הוגנת.
       // **היקף (Iteration-003):** טרנספורמציית הפיצול רלוונטית רק כשה-h1 נצרך
       // לשער (פרופיל IMUD); ב-DP הכותרת זורמת כמות שהיא ושני הצדדים זהים.
-      const imudSrc = !!(settings && (settings['_layout-profile'] === 'imud' || settings._imudRaw));
+      const imudSrc = isImudProfile(settings);
       if (imudSrc && t.type === 'heading' && Number(t.level) === 1) {
         const parts = String(t.text || '').split(/[-–—]/).map(x => x.trim()).filter(Boolean);
         if (parts.length >= 2) return wordSeq(parts[0] + ' ' + parts.slice(1).join(' - '));

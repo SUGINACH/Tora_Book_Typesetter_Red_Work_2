@@ -1,5 +1,6 @@
 // src/engine/core/materialize.js — **שלב 8 (§4.1): materialization חד-פעמי של הגאומטריה**
 'use strict';
+const { isImudProfile } = require('../layout/page-templates'); // **C-09 / D-131:** מקור יחיד לפרופיל (במקום בדיקת _layout-profile/_imudRaw)
 
 /**
  * **מקור גיאומטריה יחיד:** הרנדרר החי (DOM) ממקם שורות בזרימת CSS; הפרויקטור
@@ -421,7 +422,7 @@ function projectPage(page, settings, apiOrOpts) {
   // (tpl.width−60−w / 60; פער 116..153px). סלוט המרכז נשאר ממורכז-עמוד —
   // תואם את הייחוס גם כך. ה-x הוא שפת המילה (שמאל) — הסלוט נצייר כמילה
   // אחת ב-PDF וה-DOM ממורכז בתיבת רוחב-הטקסט.
-  const imudHdr = !!(settings && (settings['_layout-profile'] === 'imud' || settings._imudRaw));
+  const imudHdr = isImudProfile(settings);
   if (page.header && page.header.slots) {
     if (page.headerSlotGeo && page.headerSlotGeo.slots) {
       out.header = {
@@ -592,9 +593,10 @@ function colWidthOf(tpl) {
 function fnNoteSizePt(settings) {
   // **Iteration-003 (legacy parity):** בפרופיל IMUD גודל גוף ההערה מהמקור
   // (s-note-body=9 — SZ.fnBody של המורשת); מחוץ ל-IMUD — 0.8× הגוף כמקודם.
-  if (settings && (settings['_layout-profile'] === 'imud' || settings._imudRaw)) {
-    const rawFn = Number(settings._imudRaw && settings._imudRaw['s-note-body']);
-    if (Number.isFinite(rawFn) && rawFn > 0) return rawFn;
+  if (isImudProfile(settings)) {
+    // **C-09 / D-131:** מהרישום (footnote-body-size-pt = 9, מיובא מ-s-note-body) — לא מ-_imudRaw
+    const fnSize = Number(settings['footnote-body-size-pt']);
+    if (Number.isFinite(fnSize) && fnSize > 0) return fnSize;
   }
   return settings['body-font-size-pt'] * 0.8;
 }

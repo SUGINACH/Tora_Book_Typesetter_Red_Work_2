@@ -1,5 +1,6 @@
 // src/engine/decoration/folio.js — Page numbering: Hebrew letters, frames, positions, initial value (REQ-HDR-03/04, S9)
 'use strict';
+const { isImudProfile } = require('../layout/page-templates'); // **C-09 / D-131:** מקור יחיד לפרופיל (במקום בדיקת _layout-profile/_imudRaw)
 
 const UNITS = ['', 'א', 'ב', 'ג', 'ד', 'ה', 'ו', 'ז', 'ח', 'ט'];
 const TENS = ['', 'י', 'כ', 'ל', 'מ', 'נ', 'ס', 'ע', 'פ', 'צ'];
@@ -173,7 +174,7 @@ function assignNumbers(pages, settings) {
     // כל 88 פתיחות הייחוס עם פוליו; נמדדו גם בפורט המורשת). D-91: התנהגות
     // המקור היא המפרס — הכותרות העליונות של הפתיחות הושבו כבר ב-03.11(ד)
     // מאותו שורש; הפוליו מושב כאן. DP נשאר על D-36 (נעול ב-NC-04/s9).
-    const imud = !!(settings && (settings['_layout-profile'] === 'imud' || settings._imudRaw));
+    const imud = isImudProfile(settings);
     const suppressDisplay = p.chapterOpening === true && !imud;
     // D-62: show-numbering של עמודי תוכן־העניינים (מוחל רק כשנספרים)
     // **D-125 (Q-11, 01.12) — בחירה (2) אילו עמודים (הנספרים) מציגים את המספר:**

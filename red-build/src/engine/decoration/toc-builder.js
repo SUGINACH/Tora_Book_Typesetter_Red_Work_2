@@ -1,5 +1,6 @@
 // src/engine/decoration/toc-builder.js — TOC general/detail pages, streams, dots, anchors (REQ-HDR-05, S9)
 'use strict';
+const { isImudProfile } = require('../layout/page-templates'); // **C-09 / D-131:** מקור יחיד לפרופיל (במקום בדיקת _layout-profile/_imudRaw)
 
 /**
  * **S9 (D-62) — עמודי תוכן־העניינים אמיתיים.** עד S8 נבנו רשומות בלבד (r.toc) בלי
@@ -207,10 +208,12 @@ function buildTocPages(model, pageType, title, settings, measure, lineHeight, io
   }
 
   const prefix = pageType === 'toc-detail' ? 'dtoc' : 'gtoc';
-  const raw = settings && settings._imudRaw ? settings._imudRaw : {};
+  // **C-09 / D-131:** גודל שורת התוכן מהרישום (toc-general/detail-level-N-size-pt;
+  // מיובא מ-s-gtoc-N / s-dtoc-N של המקור) — לא מ-_imudRaw.
+  const sizeKey = (level) => `toc-${prefix === 'dtoc' ? 'detail' : 'general'}-level-${level}-size-pt`;
   const sizeOf = (level, imud) => {
-    const rawSize = Number(raw[`s-${prefix}-${level}`]);
-    if (imud && Number.isFinite(rawSize) && rawSize > 0) return rawSize;
+    const regSize = Number(settings && settings[sizeKey(level)]);
+    if (imud && Number.isFinite(regSize) && regSize > 0) return regSize;
     const coreSize = SZ_CORE.tocLevel[level];
     return imud && Number.isFinite(coreSize) ? coreSize : levelSizePt(level);
   };
@@ -469,7 +472,7 @@ function insertTocPages(pages, tocPages, settings, io = {}) {
   // **Iteration-003 (legacy parity — סדר ההרכבה של המקור, §3343):**
   // שערים (ראשי+אחורי) → תוכן כללי → גוף עד שער-המשנה הראשון (כולל) →
   // תוכן מפורט → שאר הגוף.
-  const imudAssembly = !!(settings && (settings['_layout-profile'] === 'imud' || settings._imudRaw));
+  const imudAssembly = isImudProfile(settings);
   const gtoc = tocPages.filter(p => p.type === 'toc-general');
   const dtoc = tocPages.filter(p => p.type === 'toc-detail');
   let at = 0;

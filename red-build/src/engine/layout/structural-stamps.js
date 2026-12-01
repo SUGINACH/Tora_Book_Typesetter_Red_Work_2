@@ -1,5 +1,6 @@
 // src/engine/layout/structural-stamps.js — הטבעת גיאומטריית התוכן המבני בזמן התכנון (שלב 8, §4.1)
 'use strict';
+const { isImudProfile } = require('./page-templates'); // **C-09 / D-131:** מקור יחיד לפרופיל (במקום בדיקת _layout-profile/_imudRaw)
 
 /**
  * **מדידה אחת לתוכן המבני — לפני ההחלטות הסופיות ולא בהקרנה.**
@@ -76,12 +77,12 @@ function stampTocLayout(page, settings, measure, measureFor) {
     const top = first ? TOC_FIRST_TOP : TOC_CONT_TOP;
     const bottom = TOC_STRETCH_BOTTOM;
     const prefix = page.type === 'toc-detail' ? 'dtoc' : 'gtoc';
-    const raw = settings && settings._imudRaw ? settings._imudRaw : {};
     const levelOf = row => row.kind === 'group' ? Math.max(...row.items.map(it => it.level))
       : (row.level != null ? row.level : 3);
+    // **C-09 / D-131:** גודל השורה מהרישום (toc-general/detail-level-N-size-pt) — לא מ-_imudRaw.
     const sizeOfLevel = level => {
-      const rawSize = Number(raw[`s-${prefix}-${level}`]);
-      if (Number.isFinite(rawSize) && rawSize > 0) return rawSize;
+      const regSize = Number(settings[`toc-${prefix === 'dtoc' ? 'detail' : 'general'}-level-${level}-size-pt`]);
+      if (Number.isFinite(regSize) && regSize > 0) return regSize;
       return Number(SZ_CORE.tocLevel[level]) || 10.5;
     };
     // **Iteration-003 (legacy parity — גופן שורות ה-TOC):** כמו legacy-projector
@@ -378,7 +379,7 @@ function stampShaarLayout(page, settings, measure, measureFor) {
   // המילולית כמפתח גופן — הייחוס מציג מהדורה/מחבר/המשך-כותרת-משנה ב-David
   // Libre רגיל (לא Bold). המדידה כבר מילולית (measureOfFamily) — כעת גם
   // הרינדר: תצוגה=ייצוא. ב-DP נשמרת המנהרה התפקידית (עיצוב RED המקורי).
-  const imudProf = !!(settings && (settings['_layout-profile'] === 'imud' || settings._imudRaw));
+  const imudProf = isImudProfile(settings);
   const shaarKeyOf = (fam) => (imudProf ? literalFamilyKeyOf(fam) : familyFontKeyOf(fam));
   const b = model.box;
   const tpl = page.template;
@@ -462,7 +463,7 @@ function stampHeaderSlots(page, settings, measure, measureFor) {
   const geo = headerGeometry(page);
   // **RC-HDR2-20261127:** עוגן הבסיס בפרופיל IMUD — GEO.HEADER_BASELINE (71.9px),
   // מעל קו המפריד (82.67px) כמו בייחוס. משוחזר לאחר ש-RC-HDR הקודם הסירו בטעות.
-  const imudHdr = !!(settings && (settings['_layout-profile'] === 'imud' || settings._imudRaw));
+  const imudHdr = isImudProfile(settings);
   let hdrAnchor = null;
   if (imudHdr) {
     const { GEO } = require('../core/imud-geometry');
@@ -529,7 +530,7 @@ function stampFolioGeometry(page, settings, measure, measureFor) {
   // y=818.8 מול 791.2). העוגן המכויל = GEO.FOLIO_BASELINE (1054.5px —
   // «עמודון: y0=783.82pt בייחוס»; עם 11pt גיליון: glyph-top=791.2pt במדויק) —
   // כמו HEADER_BASELINE לכותרת העליונה. ההיסט מוחל על y ו-baselineY כאחד.
-  const imudFolio = !!(settings && (settings['_layout-profile'] === 'imud' || settings._imudRaw));
+  const imudFolio = isImudProfile(settings);
   if (imudFolio && geo.baselineY != null) {
     const { GEO } = require('../core/imud-geometry');
     const dy = GEO.FOLIO_BASELINE - geo.baselineY;
@@ -597,7 +598,7 @@ function stampEndnoteHeading(page, settings, measure, measureFor) {
 function stampSimanBands(pages, settings, measure, stamped, measureFor) {
   // **היקף:** פרופיל IMUD בלבד — פס הסימן הוא חוזה המקור (h2-auto-siman);
   // ב-DP אין פסי סימן והחותמת אינה רצה.
-  const imudProf = !!(settings && (settings['_layout-profile'] === 'imud' || settings._imudRaw));
+  const imudProf = isImudProfile(settings);
   if (!imudProf) return 0;
   const raw = (settings && settings._imudRaw) || {};
   const autoSiman = raw['h2-auto-siman'] !== false && raw['h2-auto-siman'] !== 'false';

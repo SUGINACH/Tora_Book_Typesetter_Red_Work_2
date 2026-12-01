@@ -1,5 +1,6 @@
 // src/engine/decoration/gate-design.js — עיצוב שערים מכויל + כלל כותרת עליונה
 'use strict';
+const { isImudProfile } = require('../layout/page-templates'); // **C-09 / D-131:** מקור יחיד לפרופיל (במקום בדיקת _layout-profile/_imudRaw)
 
 /**
  * **Iteration-003 (legacy parity — D-89 "אין שערים"):** פורט ברירות-המחדל
@@ -25,7 +26,7 @@ const { GEO } = require('../core/imud-geometry');
  * בפרופיל DP אין עיצוב שערים ואין כלל כותרת (כפי שננעל בקורפוסים). */
 function planGateDesign(page, settings) {
   if (!page || !page.type) return [];
-  if (!(settings && (settings['_layout-profile'] === 'imud' || settings._imudRaw))) return [];
+  if (!isImudProfile(settings)) return [];
   const out = [];
   const dec = (o) => out.push(o);
   const raw = (settings && settings._imudRaw) || {};
@@ -45,9 +46,11 @@ function planGateDesign(page, settings) {
     const subBlock = page.shaarLayout
       && page.shaarLayout.blocks.find(b => String(b.cls || '').includes('book-subtitle'));
     if (subBlock) {
-      const style = raw['shaar-sub-divider'] && raw['shaar-sub-divider'] !== 'none'
-        ? (String(raw['shaar-sub-divider']).startsWith('ext_') || String(raw['shaar-sub-divider']).endsWith('.svg')
-          ? 'imud:divider:' + raw['shaar-sub-divider'] : raw['shaar-sub-divider'])
+      // **C-09 / D-131:** המפתח הרשום shaar-sub-divider (מיובא מאותו שם) — לא מ-_imudRaw
+      const subDiv = settings['shaar-sub-divider'];
+      const style = subDiv && subDiv !== 'none'
+        ? (String(subDiv).startsWith('ext_') || String(subDiv).endsWith('.svg')
+          ? 'imud:divider:' + subDiv : subDiv)
         : 'shaar-wave';
       dec({ x: 175.7, y: subBlock.yTop - 40.8, w: 140, h: 25, kind: 'shaar-divider', kindStyle: style });
     }

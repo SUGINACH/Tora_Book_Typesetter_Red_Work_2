@@ -350,7 +350,8 @@ function readConfig(imudRaw, settings) {
     'f-note-title': 'f-note-title',
     's-note-title': 's-note-title',
     'f-note-body': 'f-note-body-font',
-    's-note-body': 'f-note-body-size-pt',
+    's-note-body': 'footnote-body-size-pt', // **C-09 / D-131:** מפתח רשום
+    'show-back-shaar': 'shaar-back-enabled', // **C-09 / D-131:** מפתח רשום (במקום raw)
     'note-numbering-style': 'footnote-marker-style',
     'note-marker-type': null, // ui-state
     'note-marker-size': 'note-marker-size',
@@ -363,14 +364,14 @@ function readConfig(imudRaw, settings) {
     'hdr-title-split': 'split-book-title',
     // TOC
     'enable-general-toc': 'enable-general-toc', 'enable-detailed-toc': 'enable-detailed-toc',
-    'f-gtoc-1': 'f-gtoc-1', 's-gtoc-1': 's-gtoc-1', 'f-gtoc-2': 'f-gtoc-2', 's-gtoc-2': 's-gtoc-2',
-    'f-gtoc-3': 'f-gtoc-3', 's-gtoc-3': 's-gtoc-3', 'f-gtoc-4': 'f-gtoc-4', 's-gtoc-4': 's-gtoc-4',
-    'f-gtoc-5': 'f-gtoc-5', 's-gtoc-5': 's-gtoc-5', 'f-gtoc-6': 'f-gtoc-6', 's-gtoc-6': 's-gtoc-6',
-    'f-gtoc-7': 'f-gtoc-7', 's-gtoc-7': 's-gtoc-7',
-    'f-dtoc-1': 'f-dtoc-1', 's-dtoc-1': 's-dtoc-1', 'f-dtoc-2': 'f-dtoc-2', 's-dtoc-2': 's-dtoc-2',
-    'f-dtoc-3': 'f-dtoc-3', 's-dtoc-3': 's-dtoc-3', 'f-dtoc-4': 'f-dtoc-4', 's-dtoc-4': 's-dtoc-4',
-    'f-dtoc-5': 'f-dtoc-5', 's-dtoc-5': 's-dtoc-5', 'f-dtoc-6': 'f-dtoc-6', 's-dtoc-6': 's-dtoc-6',
-    'f-dtoc-7': 'f-dtoc-7', 's-dtoc-7': 's-dtoc-7',
+    'f-gtoc-1': 'f-gtoc-1', 's-gtoc-1': 'toc-general-level-1-size-pt', 'f-gtoc-2': 'f-gtoc-2', 's-gtoc-2': 'toc-general-level-2-size-pt',
+    'f-gtoc-3': 'f-gtoc-3', 's-gtoc-3': 'toc-general-level-3-size-pt', 'f-gtoc-4': 'f-gtoc-4', 's-gtoc-4': 'toc-general-level-4-size-pt',
+    'f-gtoc-5': 'f-gtoc-5', 's-gtoc-5': 'toc-general-level-5-size-pt', 'f-gtoc-6': 'f-gtoc-6', 's-gtoc-6': 'toc-general-level-6-size-pt',
+    'f-gtoc-7': 'f-gtoc-7', 's-gtoc-7': 'toc-general-level-7-size-pt',
+    'f-dtoc-1': 'f-dtoc-1', 's-dtoc-1': 'toc-detail-level-1-size-pt', 'f-dtoc-2': 'f-dtoc-2', 's-dtoc-2': 'toc-detail-level-2-size-pt',
+    'f-dtoc-3': 'f-dtoc-3', 's-dtoc-3': 'toc-detail-level-3-size-pt', 'f-dtoc-4': 'f-dtoc-4', 's-dtoc-4': 'toc-detail-level-4-size-pt',
+    'f-dtoc-5': 'f-dtoc-5', 's-dtoc-5': 'toc-detail-level-5-size-pt', 'f-dtoc-6': 'f-dtoc-6', 's-dtoc-6': 'toc-detail-level-6-size-pt',
+    'f-dtoc-7': 'f-dtoc-7', 's-dtoc-7': 'toc-detail-level-7-size-pt',
     // Shaar
     'show-main-shaar': 'show-main-shaar', 'show-back-shaar': 'show-back-shaar', 'show-sub-shaar': 'show-sub-shaar',
     'count-shaar-pages': 'count-shaar-pages', 'count-toc-pages': 'count-toc-pages',

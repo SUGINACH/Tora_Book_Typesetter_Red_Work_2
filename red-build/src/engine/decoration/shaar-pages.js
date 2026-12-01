@@ -1,5 +1,6 @@
 // src/engine/decoration/shaar-pages.js — Structural shaar page insertion: PT-01/02/03 (S8)
 'use strict';
+const { isImudProfile } = require('../layout/page-templates'); // **C-09 / D-131:** מקור יחיד לפרופיל (במקום בדיקת _layout-profile/_imudRaw)
 
 /**
  * הכנסת עמודי שער לרצף העמודים — החלטה מבנית (L4), לא עיטורית:
@@ -136,7 +137,7 @@ function insertShaarPages(pages, blocks, settings, customDefs) {
         // מוצג בשער (shaarInfo → shaarLayout). עמוד שהתרוקן כליל מוסר.
         // **היקף:** פרופיל IMUD בלבד — חוזה המקור. בפרופיל DP הכותרת זורמת
         // בעמוד הפתיחה כפי שננעל בקורפוסים.
-        const imudProf = !!(settings && (settings['_layout-profile'] === 'imud' || settings._imudRaw));
+        const imudProf = isImudProfile(settings);
         const h1Lines = [];
         if (imudProf) {
           for (const col of pg.columns) {

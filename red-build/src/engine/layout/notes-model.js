@@ -1,5 +1,6 @@
 // src/engine/layout/notes-model.js — שלב 6 פרוסה 2: מודל הערות מאוחד (חוזה מקור/עוגן + מדידה קנונית)
 'use strict';
+const { isImudProfile } = require('./page-templates'); // **C-09 / D-131:** מקור יחיד לפרופיל (במקום בדיקת _layout-profile/_imudRaw)
 
 /**
  * **חוזה ההערות האחיד (הוראת שלב 6 §§7-10):** כל סוגי ההערות — שוליים (מרזב),
@@ -86,7 +87,7 @@ function measureContextFor(kind, settings, opts = {}, measure = null) {
     // **Iteration-003 (legacy parity):** בפרופיל IMUD הערת-הצד ב-6pt המכויל
     // (SZ_CORE.marginNote — נמדד בייחוס: ToraMargin 6pt; s-note-body=9 של
     // המקור אינו נצרך שם, כמו f-gtoc).
-    const imudProf = !!(settings && (settings['_layout-profile'] === 'imud' || settings._imudRaw));
+    const imudProf = isImudProfile(settings);
     const sizePt = Number(opts.sizePt) > 0 ? Number(opts.sizePt)
       : (imudProf ? (Number(SZ_CORE.marginNote) || 6) : bodyPt * 0.75);
     // **תיקון H7/side-heading (29.11, פריסת-על P1 — ריווח מילים בכותרות הצד):**

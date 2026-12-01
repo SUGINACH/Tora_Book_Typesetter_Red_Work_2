@@ -1,5 +1,6 @@
 // src/engine/line/line-model.js — LineModel קנוני: הרכבה, justify חד-פעמי, שחזור (שלב 4)
 'use strict';
+const { isImudProfile } = require('../layout/page-templates'); // **C-09 / D-131:** מקור יחיד לפרופיל (במקום בדיקת _layout-profile/_imudRaw)
 
 /**
  * **חוזה:** spec/00 §4.1-10 — "לשמור לכל שורה: ordered fragments, source mapping,
@@ -43,7 +44,7 @@ const LINE_MODEL_VERSION = 'line-model-v2(floats+justify-policy+gap-chars)';
  *  לכל מסמך, מאותו מקור הגדרות — לא ענף לפי עמוד/טקסט. */
 function breakPolicyOf(settings) {
   const s = settings || {};
-  const isImud = s['_layout-profile'] === 'imud' || s._imudRaw != null;
+  const isImud = isImudProfile(s);
   return isImud ? 'greedy' : 'optimal';
 }
 

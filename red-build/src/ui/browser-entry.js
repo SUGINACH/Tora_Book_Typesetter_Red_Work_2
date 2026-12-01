@@ -13,6 +13,7 @@ const { WorkerEngineClient } = require('./worker-client');
 const { createImudLibrary } = require('./imud-library');
 const { createSettingsPersistence } = require('./settings-persistence'); // **S6.1 (פער 2):** SRS §17.1
 const { BASE_CSS } = require('../engine/output/html-export');
+const { getDefaultSettings } = require('../engine/core/settings-registry'); // **C-09 / D-131:** ערכת השערים בעלייה
 
 /** **03.11(ג) תיקון קטסטרופת התצוגה:** הזרקת BASE_CSS — מקור הכללים של העמודים
  * (טורים/שורות/פסים/עיטורים/שערים) המשמש את הייצוא העצמאי — גם לתצוגה החיה.
@@ -198,30 +199,25 @@ function boot() {
   // את האפליקציה בפרופיל המאוחד (PageModel renderer). זהו מתג ביקורת בלבד:
   // ברירת המחדל של המשתמש אינה משתנה (עמוד רגיל = legacy, כמו קודם).
   const auditUnified = /[?&]engine=unified\b/.test(String((typeof location !== 'undefined' && location && location.search) || ''));
-  const bootLegacy = !auditUnified && imud.loadFontCatalog().then(() => imud.loadLegacyDefaults());
-  (auditUnified ? Promise.resolve({ settings: {}, report: { note: 'unified-audit-boot' } }) : bootLegacy).then(async ({ settings: imported, report }) => {
-    // **S6.2 (בקשת משתמש — "האם כל העיטורים, שערים... יובאו?"): ערכת הנושא
-    // הפעילה של המקור.** ברירת המחדל של המקור היא active-theme-select =
-    // "json_theme_40" — כלומר עמודי השערים נולדים עם רקע מעוצב (שער ראשי/
-    // משנה/אחורי של ערכה 40), לא טקסט על רקע ריק. עד כאן ההגדרה מופתה כ-ui-state
-    // והושמטה — עכשיו היא ממומשת: פענוח מספר הערכה, רישום שלושת השערים
-    // בשני הצדדים (UI לתצוגה + Worker לייצוא) ומיזוג ההפניות להגדרות האתחול.
-    // כישלון (ספרייה חסרה) אינו חוסם — השערים נשארים טקסטואליים, מתועד.
+  // **C-09 / D-131 (שכבת ברירות מחדל אחת):** בעלייה אין עוד ייבוא IMUD — ברירות
+  // המחדל הן הרישום (settings-registry), זהות לערכי האתר. נטענים רק הגופנים
+  // (קטלוג, גופן החלון, גופן הכותרות) וערכת השערים שברישום (imud-theme-set =
+  // ערכה 40 של המקור — S6.2: שערים עם רקע מעוצב). ייבוא IMUD נשאר כמייבא
+  // לקבצי הגדרות ישנים ולכפתור «ברירות המקור» בלוח בלבד.
+  const bootDefaults = !auditUnified && imud.loadFontCatalog().then(() => imud.loadBootFonts());
+  (auditUnified ? Promise.resolve() : bootDefaults).then(async () => {
+    const imported = {};
     try {
-      const raw = imported && imported._imudRaw ? imported._imudRaw : {};
-      const m = String(raw['active-theme-select'] || '').match(/json_theme_(\d+)/);
-      if (m && typeof imud.ensureThemeSet === 'function') {
-        const refs = await imud.ensureThemeSet(Number(m[1]));
+      const setNo = auditUnified ? 0 : Number(getDefaultSettings()['imud-theme-set']);
+      if (setNo > 0 && typeof imud.ensureThemeSet === 'function') {
+        const refs = await imud.ensureThemeSet(setNo);
         if (refs && Object.keys(refs).length) Object.assign(imported, refs);
       }
     } catch (e) { /* ספריית השערים לא זמינה — שערים טקסטואליים, מתועד */ }
     return app.applyLegacyDefaults(imported, { source: 'boot', retypeset: false })
       .then(() => {
-        // **S6.2 (תיקון D):** אישור חיובי גלוי — המשתמש רואה שברירות המחדל
-        // המקוריות הוחלו בפועל (לא רק בשקט). בלי זה אין דרך לדעת שהאתחול
-        // הצליח עד לעימוד.
-        const fonts = report && report.mapped != null ? ` · ${report.mapped} הגדרות מהמקור` : '';
-        app.status.setNotice(`ברירות המחדל המקוריות הוחלו — גופנים, שערים וכותרות${fonts}.`);
+        // אישור גלוי שהאתחול הושלם (S6.2 תיקון D).
+        app.status.setNotice('ברירות המחדל הוחלו — גופנים, שערים וכותרות.');
       });
   }).then(() => {
     // **S6.1 (פער 2 — SRS §17.1):** אחרי החלת ברירות המחדל (הבסיס) — שחזור

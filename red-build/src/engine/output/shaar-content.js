@@ -1,5 +1,6 @@
 // src/engine/output/shaar-content.js — מודל תוכן עמודי השער (03.11(ד))
 'use strict';
+const { isImudProfile } = require('../layout/page-templates'); // **C-09 / D-131:** מקור יחיד לפרופיל (במקום בדיקת _layout-profile/_imudRaw)
 
 /**
  * **מקור יחיד (F-09) לתוכן המובנה של עמודי השער** — פורט renderMainShaar/
@@ -30,7 +31,7 @@ const PT = (v) => v * (96 / 72); // "mm-ish" units of the legacy calibration →
 
 /** תיבת השער לפי הסוג — מיקומי המקור (מ"מ → פיקסלים). */
 function shaarBoxOf(type, settings) {
-  const imudProf = !!(settings && (settings['_layout-profile'] === 'imud' || settings._imudRaw));
+  const imudProf = isImudProfile(settings);
   const mode = imudProf ? 'fixed' : null;
   const mm = (v) => Math.round(v * MM_TO_PX);
   if (type === 'shaar-main') {
@@ -80,7 +81,7 @@ function buildShaarBlocks(page, settings, metadata) {
     // **Iteration-003 (legacy parity):** בס״ד/שורת-שנה — תכונת פרופיל DP בלבד.
     // שער ה-IMUD של המקור אינו מציג אף אחד מהם (נמדד בייחוס עמ' 1: חמש
     // שורות בלבד — כותרת/נושא/תיאור/מהדורה/מחבר).
-    const imudProf = !!(settings && (settings['_layout-profile'] === 'imud' || settings._imudRaw));
+    const imudProf = isImudProfile(settings);
     if (!imudProf) {
       B.push({ cls: 'bsd-header', text: 'בס״ד', sizePt: num(settings['shaar-year-size-pt']), bold: true, letterSpacingPx: 5 });
     }
@@ -107,7 +108,7 @@ function buildShaarBlocks(page, settings, metadata) {
     }
   } else if (page.type === 'shaar-sub') {
     const { titleMain, titleSub } = splitPartTitle(page.shaarInfo && page.shaarInfo.title);
-    const imudProf = !!(settings && (settings['_layout-profile'] === 'imud' || settings._imudRaw));
+    const imudProf = isImudProfile(settings);
     if (imudProf) {
       // **Iteration-003:** גודל הכותרת מההגדרות (s-h1 ⇒ heading-1-size-pt; 50 במקור)
       const h1Size = num(settings['heading-1-size-pt']);
@@ -134,7 +135,7 @@ function buildShaarBlocks(page, settings, metadata) {
     const publisher = settings['imud-book-back-publishing'] || meta['פרטי הוצאה לאור'] || '';
     const contact = settings['imud-book-back-contact'] || meta['פרטי קשר'] || '';
     const extra = settings['imud-book-back-extra'] || meta['פרטים נוספים'] || '';
-    const imudProf = !!(settings && (settings['_layout-profile'] === 'imud' || settings._imudRaw));
+    const imudProf = isImudProfile(settings);
     const pushSection = (value, sizePt, yTop) => {
       String(value).split('\n').map(l => l.trim()).filter(Boolean)
         .forEach(l => B.push({ cls: 'back-shaar-text-line', text: l, sizePt, ...(imudProf && yTop != null ? { yTop } : {}) }));

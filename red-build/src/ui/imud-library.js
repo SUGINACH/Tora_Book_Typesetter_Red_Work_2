@@ -317,6 +317,14 @@ function createImudLibrary(engine) {
    * הגופן מותקן במערכת; הוכח מסימון הייחוס: 116 מילות-חלון ברוחב
    * FrankReal-Bold בדיוק 0.03px). בלי זה — המדידה והתצוגה נופלות לגופן
    * הגוף ושורות 0–1 של כל פסקת-חלון נשברות אחרת. */
+  /** **C-09 / D-131:** גופני האתחול בלבד — בלי ייבוא הגדרות IMUD (ברירות המחדל הן
+   * הרישום). גופן החלון (S4.15) וגופן הכותרות (S4.26) נרשמים כמו ב-loadLegacyDefaults. */
+  async function loadBootFonts() {
+    if (!fontCatalog.loaded) await loadFontCatalog().catch(() => {});
+    try { await loadWindowFont(); } catch (e) { /* אין FrankReal-Bold — fallback */ }
+    try { await loadHeadingFont(); } catch (e) { /* אין DavidLibre-Bold — fallback */ }
+  }
+
   async function loadLegacyDefaults() {
     if (!fontCatalog.loaded) await loadFontCatalog().catch(() => {});
     const legacy = await fetchJson(`${BASE}/default_settings.json`);
@@ -485,7 +493,7 @@ function createImudLibrary(engine) {
     return fontCatalog.loaded ? new Set(fontCatalog.byFamily.keys()) : null;
   }
 
-  return { loadFontCatalog, loadFont, loadDefaultExportFont, listDesigns, ensureDesign, ensureThemeSet, loadLegacyDefaults, loadHeadingFont, exportFontCss, resolveFamily, loadFontStack, catalogFamilies, listSettingSets, loadSettingSet, fontStatus, catalogEntries, shapedFontProvider };
+  return { loadFontCatalog, loadFont, loadDefaultExportFont, listDesigns, ensureDesign, ensureThemeSet, loadLegacyDefaults, loadBootFonts, loadHeadingFont, exportFontCss, resolveFamily, loadFontStack, catalogFamilies, listSettingSets, loadSettingSet, fontStatus, catalogEntries, shapedFontProvider };
 }
 
 module.exports = { createImudLibrary, DESIGN_FILES };

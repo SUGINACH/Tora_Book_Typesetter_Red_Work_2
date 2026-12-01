@@ -1,5 +1,6 @@
 // src/engine/layout/balancing.js — AutoQuality (Gold port, שלוש שכבות) + איזון גלובלי אופטימלי (EXT-8) + chapter-end modes
 'use strict';
+const { isImudProfile } = require('./page-templates'); // **C-09 / D-131:** מקור יחיד לפרופיל (במקום בדיקת _layout-profile/_imudRaw)
 
 /**
  * AQ: stretchBy{Word,Letter,Heading}Spacing עם caps מוצהרים;
@@ -368,7 +369,7 @@ function autoQualityPass(pages, settings, eventLog) {
       // הטור עד +5% — ה"שורות הדלילות" שדווחו (נמדד: פיץ' דומיננטי 17.0pt
       // מול 16.08 הקבוע בייחוס; היסטוגרמת הייחוס: 16.0 דומיננטי, המתיחה
       // מרוכזת בזנב). ב-DP — מנגנון ה-AQ המלא נשאר כפי שננעל בקורפוסים.
-      const imudProf = !!(settings && (settings['_layout-profile'] === 'imud' || settings._imudRaw));
+      const imudProf = isImudProfile(settings);
       if (imudProf) {
         if (deficit > 4 && deficit <= 48 && mayStretch) {
           // זנב הבלוק האחרון — רצף שורות מהסוף באותו tokenId (לא פס קבוע)

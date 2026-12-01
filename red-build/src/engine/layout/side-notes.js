@@ -1,6 +1,7 @@
 // src/engine/layout/side-notes.js — H7 side-notes / marginalia full contract (REQ-FN-05/06, S7.1.2)
 // **שלב 6 פרוסה 2 (§8 בהוראה): הקצאה אנכית משותפת מהחותמות + trace דטרמיניסטי.**
 'use strict';
+const { isImudProfile } = require('./page-templates'); // **C-09 / D-131:** מקור יחיד לפרופיל (במקום בדיקת _layout-profile/_imudRaw)
 
 /**
  * הערות צד (H7) ופריטי עוגן מורחבים (תיבות מידע — דרך registry):
@@ -96,7 +97,7 @@ function placeSideNotes(pages, settings, measureFn, hooks = {}) {
   // מהייחוס בהמרה הנכונה (MediaBox כולל 3מ״מ bleed: pt→px דרך (pt−8.5)/0.75):
   // מרכזי כל 11,840 השורות = 711.55/81.95px — מרכזי העמודות בדיוק (סטייה 0.00;
   // הערכת הביניים של "היסס פנימי 8.85px" נבעה מהמרת סקאלה שגויה ונסוגה).
-  const imudProf = !!(settings && (settings['_layout-profile'] === 'imud' || settings._imudRaw));
+  const imudProf = isImudProfile(settings);
   const marginNoteX = (page, side, colW) => {
     if (imudProf) return side === 'right' ? GEO.MARGIN_R_X : GEO.MARGIN_L_X;
     // recto: שוליים חיצוניים בצד שמאל (RTL); verso: בצד ימין

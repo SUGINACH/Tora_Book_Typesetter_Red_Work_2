@@ -344,7 +344,7 @@ const DISPOSITIONS = {
 
   // ============ שערים/ערכות נושא (בוררי האפליקציה הישנה) ============
   'style-set-select': { kind: 'ui-state', reason: 'בורר סגנון כללי בפאנל הישן; ב-RED: תבניות/ערכות נושא' },
-  'active-theme-select': { kind: 'ui-state', reason: 'ערכת נושא פעילה — ב-RED: theme-set-id / imud-shaar-*' },
+  'active-theme-select': { kind: 'mapped', to: 'imud-theme-set', transform: (v) => { const m = String(v || '').match(/json_theme_(\d+)/); return m ? Number(m[1]) : 0; }, reason: 'C-09/D-131: ערכת השערים בעלייה — מספר הערכה (json_theme_40 ⇒ 40); ב-RED גם theme-set-id / imud-shaar-*' },
 
   // ============ **S6.3 (חיבור הגדרות — "וכמויות של הגדרות שלא מחוברות")** ============
   // מפתחות שהיו נופלים לכללי המשפחה (^aq-, ^inp-…) ואינם ממופים למפתח
@@ -367,7 +367,21 @@ const DISPOSITIONS = {
   'inp-book-back-publishing': { kind: 'mapped', to: 'imud-book-back-publishing', reason: '9b.5: פרטי הוצאה לאור בשער האחורי (D-107)' },
   'inp-book-back-contact': { kind: 'mapped', to: 'imud-book-back-contact', reason: '9b.5: פרטי קשר בשער האחורי (D-107)' },
   'inp-book-back-extra': { kind: 'mapped', to: 'imud-book-back-extra', reason: '9b.5: פרטים נוספים בשער האחורי (D-107)' },
-  's-note-body': { kind: 'ui-state', reason: 'S6.3: גודל גוף ההערה — נקרא מה-raw (readConfig ⇒ SZ.fnBody; ברירת המחדל של המקור 9)' },
+  's-note-body': { kind: 'mapped', to: 'footnote-body-size-pt', transform: parseFloat, reason: 'C-09/D-131: גודל גוף ההערה (ברירת המחדל של המקור 9) — מפתח רשום; עד כאן נקרא מה-raw' },
+  's-gtoc-1': { kind: 'mapped', to: 'toc-general-level-1-size-pt', transform: parseFloat, reason: 'C-09/D-131: גודל שורת תוכן כללי רמה 1' },
+  's-dtoc-1': { kind: 'mapped', to: 'toc-detail-level-1-size-pt', transform: parseFloat, reason: 'C-09/D-131: גודל שורת תוכן מפורט רמה 1' },
+  's-gtoc-2': { kind: 'mapped', to: 'toc-general-level-2-size-pt', transform: parseFloat, reason: 'C-09/D-131: גודל שורת תוכן כללי רמה 2' },
+  's-dtoc-2': { kind: 'mapped', to: 'toc-detail-level-2-size-pt', transform: parseFloat, reason: 'C-09/D-131: גודל שורת תוכן מפורט רמה 2' },
+  's-gtoc-3': { kind: 'mapped', to: 'toc-general-level-3-size-pt', transform: parseFloat, reason: 'C-09/D-131: גודל שורת תוכן כללי רמה 3' },
+  's-dtoc-3': { kind: 'mapped', to: 'toc-detail-level-3-size-pt', transform: parseFloat, reason: 'C-09/D-131: גודל שורת תוכן מפורט רמה 3' },
+  's-gtoc-4': { kind: 'mapped', to: 'toc-general-level-4-size-pt', transform: parseFloat, reason: 'C-09/D-131: גודל שורת תוכן כללי רמה 4' },
+  's-dtoc-4': { kind: 'mapped', to: 'toc-detail-level-4-size-pt', transform: parseFloat, reason: 'C-09/D-131: גודל שורת תוכן מפורט רמה 4' },
+  's-gtoc-5': { kind: 'mapped', to: 'toc-general-level-5-size-pt', transform: parseFloat, reason: 'C-09/D-131: גודל שורת תוכן כללי רמה 5' },
+  's-dtoc-5': { kind: 'mapped', to: 'toc-detail-level-5-size-pt', transform: parseFloat, reason: 'C-09/D-131: גודל שורת תוכן מפורט רמה 5' },
+  's-gtoc-6': { kind: 'mapped', to: 'toc-general-level-6-size-pt', transform: parseFloat, reason: 'C-09/D-131: גודל שורת תוכן כללי רמה 6' },
+  's-dtoc-6': { kind: 'mapped', to: 'toc-detail-level-6-size-pt', transform: parseFloat, reason: 'C-09/D-131: גודל שורת תוכן מפורט רמה 6' },
+  's-gtoc-7': { kind: 'mapped', to: 'toc-general-level-7-size-pt', transform: parseFloat, reason: 'C-09/D-131: גודל שורת תוכן כללי רמה 7' },
+  's-dtoc-7': { kind: 'mapped', to: 'toc-detail-level-7-size-pt', transform: parseFloat, reason: 'C-09/D-131: גודל שורת תוכן מפורט רמה 7' },
   // **F-J3 (W-5, 27.11):** ערכים כפולים הוסרו — הגדרה יחידה סמכותית לכל מפתח (s-h0/s-h1/s-sh-*; העתקות S6.3 היו זהות מילולית במיפוי — דריסה שקטה של אותה רשומה).
   'f-note-title': { kind: 'mapped', to: 'endnote-title-font', transform: resolveStack, reason: 'S6.3: גופן כותרת ההערות' },
   'f-h0-body': { kind: 'mapped', to: 'heading-0-body-font', transform: resolveStack, reason: 'S6.3: גופן גוף ההקדמה (Frank Ruhl Libre במקור)' },

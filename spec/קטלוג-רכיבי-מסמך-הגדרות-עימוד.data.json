@@ -3,7 +3,7 @@
   "title": "קטלוג רכיבי המסמך והגדרות העימוד",
   "branch": "engine/legacy-parity-preview-20261119",
   "head": "d841f9282d274ab33a88796b6212eb655cc37a55",
-  "date": "2026-11-30",
+  "date": "2026-12-01",
   "sourceBlobShas": {
    "bindings": "169301b330e429102ad47c0e1110c8b8ccd443dd",
    "audit": "27053864d059e447a08828b75ac668fe374e41e3",
@@ -215,13 +215,14 @@
     "RED_UNIFIED_IMUD ו־_engine-force-unified הם מתגי dispatch פנימיים; endnotes-enabled ו־footnotes-enabled נגזרים מ־note-placement-mode."
    ]
   },
-  "note": "עודכן ב-T0.10 (30.11.2026, fix/pdf-header-baseline-20261127): נוספו 3 רשומות שחרגו מאז 19.11 (count-shaar-sub-pages, heading-0-body-size-pt, toc-count-row-numbers); ספירת האמת = הרישום בקוד (261 = bindings; ראה audits/SETTINGS_COUNT_RECONCILIATION_2026-11-30.md)."
+  "note": "עודכן ב-T0.10 (30.11.2026, fix/pdf-header-baseline-20261127): נוספו 3 רשומות שחרגו מאז 19.11 (count-shaar-sub-pages, heading-0-body-size-pt, toc-count-row-numbers); ספירת האמת = הרישום בקוד (261 = bindings; ראה audits/SETTINGS_COUNT_RECONCILIATION_2026-11-30.md).",
+  "c09": "C-09/D-131: שכבת ברירות מחדל אחת — 52 ברירות מחדל עודכנו לערכי האתר, נוספו מפתחות לערכים שנקראו רק מ-_imudRaw"
  },
  "counts": {
-  "settings": 261,
+  "settings": 283,
   "auditRows": 253,
   "legacyDefaults": 265,
-  "dispositionEntries": 169,
+  "dispositionEntries": 183,
   "nonDefaultAudit": 67,
   "pageItems": 12,
   "hardcoded": 127,
@@ -473,7 +474,7 @@
    "panelKey": "GRID",
    "label": "מרחק עליון H2 (px)",
    "type": "number",
-   "default": 33,
+   "default": 229,
    "options": [],
    "min": null,
    "max": null,
@@ -485,13 +486,13 @@
     "description": "גאומטריה, שוליים, טורים ומספור עמודים."
    },
    "description": "מרחק עליון H2 (px): PT-05: מרחק עליון נפרד H2",
-   "history": "h2-top-distance: 22% מגובה תיבת התוכן (1040px ב-A4 של RED) ⇒ פיקסלים",
+   "history": "h2-top-distance: 22% מגובה תיבת התוכן (1040px ב-A4 של RED) ⇒ פיקסלים C-09/D-131 (01.12.2026): ברירת המחדל ברישום עודכנה מ-33 ל-229 (ערך האתר; שכבה אחת).",
    "legacyKeys": [
     "h2-top-distance"
    ],
    "importedValue": "`229`",
    "importEvidence": "אודיט יבוא היסטורי 95e829d; לא הורץ מחדש ב־HEAD הנוכחי.",
-   "nonDefault": true,
+   "nonDefault": false,
    "consumers": "layout/page-templates",
    "readBy": "engine/core/legacy-settings-map.js<br>engine/decoration/ornament-plan.js<br>engine/layout/dp-planner.js +1",
    "affects": "YES"
@@ -911,7 +912,7 @@
    "panelKey": "TYPO",
    "label": "גופן גוף הטקסט",
    "type": "font",
-   "default": "Frank Ruhl Libre",
+   "default": "Guttman Rashi",
    "options": [],
    "min": null,
    "max": null,
@@ -923,13 +924,13 @@
     "description": "גופן, גודל, צבע, גובה שורה ומקטעים מיוחדים."
    },
    "description": "גופן גוף הטקסט: font-picker preserve-missing-value (IMUD port)",
-   "history": "font-body: מחסנית CSS של המקור — נפתרת מול הקטלוג המוטמע כשהוא זמין (EXT-9: גוף המקור \"'Guttman Rashi', 'Frank Ruhl Libre'\" ⇒ Frank Ruhl Libre המוטמע); בלי קטלוג — המשפחה הראשונה (התנהגות היסטורית). בלי זה המדידה נפלה לטבלה בעוד התצוגה בגופן אמיתי — סחף live↔ייצוא מסוג EXT-13",
+   "history": "font-body: מחסנית CSS של המקור — נפתרת מול הקטלוג המוטמע כשהוא זמין (EXT-9: גוף המקור \"'Guttman Rashi', 'Frank Ruhl Libre'\" ⇒ Frank Ruhl Libre המוטמע); בלי קטלוג — המשפחה הראשונה (התנהגות היסטורית). בלי זה המדידה נפלה לטבלה בעוד התצוגה בגופן אמיתי — סחף live↔ייצוא מסוג EXT-13 C-09/D-131 (01.12.2026): ברירת המחדל ברישום עודכנה מ-\"Frank Ruhl Libre\" ל-\"Guttman Rashi\" (ערך האתר; שכבה אחת).",
    "legacyKeys": [
     "font-body"
    ],
    "importedValue": "`\"Guttman Rashi\"`",
    "importEvidence": "אודיט יבוא היסטורי 95e829d; לא הורץ מחדש ב־HEAD הנוכחי.",
-   "nonDefault": true,
+   "nonDefault": false,
    "consumers": "typography/measure-api",
    "readBy": "engine/core/legacy-settings-map.js<br>engine/core/pipeline.js<br>engine/decoration/ornament-plan.js +15",
    "affects": "YES"
@@ -969,7 +970,7 @@
    "panelKey": "TYPO",
    "label": "גודל גוף הטקסט (pt)",
    "type": "number",
-   "default": 14,
+   "default": 12,
    "options": [],
    "min": 9,
    "max": 24,
@@ -981,13 +982,13 @@
     "description": "גופן, גודל, צבע, גובה שורה ומקטעים מיוחדים."
    },
    "description": "גודל גוף הטקסט (pt): גופן, גודל, צבע, גובה שורה ומקטעים מיוחדים.",
-   "history": "size-body: pt (המקור 12; RED 14 — ההפרש מתועד כהחלטת RED)",
+   "history": "size-body: pt (המקור 12; RED 14 — ההפרש מתועד כהחלטת RED) C-09/D-131 (01.12.2026): ברירת המחדל ברישום עודכנה מ-14 ל-12 (ערך האתר; שכבה אחת).",
    "legacyKeys": [
     "size-body"
    ],
    "importedValue": "`12`",
    "importEvidence": "אודיט יבוא היסטורי 95e829d; לא הורץ מחדש ב־HEAD הנוכחי.",
-   "nonDefault": true,
+   "nonDefault": false,
    "consumers": "typography/measure-api",
    "readBy": "engine/core/legacy-settings-map.js<br>engine/core/pipeline.js<br>engine/decoration/ornament-plan.js +13",
    "affects": "YES"
@@ -999,7 +1000,7 @@
    "panelKey": "TYPO",
    "label": "גובה שורה (יחס)",
    "type": "number",
-   "default": 1.4,
+   "default": 1.34,
    "options": [],
    "min": 1.2,
    "max": 1.6,
@@ -1011,13 +1012,13 @@
     "description": "גופן, גודל, צבע, גובה שורה ומקטעים מיוחדים."
    },
    "description": "גובה שורה (יחס): פלפול 1.25 / קריאה 1.45",
-   "history": "line-height-body: ",
+   "history": "line-height-body:  C-09/D-131 (01.12.2026): ברירת המחדל ברישום עודכנה מ-1.4 ל-1.34 (ערך האתר; שכבה אחת).",
    "legacyKeys": [
     "line-height-body"
    ],
    "importedValue": "`1.34`",
    "importEvidence": "אודיט יבוא היסטורי 95e829d; לא הורץ מחדש ב־HEAD הנוכחי.",
-   "nonDefault": true,
+   "nonDefault": false,
    "consumers": "typography/kp-linebreak",
    "readBy": "engine/core/legacy-settings-map.js<br>engine/layout/dp-planner.js<br>engine/layout/legacy-imud-flow.js +3",
    "affects": "YES"
@@ -1029,7 +1030,7 @@
    "panelKey": "TYPO",
    "label": "סקאלת סוגריים",
    "type": "number",
-   "default": 1,
+   "default": 0.8333333333333334,
    "options": [],
    "min": 0.8,
    "max": 1,
@@ -1041,7 +1042,7 @@
     "description": "גופן, גודל, צבע, גובה שורה ומקטעים מיוחדים."
    },
    "description": "סקאלת סוגריים: מילים בתוך (...) נמדדות בסקאלה זו לפני שבירת שורות ומרונדרות במחלקת w--paren; 1.0 = כבוי",
-   "history": "",
+   "history": " C-09/D-131 (01.12.2026): ברירת המחדל ברישום עודכנה מ-1 ל-0.8333333333333334 (ערך האתר; שכבה אחת).",
    "legacyKeys": [],
    "importedValue": null,
    "importEvidence": "",
@@ -1125,7 +1126,7 @@
    "panelKey": "TYPO",
    "label": "סף שורות למילה ראשונה",
    "type": "number",
-   "default": 3,
+   "default": 2,
    "options": [],
    "min": 2,
    "max": 6,
@@ -1137,13 +1138,13 @@
     "description": "גופן, גודל, צבע, גובה שורה ומקטעים מיוחדים."
    },
    "description": "סף שורות למילה ראשונה: גופן, גודל, צבע, גובה שורה ומקטעים מיוחדים.",
-   "history": "drop-word-min-lines: המקור 2; RED 3 — הייבוא משחזר את המקור",
+   "history": "drop-word-min-lines: המקור 2; RED 3 — הייבוא משחזר את המקור C-09/D-131 (01.12.2026): ברירת המחדל ברישום עודכנה מ-3 ל-2 (ערך האתר; שכבה אחת).",
    "legacyKeys": [
     "drop-word-min-lines"
    ],
    "importedValue": "`2`",
    "importEvidence": "אודיט יבוא היסטורי 95e829d; לא הורץ מחדש ב־HEAD הנוכחי.",
-   "nonDefault": true,
+   "nonDefault": false,
    "consumers": "typography/dropword",
    "readBy": "engine/core/legacy-settings-map.js<br>engine/layout/legacy-imud-flow.js<br>engine/typography/dropword.js",
    "affects": "YES"
@@ -1183,7 +1184,7 @@
    "panelKey": "TYPO",
    "label": "first-word-size-em",
    "type": "number",
-   "default": 2,
+   "default": 1.5,
    "options": [],
    "min": 1,
    "max": 4,
@@ -1195,13 +1196,13 @@
     "description": "גופן, גודל, צבע, גובה שורה ומקטעים מיוחדים."
    },
    "description": "first-word-size-em: S4.5: גודל המילה הראשונה ב-em (המקור: size-first-word=1.5; בעבר היה כפול 2 מוקשה)",
-   "history": "size-first-word: S4.5: מפתח חדש ב-RED (היה כפול 2 מוקשה)",
+   "history": "size-first-word: S4.5: מפתח חדש ב-RED (היה כפול 2 מוקשה) C-09/D-131 (01.12.2026): ברירת המחדל ברישום עודכנה מ-2 ל-1.5 (ערך האתר; שכבה אחת).",
    "legacyKeys": [
     "size-first-word"
    ],
    "importedValue": "`1.5`",
    "importEvidence": "אודיט יבוא היסטורי 95e829d; לא הורץ מחדש ב־HEAD הנוכחי.",
-   "nonDefault": true,
+   "nonDefault": false,
    "consumers": "typography/dropword",
    "readBy": "engine/core/legacy-settings-map.js<br>engine/typography/dropword.js",
    "affects": "YES"
@@ -1213,7 +1214,7 @@
    "panelKey": "TYPO",
    "label": "גופן מילה ראשונה",
    "type": "font",
-   "default": "",
+   "default": "FrankReal",
    "options": [],
    "min": null,
    "max": null,
@@ -1225,13 +1226,13 @@
     "description": "גופן, גודל, צבע, גובה שורה ומקטעים מיוחדים."
    },
    "description": "גופן מילה ראשונה: S4.5: גופן נפרד למילה הראשונה (המקור: font-first-word=FrankReal); ריק = גופן הגוף",
-   "history": "font-first-word: S4.5: מפתח חדש ב-RED (היה חסר)",
+   "history": "font-first-word: S4.5: מפתח חדש ב-RED (היה חסר) C-09/D-131 (01.12.2026): ברירת המחדל ברישום עודכנה מ-\"\" ל-\"FrankReal\" (ערך האתר; שכבה אחת).",
    "legacyKeys": [
     "font-first-word"
    ],
    "importedValue": "`\"FrankReal\"`",
    "importEvidence": "אודיט יבוא היסטורי 95e829d; לא הורץ מחדש ב־HEAD הנוכחי.",
-   "nonDefault": true,
+   "nonDefault": false,
    "consumers": "typography/dropword",
    "readBy": "engine/core/legacy-settings-map.js<br>engine/typography/dropword.js<br>ui/app-shell.js",
    "affects": "YES"
@@ -1271,7 +1272,7 @@
    "panelKey": "TYPO",
    "label": "זיהוי אוטומטי של דיבור־המתחיל",
    "type": "bool",
-   "default": true,
+   "default": false,
    "options": [],
    "min": null,
    "max": null,
@@ -1283,13 +1284,13 @@
     "description": "גופן, גודל, צבע, גובה שורה ומקטעים מיוחדים."
    },
    "description": "זיהוי אוטומטי של דיבור־המתחיל: דיבור המתחיל עד נקודה/מקף",
-   "history": "auto-dh: ",
+   "history": "auto-dh:  C-09/D-131 (01.12.2026): ברירת המחדל ברישום עודכנה מ-true ל-false (ערך האתר; שכבה אחת).",
    "legacyKeys": [
     "auto-dh"
    ],
    "importedValue": "`false`",
    "importEvidence": "אודיט יבוא היסטורי 95e829d; לא הורץ מחדש ב־HEAD הנוכחי.",
-   "nonDefault": true,
+   "nonDefault": false,
    "consumers": "parser/block-tokenizer",
    "readBy": "engine/core/legacy-settings-map.js<br>engine/core/pipeline.js",
    "affects": "YES"
@@ -1453,7 +1454,7 @@
    "panelKey": "HEADINGS",
    "label": "כותרת אפס — אופן",
    "type": "enum",
-   "default": "full-width",
+   "default": "new-page",
    "options": [
     "full-width",
     "regular",
@@ -1470,13 +1471,13 @@
     "description": "רכיב כותרת ברמה 0 במסמך."
    },
    "description": "כותרת אפס — אופן: רכיב כותרת ברמה 0 במסמך.",
-   "history": "mode-h0: ",
+   "history": "mode-h0:  C-09/D-131 (01.12.2026): ברירת המחדל ברישום עודכנה מ-\"full-width\" ל-\"new-page\" (ערך האתר; שכבה אחת).",
    "legacyKeys": [
     "mode-h0"
    ],
    "importedValue": "`\"new-page\"`",
    "importEvidence": "אודיט יבוא היסטורי 95e829d; לא הורץ מחדש ב־HEAD הנוכחי.",
-   "nonDefault": true,
+   "nonDefault": false,
    "consumers": "layout/headings-escort",
    "readBy": "engine/core/legacy-settings-map.js<br>engine/core/pipeline.js:312-314<br>engine/layout/column-flow.js:32 +5",
    "affects": "YES"
@@ -1488,7 +1489,7 @@
    "panelKey": "HEADINGS",
    "label": "כותרת אפס — גופן",
    "type": "font",
-   "default": "David HB",
+   "default": "AlphaBlack",
    "options": [],
    "min": null,
    "max": null,
@@ -1500,13 +1501,13 @@
     "description": "רכיב כותרת ברמה 0 במסמך."
    },
    "description": "כותרת אפס — גופן: רכיב כותרת ברמה 0 במסמך.",
-   "history": "f-h0: S4.6: גופן כותרת H0 — קיים ברישום RED (heading-0-font)",
+   "history": "f-h0: S4.6: גופן כותרת H0 — קיים ברישום RED (heading-0-font) C-09/D-131 (01.12.2026): ברירת המחדל ברישום עודכנה מ-\"David HB\" ל-\"AlphaBlack\" (ערך האתר; שכבה אחת).",
    "legacyKeys": [
     "f-h0"
    ],
    "importedValue": "`\"AlphaBlack\"`",
    "importEvidence": "אודיט יבוא היסטורי 95e829d; לא הורץ מחדש ב־HEAD הנוכחי.",
-   "nonDefault": true,
+   "nonDefault": false,
    "consumers": "typography/measure-api",
    "readBy": "engine/core/legacy-settings-map.js<br>engine/layout/legacy-imud-flow.js<br>engine/core/pipeline.js:312-314 +6",
    "affects": "YES"
@@ -1546,7 +1547,7 @@
    "panelKey": "HEADINGS",
    "label": "כותרת אפס — גודל (pt)",
    "type": "number",
-   "default": 20,
+   "default": 26,
    "options": [],
    "min": 8,
    "max": 48,
@@ -1558,13 +1559,13 @@
     "description": "רכיב כותרת ברמה 0 במסמך."
    },
    "description": "כותרת אפס — גודל (pt): רכיב כותרת ברמה 0 במסמך.",
-   "history": "s-h0: S4.6: גודל H0 (26 ⇒ 26pt; חריגת טווח מדווחת במיזוג ולא מושמטת) | s-h0: S6.3: גודל H0 — גם נקרא מה-raw בפרופיל המורשת (SZ.h0Title; במקור 26pt)",
+   "history": "s-h0: S4.6: גודל H0 (26 ⇒ 26pt; חריגת טווח מדווחת במיזוג ולא מושמטת) | s-h0: S6.3: גודל H0 — גם נקרא מה-raw בפרופיל המורשת (SZ.h0Title; במקור 26pt) C-09/D-131 (01.12.2026): ברירת המחדל ברישום עודכנה מ-20 ל-26 (ערך האתר; שכבה אחת).",
    "legacyKeys": [
     "s-h0"
    ],
    "importedValue": "`26`",
    "importEvidence": "אודיט יבוא היסטורי 95e829d; לא הורץ מחדש ב־HEAD הנוכחי.",
-   "nonDefault": true,
+   "nonDefault": false,
    "consumers": "typography/measure-api",
    "readBy": "engine/core/legacy-settings-map.js<br>engine/layout/legacy-imud-flow.js<br>engine/core/pipeline.js:312-314 +6",
    "affects": "YES"
@@ -1576,7 +1577,7 @@
    "panelKey": "HEADINGS",
    "label": "כותרת 1 — אופן",
    "type": "enum",
-   "default": "full-width",
+   "default": "new-page",
    "options": [
     "full-width",
     "regular",
@@ -1593,13 +1594,13 @@
     "description": "רכיב כותרת ברמה 1 במסמך."
    },
    "description": "כותרת 1 — אופן: רכיב כותרת ברמה 1 במסמך.",
-   "history": "mode-h1: sub_shaar ⇒ new-page + show-shaar-sub=true (השער המשנה מובנה ב-S8)",
+   "history": "mode-h1: sub_shaar ⇒ new-page + show-shaar-sub=true (השער המשנה מובנה ב-S8) C-09/D-131 (01.12.2026): ברירת המחדל ברישום עודכנה מ-\"full-width\" ל-\"new-page\" (ערך האתר; שכבה אחת).",
    "legacyKeys": [
     "mode-h1"
    ],
    "importedValue": "`\"new-page\"`",
    "importEvidence": "אודיט יבוא היסטורי 95e829d; לא הורץ מחדש ב־HEAD הנוכחי.",
-   "nonDefault": true,
+   "nonDefault": false,
    "consumers": "layout/headings-escort",
    "readBy": "engine/core/legacy-settings-map.js<br>engine/core/pipeline.js:312-314<br>engine/layout/column-flow.js:32 +5",
    "affects": "YES"
@@ -1611,7 +1612,7 @@
    "panelKey": "HEADINGS",
    "label": "כותרת 1 — גופן",
    "type": "font",
-   "default": "David HB",
+   "default": "Lia Sgula",
    "options": [],
    "min": null,
    "max": null,
@@ -1623,13 +1624,13 @@
     "description": "רכיב כותרת ברמה 1 במסמך."
    },
    "description": "כותרת 1 — גופן: רכיב כותרת ברמה 1 במסמך.",
-   "history": "f-h1: S4.6: גופן H1",
+   "history": "f-h1: S4.6: גופן H1 C-09/D-131 (01.12.2026): ברירת המחדל ברישום עודכנה מ-\"David HB\" ל-\"Lia Sgula\" (ערך האתר; שכבה אחת).",
    "legacyKeys": [
     "f-h1"
    ],
    "importedValue": "`\"Lia Sgula\"`",
    "importEvidence": "אודיט יבוא היסטורי 95e829d; לא הורץ מחדש ב־HEAD הנוכחי.",
-   "nonDefault": true,
+   "nonDefault": false,
    "consumers": "typography/measure-api",
    "readBy": "engine/core/legacy-settings-map.js<br>engine/layout/legacy-imud-flow.js<br>engine/core/pipeline.js:312-314 +6",
    "affects": "YES"
@@ -1669,7 +1670,7 @@
    "panelKey": "HEADINGS",
    "label": "כותרת 1 — גודל (pt)",
    "type": "number",
-   "default": 18,
+   "default": 50,
    "options": [],
    "min": 8,
    "max": 48,
@@ -1681,13 +1682,13 @@
     "description": "רכיב כותרת ברמה 1 במסמך."
    },
    "description": "כותרת 1 — גודל (pt): רכיב כותרת ברמה 1 במסמך.",
-   "history": "s-h1: S4.6: גודל H1 (50 במקור — נשמר נאמן למקור; חריגת טווח מדווחת) | s-h1: S6.3: גודל H1 — נקרא מה-raw לשער-המשנה (cfg.h1Size; במקור 50pt)",
+   "history": "s-h1: S4.6: גודל H1 (50 במקור — נשמר נאמן למקור; חריגת טווח מדווחת) | s-h1: S6.3: גודל H1 — נקרא מה-raw לשער-המשנה (cfg.h1Size; במקור 50pt) C-09/D-131 (01.12.2026): ברירת המחדל ברישום עודכנה מ-18 ל-50 (ערך האתר; שכבה אחת).",
    "legacyKeys": [
     "s-h1"
    ],
    "importedValue": "`50`",
    "importEvidence": "אודיט יבוא היסטורי 95e829d; לא הורץ מחדש ב־HEAD הנוכחי.",
-   "nonDefault": true,
+   "nonDefault": false,
    "consumers": "typography/measure-api",
    "readBy": "engine/core/legacy-settings-map.js<br>engine/layout/legacy-imud-flow.js<br>engine/core/pipeline.js:312-314 +6",
    "affects": "YES"
@@ -1699,7 +1700,7 @@
    "panelKey": "HEADINGS",
    "label": "כותרת 2 — אופן",
    "type": "enum",
-   "default": "full-width",
+   "default": "new-page",
    "options": [
     "full-width",
     "regular",
@@ -1716,13 +1717,13 @@
     "description": "רכיב כותרת ברמה 2 במסמך."
    },
    "description": "כותרת 2 — אופן: רכיב כותרת ברמה 2 במסמך.",
-   "history": "mode-h2: ",
+   "history": "mode-h2:  C-09/D-131 (01.12.2026): ברירת המחדל ברישום עודכנה מ-\"full-width\" ל-\"new-page\" (ערך האתר; שכבה אחת).",
    "legacyKeys": [
     "mode-h2"
    ],
    "importedValue": "`\"new-page\"`",
    "importEvidence": "אודיט יבוא היסטורי 95e829d; לא הורץ מחדש ב־HEAD הנוכחי.",
-   "nonDefault": true,
+   "nonDefault": false,
    "consumers": "layout/headings-escort",
    "readBy": "engine/core/legacy-settings-map.js<br>engine/core/pipeline.js:312-314<br>engine/layout/column-flow.js:32 +5",
    "affects": "YES"
@@ -1734,7 +1735,7 @@
    "panelKey": "HEADINGS",
    "label": "כותרת 2 — גופן",
    "type": "font",
-   "default": "David HB",
+   "default": "AlphaBlack",
    "options": [],
    "min": null,
    "max": null,
@@ -1746,13 +1747,13 @@
     "description": "רכיב כותרת ברמה 2 במסמך."
    },
    "description": "כותרת 2 — גופן: רכיב כותרת ברמה 2 במסמך.",
-   "history": "f-h2: S4.6: גופן H2",
+   "history": "f-h2: S4.6: גופן H2 C-09/D-131 (01.12.2026): ברירת המחדל ברישום עודכנה מ-\"David HB\" ל-\"AlphaBlack\" (ערך האתר; שכבה אחת).",
    "legacyKeys": [
     "f-h2"
    ],
    "importedValue": "`\"AlphaBlack\"`",
    "importEvidence": "אודיט יבוא היסטורי 95e829d; לא הורץ מחדש ב־HEAD הנוכחי.",
-   "nonDefault": true,
+   "nonDefault": false,
    "consumers": "typography/measure-api",
    "readBy": "engine/core/legacy-settings-map.js<br>engine/layout/legacy-imud-flow.js<br>engine/core/pipeline.js:312-314 +6",
    "affects": "YES"
@@ -1792,7 +1793,7 @@
    "panelKey": "HEADINGS",
    "label": "כותרת 2 — גודל (pt)",
    "type": "number",
-   "default": 16,
+   "default": 17,
    "options": [],
    "min": 8,
    "max": 48,
@@ -1804,13 +1805,13 @@
     "description": "רכיב כותרת ברמה 2 במסמך."
    },
    "description": "כותרת 2 — גודל (pt): רכיב כותרת ברמה 2 במסמך.",
-   "history": "s-h2: S4.6: גודל H2",
+   "history": "s-h2: S4.6: גודל H2 C-09/D-131 (01.12.2026): ברירת המחדל ברישום עודכנה מ-16 ל-17 (ערך האתר; שכבה אחת).",
    "legacyKeys": [
     "s-h2"
    ],
    "importedValue": "`17`",
    "importEvidence": "אודיט יבוא היסטורי 95e829d; לא הורץ מחדש ב־HEAD הנוכחי.",
-   "nonDefault": true,
+   "nonDefault": false,
    "consumers": "typography/measure-api",
    "readBy": "engine/core/legacy-settings-map.js<br>engine/core/pipeline.js:312-314<br>engine/layout/column-flow.js:32 +5",
    "affects": "YES"
@@ -1857,7 +1858,7 @@
    "panelKey": "HEADINGS",
    "label": "כותרת 3 — גופן",
    "type": "font",
-   "default": "David HB",
+   "default": "Alpha",
    "options": [],
    "min": null,
    "max": null,
@@ -1869,13 +1870,13 @@
     "description": "רכיב כותרת ברמה 3 במסמך."
    },
    "description": "כותרת 3 — גופן: רכיב כותרת ברמה 3 במסמך.",
-   "history": "f-h3: S4.6: גופן H3",
+   "history": "f-h3: S4.6: גופן H3 C-09/D-131 (01.12.2026): ברירת המחדל ברישום עודכנה מ-\"David HB\" ל-\"Alpha\" (ערך האתר; שכבה אחת).",
    "legacyKeys": [
     "f-h3"
    ],
    "importedValue": "`\"Alpha\"`",
    "importEvidence": "אודיט יבוא היסטורי 95e829d; לא הורץ מחדש ב־HEAD הנוכחי.",
-   "nonDefault": true,
+   "nonDefault": false,
    "consumers": "typography/measure-api",
    "readBy": "engine/core/legacy-settings-map.js<br>engine/layout/legacy-imud-flow.js<br>engine/core/pipeline.js:312-314 +6",
    "affects": "YES"
@@ -1915,7 +1916,7 @@
    "panelKey": "HEADINGS",
    "label": "כותרת 3 — גודל (pt)",
    "type": "number",
-   "default": 15,
+   "default": 13.5,
    "options": [],
    "min": 8,
    "max": 48,
@@ -1927,13 +1928,13 @@
     "description": "רכיב כותרת ברמה 3 במסמך."
    },
    "description": "כותרת 3 — גודל (pt): רכיב כותרת ברמה 3 במסמך.",
-   "history": "s-h3: S4.6: גודל H3",
+   "history": "s-h3: S4.6: גודל H3 C-09/D-131 (01.12.2026): ברירת המחדל ברישום עודכנה מ-15 ל-13.5 (ערך האתר; שכבה אחת).",
    "legacyKeys": [
     "s-h3"
    ],
    "importedValue": "`13.5`",
    "importEvidence": "אודיט יבוא היסטורי 95e829d; לא הורץ מחדש ב־HEAD הנוכחי.",
-   "nonDefault": true,
+   "nonDefault": false,
    "consumers": "typography/measure-api",
    "readBy": "engine/core/legacy-settings-map.js<br>engine/core/pipeline.js:312-314<br>engine/layout/column-flow.js:32 +5",
    "affects": "YES"
@@ -1980,7 +1981,7 @@
    "panelKey": "HEADINGS",
    "label": "כותרת 4 — גופן",
    "type": "font",
-   "default": "David HB",
+   "default": "Alpha",
    "options": [],
    "min": null,
    "max": null,
@@ -1992,13 +1993,13 @@
     "description": "רכיב כותרת ברמה 4 במסמך."
    },
    "description": "כותרת 4 — גופן: רכיב כותרת ברמה 4 במסמך.",
-   "history": "f-h4: S4.6: גופן H4",
+   "history": "f-h4: S4.6: גופן H4 C-09/D-131 (01.12.2026): ברירת המחדל ברישום עודכנה מ-\"David HB\" ל-\"Alpha\" (ערך האתר; שכבה אחת).",
    "legacyKeys": [
     "f-h4"
    ],
    "importedValue": "`\"Alpha\"`",
    "importEvidence": "אודיט יבוא היסטורי 95e829d; לא הורץ מחדש ב־HEAD הנוכחי.",
-   "nonDefault": true,
+   "nonDefault": false,
    "consumers": "typography/measure-api",
    "readBy": "engine/core/legacy-settings-map.js<br>engine/layout/legacy-imud-flow.js<br>engine/core/pipeline.js:312-314 +6",
    "affects": "YES"
@@ -2038,7 +2039,7 @@
    "panelKey": "HEADINGS",
    "label": "כותרת 4 — גודל (pt)",
    "type": "number",
-   "default": 14,
+   "default": 12.5,
    "options": [],
    "min": 8,
    "max": 48,
@@ -2050,13 +2051,13 @@
     "description": "רכיב כותרת ברמה 4 במסמך."
    },
    "description": "כותרת 4 — גודל (pt): רכיב כותרת ברמה 4 במסמך.",
-   "history": "s-h4: S4.6: גודל H4",
+   "history": "s-h4: S4.6: גודל H4 C-09/D-131 (01.12.2026): ברירת המחדל ברישום עודכנה מ-14 ל-12.5 (ערך האתר; שכבה אחת).",
    "legacyKeys": [
     "s-h4"
    ],
    "importedValue": "`12.5`",
    "importEvidence": "אודיט יבוא היסטורי 95e829d; לא הורץ מחדש ב־HEAD הנוכחי.",
-   "nonDefault": true,
+   "nonDefault": false,
    "consumers": "typography/measure-api",
    "readBy": "engine/core/legacy-settings-map.js<br>engine/core/pipeline.js:312-314<br>engine/layout/column-flow.js:32 +5",
    "affects": "YES"
@@ -2103,7 +2104,7 @@
    "panelKey": "HEADINGS",
    "label": "כותרת 5 — גופן",
    "type": "font",
-   "default": "David HB",
+   "default": "AlphaLight",
    "options": [],
    "min": null,
    "max": null,
@@ -2115,13 +2116,13 @@
     "description": "רכיב כותרת ברמה 5 במסמך."
    },
    "description": "כותרת 5 — גופן: רכיב כותרת ברמה 5 במסמך.",
-   "history": "f-h5: S4.6: גופן H5",
+   "history": "f-h5: S4.6: גופן H5 C-09/D-131 (01.12.2026): ברירת המחדל ברישום עודכנה מ-\"David HB\" ל-\"AlphaLight\" (ערך האתר; שכבה אחת).",
    "legacyKeys": [
     "f-h5"
    ],
    "importedValue": "`\"AlphaLight\"`",
    "importEvidence": "אודיט יבוא היסטורי 95e829d; לא הורץ מחדש ב־HEAD הנוכחי.",
-   "nonDefault": true,
+   "nonDefault": false,
    "consumers": "typography/measure-api",
    "readBy": "engine/core/legacy-settings-map.js<br>engine/layout/legacy-imud-flow.js<br>engine/core/pipeline.js:312-314 +6",
    "affects": "YES"
@@ -2161,7 +2162,7 @@
    "panelKey": "HEADINGS",
    "label": "כותרת 5 — גודל (pt)",
    "type": "number",
-   "default": 14,
+   "default": 11.5,
    "options": [],
    "min": 8,
    "max": 48,
@@ -2173,13 +2174,13 @@
     "description": "רכיב כותרת ברמה 5 במסמך."
    },
    "description": "כותרת 5 — גודל (pt): רכיב כותרת ברמה 5 במסמך.",
-   "history": "s-h5: S4.6: גודל H5",
+   "history": "s-h5: S4.6: גודל H5 C-09/D-131 (01.12.2026): ברירת המחדל ברישום עודכנה מ-14 ל-11.5 (ערך האתר; שכבה אחת).",
    "legacyKeys": [
     "s-h5"
    ],
    "importedValue": "`11.5`",
    "importEvidence": "אודיט יבוא היסטורי 95e829d; לא הורץ מחדש ב־HEAD הנוכחי.",
-   "nonDefault": true,
+   "nonDefault": false,
    "consumers": "typography/measure-api",
    "readBy": "engine/core/legacy-settings-map.js<br>engine/core/pipeline.js:312-314<br>engine/layout/column-flow.js:32 +5",
    "affects": "YES"
@@ -2226,7 +2227,7 @@
    "panelKey": "HEADINGS",
    "label": "כותרת 6 — גופן",
    "type": "font",
-   "default": "David HB",
+   "default": "Noto Serif Hebrew",
    "options": [],
    "min": null,
    "max": null,
@@ -2238,13 +2239,13 @@
     "description": "רכיב כותרת ברמה 6 במסמך."
    },
    "description": "כותרת 6 — גופן: רכיב כותרת ברמה 6 במסמך.",
-   "history": "f-h6: S4.6: גופן H6",
+   "history": "f-h6: S4.6: גופן H6 C-09/D-131 (01.12.2026): ברירת המחדל ברישום עודכנה מ-\"David HB\" ל-\"Noto Serif Hebrew\" (ערך האתר; שכבה אחת).",
    "legacyKeys": [
     "f-h6"
    ],
    "importedValue": "`\"Noto Serif Hebrew\"`",
    "importEvidence": "אודיט יבוא היסטורי 95e829d; לא הורץ מחדש ב־HEAD הנוכחי.",
-   "nonDefault": true,
+   "nonDefault": false,
    "consumers": "typography/measure-api",
    "readBy": "engine/core/legacy-settings-map.js<br>engine/layout/legacy-imud-flow.js<br>engine/core/pipeline.js:312-314 +6",
    "affects": "YES"
@@ -2284,7 +2285,7 @@
    "panelKey": "HEADINGS",
    "label": "כותרת 6 — גודל (pt)",
    "type": "number",
-   "default": 13,
+   "default": 10.5,
    "options": [],
    "min": 8,
    "max": 48,
@@ -2296,13 +2297,13 @@
     "description": "רכיב כותרת ברמה 6 במסמך."
    },
    "description": "כותרת 6 — גודל (pt): רכיב כותרת ברמה 6 במסמך.",
-   "history": "s-h6: S4.6: גודל H6",
+   "history": "s-h6: S4.6: גודל H6 C-09/D-131 (01.12.2026): ברירת המחדל ברישום עודכנה מ-13 ל-10.5 (ערך האתר; שכבה אחת).",
    "legacyKeys": [
     "s-h6"
    ],
    "importedValue": "`10.5`",
    "importEvidence": "אודיט יבוא היסטורי 95e829d; לא הורץ מחדש ב־HEAD הנוכחי.",
-   "nonDefault": true,
+   "nonDefault": false,
    "consumers": "typography/measure-api",
    "readBy": "engine/core/legacy-settings-map.js<br>engine/core/pipeline.js:312-314<br>engine/layout/column-flow.js:32 +5",
    "affects": "YES"
@@ -2349,7 +2350,7 @@
    "panelKey": "HEADINGS",
    "label": "כותרת 7 — גופן",
    "type": "font",
-   "default": "David HB",
+   "default": "Hadassah Friedlaender",
    "options": [],
    "min": null,
    "max": null,
@@ -2361,13 +2362,13 @@
     "description": "רכיב כותרת ברמה 7 במסמך."
    },
    "description": "כותרת 7 — גופן: רכיב כותרת ברמה 7 במסמך.",
-   "history": "f-h7: S4.6: גופן H7",
+   "history": "f-h7: S4.6: גופן H7 C-09/D-131 (01.12.2026): ברירת המחדל ברישום עודכנה מ-\"David HB\" ל-\"Hadassah Friedlaender\" (ערך האתר; שכבה אחת).",
    "legacyKeys": [
     "f-h7"
    ],
    "importedValue": "`\"Hadassah Friedlaender\"`",
    "importEvidence": "אודיט יבוא היסטורי 95e829d; לא הורץ מחדש ב־HEAD הנוכחי.",
-   "nonDefault": true,
+   "nonDefault": false,
    "consumers": "typography/measure-api",
    "readBy": "engine/core/legacy-settings-map.js<br>engine/layout/legacy-imud-flow.js<br>engine/output/dom-renderer.js +8",
    "affects": "YES"
@@ -2407,7 +2408,7 @@
    "panelKey": "HEADINGS",
    "label": "כותרת 7 — גודל (pt)",
    "type": "number",
-   "default": 12,
+   "default": 6,
    "options": [],
    "min": 8,
    "max": 48,
@@ -2419,13 +2420,13 @@
     "description": "רכיב כותרת ברמה 7 במסמך."
    },
    "description": "כותרת 7 — גודל (pt): רכיב כותרת ברמה 7 במסמך.",
-   "history": "s-h7: S4.6: גודל H7 (6 במקור; חריגת טווח מדווחת)",
+   "history": "s-h7: S4.6: גודל H7 (6 במקור; חריגת טווח מדווחת) C-09/D-131 (01.12.2026): ברירת המחדל ברישום עודכנה מ-12 ל-6 (ערך האתר; שכבה אחת).",
    "legacyKeys": [
     "s-h7"
    ],
    "importedValue": "`6`",
    "importEvidence": "אודיט יבוא היסטורי 95e829d; לא הורץ מחדש ב־HEAD הנוכחי.",
-   "nonDefault": true,
+   "nonDefault": false,
    "consumers": "typography/measure-api",
    "readBy": "engine/core/legacy-settings-map.js<br>engine/core/pipeline.js:312-314<br>engine/layout/column-flow.js:32 +5",
    "affects": "YES"
@@ -2496,7 +2497,7 @@
    "panelKey": "HEADERS",
    "label": "עמוד ימני — מקור ימין",
    "type": "enum",
-   "default": "book-name",
+   "default": "book-name-first-half",
    "options": [
     "none",
     "book-name",
@@ -2522,13 +2523,13 @@
     "description": "מקור תוכן, יישור, רוחב, גופן, גודל וצבע של סלוט עצמאי."
    },
    "description": "עמוד ימני — מקור ימין: מקור תוכן, יישור, רוחב, גופן, גודל וצבע של סלוט עצמאי.",
-   "history": "hdr-r-type: S77: סוג סלוט ימין (recto) ⇒ מקור חי בנתיב המורשת",
+   "history": "hdr-r-type: S77: סוג סלוט ימין (recto) ⇒ מקור חי בנתיב המורשת C-09/D-131 (01.12.2026): ברירת המחדל ברישום עודכנה מ-\"book-name\" ל-\"book-name-first-half\" (ערך האתר; שכבה אחת).",
    "legacyKeys": [
     "hdr-r-type"
    ],
    "importedValue": "`\"book-name-first-half\"`",
    "importEvidence": "אודיט יבוא היסטורי 95e829d; לא הורץ מחדש ב־HEAD הנוכחי.",
-   "nonDefault": true,
+   "nonDefault": false,
    "consumers": "decoration/headers-builder",
    "readBy": "engine/core/legacy-settings-map.js<br>engine/decoration/headers-builder.js:138-160<br>engine/layout/legacy-imud-flow.js:1098,3426 +2",
    "affects": "no (running heads = margin decoration)"
@@ -2584,7 +2585,7 @@
    "panelKey": "HEADERS",
    "label": "עמוד ימני — מקור שמאל",
    "type": "enum",
-   "default": "h1",
+   "default": "book-name-second-half",
    "options": [
     "none",
     "book-name",
@@ -2610,13 +2611,13 @@
     "description": "מקור תוכן, יישור, רוחב, גופן, גודל וצבע של סלוט עצמאי."
    },
    "description": "עמוד ימני — מקור שמאל: מקור תוכן, יישור, רוחב, גופן, גודל וצבע של סלוט עצמאי.",
-   "history": "hdr-l-type: S77: סוג סלוט שמאל (recto) ⇒ מקור חי בנתיב המורשת",
+   "history": "hdr-l-type: S77: סוג סלוט שמאל (recto) ⇒ מקור חי בנתיב המורשת C-09/D-131 (01.12.2026): ברירת המחדל ברישום עודכנה מ-\"h1\" ל-\"book-name-second-half\" (ערך האתר; שכבה אחת).",
    "legacyKeys": [
     "hdr-l-type"
    ],
    "importedValue": "`\"book-name-second-half\"`",
    "importEvidence": "אודיט יבוא היסטורי 95e829d; לא הורץ מחדש ב־HEAD הנוכחי.",
-   "nonDefault": true,
+   "nonDefault": false,
    "consumers": "decoration/headers-builder",
    "readBy": "engine/core/legacy-settings-map.js<br>engine/decoration/headers-builder.js:138-160<br>engine/layout/legacy-imud-flow.js:1098,3426 +2",
    "affects": "no (running heads = margin decoration)"
@@ -2628,7 +2629,7 @@
    "panelKey": "HEADERS",
    "label": "עמוד שמאלי — מקור ימין",
    "type": "enum",
-   "default": "h1",
+   "default": "book-name-first-half",
    "options": [
     "none",
     "book-name",
@@ -2654,13 +2655,13 @@
     "description": "מקור תוכן, יישור, רוחב, גופן, גודל וצבע של סלוט עצמאי."
    },
    "description": "עמוד שמאלי — מקור ימין: מקור תוכן, יישור, רוחב, גופן, גודל וצבע של סלוט עצמאי.",
-   "history": "hdr-verso-r-type: S77: סוג סלוט ימין (verso) ⇒ מקור חי בנתיב המורשת",
+   "history": "hdr-verso-r-type: S77: סוג סלוט ימין (verso) ⇒ מקור חי בנתיב המורשת C-09/D-131 (01.12.2026): ברירת המחדל ברישום עודכנה מ-\"h1\" ל-\"book-name-first-half\" (ערך האתר; שכבה אחת).",
    "legacyKeys": [
     "hdr-verso-r-type"
    ],
    "importedValue": "`\"book-name-first-half\"`",
    "importEvidence": "אודיט יבוא היסטורי 95e829d; לא הורץ מחדש ב־HEAD הנוכחי.",
-   "nonDefault": true,
+   "nonDefault": false,
    "consumers": "decoration/headers-builder",
    "readBy": "engine/core/legacy-settings-map.js<br>engine/decoration/headers-builder.js:138-160<br>engine/layout/legacy-imud-flow.js:1098,3426 +2",
    "affects": "no (running heads = margin decoration)"
@@ -2714,7 +2715,7 @@
    "panelKey": "HEADERS",
    "label": "עמוד שמאלי — מקור שמאל",
    "type": "enum",
-   "default": "book-name",
+   "default": "book-name-second-half",
    "options": [
     "none",
     "book-name",
@@ -2740,13 +2741,13 @@
     "description": "מקור תוכן, יישור, רוחב, גופן, גודל וצבע של סלוט עצמאי."
    },
    "description": "עמוד שמאלי — מקור שמאל: מקור תוכן, יישור, רוחב, גופן, גודל וצבע של סלוט עצמאי.",
-   "history": "hdr-verso-l-type: S77: סוג סלוט שמאל (verso) ⇒ מקור חי בנתיב המורשת",
+   "history": "hdr-verso-l-type: S77: סוג סלוט שמאל (verso) ⇒ מקור חי בנתיב המורשת C-09/D-131 (01.12.2026): ברירת המחדל ברישום עודכנה מ-\"book-name\" ל-\"book-name-second-half\" (ערך האתר; שכבה אחת).",
    "legacyKeys": [
     "hdr-verso-l-type"
    ],
    "importedValue": "`\"book-name-second-half\"`",
    "importEvidence": "אודיט יבוא היסטורי 95e829d; לא הורץ מחדש ב־HEAD הנוכחי.",
-   "nonDefault": true,
+   "nonDefault": false,
    "consumers": "decoration/headers-builder",
    "readBy": "engine/core/legacy-settings-map.js<br>engine/decoration/headers-builder.js:138-160<br>engine/layout/legacy-imud-flow.js:1098,3426 +2",
    "affects": "no (running heads = margin decoration)"
@@ -3061,7 +3062,7 @@
    "panelKey": "HEADERS",
    "label": "עמוד ימני — סלוט ימין — גופן",
    "type": "font",
-   "default": "David HB",
+   "default": "Livorna",
    "options": [],
    "min": null,
    "max": null,
@@ -3073,13 +3074,13 @@
     "description": "מקור תוכן, יישור, רוחב, גופן, גודל וצבע של סלוט עצמאי."
    },
    "description": "עמוד ימני — סלוט ימין — גופן: מקור תוכן, יישור, רוחב, גופן, גודל וצבע של סלוט עצמאי.",
-   "history": "f-hdr-r: S4.6: גופן סלוט ימין בכותרת עליונה (recto)",
+   "history": "f-hdr-r: S4.6: גופן סלוט ימין בכותרת עליונה (recto) C-09/D-131 (01.12.2026): ברירת המחדל ברישום עודכנה מ-\"David HB\" ל-\"Livorna\" (ערך האתר; שכבה אחת).",
    "legacyKeys": [
     "f-hdr-r"
    ],
    "importedValue": "`\"Livorna\"`",
    "importEvidence": "אודיט יבוא היסטורי 95e829d; לא הורץ מחדש ב־HEAD הנוכחי.",
-   "nonDefault": true,
+   "nonDefault": false,
    "consumers": "decoration/headers-builder",
    "readBy": "engine/core/legacy-settings-map.js<br>engine/decoration/headers-builder.js:138-160<br>engine/layout/legacy-imud-flow.js:1098,3426 +2",
    "affects": "no (running heads = margin decoration)"
@@ -3119,7 +3120,7 @@
    "panelKey": "HEADERS",
    "label": "עמוד ימני — סלוט ימין — גודל (pt)",
    "type": "number",
-   "default": 11,
+   "default": 15,
    "options": [],
    "min": 6,
    "max": 28,
@@ -3131,13 +3132,13 @@
     "description": "מקור תוכן, יישור, רוחב, גופן, גודל וצבע של סלוט עצמאי."
    },
    "description": "עמוד ימני — סלוט ימין — גודל (pt): מקור תוכן, יישור, רוחב, גופן, גודל וצבע של סלוט עצמאי.",
-   "history": "s-hdr-r: S4.6: גודל סלוט ימין (recto)",
+   "history": "s-hdr-r: S4.6: גודל סלוט ימין (recto) C-09/D-131 (01.12.2026): ברירת המחדל ברישום עודכנה מ-11 ל-15 (ערך האתר; שכבה אחת).",
    "legacyKeys": [
     "s-hdr-r"
    ],
    "importedValue": "`15`",
    "importEvidence": "אודיט יבוא היסטורי 95e829d; לא הורץ מחדש ב־HEAD הנוכחי.",
-   "nonDefault": true,
+   "nonDefault": false,
    "consumers": "decoration/headers-builder",
    "readBy": "engine/core/legacy-settings-map.js<br>engine/decoration/headers-builder.js:138-160<br>engine/layout/legacy-imud-flow.js:1098,3426 +2",
    "affects": "no (running heads = margin decoration)"
@@ -3240,7 +3241,7 @@
    "panelKey": "HEADERS",
    "label": "עמוד ימני — סלוט מרכז — גופן",
    "type": "font",
-   "default": "David HB",
+   "default": "Livorna",
    "options": [],
    "min": null,
    "max": null,
@@ -3252,13 +3253,13 @@
     "description": "מקור תוכן, יישור, רוחב, גופן, גודל וצבע של סלוט עצמאי."
    },
    "description": "עמוד ימני — סלוט מרכז — גופן: מקור תוכן, יישור, רוחב, גופן, גודל וצבע של סלוט עצמאי.",
-   "history": "f-hdr-c: S4.6: גופן סלוט מרכז (recto)",
+   "history": "f-hdr-c: S4.6: גופן סלוט מרכז (recto) C-09/D-131 (01.12.2026): ברירת המחדל ברישום עודכנה מ-\"David HB\" ל-\"Livorna\" (ערך האתר; שכבה אחת).",
    "legacyKeys": [
     "f-hdr-c"
    ],
    "importedValue": "`\"Livorna\"`",
    "importEvidence": "אודיט יבוא היסטורי 95e829d; לא הורץ מחדש ב־HEAD הנוכחי.",
-   "nonDefault": true,
+   "nonDefault": false,
    "consumers": "decoration/headers-builder",
    "readBy": "engine/core/legacy-settings-map.js<br>engine/decoration/headers-builder.js:138-160<br>engine/layout/legacy-imud-flow.js:1098,3426 +2",
    "affects": "no (running heads = margin decoration)"
@@ -3419,7 +3420,7 @@
    "panelKey": "HEADERS",
    "label": "עמוד ימני — סלוט שמאל — גופן",
    "type": "font",
-   "default": "David HB",
+   "default": "Livorna",
    "options": [],
    "min": null,
    "max": null,
@@ -3431,13 +3432,13 @@
     "description": "מקור תוכן, יישור, רוחב, גופן, גודל וצבע של סלוט עצמאי."
    },
    "description": "עמוד ימני — סלוט שמאל — גופן: מקור תוכן, יישור, רוחב, גופן, גודל וצבע של סלוט עצמאי.",
-   "history": "f-hdr-l: S4.6: גופן סלוט שמאל (recto)",
+   "history": "f-hdr-l: S4.6: גופן סלוט שמאל (recto) C-09/D-131 (01.12.2026): ברירת המחדל ברישום עודכנה מ-\"David HB\" ל-\"Livorna\" (ערך האתר; שכבה אחת).",
    "legacyKeys": [
     "f-hdr-l"
    ],
    "importedValue": "`\"Livorna\"`",
    "importEvidence": "אודיט יבוא היסטורי 95e829d; לא הורץ מחדש ב־HEAD הנוכחי.",
-   "nonDefault": true,
+   "nonDefault": false,
    "consumers": "decoration/headers-builder",
    "readBy": "engine/core/legacy-settings-map.js<br>engine/decoration/headers-builder.js:138-160<br>engine/layout/legacy-imud-flow.js:1098,3426 +2",
    "affects": "no (running heads = margin decoration)"
@@ -3477,7 +3478,7 @@
    "panelKey": "HEADERS",
    "label": "עמוד ימני — סלוט שמאל — גודל (pt)",
    "type": "number",
-   "default": 11,
+   "default": 15,
    "options": [],
    "min": 6,
    "max": 28,
@@ -3489,13 +3490,13 @@
     "description": "מקור תוכן, יישור, רוחב, גופן, גודל וצבע של סלוט עצמאי."
    },
    "description": "עמוד ימני — סלוט שמאל — גודל (pt): מקור תוכן, יישור, רוחב, גופן, גודל וצבע של סלוט עצמאי.",
-   "history": "s-hdr-l: S4.6: גודל סלוט שמאל (recto)",
+   "history": "s-hdr-l: S4.6: גודל סלוט שמאל (recto) C-09/D-131 (01.12.2026): ברירת המחדל ברישום עודכנה מ-11 ל-15 (ערך האתר; שכבה אחת).",
    "legacyKeys": [
     "s-hdr-l"
    ],
    "importedValue": "`15`",
    "importEvidence": "אודיט יבוא היסטורי 95e829d; לא הורץ מחדש ב־HEAD הנוכחי.",
-   "nonDefault": true,
+   "nonDefault": false,
    "consumers": "decoration/headers-builder",
    "readBy": "engine/core/legacy-settings-map.js<br>engine/decoration/headers-builder.js:138-160<br>engine/layout/legacy-imud-flow.js:1098,3426 +2",
    "affects": "no (running heads = margin decoration)"
@@ -3598,7 +3599,7 @@
    "panelKey": "HEADERS",
    "label": "עמוד שמאלי — סלוט ימין — גופן",
    "type": "font",
-   "default": "David HB",
+   "default": "Livorna",
    "options": [],
    "min": null,
    "max": null,
@@ -3610,13 +3611,13 @@
     "description": "מקור תוכן, יישור, רוחב, גופן, גודל וצבע של סלוט עצמאי."
    },
    "description": "עמוד שמאלי — סלוט ימין — גופן: מקור תוכן, יישור, רוחב, גופן, גודל וצבע של סלוט עצמאי.",
-   "history": "f-hdr-verso-r: S4.6: גופן סלוט ימין (verso)",
+   "history": "f-hdr-verso-r: S4.6: גופן סלוט ימין (verso) C-09/D-131 (01.12.2026): ברירת המחדל ברישום עודכנה מ-\"David HB\" ל-\"Livorna\" (ערך האתר; שכבה אחת).",
    "legacyKeys": [
     "f-hdr-verso-r"
    ],
    "importedValue": "`\"Livorna\"`",
    "importEvidence": "אודיט יבוא היסטורי 95e829d; לא הורץ מחדש ב־HEAD הנוכחי.",
-   "nonDefault": true,
+   "nonDefault": false,
    "consumers": "decoration/headers-builder",
    "readBy": "engine/core/legacy-settings-map.js<br>engine/decoration/headers-builder.js:138-160<br>engine/layout/legacy-imud-flow.js:1098,3426 +2",
    "affects": "no (running heads = margin decoration)"
@@ -3656,7 +3657,7 @@
    "panelKey": "HEADERS",
    "label": "עמוד שמאלי — סלוט ימין — גודל (pt)",
    "type": "number",
-   "default": 11,
+   "default": 15,
    "options": [],
    "min": 6,
    "max": 28,
@@ -3668,13 +3669,13 @@
     "description": "מקור תוכן, יישור, רוחב, גופן, גודל וצבע של סלוט עצמאי."
    },
    "description": "עמוד שמאלי — סלוט ימין — גודל (pt): מקור תוכן, יישור, רוחב, גופן, גודל וצבע של סלוט עצמאי.",
-   "history": "s-hdr-verso-r: S4.6: גודל סלוט ימין (verso)",
+   "history": "s-hdr-verso-r: S4.6: גודל סלוט ימין (verso) C-09/D-131 (01.12.2026): ברירת המחדל ברישום עודכנה מ-11 ל-15 (ערך האתר; שכבה אחת).",
    "legacyKeys": [
     "s-hdr-verso-r"
    ],
    "importedValue": "`15`",
    "importEvidence": "אודיט יבוא היסטורי 95e829d; לא הורץ מחדש ב־HEAD הנוכחי.",
-   "nonDefault": true,
+   "nonDefault": false,
    "consumers": "decoration/headers-builder",
    "readBy": "engine/core/legacy-settings-map.js<br>engine/decoration/headers-builder.js:138-160<br>engine/layout/legacy-imud-flow.js:1098,3426 +2",
    "affects": "no (running heads = margin decoration)"
@@ -3777,7 +3778,7 @@
    "panelKey": "HEADERS",
    "label": "עמוד שמאלי — סלוט מרכז — גופן",
    "type": "font",
-   "default": "David HB",
+   "default": "Livorna",
    "options": [],
    "min": null,
    "max": null,
@@ -3789,13 +3790,13 @@
     "description": "מקור תוכן, יישור, רוחב, גופן, גודל וצבע של סלוט עצמאי."
    },
    "description": "עמוד שמאלי — סלוט מרכז — גופן: מקור תוכן, יישור, רוחב, גופן, גודל וצבע של סלוט עצמאי.",
-   "history": "f-hdr-verso-c: S4.6: גופן סלוט מרכז (verso)",
+   "history": "f-hdr-verso-c: S4.6: גופן סלוט מרכז (verso) C-09/D-131 (01.12.2026): ברירת המחדל ברישום עודכנה מ-\"David HB\" ל-\"Livorna\" (ערך האתר; שכבה אחת).",
    "legacyKeys": [
     "f-hdr-verso-c"
    ],
    "importedValue": "`\"Livorna\"`",
    "importEvidence": "אודיט יבוא היסטורי 95e829d; לא הורץ מחדש ב־HEAD הנוכחי.",
-   "nonDefault": true,
+   "nonDefault": false,
    "consumers": "decoration/headers-builder",
    "readBy": "engine/core/legacy-settings-map.js<br>engine/decoration/headers-builder.js:138-160<br>engine/layout/legacy-imud-flow.js:1098,3426 +2",
    "affects": "no (running heads = margin decoration)"
@@ -3956,7 +3957,7 @@
    "panelKey": "HEADERS",
    "label": "עמוד שמאלי — סלוט שמאל — גופן",
    "type": "font",
-   "default": "David HB",
+   "default": "Livorna",
    "options": [],
    "min": null,
    "max": null,
@@ -3968,13 +3969,13 @@
     "description": "מקור תוכן, יישור, רוחב, גופן, גודל וצבע של סלוט עצמאי."
    },
    "description": "עמוד שמאלי — סלוט שמאל — גופן: מקור תוכן, יישור, רוחב, גופן, גודל וצבע של סלוט עצמאי.",
-   "history": "f-hdr-verso-l: S4.6: גופן סלוט שמאל (verso)",
+   "history": "f-hdr-verso-l: S4.6: גופן סלוט שמאל (verso) C-09/D-131 (01.12.2026): ברירת המחדל ברישום עודכנה מ-\"David HB\" ל-\"Livorna\" (ערך האתר; שכבה אחת).",
    "legacyKeys": [
     "f-hdr-verso-l"
    ],
    "importedValue": "`\"Livorna\"`",
    "importEvidence": "אודיט יבוא היסטורי 95e829d; לא הורץ מחדש ב־HEAD הנוכחי.",
-   "nonDefault": true,
+   "nonDefault": false,
    "consumers": "decoration/headers-builder",
    "readBy": "engine/core/legacy-settings-map.js<br>engine/decoration/headers-builder.js:138-160<br>engine/layout/legacy-imud-flow.js:1098,3426 +2",
    "affects": "no (running heads = margin decoration)"
@@ -4014,7 +4015,7 @@
    "panelKey": "HEADERS",
    "label": "עמוד שמאלי — סלוט שמאל — גודל (pt)",
    "type": "number",
-   "default": 11,
+   "default": 15,
    "options": [],
    "min": 6,
    "max": 28,
@@ -4026,13 +4027,13 @@
     "description": "מקור תוכן, יישור, רוחב, גופן, גודל וצבע של סלוט עצמאי."
    },
    "description": "עמוד שמאלי — סלוט שמאל — גודל (pt): מקור תוכן, יישור, רוחב, גופן, גודל וצבע של סלוט עצמאי.",
-   "history": "s-hdr-verso-l: S4.6: גודל סלוט שמאל (verso)",
+   "history": "s-hdr-verso-l: S4.6: גודל סלוט שמאל (verso) C-09/D-131 (01.12.2026): ברירת המחדל ברישום עודכנה מ-11 ל-15 (ערך האתר; שכבה אחת).",
    "legacyKeys": [
     "s-hdr-verso-l"
    ],
    "importedValue": "`15`",
    "importEvidence": "אודיט יבוא היסטורי 95e829d; לא הורץ מחדש ב־HEAD הנוכחי.",
-   "nonDefault": true,
+   "nonDefault": false,
    "consumers": "decoration/headers-builder",
    "readBy": "engine/core/legacy-settings-map.js<br>engine/decoration/headers-builder.js:138-160<br>engine/layout/legacy-imud-flow.js:1098,3426 +2",
    "affects": "no (running heads = margin decoration)"
@@ -4237,7 +4238,7 @@
    "panelKey": "NOTES",
    "label": "קו הפרדה של סרגל הערות",
    "type": "enum",
-   "default": "regular",
+   "default": "none",
    "options": [
     "none",
     "regular",
@@ -4256,13 +4257,13 @@
     "description": "מיקום, מספור, מדידה, פיצול וגופני ההערות."
    },
    "description": "קו הפרדה של סרגל הערות: מיקום, מספור, מדידה, פיצול וגופני ההערות.",
-   "history": "note-rule-style: star ⇒ star (enum זהה ב-RED)",
+   "history": "note-rule-style: star ⇒ star (enum זהה ב-RED) C-09/D-131 (01.12.2026): ברירת המחדל ברישום עודכנה מ-\"regular\" ל-\"none\" (ערך האתר; שכבה אחת).",
    "legacyKeys": [
     "note-rule-style"
    ],
    "importedValue": "`\"star\"`",
    "importEvidence": "אודיט יבוא היסטורי 95e829d; לא הורץ מחדש ב־HEAD הנוכחי.",
-   "nonDefault": true,
+   "nonDefault": false,
    "consumers": "output/dom-renderer",
    "readBy": "engine/core/legacy-settings-map.js<br>engine/output/dom-renderer.js<br>engine/output/geometry-projector.js +1",
    "affects": "visual-only"
@@ -4366,7 +4367,7 @@
    "panelKey": "NOTES",
    "label": "כותרת עמודי הערות",
    "type": "string",
-   "default": "הערות",
+   "default": "",
    "options": [],
    "min": null,
    "max": null,
@@ -4378,13 +4379,13 @@
     "description": "מיקום, מספור, מדידה, פיצול וגופני ההערות."
    },
    "description": "כותרת עמודי הערות: מיקום, מספור, מדידה, פיצול וגופני ההערות.",
-   "history": "fn-title-text: ",
+   "history": "fn-title-text:  C-09/D-131 (01.12.2026): ברירת המחדל ברישום עודכנה מ-\"הערות\" ל-\"\" (ערך האתר; שכבה אחת).",
    "legacyKeys": [
     "fn-title-text"
    ],
    "importedValue": "`\"\"`",
    "importEvidence": "אודיט יבוא היסטורי 95e829d; לא הורץ מחדש ב־HEAD הנוכחי.",
-   "nonDefault": true,
+   "nonDefault": false,
    "consumers": "layout/endnote-pages",
    "readBy": "engine/core/legacy-settings-map.js<br>engine/layout/endnote-pages.js<br>engine/layout/legacy-imud-flow.js",
    "affects": "YES"
@@ -4777,7 +4778,7 @@
    "panelKey": "QUALITY",
    "label": "רוחב מזערי לשורת־שדון (%)",
    "type": "number",
-   "default": 50,
+   "default": 20,
    "options": [],
    "min": 20,
    "max": 80,
@@ -4789,13 +4790,13 @@
     "description": "אלמנות, יתומים, שורות קצרות, איזון ומתיחה."
    },
    "description": "רוחב מזערי לשורת־שדון (%): אלמנות, יתומים, שורות קצרות, איזון ומתיחה.",
-   "history": "avoid-runt-word: בוליאני המקור ⇒ סף אחוז ב-RED (כבוי=0; דלוק=20%)",
+   "history": "avoid-runt-word: בוליאני המקור ⇒ סף אחוז ב-RED (כבוי=0; דלוק=20%) C-09/D-131 (01.12.2026): ברירת המחדל ברישום עודכנה מ-50 ל-20 (ערך האתר; שכבה אחת).",
    "legacyKeys": [
     "avoid-runt-word"
    ],
    "importedValue": "`20`",
    "importEvidence": "אודיט יבוא היסטורי 95e829d; לא הורץ מחדש ב־HEAD הנוכחי.",
-   "nonDefault": true,
+   "nonDefault": false,
    "consumers": "typography/protectors",
    "readBy": "engine/core/legacy-settings-map.js<br>engine/core/pipeline.js<br>engine/layout/protections-matrix.js +2",
    "affects": "YES"
@@ -4895,7 +4896,7 @@
    "panelKey": "QUALITY",
    "label": "איכות אוטומטית (AQ) מופעלת",
    "type": "bool",
-   "default": false,
+   "default": true,
    "options": [],
    "min": null,
    "max": null,
@@ -4907,14 +4908,14 @@
     "description": "אלמנות, יתומים, שורות קצרות, איזון ומתיחה."
    },
    "description": "איכות אוטומטית (AQ) מופעלת: AutoQuality מ‑Gold — שלוש שכבות יחד (REQ-BAL-06); נקרא בפועל מהpipeline (תיקון P1-1)",
-   "history": "aq-enabled: S6.3: מתג AutoQuality של המקור ⇒ מפתח הרישום (ברירת מחדל במקור true) | aq-word-spacing: S6.3: שכבת מרווחי-מילים (דלוקה במקור) — משורטטת למתג הכולל של ה-AQ",
+   "history": "aq-enabled: S6.3: מתג AutoQuality של המקור ⇒ מפתח הרישום (ברירת מחדל במקור true) | aq-word-spacing: S6.3: שכבת מרווחי-מילים (דלוקה במקור) — משורטטת למתג הכולל של ה-AQ C-09/D-131 (01.12.2026): ברירת המחדל ברישום עודכנה מ-false ל-true (ערך האתר; שכבה אחת).",
    "legacyKeys": [
     "aq-enabled",
     "aq-word-spacing"
    ],
    "importedValue": "`true`",
    "importEvidence": "אודיט יבוא היסטורי 95e829d; לא הורץ מחדש ב־HEAD הנוכחי.",
-   "nonDefault": true,
+   "nonDefault": false,
    "consumers": "layout/balancing, core/pipeline",
    "readBy": "engine/core/legacy-settings-map.js<br>engine/core/pipeline.js<br>engine/layout/balancing.js",
    "affects": "YES"
@@ -5363,7 +5364,7 @@
    "panelKey": "ORNAMENTS",
    "label": "התאמת עיטור H2 לטקסט",
    "type": "bool",
-   "default": true,
+   "default": false,
    "options": [],
    "min": null,
    "max": null,
@@ -5375,13 +5376,13 @@
     "description": "עיטורים סביב כותרות, סוף פרק ומפרידי חלקים."
    },
    "description": "התאמת עיטור H2 לטקסט: REQ-ORN-01: התאמת רוחב לטקסט במדידת JS — CSS fit-content נכשל (V3/V4); המידות נקבעות בהזמנת הפריסה (F-08)",
-   "history": "h2-orn-fit-text: ",
+   "history": "h2-orn-fit-text:  C-09/D-131 (01.12.2026): ברירת המחדל ברישום עודכנה מ-true ל-false (ערך האתר; שכבה אחת).",
    "legacyKeys": [
     "h2-orn-fit-text"
    ],
    "importedValue": "`false`",
    "importEvidence": "אודיט יבוא היסטורי 95e829d; לא הורץ מחדש ב־HEAD הנוכחי.",
-   "nonDefault": true,
+   "nonDefault": false,
    "consumers": "decoration/ornament-fit",
    "readBy": "engine/core/legacy-settings-map.js<br>engine/core/pipeline.js<br>engine/decoration/ornament-fit.js",
    "affects": "YES (decoration budget)"
@@ -6302,7 +6303,7 @@
    "panelKey": "THEMES",
    "label": "הצג שער משנה",
    "type": "bool",
-   "default": false,
+   "default": true,
    "options": [],
    "min": null,
    "max": null,
@@ -6314,11 +6315,11 @@
     "description": "שערים, טקסטי ספר, ערכות עיצוב ורקעים."
    },
    "description": "הצג שער משנה: U-C2: \"הצג שער משנה\" — עמודי שער־משנה לפני כל פתיחת חלק",
-   "history": "",
+   "history": " C-09/D-131 (01.12.2026): ברירת המחדל ברישום עודכנה מ-false ל-true (ערך האתר; שכבה אחת).",
    "legacyKeys": [],
    "importedValue": "`true`",
    "importEvidence": "אודיט יבוא היסטורי 95e829d; לא הורץ מחדש ב־HEAD הנוכחי.",
-   "nonDefault": true,
+   "nonDefault": false,
    "consumers": "decoration/shaar-pages, decoration/theme-sets",
    "readBy": "engine/core/legacy-settings-map.js<br>engine/decoration/shaar-pages.js<br>engine/decoration/theme-sets.js",
    "affects": "YES (inserts pages)"
@@ -6728,7 +6729,7 @@
    "panelKey": "ORNAMENTS",
    "label": "מפריד מעוצב (IMUD)",
    "type": "string",
-   "default": "",
+   "default": "spear",
    "options": [],
    "min": null,
    "max": null,
@@ -6740,13 +6741,13 @@
     "description": "עיטורים סביב כותרות, סוף פרק ומפרידי חלקים."
    },
    "description": "מפריד מעוצב (IMUD): מפריד סעיפים מעוצב (323 עיצובים) — משמש מפרידי שער/כותרות במצב תמונה",
-   "history": "section-divider-style: מפרידי סעיפים מעוצבים — דרך ספריית IMUD (image) או heading-dividers-h3-h6; spear ⇒ עיצוב ספרייה",
+   "history": "section-divider-style: מפרידי סעיפים מעוצבים — דרך ספריית IMUD (image) או heading-dividers-h3-h6; spear ⇒ עיצוב ספרייה C-09/D-131 (01.12.2026): ברירת המחדל ברישום עודכנה מ-\"\" ל-\"spear\" (ערך האתר; שכבה אחת).",
    "legacyKeys": [
     "section-divider-style"
    ],
    "importedValue": "`\"spear\"`",
    "importEvidence": "אודיט יבוא היסטורי 95e829d; לא הורץ מחדש ב־HEAD הנוכחי.",
-   "nonDefault": true,
+   "nonDefault": false,
    "consumers": "decoration/ornament-plan",
    "readBy": "engine/core/legacy-settings-map.js<br>engine/decoration/ornament-plan.js<br>ui/settings-panel.js",
    "affects": "conditional (ornament images; budget via h2-orn-*=image)"
@@ -6998,7 +6999,7 @@
    "panelKey": "THEMES",
    "label": "שער — גופן כותרת הספר",
    "type": "font",
-   "default": "Bellefair",
+   "default": "Lia Sgula",
    "options": [],
    "min": null,
    "max": null,
@@ -7010,13 +7011,13 @@
     "description": "שערים, טקסטי ספר, ערכות עיצוב ורקעים."
    },
    "description": "שער — גופן כותרת הספר: מקור: f-sh-title=\"'Lia Sgula', 'Bellefair', serif\" — Lia Sgula אינה זמינה; Bellefair המוטמע",
-   "history": "f-sh-title: 03.11(ד): גופן כותרת השער (מקור: Lia Sgula → Bellefair המוטמע)",
+   "history": "f-sh-title: 03.11(ד): גופן כותרת השער (מקור: Lia Sgula → Bellefair המוטמע) C-09/D-131 (01.12.2026): ברירת המחדל ברישום עודכנה מ-\"Bellefair\" ל-\"Lia Sgula\" (ערך האתר; שכבה אחת).",
    "legacyKeys": [
     "f-sh-title"
    ],
    "importedValue": "`\"Lia Sgula\"`",
    "importEvidence": "אודיט יבוא היסטורי 95e829d; לא הורץ מחדש ב־HEAD הנוכחי.",
-   "nonDefault": true,
+   "nonDefault": false,
    "consumers": "output/shaar-content, output/dom-renderer",
    "readBy": "engine/core/legacy-settings-map.js<br>engine/layout/legacy-imud-flow.js<br>engine/output/legacy-projector.js +2",
    "affects": "shaar page rendering (visual)"
@@ -7086,7 +7087,7 @@
    "panelKey": "THEMES",
    "label": "שער — גופן כותרת־משנה",
    "type": "font",
-   "default": "David Libre",
+   "default": "Livorna",
    "options": [],
    "min": null,
    "max": null,
@@ -7098,13 +7099,13 @@
     "description": "שערים, טקסטי ספר, ערכות עיצוב ורקעים."
    },
    "description": "שער — גופן כותרת־משנה: מקור: f-sh-sub=\"'Livorna', 'David Libre', serif\"",
-   "history": "f-sh-sub: 03.11(ד): גופן כותרת־משנה בשער (מקור: Livorna → David Libre)",
+   "history": "f-sh-sub: 03.11(ד): גופן כותרת־משנה בשער (מקור: Livorna → David Libre) C-09/D-131 (01.12.2026): ברירת המחדל ברישום עודכנה מ-\"David Libre\" ל-\"Livorna\" (ערך האתר; שכבה אחת).",
    "legacyKeys": [
     "f-sh-sub"
    ],
    "importedValue": "`\"Livorna\"`",
    "importEvidence": "אודיט יבוא היסטורי 95e829d; לא הורץ מחדש ב־HEAD הנוכחי.",
-   "nonDefault": true,
+   "nonDefault": false,
    "consumers": "output/shaar-content, output/dom-renderer",
    "readBy": "engine/core/legacy-settings-map.js<br>engine/layout/legacy-imud-flow.js<br>engine/output/shaar-content.js +1",
    "affects": "shaar page rendering (visual)"
@@ -7174,7 +7175,7 @@
    "panelKey": "THEMES",
    "label": "שער — גופן התיאור",
    "type": "font",
-   "default": "Frank Ruhl Libre",
+   "default": "Livorna",
    "options": [],
    "min": null,
    "max": null,
@@ -7186,13 +7187,13 @@
     "description": "שערים, טקסטי ספר, ערכות עיצוב ורקעים."
    },
    "description": "שער — גופן התיאור: מקור: f-sh-desc=\"'Livorna', 'Frank Ruhl Libre', serif\"",
-   "history": "f-sh-desc: 03.11(ד): גופן התיאור (מקור: Livorna → Frank Ruhl Libre)",
+   "history": "f-sh-desc: 03.11(ד): גופן התיאור (מקור: Livorna → Frank Ruhl Libre) C-09/D-131 (01.12.2026): ברירת המחדל ברישום עודכנה מ-\"Frank Ruhl Libre\" ל-\"Livorna\" (ערך האתר; שכבה אחת).",
    "legacyKeys": [
     "f-sh-desc"
    ],
    "importedValue": "`\"Livorna\"`",
    "importEvidence": "אודיט יבוא היסטורי 95e829d; לא הורץ מחדש ב־HEAD הנוכחי.",
-   "nonDefault": true,
+   "nonDefault": false,
    "consumers": "output/shaar-content, output/dom-renderer",
    "readBy": "engine/core/legacy-settings-map.js<br>engine/layout/legacy-imud-flow.js<br>engine/output/shaar-content.js +1",
    "affects": "shaar page rendering (visual)"
@@ -8165,6 +8166,622 @@
     "description": "מבנה, מספור ותצוגת עמודי תוכן-העניינים."
    },
    "description": "מספור סידורי לשורות התוכן: תוכן העניינים."
+  },
+  {
+   "id": "count-shaar-back-pages",
+   "control": "chk-count-shaar-back",
+   "panel": "רשת העמוד ומספור",
+   "panelKey": "רשת העמוד ומספור",
+   "label": "count-shaar-back-pages",
+   "type": "bool",
+   "default": false,
+   "options": [],
+   "min": null,
+   "max": null,
+   "step": null,
+   "note": "D-125 (הרחבה לשער אחורי): בקרת מנייה נפרדת — עד כאן מוזגה עם count-shaar-pages (EXT-18)",
+   "element": {
+    "code": "count-shaar-back-pages",
+    "name": "count-shaar-back-pages",
+    "description": "D-125 (הרחבה לשער אחורי): בקרת מנייה נפרדת — עד כאן מוזגה עם count-shaar-pages (EXT-18)"
+   },
+   "description": "count-shaar-back-pages: D-125 (הרחבה לשער אחורי): בקרת מנייה נפרדת — עד כאן מוזגה עם count-shaar-pages (EXT-18)",
+   "history": "C-09/D-131 (01.12.2026): נוסף לקטלוג.",
+   "legacyKeys": [],
+   "importedValue": "",
+   "importEvidence": "C-09: ערך ברירת המחדל = ערך המקור (default_settings.json).",
+   "nonDefault": false,
+   "consumers": "decoration/folio",
+   "readBy": "",
+   "affects": "YES"
+  },
+  {
+   "id": "count-blank-pages",
+   "control": "chk-count-blank",
+   "panel": "רשת העמוד ומספור",
+   "panelKey": "רשת העמוד ומספור",
+   "label": "count-blank-pages",
+   "type": "bool",
+   "default": true,
+   "options": [],
+   "min": null,
+   "max": null,
+   "step": null,
+   "note": "D-125 (הרחבה לעמודים ריקים): עמודי PG-06 (החדרות אי-זוגיות) נספרים כברירת מחדל; הצגת הגיליון ב-show-folio-blank",
+   "element": {
+    "code": "count-blank-pages",
+    "name": "count-blank-pages",
+    "description": "D-125 (הרחבה לעמודים ריקים): עמודי PG-06 (החדרות אי-זוגיות) נספרים כברירת מחדל; הצגת הגיליון ב-show-folio-blank"
+   },
+   "description": "count-blank-pages: D-125 (הרחבה לעמודים ריקים): עמודי PG-06 (החדרות אי-זוגיות) נספרים כברירת מחדל; הצגת הגיליון ב-show-folio-blank",
+   "history": "C-09/D-131 (01.12.2026): נוסף לקטלוג.",
+   "legacyKeys": [],
+   "importedValue": "",
+   "importEvidence": "C-09: ערך ברירת המחדל = ערך המקור (default_settings.json).",
+   "nonDefault": false,
+   "consumers": "decoration/folio",
+   "readBy": "",
+   "affects": "YES"
+  },
+  {
+   "id": "show-folio-shaar-main",
+   "control": "chk-show-folio-shaar-main",
+   "panel": "רשת העמוד ומספור",
+   "panelKey": "רשת העמוד ומספור",
+   "label": "show-folio-shaar-main",
+   "type": "bool",
+   "default": false,
+   "options": [],
+   "min": null,
+   "max": null,
+   "step": null,
+   "note": "D-125 בחירה (2): הצגת מספר העמוד בשער ראשי — חלה רק כשהשער נספר (count-shaar-pages)",
+   "element": {
+    "code": "show-folio-shaar-main",
+    "name": "show-folio-shaar-main",
+    "description": "D-125 בחירה (2): הצגת מספר העמוד בשער ראשי — חלה רק כשהשער נספר (count-shaar-pages)"
+   },
+   "description": "show-folio-shaar-main: D-125 בחירה (2): הצגת מספר העמוד בשער ראשי — חלה רק כשהשער נספר (count-shaar-pages)",
+   "history": "C-09/D-131 (01.12.2026): נוסף לקטלוג.",
+   "legacyKeys": [],
+   "importedValue": "",
+   "importEvidence": "C-09: ערך ברירת המחדל = ערך המקור (default_settings.json).",
+   "nonDefault": false,
+   "consumers": "decoration/folio",
+   "readBy": "",
+   "affects": "YES"
+  },
+  {
+   "id": "show-folio-shaar-back",
+   "control": "chk-show-folio-shaar-back",
+   "panel": "רשת העמוד ומספור",
+   "panelKey": "רשת העמוד ומספור",
+   "label": "show-folio-shaar-back",
+   "type": "bool",
+   "default": false,
+   "options": [],
+   "min": null,
+   "max": null,
+   "step": null,
+   "note": "D-125 בחירה (2): הצגת מספר העמוד בשער אחורי — חלה רק כשנספר (count-shaar-back-pages)",
+   "element": {
+    "code": "show-folio-shaar-back",
+    "name": "show-folio-shaar-back",
+    "description": "D-125 בחירה (2): הצגת מספר העמוד בשער אחורי — חלה רק כשנספר (count-shaar-back-pages)"
+   },
+   "description": "show-folio-shaar-back: D-125 בחירה (2): הצגת מספר העמוד בשער אחורי — חלה רק כשנספר (count-shaar-back-pages)",
+   "history": "C-09/D-131 (01.12.2026): נוסף לקטלוג.",
+   "legacyKeys": [],
+   "importedValue": "",
+   "importEvidence": "C-09: ערך ברירת המחדל = ערך המקור (default_settings.json).",
+   "nonDefault": false,
+   "consumers": "decoration/folio",
+   "readBy": "",
+   "affects": "YES"
+  },
+  {
+   "id": "show-folio-shaar-sub",
+   "control": "chk-show-folio-shaar-sub",
+   "panel": "רשת העמוד ומספור",
+   "panelKey": "רשת העמוד ומספור",
+   "label": "show-folio-shaar-sub",
+   "type": "bool",
+   "default": false,
+   "options": [],
+   "min": null,
+   "max": null,
+   "step": null,
+   "note": "D-125 בחירה (2): הצגת מספר העמוד בשער-משנה — ברירת המחדל אינה מציגה (שינוי מכוון; בפרופיל IMUD הוצג עד כאן)",
+   "element": {
+    "code": "show-folio-shaar-sub",
+    "name": "show-folio-shaar-sub",
+    "description": "D-125 בחירה (2): הצגת מספר העמוד בשער-משנה — ברירת המחדל אינה מציגה (שינוי מכוון; בפרופיל IMUD הוצג עד כאן)"
+   },
+   "description": "show-folio-shaar-sub: D-125 בחירה (2): הצגת מספר העמוד בשער-משנה — ברירת המחדל אינה מציגה (שינוי מכוון; בפרופיל IMUD הוצג עד כאן)",
+   "history": "C-09/D-131 (01.12.2026): נוסף לקטלוג.",
+   "legacyKeys": [],
+   "importedValue": "",
+   "importEvidence": "C-09: ערך ברירת המחדל = ערך המקור (default_settings.json).",
+   "nonDefault": false,
+   "consumers": "decoration/folio",
+   "readBy": "",
+   "affects": "YES"
+  },
+  {
+   "id": "show-folio-blank",
+   "control": "chk-show-folio-blank",
+   "panel": "רשת העמוד ומספור",
+   "panelKey": "רשת העמוד ומספור",
+   "label": "show-folio-blank",
+   "type": "bool",
+   "default": false,
+   "options": [],
+   "min": null,
+   "max": null,
+   "step": null,
+   "note": "D-125 בחירה (2): הצגת מספר העמוד בעמודים ריקים — ברירת המחדל אינה מציגה (בייחוס הוצג עד כאן)",
+   "element": {
+    "code": "show-folio-blank",
+    "name": "show-folio-blank",
+    "description": "D-125 בחירה (2): הצגת מספר העמוד בעמודים ריקים — ברירת המחדל אינה מציגה (בייחוס הוצג עד כאן)"
+   },
+   "description": "show-folio-blank: D-125 בחירה (2): הצגת מספר העמוד בעמודים ריקים — ברירת המחדל אינה מציגה (בייחוס הוצג עד כאן)",
+   "history": "C-09/D-131 (01.12.2026): נוסף לקטלוג.",
+   "legacyKeys": [],
+   "importedValue": "",
+   "importEvidence": "C-09: ערך ברירת המחדל = ערך המקור (default_settings.json).",
+   "nonDefault": false,
+   "consumers": "decoration/folio",
+   "readBy": "",
+   "affects": "YES"
+  },
+  {
+   "id": "footnote-body-size-pt",
+   "control": "rng-fn-body-size",
+   "panel": "הערות שוליים וסיום",
+   "panelKey": "הערות שוליים וסיום",
+   "label": "גודל גוף הערת שוליים (pt)",
+   "type": "number",
+   "default": 9,
+   "options": [],
+   "min": 6,
+   "max": 14,
+   "step": null,
+   "note": "C-09/D-131: גודל גוף הערת השוליים (s-note-body של המקור = 9). עד כאן נקרא מ-_imudRaw בלבד; עכשיו ברישום — שכבת ברירת מחדל אחת",
+   "element": {
+    "code": "footnote-body-size-pt",
+    "name": "גודל גוף הערת שוליים (pt)",
+    "description": "C-09/D-131: גודל גוף הערת השוליים (s-note-body של המקור = 9). עד כאן נקרא מ-_imudRaw בלבד; עכשיו ברישום — שכבת ברירת מחדל אחת"
+   },
+   "description": "גודל גוף הערת שוליים (pt): C-09/D-131: גודל גוף הערת השוליים (s-note-body של המקור = 9). עד כאן נקרא מ-_imudRaw בלבד; עכשיו ברישום — שכבת ברירת מחדל אחת",
+   "history": "C-09/D-131 (01.12.2026): נוסף לקטלוג.",
+   "legacyKeys": [],
+   "importedValue": "",
+   "importEvidence": "C-09: ערך ברירת המחדל = ערך המקור (default_settings.json).",
+   "nonDefault": false,
+   "consumers": "core/materialize, layout/dp-planner",
+   "readBy": "",
+   "affects": "YES"
+  },
+  {
+   "id": "toc-general-level-1-size-pt",
+   "control": "rng-gtoc-l1-size",
+   "panel": "תוכן העניינים",
+   "panelKey": "תוכן העניינים",
+   "label": "תוכן כללי — גודל שורה ברמה 1 (pt)",
+   "type": "number",
+   "default": 12,
+   "options": [],
+   "min": 6,
+   "max": 24,
+   "step": null,
+   "note": "",
+   "element": {
+    "code": "toc-general-level-1-size-pt",
+    "name": "תוכן כללי — גודל שורה ברמה 1 (pt)",
+    "description": ""
+   },
+   "description": "תוכן כללי — גודל שורה ברמה 1 (pt): ",
+   "history": "C-09/D-131 (01.12.2026): נוסף לקטלוג.",
+   "legacyKeys": [],
+   "importedValue": "",
+   "importEvidence": "C-09: ערך ברירת המחדל = ערך המקור (default_settings.json).",
+   "nonDefault": false,
+   "consumers": "decoration/toc-builder, layout/dp-planner",
+   "readBy": "",
+   "affects": "YES"
+  },
+  {
+   "id": "toc-detail-level-1-size-pt",
+   "control": "rng-dtoc-l1-size",
+   "panel": "תוכן העניינים",
+   "panelKey": "תוכן העניינים",
+   "label": "תוכן מפורט — גודל שורה ברמה 1 (pt)",
+   "type": "number",
+   "default": 12,
+   "options": [],
+   "min": 6,
+   "max": 24,
+   "step": null,
+   "note": "",
+   "element": {
+    "code": "toc-detail-level-1-size-pt",
+    "name": "תוכן מפורט — גודל שורה ברמה 1 (pt)",
+    "description": ""
+   },
+   "description": "תוכן מפורט — גודל שורה ברמה 1 (pt): ",
+   "history": "C-09/D-131 (01.12.2026): נוסף לקטלוג.",
+   "legacyKeys": [],
+   "importedValue": "",
+   "importEvidence": "C-09: ערך ברירת המחדל = ערך המקור (default_settings.json).",
+   "nonDefault": false,
+   "consumers": "decoration/toc-builder, layout/dp-planner",
+   "readBy": "",
+   "affects": "YES"
+  },
+  {
+   "id": "toc-general-level-2-size-pt",
+   "control": "rng-gtoc-l2-size",
+   "panel": "תוכן העניינים",
+   "panelKey": "תוכן העניינים",
+   "label": "תוכן כללי — גודל שורה ברמה 2 (pt)",
+   "type": "number",
+   "default": 11,
+   "options": [],
+   "min": 6,
+   "max": 24,
+   "step": null,
+   "note": "",
+   "element": {
+    "code": "toc-general-level-2-size-pt",
+    "name": "תוכן כללי — גודל שורה ברמה 2 (pt)",
+    "description": ""
+   },
+   "description": "תוכן כללי — גודל שורה ברמה 2 (pt): ",
+   "history": "C-09/D-131 (01.12.2026): נוסף לקטלוג.",
+   "legacyKeys": [],
+   "importedValue": "",
+   "importEvidence": "C-09: ערך ברירת המחדל = ערך המקור (default_settings.json).",
+   "nonDefault": false,
+   "consumers": "decoration/toc-builder, layout/dp-planner",
+   "readBy": "",
+   "affects": "YES"
+  },
+  {
+   "id": "toc-detail-level-2-size-pt",
+   "control": "rng-dtoc-l2-size",
+   "panel": "תוכן העניינים",
+   "panelKey": "תוכן העניינים",
+   "label": "תוכן מפורט — גודל שורה ברמה 2 (pt)",
+   "type": "number",
+   "default": 11,
+   "options": [],
+   "min": 6,
+   "max": 24,
+   "step": null,
+   "note": "",
+   "element": {
+    "code": "toc-detail-level-2-size-pt",
+    "name": "תוכן מפורט — גודל שורה ברמה 2 (pt)",
+    "description": ""
+   },
+   "description": "תוכן מפורט — גודל שורה ברמה 2 (pt): ",
+   "history": "C-09/D-131 (01.12.2026): נוסף לקטלוג.",
+   "legacyKeys": [],
+   "importedValue": "",
+   "importEvidence": "C-09: ערך ברירת המחדל = ערך המקור (default_settings.json).",
+   "nonDefault": false,
+   "consumers": "decoration/toc-builder, layout/dp-planner",
+   "readBy": "",
+   "affects": "YES"
+  },
+  {
+   "id": "toc-general-level-3-size-pt",
+   "control": "rng-gtoc-l3-size",
+   "panel": "תוכן העניינים",
+   "panelKey": "תוכן העניינים",
+   "label": "תוכן כללי — גודל שורה ברמה 3 (pt)",
+   "type": "number",
+   "default": 10.5,
+   "options": [],
+   "min": 6,
+   "max": 24,
+   "step": null,
+   "note": "",
+   "element": {
+    "code": "toc-general-level-3-size-pt",
+    "name": "תוכן כללי — גודל שורה ברמה 3 (pt)",
+    "description": ""
+   },
+   "description": "תוכן כללי — גודל שורה ברמה 3 (pt): ",
+   "history": "C-09/D-131 (01.12.2026): נוסף לקטלוג.",
+   "legacyKeys": [],
+   "importedValue": "",
+   "importEvidence": "C-09: ערך ברירת המחדל = ערך המקור (default_settings.json).",
+   "nonDefault": false,
+   "consumers": "decoration/toc-builder, layout/dp-planner",
+   "readBy": "",
+   "affects": "YES"
+  },
+  {
+   "id": "toc-detail-level-3-size-pt",
+   "control": "rng-dtoc-l3-size",
+   "panel": "תוכן העניינים",
+   "panelKey": "תוכן העניינים",
+   "label": "תוכן מפורט — גודל שורה ברמה 3 (pt)",
+   "type": "number",
+   "default": 10.5,
+   "options": [],
+   "min": 6,
+   "max": 24,
+   "step": null,
+   "note": "",
+   "element": {
+    "code": "toc-detail-level-3-size-pt",
+    "name": "תוכן מפורט — גודל שורה ברמה 3 (pt)",
+    "description": ""
+   },
+   "description": "תוכן מפורט — גודל שורה ברמה 3 (pt): ",
+   "history": "C-09/D-131 (01.12.2026): נוסף לקטלוג.",
+   "legacyKeys": [],
+   "importedValue": "",
+   "importEvidence": "C-09: ערך ברירת המחדל = ערך המקור (default_settings.json).",
+   "nonDefault": false,
+   "consumers": "decoration/toc-builder, layout/dp-planner",
+   "readBy": "",
+   "affects": "YES"
+  },
+  {
+   "id": "toc-general-level-4-size-pt",
+   "control": "rng-gtoc-l4-size",
+   "panel": "תוכן העניינים",
+   "panelKey": "תוכן העניינים",
+   "label": "תוכן כללי — גודל שורה ברמה 4 (pt)",
+   "type": "number",
+   "default": 10.5,
+   "options": [],
+   "min": 6,
+   "max": 24,
+   "step": null,
+   "note": "",
+   "element": {
+    "code": "toc-general-level-4-size-pt",
+    "name": "תוכן כללי — גודל שורה ברמה 4 (pt)",
+    "description": ""
+   },
+   "description": "תוכן כללי — גודל שורה ברמה 4 (pt): ",
+   "history": "C-09/D-131 (01.12.2026): נוסף לקטלוג.",
+   "legacyKeys": [],
+   "importedValue": "",
+   "importEvidence": "C-09: ערך ברירת המחדל = ערך המקור (default_settings.json).",
+   "nonDefault": false,
+   "consumers": "decoration/toc-builder, layout/dp-planner",
+   "readBy": "",
+   "affects": "YES"
+  },
+  {
+   "id": "toc-detail-level-4-size-pt",
+   "control": "rng-dtoc-l4-size",
+   "panel": "תוכן העניינים",
+   "panelKey": "תוכן העניינים",
+   "label": "תוכן מפורט — גודל שורה ברמה 4 (pt)",
+   "type": "number",
+   "default": 10.5,
+   "options": [],
+   "min": 6,
+   "max": 24,
+   "step": null,
+   "note": "",
+   "element": {
+    "code": "toc-detail-level-4-size-pt",
+    "name": "תוכן מפורט — גודל שורה ברמה 4 (pt)",
+    "description": ""
+   },
+   "description": "תוכן מפורט — גודל שורה ברמה 4 (pt): ",
+   "history": "C-09/D-131 (01.12.2026): נוסף לקטלוג.",
+   "legacyKeys": [],
+   "importedValue": "",
+   "importEvidence": "C-09: ערך ברירת המחדל = ערך המקור (default_settings.json).",
+   "nonDefault": false,
+   "consumers": "decoration/toc-builder, layout/dp-planner",
+   "readBy": "",
+   "affects": "YES"
+  },
+  {
+   "id": "toc-general-level-5-size-pt",
+   "control": "rng-gtoc-l5-size",
+   "panel": "תוכן העניינים",
+   "panelKey": "תוכן העניינים",
+   "label": "תוכן כללי — גודל שורה ברמה 5 (pt)",
+   "type": "number",
+   "default": 10.5,
+   "options": [],
+   "min": 6,
+   "max": 24,
+   "step": null,
+   "note": "",
+   "element": {
+    "code": "toc-general-level-5-size-pt",
+    "name": "תוכן כללי — גודל שורה ברמה 5 (pt)",
+    "description": ""
+   },
+   "description": "תוכן כללי — גודל שורה ברמה 5 (pt): ",
+   "history": "C-09/D-131 (01.12.2026): נוסף לקטלוג.",
+   "legacyKeys": [],
+   "importedValue": "",
+   "importEvidence": "C-09: ערך ברירת המחדל = ערך המקור (default_settings.json).",
+   "nonDefault": false,
+   "consumers": "decoration/toc-builder, layout/dp-planner",
+   "readBy": "",
+   "affects": "YES"
+  },
+  {
+   "id": "toc-detail-level-5-size-pt",
+   "control": "rng-dtoc-l5-size",
+   "panel": "תוכן העניינים",
+   "panelKey": "תוכן העניינים",
+   "label": "תוכן מפורט — גודל שורה ברמה 5 (pt)",
+   "type": "number",
+   "default": 10.5,
+   "options": [],
+   "min": 6,
+   "max": 24,
+   "step": null,
+   "note": "",
+   "element": {
+    "code": "toc-detail-level-5-size-pt",
+    "name": "תוכן מפורט — גודל שורה ברמה 5 (pt)",
+    "description": ""
+   },
+   "description": "תוכן מפורט — גודל שורה ברמה 5 (pt): ",
+   "history": "C-09/D-131 (01.12.2026): נוסף לקטלוג.",
+   "legacyKeys": [],
+   "importedValue": "",
+   "importEvidence": "C-09: ערך ברירת המחדל = ערך המקור (default_settings.json).",
+   "nonDefault": false,
+   "consumers": "decoration/toc-builder, layout/dp-planner",
+   "readBy": "",
+   "affects": "YES"
+  },
+  {
+   "id": "toc-general-level-6-size-pt",
+   "control": "rng-gtoc-l6-size",
+   "panel": "תוכן העניינים",
+   "panelKey": "תוכן העניינים",
+   "label": "תוכן כללי — גודל שורה ברמה 6 (pt)",
+   "type": "number",
+   "default": 10.5,
+   "options": [],
+   "min": 6,
+   "max": 24,
+   "step": null,
+   "note": "",
+   "element": {
+    "code": "toc-general-level-6-size-pt",
+    "name": "תוכן כללי — גודל שורה ברמה 6 (pt)",
+    "description": ""
+   },
+   "description": "תוכן כללי — גודל שורה ברמה 6 (pt): ",
+   "history": "C-09/D-131 (01.12.2026): נוסף לקטלוג.",
+   "legacyKeys": [],
+   "importedValue": "",
+   "importEvidence": "C-09: ערך ברירת המחדל = ערך המקור (default_settings.json).",
+   "nonDefault": false,
+   "consumers": "decoration/toc-builder, layout/dp-planner",
+   "readBy": "",
+   "affects": "YES"
+  },
+  {
+   "id": "toc-detail-level-6-size-pt",
+   "control": "rng-dtoc-l6-size",
+   "panel": "תוכן העניינים",
+   "panelKey": "תוכן העניינים",
+   "label": "תוכן מפורט — גודל שורה ברמה 6 (pt)",
+   "type": "number",
+   "default": 10.5,
+   "options": [],
+   "min": 6,
+   "max": 24,
+   "step": null,
+   "note": "",
+   "element": {
+    "code": "toc-detail-level-6-size-pt",
+    "name": "תוכן מפורט — גודל שורה ברמה 6 (pt)",
+    "description": ""
+   },
+   "description": "תוכן מפורט — גודל שורה ברמה 6 (pt): ",
+   "history": "C-09/D-131 (01.12.2026): נוסף לקטלוג.",
+   "legacyKeys": [],
+   "importedValue": "",
+   "importEvidence": "C-09: ערך ברירת המחדל = ערך המקור (default_settings.json).",
+   "nonDefault": false,
+   "consumers": "decoration/toc-builder, layout/dp-planner",
+   "readBy": "",
+   "affects": "YES"
+  },
+  {
+   "id": "toc-general-level-7-size-pt",
+   "control": "rng-gtoc-l7-size",
+   "panel": "תוכן העניינים",
+   "panelKey": "תוכן העניינים",
+   "label": "תוכן כללי — גודל שורה ברמה 7 (pt)",
+   "type": "number",
+   "default": 8.8,
+   "options": [],
+   "min": 6,
+   "max": 24,
+   "step": null,
+   "note": "",
+   "element": {
+    "code": "toc-general-level-7-size-pt",
+    "name": "תוכן כללי — גודל שורה ברמה 7 (pt)",
+    "description": ""
+   },
+   "description": "תוכן כללי — גודל שורה ברמה 7 (pt): ",
+   "history": "C-09/D-131 (01.12.2026): נוסף לקטלוג.",
+   "legacyKeys": [],
+   "importedValue": "",
+   "importEvidence": "C-09: ערך ברירת המחדל = ערך המקור (default_settings.json).",
+   "nonDefault": false,
+   "consumers": "decoration/toc-builder, layout/dp-planner",
+   "readBy": "",
+   "affects": "YES"
+  },
+  {
+   "id": "toc-detail-level-7-size-pt",
+   "control": "rng-dtoc-l7-size",
+   "panel": "תוכן העניינים",
+   "panelKey": "תוכן העניינים",
+   "label": "תוכן מפורט — גודל שורה ברמה 7 (pt)",
+   "type": "number",
+   "default": 8.8,
+   "options": [],
+   "min": 6,
+   "max": 24,
+   "step": null,
+   "note": "",
+   "element": {
+    "code": "toc-detail-level-7-size-pt",
+    "name": "תוכן מפורט — גודל שורה ברמה 7 (pt)",
+    "description": ""
+   },
+   "description": "תוכן מפורט — גודל שורה ברמה 7 (pt): ",
+   "history": "C-09/D-131 (01.12.2026): נוסף לקטלוג.",
+   "legacyKeys": [],
+   "importedValue": "",
+   "importEvidence": "C-09: ערך ברירת המחדל = ערך המקור (default_settings.json).",
+   "nonDefault": false,
+   "consumers": "decoration/toc-builder, layout/dp-planner",
+   "readBy": "",
+   "affects": "YES"
+  },
+  {
+   "id": "imud-theme-set",
+   "control": "rng-imud-theme-set",
+   "panel": "ערכות נושא, שערים ורקעים",
+   "panelKey": "ערכות נושא, שערים ורקעים",
+   "label": "ערכת השערים בעלייה",
+   "type": "number",
+   "default": 40,
+   "options": [],
+   "min": 0,
+   "max": 99,
+   "step": null,
+   "note": "C-09/D-131: מספר ערכת השערים שנטענת בעלייה (active-theme-select של המקור = json_theme_40). 0 = בלי ערכה. עד כאן נקרא מ-_imudRaw בייבוא שבכל עלייה",
+   "element": {
+    "code": "imud-theme-set",
+    "name": "ערכת השערים בעלייה",
+    "description": "C-09/D-131: מספר ערכת השערים שנטענת בעלייה (active-theme-select של המקור = json_theme_40). 0 = בלי ערכה. עד כאן נקרא מ-_imudRaw בייבוא שבכל עלייה"
+   },
+   "description": "ערכת השערים בעלייה: C-09/D-131: מספר ערכת השערים שנטענת בעלייה (active-theme-select של המקור = json_theme_40). 0 = בלי ערכה. עד כאן נקרא מ-_imudRaw בייבוא שבכל עלייה",
+   "history": "C-09/D-131 (01.12.2026): נוסף לקטלוג.",
+   "legacyKeys": [],
+   "importedValue": "",
+   "importEvidence": "C-09: ערך ברירת המחדל = ערך המקור (default_settings.json).",
+   "nonDefault": false,
+   "consumers": "ui/browser-entry",
+   "readBy": "",
+   "affects": "YES"
   }
  ],
  "dispositions": [
@@ -9150,9 +9767,9 @@
   },
   {
    "key": "active-theme-select",
-   "kind": "ui-state",
-   "target": "",
-   "reason": "ערכת נושא פעילה — ב-RED: theme-set-id / imud-shaar-*",
+   "kind": "mapped",
+   "target": "imud-theme-set",
+   "reason": "C-09/D-131: json_theme_N ⇒ N",
    "issue": ""
   },
   {
@@ -9262,9 +9879,9 @@
   },
   {
    "key": "s-note-body",
-   "kind": "ui-state",
-   "target": "",
-   "reason": "S6.3: גודל גוף ההערה — נקרא מה-raw (readConfig ⇒ SZ.fnBody; ברירת המחדל של המקור 9)",
+   "kind": "mapped",
+   "target": "footnote-body-size-pt",
+   "reason": "C-09/D-131: מפתח רשום (היה ui-state / raw)",
    "issue": ""
   },
   {
@@ -9350,6 +9967,104 @@
    "target": "",
    "reason": "החלפת החצאים בעמודים זוגיים-פיזיים — מיושם בהרכבת ה-legacy (S4.20/EXT-19)",
    "issue": "EXT-19"
+  },
+  {
+   "key": "s-gtoc-1",
+   "kind": "mapped",
+   "target": "toc-general-level-1-size-pt",
+   "reason": "C-09/D-131",
+   "issue": ""
+  },
+  {
+   "key": "s-dtoc-1",
+   "kind": "mapped",
+   "target": "toc-detail-level-1-size-pt",
+   "reason": "C-09/D-131",
+   "issue": ""
+  },
+  {
+   "key": "s-gtoc-2",
+   "kind": "mapped",
+   "target": "toc-general-level-2-size-pt",
+   "reason": "C-09/D-131",
+   "issue": ""
+  },
+  {
+   "key": "s-dtoc-2",
+   "kind": "mapped",
+   "target": "toc-detail-level-2-size-pt",
+   "reason": "C-09/D-131",
+   "issue": ""
+  },
+  {
+   "key": "s-gtoc-3",
+   "kind": "mapped",
+   "target": "toc-general-level-3-size-pt",
+   "reason": "C-09/D-131",
+   "issue": ""
+  },
+  {
+   "key": "s-dtoc-3",
+   "kind": "mapped",
+   "target": "toc-detail-level-3-size-pt",
+   "reason": "C-09/D-131",
+   "issue": ""
+  },
+  {
+   "key": "s-gtoc-4",
+   "kind": "mapped",
+   "target": "toc-general-level-4-size-pt",
+   "reason": "C-09/D-131",
+   "issue": ""
+  },
+  {
+   "key": "s-dtoc-4",
+   "kind": "mapped",
+   "target": "toc-detail-level-4-size-pt",
+   "reason": "C-09/D-131",
+   "issue": ""
+  },
+  {
+   "key": "s-gtoc-5",
+   "kind": "mapped",
+   "target": "toc-general-level-5-size-pt",
+   "reason": "C-09/D-131",
+   "issue": ""
+  },
+  {
+   "key": "s-dtoc-5",
+   "kind": "mapped",
+   "target": "toc-detail-level-5-size-pt",
+   "reason": "C-09/D-131",
+   "issue": ""
+  },
+  {
+   "key": "s-gtoc-6",
+   "kind": "mapped",
+   "target": "toc-general-level-6-size-pt",
+   "reason": "C-09/D-131",
+   "issue": ""
+  },
+  {
+   "key": "s-dtoc-6",
+   "kind": "mapped",
+   "target": "toc-detail-level-6-size-pt",
+   "reason": "C-09/D-131",
+   "issue": ""
+  },
+  {
+   "key": "s-gtoc-7",
+   "kind": "mapped",
+   "target": "toc-general-level-7-size-pt",
+   "reason": "C-09/D-131",
+   "issue": ""
+  },
+  {
+   "key": "s-dtoc-7",
+   "kind": "mapped",
+   "target": "toc-detail-level-7-size-pt",
+   "reason": "C-09/D-131",
+   "issue": ""
   }
  ],
  "familyRules": [
