@@ -578,7 +578,7 @@ function boot() {
   const mount = document.getElementById('app');
   if (!mount) return;
   injectPageBaseCss();
-  const ASSET_VERSION = '2026-12-01-d2'; // cache-busting: מנע גרסה מיושנת מהמטמון אחרי פריסה
+  const ASSET_VERSION = '2026-12-01-d3'; // cache-busting: מנע גרסה מיושנת מהמטמון אחרי פריסה
   // **S5.2:** התעבורה מקבלת מפעל () => new Worker(url) במקום מופע קיים —
   // cancel/קריסה (terminate) נטרלו בעבר את המנוע לצמיתות; עכשיו הפוסט הבא
   // בונה מופע חדש מאותו URL (כולל ?v=). בלי זה כל בקשה אחרי ביטול הוחברה
@@ -2327,6 +2327,9 @@ const registry = [
   K('body-line-height', 'number', 1.34, P.TYPO, 'rng-body-lh', ['typography/kp-linebreak'], 'fx:body-lh', { min: 1.2, max: 1.6, note: 'פלפול 1.25 / קריאה 1.45' }),
   // D-42 (P1-2): קדם־פאס סוגריים לפני מדידה — REQ-PAR-ST-02. סקאלה 1.0 = כבוי (ברירת מחדל, לא משנה hash).
   K('paren-style-scale', 'number', 5 / 6, P.TYPO, 'rng-paren-scale', ['core/pipeline', 'output/dom-renderer'], 'fx:paren-scale', { min: 0.8, max: 1, step: 0.01, note: 'מילים בתוך (...) נמדדות בסקאלה זו לפני שבירת שורות ומרונדרות במחלקת w--paren; 1.0 = כבוי' }),
+  // **D-08 (F-4, R-01):** משפחת גופן לטקסט בסוגריים — ריק = גופן הגוף (כמו היום). נפתרת
+  // לפני המדידה (D-119) ומפוצלת לריצות (withParenFamily); רציפה בין שורות ועמודים.
+  K('paren-font', 'font', '', P.TYPO, 'sel-paren-font', ['line/pipeline-bridge', 'core/pipeline'], 'fx:paren-font', { note: 'D-08 (F-4): ריק = גופן הגוף, כמו היום; מילה שנוגעת בסוגריים (כמו סקאלת הסוגריים) נמדדת ומצוירת במשפחה זו; סימון גופן בתוך הטקסט גובר' }),
   K('first-word-mode', 'enum', 'drop', P.TYPO, 'sel-first-word-mode', ['typography/dropword'], 'fx:fw-mode', { enum: ['drop', 'inline', 'bold', 'none'] }),
   K('first-word-length', 'number', 1, P.TYPO, 'sel-first-word-len', ['typography/dropword'], 'fx:fw-len', { enum: [1, 2] }),
   K('first-word-threshold-lines', 'number', 2, P.TYPO, 'rng-fw-threshold', ['typography/dropword'], 'fx:fw-threshold', { min: 2, max: 6 }),
@@ -2350,7 +2353,7 @@ const registry = [
   // הצד והמפרידים), h7=side_note ⇒ side-note. בעבר כולן full-width — ואז כותרת
   // שנמדדה ב-674px הוצבה בטור 270px (גלישה/חפיפה — דיווח משתמש 3).
   ...[0, 1, 2, 3, 4, 5, 6, 7].flatMap(h => [
-    K(`heading-${h}-mode`, 'enum', h === 7 ? 'side-note' : h >= 4 ? 'regular' : h === 3 ? 'full-width' : 'new-page', P.HEADINGS, `sel-h${h}-mode`, ['layout/headings-escort'], `fx:h${h}-mode`, { enum: ['full-width', 'regular', 'side-note', 'new-page'] }),
+    K(`heading-${h}-mode`, 'enum', h === 7 ? 'side-note' : h >= 4 ? 'regular' : h === 3 ? 'full-width' : 'new-page', P.HEADINGS, `sel-h${h}-mode`, ['layout/headings-escort'], `fx:h${h}-mode`, { enum: ['full-width', 'regular', 'side-note', 'new-page', 'sub-shaar'], note: 'D-07 (X-14): sub-shaar = «שער משנה נפרד» — עמוד שער לפני הכותרת, והכותרת עצמה אינה זורמת לגוף (כמו שער החלק של H1)' }),
     K(`heading-${h}-font`, 'font', ['AlphaBlack', 'Lia Sgula', 'AlphaBlack', 'Alpha', 'Alpha', 'AlphaLight', 'Noto Serif Hebrew', 'Hadassah Friedlaender'][h], P.HEADINGS, `sel-h${h}-font`, ['typography/measure-api'], `fx:h${h}-font`),
     // **S73 (צבע פר-גופן):** צבע כל רמת כותרת — ברירת מחדל שחורה ללא יוצא
     // מן הכלל (בקשת משתמש). נצרך בשני המקרנים וב-dom-renderer (תצוגה=ייצוא).
@@ -6097,6 +6100,20 @@ const BINDINGS = [
     "note": "מילים בתוך (...) נמדדות בסקאלה זו לפני שבירת שורות ומרונדרות במחלקת w--paren; 1.0 = כבוי"
   },
   {
+    "id": "paren-font",
+    "control": "sel-paren-font",
+    "panel": "טיפוגרפיה וגוף הטקסט",
+    "panelKey": "TYPO",
+    "labelHe": "גופן הטקסט בסוגריים (ריק = גוף)",
+    "type": "font",
+    "def": "",
+    "enum": null,
+    "min": null,
+    "max": null,
+    "step": null,
+    "note": "D-08 (F-4): ריק = גופן הגוף, כמו היום; מילה שנוגעת בסוגריים (כמו סקאלת הסוגריים) נמדדת ומצוירת במשפחה זו; סימון גופן בתוך הטקסט גובר"
+  },
+  {
     "id": "first-word-mode",
     "control": "sel-first-word-mode",
     "panel": "טיפוגרפיה וגוף הטקסט",
@@ -6316,12 +6333,13 @@ const BINDINGS = [
       "full-width",
       "regular",
       "side-note",
-      "new-page"
+      "new-page",
+      "sub-shaar"
     ],
     "min": null,
     "max": null,
     "step": null,
-    "note": null
+    "note": "D-07 (X-14): sub-shaar = «שער משנה נפרד» — עמוד שער לפני הכותרת, והכותרת עצמה אינה זורמת לגוף (כמו שער החלק של H1)"
   },
   {
     "id": "heading-0-font",
@@ -6377,12 +6395,13 @@ const BINDINGS = [
       "full-width",
       "regular",
       "side-note",
-      "new-page"
+      "new-page",
+      "sub-shaar"
     ],
     "min": null,
     "max": null,
     "step": null,
-    "note": null
+    "note": "D-07 (X-14): sub-shaar = «שער משנה נפרד» — עמוד שער לפני הכותרת, והכותרת עצמה אינה זורמת לגוף (כמו שער החלק של H1)"
   },
   {
     "id": "heading-1-font",
@@ -6438,12 +6457,13 @@ const BINDINGS = [
       "full-width",
       "regular",
       "side-note",
-      "new-page"
+      "new-page",
+      "sub-shaar"
     ],
     "min": null,
     "max": null,
     "step": null,
-    "note": null
+    "note": "D-07 (X-14): sub-shaar = «שער משנה נפרד» — עמוד שער לפני הכותרת, והכותרת עצמה אינה זורמת לגוף (כמו שער החלק של H1)"
   },
   {
     "id": "heading-2-font",
@@ -6499,12 +6519,13 @@ const BINDINGS = [
       "full-width",
       "regular",
       "side-note",
-      "new-page"
+      "new-page",
+      "sub-shaar"
     ],
     "min": null,
     "max": null,
     "step": null,
-    "note": null
+    "note": "D-07 (X-14): sub-shaar = «שער משנה נפרד» — עמוד שער לפני הכותרת, והכותרת עצמה אינה זורמת לגוף (כמו שער החלק של H1)"
   },
   {
     "id": "heading-3-font",
@@ -6560,12 +6581,13 @@ const BINDINGS = [
       "full-width",
       "regular",
       "side-note",
-      "new-page"
+      "new-page",
+      "sub-shaar"
     ],
     "min": null,
     "max": null,
     "step": null,
-    "note": null
+    "note": "D-07 (X-14): sub-shaar = «שער משנה נפרד» — עמוד שער לפני הכותרת, והכותרת עצמה אינה זורמת לגוף (כמו שער החלק של H1)"
   },
   {
     "id": "heading-4-font",
@@ -6621,12 +6643,13 @@ const BINDINGS = [
       "full-width",
       "regular",
       "side-note",
-      "new-page"
+      "new-page",
+      "sub-shaar"
     ],
     "min": null,
     "max": null,
     "step": null,
-    "note": null
+    "note": "D-07 (X-14): sub-shaar = «שער משנה נפרד» — עמוד שער לפני הכותרת, והכותרת עצמה אינה זורמת לגוף (כמו שער החלק של H1)"
   },
   {
     "id": "heading-5-font",
@@ -6682,12 +6705,13 @@ const BINDINGS = [
       "full-width",
       "regular",
       "side-note",
-      "new-page"
+      "new-page",
+      "sub-shaar"
     ],
     "min": null,
     "max": null,
     "step": null,
-    "note": null
+    "note": "D-07 (X-14): sub-shaar = «שער משנה נפרד» — עמוד שער לפני הכותרת, והכותרת עצמה אינה זורמת לגוף (כמו שער החלק של H1)"
   },
   {
     "id": "heading-6-font",
@@ -6743,12 +6767,13 @@ const BINDINGS = [
       "full-width",
       "regular",
       "side-note",
-      "new-page"
+      "new-page",
+      "sub-shaar"
     ],
     "min": null,
     "max": null,
     "step": null,
-    "note": null
+    "note": "D-07 (X-14): sub-shaar = «שער משנה נפרד» — עמוד שער לפני הכותרת, והכותרת עצמה אינה זורמת לגוף (כמו שער החלק של H1)"
   },
   {
     "id": "heading-7-font",
@@ -19258,6 +19283,19 @@ function planPages(blocks, settings, eventLog, ledger = new Ledger(), env = {}) 
     if (blk.kind === 'heading' && blk.forcePageBreakBefore && cur.columns.some(c => c.length)) {
       flushPage(); cur = newPage(PAGE_TYPES.REGULAR);
       eventLog.emit('page-plan', 'heading-new-page-mode', { token: blk.tokenId }, cur.index);
+    }
+    // **D-07 (X-14 / H-1) — «שער משנה נפרד» לרמה (לא H1 — לו נתיב שער החלק הקיים):**
+    // הכותרת אינה זורמת לגוף. העמוד הבא נפתח נקי (גם פס פתיחה בלי טורים נסגר),
+    // ונרשמת בקשת שער; insertShaarPages מוסיף לפניו עמוד שער-משנה עם הכותרת
+    // (_consumedH1Tokens — העוגן של תוכן העניינים ושל שימור התוכן).
+    if (blk.kind === 'heading' && blk.subShaar && blk.level !== 1 && isImudProfile(settings)) {
+      if (cur.columns.some(c => c.length) || (cur.spanning && cur.spanning.lines && cur.spanning.lines.length)) {
+        flushPage(); cur = newPage(PAGE_TYPES.REGULAR);
+      }
+      const gateTitle = (blk.lines || []).map(l => (l.words || []).map(w => (typeof w === 'string' ? w : (w && w.text) || '')).join(' ')).join(' ').replace(/\s+/g, ' ').trim();
+      (cur._gateRequests || (cur._gateRequests = [])).push({ level: blk.level, tokenId: blk.tokenId, part: blk.part, title: gateTitle });
+      eventLog.emit('page-plan', 'heading-sub-shaar', { token: blk.tokenId, level: blk.level }, cur.index);
+      continue;
     }
     // פתיחת חלק (H1) / פתיחת ספר (H0 — PT-04 טור רחיד): עמוד חדש + סימון chapterOpening (D-36)
     // **תיקון S8 (באג חבוי):** המרת סוג עמוד חייבת ליישר גם את מערך הטורים לתבנית

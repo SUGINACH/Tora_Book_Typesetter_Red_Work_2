@@ -413,6 +413,7 @@ var __paths = {
   "src/engine/core/pipeline.js|../decoration/folio": "src/engine/decoration/folio.js",
   "src/engine/core/pipeline.js|../decoration/headers-builder": "src/engine/decoration/headers-builder.js",
   "src/engine/core/pipeline.js|../decoration/toc-builder": "src/engine/decoration/toc-builder.js",
+  "src/engine/core/pipeline.js|../decoration/shaar-pages": "src/engine/decoration/shaar-pages.js",
   "src/engine/core/pipeline.js|../layout/page-items": "src/engine/layout/page-items.js",
   "src/engine/core/pipeline.js|../layout/structural-stamps": "src/engine/layout/structural-stamps.js",
   "src/engine/core/pipeline.js|./page-model": "src/engine/core/page-model.js",
@@ -1221,7 +1222,7 @@ const { applyDropWord } = require('../typography/dropword');
 // (DocumentModel → LineItems → מדידה יחידה → LineModel → תצוגה נגזרת). ארבע
 // נקודות השבירה של ה-pipeline (כותרות/הערות-סיום בגוף/פסקאות-הערה מוסגנות/
 // פסקאות) עוברות כולן דרכו; אין עוד words[] שמחליט שבירה במסלול ה-DP.
-const { layoutModelBlock, flatTextOf } = require('../line/pipeline-bridge');
+const { layoutModelBlock, flatTextOf, withParenFamily } = require('../line/pipeline-bridge');
 const { baseStyleOf } = require('../line/line-items');
 const { planPages, layoutHash, bodyGeometryHash } = require('../layout/dp-planner');
 const { buildPageTemplate, PAGE_TYPES, isImudProfile } = require('../layout/page-templates');
@@ -1956,7 +1957,8 @@ function _typesetCore(rawText, settingsIn, env = {}) {
         if (wW < colW * 0.5) winSpec = { widthPx: wW };
       }
     }
-    const built = layoutModelBlock(mBlk, {
+    // **D-08 (F-4):** משפחת הסוגריים מפוצלת לריצות לפני המדידה (עותק; ריק ⇒ אותו בלוק).
+    const built = layoutModelBlock(withParenFamily(mBlk, settings), {
       settings, kind: 'paragraph', widthPx: colW,
       lineHeightPx: paraLineHeightPx,
       ...(h0BaseStyle ? { baseStyle: h0BaseStyle, parenContextSizePt: h0BodySizePt } : {}),
@@ -2383,6 +2385,10 @@ function _typesetCore(rawText, settingsIn, env = {}) {
         if (lvl <= 1) { runningH1 = full; }
         else if (lvl === 0 || lvl === 2) { runningH2 = stripSimanPrefix(full); }
       }
+      // **D-07:** כותרת H2 שנצרכה לשער משנה (sub-shaar) — ההקשר הרץ מתעדכן מהשער.
+      if (pg.type === 'shaar-sub' && pg._gateLevel === 2 && pg.shaarInfo && pg.shaarInfo.title) {
+        runningH2 = stripSimanPrefix(pg.shaarInfo.title);
+      }
       h1 = runningH1; h2 = runningH2;
       pg.headerCtx = { bookName, h1, h2 };
     }
@@ -2494,8 +2500,16 @@ function _typesetCore(rawText, settingsIn, env = {}) {
       // בצד המקור (כמו F11 במורשת §3561) כדי שהשוואת הרב-קבוצה תהיה הוגנת.
       // **היקף (Iteration-003):** טרנספורמציית הפיצול רלוונטית רק כשה-h1 נצרך
       // לשער (פרופיל IMUD); ב-DP הכותרת זורמת כמות שהיא ושני הצדדים זהים.
+      // **D-07:** אותה טרנספורמציה לכל כותרת שנצרכת לשער משנה — H1 כשהשער מוצג, וכל
+      // רמה במצב sub-shaar. H1 שאינו נצרך (שער כבוי) זורם עם המקף — בלי פיצול (עד כאן
+      // פוצל תמיד, ולכן כיבוי שער המשנה דיווח בטעות על אובדן תוכן).
       const imudSrc = isImudProfile(settings);
-      if (imudSrc && t.type === 'heading' && Number(t.level) === 1) {
+      const lvlSrc = Number(t.level);
+      const { subShaarActive } = require('../decoration/shaar-pages');
+      const consumedToGate = imudSrc && t.type === 'heading' && (lvlSrc === 1
+        ? (subShaarActive(settings) || settings['heading-1-mode'] === 'sub-shaar')
+        : settings[`heading-${lvlSrc}-mode`] === 'sub-shaar');
+      if (consumedToGate) {
         const parts = String(t.text || '').split(/[-–—]/).map(x => x.trim()).filter(Boolean);
         if (parts.length >= 2) return wordSeq(parts[0] + ' ' + parts.slice(1).join(' - '));
       }
@@ -3095,6 +3109,9 @@ const registry = [
   K('body-line-height', 'number', 1.34, P.TYPO, 'rng-body-lh', ['typography/kp-linebreak'], 'fx:body-lh', { min: 1.2, max: 1.6, note: 'פלפול 1.25 / קריאה 1.45' }),
   // D-42 (P1-2): קדם־פאס סוגריים לפני מדידה — REQ-PAR-ST-02. סקאלה 1.0 = כבוי (ברירת מחדל, לא משנה hash).
   K('paren-style-scale', 'number', 5 / 6, P.TYPO, 'rng-paren-scale', ['core/pipeline', 'output/dom-renderer'], 'fx:paren-scale', { min: 0.8, max: 1, step: 0.01, note: 'מילים בתוך (...) נמדדות בסקאלה זו לפני שבירת שורות ומרונדרות במחלקת w--paren; 1.0 = כבוי' }),
+  // **D-08 (F-4, R-01):** משפחת גופן לטקסט בסוגריים — ריק = גופן הגוף (כמו היום). נפתרת
+  // לפני המדידה (D-119) ומפוצלת לריצות (withParenFamily); רציפה בין שורות ועמודים.
+  K('paren-font', 'font', '', P.TYPO, 'sel-paren-font', ['line/pipeline-bridge', 'core/pipeline'], 'fx:paren-font', { note: 'D-08 (F-4): ריק = גופן הגוף, כמו היום; מילה שנוגעת בסוגריים (כמו סקאלת הסוגריים) נמדדת ומצוירת במשפחה זו; סימון גופן בתוך הטקסט גובר' }),
   K('first-word-mode', 'enum', 'drop', P.TYPO, 'sel-first-word-mode', ['typography/dropword'], 'fx:fw-mode', { enum: ['drop', 'inline', 'bold', 'none'] }),
   K('first-word-length', 'number', 1, P.TYPO, 'sel-first-word-len', ['typography/dropword'], 'fx:fw-len', { enum: [1, 2] }),
   K('first-word-threshold-lines', 'number', 2, P.TYPO, 'rng-fw-threshold', ['typography/dropword'], 'fx:fw-threshold', { min: 2, max: 6 }),
@@ -3118,7 +3135,7 @@ const registry = [
   // הצד והמפרידים), h7=side_note ⇒ side-note. בעבר כולן full-width — ואז כותרת
   // שנמדדה ב-674px הוצבה בטור 270px (גלישה/חפיפה — דיווח משתמש 3).
   ...[0, 1, 2, 3, 4, 5, 6, 7].flatMap(h => [
-    K(`heading-${h}-mode`, 'enum', h === 7 ? 'side-note' : h >= 4 ? 'regular' : h === 3 ? 'full-width' : 'new-page', P.HEADINGS, `sel-h${h}-mode`, ['layout/headings-escort'], `fx:h${h}-mode`, { enum: ['full-width', 'regular', 'side-note', 'new-page'] }),
+    K(`heading-${h}-mode`, 'enum', h === 7 ? 'side-note' : h >= 4 ? 'regular' : h === 3 ? 'full-width' : 'new-page', P.HEADINGS, `sel-h${h}-mode`, ['layout/headings-escort'], `fx:h${h}-mode`, { enum: ['full-width', 'regular', 'side-note', 'new-page', 'sub-shaar'], note: 'D-07 (X-14): sub-shaar = «שער משנה נפרד» — עמוד שער לפני הכותרת, והכותרת עצמה אינה זורמת לגוף (כמו שער החלק של H1)' }),
     K(`heading-${h}-font`, 'font', ['AlphaBlack', 'Lia Sgula', 'AlphaBlack', 'Alpha', 'Alpha', 'AlphaLight', 'Noto Serif Hebrew', 'Hadassah Friedlaender'][h], P.HEADINGS, `sel-h${h}-font`, ['typography/measure-api'], `fx:h${h}-font`),
     // **S73 (צבע פר-גופן):** צבע כל רמת כותרת — ברירת מחדל שחורה ללא יוצא
     // מן הכלל (בקשת משתמש). נצרך בשני המקרנים וב-dom-renderer (תצוגה=ייצוא).
@@ -10426,6 +10443,57 @@ function wordOverlayFactory(blk, settings, customStyles, opts) {
   return { wordStyleOf, flat, diagnostics };
 }
 
+/**
+ * **D-08 (F-4, R-01) — משפחת גופן לטקסט בסוגריים, לפני המדידה (D-119):** מחזיר עותק של
+ * הבלוק שבו כל מילה שנוגעת בסוגריים (אותו כלל anyParen של סקאלת הסוגריים — מילה
+ * שחופפת טווח בעומק>0, כולל פיסוק עוקב) מקבלת `fontFamily = paren-font` בריצות שלה —
+ * רק בריצות בלי משפחה מפורשת (סימון גופן בתוך הטקסט גובר). הטווחים מחושבים על כל
+ * הפסקה, ולכן מצב «בתוך סוגריים» רציף בין שורות ועמודים. הבלוק המקורי אינו משתנה
+ * (מודל המסמך עשוי להיות משותף בין עימודים). ריק (ברירת המחדל) ⇒ אותו אובייקט ⇒ זהה-ביטים.
+ */
+function withParenFamily(blk, settings) {
+  const fam = String((settings && settings['paren-font']) || '').split(',')[0].trim().replace(/^['"]|['"]$/g, '');
+  if (!fam || !blk || !Array.isArray(blk.items)) return blk;
+  const { flat, segs } = flatTextOf(blk);
+  const spans = parenSpansOfFlat(flat);
+  if (!spans.length) return blk;
+  const mark = new Uint8Array(flat.length);
+  const re = /\S+/g;
+  let m;
+  while ((m = re.exec(flat))) {
+    const ws = m.index, we = ws + m[0].length;
+    for (const sp of spans) { if (ws <= sp.to && we > sp.from) { mark.fill(1, ws, we); break; } }
+  }
+  let segIdx = 0;
+  let changed = false;
+  const items = blk.items.map((it) => {
+    const isText = it.kind === 'text' && it.payload && Array.isArray(it.payload.runs) && it.payload.runs.length;
+    if (!isText) {
+      if ((it.kind === 'image' || (it.kind && it.kind.startsWith('custom:'))) && it.sourceText != null) segIdx++;
+      return it;
+    }
+    const runs = [];
+    for (const r of it.payload.runs) {
+      const seg = segs[segIdx++];
+      const text = String(r.text == null ? '' : r.text);
+      if (!seg || r.fontFamily || !text.length) { runs.push(r); continue; }
+      let k = 0;
+      while (k < text.length) {
+        const flag = mark[seg.flatStart + k];
+        let e = k + 1;
+        while (e < text.length && mark[seg.flatStart + e] === flag) e++;
+        const piece = { ...r, text: text.slice(k, e), fontFamily: flag ? fam : (r.fontFamily || null) };
+        if (Number.isFinite(r.sourceStart)) { piece.sourceStart = r.sourceStart + k; piece.sourceEnd = r.sourceStart + e; }
+        if (flag) changed = true;
+        runs.push(piece);
+        k = e;
+      }
+    }
+    return { ...it, payload: { ...it.payload, runs } };
+  });
+  return changed ? { ...blk, items } : blk;
+}
+
 function ovFlatFrom(ov, segs) { return docToFlat(segs, ov.docFrom); }
 function ovFlatTo(ov, segs) { return docToFlat(segs, ov.docTo); }
 
@@ -10755,6 +10823,7 @@ function imageWordOf(fragment) {
 }
 
 module.exports = {
+  withParenFamily,
   layoutModelBlock, legacyViewOfLines, displayItemsOf, flatTextOf, wordOverlayFactory
 };
 
@@ -15228,6 +15297,19 @@ function planPages(blocks, settings, eventLog, ledger = new Ledger(), env = {}) 
       flushPage(); cur = newPage(PAGE_TYPES.REGULAR);
       eventLog.emit('page-plan', 'heading-new-page-mode', { token: blk.tokenId }, cur.index);
     }
+    // **D-07 (X-14 / H-1) — «שער משנה נפרד» לרמה (לא H1 — לו נתיב שער החלק הקיים):**
+    // הכותרת אינה זורמת לגוף. העמוד הבא נפתח נקי (גם פס פתיחה בלי טורים נסגר),
+    // ונרשמת בקשת שער; insertShaarPages מוסיף לפניו עמוד שער-משנה עם הכותרת
+    // (_consumedH1Tokens — העוגן של תוכן העניינים ושל שימור התוכן).
+    if (blk.kind === 'heading' && blk.subShaar && blk.level !== 1 && isImudProfile(settings)) {
+      if (cur.columns.some(c => c.length) || (cur.spanning && cur.spanning.lines && cur.spanning.lines.length)) {
+        flushPage(); cur = newPage(PAGE_TYPES.REGULAR);
+      }
+      const gateTitle = (blk.lines || []).map(l => (l.words || []).map(w => (typeof w === 'string' ? w : (w && w.text) || '')).join(' ')).join(' ').replace(/\s+/g, ' ').trim();
+      (cur._gateRequests || (cur._gateRequests = [])).push({ level: blk.level, tokenId: blk.tokenId, part: blk.part, title: gateTitle });
+      eventLog.emit('page-plan', 'heading-sub-shaar', { token: blk.tokenId, level: blk.level }, cur.index);
+      continue;
+    }
     // פתיחת חלק (H1) / פתיחת ספר (H0 — PT-04 טור רחיד): עמוד חדש + סימון chapterOpening (D-36)
     // **תיקון S8 (באג חבוי):** המרת סוג עמוד חייבת ליישר גם את מערך הטורים לתבנית
     // החדשה — בעבר נשאר מערך שני־טורי מעל תבנית חד־טורית ⇒ טור פנטום בלי תבנית.
@@ -19245,7 +19327,7 @@ module.exports = {
 };
 __modules["src/engine/layout/headings-escort.js"] = function (require, module, exports) {
 // src/engine/layout/headings-escort.js — החלטת מצב כותרות + ליווי (S5.1; נרשם S4)
-// heading-{0..7}-mode: full-width | regular | side-note | new-page
+// heading-{0..7}-mode: full-width | regular | side-note | new-page | sub-shaar (D-07)
 'use strict';
 
 /**
@@ -19256,8 +19338,10 @@ function headingLayoutDecision(level, settings) {
   const mode = settings[`heading-${level}-mode`] || 'regular';
   return {
     fullWidth: mode === 'full-width' && level >= 1, // H0 always full width anyway (PT rules)
-    forcePageBreak: mode === 'new-page',
-    asSideNote: mode === 'side-note' || level === 7, // ברירת מחדל H7 = הערת צד (BRZ)
+    // **D-07 (X-14 / H-1):** «שער משנה נפרד» — הכותרת פותחת עמוד חדש, ושער משנה לפניו
+    forcePageBreak: mode === 'new-page' || mode === 'sub-shaar',
+    subShaar: mode === 'sub-shaar',
+    asSideNote: (mode === 'side-note' || level === 7) && mode !== 'sub-shaar', // ברירת מחדל H7 = הערת צד (BRZ)
   };
 }
 
@@ -19271,6 +19355,7 @@ function applyHeadingModes(blocks, settings) {
     const d = headingLayoutDecision(b.level, settings);
     b.fullWidth = d.fullWidth || b.level === 0;
     b.forcePageBreakBefore = d.forcePageBreak;
+    b.subShaar = d.subShaar;
     b.asSideNote = d.asSideNote;
   }
   return blocks;
@@ -25430,7 +25515,8 @@ function insertShaarPages(pages, blocks, settings, customDefs) {
   const out = [];
   const inserted = [];
   const active = mainShaarActive(settings);
-  const showSub = subShaarActive(settings);
+  // **D-07:** heading-1-mode=sub-shaar מפעיל את שער החלק גם בלי show-shaar-sub.
+  const showSub = subShaarActive(settings) || settings['heading-1-mode'] === 'sub-shaar';
   const showBack = backShaarActive(settings);
   const partsCount = new Set(blocks.filter(b => b.kind === 'heading' && b.level === 1).map(b => b.part)).size;
 
@@ -25460,6 +25546,15 @@ function insertShaarPages(pages, blocks, settings, customDefs) {
   let lastPart = 0;
   const consumedPages = [];
   for (const pg of pages) {
+    // **D-07 (X-14):** בקשות שער מהמתכנן (כותרת ברמה במצב sub-shaar שלא זרמה לגוף) —
+    // עמוד שער-משנה לכל בקשה, לפני העמוד, עם כותרת הרמה; _gateLevel לאי-זוגי (D-01),
+    // לאיפוס «סימן» ולכותרות העליונות.
+    for (const req of (pg._gateRequests || [])) {
+      const gp = makeShaarPage(PAGE_TYPES.SHAAR_SUB, settings, out.length, { part: req.part != null ? req.part : null, title: req.title, level: req.level });
+      gp._gateLevel = req.level;
+      if (req.tokenId != null) gp._consumedH1Tokens = [req.tokenId];
+      push(gp, `shaar-sub:h${req.level}`);
+    }
     let openingPart = null;
     if (pg.chapterOpening && pg.type === 'preface') {
       // פתיחת חלק: מזהים את מספר החלק מהכותרת (docPart במטא — מקור יחיד מהבלוק)
@@ -28933,7 +29028,8 @@ function stampSimanBands(pages, settings, measure, stamped, measureFor) {
   let simanCounter = 0;
   let placed = 0;
   for (const page of pages) {
-    if (page.type === 'shaar-sub') { if (resetSiman) simanCounter = 0; continue; }
+    // איפוס רק בשער של חלק (H1); שער משנה של רמה אחרת (D-07, _gateLevel≥2) אינו מאפס.
+    if (page.type === 'shaar-sub') { if (resetSiman && !(page._gateLevel >= 2)) simanCounter = 0; continue; }
     if (page.type !== 'sign-open') continue;
     if (!page.spanning || !page.spanning.lines || !page.spanning.lines.length) continue;
     const hasH2 = page.spanning.lines.some(ln => ln.kind === 'heading' && ln.level === 2);
