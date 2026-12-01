@@ -47,6 +47,70 @@ function headingLevelOf(styleVal) {
   return null;
 }
 
+/**
+ * **F-01 / C-7 (אושר בידי המשתמש 02.12):** מפת הסגנונות של המסמך (word/styles.xml)
+ * — styleId → {name, outlineLvl, basedOn}. בוורד בעברית מזהי סגנונות הכותרת הם
+ * «1», «2»… (מזהה מקומי), אבל השם הפנימי תמיד באנגלית («heading 1», «Title»)
+ * ורמת המתאר (w:outlineLvl) מוגדרת בסגנון. בלי styles.xml — מפה ריקה.
+ * @param {string|null} stylesXml
+ * @returns {Map<string,{name:string|null, outlineLvl:number|null, basedOn:string|null}>}
+ */
+function parseStyles(stylesXml) {
+  const map = new Map();
+  if (!stylesXml) return map;
+  const res = parseXml(stylesXml);
+  if (res.error && res.error !== 'truncated') return map;
+  let cur = null;
+  for (const ev of res.events) {
+    if (ev.type === 'start' && ev.tag === 'w:style') {
+      const id = ev.attrs && ev.attrs['w:styleId'] != null ? String(ev.attrs['w:styleId']) : null;
+      const type = ev.attrs && ev.attrs['w:type'] != null ? String(ev.attrs['w:type']) : 'paragraph';
+      cur = id && type === 'paragraph' ? { id, name: null, outlineLvl: null, basedOn: null } : null;
+      if (cur) map.set(id, cur);
+      continue;
+    }
+    if (ev.type === 'end' && ev.tag === 'w:style') { cur = null; continue; }
+    if (!cur || ev.type !== 'start' || !ev.attrs || ev.attrs['w:val'] == null) continue;
+    const val = String(ev.attrs['w:val']);
+    if (ev.tag === 'w:name') cur.name = val;
+    else if (ev.tag === 'w:basedOn') cur.basedOn = val;
+    else if (ev.tag === 'w:outlineLvl' && /^\d+$/.test(val)) cur.outlineLvl = Number(val);
+  }
+  return map;
+}
+
+/** רמת מתאר (0-based) → רמת כותרת: 0–6 ⇒ 1–7; 7–8 ⇒ 'too-deep' (כותרת 8–9); 9 = גוף. */
+function levelOfOutline(lvl) {
+  if (!Number.isInteger(lvl) || lvl < 0 || lvl >= 9) return null;
+  return lvl <= 6 ? lvl + 1 : 'too-deep';
+}
+
+/**
+ * **F-01 / C-7:** רמת הכותרת של פסקה — לפי הסדר: (1) המזהה עצמו (Heading1–7 /
+ * «כותרת N» — ההתנהגות הקיימת); (2) שם הסגנון: «Title» ⇒ 0, «heading N» ⇒ N
+ * (גם בשמות מותאמים «כותרת N»); (3) רמת המתאר של הסגנון או של הסגנונות שהוא
+ * מבוסס עליהם; (4) רמת מתאר ישירה בפסקה. כותרת 8–9 ⇒ 'too-deep' (פסקה + אזהרה).
+ * @returns {number|'too-deep'|null}
+ */
+function headingLevelForPara(styleVal, paraOutlineLvl, styles) {
+  const direct = headingLevelOf(styleVal);
+  if (direct != null) return direct;
+  if (styleVal != null && styles && styles.size) {
+    let st = styles.get(String(styleVal));
+    for (let hops = 0; st && hops < 12; hops++) {
+      const name = st.name ? String(st.name).trim() : '';
+      if (/^title$/i.test(name)) return 0;
+      let m = name.match(/^heading\s*([1-9])$/i);
+      if (m) return Number(m[1]) <= 7 ? Number(m[1]) : 'too-deep';
+      const alt = headingLevelOf(name.replace(/\s+/g, ' '));
+      if (alt != null) return alt;
+      if (st.outlineLvl != null) return levelOfOutline(st.outlineLvl);
+      st = st.basedOn ? styles.get(st.basedOn) : null;
+    }
+  }
+  return paraOutlineLvl != null ? levelOfOutline(paraOutlineLvl) : null;
+}
+
 /** נתיב מדיה מ-target של relationship: target יחסי ל-word/ או אבסולוטי בחבילה. */
 function mediaZipPath(target) {
   let t = String(target || '').replace(/\\/g, '/').trim();
@@ -318,14 +382,17 @@ function convert(docXml, fnXml, opts) {
 
   // 2) המרת הפסקאות — הערות וורד מוכנסות **במקום ההפניה** (בסדר הופעתן): footnotes→[...]
   const lines = [];
-  let headings = 0, paragraphs = 0, footnotes = 0, skipped = 0;
+  let headings = 0, paragraphs = 0, footnotes = 0, skipped = 0, tooDeep = 0;
+  const styleMap = opts && opts.styles instanceof Map ? opts.styles : new Map();
   const evs = docRes.events;
   for (let i = 0; i < evs.length; i++) {
     const ev = evs[i];
     if (ev.type !== 'start' || ev.tag !== 'w:p') continue;
     const paraEnd = paraEndIndex(evs, i);
-    const { styleVal, seq } = paraParts(evs, i, paraEnd, !!imgCtx);
-    const lvl = headingLevelOf(styleVal);
+    const { styleVal, outlineLvl, seq } = paraParts(evs, i, paraEnd, !!imgCtx);
+    // **F-01 / C-7:** מזהה הסגנון, שמו ורמת המתאר (styles.xml) — גם בוורד בעברית
+    let lvl = headingLevelForPara(styleVal, outlineLvl, styleMap);
+    if (lvl === 'too-deep') { tooDeep++; lvl = null; }
     // בניית השורה: רצף מסודר של טקסט, הפניות ותמונות — ההערה/התמונה נכנסת במקומה (לא בסוף)
     let flat = '';
     const refIds = [];
@@ -359,7 +426,7 @@ function convert(docXml, fnXml, opts) {
     }
     lines.push(line);
   }
-  const stats = { headings, paragraphs, footnotes, skipped, footnoteDefs: fnStats, warnings };
+  const stats = { headings, paragraphs, footnotes, skipped, footnoteDefs: fnStats, warnings, headingsTooDeep: tooDeep };
   if (imgCtx) stats.images = imgCtx.imageStats;
   return {
     ok: true,
@@ -386,7 +453,7 @@ function paraEndIndex(evs, startIdx) {
 function paraParts(evs, startIdx, endIdx, withImages) {
   const d0 = evs[startIdx].depth;
   void d0;
-  const out = { styleVal: null, seq: [] };
+  const out = { styleVal: null, outlineLvl: null, seq: [] };
   let inR = false, inT = false;
   let i = startIdx + 1;
   while (i <= endIdx) {
@@ -405,6 +472,10 @@ function paraParts(evs, startIdx, endIdx, withImages) {
       if (ev.tag === 'w:t' && inR) inT = true;
       if (ev.tag === 'w:pStyle' && ev.attrs && ev.attrs['w:val'] != null) {
         out.styleVal = String(ev.attrs['w:val']);
+      }
+      // **F-01 / C-7:** רמת מתאר ישירה (w:pPr/w:outlineLvl) — כמו בחלונית הניווט של וורד
+      if (ev.tag === 'w:outlineLvl' && !inR && ev.attrs && /^\d+$/.test(String(ev.attrs['w:val']))) {
+        out.outlineLvl = Number(ev.attrs['w:val']);
       }
       if (ev.tag === 'w:footnoteReference' && inR) {
         out.seq.push({ kind: 'ref', id: ev.attrs && ev.attrs['w:id'] != null ? String(ev.attrs['w:id']) : null });
@@ -510,7 +581,10 @@ function importDocx(bytes, fileName) {
       return usableWidthPxOf(pre);
     } catch (e) { return null; }
   })();
-  const res = convert(docXml, fn ? utf8Decode(fn.data) : null, { rels, media, usablePx });
+  // **F-01 / C-7:** מפת הסגנונות (styleId → שם/רמת מתאר) — מיפוי כותרות גם בוורד בעברית
+  const stylesEntry = zip.entries.find(e => e.name === 'word/styles.xml');
+  const styles = parseStyles(stylesEntry ? utf8Decode(stylesEntry.data) : null);
+  const res = convert(docXml, fn ? utf8Decode(fn.data) : null, { rels, media, usablePx, styles });
   if (!res.ok) {
     if (res.error === 'not-wordml') {
       return { ok: false, text: '', stats: {}, assets: [], message: `פורמט לא נתמך: «${name}» אינו מסמך Word תקין (document.xml אינו WordML). הקובץ לא נטען.` };
@@ -521,6 +595,10 @@ function importDocx(bytes, fileName) {
   const truncWarn = (res.stats && res.stats.warnings && res.stats.warnings.length)
     ? `  ⚠ אזהרה: הקובץ קטוע — ייתכן שתוכן בסופו אבד (${res.stats.warnings.join(', ')}).`
     : '';
+  // **F-01 / C-7:** כותרות ברמה 8–9 — המנוע תומך ברמות 0–7; נכנסות כפסקה רגילה, מוצהר
+  const deepWarn = res.stats.headingsTooDeep
+    ? `  ⚠ ${res.stats.headingsTooDeep} כותרות ברמה 8–9 נכנסו כפסקאות רגילות (המנוע תומך ברמות 0–7).`
+    : '';
   const imgs = res.stats.images;
   const imgSummary = imgs
     ? (imgs.embedded ? `, ${imgs.embedded} תמונות שולבו (גודל יחסי לטור המקור)` : '')
@@ -530,8 +608,8 @@ function importDocx(bytes, fileName) {
     text: res.text,
     stats: res.stats,
     assets: res.assets,
-    message: `הקובץ «${name}» נטען: ${res.stats.headings} כותרות, ${res.stats.paragraphs} פסקאות, ${res.stats.footnotes} הערות Word הומרו להערות סוגריים${imgSummary}.${truncWarn}${imageWarningsText(imgs)}`
+    message: `הקובץ «${name}» נטען: ${res.stats.headings} כותרות, ${res.stats.paragraphs} פסקאות, ${res.stats.footnotes} הערות Word הומרו להערות סוגריים${imgSummary}.${truncWarn}${deepWarn}${imageWarningsText(imgs)}`
   };
 }
 
-module.exports = { importDocx, convert, headingLevelOf };
+module.exports = { importDocx, convert, headingLevelOf, headingLevelForPara, parseStyles };
