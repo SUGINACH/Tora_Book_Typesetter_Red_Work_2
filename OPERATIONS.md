@@ -47,6 +47,21 @@
 | `very_long` | `shaped` (ברירת מחדל) | 658 | `b4f5159faf435eb630cab481fa358d4e55b2ac12de6afdb43895d9585d3c47a1` | `2e0b29b843758a5af71efc00e9cf82c21c9818982dc4a0282a424dc7c1afe27e` | `815d4c01346f1adf0cb58658aa747200872fcf3e90c16a0e89ec9fe488c89692` |
 | `very_long` | `table` | 658 | `bf890192c84ab99f83598df571226a6e473192806174dc3fc1737e7672c9d6cb` | `bd924f11ebb40b846063a3bb75ade78dd17d84eb496f80efb729459afd3109b8` | `5ea08cbce8f3dea6188d7090b40b6884b78035a353c321383ca5137ec8c4ac68` |
 
+### טבלת בסיס — סוף שלב C (01.12.2026; קוד `83af42d`, פריסה `2026-12-01-c09`) — הבסיס להשוואת V-3 בשלבים D–G
+
+השינויים המכוונים של שלב C אושרו בידי המשתמש: C-03 (D-139), ‏C-06 (D-147/D-148), ‏C-07 + D-149, ‏C-05 (D-133/D-150). ‏C-09 (D-131) — זהות מלאה.
+
+| קורפוס | מדידה | עמודים | `layoutHash` | `modelSha` | `modelHash` |
+| --- | --- | --- | --- | --- | --- |
+| no_long | shaped | 49 | `6923b5fd1f8aa668daabc13508195c80c6d38463c0a23daa3b10eb5ed83930bf` | `5cf708bb12b143eab68ebe4523407dad515a040cb540ce3d549b10e0e6dcbb49` | `5a3178803dadf2cef1acb1a55cba33b383d365700c5029be1d305904feed842b` |
+| no_long | table | 49 | `763ce65f8a5781b072e4902e4deb724197d0a1bc006e70c270e152ae7d3f420b` | `a5a897dfadc0385cfb733b432d3abd945b5e4a9e7a439cf55e753c90485ce140` | `5de8e4908aae4ee48383d6b8a13a92aafdd1039691047720d74ca9876407ee4f` |
+| mid_long | shaped | 129 | `790e49a554d6280ef289fb47756bee8a6e0b20d2a76bd07daf41cf594b08c27b` | `2edb573efb097f0b2e0973c9d4cdb27ad83e5ca6b23a9cf4f56181502f23e7d4` | `d74e419670b411c4cd121ebc0922dc93ab1d7bf6d8cdc226c488a2bc78b220b5` |
+| mid_long | table | 129 | `068b2576735e8f2217860d98848846b8397b5a2593db8bb431331058c35a902b` | `19c5f5973b091ff1ab7ffa26baadc8fb491057f2dfef90f9ed5323e829a0489c` | `fdb8774b862c9ebec0db60365acd81815e669fab49329c48b673e50b3e9dc4dd` |
+| very_long | shaped | 658 | `3a12162586bb2212208e72d0b48cdbeeb12397a1f5a4067122208d672b01d68f` | `19936f5a0dd4138c7be473a7f33430cb39ae8ea34c86fb4db7e9038885f8cfd7` | `f2f29e90bd720a29ceffc9712e913cd9bae2b311070e61d55a4535bdcbf282cf` |
+| very_long | table | 658 | `ad0bfb4c0c3c7d2693203a982ca33fa347cab46a3ecaa1562c8f0e5cc9d3f334` | `31072ab5ec7680530c1e4ef08738a56758add1ffe8a5a7fe89da7b51939e001f` | `3043f77df8cd1d9b10df17cf7a2cd338cce54afd60649352a7010a8d0aedaac7` |
+
+אחרי C-09 החתימות זהות בשני נתיבי ההגדרות: עם ייבוא `default_settings.json` (כמו `run.js` של ערכה v2) ובלעדיו (ברירות המחדל של הרישום בלבד — כמו העלייה באתר מ-`c09`).
+
 ### יישוב פער החתימות מול רישומי T6.1 (`dd6bb30` / `5ce48d7`) — הוכח מלא
 
 הפער בין חתימות T6.1 לבין טבלת הבסיס **אינו** אי-דטרמיניזם ואינו פער Node 24/22 — הוא נגרם מ**קובצי קלט שונים**: סוכן T6.1 הריץ עותקים היסטוריים מ-`red-build/tests/fixtures/real/` (כיום ב-`archive/tests-historical/fixtures/real/`) במקום הקורפוסים הקנוניים שב-`audits/*_test_text.txt` (בניגוד לכלל B-03 לעיל):
