@@ -1,8 +1,8 @@
 {
  "profile": "unified",
  "branch": "fix/pdf-header-baseline-20261127",
- "commit": "efc7910",
- "builtAt": "2026-12-01T14:35:58Z",
+ "commit": "720c93d",
+ "builtAt": "2026-12-01T14:54:35Z",
  "mode": "manual-gh-pages-deploy-no-workflows",
- "note": "deploy (ASSET_VERSION 2026-12-01-d7, D-146): Stage D batch 7: D-12g run-on footnotes (footnote-run-on, default off) + fn-layout-mode label fix (D-34/D-156). Defaults identical (6/6). Code commit efc7910."
+ "note": "deploy (ASSET_VERSION 2026-12-01-d8, D-146): Stage D batch 8: D-10 part B — balance-profile (X-07) + header-preset (X-09). Defaults identical (6/6). Code commit 720c93d."
 }

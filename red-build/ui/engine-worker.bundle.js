@@ -3170,6 +3170,10 @@ const registry = [
   K('header-verso-center-source', 'enum', 'h2', P.HEADERS, 'sel-hv-center', ['decoration/headers-builder'], 'fx:hv-center', { enum: HDR_SOURCES }),
   K('header-verso-left-source', 'enum', 'book-name-second-half', P.HEADERS, 'sel-hv-left', ['decoration/headers-builder'], 'fx:hv-left', { enum: HDR_SOURCES }),
   K('header-verso-same-as-recto', 'bool', false, P.HEADERS, 'chk-hv-same', ['decoration/headers-builder'], 'fx:hv-same', { note: 'same_as_even + גידוע מעגליות (Orange c49b79e) — resolveSameAs עם seen-set' }),
+  // **D-10 / X-09 (V2 סתירה):** תבנית כותרות עליונות — ברירת המחדל split-title
+  // = ההתנהגות של היום (חצי שם הספר בצדדים, H2 במרכז). two-headings = H1 בימין,
+  // H2 בשמאל, מרכז ריק. custom = מקורות הסלוטים header-{side}-{pos}-source כפי שהוגדרו.
+  K('header-preset', 'enum', 'split-title', P.HEADERS, 'sel-header-preset', ['decoration/headers-builder', 'ui/app-shell'], 'fx:header-preset', { enum: ['two-headings', 'split-title', 'custom'], note: 'D-10 / X-09: תבנית מקורות הכותרת העליונה. split-title (ברירת המחדל) = כמו היום — חצי שם הספר בצדדים ו-H2 במרכז; two-headings = H1 בימין, H2 בשמאל והמרכז ריק (בשני הצדדים); custom = מקורות הסלוטים הפרטניים. התבנית גוברת על מקורות הסלוטים כשאינה custom; טקסט מותאם פר-סלוט נשאר' }),
   // **S65 (SRS-12-2):** פיצול שם הספר בין העמודים — החצי הראשון בעמוד ימין (Recto),
   // השני בעמוד שמאל (Verso). כשהמתג פעיל הוא דורס אפשרויות כותרת דינמיות סותרות:
   // סלוטים שמקורם book-name/book-name-rest מציגים את החצי לפי הצד הפיזי בלבד,
@@ -3267,6 +3271,10 @@ const registry = [
   K('allow-terminal-residual-fallback', 'bool', true, P.QUALITY, 'chk-terminal-residual', ['layout/dp-planner'], 'fx:terminal-residual', { note: 'שוחזר מ‑Green (REQ-BAL-04)' }),
   K('imbalance-max-delta-px', 'number', 5, P.QUALITY, 'rng-imbalance-max', ['layout/balancing'], 'fx:imbalance-max'),
   K('aq-enabled', 'bool', true, P.QUALITY, 'chk-aq', ['layout/balancing', 'core/pipeline'], 'fx:aq-on', { note: 'AutoQuality מ‑Gold — שלוש שכבות יחד (REQ-BAL-06); נקרא בפועל מהpipeline (תיקון P1-1)' }),
+  // **D-10 / X-07 (V2 סתירה):** פרופיל איזון — ברירת המחדל current = מפתחות aq-*
+  // כפי שהם (הטווחים השמרניים של היום: מילים 95–105, אותיות 97–103).
+  // spec-85-120 = טווחי המפרט (R-04/R-05). נצרך ב-stageBounds (balancing) — מקור גבולות אחד.
+  K('balance-profile', 'enum', 'current', P.QUALITY, 'sel-balance-profile', ['layout/balancing', 'ui/app-shell'], 'fx:balance-profile', { enum: ['current', 'spec-85-120', 'custom'], note: 'D-10 / X-07: פרופיל טווחי האיזון. current = מפתחות aq-* כמו היום (95–105/97–103); spec-85-120 = טווחי המפרט — מילים 85–120%, אותיות 98–102%, כותרות 80–150% (חירום 125% ממומש בהכלה הקיימת: clamp+כיווץ); custom = מפתחות aq-* כפי שהוגדרו ידנית' }),
   K('aq-word-spacing-min', 'number', 0.95, P.QUALITY, 'rng-aq-ws-min', ['layout/balancing'], 'fx:aq-ws-min', { min: 0.8, max: 1 }),
   K('aq-word-spacing-max', 'number', 1.05, P.QUALITY, 'rng-aq-ws-max', ['layout/balancing'], 'fx:aq-ws-max', { min: 1, max: 1.2 }),
   K('aq-letter-spacing-min', 'number', 0.97, P.QUALITY, 'rng-aq-ls-min', ['layout/balancing'], 'fx:aq-ls-min'),
@@ -16907,7 +16915,9 @@ function balancePage(page, maxDelta) {
  */
 function alignColumnBottoms(pages, settings, eventLog, opts = {}) {
   const maxDelta = settings['imbalance-max-delta-px'];
-  const hi = settings['aq-word-spacing-max'];
+  // **D-10 / X-07:** גבולות המתיחה דרך stageBounds בלבד — פרופיל האיזון
+  // (balance-profile) חל גם כאן, כמו ב-autoQualityPass (מקור גבולות אחד).
+  const hi = stageBounds(settings, 'word-spacing')[1];
   const skip = opts.skipPages || null;
   let aligned = 0, skipped = 0;
   for (const page of pages) {
@@ -16949,7 +16959,7 @@ function alignColumnBottoms(pages, settings, eventLog, opts = {}) {
     const stretchTo = (target) => rawS > 0.5 ? (target - partsS.gaps - fixedS) / rawS : 1;
     const raw = stretchTo(Math.max(h0, h1));
     if (!(raw > 1 + 1e-4)) continue;
-    const lo = settings['aq-word-spacing-min'];
+    const lo = stageBounds(settings, 'word-spacing')[0]; // **D-10 / X-07:** דרך stageBounds — הפרופיל חל גם כאן
     const tallCol = cols[1 - shortI];
     // **S72 (עומס משותף):** כשהמקדם החד-צדדי נחתך בתקרת ה-AQ, הפער
     // מתחלק בין שני הטורים — הקצר נמתח והארוך מכווץ לנקודת האמצע —
@@ -17035,9 +17045,23 @@ function applyChapterEndMode(page, mode, settings, eventLog) {
  */
 const AQ_STAGES = ['word-spacing', 'letter-spacing', 'heading-spacing'];
 
+/** **D-10 / X-07:** טווחי המפרט (R-04/R-05) של פרופיל spec-85-120 — מקור יחיד
+ * ל-stageBounds (המנוע) ולמילוי הממשק (app-shell) — שני הצרכנים מאותה טבלה. */
+const SPEC_BOUNDS = Object.freeze({
+  'word-spacing': [0.85, 1.20],
+  'letter-spacing': [0.98, 1.02],
+  'heading-spacing': [0.80, 1.50]
+});
+
 /** \u05d2\u05d1\u05d5\u05dc\u05d5\u05ea \u05de\u05d5\u05db\u05e8\u05d6\u05ea \u05d0\u05d7\u05e8\u05ea \u05dc\u05db\u05dc \u05e9\u05dc\u05d1 — \u05d2\u05d9\u05e9\u05d4 \u05de\u05e4\u05d5\u05e8\u05e9\u05ea (settings['aq-*'])
- * \u05db\u05da \u05e9\u05d4\u05e1\u05d5\u05e8\u05e7 \u05e8\u05d5\u05d0\u05d4 \u05e6\u05e8\u05d9\u05db\u05d4 \u05d0\u05de\u05d9\u05ea\u05d4 (\u05d1\u05e2\u05d1\u05e8 \u05d4\u05d9\u05d4 \u05d0\u05d9\u05e0\u05d3\u05d5\u05e7\u05d8\u05e8\u05d9\u05d9\u05d0\u05df \u05e9\u05d4\u05e1\u05d5\u05e8\u05e7 \u05dc\u05d0 \u05e8\u05d0\u05d4 — P0-5). */
+ * \u05db\u05da \u05e9\u05d4\u05e1\u05d5\u05e8\u05e7 \u05e8\u05d5\u05d0\u05d4 \u05e6\u05e8\u05d9\u05db\u05d4 \u05d0\u05de\u05d9\u05ea\u05d4 (\u05d1\u05e2\u05d1\u05e8 \u05d4\u05d9\u05d4 \u05d0\u05d9\u05e0\u05d3\u05d5\u05e7\u05d8\u05e8\u05d9\u05d9\u05d0\u05df \u05e9\u05d4\u05e1\u05d5\u05e8\u05e7 \u05dc\u05d0 \u05e8\u05d0\u05d4 — P0-5).
+ * **D-10 / X-07 (V2 סתירה):** \u05e4\u05e8\u05d5\u05e4\u05d9\u05dc \u05d4\u05d0\u05d9\u05d6\u05d5\u05df (balance-profile) \u05d2\u05d5\u05d1\u05e8 \u05e2\u05dc \u05d4\u05e2\u05e8\u05db\u05d9\u05dd \u05d4\u05d0\u05d9\u05e9\u05d9\u05d9\u05dd: ‏spec-85-120 =
+ * \u05d8\u05d5\u05d5\u05d7\u05d9 \u05d4\u05de\u05e4\u05e8\u05d8 (R-04/R-05: \u05de\u05d9\u05dc\u05d9\u05dd 85–120%, \u05d0\u05d5\u05ea\u05d9\u05d5\u05ea 98–102%, \u05db\u05d5\u05ea\u05e8\u05d5\u05ea 80–150%; \u05e9\u05d9\u05d8\u05ea \u05d4\u05d7\u05d9\u05e8\u05d5\u05d2 125% \u05e9\u05dc \u05d4\u05de\u05e4\u05e8\u05d8 \u05de\u05de\u05d5\u05e4\u05e4\u05ea \u05d1\u05de\u05e0\u05d2\u05e0\u05d5\u05df \u05d4\u05d4\u05db\u05dc\u05d4 \u05d4\u05e7\u05d9\u05d9\u05dd — ‏aq-overshoot-clamp-px \u05d5\u05d4\u05db\u05d9\u05d5\u05e5). current/custom = \u05de\u05e4\u05ea\u05d7\u05d5\u05ea aq-* \u05db\u05e4\u05d9 \u05e9\u05d4\u05d5\u05d2\u05d3\u05e8\u05d5 (\u05d4\u05ea\u05e0\u05d4\u05d2\u05d5\u05ea \u05d4\u05d9\u05d5\u05dd). */
 function stageBounds(settings, stage) {
+  if (settings['balance-profile'] === 'spec-85-120') {
+    const b = SPEC_BOUNDS[stage];
+    return b ? [b[0], b[1]] : [0.95, 1.05];
+  }
   switch (stage) {
     case 'word-spacing': return [settings['aq-word-spacing-min'], settings['aq-word-spacing-max']];
     case 'letter-spacing': return [settings['aq-letter-spacing-min'], settings['aq-letter-spacing-max']];
@@ -17196,7 +17220,8 @@ function autoQualityPass(pages, settings, eventLog) {
   return { applied };
 }
 
-module.exports = { balancePage, optimalSplit, pageImbalance, applyChapterEndMode, autoQualityPass, alignColumnBottoms, usedHeight, columnStretchParts, rawLinesOf };
+// D-10/X-07: SPEC_BOUNDS — מקור יחיד לטווחי הפרופיל (מנוע + מילוי ממשק)
+module.exports = { balancePage, optimalSplit, pageImbalance, applyChapterEndMode, autoQualityPass, alignColumnBottoms, usedHeight, columnStretchParts, rawLinesOf, SPEC_BOUNDS };
 
 };
 __modules["src/engine/layout/column-flow.js"] = function (require, module, exports) {
@@ -19646,10 +19671,19 @@ function buildHeader(page, settings, ctx) {
   // אינו מפצל במקף אלא לפי החצי הפיזי. מקורות דינמיים אחרים (h2/מילים) אינם סותרים
   // ואינם מוספים.
   const splitTitle = settings['split-book-title'] === true;
-  const out = { side: physical, dedicated, splitTitle, slots: {} };
+  // **D-10 / X-09 (V2 סתירה): תבנית כותרות עליונות (header-preset).**
+  // two-headings — H1 בימין, H2 בשמאל, המרכז ריק (לשני הצדדים ולפתיחה —
+  // התבנית קובעת את מקורות הסלוטים; טקסט מותאם פר-סלוט נשאר בתוקפו).
+  // split-title (ברירת המחדל = ההתנהגות של היום) ו-custom — מקורות
+  // header-{side}-{pos}-source כפי שהוגדרו (split-title הוא התווית היצרנית
+  // של ברירות המחדל: חצי שם הספר בצדדים ו-H2 במרכז).
+  const presetSources = settings['header-preset'] === 'two-headings'
+    ? HEADER_PRESET_SOURCES.twoHeadings
+    : null;
+  const out = { side: physical, dedicated, splitTitle, preset: settings['header-preset'] || 'split-title', slots: {} };
   for (const pos of ['right', 'center', 'left']) {
     // מקור: מהצד החל על העמוד (opening/recto/verso אחרי ירושה); גופן/גודל/יישור/רוחב — תמיד מהצד הפיזי (D-61)
-    let source = settings[`header-${sourceSide}-${pos}-source`];
+    let source = presetSources ? presetSources[pos] : settings[`header-${sourceSide}-${pos}-source`];
     if (splitTitle && (source === 'book-name' || source === 'book-name-rest')) {
       source = 'book-name-split'; // דריסה לפי הצד הפיזי (להלן) — SRS §12.2 סעיף 2
     }
@@ -19679,10 +19713,16 @@ function buildHeader(page, settings, ctx) {
   return out;
 }
 
+/** **D-10 / X-09:** מקורות הסלוטים של תבנית two-headings — מקור יחיד ל-buildHeader
+ * (המנוע) ולמילוי הממשק (app-shell). H1 בימין, H2 בשמאל, המרכז ריק. */
+const HEADER_PRESET_SOURCES = Object.freeze({
+  twoHeadings: Object.freeze({ right: 'h1', center: 'none', left: 'h2' })
+});
+
 module.exports = {
   buildHeader, extractH1TitleMain, extractTitleRest, resolveSlot,
   resolveSameAs, firstLastWordsText, pageOpensWithH2H3, trimEdgePunctuation,
-  splitBookTitleHalves,
+  splitBookTitleHalves, HEADER_PRESET_SOURCES,
 };
 
 };
