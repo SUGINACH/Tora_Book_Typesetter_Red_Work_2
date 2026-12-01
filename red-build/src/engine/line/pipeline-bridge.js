@@ -294,6 +294,14 @@ function layoutModelBlock(blk, spec) {
     ...(spec.measureCtx && spec.measureCtx.shapingProvider
       ? { shapingProvider: spec.measureCtx.shapingProvider } : {})
   });
+  // **D-144 (B-06 RSS):** שחרור רשומות ה-ShapedRun של פריטי הבלוק מיד לאחר
+  // ש-applyLineShaping (בתוך layoutSequence) סיים לצרוך אותן — מונע הצטברות של
+  // כל 5,742 הפסקאות (~200MB ArrayBuffers + מעטפות) לאורך שלב המדידה, תוך שמירה
+  // על shapeMemo ברמת המילה חי בין פסקאות.
+  if (spec.measureCtx && spec.measureCtx.shapingProvider &&
+      typeof spec.measureCtx.shapingProvider.evictItems === 'function') {
+    spec.measureCtx.shapingProvider.evictItems(items);
+  }
   // **שלב 8 פרוסה 2 (§4.2 — מדידה אחת לטקסט-המקור של צף):** תחביר המקור של
   // תמונה צפה נספר ב-words לחשבונאות התוכן ומוצג כמילה (התנהגות המוצר עד
   // שלב 8) — אך אינו בזרימת ה-LineModel. עד כאן ההקרנה מדדה אותו מחדש

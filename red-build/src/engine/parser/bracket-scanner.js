@@ -70,7 +70,14 @@ function scanBrackets(segments, opts = {}) {
   const stack = [];
   const pairs = [];
   const unmatchedClosers = [];
-  const depthMarks = []; // {pos, depth} sampled after processing each consumed char-run
+  const depthMarks = []; // {pos, depth} — רישום מעברי עומק בלבד (depthAt זהה מתמטית לכל pos; חוסך ~81MB ב-very_long)
+  let lastDepth = 0;
+  const recordDepth = (pos, depth) => {
+    if (depth !== lastDepth) {
+      depthMarks.push({ pos, depth });
+      lastDepth = depth;
+    }
+  };
   let globalPos = 0;
 
   for (const seg of segments) {
@@ -82,12 +89,11 @@ function scanBrackets(segments, opts = {}) {
       if (openLen > 0) {
         const gp = globalPos + i;
         stack.push({ openPos: gp, para });
-        depthMarks.push({ pos: gp, depth: stack.length });
+        recordDepth(gp, stack.length);
         i += openLen;
       } else {
         const form = matchClose(text, i);
         if (!form) {
-          depthMarks.push({ pos: globalPos + i, depth: stack.length });
           i += 1;
         } else if (stack.length === 0) {
           // Doctrine: report, never silently repair. Extra chars of the closer
@@ -100,7 +106,7 @@ function scanBrackets(segments, opts = {}) {
             form: form.name,
             note: 'דורש אימות מול מקור — אין לתקן אוטומטית'
           });
-          depthMarks.push({ pos: gp, depth: 0 });
+          recordDepth(gp, 0);
           i += form.len;
         } else {
           const gp = globalPos + i;
@@ -119,7 +125,7 @@ function scanBrackets(segments, opts = {}) {
             crossParagraph: o.para !== para,
             closerForm: form.name
           });
-          depthMarks.push({ pos: gp, depth: stack.length });
+          recordDepth(gp, stack.length);
           i += form.len;
         }
       }

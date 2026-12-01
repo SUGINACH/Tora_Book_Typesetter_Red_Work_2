@@ -286,59 +286,80 @@ function buildTypedRun(core) {
   const direction = core.shaping.direction;
   const ascending = direction !== 'rtl';
 
-  // unique cluster starts, ascending (same as the old startsSeen/starts.sort)
-  const startsSeen = new Set();
-  const starts = [];
-  for (let i = 0; i < n; i++) {
-    const c = clustersArr[i];
-    if (!startsSeen.has(c)) {
-      startsSeen.add(c);
-      starts.push(c);
-    }
-  }
-  starts.sort((a, b) => a - b);
-  if (starts[0] !== sourceRange.start) {
+  // **D-143:** clustersArr מאומת מראש כמונוטוני (עולה ב-LTR, יורד ב-RTL) —
+  // חילוץ אשכולות ייחודיים, טווחי גליפים וגבולות גרפמות במעבר לינארי אחד בלי Set/sort/חיפוש בינארי.
+  const firstClusterStart = ascending ? clustersArr[0] : clustersArr[n - 1];
+  if (firstClusterStart !== sourceRange.start) {
     fail('incomplete-shaped-source-prefix', 'first shaped cluster must begin at the ShapedRun source start');
+  }
+
+  let clusterCount = 1;
+  for (let i = 1; i < n; i++) {
+    if (clustersArr[i] !== clustersArr[i - 1]) clusterCount++;
   }
 
   const gStarts = core.gStarts;
   const gEnds = core.gEnds;
   const graphemeCount = gStarts.length;
-
-  // grapheme index for an offset: binary search over ascending gStarts
-  const graphemeIndexAt = (offset) => {
-    const idx = lowerBoundAsc(gStarts, graphemeCount, offset);
-    if (idx >= graphemeCount || gStarts[idx] !== offset) return -1;
-    return idx;
-  };
-
-  const clusterCount = starts.length;
   const clusterStarts = new Int32Array(clusterCount);
   const clusterEnds = new Int32Array(clusterCount);
   const clusterGraphemeLo = new Int32Array(clusterCount);
   const clusterGraphemeHi = new Int32Array(clusterCount);
   const clusterGlyphLo = new Int32Array(clusterCount);
   const clusterGlyphHi = new Int32Array(clusterCount);
+
+  if (ascending) {
+    let ci = 0;
+    let i = 0;
+    while (i < n) {
+      const start = clustersArr[i];
+      const lo = i;
+      i++;
+      while (i < n && clustersArr[i] === start) i++;
+      clusterStarts[ci] = start;
+      clusterGlyphLo[ci] = lo;
+      clusterGlyphHi[ci] = i;
+      ci++;
+    }
+  } else {
+    let ci = 0;
+    let i = n - 1;
+    while (i >= 0) {
+      const start = clustersArr[i];
+      const hi = i + 1;
+      i--;
+      while (i >= 0 && clustersArr[i] === start) i--;
+      clusterStarts[ci] = start;
+      clusterGlyphLo[ci] = i + 1;
+      clusterGlyphHi[ci] = hi;
+      ci++;
+    }
+  }
+
+  let gCursor = 0;
   for (let index = 0; index < clusterCount; index++) {
-    const start = starts[index];
-    const end = index + 1 < clusterCount ? starts[index + 1] : sourceRange.end;
-    const graphemeStart = graphemeIndexAt(start);
-    const graphemeEnd = end === sourceRange.end
-      ? graphemeCount
-      : graphemeIndexAt(end);
+    const start = clusterStarts[index];
+    const end = index + 1 < clusterCount ? clusterStarts[index + 1] : sourceRange.end;
+    while (gCursor < graphemeCount && gStarts[gCursor] < start) gCursor++;
+    const graphemeStart = (gCursor < graphemeCount && gStarts[gCursor] === start) ? gCursor : -1;
+    let graphemeEnd;
+    if (end === sourceRange.end) {
+      graphemeEnd = graphemeCount;
+    } else {
+      let gNext = gCursor;
+      while (gNext < graphemeCount && gStarts[gNext] < end) gNext++;
+      graphemeEnd = (gNext < graphemeCount && gStarts[gNext] === end) ? gNext : -1;
+      gCursor = gNext;
+    }
     if (graphemeStart < 0 || graphemeEnd < 0 || graphemeEnd <= graphemeStart) {
       fail('invalid-shaped-cluster-range', 'shaped cluster boundaries must align to canonical grapheme boundaries');
     }
-    const gr = glyphRangeLoHi(clustersArr, n, start, end, ascending);
-    if (gr[1] <= gr[0]) {
+    if (clusterGlyphHi[index] <= clusterGlyphLo[index]) {
       fail('empty-shaped-cluster', 'every shaped cluster must reference at least one glyph');
     }
-    clusterStarts[index] = start;
     clusterEnds[index] = end;
     clusterGraphemeLo[index] = graphemeStart;
     clusterGraphemeHi[index] = graphemeEnd;
-    clusterGlyphLo[index] = gr[0];
-    clusterGlyphHi[index] = gr[1];
   }
 
   // advance sums — same sequential order as the old reduce
@@ -521,7 +542,8 @@ function materializeGlyphs(run) {
 }
 
 function boundsAt(run, prefix, i) {
-  if (!run[prefix + 'Valid'][i]) return null;
+  const valid = run[prefix + 'Valid'];
+  if (!valid || !valid[i]) return null;
   return Object.freeze({
     xMin: run[prefix + 'XMin'][i],
     yMin: run[prefix + 'YMin'][i],
@@ -644,8 +666,15 @@ function createShapedRun(input) {
   const flags = new Int32Array(n);
   const cbValid = new Uint8Array(n);
   const cbXMin = new Float64Array(n), cbYMin = new Float64Array(n), cbXMax = new Float64Array(n), cbYMax = new Float64Array(n);
-  const ibValid = new Uint8Array(n);
-  const ibXMin = new Float64Array(n), ibYMin = new Float64Array(n), ibXMax = new Float64Array(n), ibYMax = new Float64Array(n);
+  let hasIb = false;
+  for (let i = 0; i < n; i++) {
+    if (glyphs[i].inkBounds != null) { hasIb = true; break; }
+  }
+  const ibValid = hasIb ? new Uint8Array(n) : null;
+  const ibXMin = hasIb ? new Float64Array(n) : null;
+  const ibYMin = hasIb ? new Float64Array(n) : null;
+  const ibXMax = hasIb ? new Float64Array(n) : null;
+  const ibYMax = hasIb ? new Float64Array(n) : null;
   for (let i = 0; i < n; i++) {
     const glyph = glyphs[i];
     gids[i] = glyph.gid;
@@ -662,7 +691,7 @@ function createShapedRun(input) {
       cbXMax[i] = glyph.controlBounds.xMax;
       cbYMax[i] = glyph.controlBounds.yMax;
     }
-    if (glyph.inkBounds != null) {
+    if (hasIb && glyph.inkBounds != null) {
       ibValid[i] = 1;
       ibXMin[i] = glyph.inkBounds.xMin;
       ibYMin[i] = glyph.inkBounds.yMin;

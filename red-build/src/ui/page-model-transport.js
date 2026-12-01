@@ -30,12 +30,27 @@ function deepFreeze(value) {
   return Object.freeze(value);
 }
 
+function freezeModelShell(model) {
+  if (!model || typeof model !== 'object') return model;
+  if (model.meta && typeof model.meta === 'object') Object.freeze(model.meta);
+  if (model.document && typeof model.document === 'object') Object.freeze(model.document);
+  if (Array.isArray(model.pages)) {
+    for (let i = 0; i < model.pages.length; i++) {
+      const p = model.pages[i];
+      if (p && typeof p === 'object') Object.freeze(p);
+    }
+    Object.freeze(model.pages);
+  }
+  return Object.freeze(model);
+}
+
 /**
  * קבלת המודל מההודעה העוברת את גבול ה-Worker.
  * @param {object} envelope — {transport, schema, model, geometryHash, contentHash, bytesEstimate}
+ * @param {object} [opts] — { verifyImmutability?: boolean }
  * @returns {{ok:boolean, error?:string, model?:object, metrics?:object}}
  */
-function receivePageModel(envelope) {
+function receivePageModel(envelope, opts) {
   if (envelope == null) return { ok: false, error: 'empty-envelope' };
   if (envelope.transport !== TRANSPORT_VERSION) {
     return { ok: false, error: `transport-version-mismatch:${envelope.transport}` };
@@ -56,8 +71,10 @@ function receivePageModel(envelope) {
       typeof model.contentHash !== 'string' || model.contentHash.length < 16) {
     return { ok: false, error: 'missing-hashes' };
   }
-  // הקפאה מחדש — structured clone מפשיר; המודל שוב immutable בצד הצרכן
-  deepFreeze(model);
+  // **D-143:** הקפאת מעטפת בברירת מחדל (ללא מעבר על מיליוני אובייקטי גליף בחוט ה-UI);
+  // הקפאה עמוקה מלאה כש-verifyImmutability === true.
+  if (opts && opts.verifyImmutability === true) deepFreeze(model);
+  else freezeModelShell(model);
   const lines = model.pages.reduce((a, p) => a + (p.lines ? p.lines.length : 0), 0);
   return {
     ok: true,

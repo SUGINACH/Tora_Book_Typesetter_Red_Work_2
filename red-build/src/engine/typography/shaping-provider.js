@@ -120,6 +120,7 @@ function createShapingProvider(options = {}) {
   };
   const shapedByItem = new Map();
   const shapedById = new Map();
+  const unshapableIds = new Set();
 
   /** מעצב פריט טקסט שלם (לפני הפיצול למילים) ומחזיר רשומה קפואה לשימוש
    *  boxItemFor. כישלון — exception עם קוד (אין פילבק שקט; הפריט לא נמדד
@@ -183,13 +184,16 @@ function createShapingProvider(options = {}) {
         });
         shapedByItem.set(item, rec);
         shapedById.set(item.id, rec);
-        stats.itemsUnshapable++;
-        stats.uncoveredDiagnostics.push({
-          code: error.code,
-          itemId: item.id,
-          message: `${reason} — המילה מוקרנת כטקסט גלוי (פולבק מפורש T3.1): ` +
-            String(error.message || '').slice(0, 200)
-        });
+        if (!unshapableIds.has(item.id)) {
+          unshapableIds.add(item.id);
+          stats.itemsUnshapable++;
+          stats.uncoveredDiagnostics.push({
+            code: error.code,
+            itemId: item.id,
+            message: `${reason} — המילה מוקרנת כטקסט גלוי (פולבק מפורש T3.1): ` +
+              String(error.message || '').slice(0, 200)
+          });
+        }
         return rec;
       }
       throw error;
@@ -321,6 +325,28 @@ function createShapingProvider(options = {}) {
   function noteWordAdjusted() { stats.wordsAdjusted++; }
   function noteLinesRebroken(n) { stats.linesRebroken += n; }
 
+  /** **D-144 (B-06 RSS):** שחרור רשומות ShapedRun של בלוק יחיד מיד לאחר סיום
+   * layoutSequence (applyLineShaping כבר העתיק את הנתונים לשורות) — משאיר את
+   * shapeMemo ברמת המילה פעיל בין פסקאות. */
+  function evictItems(items) {
+    if (!Array.isArray(items)) return;
+    for (let i = 0; i < items.length; i++) {
+      const it = items[i];
+      if (!it) continue;
+      shapedByItem.delete(it);
+      if (it.id != null) shapedById.delete(String(it.id));
+    }
+  }
+
+  /** **D-144 (B-06 RSS):** שחרור מטמוני ה-ShapedRun ומטמון המילים מיד בתום
+   * שלב המדידה — לפני dp-planner ו-buildPageModel — תוך שימור stats לצורך הדיווח. */
+  function releaseCaches() {
+    shapedByItem.clear();
+    shapedById.clear();
+    if (typeof shaper.clearMemo === 'function') shaper.clearMemo();
+    if (typeof shaper.clearFontCache === 'function') shaper.clearFontCache();
+  }
+
   return Object.freeze({
     SHAPED_REF_IMPL,
     shapeTextItem,
@@ -331,6 +357,8 @@ function createShapingProvider(options = {}) {
     noteLineShaped,
     noteWordAdjusted,
     noteLinesRebroken,
+    evictItems,
+    releaseCaches,
     stats: () => Object.freeze({
       ...stats,
       memo: typeof shaper.getMemoStats === 'function' ? shaper.getMemoStats() : null

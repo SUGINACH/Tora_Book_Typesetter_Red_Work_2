@@ -29,7 +29,8 @@
 const { sha256OfJsonArrayElements } = require('./canonical-hash');
 // **שלב 8 (§4.1):** materialization חד-פעמי — המנגנון הפנימי הטהור (לא
 // מקרין, לא מודד, לא מחליט; צורך LineModel + חותמות structural-stamps).
-const { materializeDocument } = require('./materialize');
+const { materializeDocument, materializePage } = require('./materialize');
+const { createMeasureRegistry } = require('./measure-registry');
 const { stampIsValid } = require('../layout/notes-model');
 
 /** גרסת הסכמה — עולה רק בשינוי חוזה שובר-צרכן (תכנית §7.1-10). */
@@ -56,7 +57,11 @@ const NON_BODY_LINE_KINDS = new Set(['side-note', 'info-box']);
  */
 const STAMPED_BAND_KINDS = new Set(['h2-siman']);
 
-// ─── עזרי הקפאה עמוקה (immutable final model — §7.1-12) ───
+// ─── עזרי הקפאה עמוקה (immutable final model — §7.1-12; D-143: עמוקה רק במצב אימות) ───
+
+let _verifyImmutability = false;
+function setVerifyImmutability(flag) { _verifyImmutability = flag === true; }
+function getVerifyImmutability() { return _verifyImmutability; }
 
 /**
  * הקפאה עמוקה: מערכים ואובייקטים מוקפאים רקורסיבית. מחזירה את השורש.
@@ -71,6 +76,22 @@ function deepFreeze(value) {
   }
   for (const key of Object.keys(value)) deepFreeze(value[key]);
   return Object.freeze(value);
+}
+
+/** **D-143:** הקפאת מעטפת המודל והעמודים ללא מעבר על מיליוני רשומות גליפים (ברירת מחדל);
+ * במצב `env.verifyImmutability === true` מופעלת `deepFreeze` מלאה לכל עומק. */
+function freezeModelShell(model) {
+  if (!model || typeof model !== 'object') return model;
+  if (model.meta && typeof model.meta === 'object') Object.freeze(model.meta);
+  if (model.document && typeof model.document === 'object') Object.freeze(model.document);
+  if (Array.isArray(model.pages)) {
+    for (let i = 0; i < model.pages.length; i++) {
+      const p = model.pages[i];
+      if (p && typeof p === 'object') Object.freeze(p);
+    }
+    Object.freeze(model.pages);
+  }
+  return Object.freeze(model);
 }
 
 /**
@@ -96,17 +117,18 @@ function buildPageModel(result, opts = {}) {
   const assetIds = opts.assets && opts.assets.ids instanceof Set ? opts.assets.ids : null;
   const diagnostics = [];
 
-  // (1) הקרנת fragments חד-פעמית — **שלב 8 ביקורת §3.1: מצב 'production'.**
+  // (1) הקרנת fragments חד-פעמית עמוד-אחר-עמוד (D-144 streaming) — **שלב 8 ביקורת §3.1: מצב 'production'.**
   // ההקרנה צורכת חותמות/LineModel בלבד; אסורה מדידת טקסט — כל חוסר נתון
   // מדווח ב-materializeFallbacks (מנוהל להלן כ-diagnostic + violation), ולא
   // מושחזר/מחושב מחדש במקרין. מוכח בבדיקת s8b (prototype-patch שזורק).
-  const projected = materializeDocument(result, settings, { measure, measureFor, mode: 'production' });
-  // **ביקורת §3.1-6:** חשבונאות גלויה — כל נפילת materialization במסלול הייצור
-  // נכנסת ל-diagnostics של המודל ול-violations של האימות (לא רק מונה שקט).
-  const materializeFallbacks = projected.materializeFallbacks || [];
-  for (const fb of materializeFallbacks) {
-    diagnostics.push({ kind: 'materialize-fallback', ...fb });
-  }
+  const materializeFallbacks = [];
+  const releaseTransient = opts.releaseTransient === true;
+  const pageMatOpts = {
+    measure,
+    measureFor: measureFor || createMeasureRegistry(settings),
+    mode: 'production',
+    ...(releaseTransient ? { releaseTransient: true } : {})
+  };
 
   // (2) מיפוי זהות: כל שורת תוכנית → נציגותה במודל (token/part) — בסיס
   // הוכחת הכיסוי המלא ואפס-הכפילויות (§21-1).
@@ -123,7 +145,7 @@ function buildPageModel(result, opts = {}) {
 
   // (3) בניית העמודים: גיאומטריה סופית + זהות מקור + פריטי עמוד
   const modelPages = pages.map((page, pi) => {
-    const pp = projected.pages[pi];
+    const pp = materializePage(page, settings, pageMatOpts, materializeFallbacks);
     const tpl = page.template;
     const geo = {
       width: r2(tpl.width), height: r2(tpl.height),
@@ -374,7 +396,7 @@ function buildPageModel(result, opts = {}) {
       }
     }
 
-    return {
+    const builtPage = {
       index: page.index,
       type: page.type,
       isRecto: page.isRecto === true,
@@ -419,7 +441,33 @@ function buildPageModel(result, opts = {}) {
       folio,
       reservations: (page.reservations || []).map(r => ({ kind: r.kind, scope: r.scope, px: r2(r.px), reason: r.reason }))
     };
+    if (releaseTransient) {
+      if (page && page.spanning && Array.isArray(page.spanning.lines)) {
+        for (let i = 0; i < page.spanning.lines.length; i++) {
+          const lm = page.spanning.lines[i] && page.spanning.lines[i].lineModel;
+          if (lm) { lm.shaped = null; lm.fragments = null; lm.flow = null; lm.wordFrags = null; lm.glue = null; }
+        }
+      }
+      if (page && Array.isArray(page.columns)) {
+        for (let ci = 0; ci < page.columns.length; ci++) {
+          const col = page.columns[ci];
+          if (!Array.isArray(col)) continue;
+          for (let i = 0; i < col.length; i++) {
+            const lm = col[i] && col[i].lineModel;
+            if (lm) { lm.shaped = null; lm.fragments = null; lm.flow = null; lm.wordFrags = null; lm.glue = null; }
+          }
+        }
+      }
+    }
+    return builtPage;
   });
+
+  // **ביקורת §3.1-6:** חשבונאות גלויה — כל נפילת materialization במסלול הייצור
+  // נכנסת ל-diagnostics של המודל (באותו סדר כמו קודם) ול-violations של האימות.
+  if (materializeFallbacks.length) {
+    const fbDiags = materializeFallbacks.map(fb => ({ kind: 'materialize-fallback', ...fb }));
+    diagnostics.unshift(...fbDiags);
+  }
 
   // (4) אינטגריטי נכסים (§21-10): כל מזהה נכס שהוצהר — נפתר או מדווח מפורש
   // **פרוסה 2 (S8-DL1 חלקי — תיקון שורש):** עד כאן הלולאה קראה ln.lineModel.assets
@@ -507,8 +555,10 @@ function buildPageModel(result, opts = {}) {
   model.geometryHash = geometryHashOf(model);
   model.contentHash = contentHashOf(model);
 
-  // (7) הקפאה עמוקה — המודל אינו משתנה עוד (§7.1-12)
-  deepFreeze(model);
+  // (7) הקפאה — במצב אימות (`env.verifyImmutability`) הקפאה עמוקה מלאה (§7.1-12);
+  // בברירת מחדל (D-143) הקפאת מעטפת המודל והעמודים ללא מעבר על מיליוני אובייקטי גליף.
+  if (_verifyImmutability) deepFreeze(model);
+  else freezeModelShell(model);
   return { model, validation };
 }
 
@@ -846,6 +896,8 @@ module.exports = {
   buildPageModel,
   validatePageModel,
   deepFreeze,
+  setVerifyImmutability,
+  getVerifyImmutability,
   geometryHashOf,
   contentHashOf
 };

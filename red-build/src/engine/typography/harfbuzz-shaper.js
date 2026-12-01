@@ -977,9 +977,10 @@ function createHarfBuzzShaper(options = {}) {
     }
 
     const n = outGids.length;
-    const ibValid = new Uint8Array(n);
-    const ibXMin = new Float64Array(n), ibYMin = new Float64Array(n), ibXMax = new Float64Array(n), ibYMax = new Float64Array(n);
+    let ibValid = null, ibXMin = null, ibYMin = null, ibXMax = null, ibYMax = null;
     if (typeof inkBoundsProvider === 'function') {
+      ibValid = new Uint8Array(n);
+      ibXMin = new Float64Array(n); ibYMin = new Float64Array(n); ibXMax = new Float64Array(n); ibYMax = new Float64Array(n);
       fillInkBounds(instance, planRun, outGids, ibValid, ibXMin, ibYMin, ibXMax, ibYMax);
     }
 
@@ -1233,11 +1234,11 @@ function createHarfBuzzShaper(options = {}) {
               cbYMin: run.cbYMin.subarray(glLo, glHi),
               cbXMax: run.cbXMax.subarray(glLo, glHi),
               cbYMax: run.cbYMax.subarray(glLo, glHi),
-              ibValid: run.ibValid.subarray(glLo, glHi),
-              ibXMin: run.ibXMin.subarray(glLo, glHi),
-              ibYMin: run.ibYMin.subarray(glLo, glHi),
-              ibXMax: run.ibXMax.subarray(glLo, glHi),
-              ibYMax: run.ibYMax.subarray(glLo, glHi),
+              ibValid: run.ibValid ? run.ibValid.subarray(glLo, glHi) : null,
+              ibXMin: run.ibXMin ? run.ibXMin.subarray(glLo, glHi) : null,
+              ibYMin: run.ibYMin ? run.ibYMin.subarray(glLo, glHi) : null,
+              ibXMax: run.ibXMax ? run.ibXMax.subarray(glLo, glHi) : null,
+              ibYMax: run.ibYMax ? run.ibYMax.subarray(glLo, glHi) : null,
               diagnostics
             });
           }

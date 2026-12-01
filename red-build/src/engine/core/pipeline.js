@@ -106,16 +106,20 @@ function offsetInSpans(at, spans) {
 function typeset(rawText, settingsIn, env = {}) {
   const { setVerifyImmutability: setMeasureVerifyImm, getVerifyImmutability: getMeasureVerifyImm } = require('../typography/measure-api');
   const { setVerifyImmutability: setShapedVerifyImm, getVerifyImmutability: getShapedVerifyImm } = require('../typography/shaped-run');
+  const { setVerifyImmutability: setPmVerifyImm, getVerifyImmutability: getPmVerifyImm } = require('./page-model');
   const prevMeasureImm = getMeasureVerifyImm();
   const prevShapedImm = getShapedVerifyImm();
+  const prevPmImm = getPmVerifyImm();
   const nextImm = !!(env && env.verifyImmutability === true);
   setMeasureVerifyImm(nextImm);
   setShapedVerifyImm(nextImm);
+  setPmVerifyImm(nextImm);
   try {
     return _typesetCore(rawText, settingsIn, env);
   } finally {
     setMeasureVerifyImm(prevMeasureImm);
     setShapedVerifyImm(prevShapedImm);
+    setPmVerifyImm(prevPmImm);
   }
 }
 
@@ -232,8 +236,8 @@ function _typesetCore(rawText, settingsIn, env = {}) {
   // → buildDocumentModel (מבנה + זהות + מקור) → modelToTokens (תחזית נגזרת).
   // הטוקנים זהים במלואם לישירים (בדיקות adapter-equality על הקורפוסים);
   // המודל נבנה טרום-מדידה ואינו מכיל שום החלטה גאומטרית.
-  const lexResult = lexDocument(rawText, parseOpts);
-  const detail = tokenizeDetailed(lexResult.bodyLines, parseOpts);
+  let lexResult = lexDocument(rawText, parseOpts);
+  let detail = tokenizeDetailed(lexResult.bodyLines, parseOpts);
   const inlineOptions = {
     fontMarkers: settings['_inline-font-markers'] || settings._inlineFontStyles || settings._inlineFontMarkers || [],
     knownFamilies: settings['_inline-font-families'] || settings._inlineFontFamilies || []
@@ -244,7 +248,7 @@ function _typesetCore(rawText, settingsIn, env = {}) {
   // אותו resolver, אותן זהויות, בלי נתיבי קבצים מקומיים. נכס שלא נפתר — אבחון
   // מפורש (image-unresolved-text-fallback), לא פלובק שקט.
   const docAssets = (env && env.assets) || null;
-  const documentModel = buildDocumentModel(rawText, { lexResult, detail, parseOpts, inlineOptions, assets: docAssets });
+  let documentModel = buildDocumentModel(rawText, { lexResult, detail, parseOpts, inlineOptions, assets: docAssets });
   const tokens = modelToTokens(documentModel);
   // מיפוי טוקן ← בלוק מודל (blockId נגזר ב-adapter) — פריטי המודל הם הקלט
   // למנוע השורות הקנוני (הוראה §10: DocumentModel → LineItems ישירות).
@@ -254,6 +258,10 @@ function _typesetCore(rawText, settingsIn, env = {}) {
   const modelFlatByToken = new Map();
   for (const b of documentModel.blocks) modelFlatByToken.set(b.id, flatTextOf(b).flat);
   const metadata = lexResult.metadata;
+  // **D-144 (B-06 RSS):** שחרור מבני הפענוח הביניים מיד לאחר חילוץ tokens/blockById/metadata.
+  lexResult = null;
+  detail = null;
+  documentModel = null;
   for (const t of tokens) {
     const rawLine = String(t.raw != null ? t.raw : (t.text != null ? t.text : ''));
     settings._tokenTexts.set(t.id, {
@@ -266,8 +274,9 @@ function _typesetCore(rawText, settingsIn, env = {}) {
   prog('parse', 5, 'פענוח המסמך', { tokens: tokens.length });
 
   // ---- scope-map (S2.1.3: BEFORE measuring) ----
-  const segments = tokens.filter(t => t.type === 'paragraph').map((t, i) => ({ text: t.raw, paraIndex: i }));
+  let segments = tokens.filter(t => t.type === 'paragraph').map((t, i) => ({ text: t.raw, paraIndex: i }));
   const scope = scanBrackets(segments, { open: parseOpts.fnOpen, close: parseOpts.fnClose });
+  segments = null;
   eventLog.emit('scope-map', 'cp2-scope', { pairs: scope.pairs.length, crossParagraph: scope.scopeMap.crossParagraphCount, unmatchedClosers: scope.unmatchedClosers.length });
   prog('scope-map', 10, 'מיפוי סוגריים והערות', { pairs: scope.pairs.length });
 
@@ -817,6 +826,20 @@ function _typesetCore(rawText, settingsIn, env = {}) {
 
   // תבנית ההחלטה המאוחדת של כותרות (D-09) — לפני ה‑DP; ה‑DP קורא דגלים בלבד
   applyHeadingModes(blocks, settings);
+  // **D-144 (B-06 RSS):** שחרור מטמוני ה-shaping (ShapedRun של כל הפסקאות + מטמון המילים)
+  // מיד בתום שלב המדידה — לפני dp-planner ו-buildPageModel — תוך שימור צילום הסטטיסטיקות לדיווח.
+  const finalShapedStats = shapingProvider ? shapingProvider.stats() : null;
+  if (shapingProvider && typeof shapingProvider.releaseCaches === 'function') {
+    shapingProvider.releaseCaches();
+  }
+  shapingProvider = null;
+  blockById.clear();
+  {
+    const mApiMod = require('../typography/measure-api');
+    if (mApiMod.itemCacheStats && mApiMod.itemCacheStats().entries > 16384) {
+      mApiMod.clearItemMeasureCache();
+    }
+  }
   eventLog.emit('measure', 'cp2-measured', { blocks: blocks.length, cache: api.cacheStats(), firstWordDecorated: fwCount, parenScale });
   prog('measure', 25, 'מדידה ושבירת שורות', { blocks: blocks.length });
 
@@ -1625,6 +1648,12 @@ function _typesetCore(rawText, settingsIn, env = {}) {
   const structuralStamps = stampStructuralGeometry(pages, settings, api, { measureFor });
   eventLog.emit('page-model', 'structural-stamps', { ...structuralStamps.stamped, pages: structuralStamps.pagesStamped });
 
+  // **D-144 (B-06 RSS):** שחרור מערכי ביניים שכבר סיימו את תפקידם לפני בניית PageModel.
+  blocks.length = 0;
+  blocksByToken.clear();
+  blockById.clear();
+  modelFlatByToken.clear();
+
   // ---- **שלב 7 (§§18–22): PageModel יחיד, סופי ו-immutable** ----
   // הבונה היחיד: מאמת את התוכנית, מוכיח כיסוי מלא (אין יתומים/כפילויות),
   // משמר עוגנים, מקרין fragments פעם אחת, מאמת גיאומטריה/הזמנות/נכסים,
@@ -1641,6 +1670,7 @@ function _typesetCore(rawText, settingsIn, env = {}) {
   }, {
     measure: api,
     measureFor,
+    releaseTransient: true,
     ...(resolvedAssetIds && resolvedAssetIds.size ? { assets: { ids: resolvedAssetIds } } : {})
   });
   for (const v of pageModelResult.validation.violations) {
@@ -1657,15 +1687,14 @@ function _typesetCore(rawText, settingsIn, env = {}) {
 
   // **TYP-SHAPING-01 (Stage C):** סיכום ה-shaping בפועל — אירוע מפורש
   // (אין שקר-שקט): אפס פריטים מעוצבים תחת impl='shaped' היא תקלה.
-  if (shapingProvider) {
-    eventLog.emit('measure', 'shaped-measurement-summary', shapingProvider.stats());
+  if (finalShapedStats) {
+    eventLog.emit('measure', 'shaped-measurement-summary', finalShapedStats);
     // **T3.1 (30.11 — AC-T3):** גרפמות שאף גופן רשום אינו מכסה — הפריט
     // הוצא ממסלול ה-shaping והוקרן כטקסט גלוי בכל היעדים (פולבק מפורש
     // ברמת המילה). האבחון חייב להיות גלוי: הוא נרשם כממצא בדוח
     // (ledger→findings→לשונית הבדיקה) — אין נפילה שקטה ואין כישלון עימוד
     // שלם בגלל תו בודד. דה-דופליקציה לפי itemId (הספק אוסף פעם לכל פריט).
-    const shapedStats = shapingProvider.stats();
-    for (const d of (shapedStats.uncoveredDiagnostics || [])) {
+    for (const d of (finalShapedStats.uncoveredDiagnostics || [])) {
       ledger.create('line-engine', `shaped-uncovered:${d.itemId}`, null, d, 'measure');
     }
   }

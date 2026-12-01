@@ -37,16 +37,18 @@ function colorOfSetting(hex) {
   return hex ? hexColorToRgb(hex) : null;
 }
 
-/** פענוח ארגומנט שלישי: API ישירות (compat) או אובייקט אפשרויות {measure, measureFor, mode}. */
+/** פענוח ארגומנט שלישי: API ישירות (compat) או אובייקט אפשרויות {measure, measureFor, mode, releaseTransient, skipInkBounds}. */
 function resolveRunOpts(apiOrOpts) {
   if (apiOrOpts && typeof apiOrOpts.measureTextWidth === 'function') {
-    return { measure: apiOrOpts, measureFor: null, production: false };
+    return { measure: apiOrOpts, measureFor: null, production: false, releaseTransient: false, skipInkBounds: false };
   }
   const o = (apiOrOpts && typeof apiOrOpts === 'object') ? apiOrOpts : {};
   return {
     measure: o.measure || null,
     measureFor: typeof o.measureFor === 'function' ? o.measureFor : null,
-    production: o.mode === 'production'
+    production: o.mode === 'production',
+    releaseTransient: o.releaseTransient === true,
+    skipInkBounds: o.skipInkBounds === true
   };
 }
 
@@ -60,6 +62,7 @@ function resolveRunOpts(apiOrOpts) {
 function projectPage(page, settings, apiOrOpts) {
   const runOpts = resolveRunOpts(apiOrOpts);
   const production = runOpts.production;
+  const releaseTransient = runOpts.releaseTransient;
   // פרופיל גופן לבסיסים בלבד (ascent/descent/cap — נתוני טבלה סטטיים); מדידת
   // טקסט אסורה ב-production — מוכח בבדיקת s8b (patch ל-prototype שזורק).
   const measure = runOpts.measure || new MeasureAPI(settings, 'table');
@@ -100,7 +103,7 @@ function projectPage(page, settings, apiOrOpts) {
       // (נמדד: אסימטריה 170–222px ממרכז הפס) בניגוד לחוזה המרכוז של המורשת
       // ושל המקרן הישן. כותרת ⇒ center; שורת callout שאינה-אחרונה ⇒ justify —
       // בדיוק כמו renderLine הישן שרינדר את שורות הפס באותה החלטה.
-      band.lines.push(projectLine(ln, band.x, y, band.w, settings, measure, lineAlignOf(ln, settings), production));
+      band.lines.push(projectLine(ln, band.x, y, band.w, settings, measure, lineAlignOf(ln, settings), production, releaseTransient));
       y += ln.heightPx || 0;
     }
     out.spanning = band;
@@ -305,7 +308,7 @@ function projectPage(page, settings, apiOrOpts) {
         if (ln.h3Band) {
           const bLeft = Math.min(...tpl.columns.map(c => c.x));
           const bRight = Math.max(...tpl.columns.map(c => c.x + c.w));
-          const bandProj = projectLine(ln, bLeft, y, bRight - bLeft, settings, measure, lineAlignOf(ln, settings), production);
+          const bandProj = projectLine(ln, bLeft, y, bRight - bLeft, settings, measure, lineAlignOf(ln, settings), production, releaseTransient);
           bandProj.midBand = true; // **Iteration-001:** גיאומטריית עמוד (רוחב כל הטורים) — מרונדר ברמת העמוד
           out.lines.push(bandProj);
           y += (ln.heightPx || 0) * (ln.aqStretch || 1);
@@ -327,7 +330,7 @@ function projectPage(page, settings, apiOrOpts) {
         const fReduceW = fBox && fBox.side !== 'band' ? fBox.imgW : 0;
         // **RTL:** השפה הימנית של תיבת השורה זזה שמאלה מעבר לחלון (כמו
         // right=windowW ב-DOM) — השפה השמאלית נשארת בשפת הטור.
-        const lnProj = projectLine(ln, col.x + fShiftX, y, col.w - winShift - fReduceW, settings, measure, lineAlignOf(ln, settings), production);
+        const lnProj = projectLine(ln, col.x + fShiftX, y, col.w - winShift - fReduceW, settings, measure, lineAlignOf(ln, settings), production, releaseTransient);
         // **Iteration-006 (RC-W1 — דגלי חלון בהקרנה):** הפרופיל המאוחד מצר את
         // שתי השורות הראשונות של פסקת-חלון וממקם את מילת-החלון מחוץ לתיבה —
         // אך הדגלים (window/windowW/windowWords) נשארו על שורת התוכנית ולא
@@ -1133,7 +1136,7 @@ function lineWidthsFromModel(ln) {
   return { widths, spaceW, wordFrags };
 }
 
-function projectLine(ln, colX, y, colW, settings, measure, align, production) {
+function projectLine(ln, colX, y, colW, settings, measure, align, production, releaseTransient) {
   const sizePt = lineFontSizePt(ln, settings);
   // **פרוסה 2 (§4.2):** שורת תמונת בלוק/ממורכזת — יישור מרכז לפי האילוץ שבמודל
   // (lm.constraints.align; breakReason 'image-block'). שורות רגילות אינן מושפעות.
@@ -1468,6 +1471,12 @@ function projectLine(ln, colX, y, colW, settings, measure, align, production) {
     if (i < words.length - 1 && !gapDead[i]) cursor -= gapW;
   }
 
+  // **D-144 (B-06 RSS):** רשומות הגליפים הועברו למילות ה-PageModel — משחררים את
+  // עטיפות lineModel.shaped מיד כדי למנוע החזקה כפולה במקביל לבניית המודל.
+  if (releaseTransient && ln && ln.lineModel && ln.lineModel.shaped) {
+    ln.lineModel.shaped = null;
+  }
+
   return {
     // **T2.5 (band):** תיבת השורה = איחוד שתי תיבות התת-שורה (המילים
     // ממוקמות-מוחלט בתוכן); שורה רגילה — כמו קודם, ובלי band זהה-ביטים.
@@ -1606,9 +1615,17 @@ function projectDocument(result, settings, apiOrOpts) {
   // חותמות; >0 רק בקלטים סינתטיים/ישנים, תמיד עם diagnostic לכל נפילה).
   materializeFallbacks = [];
   const measureFor = runOpts.measureFor || createMeasureRegistry(settings);
-  const pages = result.pages.map(p => projectPage(p, settings, { measure: runOpts.measure, measureFor, ...(production ? { mode: 'production' } : {}) }));
+  const pages = result.pages.map(p => projectPage(p, settings, {
+    measure: runOpts.measure,
+    measureFor,
+    ...(production ? { mode: 'production' } : {}),
+    ...(runOpts.releaseTransient ? { releaseTransient: true } : {})
+  }));
   const fallbacks = materializeFallbacks;
   materializeFallbacks = null;
+  if (runOpts.skipInkBounds) {
+    return { pages, inkBounds: null, layoutHash: result.layoutHash, materializeFallbacks: fallbacks };
+  }
   const profile = runOpts.measure || new MeasureAPI(settings, 'table'); // פרופיל בסיסים בלבד
   const ascent = profile.ascentEm();
   const descent = profile.descentEm();
@@ -1674,6 +1691,19 @@ function projectDocument(result, settings, apiOrOpts) {
   return { pages, inkBounds, layoutHash: result.layoutHash, materializeFallbacks: fallbacks };
 }
 
+/** **D-144 (B-06 RSS):** הקרנת עמוד בודד במצב streaming — מאפשרת ל-buildPageModel
+ * לבנות PageModel עמוד-אחר-עמוד ולשחרר את LineModel מיד אחרי כל עמוד בלי להחזיק
+ * במקביל את כל projected.pages. פלט זהה-ביטים ל-materializeDocument. */
+function materializePage(page, settings, apiOrOpts, fallbacksOut) {
+  const prev = materializeFallbacks;
+  materializeFallbacks = Array.isArray(fallbacksOut) ? fallbacksOut : [];
+  try {
+    return projectPage(page, settings, apiOrOpts);
+  } finally {
+    materializeFallbacks = prev;
+  }
+}
+
 const materializeDocument = projectDocument; // **שלב 8 (§4.1):** השם הקנוני — materialization, לא הקרנה
 
-module.exports = { projectPage, projectLine, projectDocument, materializeDocument, lineFontSizePt, attachBaselines, lineWidthsFromModel };
+module.exports = { projectPage, projectLine, projectDocument, materializeDocument, materializePage, lineFontSizePt, attachBaselines, lineWidthsFromModel };
