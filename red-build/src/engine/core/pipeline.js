@@ -1030,7 +1030,10 @@ function _typesetCore(rawText, settingsIn, env = {}) {
         tokenId: b.tokenId, pageRef,
       });
     }
-    headingsAll.sort((a, b) => (a.pageRef.index - b.pageRef.index) || String(a.tokenId).localeCompare(String(b.tokenId)));
+    // **F-06 (D-113 — זהות Node = דפדפן):** השוואה ערכית במקום localeCompare,
+    // שתלוי בסביבה (ICU/שפת הדפדפן). מזהי הטוקנים ASCII ("t123") — הסדר זהה.
+    const cmpStr = (x, y) => (x < y ? -1 : x > y ? 1 : 0);
+    headingsAll.sort((a, b) => (a.pageRef.index - b.pageRef.index) || cmpStr(String(a.tokenId), String(b.tokenId)));
 
     const measureToc = (t, sz) => api.measureTextWidth(t, sz);
     const lineHToc = (sz) => api.lineHeightPx(sz);
