@@ -49,6 +49,7 @@ const GEOM_KIND_NAMES = {
   'ornament-asymmetry': 'עיטור לא סימטרי',
   'divider-height': 'גובה מפריד שגוי',
   'shaar-not-shown': 'שער לא הוצג (F-10)',
+  'metadata-missing': 'חסר מטא-דאטה לספר (שערים וכותרות)',
   // ייצוא/סביבה
   'offline-request': 'בקשה חיצונית (exit 7)',
   'export-pagebreak-marker': 'סימן ⏎ בייצוא (F-01)',
@@ -84,8 +85,10 @@ function buildReport(result, opts = {}) {
   const snapCtx = result.stageSnapshots && result.stageSnapshots.findingsContext ? result.stageSnapshots.findingsContext : null;
   for (const rec of result.ledger.issues.values()) {
     if (NON_FINDINGS.has(rec.kind)) continue;
+    const sev = rec.predicate_before && rec.predicate_before.severity ? rec.predicate_before.severity : undefined;
     const f = {
       id: rec.issue_id, kind: rec.kind, kindHe: GEOM_KIND_NAMES[rec.kind] || rec.kind,
+      ...(sev ? { severity: sev } : {}),
       target: rec.target, page: rec.page, status: rec.status,
       predicate_before: rec.predicate_before, predicate_after: rec.predicate_after,
       capacity_before: rec.capacity_before, capacity_after: rec.capacity_after,

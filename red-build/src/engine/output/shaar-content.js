@@ -70,8 +70,9 @@ function buildShaarBlocks(page, settings, metadata) {
   const B = [];
 
   if (page.type === 'shaar-main') {
-    // **Iteration-003:** מקור התוכן = המטא של המסמך (כמו המורשת); ההגדרות גיבוי.
-    const bookTitle = meta['שם הספר'] || meta['ספר'] || meta['title'] || settings['imud-book-title'] || 'שם הספר';
+    // **Iteration-003 / C-03 (D-139):** מקור התוכן = המטא של המסמך; ההגדרות גיבוי;
+    // בלי מטא-דאטה ובלי הגדרה — ריק (ללא מציין מקום «שם הספר», לפי הכרעת D-139).
+    const bookTitle = meta['שם הספר'] || meta['ספר'] || meta['title'] || settings['imud-book-title'] || '';
     const subtitle = meta['נושא'] || settings['imud-book-subtitle'] || '';
     const desc = meta['נושא מפורט'] || settings['imud-book-desc'] || '';
     const sections = meta['פרטי מהדורא'] || settings['imud-book-sections'] || '';

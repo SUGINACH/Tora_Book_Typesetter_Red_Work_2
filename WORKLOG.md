@@ -1,5 +1,29 @@
 # WORKLOG.md — יומן עבודה לפי שלב · Tora Book Typesetter Red
-> כלל: כל שלב מתועד עם מה נעשה, ראיות ובדיקות. עדכון אחרון: **01.12.2026 — C-01 (`TXT-LAYER-01`, דווח): תיקון שורש כפול-היפוך בדיו ובשכבת הטקסט של `shaped` (`pdf-writer.js` + `pagemodel-dom-renderer.js` + `ToUnicode` מ-`cmap` ב-`export-api.js`) — `textlayer.py` ירד מ-`1,971/2,861 (68.89%)` ל-`0` מילים הפוכות אמיתיות בכל 3 הקורפוסים, `letters.py missing=0`, `pdfcheck` 0 שגיאות, העתקה מ-Chrome תקינה, 6/6 חתימות בסיס זהות.** קודם: **01.12.2026 — C-04 (`59d0f97`, דווח).**
+> כלל: כל שלב מתועד עם מה נעשה, ראיות ובדיקות. עדכון אחרון: **01.12.2026 — C-03 (`META-PH-01` / `D-139`, דווח): ניקוי כל 10 ערכי המטא-דאטה המדומים ב-`default_settings.json` ו-`shaar-content.js` (ריקים לגמרי לפי D-139), קבלת `:` ב-`dfa-lexer.js`, ורישום ממצא בינוני `metadata-missing` ב-`pipeline.js`/`report-schema.js` — `no_long` ו-`very_long` 4/4 חתימות בסיס זהות, `mid_long` 129=129 עמ׳ (שינוי מכוון בשערים וכותרות בלבד; V-7 6 עמ׳ צורפו לאישור).** קודם: **01.12.2026 — C-01 (`b49b80d`, דווח).**
+
+## 01.12.2026 — C-03: מטא-דאטה, קבלת נקודתיים ואזהרת `metadata-missing` לפי D-139 (`parser/dfa-lexer.js`, `default_settings.json`, `output/shaar-content.js`, `core/pipeline.js`, `audit/report-schema.js`) — דווח
+
+- **מזהה משימה:** `C-03` (`META-PH-01`, תנאי עצירה #11 / C-6, הכרעת משתמש `D-139`) · **סטטוס:** דווח (ממתין לאישור חזותי של המשתמש על השינוי המכוון ב-`mid_long` — שערים וכותרות בלבד).
+- **SHA לפני:** `b49b80d` · **SHA אחרי:** קומיט זה.
+- **סביבה:** Node `v22.23.5`, מכונה `2 vCPU / 7,959 MiB RAM`, דגל heap `--max-old-space-size=6144`, רתמה `verify-kit-v2` (`fb2d7b2`), Poppler `pdftotext` + `pdftoppm`.
+- **מה נעשה (לפי `D-139`, שגוברת על מציין המקום «שם הספר» במסמכי V3):**
+  - `parser/dfa-lexer.js:91–101`: תמיכה גם בנקודתיים (`:` / `：`) לצד מקף מוקף רווחים (` - ` / ` – ` / ` — `) בפתיח, תוך שמירה מלאה על נרמול המקפים בערך (`split(/\s+[-–—]\s+/).join(' - ')`).
+  - `red-build/ui/assets/imud/default_settings.json:11–32`: ניקוי כל 10 שדות `inp-book-*` ל-`""` (הוסרו «ספר מלכי המלוכה», «הצעיר ידידיה בר אבא הלוי», «הוצאת זוכמיר בע"מ», «052-7666666» ושאר הערכים המדומים).
+  - `output/shaar-content.js:74`: הוסרה הנפילה ל-`'שם הספר'` → `''` (לפי `D-139`).
+  - `core/pipeline.js:261–286` + `audit/report-schema.js:52,86–90`: כשאין שורות מטא-דאטה בפתיח (ואין ערכים מפורשים ב-`imud-book-*`), נרשם ממצא `metadata-missing` (`severity: 'medium'`, `status: 'persists'`) עם רשימת השדות החסרים ותווית עברית `'חסר מטא-דאטה לספר (שערים וכותרות)'` בלשונית הבדיקה.
+- **אימות (`V-3`, `V-4`, `V-5`, `V-7`, ובדיקות נקודתיים/חוסר-מטא):**
+  - בדיקת נקודתיים/מקף ו-`metadata-missing`: `שם הספר: ספר הבדיקה`, `נושא: הוצאה — רשויות – חצירות` → `הוצאה - רשויות - חצירות`, `שם המחבר：הרב פלוני`, `פרטי קשר - 050-1234567` זוהו במלואם (0 ממצאי `metadata-missing`); שורת גוף `נושא: ...` אחרי שורה ריקה נשארה בגוף; מסמך ללא מטא-דאטה הפיק `metadata-missing` בינוני (10 שדות חסרים) ו-0 ערכים מדומים ב-PageModel.
+  - `V-3` (`no_long` ו-`very_long` — 4/4 חתימות 64-תווים **זהות לבסיס**, `metadata-missing=0`, `contentPreserved=true`):
+    - `no_long | shaped` (50 עמ׳, `3,764ms`, `279MB`): `layoutHash=dc1810c09c46df2013a55e4088fa19689e8bb6d37577628b7a45a99ddfcf62cd`, `modelSha=1ee8c981c6f4869f1cb03810dc5725a1860b02bbc7eca2687a6fd6ae072b6897`, `modelHash=6d5d4a938296af55095d36a38ca1aac9ca199f3263937610e30951fa1ad2a696`
+    - `no_long | table` (50 עמ׳, `2,013ms`, `187MB`): `layoutHash=dc1810c09c46df2013a55e4088fa19689e8bb6d37577628b7a45a99ddfcf62cd`, `modelSha=aae6db7612fc2ba5e43beaca584fff5c91152fd9921744f553b567614e34a2c2`, `modelHash=891932e96985afae105850487258093a6b42d65d6b4e957efae33bc3621cf542`
+    - `very_long | shaped` (658 עמ׳, `43,277ms`, `1,796MB`): `layoutHash=b4f5159faf435eb630cab481fa358d4e55b2ac12de6afdb43895d9585d3c47a1`, `modelSha=2e0b29b843758a5af71efc00e9cf82c21c9818982dc4a0282a424dc7c1afe27e`, `modelHash=815d4c01346f1adf0cb58658aa747200872fcf3e90c16a0e89ec9fe488c89692`
+    - `very_long | table` (658 עמ׳, `20,255ms`, `989MB`): `layoutHash=bf890192c84ab99f83598df571226a6e473192806174dc3fc1737e7672c9d6cb`, `modelSha=bd924f11ebb40b846063a3bb75ade78dd17d84eb496f80efb729459afd3109b8`, `modelHash=5ea08cbce8f3dea6188d7090b40b6884b78035a353c321383ca5137ec8c4ac68`
+  - `V-3` (`mid_long` — שינוי מכוון בשערים וכותרות בלבד; **מספר עמודים זהה 129=129** ו-`layoutHash` זהה לבסיס):
+    - `mid_long | shaped` (129 עמ׳, `7,688ms`, `574MB`): `layoutHash=bf498be16a4b901034bfd4ad0e40536f9eac0876b6732743ffb9c196f2f81d34` (זהה), `modelSha=500b1fe0bc4217a4fdc17ec5a94c39d50e36068f75f9cd1b50af367083d7c23d` (היה `19a13caa...`), `modelHash=6d46cd1b43fdd8c536b0cff9daa959eb80c7d0f139f8660bda00affdd5a9c7fc` (היה `24adec57...`), `ledger.clock=428` (+2 עבור `metadata-missing`).
+    - `mid_long | table` (129 עמ׳, `4,273ms`, `351MB`): `layoutHash=4863d78487e9fee6c765f08151c210a4f48fbf89022290ed6d1fedd3df50d29c` (זהה), `modelSha=8eb542db7a606203faa2a386afe405aaaec9227e24ece9a62c1ca9dceb66ef9c` (היה `8c11a8b1...`), `modelHash=c1793666a7af4108a54732af46b1c159a9560d3c9d40cf73288324d9825b5402` (היה `ea448b10...`).
+  - `V-4` (`pdfcheck.py` על `mid_long shaped`): 129 עמ׳, 13 גופנים מוטמעים (`not_embedded: []`), `replacement_chars: 0`, `out_of_page: []`, `degenerate_links: 0`; 0 מופעים ב-PDF של `מלכי המלוכה` / `המלוכה` / `ידידיה` / `זוכמיר` / `052-7666666` / `שם הספר`.
+  - `V-5` (`letters.py` על `mid_long shaped`): `source 283903 pdf 292901 missing 0 {}`.
+  - `V-7` (עיון חזותי `pdftoppm -r 110`, 6 עמ׳ של `mid_long` — העמוד הראשון שהשתנה + 5): נפתחו בעין `mid_p001-001.png` (שער ראשי נקי), `mid_p002-002.png` (שער אחורי נקי), `mid_p004-004.png` (תוכ״ע כללי), `mid_p016-016.png` (עמוד רגיל — כותרת עליונה ממורכזת בלי שם ספר מדומה), `mid_p036-036.png` (פתיחת סימן), `mid_p086-086.png` (עמוד עם הערות שוליים) — הועתקו לתיקיית הארטיפקטים לאישור המשתמש.
 
 ## 01.12.2026 — C-01: שכבת טקסט ודיו RTL ב-`shaped` (`output/pdf-writer.js`, `output/pagemodel-dom-renderer.js`, `output/export-api.js`) — דווח
 

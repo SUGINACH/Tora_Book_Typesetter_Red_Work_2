@@ -258,6 +258,32 @@ function _typesetCore(rawText, settingsIn, env = {}) {
   const modelFlatByToken = new Map();
   for (const b of documentModel.blocks) modelFlatByToken.set(b.id, flatTextOf(b).flat);
   const metadata = lexResult.metadata;
+  // **C-03 (META-PH-01 / D-139):** כשאין שורות מטא-דאטה בפתיח המסמך — רישום ממצא
+  // `metadata-missing` (חומרה בינונית) עם רשימת השדות החסרים בלשונית הבדיקה.
+  if (!lexResult.metadataLines || lexResult.metadataLines.length === 0) {
+    const metaFieldChecks = [
+      ['שם הספר', 'imud-book-title'],
+      ['נושא', 'imud-book-subtitle'],
+      ['נושא מפורט', 'imud-book-desc'],
+      ['פרטי מהדורא', 'imud-book-sections'],
+      ['שם המחבר', 'imud-book-author'],
+      ['מקום ושנת הוצאה', 'imud-book-year'],
+      ['שמירת זכויות', 'imud-book-back-copyright'],
+      ['פרטי הוצאה לאור', 'imud-book-back-publishing'],
+      ['פרטי קשר', 'imud-book-back-contact'],
+      ['פרטים נוספים', 'imud-book-back-extra']
+    ];
+    const missingFields = metaFieldChecks
+      .filter(([, sk]) => !String(settings[sk] || '').trim())
+      .map(([label]) => label);
+    if (missingFields.length > 0) {
+      const rec = ledger.create('metadata-missing', 'preamble', null, {
+        severity: 'medium',
+        missing: missingFields
+      }, 'parse');
+      ledger.transition(rec.issue_id, 'persists', 'parse', `חסר מטא-דאטה בפתיח: ${missingFields.join(', ')}`);
+    }
+  }
   // **D-144 (B-06 RSS):** שחרור מבני הפענוח הביניים מיד לאחר חילוץ tokens/blockById/metadata.
   lexResult = null;
   detail = null;
