@@ -1,8 +1,8 @@
 {
  "profile": "unified",
  "branch": "fix/pdf-header-baseline-20261127",
- "commit": "ed67f5d",
- "builtAt": "2026-12-01T18:35:03Z",
+ "commit": "d8c3f4e",
+ "builtAt": "2026-12-01T19:04:32Z",
  "mode": "manual-gh-pages-deploy-no-workflows",
- "note": "deploy (ASSET_VERSION 2026-12-01-d15, D-146): D-160 first-word window only for paragraphs of >=4 lines; stage-D review fixes. Code commit ed67f5d."
+ "note": "deploy (ASSET_VERSION 2026-12-01-d16, D-146): D-161 phase 1 (no single lines at column start/end), D-162 phase 1 (empty column above mid-page heading), D-163 (justify cut line of split footnote). Code commit d8c3f4e."
 }
