@@ -883,9 +883,20 @@ function createApp(doc, opts = {}) {
    * — כאן רק הקריאה והחזרת המצב לפנוי. התוצאה המבוטלת אינה מיושמת (ההבטחה
    * נדחית ב-RESTART_ERROR או נפרדת כ-cancelled — שני הנתיבים שקטים ב-S5.2). */
   function onCancelTypeset() {
+    const wasTypesetting = !!(engine && engine.busy);
     cancelRecommendations({ userInitiated: false });
     try { if (engine && typeof engine.cancel === 'function') engine.cancel(); } catch (e) { /* best-effort */ }
     status.setEngineState('idle');
+    // **F-05 (אין תוצאה ישנה על המסך):** onExplicitRetypeset איפס את הדגלים בתחילת
+    // העימוד; ביטול באמצע השאיר «אין שינויים ממתינים» מול טקסט שלא עומד — והייצוא
+    // היה מוציא בשקט את העימוד הקודם. כעת התוצאה המוצגת מסומנת מיושנת (⚡ חוזר,
+    // הייצוא נחסם עד עימוד מלא) והמצב מוצהר — כמו בכישלון עימוד.
+    if (wasTypesetting) {
+      markHeavyDirty();
+      status.setNotice(result
+        ? 'העימוד בוטל — בתצוגה העימוד הקודם, שאינו תואם את הטקסט וההגדרות הנוכחיים. ⚡ לעימוד מחדש.'
+        : 'העימוד בוטל. ⚡ לעימוד.');
+    }
   }
 
   /** פעולות מסמך מפורשות — הדבקה / ייבוא TXT / פתיחה. פעולה שלמה ⇒ עימוד מיידי. */
