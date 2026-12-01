@@ -502,6 +502,14 @@ function projectPage(page, settings, apiOrOpts) {
   }
 
   // **EXT-4 (הדיו):** הקרנת העיטורים — ה-rect מהתוכנית + הדיו הפתוח
+  // **D-14 (U-10/R-36 — עורך התוספים): עמודים מותאמים בשני המקרינים.** עד כאן
+  // תיבות/תמונות העמודים המותאמים הוצגו ב-DOM בלבד (mp.custom) ולא הגיעו
+  // ל-PDF כלל — תצוגה ≠ ייצוא. עכשיו: כרום התיבה (מילוי/מסגרת) — עיטו�ר עם
+  // pdfOps (PDF) ו-ink rect (DOM); הטקסט — מדידה ושבירה ברוחב התיבה לשורות
+  // ממוקמות (אותו דיו בשני המקרינים, כמו תוכן השער); התמונות — עיטורי דיו-
+  // תמונה (DOM מה-ink; ‏PDF מהרסטר של התהליך הראשי). מקור יחיד: התוכנית.
+  if (page.custom) stampCustomContent(out, page, settings, measure);
+
   // (מקור יחיד: ornament-ink). ה-PDF וה-DOM צורכים את אותה רשימה; לאלה
   // שאין להם דיו (image חיצוני) — ה-rect עובר כרקע בלבד.
   if (page.decorations && page.decorations.length) {
@@ -1757,6 +1765,92 @@ function stampedRowLine(row, pt, kind, fontKey) {
     cursor -= (row.spaceW || 0);
   }
   return { x: row.x, y: row.y, w: row.w, h: row.h, words: wordPos, align, kind: kind || 'toc-row', level: null, isLast: false, sizePt: pt, bold: row.bold === true, baselineY: null, tokenId: null };
+}
+
+/**
+ * **D-14 (U-10):** הקרנת תוכן עמוד מותאם (תיבות טקסט + תמונות) — מהתוכנית
+ * (page.custom) אל המודל: שורות ממודדות + עיטורי כרום/תמונה. הגודל בנקודות
+ * לכל תיבה, צבע טקסט, מילוי ומסגרת (U-10: «צבע ומסגרת, גודל יחסי בנקודות»).
+ */
+function stampCustomContent(out, page, settings, measure) {
+  const cu = page.custom;
+  if (!cu) return;
+  if (!Array.isArray(out.decorations)) out.decorations = []; // הכרום נכנס לפני מיזוג עיטורי התוכנית
+  const PX_TO_PT = 72 / 96;
+  const hPt = page.template.height * PX_TO_PT;
+  const r2 = (v) => Math.round(v * 100) / 100;
+  const hexTo01 = (hex) => {
+    const n = parseInt(String(hex).slice(1), 16);
+    return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
+  };
+  // מדידה בפרופיל הבסיס (גוף הטקסט) — כמו ה-fakeLine של הכותרות
+  for (const b of (cu.boxes || [])) {
+    // (1) כרום התיבה: מילוי + מסגרת — עיטור אחד: ‏pdfOps ל-PDF, ‏ink ל-DOM
+    if (b.fill || b.frame) {
+      const yTopPt = hPt - (b.y + b.h) * PX_TO_PT;
+      const ops = [];
+      let fill01 = null;
+      if (b.fill) {
+        fill01 = hexTo01(b.fill);
+        ops.push(`${r2(fill01[0])} ${r2(fill01[1])} ${r2(fill01[2])} rg ${r2(b.x * PX_TO_PT)} ${r2(yTopPt)} ${r2(b.w * PX_TO_PT)} ${r2(b.h * PX_TO_PT)} re f`);
+      }
+      let stroke = null;
+      if (b.frame) {
+        const fc = hexTo01(b.frame.color);
+        const wpt = Math.max(0.25, r2((Number(b.frame.widthPx) || 1) * PX_TO_PT));
+        ops.push(`${r2(fc[0])} ${r2(fc[1])} ${r2(fc[2])} RG ${r2(wpt)} w ${r2(b.x * PX_TO_PT)} ${r2(yTopPt)} ${r2(b.w * PX_TO_PT)} ${r2(b.h * PX_TO_PT)} re S`);
+        stroke = { color: fc, widthPt: wpt };
+      }
+      out.decorations.push({
+        x: b.x, y: b.y, w: b.w, h: b.h,
+        kind: 'custom-box', slot: 'custom-box', kindStyle: null,
+        inkType: 'rect', inkUri: null, paint: null, pdfOps: ops,
+        ...(fill01 || stroke ? { ink: { type: 'rect', ...(fill01 ? { color: fill01 } : {}), ...(stroke ? { stroke } : {}) } } : {}),
+        source: 'custom'
+      });
+    }
+    // (2) הטקסט: מדידה + שבירה ברוחב התיבה — שורות ממוקמות מימין (RTL)
+    const pt = Number.isFinite(Number(b.sizePt)) && Number(b.sizePt) > 0 ? Number(b.sizePt) : 12;
+    const text01 = b.color ? hexTo01(b.color) : null;
+    const words = String(b.text || '').split(/\s+/).filter(Boolean).map(scrubPUAText);
+    if (words.length) {
+      const widths = words.map((w2) => measure.measureTextWidth(w2, pt, 0));
+      const spaceW = measure.measureTextWidth(' ', pt, 0);
+      const lineH = Math.max(12, Math.round((pt * (96 / 72)) * 1.3));
+      const rows = [];
+      let cur = [], curW = 0;
+      for (let i = 0; i < words.length; i++) {
+        const add = cur.length ? spaceW + widths[i] : widths[i];
+        if (cur.length && curW + add > b.w) { rows.push(cur); cur = [{ text: words[i], w: widths[i] }]; curW = widths[i]; }
+        else { cur.push({ text: words[i], w: widths[i] }); curW += add; }
+      }
+      if (cur.length) rows.push(cur);
+      rows.forEach((row, li) => {
+        let cursor = b.x + b.w;
+        const wordPos = [];
+        for (const wd of row) {
+          cursor -= wd.w;
+          wordPos.push({ text: wd.text, x: cursor, w: wd.w, sizePt: pt, ...(text01 ? { color: text01 } : {}) });
+          cursor -= spaceW;
+        }
+        out.lines.push({
+          x: b.x, y: b.y + li * lineH, w: b.w, h: lineH, words: wordPos,
+          align: 'right', kind: 'custom-box', level: null, isLast: li === rows.length - 1,
+          sizePt: pt, baselineY: null, tokenId: null
+        });
+      });
+    }
+  }
+  // (3) התמונות: עיטורי דיו-תמונה — ה-DOM מה-ink; ‏PDF מהרסטר של התהליך הראשי
+  for (const im of (cu.images || [])) {
+    out.decorations.push({
+      x: im.x, y: im.y, w: im.w, h: im.h,
+      kind: 'custom-image', slot: 'custom-image', kindStyle: null,
+      image: im.src, inkType: 'image', inkUri: im.src, paint: null, pdfOps: null,
+      ink: { type: 'image', uri: im.src },
+      source: 'custom'
+    });
+  }
 }
 
 function fakeLine(text, x, y, w, h, settings, measure, sizePt, fontKey, kind) {

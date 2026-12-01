@@ -407,7 +407,7 @@ function buildPageModel(result, opts = {}) {
       // **פרוסה 3 (§2.4):** תיבת השער (כרום העטיפה — variant + rect) ותוכן
       // עמודים מותאמים — מהתוכנית/ההקרנה; המקרינים קוראים ואינם גוזרים.
       ...(page.shaarLayout ? { shaar: { variant: page.type === 'shaar-main' ? 'main' : page.type === 'shaar-sub' ? 'sub' : 'back', box: { x: r2(page.shaarLayout.box.x), y: r2(page.shaarLayout.box.y), w: r2(page.shaarLayout.box.w), h: r2(page.shaarLayout.box.h) } } } : {}),
-      ...(pp && pp.custom ? { custom: { boxes: pp.custom.boxes.map(b => ({ x: r2(b.x), y: r2(b.y), w: r2(b.w), h: r2(b.h), text: b.text })), images: pp.custom.images.map(im => ({ x: r2(im.x), y: r2(im.y), w: r2(im.w), h: r2(im.h), src: im.src })) } } : {}),
+      // **D-14:** תוכן העמודים המותאמים זורם עכשיו דרך lines (תיבות ממודדות) ו-decorations (כרום+תמונות) — מקור אחד לשני המקרינים (עד כאן היה כאן mp.custom שהוצג ב-DOM בלבד ולא הגיע ל-PDF).
       lines,
       footnotes,
       sideNotes,

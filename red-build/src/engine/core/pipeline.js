@@ -840,8 +840,13 @@ function _typesetCore(rawText, settingsIn, env = {}) {
         const ib = blk.customStyle.infoBox || {};
         const bodyPx = (Number(settings['body-font-size-pt']) || 14) * (96 / 72);
         const maxW = settings._sideNoteColWidthPx || 84;
-        const stylePt = blk.customStyle.styleSpec && Number(blk.customStyle.styleSpec.fontSizePt) > 0
-          ? Number(blk.customStyle.styleSpec.fontSizePt) : null;
+        // **D-14:** גודל הסגנון — מוחלט או יחסי (sizeDeltaPt מעל גודל הגוף)
+        const specSize = blk.customStyle.styleSpec || {};
+        const stylePt = Number(specSize.fontSizePt) > 0
+          ? Number(specSize.fontSizePt)
+          : (Number.isFinite(Number(specSize.sizeDeltaPt)) && Number(specSize.sizeDeltaPt) !== 0
+            ? Math.max(6, (Number(settings['body-font-size-pt']) || 14) + Number(specSize.sizeDeltaPt))
+            : null);
         blk.infoBoxSpec = {
           widthPx: Math.max(24, Math.min(Math.round((Number(ib.widthEm) || 4.5) * bodyPx), maxW)),
           padPx: Math.max(0, Math.round((Number(ib.padEm) || 0.3) * bodyPx)),

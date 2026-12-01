@@ -363,6 +363,33 @@ async function rasterizeSvgBackgroundInks(model, opts = {}) {
         }
         if (r) out[`p${page.index}#${i}`] = r;
       }
+      // **D-14 (U-10):** עיטורי דיו-תמונה שאינם רקעי-עמוד (תמונות עמודים
+      // מותאמים) — רסטוריזציה בתהליך הראשי (הכותב אינו יכול לפענח תמונה):
+      // בסיס לבן + התמונה במתיחה מלאה לתיבתה — כמו שה-DOM מציב אותה.
+      else if (ink && ink.type === 'image' && typeof ink.uri === 'string' && ink.uri) {
+        const key = 'imgdeco|' + Math.round(w) + 'x' + Math.round(h) + '|' + ink.uri.length + '|' + simpleHash(ink.uri);
+        let r = cache.get(key);
+        if (r === undefined) {
+          r = await (async () => {
+            try {
+              const img = await loadImg(ink.uri);
+              if (!img) return null;
+              const W = Math.max(1, Math.round(w * scale)), H = Math.max(1, Math.round(h * scale));
+              const canvas = new OffscreenCanvas(W, H);
+              const ctx = canvas.getContext('2d');
+              if (!ctx) return null;
+              ctx.fillStyle = '#ffffff'; // בסיס = צבע העמוד ב-PDF (כמו הרכבת הרקעים)
+              ctx.fillRect(0, 0, W, H);
+              ctx.drawImage(img, 0, 0, W, H);
+              const blob = await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.92 });
+              const buf = await blob.arrayBuffer();
+              return { jpeg: new Uint8Array(buf), w: W, h: H };
+            } catch (e) { return null; }
+          })();
+          cache.set(key, r);
+        }
+        if (r) out[`p${page.index}#${i}`] = r;
+      }
     }
   }
   return out;

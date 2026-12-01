@@ -15,6 +15,9 @@ const { MM_TO_PX } = require('../layout/page-templates');
 /** מקומות הצבה חוקיים. */
 const POSITIONS = ['before-shaar-main', 'after-shaar-main', 'before-part', 'after-part', 'end'];
 
+/** **D-14 (U-10):** תבנית צבע הקסדצימלית לשדות הצבע של התיבות. */
+const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
+
 /**
  * פענוח ואימות הגדרות עמודים מותאמים.
  * @param {string|object} json - או מערך הגדרות, או {pages:[...]}
@@ -40,7 +43,9 @@ function parseCustomPageTypes(json) {
     if (seenIds.has(id)) { errors.push(`${where}:duplicate-id:${id}`); return; } // ייחודיות id — כפילים נדחים (שיעור packer)
     seenIds.add(id);
     const pos = d.position || 'end';
-    const at = String(pos.at || pos || 'end');
+    // **D-14 (פענוח, R-36):** position יכול להיות מחרוזת או אובייקט — עד כאן
+    // מחרוזת נשברה בשקט ('end'.at היא פונקציית String אמיתית!). עכשיו שני הצורות חוקיות.
+    const at = String((pos && typeof pos === 'object') ? (pos.at != null ? pos.at : 'end') : (pos || 'end'));
     if (!POSITIONS.includes(at)) { errors.push(`${where}:bad-position:${at}`); return; }
     let part = null;
     if ((at === 'before-part' || at === 'after-part')) {
@@ -52,6 +57,31 @@ function parseCustomPageTypes(json) {
     if (Array.isArray(d.boxes) && d.boxes.length !== boxes.length) {
       errors.push(`${where}:boxes-invalid-dropped:${d.boxes.length - boxes.length}`);
     }
+    // **D-14 (U-10 — צבע ומסגרת, גודל בנקודות):** שדות חדשים לתיבות — גודל הטקסט
+    // בנקודות (ברירת מחדל 12), צבע הטקסט, מילוי התיבה ומסגרתה. ערך שגוי שהוגדר
+    // מפורשות => רשומת שגיאה (אפס השמטה שקטה) ונפילה לברירת המחדל.
+    const boxChromeErrors = [];
+    const normBoxes = boxes.map((b, bi) => {
+      const bad = (code) => boxChromeErrors.push(`${where}:box-${bi}:${code}`);
+      let sizePt = 12;
+      if (b.sizePt != null) {
+        const n = Number(b.sizePt);
+        if (Number.isFinite(n) && n >= 6 && n <= 48) sizePt = n; else bad('bad-sizePt');
+      }
+      let color = null;
+      if (b.color != null) { if (typeof b.color === 'string' && HEX_COLOR.test(b.color)) color = b.color; else bad('bad-color'); }
+      let fill = null;
+      if (b.fill != null) { if (typeof b.fill === 'string' && HEX_COLOR.test(b.fill)) fill = b.fill; else bad('bad-fill'); }
+      let frame = null;
+      if (b.frame != null) {
+        const f = (typeof b.frame === 'string') ? { color: b.frame, widthPx: 1 } : (b.frame && typeof b.frame === 'object' ? b.frame : null);
+        const fc = f && typeof f.color === 'string' && HEX_COLOR.test(f.color) ? f.color : null;
+        const fw = f && Number.isFinite(Number(f.widthPx)) && Number(f.widthPx) > 0 ? Number(f.widthPx) : 1;
+        if (fc) frame = { color: fc, widthPx: fw }; else bad('bad-frame');
+      }
+      return { ...b, sizePt, color, fill, frame };
+    });
+    for (const e of boxChromeErrors) errors.push(e);
     const images = Array.isArray(d.images) ? d.images.filter(im => im && im.src && Number.isFinite(Number(im.x)) && Number.isFinite(Number(im.y))
       && Number.isFinite(Number(im.w)) && Number.isFinite(Number(im.h))) : [];
     if (Array.isArray(d.images) && d.images.length !== images.length) {
@@ -63,7 +93,11 @@ function parseCustomPageTypes(json) {
       position: { at: at, part },
       counted: d.counted !== false, // ברירת מחדל: נספר (PT-09)
       background: typeof d.background === 'string' ? d.background : null,
-      boxes: boxes.map(b => ({ text: String(b.text || ''), x: Number(b.x), y: Number(b.y), w: Number(b.w), h: Number(b.h) })),
+      boxes: normBoxes.map(b => ({
+        text: String(b.text || ''), x: Number(b.x), y: Number(b.y), w: Number(b.w), h: Number(b.h),
+        // **D-14:** צבע ומסגרת + גודל בנקודות — עוברים להקרנה בשלמותם
+        sizePt: b.sizePt, color: b.color, fill: b.fill, frame: b.frame
+      })),
       images: images.map(im => ({ src: String(im.src), x: Number(im.x), y: Number(im.y), w: Number(im.w), h: Number(im.h) }))
     });
   });
@@ -120,7 +154,14 @@ function buildCustomPageGeometry(def, settings) {
     background: def.background || null,
     boxes: (def.boxes || []).map(b => ({
       text: b.text, x: Math.round(b.x * MM_TO_PX), y: Math.round(b.y * MM_TO_PX),
-      w: Math.round(b.w * MM_TO_PX), h: Math.round(b.h * MM_TO_PX)
+      w: Math.round(b.w * MM_TO_PX), h: Math.round(b.h * MM_TO_PX),
+      // **D-14:** שדות העיצוב עוברים גם כאן (אותה סכמה — עמודים מהפרויקט/ההרחבות)
+      sizePt: Number.isFinite(Number(b.sizePt)) && Number(b.sizePt) > 0 ? Number(b.sizePt) : 12,
+      color: (typeof b.color === 'string' && HEX_COLOR.test(b.color)) ? b.color : null,
+      fill: (typeof b.fill === 'string' && HEX_COLOR.test(b.fill)) ? b.fill : null,
+      frame: (b.frame && typeof b.frame === 'object' && typeof b.frame.color === 'string' && HEX_COLOR.test(b.frame.color))
+        ? { color: b.frame.color, widthPx: Number.isFinite(Number(b.frame.widthPx)) && Number(b.frame.widthPx) > 0 ? Number(b.frame.widthPx) : 1 }
+        : (typeof b.frame === 'string' && HEX_COLOR.test(b.frame) ? { color: b.frame, widthPx: 1 } : null)
     })),
     images: (def.images || []).map(im => ({
       src: im.src, x: Math.round(im.x * MM_TO_PX), y: Math.round(im.y * MM_TO_PX),

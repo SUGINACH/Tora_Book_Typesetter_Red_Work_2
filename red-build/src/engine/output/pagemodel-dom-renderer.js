@@ -414,13 +414,22 @@ function renderModelDecoration(d, doc, diags) {
   } else if (ink && ink.type === 'rule') {
     el.style.borderTop = '0.75px solid #000';
     el.style.height = '0px';
-  } else if (ink && ink.type === 'rect' && ink.color) {
+  } else if (ink && ink.type === 'rect' && (ink.color || ink.stroke)) {
+    // **D-14:** מסגרת תיבה (stroke) לצד המילוי — כמו קו ההיקף של pdfOps ב-PDF
+    if (ink.stroke && Array.isArray(ink.stroke.color)) {
+      const b255 = (v) => Math.max(0, Math.min(255, Math.round(Number(v) * 255)));
+      const bw = Math.max(1, Math.round((Number(ink.stroke.widthPt) || 0.75) * (96 / 72)));
+      el.style.border = `${bw}px solid rgb(${b255(ink.stroke.color[0])}, ${b255(ink.stroke.color[1])}, ${b255(ink.stroke.color[2])})`;
+      el.style.boxSizing = 'border-box';
+    }
+    if (ink.color) {
     // **W-7 (27.11, נמצא באימות החי):** ink.color הוא צף 0..1 (מוסכמת PDF —
     // materialize כותב אותו כמו שהוא ל-pdfOps). CSS rgb() מפרש מספרים בסקלת
     // 0..255 ⇒ ‏#F0F0F0 (0.941) עוגל ל-rgb(1,1,1) — כמעט-שחור. המרה לסקלת
     // ה-CSS מיישרת את ה-DOM ל-PDF (תיקון סטיית צבע דומה לזו שתוקנה בשערים).
-    const c255 = (v) => Math.max(0, Math.min(255, Math.round(Number(v) * 255)));
-    el.style.backgroundColor = `rgb(${c255(ink.color[0])}, ${c255(ink.color[1])}, ${c255(ink.color[2])})`;
+      const c255 = (v) => Math.max(0, Math.min(255, Math.round(Number(v) * 255)));
+      el.style.backgroundColor = `rgb(${c255(ink.color[0])}, ${c255(ink.color[1])}, ${c255(ink.color[2])})`;
+    }
   } else if (d.kindStyle && d.kindStyle !== 'none') {
     el.dataset.inkMissing = '1';
     diags.push({ kind: 'pmr-decoration-ink-missing', ornId: d.ornId || null, slot: d.slot || null });
@@ -497,28 +506,8 @@ function renderModelPage(mp, settings, doc, opts = {}) {
   }
 
   // (3) עמוד מותאם — תיבות ותמונות בגיאומטריה סופית מהמודל
-  if (mp.custom) {
-    for (const b of (mp.custom.boxes || [])) {
-      const el = doc.createElement('div');
-      el.className = 'custom-box';
-      el.setAttribute('dir', 'rtl');
-      el.style.position = 'absolute';
-      el.style.left = `${px2(b.x)}px`; el.style.top = `${px2(b.y)}px`;
-      el.style.width = `${px2(b.w)}px`; el.style.height = `${px2(b.h)}px`;
-      el.textContent = scrubPUAText(b.text || '');
-      root.appendChild(el);
-    }
-    for (const im of (mp.custom.images || [])) {
-      const el = doc.createElement('div');
-      el.className = 'custom-image';
-      el.style.position = 'absolute';
-      el.style.left = `${px2(im.x)}px`; el.style.top = `${px2(im.y)}px`;
-      el.style.width = `${px2(im.w)}px`; el.style.height = `${px2(im.h)}px`;
-      if (im.src) el.style.backgroundImage = `url("${im.src}")`;
-      else { el.dataset.assetMissing = '1'; diags.push({ kind: 'pmr-custom-image-missing' }); }
-      root.appendChild(el);
-    }
-  }
+  // **D-14:** תוכן העמודים המותאמים מגיע עכשיו מהשורות והעיטורים של המודל
+  // (תצוגה = PDF) — בלוק mp.custom הוסר.
 
   // (4) פס חוצה-טורים — מלבן הפס מהמודל; שורותיו בתוכו בקואורדינטות יחסיות
   if (mp.spanning) {
