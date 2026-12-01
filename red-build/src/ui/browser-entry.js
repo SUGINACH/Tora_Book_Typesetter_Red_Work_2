@@ -223,7 +223,13 @@ function boot() {
   (auditUnified ? Promise.resolve() : bootDefaults).then(async () => {
     const imported = {};
     try {
-      const setNo = auditUnified ? 0 : Number(getDefaultSettings()['imud-theme-set']);
+      // **F-07b:** ערכת השערים שהמשתמש בחר (נשמרה) — לא תמיד ברירת המחדל 40.
+      // הבסיס (ברירות העלייה) נלכד עם שערי הערכה שנבחרה, וההפרש השמור יושב מעליו.
+      const persistedTheme = (() => {
+        try { const d = settingsPersistence && settingsPersistence.load(); return d && d['imud-theme-set'] != null ? Number(d['imud-theme-set']) : null; }
+        catch (e) { return null; }
+      })();
+      const setNo = auditUnified ? 0 : (Number.isFinite(persistedTheme) ? persistedTheme : Number(getDefaultSettings()['imud-theme-set']));
       if (setNo > 0 && typeof imud.ensureThemeSet === 'function') {
         const refs = await imud.ensureThemeSet(setNo);
         if (refs && Object.keys(refs).length) Object.assign(imported, refs);

@@ -1010,7 +1010,13 @@ function createApp(doc, opts = {}) {
       status.setNotice(`ההגדרה «${key}» עדיין אינה מחוברת למודל המאוחד; השינוי לא הוחל ולא ישנה את הפלט.`);
       return;
     }
+    const prevValue = settings[key];
     settings[key] = value;
+    // **F-07b (ערכת שערים — אושר לתיקון 02.12):** בחירת ערכה בלוח לא השפיעה כלל
+    // (העלייה טענה תמיד את ברירת המחדל 40). כעת הערכה מוחלת מיד — שלושת השערים.
+    if (key === 'imud-theme-set' && Number(value) !== Number(prevValue)) {
+      applyThemeSetChange(prevValue, value).catch(() => { /* הודעה בתוך הפונקציה */ });
+    }
     // **D-05 — גופן מקומי:** הגדרת גופן שמשפחתה מקומית נטענת מ-IndexedDB
     // (רישום דו-צדדי מיד — מדידה אמיתית לפני העימוד, D-119); אין פנייה לספרייה.
     const isLocalFontValue = /-(font)$/.test(key) && value && localFonts.has(value);
@@ -1074,6 +1080,54 @@ function createApp(doc, opts = {}) {
     if (classifyChange(key) === 'light') scheduleLightRefresh();
     else { markHeavyDirty(); scheduleApplyRefresh(key); }
     schedulePersistSettings(); // **פער 2 (S6.1):** כל שינוי הגדרה נשמר (SRS §17.1)
+  }
+
+  /**
+   * **F-07b (ערכת שערים):** החלת ערכת השערים n על שלושת תפקידי השער (ראשי/משנה/
+   * אחורי) — אותו ensureThemeSet של העלייה (העיצובים נרשמים לתצוגה ול-Worker).
+   * תפקיד שאין בערכה ⇒ בלי עיצוב (לא נשארת שארית מהערכה הקודמת). עיצוב שהמשתמש
+   * בחר בעצמו (שונה מעיצוב הערכה הקודמת) — מוצג לאישור לפני ההחלפה (F-07);
+   * ביטול ⇒ הערכה הקודמת חוזרת ושום שער לא משתנה.
+   */
+  async function applyThemeSetChange(prevValue, nextValue) {
+    const lib = opts.imudLibrary;
+    if (!lib || typeof lib.ensureThemeSet !== 'function') return;
+    const ROLE_KEYS = ['imud-shaar-main', 'imud-shaar-sub', 'imud-shaar-back'];
+    const ROLE_HE = { 'imud-shaar-main': 'שער ראשי', 'imud-shaar-sub': 'שער משנה', 'imud-shaar-back': 'שער אחורי' };
+    const n = Number(nextValue) || 0;
+    const p = Number(prevValue) || 0;
+    let next = {};
+    let prev = {};
+    try {
+      next = n > 0 ? await lib.ensureThemeSet(n) : {};
+      prev = p > 0 ? await lib.ensureThemeSet(p) : {};
+    } catch (e) {
+      status.setNotice(`טעינת ערכת השערים ${n} נכשלה — השערים לא שונו.`);
+      return;
+    }
+    if ((Number(settings['imud-theme-set']) || 0) !== n) return; // הוחלפה שוב בינתיים — הבקשה האחרונה קובעת
+    const updates = {};
+    for (const k of ROLE_KEYS) updates[k] = next[k] || '';
+    const own = ROLE_KEYS.filter(k => (settings[k] || '') !== (prev[k] || '') && (settings[k] || '') !== updates[k]);
+    if (own.length && typeof opts.confirmAction === 'function') {
+      const ok = opts.confirmAction(`החלפת ערכת השערים תחליף ${own.length === 1 ? 'עיצוב שער שבחרת' : `${own.length} עיצובי שער שבחרת`} בעצמך: ${own.map(k => ROLE_HE[k]).join(', ')}.\nלהמשיך?`);
+      if (!ok) {
+        settings['imud-theme-set'] = prevValue;
+        settingsPanel.refreshValues();
+        schedulePersistSettings();
+        status.setNotice('החלפת ערכת השערים בוטלה — השערים לא שונו.');
+        return;
+      }
+    }
+    Object.assign(settings, updates);
+    settingsPanel.refreshValues();
+    markHeavyDirty();
+    scheduleApplyRefresh('imud-shaar-main');
+    schedulePersistSettings();
+    const missing = n > 0 ? ROLE_KEYS.filter(k => !next[k]).map(k => ROLE_HE[k]) : [];
+    status.setNotice(n > 0
+      ? `ערכת השערים ${n} הוחלה${missing.length === ROLE_KEYS.length ? ' — אך לא נמצאו בה עיצובים (השערים בלי רקע)' : (missing.length ? ` (בערכה אין: ${missing.join(', ')})` : '')}. ⚡ לעימוד.`
+      : 'ערכת השערים הוסרה — השערים בלי רקע מעוצב. ⚡ לעימוד.');
   }
 
   /** **D-10 / X-18 — אופן החלה (apply-mode):** manual (ברירת המחדל, כמו היום —
