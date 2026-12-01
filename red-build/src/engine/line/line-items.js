@@ -380,6 +380,23 @@ function measuredVia(item, style, env) {
   return measureItem(item, style, env.ctx);
 }
 
+/** **F-08:** פיצול פרגמנטים במיקומי מסמך ממוינים (גבולות גרפמה) — הטקסט, הטווח
+ *  המקומי והטווח במסמך נחתכים יחד; הסגנון (runIndex/fontFamily) נשמר. */
+function splitFragmentsAt(frags, points) {
+  const out = [];
+  for (const f of frags) {
+    let cur = f;
+    for (const x of points) {
+      if (x <= cur.docStart || x >= cur.docEnd) continue;
+      const cut = x - cur.docStart;
+      out.push({ ...cur, text: cur.text.slice(0, cut), end: cur.start + cut, docEnd: x });
+      cur = { ...cur, text: cur.text.slice(cut), start: cur.start + cut, docStart: x };
+    }
+    out.push(cur);
+  }
+  return out;
+}
+
 /** הזרמת תיבה אחת לרצף: בניית פריט-מילה קנוני + מדידה דרך measureItem היחיד.
  * הסגנון נפתר מהמיכל (baseStyle או resolveStyleFor המשותף) + שכבת-על פר-מילה. */
 function boxItemFor(b, env) {
@@ -398,6 +415,18 @@ function boxItemFor(b, env) {
     }
   }
   if (b.word) {
+    // **F-08 (מילה בשני גופנים):** פרגמנט שהגליפים שלו מגיעים משני גופנים (למשל
+    // «ב-PDF»: האות העברית בגופן הגוף, האותיות הלטיניות בגופן נפילה) מפוצל בגבול
+    // הגופן — כל פרגמנט בגופן אחד. בעבר: shaped-fragment-font-mixed ⇒ העימוד כולו
+    // נכשל. בלי החלפת גופן בתוך המילה (המקרה הכללי) — אין שום שינוי.
+    if (env.__shapingProvider && typeof env.__shapingProvider.fontSplitPoints === 'function') {
+      const rec0 = env.__shapingProvider.shapedRecordFor(src);
+      if (rec0) {
+        const wf = b.word.fragments;
+        const pts = env.__shapingProvider.fontSplitPoints(rec0, wf[0].docStart, wf[wf.length - 1].docEnd);
+        if (pts.length) b.word = { ...b.word, fragments: splitFragmentsAt(wf, pts) };
+      }
+    }
     // פריט-מילה: kind 'text' עם ריצות-הפרגמנטים — נמדד כמכלול (advance = Σ פרגמנטים)
     const f0 = b.word.fragments[0];
     const fN = b.word.fragments[b.word.fragments.length - 1];

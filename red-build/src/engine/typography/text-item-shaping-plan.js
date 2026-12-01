@@ -557,6 +557,57 @@ function createTextItemShapingPlan(item, options = {}) {
     resolvedGraphemeFonts[graphemeIndex] = entry;
   }
 
+  // **F-08 (קריסת «mixes shaped fonts», 02.12 — אושר בידי המשתמש):** גרפמה ניטרלית
+  // (Common/Inherited בלבד — ספרה, פיסוק, סמל) נפתרה בגופן המבוקש גם כשאותיות המילה
+  // סביבה נפתרו בגופן נפילה (לטיני בגוף עברי). מילה כמו www.site.co.il או abc1 קיבלה
+  // שני גופנים בתוך פרגמנט אחד ⇒ shaped-fragment-font-mixed ⇒ העימוד כולו נכשל.
+  // התיקון (כמו בדפדפנים, UAX #24 §5.1 — עדיפות לכתב שקודם): בתוך מילה (רצף בלי
+  // רווח), גרפמה ניטרלית מקבלת את גופן הגרפמה החזקה הקרובה משמאל לוגית (אחרת —
+  // מימין), אם אותו גופן מכסה אותה במלואה ושתיהן באותה ריצת סגנון. רץ רק כשיש
+  // נפילת גופן כלשהי בפריט — טקסט בלי נפילה (כל הקורפוסים) לא נוגע בקוד הזה כלל.
+  if (hasAnyFallback) {
+    const isStrong = (g) => g.shapeable === true && Array.isArray(g.primaryScripts) && g.primaryScripts.length > 0;
+    const coversAll = (fontId, codePoints) => {
+      if (typeof fontResolver.resolveFontById !== 'function') return false;
+      const r = fontResolver.resolveFontById(fontId);
+      const rec = r && r.ok ? r.record : null;
+      const cmap = rec && rec.font ? rec.font.charToGlyph : null;
+      if (!cmap || typeof cmap.get !== 'function') return false;
+      for (let k = 0; k < codePoints.length; k++) {
+        const gid = cmap.get(codePoints[k]);
+        if (!Number.isSafeInteger(gid) || gid <= 0 || gid >= rec.numGlyphs) return false;
+      }
+      return true;
+    };
+    const unifyWord = (a, b) => {
+      let mixed = false;
+      for (let k = a + 1; k < b && !mixed; k++) {
+        if (resolvedGraphemeFonts[k].fontId !== resolvedGraphemeFonts[a].fontId) mixed = true;
+      }
+      if (!mixed) return;
+      const nextStrong = new Int32Array(b - a);
+      let nxt = -1;
+      for (let k = b - 1; k >= a; k--) { nextStrong[k - a] = nxt; if (isStrong(graphemes[k])) nxt = k; }
+      let prevStrong = -1;
+      for (let k = a; k < b; k++) {
+        if (isStrong(graphemes[k])) { prevStrong = k; continue; }
+        const j = prevStrong >= 0 ? prevStrong : nextStrong[k - a];
+        if (j < 0 || gStyleIdx[j] !== gStyleIdx[k]) continue;
+        const target = resolvedGraphemeFonts[j];
+        if (target.fontId === resolvedGraphemeFonts[k].fontId) continue;
+        if (!coversAll(target.fontId, reqCpsByGrapheme[k])) continue;
+        resolvedGraphemeFonts[k] = target;
+      }
+    };
+    let wordStart = 0;
+    for (let gi = 0; gi <= gLen; gi++) {
+      const boundary = gi === gLen || !resolvedGraphemeFonts[gi] || /\s/.test(graphemes[gi].text);
+      if (!boundary) continue;
+      if (gi - wordStart > 1) unifyWord(wordStart, gi);
+      wordStart = gi + 1;
+    }
+  }
+
   const plannedRuns = [];
   for (let scriptRunIndex = 0; scriptRunIndex < itemization.scriptRuns.length; scriptRunIndex++) {
     const scriptRun = itemization.scriptRuns[scriptRunIndex];
