@@ -30,6 +30,8 @@ const { receivePageModel } = require('./page-model-transport'); // **שלב 8 פ
 // (stageBounds/buildHeader) והמילוי בלוח קוראים מאותן טבלאות (אין עותק שני).
 const { SPEC_BOUNDS } = require('../engine/layout/balancing');
 const { HEADER_PRESET_SOURCES } = require('../engine/decoration/headers-builder');
+// **D-05 (U-9):** גופנים מקומיים — קבצים/מערכת ← IndexedDB ← רישום דו-צדדי; ללא רשת.
+const { createLocalFonts } = require('./local-fonts');
 const { buildCaretMap } = require('./caret-map');
 // **D-121 (הכרעות #4+#5 — תמונות מסמך):** נכסי התמונות שהוסיף המשתמש
 // חיים בתהליך הראשי (מקור בתים אחד) ומועברים לעימוד/ייצוא דרך ה-resolver
@@ -330,6 +332,17 @@ function createApp(doc, opts = {}) {
     branchProfile,
     branchBuildInfo
   });
+  // **D-05 (U-9 / D-124ד) — גופנים מקומיים:** קובץ/גופן-מערכת ← IndexedDB ← רישום
+  // דו-צדדי (מדידה אמיתית לפני העימוד — D-119 — והטמעה בייצוא PDF; ‏FontFace לתצוגה).
+  // הקובץ לעולם לא עולה לרשת ולא נשמר בפרויקט (הפניה בשם המשפחה בלבד).
+  const localFonts = createLocalFonts({
+    engine,
+    onNotice: (msg) => status.setNotice(msg),
+    isFamilyTaken: (family) => !!(opts.imudLibrary && typeof opts.imudLibrary.fontStatus === 'function'
+      && opts.imudLibrary.fontStatus(family) === 'embedded')
+  });
+  // רשימת המשפחות המוטמעות (מתעדכנת ב-refreshFontCatalog) — למיזוג עם המקומיות בבוררים
+  let catalogFontFamilies = [];
   // **ענף preview:** הצ'יפ מוצג מיד בעליה — מחוור חייבת לראות את הפרופיל בענף הניסיון.
   if (branchProfile) {
     status.setBranchProfile(branchProfile, branchBuildInfo);
@@ -366,6 +379,15 @@ function createApp(doc, opts = {}) {
     onSaveTemplate: () => opts.onSaveTemplate && opts.onSaveTemplate(saveTemplateJson()),
     onLoadTemplate: () => opts.onLoadTemplate && opts.onLoadTemplate(),
     onOpenBuilder: () => opts.onOpenBuilder && opts.onOpenBuilder(),
+    // **D-05:** ממשק הגופנים המקומיים לחלק הניהול בלוח (קליטה/רשימה/הסרה)
+    localFonts: {
+      list: () => localFonts.list(),
+      addFromFile: (file) => localFonts.addFromFile(file),
+      querySystemFonts: () => localFonts.querySystemFonts(),
+      addSystemFont: (fd) => localFonts.addSystemFont(fd),
+      remove: (family) => localFonts.remove(family),
+      canQuerySystem: typeof window !== 'undefined' && typeof window.queryLocalFonts === 'function'
+    },
     onOpenImports: () => opts.onOpenImports && opts.onOpenImports(),
     // **03.11 (EXT-14):** ספריית IMUD — בוררי עיצובים + ברירות המקור + הודעות
     imudLibrary: opts.imudLibrary || null,
@@ -862,6 +884,12 @@ function createApp(doc, opts = {}) {
       return;
     }
     settings[key] = value;
+    // **D-05 — גופן מקומי:** הגדרת גופן שמשפחתה מקומית נטענת מ-IndexedDB
+    // (רישום דו-צדדי מיד — מדידה אמיתית לפני העימוד, D-119); אין פנייה לספרייה.
+    const isLocalFontValue = /-(font)$/.test(key) && value && localFonts.has(value);
+    if (isLocalFontValue) {
+      localFonts.ensureRegistered(value).catch(() => { /* נדווח בהודעה */ });
+    }
     // **D-10 / X-07 — פרופיל איזון (balance-profile):** המנוע קורא את הפרופיל
     // עצמו (stageBounds ב-balancing); המילוי כאן הוא כנות ממשק — המחוונים
     // מציגים את הערכים שבתוקף (spec-85-120 ממלא את טווחי המפרט; current
@@ -900,7 +928,7 @@ function createApp(doc, opts = {}) {
     // חוסם: המערכת נופלת לגופן המערכת (מתועד בהודעה).
     // **EXT-14 (05.11):** הודעה מדויקת לפי סיווג האמת — משפחה מהקטלוג המורחב
     // (קובץ WOFF2 במקור, לא מוטמע) מדווחת בשמה הנכון; לא כל "מחוץ לספרייה".
-    if (/-(font)$/.test(key) && value && opts.imudLibrary) {
+    if (/-(font)$/.test(key) && value && opts.imudLibrary && !isLocalFontValue) {
       const fontSt = typeof opts.imudLibrary.fontStatus === 'function' ? opts.imudLibrary.fontStatus(value) : null;
       opts.imudLibrary.loadFont(value).then((buf) => {
         if (!buf) {
@@ -1508,6 +1536,18 @@ function createApp(doc, opts = {}) {
     };
   }
 
+  // ================= **D-05:** שחזור גופנים מקומיים בעלייה + מיזוג לבוררים =================
+  // הרשימה המקומית נטענת מ-IndexedDB ונרשמת ב-Worker/FontFace (0 בקשות רשת);
+  // כל שינוי (קליטה/הסרה) מרענן את בוררי הגופנים בלוח.
+  localFonts.onChange(() => {
+    settingsPanel.refreshFontCatalog && settingsPanel.refreshFontCatalog(catalogFontFamilies.concat(localFonts.entries()));
+  });
+  localFonts.restore().then((r) => {
+    if (r && r.count > 0) {
+      settingsPanel.refreshFontCatalog && settingsPanel.refreshFontCatalog(catalogFontFamilies.concat(localFonts.entries()));
+    }
+  }).catch(() => { /* כבר דווח בהודעה — המשך בלי גופנים מקומיים */ });
+
   // ================= מצב התחלתי =================
   status.setOffline(settings['offline-guard'] !== false);
   status.setFonts(opts.fontStatus || 'ready');
@@ -1526,7 +1566,11 @@ function createApp(doc, opts = {}) {
     importDocxFile, applyRecommendation, // **S11:** ייבוא DOCX + החלת המלצות
     openProjectZipFile, // **29.11 (§7.4.1):** פתיחת פרויקט ZIP (מסמך+הגדרות+הרחבות+תמונות)
     exportRequest: onExportRequest, // **S12:** ייצוא (html/pdf/zip) — קריאה בלבד
-    refreshFontCatalog: (families) => settingsPanel.refreshFontCatalog && settingsPanel.refreshFontCatalog(families), // **03.11**
+    refreshFontCatalog: (families) => { // **03.11 + ‏D-05:** הבוררים מקבלים את הספרייה המוטמעת + הגופנים המקומיים
+      catalogFontFamilies = Array.isArray(families) ? families.slice() : [];
+      settingsPanel.refreshFontCatalog && settingsPanel.refreshFontCatalog(catalogFontFamilies.concat(localFonts.entries()));
+    },
+    localFonts, // **D-05:** לבדיקות/אבחון ולשחזור בעלייה
     imudLibrary: opts.imudLibrary || null, // **03.11:** ספריית IMUD לניפוי/הרחבות
     applyLegacyDefaults, // **03.11(ד):** נתיב יחיד להחלת ברירות המקור (פאנל + אתחול)
     getState: () => ({ lightDirty, heavyDirty, lastLightRefreshMs, hasResult: !!result, pages: canonicalPages().length, layoutHash: result ? result.layoutHash : null, gen: typesetGen }),

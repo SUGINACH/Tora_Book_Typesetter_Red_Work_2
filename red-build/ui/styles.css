@@ -273,3 +273,9 @@ html, body { margin: 0; height: 100%; background: var(--bg-2); color: var(--ink)
 .limitation-row{padding:6px 0;border-top:1px dashed #e4dcc9;font-size:13px;line-height:1.5;color:#444}
 .limitation-row:first-child{border-top:none}
 .limitation-row strong{color:#7a4a1e}
+
+/* ===== D-05: גופנים מקומיים (דיסק/מערכת → IndexedDB) ===== */
+.local-fonts-panel .local-fonts-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}
+.local-fonts-panel .local-fonts-list{display:flex;flex-direction:column;gap:4px;margin-bottom:8px}
+.local-fonts-panel .local-font-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 8px;border:1px solid var(--line,#ddd);border-radius:6px}
+.local-fonts-panel .local-font-row span{font-size:.92em}
