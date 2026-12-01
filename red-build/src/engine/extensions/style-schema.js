@@ -21,7 +21,7 @@ const ORNAMENTS = ['pyramid', 'lance', 'shoshanta', 'scroll'];
 const COUNTER_FORMATS = ['hebrew-geresh', 'decimal'];
 const COUNTER_RESETS = ['part', 'page', 'never'];
 const STYLE_PROPS = [
-  'fontName', 'fontSizePt', 'bold', 'italic', 'color', 'background',
+  'fontName', 'fontSizePt', 'sizeDeltaPt', 'bold', 'italic', 'color', 'background',
   'border', 'indentEm', 'align', 'letterSpacingEm', 'textTransform'
 ];
 const ALIGNS = ['right', 'center', 'left', 'stretch'];
@@ -114,6 +114,16 @@ function validateStyle(st, styleId, errors, path) {
     if (!STYLE_PROPS.includes(k)) {
       errors.push({ code: 'style-unknown-prop', path: `${path}.${k}`, styleId, message: `בסגנון «${styleId}»: המאפיין «${k}» אינו מוכר. המאפיינים החוקיים: ${STYLE_PROPS.join(', ')}.` });
       ok = false;
+    }
+  }
+  // **D-14 (U-10 — גודל יחסי בנקודות):** sizeDeltaPt = יחסי לגודל הבסיס בנקודת
+  // ההפעלה (למשל +2 לכותרת משנה בתוך פסקה). אסור עם fontSizePt (עמימות).
+  if ('sizeDeltaPt' in st) {
+    const dv = Number(st.sizeDeltaPt);
+    if (!(Number.isFinite(dv) && Math.abs(dv) <= 12)) {
+      errors.push({ code: 'style-bad-size-delta', path: `${path}.sizeDeltaPt`, styleId, message: `בסגנון «${styleId}»: גודל יחסי חייב להיות מספר בטווח -12..12 (קיבל ${JSON.stringify(st.sizeDeltaPt)}).` });
+    } else if ('fontSizePt' in st) {
+      errors.push({ code: 'style-size-ambiguous', path: `${path}.sizeDeltaPt`, styleId, message: `בסגנון «${styleId}»: אסור להגדיר גם fontSizePt וגם sizeDeltaPt — עמימות; יש לבחור אחד.` });
     }
   }
   if ('fontSizePt' in st && !(Number(st.fontSizePt) >= 6 && Number(st.fontSizePt) <= 48)) {

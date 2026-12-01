@@ -1,0 +1,308 @@
+{
+  "schema": "tora-red-phase1-baseline-v1",
+  "capturedAt": "2026-11-25T21:51:32Z",
+  "repository": "SUGINACH/Tora_Book_Typesetter_Red_Work_2",
+  "branch": "engine/legacy-parity-preview-20261119",
+  "sourceCommit": "28a077c68749e86b1eac3614836193a3726235a2",
+  "pagesCommit": "77b515e6172661fcd2311a4e59172cfe46c02e9a",
+  "deployment": {
+    "publicRoot": "https://suginach.github.io/Tora_Book_Typesetter_Red_Work_2/",
+    "profile": "unified",
+    "builtAt": "2026-11-25T21:50:52Z",
+    "assetVersion": "2026-11-25-unified-settings-guard1",
+    "mode": "direct-gh-pages-deploy-no-main-merge"
+  },
+  "artifacts": {
+    "appBundle": {
+      "path": "app.bundle.js",
+      "sha256": "f17bb4afe11ab245a4b29b998eb5fb010d3446cf4546a55441ad46706e506c02",
+      "sourceGitBlob": "9434faf54feb9eae378db8ff57c07baccbfe08f8"
+    },
+    "workerBundle": {
+      "path": "engine-worker.bundle.js",
+      "sha256": "b5f1217059041c22eba204d4b74f7523552c38d750170274935cf3d6f79b1540",
+      "sourceGitBlob": "1861b0dd897f332ec11e34fe5ef9f7499cd5ff1a"
+    },
+    "liveHttpMatchesExactSourceBuild": true
+  },
+  "fixture": {
+    "path": "audits/very_long_test_text.txt",
+    "rawBytes": 3403990,
+    "rawSha256": "f6c6b3aa0422fc621fb5827533770fc6fe7b170234382670690483e89cc6a1fc",
+    "crlfNormalizations": 5701,
+    "normalizedBrowserBytes": 3398289,
+    "normalizedBrowserSha256": "91fe1a2fd616e1fd344b8c62ac1a6349b1bcec424cf5745792ade2976b47b17e",
+    "browserTextMatchesNormalizedFixture": true
+  },
+  "settings": {
+    "forceUnified": true,
+    "keyCount": 264,
+    "canonicalSettingsSha256": "654391c7c2c61095c6ed7ef52d58511ace6774c861a6c39c042071822cc79686",
+    "registryRegistered": 259,
+    "registryUnregistered": 5,
+    "unifiedSupported": 255,
+    "unifiedUnsupported": 4
+  },
+  "pageModel": {
+    "schema": "pagemodel-v1",
+    "pages": 691,
+    "tokens": 5678,
+    "layoutHash": "51a476d5e13e20fc653117469146a8cb581a8e39721ac30758ae9d545e5a7d35",
+    "geometryHash": "b11bd54934b55627ae980262222632fe35d62cb5105a800171910e1fc17f8bee",
+    "contentHash": "e392b5e439f17e89b42960e2ddde3caf375238128cb4ab800207726eb7efee40",
+    "diagnostics": 0,
+    "materializationFallbacks": 0,
+    "unresolvedResources": 0
+  },
+  "liveMath": {
+    "pages": 691,
+    "slots": 691,
+    "totalLines": 44360,
+    "columnLines": 42103,
+    "spanningLines": 131,
+    "structuralLines": 2096,
+    "gateLines": 30,
+    "totalWords": 360356,
+    "bodyWords": 353400,
+    "findings": 0,
+    "headerPages": "672/672",
+    "rtlOkay": 634,
+    "rtlBad": 0,
+    "virtualizationSweepSteps": 232,
+    "virtualizationSweepMs": 22401
+  },
+  "exports": {
+    "fromExistingPageModel": true,
+    "layoutMutated": false,
+    "html": {
+      "pages": 691,
+      "bytes": 66072420,
+      "sha256": "739784babfd70dc139086af39df5a7f024bdb15a9493633c80b9429af91d24d8"
+    },
+    "pdf": {
+      "pages": 691,
+      "bytes": 21141875,
+      "sha256": "c273b8293f5c54e36364d89f5d06eb19a7f909361bf609ffb56752d080f028fa",
+      "extractedHebrewChars": 1507214
+    }
+  },
+  "determinism": {
+    "run1Pages": 691,
+    "run2Pages": 691,
+    "identical": true,
+    "pageGeometryDiffCount": 0,
+    "inputSettingsRegistryLayoutGeometryContentAllIdentical": true
+  },
+  "workflowEvidence": {
+    "previewEngineParityRun": 45705755578,
+    "liveAuditJob": 139527671188,
+    "liveArtifactId": 15066330059,
+    "fullMathLocalRun": 45705755646,
+    "corpusInvariantsRun": 45705755521,
+    "ciRun": 45705755567,
+    "shapingRuntimePocRun": 45705755555,
+    "shapingRuntimePocArtifactId": 15064788616
+  },
+  "acceptance": {
+    "liveRootTypesetAndExport": "verified_for_scoped_full_math_scenario_on_28a077c",
+    "d65": "PASS on 28a077c CI 45705755567 across Node18/20/22, Determinism and Cross-check",
+    "d98": "PASS on 28a077c CI 45705755567; test-doc-generator 14/14 and s72-column-bottoms 15/15",
+    "zeroLegacyRuntimeTrace": "open",
+    "fullInteractiveUiAndCompleteConsoleNetworkAudit": "open",
+    "domHtmlPdfGlyphLevelParity": "CONFIRMED mark-advance/placement defect on FrankReal word שְׁמַע on PDF page577; architectural fix and regression remain open",
+    "historicalLibraryReview": "partial",
+    "phase1": "open",
+    "phase2ShapingPoc": "PASS isolated HarfBuzz15/Unicode18 POC; 16 font instances/659 glyphs Node↔classic Worker; exact FrankReal word ShapedRun parity in Node",
+    "productionShapingIntegration": "OPEN: pipeline does not call env.typographyRuntime; splitTextItem precedes shaping; LineModel/PageModel and projections do not carry/use authoritative shaped glyphs",
+    "woff2Normalization": "OPEN: four raw WOFF2 fixtures require deterministic SFNT normalization; POC used external fontTools/Brotli",
+    "currentDocsHeadGates": "new docs-only head pipelines triggered and in progress at capture"
+  },
+  "projectionParity": {
+    "status": "confirmed_defect_sample",
+    "page": {
+      "pdfPhysicalPage": 577,
+      "htmlDataPageIndex": 576,
+      "word": "שְׁמַע"
+    },
+    "html": {
+      "fontFamily": "FrankReal",
+      "cssFontSizePx": 24,
+      "computedWeight": 900,
+      "spanWidthCssPx": 38.390625,
+      "spanWidthPt": 28.79296875
+    },
+    "pdf": {
+      "fontResource": "ToraWin",
+      "fontFace": "FrankReal Bold subset",
+      "fontSizePt": 18,
+      "spanWidthPt": 44.5679626465
+    },
+    "differencePt": 15.7749938965,
+    "fontUnitsPerEm": 2048,
+    "hmtxAdvances": {
+      "shin": 1261,
+      "shindot": 1247,
+      "sheva": 147,
+      "mem": 1042,
+      "patah": 399,
+      "ayin": 972
+    },
+    "markAdvanceUnits": 1793,
+    "markAdvancePtAt18": 15.7587890625,
+    "baseLetterAdvanceUnits": 3275,
+    "baseLetterAdvancePtAt18": 28.7841796875,
+    "allSixRawAdvanceUnits": 5068,
+    "allSixRawAdvancePtAt18": 44.54296875,
+    "measurement": "Unified MeasureAPI treats mapped combining marks as zero-advance under _marks-advance=combined",
+    "pdfProjection": "font-subset preserves raw hmtx advances; pdf-writer emits per-Unicode-character CID sequences with Tj and W widths from widthsUnits",
+    "fontTableCaveat": "FrankReal source itself lacks GPOS/GSUB; do not describe this sample as GPOS removed by subsetting. Browser-internal mark-placement fallback not isolated.",
+    "bleed": {
+      "exportBleedMm": 3,
+      "trimBoxPt": [
+        0,
+        0,
+        595.28,
+        841.89
+      ],
+      "mediaBoxPt": [
+        -8.5,
+        -8.5,
+        603.78,
+        850.39
+      ],
+      "bleedBoxPt": [
+        -8.5,
+        -8.5,
+        603.78,
+        850.39
+      ],
+      "conclusion": "intentional 3mm bleed; TrimBox remains A4"
+    },
+    "engineCodeChanged": false
+  },
+  "documentationHead": "eef0b80ef4df08f21ed0da2bcc8d9496ed86b7c6",
+  "shapingPoc": {
+    "run": 45705755555,
+    "artifactId": 15064788616,
+    "result": "passed_with_raw_woff2_limitations; normalized_sfnt_supported",
+    "harfBuzzJs": "1.6.4",
+    "harfBuzzCore": "15.0.0",
+    "unicodeVersion": "18.0.0",
+    "nodeClassicWorker": {
+      "exactParity": true,
+      "fontInstances": 16,
+      "standardCasesPerFont": 5,
+      "glyphs": 659,
+      "classicWorker": true
+    },
+    "frankReal": {
+      "fontName": "FrankReal-Bold.ttf",
+      "sourceSha256": "b90214b570d63f225282c4d3c3a5f023ad0d2d415043ae69926c0cc79ef2237a",
+      "upem": 2048,
+      "text": "שְׁמַע",
+      "utf16Range": [
+        500,
+        506
+      ],
+      "graphemes": [
+        [
+          "שְׁ",
+          500,
+          503
+        ],
+        [
+          "מַ",
+          503,
+          505
+        ],
+        [
+          "ע",
+          505,
+          506
+        ]
+      ],
+      "glyphs": [
+        {
+          "gid": 193,
+          "cluster": 505,
+          "sourceRange": [
+            505,
+            506
+          ],
+          "xAdvance": 972
+        },
+        {
+          "gid": 163,
+          "cluster": 503,
+          "sourceRange": [
+            503,
+            505
+          ],
+          "xAdvance": 0
+        },
+        {
+          "gid": 189,
+          "cluster": 503,
+          "sourceRange": [
+            503,
+            505
+          ],
+          "xAdvance": 1042
+        },
+        {
+          "gid": 156,
+          "cluster": 500,
+          "sourceRange": [
+            500,
+            503
+          ],
+          "xAdvance": 0
+        },
+        {
+          "gid": 172,
+          "cluster": 500,
+          "sourceRange": [
+            500,
+            503
+          ],
+          "xAdvance": 0
+        },
+        {
+          "gid": 200,
+          "cluster": 500,
+          "sourceRange": [
+            500,
+            503
+          ],
+          "xAdvance": 1261
+        }
+      ],
+      "baseAdvanceUnits": 3275,
+      "markAdvanceUnits": 0,
+      "totalAdvanceAt18pt": 28.7841796875,
+      "htmlMeasuredAt18Pt": 28.79296875,
+      "directVsProductionAdapterExact": true,
+      "immutableShapedRun": true,
+      "exactProbeRuntime": "Node"
+    },
+    "woff2": {
+      "rawUnsupported": [
+        "Ambivalenti-Regular.woff2",
+        "FrankBasic-1-regular.woff2",
+        "Mixtape-Bold.woff2",
+        "Mixtape-Regular.woff2"
+      ],
+      "normalizationMethod": "fontTools.ttLib.TTFont; flavor=None; Brotli decoder",
+      "normalizedBytesDeterministic": true,
+      "productionNormalizationIntegrated": false
+    },
+    "engineIntegration": {
+      "pipelineConsumesRuntime": false,
+      "shapesBeforeSplit": false,
+      "lineModelStoresGlyphRuns": false,
+      "pageModelStoresGlyphRuns": false,
+      "domHtmlConsumeGlyphRuns": false,
+      "pdfConsumesGlyphRuns": false
+    }
+  }
+}

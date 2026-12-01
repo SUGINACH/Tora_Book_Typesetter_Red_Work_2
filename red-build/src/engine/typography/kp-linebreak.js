@@ -257,10 +257,18 @@ function greedyFallback(items, maxWidthPx, measure, lineHeightPx) {
  * breakItemSequence — שבירת רצף LineItem לשורות.
  * @param {Array<object>} items — רצף מ-buildLineSequences (בלי ה-penalty הסופי; נוסף כאן)
  * @param {number} maxWidthPx — רוחב הטור/האזור
- * @param {{runts?:number, raggedEnd?:boolean, lineWidthAt?: (lineIndex:number)=>number}} opts
+ * @param {{runts?:number, raggedEnd?:boolean, lineWidthAt?: (lineIndex:number)=>number, policy?:'optimal'|'greedy'}} opts
  *   lineWidthAt: אילוצי אזור/שורה (§4.1-7 — wrap-around): רוחב אפקטיבי לפי מספר
  *   השורה (תמונה צפה מקטינה רוחב לשורות שבגובהה). אין מנגנון שבירה שני לטקסט
- *   שעוקף תמונה — אותו DP, אילוץ אחד.
+ *   שעוקף תמונה — אותו מנוע, אילוץ אחד.
+ *   policy: 'optimal' (ברירת המחדל — Knuth-Plass) או **'greedy' (RC-A2, i006 —
+ *   חוזה המקור לפרופיל IMUD)**: מילוי גרידי מקסימלי של כל שורה ברוחב טבעי
+ *   (curW+add > limit−FIT_EPS ⇒ שבירה — breakPara של המקור). ה-DP עם raggedEnd
+ *   מעניק עלות כמעט-שווה לכל חיתוך חוקי (badness≈0) ולכן המסלול הזוכה שרירותי
+ *   — נמדדו שורות דלילות באמצע פסקאות (p43 t11: «תחלק לשלושה» 79px מתוך
+ *   269px; 3.5% שורות בצפיפות-דיו <0.62 מול 0.6% בייחוס) ו-71% שבירות שונות
+ *   מהייחוס. הגרידי מייצר את שבירת המקור בדיוק: כל שורה מלאה עד גבול
+ *   FIT_EPS, השאריות נופלות לשורה האחרונה בלבד.
  * @returns {{lines:Array<{from:number,to:number,badness:number,reason:string}>, fallback:boolean, diagnostics:Array}}
  */
 function breakItemSequence(items, maxWidthPx, opts = {}) {
@@ -269,6 +277,99 @@ function breakItemSequence(items, maxWidthPx, opts = {}) {
   const lineWidthAt = typeof opts.lineWidthAt === 'function' ? opts.lineWidthAt : null;
   if (!Array.isArray(items) || !items.length) {
     return { lines: [], fallback: false, diagnostics: [{ code: 'empty-sequence', message: 'breakItemSequence: רצף ריק' }] };
+  }
+  // **RC-A2 (i006 — חוזה המקור: מילוי גרידי מקסימלי):** אותם פריטים, אותה מדידה
+  // ואותם כללי חיתוך (breakBetweenItems/canStart/canEnd) — רק ההחלטה משתנה:
+  // כל שורה ממולאת עד גבול lineMax−FIT_EPS ברוחב טבעי (breakPara של המקור,
+  // §660: `curW + addW > limitOf() − FIT_EPS`). אין badness ואין runts — השארית
+  // נופלת לשורה האחרונה. חיתוך סמנטי אסור מרחיק את החיתוך לחוקי הקודם.
+  if (opts.policy === 'greedy') {
+    const seqG = items.concat([{ role: 'penalty', penaltyType: 'final', cost: 0, measuredAdvance: 0, internal: false, itemId: '#final' }]);
+    const linesG = [];
+    let from = 0;
+    let lineIdx = 0;
+    while (from < seqG.length) {
+      // גלישת glue פותח — אינה ברוחב השורה (אותו כלל של ה-DP)
+      while (from < seqG.length && seqG[from].role === 'glue' && !seqG[from].internal) from++;
+      if (from >= seqG.length || seqG[from].role === 'penalty') break;
+      const maxW = lineMax(lineWidthAt, lineIdx, maxWidthPx);
+      let w = 0, lastLegalCut = -1, lastBoxIdx = -1, sawBox = false, reachedFinal = false;
+      for (let j = from; j < seqG.length; j++) {
+        const it = seqG[j];
+        if (it.role === 'box') {
+          w += it.measuredAdvance;
+          sawBox = true;
+          const next = seqG[j + 1];
+          if (next && next.role === 'glue' && !next.internal && seqG[j + 2] && seqG[j + 2].role === 'box') {
+            // חיתוך חוקי מבנית + סמנטית. **חוזה המקור (RC-A2):** המקור שובר בכל
+            // רווח בין-מילים — אין איסורי פיסוק בפתיחת/סגירת שורה (נמדד בייחוס:
+            // שורות הפותחות ב-'.', כמו «.מרכיבים.א.העושה...» p44). כללי הפיסוק
+            // (canStart/canEnd) הם חוזה RED (spec 00 §4.1) — נשארים למדיניות
+            // האופטימלית בלבד. הצמדות מבניות (joined/atomic) נשמרות כאן כמו שם.
+            const br = breakBetweenItems(it, seqG[j + 2], { joined: false });
+            if (br.allowed) {
+              if (w <= maxW - FIT_EPS) { lastLegalCut = j + 1; lastBoxIdx = j; }
+            }
+          }
+          if (w > maxW - FIT_EPS) break; // המילה הבאה אינה נכנסת — עצור (כמו המקור)
+        } else if (it.role === 'glue') {
+          const g = glueWidths(it);
+          w += g.width;
+        } else if (it.role === 'penalty') {
+          if (it.penaltyType === 'final') { reachedFinal = true; break; }
+          continue; // forbidden בתוך יחידה צמודה — ההצברה נמשכת
+        }
+      }
+      if (!sawBox) break;
+      let cut;
+      if (lastLegalCut > from) {
+        // **RC-A2b (i006 — סוף פסקה בשורה אחת):** כשהלולאה הגיעה ל-final
+        // בלי גלישה — כל השארית נכנסה לשורה, וה-final עצמו הוא נקודת
+        // חיתוך חוקית בעלות 0 (בדיוק כמו ב-DP שלעיל). בלי זה lastLegalCut
+        // האמצעי הדיח את המילה האחרונה לשורה עצמאית — בכל פסקה שסיומה
+        // נכנס כולו (נמדד: «מכוונת» | «כנגדו.»; ועם סמן — «קיומו ב.» | «.»
+        // ⇒ 5 ממצאי INK_NOT_JUSTIFIED באודיט החי p69-283 ושורת-זנב נוספת
+        // לכל פסקה כזו — סה"כ אלפי שורות בספר; בייחוס המקור ממלא עד
+        // גבול הרוחב והשארית נופלת לשורה האחרונה האחת).
+        cut = reachedFinal ? seqG.length - 1 : lastLegalCut;
+      } else {
+        // אף חיתוך חוקי בגבול (מילה בודדת/יחידה צמודה רחבה) — קדימה מובטחת:
+        // התיבה הראשונה עד החיתוך החוקי הראשון אחריה (או עד סוף הרצף)
+        cut = -1;
+        if (reachedFinal) {
+          cut = seqG.length - 1; // השארית כולה נכנסה — שורה אחת עד ה-final
+        } else {
+          for (let j = from; j < seqG.length; j++) {
+            const it = seqG[j];
+            if (it.role !== 'box') continue;
+            const next = seqG[j + 1];
+            if (next && next.role === 'glue' && !next.internal && seqG[j + 2] && seqG[j + 2].role === 'box') {
+              cut = j + 1; break;
+            }
+          }
+          if (cut < 0) cut = seqG.length; // שורה אחת עד הסוף (ערוץ ה-overflow המפורש)
+        }
+      }
+      linesG.push({ from, to: cut, badness: 0, reason: 'greedy-fill' });
+      from = cut;
+      lineIdx++;
+    }
+    // **C-06 / D-147 (L-5):** פיזור מחדש בתוך הפסקה — אותו מספר שורות, השוואת
+    // הרווחים בבחירת נקודות השבירה בלבד (בלי כיווץ ובלי מתיחה נוספת).
+    if (opts.redistribute === true) {
+      const red = redistributeGreedyLines(seqG, linesG, lineWidthAt, maxWidthPx);
+      if (red) { linesG.length = 0; for (const l of red) linesG.push(l); }
+    }
+    // סינון שורות ריקות (כמו ה-DP)
+    const realG = linesG.filter((c) => {
+      for (let k = c.from; k < c.to; k++) if (seqG[k].role === 'box') return true;
+      return false;
+    });
+    // השורה האחרונה נושאת reason='final' — assembleLine קובע לפיה isLastLine
+    // (וממנו: אי-מתיחה + יישור אחרונה לפי body-last-line-align). בלי זה כל
+    // שורה אחרונה של פסקה הייתה מיושרת justify כמו שורת גוף רגילה.
+    if (realG.length) realG[realG.length - 1].reason = 'final';
+    return { lines: realG, fallback: false, diagnostics: [] };
   }
   const seq = items.concat([{ role: 'penalty', penaltyType: 'final', cost: 0, measuredAdvance: 0, internal: false, itemId: '#final' }]);
   const n = seq.length;
@@ -391,6 +492,129 @@ function boxEdgeText(box, edge) {
   return edge === 'first' ? texts[0] : texts[texts.length - 1];
 }
 
+/**
+ * **C-06 / D-147 — פיזור בתוך הפסקה, מספר שורות קבוע (L-5: «משיכת מילים מהשורה
+ * הבאה, לא מתיחה»):** המילוי הגרידי ממלא כל שורה עד הסוף, וכשהמילה הבאה ארוכה
+ * נשארת שורה דלילה. כאן נבחרות מחדש נקודות השבירה של אותה פסקה, באותו מספר
+ * שורות שהגרידי קבע (לכן גובה הפסקה וכל ההחלטות האנכיות — עמודים, טורים, הגנות
+ * — אינם משתנים), כך שסכום ריבועי הרווח הנוסף לכל רווח בין מילים בשורות
+ * המיושרות יהיה מזערי. שורת הסיום (p-end) חופשית ואינה נכנסת לעלות.
+ *
+ * - אותו חוק חיתוך של המילוי הגרידי (מבני + `breakBetweenItems`), אותה מדידה,
+ *   אותו מבחן התאמה ברוחב טבעי (`lineMax − FIT_EPS`) — אין כיווץ ואין גלישה.
+ * - חסמים: החיתוך אחרי שורה k אינו מאוחר מהגרידי (מילוי מרבי של הרישא) ואינו
+ *   מוקדם מהגרידי ההפוך (מילוי מרבי של הסיפא) — DP קטן בין שני החסמים.
+ * - שוויון עלות ⇒ הבחירה הקרובה לגרידי. דטרמיניסטי.
+ * - `null` = להשאיר את הגרידי (פחות מ-3 שורות, שורה שאינה נכנסת, שורה בלי
+ *   תיבה, או שאין שיפור).
+ */
+function redistributeGreedyLines(seqG, linesG, lineWidthAt, maxWidthPx) {
+  const n = linesG.length;
+  const N = seqG.length;
+  if (n < 3) return null;
+  const E = linesG[n - 1].to;
+  if (!(E === N - 1 && seqG[E] && seqG[E].role === 'penalty')) return null;
+  const W = new Float64Array(N + 1);
+  const G = new Int32Array(N + 1);
+  for (let i = 0; i < N; i++) {
+    const it = seqG[i];
+    let w = 0, g = 0;
+    if (it.role === 'box') w = Number(it.measuredAdvance) || 0;
+    else if (it.role === 'glue') { w = glueWidths(it).width; if (!it.internal) g = 1; }
+    W[i + 1] = W[i] + w;
+    G[i + 1] = G[i] + g;
+  }
+  const startOf = (c) => { let s = c; while (s < N && seqG[s].role === 'glue' && !seqG[s].internal) s++; return s; };
+  const widthOf = (a, b) => W[b] - W[startOf(a)];
+  const fits = (k, a, b) => widthOf(a, b) <= lineMax(lineWidthAt, k, maxWidthPx) - FIT_EPS;
+  const costOf = (k, a, b) => {
+    const slack = lineMax(lineWidthAt, k, maxWidthPx) - widthOf(a, b);
+    const per = slack / Math.max(1, G[b] - G[startOf(a)]);
+    return per * per;
+  };
+  const legal = [];
+  for (let j = 0; j + 2 < N; j++) {
+    const it = seqG[j], nx = seqG[j + 1], nb = seqG[j + 2];
+    if (it.role === 'box' && nx.role === 'glue' && !nx.internal && nb.role === 'box'
+      && breakBetweenItems(it, nb, { joined: false }).allowed) legal.push(j + 1);
+  }
+  const gCut = new Array(n - 1);
+  for (let k = 0; k < n; k++) {
+    const a = k === 0 ? 0 : linesG[k - 1].to;
+    const b = linesG[k].to;
+    if (k < n - 1) gCut[k] = b;
+    let hasBox = false;
+    for (let i = linesG[k].from; i < b && !hasBox; i++) if (seqG[i].role === 'box') hasBox = true;
+    if (!hasBox || !fits(k, a, b)) return null;
+  }
+  // חסם תחתון: הגרידי ההפוך (מילוי מרבי מהסוף, אותו רוחב לכל אינדקס שורה)
+  const R = new Array(n - 1);
+  let li = legal.length - 1;
+  let end = E;
+  for (let k = n - 2; k >= 0; k--) {
+    while (li >= 0 && legal[li] >= end) li--;
+    let best = -1;
+    for (let q = li; q >= 0; q--) {
+      if (fits(k + 1, legal[q], end)) best = legal[q];
+      else break;
+    }
+    if (best < 0) return null;
+    R[k] = best;
+    end = best;
+  }
+  const cand = [];
+  for (let k = 0; k < n - 1; k++) {
+    const c = legal.filter((x) => x >= R[k] && x <= gCut[k]);
+    if (!c.length) return null;
+    cand.push(c);
+  }
+  const cost = [];
+  const prev = [];
+  for (let k = 0; k < n - 1; k++) {
+    const ck = new Map();
+    const pk = new Map();
+    for (let ci = cand[k].length - 1; ci >= 0; ci--) {
+      const c = cand[k][ci];
+      if (k === 0) {
+        if (fits(0, 0, c)) { ck.set(c, costOf(0, 0, c)); pk.set(c, 0); }
+        continue;
+      }
+      let bestV = Infinity, bestP = -1;
+      for (let pi = cand[k - 1].length - 1; pi >= 0; pi--) {
+        const p = cand[k - 1][pi];
+        if (p >= c || !cost[k - 1].has(p) || !fits(k, p, c)) continue;
+        const v = cost[k - 1].get(p) + costOf(k, p, c);
+        if (v < bestV - 1e-9) { bestV = v; bestP = p; }
+      }
+      if (bestP >= 0) { ck.set(c, bestV); pk.set(c, bestP); }
+    }
+    cost.push(ck);
+    prev.push(pk);
+  }
+  let bestEnd = -1, bestV = Infinity;
+  for (let ci = cand[n - 2].length - 1; ci >= 0; ci--) {
+    const c = cand[n - 2][ci];
+    if (!cost[n - 2].has(c) || !fits(n - 1, c, E)) continue;
+    const v = cost[n - 2].get(c);
+    if (v < bestV - 1e-9) { bestV = v; bestEnd = c; }
+  }
+  if (bestEnd < 0) return null;
+  const cuts = new Array(n - 1);
+  cuts[n - 2] = bestEnd;
+  for (let k = n - 2; k > 0; k--) cuts[k - 1] = prev[k].get(cuts[k]);
+  let same = true;
+  for (let k = 0; k < n - 1; k++) if (cuts[k] !== gCut[k]) { same = false; break; }
+  if (same) return null;
+  const out = [];
+  let a = 0;
+  for (let k = 0; k < n; k++) {
+    const b = k < n - 1 ? cuts[k] : E;
+    out.push({ from: startOf(a), to: b, badness: 0, reason: 'greedy-fill' });
+    a = b;
+  }
+  return out;
+}
+
 /** רוחב אפקטיבי לשורה: אילוץ אזור (wrap) אם הוגדר, אחרת רוחב הטור. */
 function lineMax(lineWidthAt, lineIdx, maxWidthPx) {
   return lineWidthAt ? lineWidthAt(lineIdx) : maxWidthPx;
@@ -498,4 +722,4 @@ function leadingGlueWidth(seq, i) {
   return 0;
 }
 
-module.exports = { breakLines, badness, breakItemSequence, STRETCH_RATIO, SHRINK_RATIO, LINE_DEMERIT, RAGGED_END_STRETCH_FACTOR, FIT_EPS };
+module.exports = { breakLines, badness, breakItemSequence, glueWidths, STRETCH_RATIO, SHRINK_RATIO, LINE_DEMERIT, RAGGED_END_STRETCH_FACTOR, FIT_EPS };

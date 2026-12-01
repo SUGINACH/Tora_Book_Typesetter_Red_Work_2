@@ -11,7 +11,7 @@
  * קלים ⇒ רינדור־מחדש מרוכז (בלי מנוע); כבדים ⇒ סימון המתנה + ⚡ מהבהב.
  */
 
-const { getDefaultSettings, findKey } = require('../engine/core/settings-registry');
+const { getDefaultSettings, findKey, getSettingDefs, PANELS: REG_PANELS } = require('../engine/core/settings-registry');
 const { migrate, mergeWithDefaults } = require('../engine/output/project-io');
 const { buildStatusStrip } = require('./status-strip');
 const { generateTestDocument } = require('./test-doc-generator'); // **פער 1 (S6.1):** מסמכי בדיקה קבוע/רנדומלי — נושא 16 + SRS §16.1/§20.1
@@ -22,11 +22,23 @@ const { buildExtensionsPanel } = require('./extensions-panel');
 const { importDocx } = require('../engine/import/docx-import');
 const { applyEdit } = require('../engine/audit/text-edits'); // **S11:** מקור יחיד טהור — בלי pipeline
 const { buildPreviewTab } = require('./preview-tab');
+// **D-03 (G-3/D-124ד):** עורך תיבות השער בתצוגה — גרירה/8 ידיות/איפוס; שמירה בהגדרות
+const { createShaarBoxEditor } = require('./shaar-box-editor');
 const { buildTestingTab } = require('./testing-tab');
 const { WorkerEngineClient, RESTART_ERROR } = require('./worker-client');
 const { classifyChange, getDebounceMs, policyTable } = require('./retypeset-policy');
 const { receivePageModel } = require('./page-model-transport'); // **שלב 8 פרוסה 2 (§4.3):** קליטת PageModel מעבר לגבול ה-Worker
+// **D-10 / X-07 + X-09:** מקורות האמת של פרופיל האיזון ותבנית הכותרות — המנוע
+// (stageBounds/buildHeader) והמילוי בלוח קוראים מאותן טבלאות (אין עותק שני).
+const { SPEC_BOUNDS } = require('../engine/layout/balancing');
+const { HEADER_PRESET_SOURCES } = require('../engine/decoration/headers-builder');
+// **D-05 (U-9):** גופנים מקומיים — קבצים/מערכת ← IndexedDB ← רישום דו-צדדי; ללא רשת.
+const { createLocalFonts } = require('./local-fonts');
 const { buildCaretMap } = require('./caret-map');
+// **D-121 (הכרעות #4+#5 — תמונות מסמך):** נכסי התמונות שהוסיף המשתמש
+// חיים בתהליך הראשי (מקור בתים אחד) ומועברים לעימוד/ייצוא דרך ה-resolver
+// הקנוני (transport מאומת זהות-תוכן; זהה נכס = אותו assetId במודל וב-PDF).
+const { AssetResolver } = require('../engine/assets/asset-resolver');
 
 const TABS = [
   { id: 'editor', label: '✍️ עורך' },
@@ -58,10 +70,165 @@ function readSavedSplitPct() {
 
 function createApp(doc, opts = {}) {
   const settings = getDefaultSettings();
+  // **ענף preview (engine/legacy-parity-preview-20261119):** הענף מוגדר כסביבת
+  // המנוע המאוחד. מרגע הפיכת המאוחד למנוע היחיד (הסרת legacy) אין עוד דגל
+  // dispatch — branchProfile נשאר לתצוגה/לשמירת הגדרות לא-מחוברות בלבד.
+  const branchProfile = opts.branchEngineProfile === 'unified' ? 'unified' : null;
+  const branchBuildInfo = opts.branchBuildInfo || null; // { commit, builtAt } — מוזרק מ־build-info.json בזמן פריסה
   let text = '';
   let result = null;            // תוצאה מסוריאליזת פרוטוקול (D-65)
   let pageModelObj = null;      // **שלב 8 פרוסה 2 (§4.4):** PageModel שהתקבל מה-Worker — מאומת וקפוא מחדש
-  let engineProfile = 'legacy'; // **פרוסה 3 (§2.3):** פרופיל המנוע של התוצאה הנוכחית (legacy/unified)
+  // **T1.2 (30.11 — AC-T5):** צבירת אבחוני הקרנה (pmr-*) למונה גלוי בפס המצב;
+  // מתאפסת בכל עימוד חדש/ניקוי מסמך. וירטואליזציה: נספרים העמודים שרוכמו
+  // בפועל בעימוד הנוכחי — המונה מתעדכן תוך כדי גלילה/רינדור.
+  let modelDiagMap = new Map();
+  function resetModelDiagnostics() {
+    modelDiagMap = new Map();
+    status.setDiagnostics(0, '');
+  }
+  const engineProfile = 'unified'; // **מנוע יחיד (2ae45b9):** אין עוד פרופיל legacy — קבוע לכל התוצאות
+  // ==================== D-121 (הכרעות #4+#5 — תמונות מסמך) ====================
+  // מאגר נכסי-התמונה של המסמך הנוכחי (resourcePath → bytes). הבתים מועברים
+  // עם כל requestTypeset (AssetResolver — אותם בתים מודדים ומוטמעים ב-PDF),
+  // והתצוגה/ייצוא ה-HTML פותרים אותם ל-data:URI מאותו מקור — מקור בתים אחד.
+  const docAssetBytes = new Map(); // resourcePath → Uint8Array
+  let docAssetResolver = new AssetResolver();
+  function resolveDocumentAssetUri(ref) {
+    try {
+      const b = docAssetBytes.get(String(ref));
+      if (!b || !b.length) return null;
+      const m = /\.([a-z0-9]+)$/i.exec(String(ref));
+      const ext = m ? m[1].toLowerCase() : '';
+      const mime = ext === 'png' ? 'image/png' : (ext === 'jpg' || ext === 'jpeg') ? 'image/jpeg' : 'application/octet-stream';
+      let bin = '';
+      const u8 = b instanceof Uint8Array ? b : new Uint8Array(b);
+      const CH = 0x8000;
+      for (let i = 0; i < u8.length; i += CH) bin += String.fromCharCode.apply(null, u8.subarray(i, i + CH));
+      return `data:${mime};base64,${btoa(bin)}`;
+    } catch (e) { return null; }
+  }
+  /** שם בטוח וייחודי תחת images/ (שימור שם המשתמש; מניעת התנגשות ודריסה). */
+  function uniqueImageResourcePath(fileName) {
+    const safeBase = String(fileName || 'image')
+      .replace(/\.[a-z0-9]+$/i, '')
+      .replace(/[\s\\/]+/g, '-')
+      .replace(/[^A-Za-z0-9א-ת._-]+/g, '')
+      .replace(/^[-.]+|[-.]+$/g, '') || 'image';
+    const ext = (/\.([a-z0-9]+)$/i.exec(String(fileName || '')) || [null, 'png'])[1].toLowerCase();
+    let candidate = `images/${safeBase}.${ext}`;
+    let n = 2;
+    while (docAssetBytes.has(candidate)) { candidate = `images/${safeBase}-${n}.${ext}`; n++; }
+    return candidate;
+  }
+  /**
+   * **D-121 (הכרעה #5 — יכולת הוספת תמונות):** קליטת קובץ תמונה מהעורך —
+   * קריאת בתים, נתיב בטוח, רישום בשני המאגרים (resolver לעימוד/ייצוא +
+   * מפת הבתים לתצוגה/HTML) והזרקת התחביר הקנוני `#images/<name>.c50#`
+   * (מרכז, 50% מרוחב הטור) במקום הסמן — התמונה מעומדת מיד דרך פעולת
+   * המסמך המפורשת (insert-text) בכל הנתיבים הקיימים.
+   */
+  async function onAddImageFile(file) {
+    try {
+      const name = file && file.name ? file.name : '';
+      const m = /\.(png|jpe?g)$/i.exec(name);
+      if (!m) {
+        status.setNotice('הוספת תמונה נכשלה: פורמט נתמך הוא PNG או JPG/JPEG בלבד');
+        return;
+      }
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      if (!bytes.length) { status.setNotice('הוספת תמונה נכשלה: הקובץ ריק'); return; }
+      const resourcePath = uniqueImageResourcePath(name);
+      const added = docAssetResolver.addBytes(resourcePath, bytes);
+      if (!added || added.ok === false) {
+        status.setNotice('הוספת תמונה נכשלה: ' + (added && added.message ? added.message : 'נכס לא חוקי'));
+        return;
+      }
+      docAssetBytes.set(resourcePath, bytes);
+      editor.insertAtCursor(`#${resourcePath}.c50#`);
+      text = editor.getText();
+      status.setNotice(`התמונה נוספה: ${resourcePath} (${(bytes.length / 1024).toFixed(1)}KB) — ממורכזת ברוחב 50%. תחביר: #נתיב.50# = inline ברוחב 50%; #נתיב.r80# = צף 80% ימין; #נתיב.l30# = צף 30% שמאל; #נתיב# = inline בגודל טבעי; .l/.c/.r = צד, המספר = % מרוחב הטור`);
+      onDocumentAction('insert-text', text); // נתיב מסמך מפורש — עימוד מידי
+    } catch (e) {
+      status.setNotice('הוספת תמונה נכשלה: ' + (e && e.message ? e.message : String(e)));
+    }
+  }
+  /**
+   * **29.11 (השלמת D-121 — §7.4.1):** החלפת נכסי התמונות של המסמך ממערך
+   * {path,bytes} (מייבוא פרויקט) — ניקוי הקודם ורישום מחדש בשני המאגרים
+   * (resolver לעימוד/ייצוא + מפת הבתים לתצוגה/HTML) — מקור בתים אחד,
+   * אותם בתים בדיוק שנשמרו בחבילה. נכס שלא נרשם (מסלול בלתי-חוקי) —
+   * מדווח ומדולג, לא מפיל את הפרויקט.
+   * @returns {{registered:number, skipped:Array<string>}}
+   */
+  function setDocumentAssets(assets) {
+    const skipped = [];
+    let registered = 0;
+    try { docAssetBytes.clear(); docAssetResolver = new AssetResolver(); } catch (e) { /* best-effort */ }
+    for (const a of (Array.isArray(assets) ? assets : [])) {
+      try {
+        const p = String(a && a.path || '');
+        const b = a && a.bytes;
+        const u8 = b instanceof Uint8Array ? b : (b && b.byteLength != null ? new Uint8Array(b) : null);
+        if (!p || !u8 || !u8.length || !/^images\/[A-Za-z0-9א-ת._-]+$/.test(p)) { skipped.push(p || '(ריק)'); continue; }
+        const added = docAssetResolver.addBytes(p, u8);
+        if (!added || added.ok === false) { skipped.push(p); continue; }
+        docAssetBytes.set(p, u8);
+        registered++;
+      } catch (e) { skipped.push(String(a && a.path || '(שגיאה)')); }
+    }
+    return { registered, skipped };
+  }
+
+  /**
+   * **29.11 (השלמת D-121 — §7.4.1):** פתיחת חבילת פרויקט ZIP מהקובץ —
+   * פענוח ב-Worker (אותה נקודת קריאה של DOCX) והחלה כאן: מסמך (נתיב
+   * 'open' מפורש), הגדרות (מיזוג ה-migrations/sanitize של project-io —
+   * ערך בלתי-חוקי נפל לברירת מחדל ומדווח, לא בשקט), הרחבות, ערכה,
+   * ותמונות המסמך (setDocumentAssets). עימוד מיידי בסוף — פרויקט שנפתח
+   * מוצג, לא נטען לחצאין.
+   */
+  async function openProjectZipFile(bytes, fileName) {
+    try {
+      // **P1 (29.11):** נרמול הגנתי — ArrayBuffer גולמי (קריאות חיצוניות/בדיקות
+      // חיות) הופך ל-Uint8Array; המוצר עצמו מעביר Uint8Array מ-pickBinaryFile.
+      if (bytes instanceof ArrayBuffer) bytes = new Uint8Array(bytes);
+      if (!bytes || !bytes.length) { status.setNotice('פתיחת הפרויקט נכשלה: הקובץ ריק'); return false; }
+      status.setEngineState('working', { label: 'פותח פרויקט…' });
+      const res = await engine.requestImportProject({ bytes });
+      if (!res || res.ok !== true) {
+        status.setEngineState('idle');
+        status.setNotice('פתיחת הפרויקט נכשלה: ' + (res && res.error ? res.error : 'חבילה לא מוכרת'));
+        return false;
+      }
+      // נכסי התמונה קודם — העימוד שאחרי ההחלה צריך אותם ב-resolver
+      const assetsRes = setDocumentAssets(res.docAssets || []);
+      // הגדרות: מיזוג מלא דרך project-io כבר בוצע ב-Worker; כאן החלה ישירה
+      // (settings שהתקבלו כבר merged+migrated — mergeWithDefaults רץ שם)
+      for (const [k, v] of Object.entries(res.settings || {})) settings[k] = v;
+      if (res.theme && res.theme['theme-set-id'] != null) settings['theme-set-id'] = res.theme['theme-set-id'];
+      settingsPanel.refreshValues();
+      schedulePersistSettings();
+      // הרחבות: תוצאת importExtensions מה-Worker — אותה צורה ש-importFromText
+      // מזין ל-setBundle; אין קריאת קובץ שנייה.
+      if (res.extensions && res.extensions.ok) {
+        extensions.setBundle(res.extensions, `ההרחבות מהפרויקט נטענו${fileName ? ` («${fileName}»)` : ''}.`);
+      }
+      // מסמך — נתיב מפורש
+      text = String(res.text != null ? res.text : '');
+      editor.setText(text);
+      const assetNote = assetsRes.registered
+        ? ` · תמונות: ${assetsRes.registered} נטענו${assetsRes.skipped.length ? `, ${assetsRes.skipped.length} דולגו` : ''}`
+        : (assetsRes.skipped.length ? ` · תמונות: ${assetsRes.skipped.length} דולגו` : '');
+      const issueNote = (res.assetIssues && res.assetIssues.length) ? ` · אזהרות נכסים: ${res.assetIssues.length}` : '';
+      status.setNotice(`הפרויקט נפתח${fileName ? ` («${fileName}»)` : ''}${assetNote}${issueNote} — מעומד כעת.`);
+      onExplicitRetypeset(); // הצג מיידית
+      return true;
+    } catch (e) {
+      status.setEngineState('idle');
+      status.setNotice('פתיחת הפרויקט נכשלה: ' + (e && e.message ? e.message : String(e)));
+      return false;
+    }
+  }
   let caretMapObj = null;
   let lightDirty = false, heavyDirty = false;
   let typesetGen = 0; // **S5.2 (5):** דור עימוד — מונה תוצאות שהושלמו; חוזה: st.gen (אודיט חי בוחן שינוי)
@@ -96,20 +263,42 @@ function createApp(doc, opts = {}) {
   }
 
   /** שחזור ההפרש השמור מעל ברירות-המחדל (נקרא מה-boot אחרי applyLegacyDefaults).
-   * מפתחות לא מוכרים ברישום נדלגים; מפתחות _ פנימיים (הרחבות) עוברים כמו שהם. */
+   * מפתחות לא מוכרים ברישום נדלגים; מפתחות _ פנימיים (הרחבות) עוברים כמו שהם.
+   * **T7.1 (30.11 — AC-U2, חיטוי פר-מפתח בשחזור localStorage):** כל ערך מאומת
+   * מול הרישום (enum/מספר-טווח/bool/string/font) — ערך בלתי-חוקי (פריצה,
+   * גרסה ישנה או פורמט שהשתנה) מושמט **לבדו** ואינו מגיע למנוע; אין דחיית
+   * המטען כולו ואין החלה שקטה של ערך פגום. ההשמטות מדווחות בגלוי (פס המצב). */
   function restorePersistedSettings() {
     if (!persist) return { restored: 0, skipped: [] };
     const diff = persist.load();
     if (!diff) return { restored: 0, skipped: [] };
     const { getSettingDefs } = require('../engine/core/settings-registry');
-    const regKeys = new Set(getSettingDefs().map(r => r.id));
+    const defs = getSettingDefs();
+    const regKeys = new Set(defs.map(r => r.id));
+    const defById = new Map(defs.map(r => [r.id, r]));
     let applied = 0;
     const skipped = [];
+    const invalid = [];
     for (const [k, v] of Object.entries(diff)) {
       if (k.startsWith('_')) { settings[k] = v; applied++; continue; } // הרחבות/מצב פנימי
       if (k === 'settings_version' || !regKeys.has(k)) { skipped.push(k); continue; }
+      // **T7.1:** חיטוי פר-מפתח — אותו כלל אימות כמו ייבוא תבנית (enum/min/max/סוג)
+      const def = defById.get(k);
+      let bad = false;
+      if (def) {
+        if (def.type === 'enum' && Array.isArray(def.enum) && !def.enum.includes(v)) bad = true;
+        else if (def.type === 'number') bad = !(typeof v === 'number' && Number.isFinite(v)
+          && (def.min == null || v >= def.min) && (def.max == null || v <= def.max));
+        else if (def.type === 'bool') bad = typeof v !== 'boolean';
+        else if (def.type === 'font' || def.type === 'string') bad = typeof v !== 'string';
+      }
+      if (bad) { invalid.push(k); skipped.push(k + ':invalid-value'); continue; }
       settings[k] = v;
       applied++;
+    }
+    if (invalid.length) {
+      // גלוי, לא שקט: המשתמש יודע שערך שמור הושמט ולמה (פס המצב)
+      status.setNotice(`הושמטו ${invalid.length} ערכי הגדרות שמורים שאינם חוקיים עוד (${invalid.slice(0, 3).join(', ')}${invalid.length > 3 ? ' ועוד' : ''}) — יושמו ברירות המחדל.`);
     }
     if (applied) {
       settingsPanel.refreshValues();
@@ -118,7 +307,7 @@ function createApp(doc, opts = {}) {
       loadFontsForCurrentSettings().catch(() => { /* fallback מערכת — מתועד */ });
       if (result) markHeavyDirty('הגדרות שמורות הוחלו — נדרש עימוד (⚡)');
     }
-    return { restored: applied, skipped };
+    return { restored: applied, skipped, invalid };
   }
   // ================= סוף פער 2 =================
 
@@ -140,8 +329,30 @@ function createApp(doc, opts = {}) {
   const engineVersion = opts.engineVersion || null;
   const status = buildStatusStrip(doc, {
     onExplicitRetypeset: () => onExplicitRetypeset(),
-    onCancel: () => onCancelTypeset()
+    onCancel: () => onCancelTypeset(),
+    // **ענף preview:** צ'יפ פרופיל מנוע — מזהה profile + commit + תווית ניסוי.
+    branchProfile,
+    branchBuildInfo
   });
+  // **D-05 (U-9 / D-124ד) — גופנים מקומיים:** קובץ/גופן-מערכת ← IndexedDB ← רישום
+  // דו-צדדי (מדידה אמיתית לפני העימוד — D-119 — והטמעה בייצוא PDF; ‏FontFace לתצוגה).
+  // הקובץ לעולם לא עולה לרשת ולא נשמר בפרויקט (הפניה בשם המשפחה בלבד).
+  const localFonts = createLocalFonts({
+    engine,
+    onNotice: (msg) => status.setNotice(msg),
+    isFamilyTaken: (family) => !!(opts.imudLibrary && typeof opts.imudLibrary.fontStatus === 'function'
+      && opts.imudLibrary.fontStatus(family) === 'embedded')
+  });
+  // רשימת המשפחות המוטמעות (מתעדכנת ב-refreshFontCatalog) — למיזוג עם המקומיות בבוררים
+  let catalogFontFamilies = [];
+  // **ענף preview:** הצ'יפ מוצג מיד בעליה — מחוור חייבת לראות את הפרופיל בענף הניסיון.
+  if (branchProfile) {
+    status.setBranchProfile(branchProfile, branchBuildInfo);
+    // build-info.json נטען בַּאַסִינקְצִיה מהַשֶרת (fetch) — כשמגיע מעדכנים את הצ'יפ עם commit/חותמת זמן.
+    if (opts.branchBuildInfoPromise && typeof opts.branchBuildInfoPromise.then === 'function') {
+      opts.branchBuildInfoPromise.then((info) => { status.setBranchProfile(branchProfile, info || branchBuildInfo); }).catch(() => {});
+    }
+  }
 
   const editor = buildEditorTab(doc, {
     onTextChange: (t) => { text = t; markHeavyDirty('טקסט השתנה'); },
@@ -152,7 +363,15 @@ function createApp(doc, opts = {}) {
     onCaretMove: (charIndex) => onCaretMove(charIndex),
     onJumpToPage: (pageIndex) => { switchTab('preview'); preview.scrollToPage(pageIndex); },
     // **פער 1 (S6.1):** מסמכי בדיקה — הזרקה דרך פעולת מסמך מפורשת (F-06)
-    onGenerateTestDocument: (mode) => onGenerateTestDocument(mode)
+    onGenerateTestDocument: (mode) => onGenerateTestDocument(mode),
+    // **D-117-ב:** הקובץ הגדול — הורדה ופתיחה דרך פעולת מסמך מפורשת ('open')
+    onOpenVeryLongDocument: () => onOpenVeryLongDocument(),
+    // **D-121 (הכרעה #5 — יכולת הוספת תמונות למסמך):** העורך מציג את הכפתור;
+    // הלוגיקה (קריאת בתים, נתיב בטוח, רישום נכס, הזרקת התחביר) ב-app-shell.
+    onRequestImageImport: (file) => onAddImageFile(file),
+    // **29.11 (השלמת D-121 — §7.4.1):** פתיחת פרויקט ZIP — הכפתור בעורך,
+    // בחירת הקובץ ב-boot (F-06), הפענוח ב-Worker וההחלה — openProjectZipFile.
+    onImportProject: () => opts.onRequestProjectImport && opts.onRequestProjectImport()
   });
 
   const settingsPanel = buildSettingsTab(doc, {
@@ -162,6 +381,15 @@ function createApp(doc, opts = {}) {
     onSaveTemplate: () => opts.onSaveTemplate && opts.onSaveTemplate(saveTemplateJson()),
     onLoadTemplate: () => opts.onLoadTemplate && opts.onLoadTemplate(),
     onOpenBuilder: () => opts.onOpenBuilder && opts.onOpenBuilder(),
+    // **D-05:** ממשק הגופנים המקומיים לחלק הניהול בלוח (קליטה/רשימה/הסרה)
+    localFonts: {
+      list: () => localFonts.list(),
+      addFromFile: (file) => localFonts.addFromFile(file),
+      querySystemFonts: () => localFonts.querySystemFonts(),
+      addSystemFont: (fd) => localFonts.addSystemFont(fd),
+      remove: (family) => localFonts.remove(family),
+      canQuerySystem: typeof window !== 'undefined' && typeof window.queryLocalFonts === 'function'
+    },
     onOpenImports: () => opts.onOpenImports && opts.onOpenImports(),
     // **03.11 (EXT-14):** ספריית IMUD — בוררי עיצובים + ברירות המקור + הודעות
     imudLibrary: opts.imudLibrary || null,
@@ -174,6 +402,13 @@ function createApp(doc, opts = {}) {
    * השמורות (פער 2 — הגדרה ששוחזרה עשויה לדרוש גופן שטרם נטען). */
   const FONT_SETTING_KEYS = [
     'body-font', 'first-word-font', 'dh-font', 'f-note-body-font',
+    // **Iteration-006 (RC-M3 — השלמת מפתחות גופן שלא נטענו):** שלושה מפתחות
+    // גופן מההגדרות לא היו ברשימה — הגופן שלהם לעולם לא נרשם ב-Worker ⇒ המדידה
+    // נפלה בשקיפות לקירוב הטבלה בעוד הרינדור השתמש במחסנית אחרת (measure≠render).
+    // ההוכחה החיה: גוף ההקדמה (heading-0-body-font='Frank Ruhl Libre') —
+    // נמדד בטבלה ורונדר ב-Guttman ⇒ רווחי דיו 4–15px ב-19 שורות הקדמה
+    // (אודיט p42/p411). גם ביאורי-הצד וכותרת הערות-הסיום נפגעו באותו דפוס.
+    'heading-0-body-font', 's-note-body-font', 'endnote-title-font',
     // **S75 (בקשה 2):** גופן הגיליון — ברירת המחדל החדשה 'ליבורנה מודגש' חייבת
     // להיטען (FontFace לתצוגה + registerFont למדידה/ייצוא) כשאר גופני ההגדרות.
     'page-num-font',
@@ -246,20 +481,67 @@ function createApp(doc, opts = {}) {
   });
   settingsPanel.root.appendChild(extensions.root);
 
+  // **D-03 (G-3/D-124ד): עורך תיבות השער** — שכבת-על על תיבת הטקסט של כל שער
+  // בתצוגה (8 ידיות + גרירה + איפוס פר-תיבה). המיקום נשמר ל-shaar-box-positions
+  // (מזהה שער פרטני) ⇒ localStorage + פרויקט ZIP; החלה ב⚡ כמו כל שינוי כבד (F-06).
+  const shaarBoxEditor = createShaarBoxEditor({
+    doc,
+    isEnabled: () => settings['enable-shaar-box-editor'] !== false,
+    getPage: (i) => (pageModelObj && pageModelObj.pages && pageModelObj.pages[i]) || null,
+    getPipelinePage: (i) => (result && result.pages && result.pages[i]) || null,
+    getPositions: () => String(settings['shaar-box-positions'] || ''),
+    onCommit: (json) => { onSettingChanged('shaar-box-positions', json); settingsPanel.refreshValues(); /* הפקד מציג את המיקומים שבוצעו */ },
+    onNotice: (msg) => status.setNotice(msg)
+  });
   const preview = buildPreviewTab(doc, {
+    // **D-03:** העורך נקשר לכל עמוד שנרנדר (מלא/וירטואלי כאחד)
+    onPageElement: (el, pageIndex) => shaarBoxEditor.attach(el, pageIndex),
     onActivatePage: (pageIndex) => onActivatePage(pageIndex),
     onDebugDownload: (pageIndex) => opts.onDebugDownload && opts.onDebugDownload(buildDebugJson(pageIndex), pageIndex),
     // **S12 (REQ-EXP-01..04):** נתיב הייצוא האחיד — מקור יחיד לטקסט/הגדרות/הרחבות.
     onExport: (kind) => onExportRequest(kind),
+    // **שלב G (29.11 — TYP-SHAPING-01):** ספק גופנים מעוצבים למקרין — התצוגה
+    // החיה מציירת GID-ים מהמודל (מתארי גליף) במקום shaping של הדפדפן.
+    shapedGlyphs: (opts.imudLibrary && typeof opts.imudLibrary.shapedFontProvider === 'function')
+      ? opts.imudLibrary.shapedFontProvider() : null,
+    // **D-121 (הכרעה #4):** פותר נכסי-תמונה של המסמך (resourcePath → data:URI)
+    // למקרין התצוגה — אותם בתים שנשלחים לעימוד/ייצוא (מקור בתים אחד).
+    resolveDocumentAsset: (ref) => resolveDocumentAssetUri(ref),
     // **פרוסה 3 (§2.3/§2.6-5):** שגיאת פרופיל ודיאגנוסטיקות מקרין המודל — גלויות
     // בפס המצב (אין השתקה; שום פריט לא נעלם בשקט).
     onProfileError: (msg) => status.setNotice('שגיאת תצוגה: ' + msg),
-    onModelDiagnostic: (pageIndex, d) => status.setNotice(`אבחון תצוגה (עמוד ${pageIndex + 1}): ${d.kind}`)
+    onModelDiagnostic: (pageIndex, d) => {
+      // **שלב G (29.11):** אבחון גלוי ומפורט — גוף/גליף חסר מדווח עם זהות
+      // וסיבה (לא רק סוג) — אחרת אין למשתמש/מאמת דרך לדעת מה נפל ולמה.
+      // **T1.2 (30.11):** בנוסף להודעה — צבירה במונה גלוי בפס המצב
+      // (דה-דופליקציה לפי kind+זהות; ספירת מופעים) — אין השתקה.
+      const detail = [
+        d.fontId != null ? `גופן ${String(d.fontId).slice(0, 18)}` : null,
+        d.gid != null ? `gid ${d.gid}` : null,
+        d.reason ? `סיבה: ${d.reason}` : null,
+        d.error ? `שגיאה: ${d.error}` : null
+      ].filter(Boolean).join(' · ');
+      const key = `${d.kind}|${d.fontId != null ? d.fontId : ''}|${d.gid != null ? d.gid : ''}|${d.reason || d.error || ''}`;
+      const prev = modelDiagMap.get(key) || { count: 0, sample: null, pages: new Set() };
+      prev.count += 1;
+      prev.pages.add(pageIndex);
+      prev.sample = prev.sample || { kind: d.kind, detail };
+      modelDiagMap.set(key, prev);
+      const total = Array.from(modelDiagMap.values()).reduce((a, v) => a + v.count, 0);
+      const kindsLine = Array.from(modelDiagMap.entries())
+        .slice(0, 6).map(([k, v]) => `${k.split('|')[0]} ×${v.count}`).join(' · ');
+      status.setDiagnostics(total, `אבחוני pmr-* (דה-דופליקציה לפי סוג+זהות):\n${kindsLine}${modelDiagMap.size > 6 ? ` · +${modelDiagMap.size - 6} סוגים נוספים` : ''}`);
+      if (prev.count === 1) {
+        status.setNotice(`אבחון תצוגה (עמוד ${pageIndex + 1}): ${d.kind}${detail ? ' — ' + detail : ''}`);
+      }
+    }
   });
 
   const testing = buildTestingTab(doc, {
     onActivateFinding: (f) => activateFinding(f), // כלל 2: נתיב ההפעלה האחיד
-    onApplyRecommendation: (rec) => applyRecommendation(rec) // **S11:** החלה על המקור
+    onApplyRecommendation: (rec) => applyRecommendation(rec), // **S11:** החלה על המקור
+    onComputeRecommendations: (o) => runRecommendations({ force: !!(o && o.force), background: false }), // **B-01:** חישוב ידני
+    onCancelRecommendations: () => cancelRecommendations({ userInitiated: true }) // **B-01:** ביטול שיתופי
   });
 
   // ================= בניית שלד =================
@@ -415,17 +697,36 @@ function createApp(doc, opts = {}) {
 
   /** ⚡ — הנתיב המיידי היחיד להרצת המנוע מה־UI (בלי debounce; מנקה המתנות). */
   function onExplicitRetypeset() {
+    cancelRecommendations({ userInitiated: false });
     if (lightTimer != null) { clearTimeout(lightTimer); lightTimer = null; }
     lightDirty = false; heavyDirty = false;
     status.setPending({ light: false, heavy: false });
     status.setEngineState('working', { label: 'מתחיל עימוד…' });
-    const started = perf.now();
-    const req = engine.requestTypeset({
-      text, settings,
-      onProgress: (m) => status.setEngineState('working', m) // "עמוד X מתוך Y"
-    });
-    const jobId = req && req.jobId ? req.jobId : null; // **S1-ה/U-2:** מזהה הריצה לתצוגה
-    req.promise.then((res) => {
+    // **Iteration-006 (RC-M1 — שער גופני-ההגדרות לפני העימוד):** המדידה
+    // בפרופיל המאוחד היא הפריסה (מילים ממוקמות-מוחלט מהמודל) — עימוד שרץ
+    // לפני שרישום הגופנים שההגדרות דורשות הושלם ב-Worker נופל בשקיפות
+    // למדידת הטבלה המקורבת (חוזה _bindProfile) ⇒ שבירות שונות ורווחי-דיו
+    // של 4–15px בשפה הימנית של שורות מיושרות (נמדד בייחוס p42: «האיסור,»
+    // 51.8px בטבלה מול 43.8px בפועל). המירוץ הוכח בדפדפן החי: הזרקה אחרי
+    // 3.5 שנ' ⇒ 12 מילים בשורה (טבלה); המתנה לגופנים ⇒ 13 מילים
+    // (font-metrics) = המודל ב-Node והייחוס. השער: loadFontStack אידמפוטנטי
+    // (appliedFontsReady משותף עם האתחול — אין טעינה כפולה); תקרת 12 שנ'
+    // שומרת תגובתיות גם אם מקור גופן נתקע (אז הנפילה לטבלה — המתנהגות
+    // המתועדת). גופן חיצוני/חסר — catch מתועד, לא חסימה.
+    Promise.race([
+      loadFontsForCurrentSettings().catch(() => { /* fallback מערכת — מתועד */ }),
+      new Promise((resolve) => setTimeout(resolve, 12000))
+    ]).then(() => {
+      const started = perf.now();
+      const req = engine.requestTypeset({
+        text, settings,
+        // **D-121 (הכרעה #4):** נכסי התמונות של המסמך — אותם בתים שהתצוגה
+        // מציגה וה-PDF מטמיע (transport מאומת זהות-תוכן בצד ה-Worker).
+        assets: docAssetResolver,
+        onProgress: (m) => status.setEngineState('working', m) // "עמוד X מתוך Y"
+      });
+      const jobId = req && req.jobId ? req.jobId : null; // **S1-ה/U-2:** מזהה הריצה לתצוגה
+      req.promise.then((res) => {
       if (res && res.cancelled) return;
       result = res;
       // **שלב 8 פרוסה 2 (§4.3-4.4 — חוזה ההעברה):** המודל עבר structured-clone —
@@ -441,11 +742,17 @@ function createApp(doc, opts = {}) {
       } catch (e) {
         pageModelObj = null;
       }
-      // **פרוסה 3 (§2.3):** פרופיל המנוע שרץ (מה-Worker דרך ui-result-v1) —
-      // נשמר לכל רינדור חוזר (גם keepView) כדי שהתצוגה לא תחליף רנדרר
-      // באמצע סשן.
-      engineProfile = (res && res.legacyProfile) ? 'legacy' : 'unified';
+      // **ענף preview (§ג.4 בהוראה):** כשל מפורש כשחסר PageModel — אין fallback
+      // שקט ואין המשך תצוגה כאילו הכול תקין. התצוגה הקיימת נשמרת כמו שהיא,
+      // אך מצב המנוע הופך לשגיאה. (מנוע היחיד הוא המאוחד — בדיקת ה-fallback
+      // ל־legacy בוטלה עמו.)
+      if (branchProfile === 'unified') {
+        if (!pageModelObj) {
+          status.setEngineState('error', { message: 'ענף preview: תוצאת המנוע המאוחד הגיעה ללא PageModel תקין — אין fallback. דווחו זאת.' });
+        }
+      }
       typesetGen++; // **S5.2 (5):** +1 על כל עימוד שהושלם (בדיוק במקום ההשמה ל-result) — ביטול/החלפה אינם נספרים
+      resetModelDiagnostics(); // **T1.2:** מונה אבחוני ההקרנה מתחיל עימוד חדש נקי
       applyResultToViews();
       status.setEngineState('idle');
       // **9c.3:** מספר העמודים בסטטוס מהמקור הקנוני — ה-PageModel במאוחד
@@ -455,18 +762,40 @@ function createApp(doc, opts = {}) {
       // **S1-ה/U-2 (תכנית אב §7.1):** כל תוצאת עימוד מציגה hash, שימור, עמודים
       // וזמן ריצה; הפרטים המלאים (מזהה ריצה, hash קלט, גרסה) ב-tooltip של הצ'יפ.
       status.setRunInfo({
-        jobId, layoutHash: result.layoutHash, contentHashIn: result.contentHashIn || null,
+        jobId, layoutHash: result.layoutHash, modelHash: result.modelHash || null, contentHashIn: result.contentHashIn || null,
         pages: canonicalPages().length, ms: perf.now() - started,
         contentPreserved: result.contentPreserved, engineVersion
       });
+      // **T3.6 (30.11 — D-119 "fonts-resolved מוצג למשתמש ב-no-fonts"):** אירוע
+      // החלטת-הגופנים של המנוע נחשף למשתמש: מצב ללא-גופנים-רשומים ⇒ הודעת
+      // אזהרה מפורשת (מדידה בטבלאות קירוב); נפילות/בלתי-פתורים גם כשרשומים
+      // קיימים ⇒ הודעה. הפירוט המלא (תפקידים/רשימות) נשאר ב-trace של לשונית
+      // הבדיקה — כאן התצוגה הגלויה בלבד. אין שינוי פריסה (קריאת אירוע בלבד).
+      try {
+        const frEv = (result.trace && Array.isArray(result.trace.events)
+          ? result.trace.events : []).find((ev) => ev && ev.label === 'fonts-resolved');
+        if (frEv && frEv.payload) {
+          const fr = frEv.payload;
+          if (fr.anyRegistered === false) {
+            status.setNotice('מדידה ללא גופנים רשומים (D-119): כל התפקידים נפלו לברירות מחדל — מדידה בטבלאות מכוילות. פירוט ב-trace של לשונית הבדיקה.');
+          } else if (fr.unresolvedCount > 0 || fr.fallbackCount > 0) {
+            status.setNotice(`החלטת גופנים (D-119): ${fr.resolvedCount} נפתרו · ${fr.fallbackCount} בנפילה · ${fr.unresolvedCount} בלתי-פתורים — פירוט ב-trace.`);
+          }
+        }
+      } catch (eFr) { /* תצוגה בלבד — אין הפלה */ }
     }).catch((e) => {
       const msg = e && e.message ? e.message : String(e);
       // **S5.2:** בקשה שהוחלפה/בוטלה (single-flight) — ה-Worker הוזרם מחדש והבקשה
       // שירשרה אותה כבר בדרך; זו אינה שגיאת מנוע אמיתית ואין להציג "שגיאה" למשתמש.
       if (msg === RESTART_ERROR) return;
       status.setEngineState('error', { message: msg });
+      // **שלב G (29.11, בדיקה חיה):** כישלון עימוד השאיר את הדגלים מאופסים
+      // (heavyDirty=false) בעוד התוצאה המוצגת ישנה מול ההגדרות — הייצוא היה
+      // מוציא בשקט את התוצאה הישנה (פער שקט תצוגה↔ייצוא, בדיוק מה ש-S5.2
+      // נועד למנוע). כישלון ⇒ התוצאה מיושנת ⇒ ⚡ חוזר עד עימוד מוצלח.
+      if (result) markHeavyDirty('העימוד נכשל — התוצאה המוצגת ישנה (⚡ לניסיון חוזר)');
     });
-    return started;
+    });
   }
 
   /** **S1-ה/U-1:** ביטול מפורש של העימוד הפעיל — כפתור ⏹ בפס המצב (גלוי רק בזמן
@@ -474,6 +803,7 @@ function createApp(doc, opts = {}) {
    * — כאן רק הקריאה והחזרת המצב לפנוי. התוצאה המבוטלת אינה מיושמת (ההבטחה
    * נדחית ב-RESTART_ERROR או נפרדת כ-cancelled — שני הנתיבים שקטים ב-S5.2). */
   function onCancelTypeset() {
+    cancelRecommendations({ userInitiated: false });
     try { if (engine && typeof engine.cancel === 'function') engine.cancel(); } catch (e) { /* best-effort */ }
     status.setEngineState('idle');
   }
@@ -484,12 +814,16 @@ function createApp(doc, opts = {}) {
       // **S6.0 (R8-M1 — ספר רפאים):** ביטול עימוד ממריץ לפני הניקוי —
       // בעבר תוצאה שהגיעה אחרי הניקוי "החייתה" את המסמך שנמחק (עמודים
       // מוצגים מול עורך ריק; ייצוא רץ על טקסט ריק).
+      cancelRecommendations({ userInitiated: false });
       try { if (engine && typeof engine.cancel === 'function') engine.cancel(); } catch (e) { /* best-effort */ }
       text = '';
       editor.setText('');
+      // **D-121 (הכרעה #4):** ניקוי המסמך מנקה גם את נכסי התמונות שלו
+      // (נכסים ללא מסמך = זיכרון תקוע; ההפרדה לפי מסמך תיעשה בשמירת
+      // פרויקט). היעדר ניקוי היה משאיר בתים לנצח בעורך ריק.
+      try { docAssetBytes.clear(); docAssetResolver = new AssetResolver(); } catch (e) { /* best-effort */ }
       result = null;
-      pageModelObj = null; // **פרוסה 2:** ניקוי המודל עם המסמך
-      engineProfile = 'legacy'; // **פרוסה 3:** איפוס הפרופיל עם המסמך
+      pageModelObj = null; // **פרוסה 2:** ניקוי המודל עם המסמך (engineProfile קבוע — המנוע היחיד הוא המאוחד)
       caretMapObj = null;
       preview.setResult({ pages: [], report: { findings: [], counts: {} }, trace: { events: [] }, tokens: [], droppedEvents: 0 }, settings);
       testing.setResult({ pages: [], report: { findings: [], counts: {} }, trace: { events: [] }, tokens: [], droppedEvents: 0 });
@@ -498,11 +832,13 @@ function createApp(doc, opts = {}) {
       status.setPending({ light: false, heavy: false });
       status.setEngineState('idle');
       status.setRunInfo({}); // **S1-ה/U-2:** ניקוי המסמך מרוקן גם את מידע הריצה
+      resetModelDiagnostics(); // **T1.2:** ניקוי המסמך מאפס גם את מונה האבחונים
       return;
     }
-    if (action === 'paste' || action === 'import-txt' || action === 'open') {
+    if (action === 'paste' || action === 'import-txt' || action === 'open' || action === 'insert-text') {
       text = String(payload != null ? payload : '');
-      editor.setText(text);
+      // insert-text (D-121): הטקסט כבר הוזרק לעורך במקום הסמן — רק סנכרון.
+      if (action !== 'insert-text') editor.setText(text);
       onExplicitRetypeset(); // פעולת מסמך מפורשת — נתיב מיידי (progress מוצג)
     }
   }
@@ -520,16 +856,100 @@ function createApp(doc, opts = {}) {
   }
   // ================= סוף פער 1 =================
 
+  // ================= D-117-ב: הקובץ הגדול (very_long — D-98) =================
+  /** טעינת הקורפוס הראשי בלחיצה: הורדת _vl.txt מהאתר (לצד הבאנדלים) ופתיחתו
+   *  דרך פעולת המסמך המפורשת ('open') — נתיב מיידי מוכח (F-06). כשל הורדה
+   *  (מקומי/אופליין) ⇒ הודעה ברורה בעברית; לחיצה כפולה נעולה בזמן ההורדה. */
+  let vlLoading = false;
+  function onOpenVeryLongDocument() {
+    if (vlLoading) return;
+    if (typeof opts.fetchVeryLongDocument !== 'function') {
+      status.setNotice('הקובץ הגדול אינו זמין בסביבה זו.');
+      return;
+    }
+    vlLoading = true;
+    status.setEngineState('busy');
+    status.setNotice('מוריד את הקובץ הגדול ("מקום בינה", 3.4MB)…');
+    Promise.resolve()
+      .then(() => opts.fetchVeryLongDocument())
+      .then((text) => {
+        vlLoading = false;
+        if (text == null || String(text).trim() === '') {
+          status.setEngineState('idle');
+          status.setNotice('הורדת הקובץ הגדול נכשלה — הקובץ לא נמצא באתר. נסו לרענן את הדף.');
+          return;
+        }
+        onDocumentAction('open', String(text));
+        const words = String(text).split(/\s+/).filter(Boolean).length;
+        status.setNotice(`הקובץ הגדול נטען — "מקום בינה", ${words.toLocaleString('he-IL')} מילים. מתבצע עימוד…`);
+      })
+      .catch((e) => {
+        vlLoading = false;
+        status.setEngineState('idle');
+        status.setNotice('הורדת הקובץ הגדול נכשלה: ' + (e && e.message ? e.message : e));
+      });
+  }
+
   // ================= מדיניות שינויי הגדרות (D-64) =================
 
   function onSettingChanged(key, value) {
+    const definition = findKey(key);
+    if (branchProfile === 'unified' && definition && definition.unifiedSupport === false) {
+      settingsPanel.refreshValues();
+      status.setNotice(`ההגדרה «${key}» עדיין אינה מחוברת למודל המאוחד; השינוי לא הוחל ולא ישנה את הפלט.`);
+      return;
+    }
     settings[key] = value;
+    // **D-05 — גופן מקומי:** הגדרת גופן שמשפחתה מקומית נטענת מ-IndexedDB
+    // (רישום דו-צדדי מיד — מדידה אמיתית לפני העימוד, D-119); אין פנייה לספרייה.
+    const isLocalFontValue = /-(font)$/.test(key) && value && localFonts.has(value);
+    if (isLocalFontValue) {
+      localFonts.ensureRegistered(value).catch(() => { /* נדווח בהודעה */ });
+    }
+    // **D-03 — מתג העורך (ממשק בלבד):** הפעלה/כיבוי מיידי של שכבת-העל — בלי
+    // עימוד (המפתח אינו נצרך במנוע; ההחלה הכבדה של הרישום היא טכנית בלבד).
+    if (key === 'enable-shaar-box-editor') {
+      shaarBoxEditor.setEnabled(value !== false);
+    }
+    // **D-10 / X-07 — פרופיל איזון (balance-profile):** המנוע קורא את הפרופיל
+    // עצמו (stageBounds ב-balancing); המילוי כאן הוא כנות ממשק — המחוונים
+    // מציגים את הערכים שבתוקף (spec-85-120 ממלא את טווחי המפרט; current
+    // מחזיר את ברירות המחדל; custom אינו נוגע — הערכים הידניים נשארים).
+    if (key === 'balance-profile') {
+      if (value === 'spec-85-120' || value === 'current') {
+        for (const stage of ['word-spacing', 'letter-spacing', 'heading-spacing']) {
+          const bounds = value === 'spec-85-120'
+            ? SPEC_BOUNDS[stage]
+            : [findKey(`aq-${stage}-min`).default, findKey(`aq-${stage}-max`).default];
+          settings[`aq-${stage}-min`] = bounds[0];
+          settings[`aq-${stage}-max`] = bounds[1];
+        }
+        settingsPanel.refreshValues();
+      }
+    }
+    // **D-10 / X-09 — תבנית כותרות עליונות (header-preset):** המנוע קורא את
+    // התבנית (buildHeader); המילוי מסנכרן את בוררי המקורות בלוח — two-headings
+    // לפי המפה הקנונית, split-title לברירות המחדל, custom אינו נוגע.
+    if (key === 'header-preset') {
+      if (value === 'two-headings' || value === 'split-title') {
+        const two = value === 'two-headings';
+        for (const side of ['recto', 'verso']) {
+          for (const pos of ['right', 'center', 'left']) {
+            const id = `header-${side}-${pos}-source`;
+            settings[id] = two
+              ? HEADER_PRESET_SOURCES.twoHeadings[pos]
+              : findKey(id).default;
+          }
+        }
+        settingsPanel.refreshValues();
+      }
+    }
     // **03.11 (EXT-14):** בחירת גופן מהספרייה — טעינה חיה (FontFace לתצוגה +
     // registerFont במנוע למדידת font-metrics ולייצוא PDF). כישלון טעינה אינו
     // חוסם: המערכת נופלת לגופן המערכת (מתועד בהודעה).
     // **EXT-14 (05.11):** הודעה מדויקת לפי סיווג האמת — משפחה מהקטלוג המורחב
     // (קובץ WOFF2 במקור, לא מוטמע) מדווחת בשמה הנכון; לא כל "מחוץ לספרייה".
-    if (/-(font)$/.test(key) && value && opts.imudLibrary) {
+    if (/-(font)$/.test(key) && value && opts.imudLibrary && !isLocalFontValue) {
       const fontSt = typeof opts.imudLibrary.fontStatus === 'function' ? opts.imudLibrary.fontStatus(value) : null;
       opts.imudLibrary.loadFont(value).then((buf) => {
         if (!buf) {
@@ -541,8 +961,28 @@ function createApp(doc, opts = {}) {
       }).catch(() => { /* כבר דווח בהודעה */ });
     }
     if (classifyChange(key) === 'light') scheduleLightRefresh();
-    else markHeavyDirty();
+    else { markHeavyDirty(); scheduleApplyRefresh(key); }
     schedulePersistSettings(); // **פער 2 (S6.1):** כל שינוי הגדרה נשמר (SRS §17.1)
+  }
+
+  /** **D-10 / X-18 — אופן החלה (apply-mode):** manual (ברירת המחדל, כמו היום —
+   * ‏D-64/F-06): שינוי כבד ממתין ל-⚡. live-light — שערים/רקעים/עיטורים
+   * (פאנלים THEMES/ORNAMMENTS + background-*) מתעמדים חי; live-all — כל
+   * שינוי כבד מתעמד חי. העימוד מרוכז (אותו debounce של השינויים הקלים). */
+  const APPLY_PANEL_KEYS = new Set([REG_PANELS.THEMES, REG_PANELS.ORNAMENTS]);
+  const DEFS_BY_ID = new Map(getSettingDefs().map((d) => [d.id, d]));
+  let applyTimer = null;
+  function isVisualChromeKey(key) {
+    if (/^background-/.test(key)) return true;
+    const def = DEFS_BY_ID.get(key);
+    return !!(def && APPLY_PANEL_KEYS.has(def.panel));
+  }
+  function scheduleApplyRefresh(key) {
+    const mode = settings['apply-mode'];
+    if (mode !== 'live-light' && mode !== 'live-all') return;
+    if (mode === 'live-light' && !isVisualChromeKey(key)) return;
+    if (applyTimer != null) clearTimeout(applyTimer);
+    applyTimer = setTimeout(() => { applyTimer = null; onExplicitRetypeset(); }, getDebounceMs(settings));
   }
 
   /** רינדור־מחדש קל: מרוכז לפי debounce-light-change-ms (D-44) — בלי מנוע. */
@@ -583,10 +1023,20 @@ function createApp(doc, opts = {}) {
 
   // ================= S11: ייבוא DOCX + החלת המלצות =================
 
-  /** ייבוא קובץ DOCX (בתים) — המרה במקור היחיד; סירוב פורמט = הודעה עברית בלי קריסה (חוק 14). */
+  /** ייבוא קובץ DOCX (בתים) — המרה במקור היחיד; סירוב פורמט = הודעה עברית בלי קריסה (חוק 14).
+   * **P1 (ייבוא תמונות DOCX — D-107ג):** הנכסים שחולצו מה-medialibrary נרשמים בשני
+   * המאגרים (resolver לעימוד/ייצוא + מפת בתים לתצוגה/HTML) **לפני** פתיחת הטקסט —
+   * העימוד המיידי של 'open' רואה אותם. פתיחת ייבוא חדשה מחליפה את נכסי המסמך
+   * (אין השארות מהמסמך הקודם) — אותו דפוס כמו openProjectZipFile. */
   function importDocxFile(bytes, fileName) {
     const res = importDocx(bytes, fileName);
     if (res.ok) {
+      if (Array.isArray(res.assets) && res.assets.length) {
+        setDocumentAssets(res.assets);
+      } else {
+        // ייבוא ללא תמונות — ניקוי נכסי המסמך הקודם (המסמך מוחלף כולו)
+        try { docAssetBytes.clear(); docAssetResolver = new AssetResolver(); } catch (e) { /* best-effort */ }
+      }
       onDocumentAction('open', res.text); // נתיב מיידי (progress מוצג)
       status.setNotice(res.message);
     } else {
@@ -608,6 +1058,128 @@ function createApp(doc, opts = {}) {
     return true;
   }
 
+  // **B-01 (D-134 / Q-REC):** המלצות עריכה מופרדות מהעימוד — תצוגה מיידית,
+  // חישוב שקט ברקע ב-requestIdleCallback רק לפרקים/מסמכים עם ממצאים (עד 200 עמ׳),
+  // וכפתור ידני «חשב המלצות» + ביטול שיתופי «בטל» בלשונית הבדיקה.
+  const REC_QUALIFYING_KINDS = new Set(['runt-line', 'column-imbalance', 'containment']);
+  const REC_MAX_PAGES_GUARD = 200;
+  let recIdleHandle = null;
+  let recIdleUsesRic = false;
+  let recRequestGen = 0;
+
+  function clearScheduledRecommendations() {
+    if (recIdleHandle == null) return;
+    try {
+      if (recIdleUsesRic && typeof globalThis.cancelIdleCallback === 'function') {
+        globalThis.cancelIdleCallback(recIdleHandle);
+      } else {
+        clearTimeout(recIdleHandle);
+      }
+    } catch (_) { /* best-effort */ }
+    recIdleHandle = null;
+    recIdleUsesRic = false;
+  }
+
+  function cancelRecommendations({ userInitiated = false } = {}) {
+    clearScheduledRecommendations();
+    recRequestGen++;
+    try {
+      if (engine && typeof engine.cancelRecommendations === 'function') engine.cancelRecommendations();
+    } catch (_) { /* best-effort */ }
+    if (testing && typeof testing.setRecommendationsState === 'function') {
+      testing.setRecommendationsState('idle');
+    }
+    if (userInitiated && testing && typeof testing.setRecommendations === 'function') {
+      testing.setRecommendations({ computed: false, reason: 'cancelled', recommendations: [], rejected: 0, dryRuns: 0 });
+    }
+  }
+
+  function hasQualifyingFindings(res) {
+    const findings = res && res.report && Array.isArray(res.report.findings) ? res.report.findings : [];
+    for (const f of findings) {
+      if (f && f.status !== 'resolved' && REC_QUALIFYING_KINDS.has(f.kind)) return true;
+    }
+    return false;
+  }
+
+  function runRecommendations({ force = false, background = false } = {}) {
+    clearScheduledRecommendations();
+    if (!result || !engine || typeof engine.requestRecommendations !== 'function') return null;
+    const myGen = ++recRequestGen;
+    const myTypesetGen = typesetGen;
+    testing.setRecommendationsState('running', background ? 'מחשב המלצות ברקע…' : 'מחשב המלצות עריכה…');
+    const req = engine.requestRecommendations({
+      force: force === true,
+      onProgress: (info) => {
+        if (myGen !== recRequestGen || myTypesetGen !== typesetGen) return;
+        testing.setRecommendationsState('running', `מחשב המלצות עריכה (ניסיון ${info.dryRun} מתוך ${info.maxDryRuns})…`);
+      }
+    });
+    req.promise.then((recs) => {
+      if (myGen !== recRequestGen || myTypesetGen !== typesetGen) return;
+      testing.setRecommendationsState('idle');
+      testing.setRecommendations(recs || null);
+    }).catch((e) => {
+      if (myGen !== recRequestGen || myTypesetGen !== typesetGen) return;
+      const msg = e && e.message ? e.message : String(e);
+      if (msg === RESTART_ERROR) { testing.setRecommendationsState('idle'); return; }
+      testing.setRecommendationsState('error', 'שגיאה בחישוב המלצות: ' + msg);
+    });
+    return req;
+  }
+
+  function scheduleBackgroundRecommendations() {
+    clearScheduledRecommendations();
+    if (!result) return;
+    // אם המלצות כבר צורפו לתוצאה (קריאה ישירה עם wantRecommendations=true) — מציגים אותן כמות שהן.
+    if (result.recommendations) {
+      testing.setRecommendations(result.recommendations);
+      testing.setRecommendationsState('idle');
+      return;
+    }
+    const pages = canonicalPages();
+    if (pages.length > REC_MAX_PAGES_GUARD) {
+      // מעל 200 עמ׳ — הצגת סיבת השומר בעברית מיד, בלי שום עימוד ניסיון.
+      testing.setRecommendations({
+        computed: false,
+        reason: `doc-size-guard:${pages.length}>${REC_MAX_PAGES_GUARD}`,
+        guardPages: pages.length,
+        guardLimit: REC_MAX_PAGES_GUARD,
+        recommendations: [],
+        rejected: 0,
+        dryRuns: 0
+      });
+      testing.setRecommendationsState('idle');
+      return;
+    }
+    if (!hasQualifyingFindings(result)) {
+      testing.setRecommendations({ computed: true, reason: 'no-qualifying-findings', recommendations: [], rejected: 0, dryRuns: 0 });
+      testing.setRecommendationsState('idle');
+      return;
+    }
+    testing.setRecommendations(null);
+    if (!engine || typeof engine.requestRecommendations !== 'function') {
+      testing.setRecommendationsState('idle');
+      return;
+    }
+    // **D-134 (Q-REC):** הספר כבר הוצג מיד — מתזמנים חישוב שקט ברקע רק כשיש ממצאים, עם ביטול.
+    const myTypesetGen = typesetGen;
+    testing.setRecommendationsState('scheduled', 'מתוזמן חישוב המלצות שקט ברקע…');
+    const trigger = () => {
+      recIdleHandle = null;
+      recIdleUsesRic = false;
+      if (myTypesetGen !== typesetGen || !result || (engine && engine.busy)) return;
+      runRecommendations({ force: false, background: true });
+    };
+    if (typeof globalThis.requestIdleCallback === 'function') {
+      recIdleUsesRic = true;
+      recIdleHandle = globalThis.requestIdleCallback(trigger, { timeout: 1500 });
+    } else {
+      recIdleUsesRic = false;
+      recIdleHandle = setTimeout(trigger, 100);
+    }
+  }
+
   // ================= S12: ייצוא (HTML עצמאי / PDF / ZIP) =================
 
   /** בקשת ייצוא — קריאה בלבד (F-06: אין עימוד/אין שינוי מצב); הפלט דרך opts.onExportFile
@@ -626,13 +1198,38 @@ function createApp(doc, opts = {}) {
         status.setNotice('ייצוא PDF דורש גופן TTF — לגופן שנבחר לא נמצא קובץ מוטמע. נא לבחור גופן מהסט המוטמע או לטעון TTF.');
         return { ok: false, reason: 'no-embedded-font' };
       }
-      const res = await engine.requestExport({ kind: 'pdf', text, settings, fontBytes: font.bytes, fontName: font.name });
+      // **W-8 (29.11) + ביקורת 29.11 ממצאים 3.1–3.3:** רקעי העמודים מרוכבים
+      // כאן, בתהליך הראשי (HTMLImageElement מפענח גם SVG; ה-Worker אינו
+      // יכול) — כל שכבות הרקע בהרכבה אחת עם האלפא האמיתית (בסיס לבן =
+      // צבע העמוד ב-PDF), וטעינת נכס מכל URI שהדפדפן טוען. כישלון נכס
+      // אינו מושתק עוד ב-info בלבד — נאסף ומוצג למשתמש כאזהרה גלויה
+      // (ממצא 3.3).
+      let svgRasters = null;
+      const bgFailures = [];
+      if (pageModelObj) {
+        try {
+          const { rasterizeSvgBackgroundInks } = require('../engine/output/svg-raster');
+          svgRasters = await rasterizeSvgBackgroundInks(pageModelObj, {
+            onFailure: (f) => { if (bgFailures.length < 20) bgFailures.push(f); }
+          });
+          if (!svgRasters || !Object.keys(svgRasters).length) svgRasters = null;
+        } catch (e) { svgRasters = null; }
+      }
+      const res = await engine.requestExport({ kind: 'pdf', text, settings, fontBytes: font.bytes, fontName: font.name, svgRasters });
       if (opts.onExportFile) opts.onExportFile('pdf', res.bytes, 'book.pdf');
       const fbNote = font.fallbackFor
         ? ` (הגופן «${font.fallbackFor}» אינו בספרייה — הוטמע «${font.name}» במקומו)`
         : '';
-      status.setNotice(`יוצא PDF — ${res.info && res.info.pages ? res.info.pages : '?'} עמודים, ${res.info && res.info.outline ? res.info.outline : 0} סימניות, טקסט נבחר.${fbNote}`);
-      return { ok: true, kind: 'pdf', data: res.bytes, info: res.info };
+      // **ממצא 3.3 — אזהרה גלויה:** נכס רקע שלא פוענח ⇒ הייצוא יצא חסר
+      // אותו דיו; המשתמש חייב לדעת (לא רק אבחון פנימי ב-info.w8).
+      if (bgFailures.length) {
+        const pagesList = [...new Set(bgFailures.map((f) => f.page))].slice(0, 5).join(', ');
+        const slotsList = [...new Set(bgFailures.map((f) => f.slot))].join('/');
+        status.setNotice(`אזהרה: ${bgFailures.length} נכסי רקע (${slotsList}) לא פוענחו ואינם ב-PDF — עמודים ${pagesList}${bgFailures.length > 5 ? ' ועוד' : ''}. בדקו את הגדרות הרקע/הטקסטורה (קובץ פגום או כתובת בלתי נגישה).`);
+      } else {
+        status.setNotice(`יוצא PDF — ${res.info && res.info.pages ? res.info.pages : '?'} עמודים, ${res.info && res.info.outline ? res.info.outline : 0} סימניות, טקסט נבחר.${fbNote}`);
+      }
+      return { ok: true, kind: 'pdf', data: res.bytes, info: res.info, bgFailures };
     } catch (e) {
       status.setNotice('ייצוא PDF נכשל: ' + (e && e.message ? e.message : String(e)));
       return { ok: false, error: String(e && e.message || e) };
@@ -641,9 +1238,16 @@ function createApp(doc, opts = {}) {
 
   async function runRemoteZipExport() {
     try {
-      const res = await engine.requestExport({ kind: 'zip', text, settings, extensions: extensions.getBundle ? extensions.getBundle() : null });
+      // **29.11 (השלמת D-121 — §7.4.1):** נכסי תמונות המסמך נשמרים כעת בחבילה
+      // (assets/<path>) — אותם בתים שהועברו לעימוד/הוצגו/הוטמעו. מערך
+      // {path,bytes} — structured-clone ל-Worker, בלי מצב משותף.
+      const docAssets = [];
+      for (const [p, b] of docAssetBytes) docAssets.push({ path: p, bytes: b });
+      const res = await engine.requestExport({ kind: 'zip', text, settings, extensions: extensions.getBundle ? extensions.getBundle() : null, ...(docAssets.length ? { docAssets } : {}) });
       if (opts.onExportFile) opts.onExportFile('zip', res.bytes, 'book-project.zip');
-      status.setNotice('יוצאה חבילת פרויקט ZIP (מסמך+הגדרות+הרחבות+ערכה).');
+      status.setNotice(docAssets.length
+        ? `יוצאה חבילת פרויקט ZIP (מסמך+הגדרות+הרחבות+ערכה+${docAssets.length} תמונות).`
+        : 'יוצאה חבילת פרויקט ZIP (מסמך+הגדרות+הרחבות+ערכה).');
       return { ok: true, kind: 'zip', data: res.bytes };
     } catch (e) {
       status.setNotice('ייצוא ZIP נכשל: ' + (e && e.message ? e.message : String(e)));
@@ -661,31 +1265,32 @@ function createApp(doc, opts = {}) {
       status.setNotice('קיימים שינויים שלא הוחלו — הפעילו עימוד (⚡) לפני ייצוא');
       return { ok: false, kind, reason: 'dirty' };
     }
-    const { exportHtml, exportPdf, exportProjectZip } = require('../engine/output/export-api');
+    // **W-2 (השלמת 9c.4):** exportHtml של המורשת הוסר מה-destructure — ה-HTML
+    // נוצר מה-PageModel בלבד (exportHtmlFromModel).
+    const { exportHtmlFromModel, exportProjectZip } = require('../engine/output/export-api');
     try {
       if (kind === 'html') {
         const fontCss = (typeof opts.getExportFontCss === 'function' && opts.getExportFontCss()) || '';
-        // **פרוסה 4 (§3 — HTML מה-PageModel):** בפרופיל המאוחד הייצוא מהמודל
-        // שכבר חושב — אותו מקרין כמו התצוגה החיה; אין typeset נוסף. חסר-מודל
-        // = כשל מפורש (אין נפילה לייצוא מהתוצאה הגולמית — §3). legacy ממשיך
-        // בנתיב הקיים עד שלב 9 (תקופת המעבר, כמו בתצוגה).
-        if (engineProfile === 'unified') {
-          if (!pageModelObj) {
-            status.setNotice('ייצוא HTML בפרופיל המאוחד דורש PageModel — אין נתיב חלופי (הפעילו עימוד מחדש).');
-            return { ok: false, kind, reason: 'no-page-model' };
-          }
-          const { exportHtmlFromModel } = require('../engine/output/export-api');
-          const html = exportHtmlFromModel(pageModelObj, settings, doc, { title: (result.metadata && result.metadata['ספר']) || 'ספר', fontCss });
-          if (opts.onExportFile) opts.onExportFile('html', html, 'book.html');
-          status.setNotice('יוצא HTML עצמאי מה-PageModel (חד־קובץ, offline, אין עימוד שני).');
-          return { ok: true, kind, data: html };
+        // **פרוסה 4 (§3 — HTML מה-PageModel):** המנוע המאוחד מייצא מהמודל
+        // שכבר חושב — אותו מקרין כמו התצוגה החיה; אין typeset נוסף.
+        // חסר-מודל = כשל מפורש (אין נפילה לייצוא מהתוצאה הגולמית).
+        if (!pageModelObj) {
+          status.setNotice('ייצוא HTML דורש PageModel — אין נתיב חלופי (הפעילו עימוד מחדש).');
+          return { ok: false, kind, reason: 'no-page-model' };
         }
-        // **9c.2/9c.4-marker:** נתיב מורשת — צריכת result.pages הגולמיים.
-        // יוסר עם הסרת המנוע ב-9c.4; עד אז האתחול בפרופיל המורשת זקוק לו.
-        // אין fallback בנתיב המאוחד — PageModel חסר = שגיאה מפורשת (לעיל).
-        const html = exportHtml(result, settings, doc, { title: (result.metadata && result.metadata['ספר']) || 'ספר', fontCss });
+        const html = exportHtmlFromModel(pageModelObj, settings, doc, {
+          title: (result.metadata && result.metadata['ספר']) || 'ספר',
+          // **D-121 (הכרעה #4):** פותר נכסי-תמונה ל-data:URI מוטמע — ה-HTML
+          // העצמאי offline שלם (תמונות המסמך מוטמעות בתוך הקובץ).
+          resolveDocumentAsset: (ref) => resolveDocumentAssetUri(ref),
+          fontCss,
+          // **שלב G (29.11 — TYP-SHAPING-01):** אותו ספק גופנים מעוצבים כמו התצוגה
+          // החיה — ה-HTML המיוצא מקרין את אותם GID-ים/מיקומים מאותו PageModel.
+          shapedGlyphs: (opts.imudLibrary && typeof opts.imudLibrary.shapedFontProvider === 'function')
+            ? opts.imudLibrary.shapedFontProvider() : null
+        });
         if (opts.onExportFile) opts.onExportFile('html', html, 'book.html');
-        status.setNotice('יוצא HTML עצמאי (חד־קובץ, offline).');
+        status.setNotice('יוצא HTML עצמאי מה-PageModel (חד־קובץ, offline, אין עימוד שני).');
         return { ok: true, kind, data: html };
       }
       if (kind === 'pdf') {
@@ -706,28 +1311,18 @@ function createApp(doc, opts = {}) {
           status.setNotice('ייצוא PDF דורש גופן מוטמע — נא לטעון גופן (TTF) בהגדרות המסמך.');
           return { ok: false, reason: 'no-embedded-font' };
         }
-        // **9c.1 (אין עימוד שני):** הנתיב המקומי (Node/בדיקות) מייצא בפרופיל
-        // המאוחד מה-PageModel שכבר חושב — כמו הנתיב החי ב-Worker. חסר-מודל
-        // (או שאין תוצאת עימוד כלל — הפרופיל עודנו ברירת המחדל) = כשל מפורש;
-        // אין נפילה שקטה ל-exportPdf שמעמד מחדש. פרופיל המורשת ממשיך בנתיב
-        // הקיים עד 9c.4 (הסרת המנוע).
-        if (engineProfile === 'unified' || !result) {
-          if (!pageModelObj) {
-            status.setNotice('ייצוא PDF דורש PageModel — אין נתיב חלופי (הפעילו עימוד קודם).');
-            return { ok: false, kind, reason: 'no-page-model' };
-          }
-          const { exportPdfFromModel } = require('../engine/output/export-api');
-          const res = exportPdfFromModel(pageModelObj, settings, opts.embeddedFont);
-          if (!res.ok) { status.setNotice('ייצוא PDF נכשל: ' + res.error); return res; }
-          if (opts.onExportFile) opts.onExportFile('pdf', res.bytes, 'book.pdf');
-          status.setNotice(`יוצא PDF מה-PageModel — ${res.info.pages} עמודים, ${res.info.outline} סימניות, טקסט נבחר.`);
-          return { ok: true, kind, data: res.bytes, info: res.info };
+        // **המנוע המאוחד בלבד:** ייצוא מה-PageModel שכבר חושב — כמו הנתיב החי ב-Worker.
+        // חסר-מודל (או שאין תוצאת עימוד כלל) = כשל מפורש; אין נפילה שקטה לעימוד מחדש.
+        if (!pageModelObj) {
+          status.setNotice('ייצוא PDF דורש PageModel — אין נתיב חלופי (הפעילו עימוד קודם).');
+          return { ok: false, kind, reason: 'no-page-model' };
         }
-        // **9c.4-marker:** נתיב מורשת — יוסר עם הסרת המנוע ב-9c.4.
-        const res = exportPdf(text, settings, opts.embeddedFont);
+        const { exportPdfFromModel } = require('../engine/output/export-api');
+        const res = exportPdfFromModel(pageModelObj, settings, opts.embeddedFont);
         if (!res.ok) { status.setNotice('ייצוא PDF נכשל: ' + res.error); return res; }
         if (opts.onExportFile) opts.onExportFile('pdf', res.bytes, 'book.pdf');
-        status.setNotice(`יוצא PDF — ${res.info.pages} עמודים, ${res.info.outline} סימניות, טקסט נבחר.`);
+        // **D-12 (N-5):** הצהרת קישורי ההערות בהודעת הייצוא (השמטה מוצהרת — skipped)
+        status.setNotice(`יוצא PDF מה-PageModel — ${res.info.pages} עמודים, ${res.info.outline} סימניות, טקסט נבחר${Number(res.info.noteLinks) > 0 ? `, ${res.info.noteLinks} קישורי הערות` : ''}${Number(res.info.noteLinksSkipped) > 0 ? ` (${res.info.noteLinksSkipped} הערות בלי זיווג סמן)` : ''}.`);
         return { ok: true, kind, data: res.bytes, info: res.info };
       }
       if (kind === 'zip') {
@@ -739,7 +1334,9 @@ function createApp(doc, opts = {}) {
           return { ok: true, kind, pending: true };
         }
         const bytes = exportProjectZip(text, settings, {
-          extensions: extensions.getBundle ? extensions.getBundle() : null
+          extensions: extensions.getBundle ? extensions.getBundle() : null,
+          // **29.11 (§7.4.1):** נכסי התמונות בחבילה — גם בנתיב ה-Node הישיר
+          docAssets: (() => { const out = []; for (const [p, b] of docAssetBytes) out.push({ path: p, bytes: b }); return out; })()
         });
         if (opts.onExportFile) opts.onExportFile('zip', bytes, 'book-project.zip');
         status.setNotice('יוצאה חבילת פרויקט ZIP (מסמך+הגדרות+הרחבות+ערכה).');
@@ -753,11 +1350,10 @@ function createApp(doc, opts = {}) {
   }
 
 
-  /** **9c.3:** מערך העמודים הקנוני של התוצאה הנוכחית — לפי הפרופיל:
-   * unified ⇒ עמודי ה-PageModel בלבד (מקור האמת לגיאומטריה ולתוכן);
-   * legacy ⇒ result.pages (ענף 9c.4-marker — עד הסרת המנוע). כל צרכן
-   * ה-UI (מחוונים, מפת שבירות, סמן↔עמוד) נגזר מכאן — אין תלות סמויה
-   * ב-result.pages כשהפרופיל המאוחד פעיל. */
+  /** **9c.3 + W-2 (השלמת 9c.4):** מערך העמודים הקנוני של התוצאה הנוכחית —
+   * עמודי ה-PageModel בלבד (מקור האמת לגיאומטריה ולתוכן); אין עוד פרופיל
+   * legacy. כל צרכן ה-UI (מחוונים, מפת שבירות, סמן↔עמוד) נגזר מכאן — אין
+   * תלות סמויה ב-result.pages. */
   function canonicalPages() {
     if (engineProfile === 'unified' && pageModelObj && Array.isArray(pageModelObj.pages)) return pageModelObj.pages;
     return result ? result.pages : [];
@@ -774,7 +1370,7 @@ function createApp(doc, opts = {}) {
     // הישן (מצב תעבור מפורש עד שלב 9). ברירת המחדל החיה אינה משתנה.
     preview.setResult(result, settings, { pageModel: pageModelObj, profile: engineProfile });
     testing.setResult(result, { pageModel: pageModelObj, profile: engineProfile });
-    testing.setRecommendations(result.recommendations || null); // **S11:** המלצות עם הוכחות
+    scheduleBackgroundRecommendations(); // **B-01 (D-134):** תצוגה מיידית + חישוב ברקע/ידני בלי לחסום עימוד
     // מפת שבירות עמודים לעורך (⏎ — תצוגה בלבד, F-01) — מהמקור הקנוני (9c.3)
     const breaks = [];
     for (const pg of pages) {
@@ -784,7 +1380,10 @@ function createApp(doc, opts = {}) {
       const tok = tokId ? result.tokens.find(t => t.id === tokId) : null;
       breaks.push({
         pageIndex: pg.index,
-        firstWord: tok ? String(tok.raw || '').split(/\s+/)[0] || '' : ''
+        firstWord: tok ? String(tok.raw || '').split(/\s+/)[0] || '' : '',
+        // **T8.6 (AC-X7, 30.11):** מיקום ה-caret של פתיחת העמוד — מזין את
+        // שכבת-העל המוטמעת של העורך (תגי ⏎ בתוך הטקסט, תצוגה בלבד; F-01).
+        caret: caretMapObj && caretMapObj.pageToCaret ? caretMapObj.pageToCaret(pg.index) : null
       });
     }
     editor.setPageBreaks(breaks);
@@ -831,6 +1430,10 @@ function createApp(doc, opts = {}) {
     // מפתחות שאינם ברישום RED עוברים דרך importImudSettings (טבלת ה-disposition)
     // במקום להישאר "לא מוכרים". ערכי ui-state נשמרים ב-_legacy-ui-state (לא אובדם).
     const { getSettingDefs } = require('../engine/core/settings-registry');
+    // **W-3 (27.11) — שחזור החסר מ-2ae45b9:** הסרת המנוע המאוחד (9c.4) מחקה בטעות
+    // גם את קריאת ה-adapter הזו; legacy-settings-map.js נשאר כמתאם ייבוא הגדרות
+    // בלבד (חוזה התכנית §0.1/§13.4) והסרת הקריאה כאן שברה את טעינת תבניות
+    // המדור הקודם — מפתחות IMUD הושמטו בשקט (s10-ui/S4.6 אדום מאז). הוחזר כמו שהיה.
     const { importImudSettings } = require('../engine/core/legacy-settings-map');
     const migrated = migrate(raw.settings || {});
     const regKeys = new Set(getSettingDefs().map(r => r.id));
@@ -853,12 +1456,30 @@ function createApp(doc, opts = {}) {
       });
       legacySettings = imp.settings; // כולל _legacy-ui-state (ערכי UI נשמרים)
     }
-    const { merged, unknownKeys, issues } = mergeWithDefaults({ ...legacySettings, ...known });
+    // **F-J1 (W-5, 27.11):** sanitize בנתיב הייבוא — ערך בלתי-חוקי (enum/טווח)
+    // מתורגם דרך ה-disposition (ערך מעידן המקור) או חוזר לברירת המחדל; הפעולה
+    // מתועדת ב-issues. הערך הבלתי-חוקי אינו מגיע למנוע בשקט (נתיב אחד לכל קלט).
+    const { translateLegacyValue } = require('../engine/core/legacy-settings-map');
+    const { merged, unknownKeys, issues } = mergeWithDefaults({ ...legacySettings, ...known }, { sanitizeIllegal: true, translateValue: translateLegacyValue });
+    const unsupportedUnifiedKeys = [];
+    if (branchProfile === 'unified') {
+      for (const definition of getSettingDefs()) {
+        if (definition.unifiedSupport === false
+          && Object.prototype.hasOwnProperty.call(merged, definition.id)
+          && JSON.stringify(merged[definition.id]) !== JSON.stringify(definition.default)) {
+          unsupportedUnifiedKeys.push(definition.id);
+          delete merged[definition.id];
+        }
+      }
+    }
     for (const [k, v] of Object.entries(merged)) settings[k] = v;
+    if (unsupportedUnifiedKeys.length) {
+      status.setNotice('התבנית כוללת הגדרות שעדיין אינן נתמכות בפרופיל המאוחד; הן לא הוחלו: ' + unsupportedUnifiedKeys.join(', '));
+    }
     settingsPanel.refreshValues();
     markHeavyDirty(); // הגדרות השתנו — המשתמש יחליט מתי לעמד (⚡)
     schedulePersistSettings(); // **פער 2 (S6.1):** טעינת תבנית = שינוי הגדרות — נשמר (SRS §17.1)
-    return { unknownKeys, issues };
+    return { unknownKeys, issues, unsupportedUnifiedKeys };
   }
 
   /** **S4.6:** גובה תיבת התוכן בפועל של הגדרות העמוד הנוכחיות — להמרות אחוז⇒פיקסל
@@ -879,8 +1500,9 @@ function createApp(doc, opts = {}) {
     const ledgerSlice = (result.ledger.issues || []).filter(rec => rec.page === pageIndex || String(rec.target || '').includes(`p${pageIndex}`));
     const traceSlice = (result.trace.events || []).filter(ev => ev.pageIndex === pageIndex);
     const findingsSlice = (result.report.findings || []).filter(f => Number(f.page) === pageIndex);
-    // **9c.3:** בפרופיל המאוחד הגיאומטריה והתוכן של העמוד מה-PageModel — מקור
-    // האמת. עמודי התוצאה הגולמיים אינם נצרכים כאן עוד (המורשת ממשיך כמקודם).
+    // **9c.3 + W-2 (השלמת 9c.4):** בפרופיל המאוחד הגיאומטריה והתוכן של העמוד
+    // מה-PageModel — מקור האמת. ענף התוצאה הגולמית שלהלן הוא אבחון הגנתי
+    // בלבד (תוצאה ללא מודל לא אמורה להיווצר במנוע היחיד) — לא רנדרר.
     if (engineProfile === 'unified' && pageModelObj && Array.isArray(pageModelObj.pages)) {
       const mp = pageModelObj.pages.find(p => p.index === pageIndex);
       if (!mp) return { error: `עמוד ${pageIndex} לא נמצא ב-PageModel` };
@@ -935,6 +1557,18 @@ function createApp(doc, opts = {}) {
     };
   }
 
+  // ================= **D-05:** שחזור גופנים מקומיים בעלייה + מיזוג לבוררים =================
+  // הרשימה המקומית נטענת מ-IndexedDB ונרשמת ב-Worker/FontFace (0 בקשות רשת);
+  // כל שינוי (קליטה/הסרה) מרענן את בוררי הגופנים בלוח.
+  localFonts.onChange(() => {
+    settingsPanel.refreshFontCatalog && settingsPanel.refreshFontCatalog(catalogFontFamilies.concat(localFonts.entries()));
+  });
+  localFonts.restore().then((r) => {
+    if (r && r.count > 0) {
+      settingsPanel.refreshFontCatalog && settingsPanel.refreshFontCatalog(catalogFontFamilies.concat(localFonts.entries()));
+    }
+  }).catch(() => { /* כבר דווח בהודעה — המשך בלי גופנים מקומיים */ });
+
   // ================= מצב התחלתי =================
   status.setOffline(settings['offline-guard'] !== false);
   status.setFonts(opts.fontStatus || 'ready');
@@ -951,8 +1585,13 @@ function createApp(doc, opts = {}) {
     onCancelTypeset, // **S1-ה/U-1:** נתיב ביטול מפורש (לבדיקות/אבחון)
     scheduleLightRefresh, activateFinding, saveTemplateJson, loadTemplateJson, buildDebugJson,
     importDocxFile, applyRecommendation, // **S11:** ייבוא DOCX + החלת המלצות
+    openProjectZipFile, // **29.11 (§7.4.1):** פתיחת פרויקט ZIP (מסמך+הגדרות+הרחבות+תמונות)
     exportRequest: onExportRequest, // **S12:** ייצוא (html/pdf/zip) — קריאה בלבד
-    refreshFontCatalog: (families) => settingsPanel.refreshFontCatalog && settingsPanel.refreshFontCatalog(families), // **03.11**
+    refreshFontCatalog: (families) => { // **03.11 + ‏D-05:** הבוררים מקבלים את הספרייה המוטמעת + הגופנים המקומיים
+      catalogFontFamilies = Array.isArray(families) ? families.slice() : [];
+      settingsPanel.refreshFontCatalog && settingsPanel.refreshFontCatalog(catalogFontFamilies.concat(localFonts.entries()));
+    },
+    localFonts, // **D-05:** לבדיקות/אבחון ולשחזור בעלייה
     imudLibrary: opts.imudLibrary || null, // **03.11:** ספריית IMUD לניפוי/הרחבות
     applyLegacyDefaults, // **03.11(ד):** נתיב יחיד להחלת ברירות המקור (פאנל + אתחול)
     getState: () => ({ lightDirty, heavyDirty, lastLightRefreshMs, hasResult: !!result, pages: canonicalPages().length, layoutHash: result ? result.layoutHash : null, gen: typesetGen }),

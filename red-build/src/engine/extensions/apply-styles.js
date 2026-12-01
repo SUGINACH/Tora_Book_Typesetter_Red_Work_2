@@ -135,9 +135,14 @@ class CustomStyleCounters {
 
 /** רוחב גופן יחסי של סגנון לגוף — למדידת טווחי inline בגודל שונה. */
 function inlineSizeFactor(styleSpec, bodySizePt) {
-  if (!styleSpec || !styleSpec.fontSizePt) return 1;
+  if (!styleSpec) return 1;
   const base = Number(bodySizePt) || 14;
-  return Math.max(0.25, Number(styleSpec.fontSizePt) / base);
+  if (styleSpec.fontSizePt) return Math.max(0.25, Number(styleSpec.fontSizePt) / base);
+  // **D-14 (U-10):** גודל יחסי בנקודות — יחסי לגודל הבסיס בנקודת ההפעלה
+  if (Number.isFinite(Number(styleSpec.sizeDeltaPt)) && Number(styleSpec.sizeDeltaPt) !== 0) {
+    return Math.max(0.25, (base + Number(styleSpec.sizeDeltaPt)) / base);
+  }
+  return 1;
 }
 
 module.exports = {

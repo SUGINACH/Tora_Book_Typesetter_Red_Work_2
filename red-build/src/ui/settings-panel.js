@@ -70,7 +70,13 @@ function buildControl(doc, b, value, onChange) {
     const entries = raw.map((f) => (typeof f === 'string' ? { value: f, label: f } : f));
     const values = entries.map((e) => e.value);
     el = doc.createElement('select');
-    const opts = values.includes(value) ? entries : [{ value: String(value), label: String(value) }, ...entries];
+    let opts = values.includes(value) ? entries : [{ value: String(value), label: String(value) }, ...entries];
+    // **D-11 (D-119):** הגדרת גופן שברירת המחדל שלה ריקה = ירושה מכוונת. האפשרות
+    // הריקה נשארת בבורר תמיד, כדי שאפשר יהיה לחזור לירושה גם אחרי בחירת גופן.
+    if (b.def === '') {
+      opts = opts.filter((e) => e.value !== '');
+      opts.unshift({ value: '', label: '— ירושה (ריק) —' });
+    }
     for (const e of opts) {
       const o = doc.createElement('option');
       o.setAttribute('value', e.value);
@@ -122,6 +128,118 @@ function buildSettingsTab(doc, opts) {
   loadBtn.addEventListener('click', () => opts.onLoadTemplate && opts.onLoadTemplate());
   bar.appendChild(search); bar.appendChild(saveBtn); bar.appendChild(loadBtn);
   root.appendChild(bar);
+
+  // ---- **D-05 (U-9): גופנים מקומיים** — קובץ מהדיסק / גופני מערכת (queryLocalFonts),
+  // שמירה ב-IndexedDB בלבד (לעולם לא לרשת), רישום דו-צדדי (מדידה D-119 + FontFace).
+  if (opts.localFonts) {
+    const lf = doc.createElement('details');
+    lf.className = 'acc-panel local-fonts-panel';
+    lf.setAttribute('dir', 'rtl');
+    const lfHead = doc.createElement('summary');
+    lfHead.className = 'acc-header';
+    lfHead.textContent = '📁 גופנים מקומיים (דיסק / מערכת — נשמרים בדפדפן, לא עולים לרשת)';
+    lf.appendChild(lfHead);
+    const lfBody = doc.createElement('div');
+    lfBody.className = 'acc-body local-fonts-body';
+
+    // פעולות
+    const actions = doc.createElement('div');
+    actions.className = 'local-fonts-actions';
+    const fileInput = doc.createElement('input');
+    fileInput.setAttribute('type', 'file');
+    fileInput.setAttribute('accept', '.ttf,.otf');
+    fileInput.style.display = 'none';
+    const fileBtn = doc.createElement('button');
+    fileBtn.type = 'button'; fileBtn.className = 'btn btn--ghost';
+    fileBtn.textContent = '📁 בחר קובץ גופן (TTF)…';
+    fileBtn.addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', async () => {
+      const f = fileInput.files && fileInput.files[0];
+      fileInput.value = '';
+      if (f) { await opts.localFonts.addFromFile(f); renderList(); }
+    });
+    actions.appendChild(fileBtn); actions.appendChild(fileInput);
+
+    // גופני מערכת — Local Font Access API (בהרשאת המשתמש)
+    let systemFontData = new Map(); // family → FontData
+    const sysBtn = doc.createElement('button');
+    sysBtn.type = 'button'; sysBtn.className = 'btn btn--ghost';
+    sysBtn.textContent = '🖥 גופני מערכת…';
+    const sysSelect = doc.createElement('select');
+    sysSelect.className = 'ctl';
+    sysSelect.style.display = 'none';
+    const sysAdd = doc.createElement('button');
+    sysAdd.type = 'button'; sysAdd.className = 'btn btn--ghost';
+    sysAdd.textContent = 'הוסף את הנבחר';
+    sysAdd.style.display = 'none';
+    sysBtn.addEventListener('click', async () => {
+      sysBtn.disabled = true; sysBtn.textContent = '🖥 מאתר גופני מערכת…';
+      const r = await opts.localFonts.querySystemFonts();
+      sysBtn.disabled = false; sysBtn.textContent = '🖥 גופני מערכת…';
+      if (!r || !r.ok) {
+        const note = doc.createElement('div');
+        note.className = 'field-note';
+        note.textContent = (r && r.message) || 'איתור גופני המערכת נכשל.';
+        lfBody.querySelector('.local-fonts-note').textContent = note.textContent;
+        return;
+      }
+      systemFontData = new Map(r.fonts.map(fd => [fd.family, fd]));
+      sysSelect.innerHTML = '';
+      for (const fd of r.fonts) {
+        const o = doc.createElement('option');
+        o.setAttribute('value', fd.family);
+        o.textContent = fd.family + (fd.style ? ' (' + fd.style + ')' : '');
+        sysSelect.appendChild(o);
+      }
+      sysSelect.style.display = ''; sysAdd.style.display = '';
+    });
+    sysAdd.addEventListener('click', async () => {
+      const fam = sysSelect.value;
+      const fd = systemFontData.get(fam);
+      if (fd) { await opts.localFonts.addSystemFont(fd); renderList(); }
+    });
+    if (opts.localFonts.canQuerySystem) {
+      actions.appendChild(sysBtn); actions.appendChild(sysSelect); actions.appendChild(sysAdd);
+    }
+
+    // רשימת הגופנים המקומיים
+    const listBox = doc.createElement('div');
+    listBox.className = 'local-fonts-list';
+    function renderList() {
+      listBox.innerHTML = '';
+      const items = opts.localFonts.list();
+      if (!items.length) {
+        listBox.appendChild(Object.assign(doc.createElement('div'), {
+          className: 'field-note',
+          textContent: 'אין גופנים מקומיים. גופן שייקלט יופיע בכל בוררי הגופנים (בסימון «מקומי»), יימדד במדידת אמת ויוטמע בייצוא ה-PDF.'
+        }));
+        return;
+      }
+      for (const it of items) {
+        const row = doc.createElement('div');
+        row.className = 'local-font-row';
+        const name = doc.createElement('span');
+        name.textContent = `${it.family}${it.subfamily ? ' ' + it.subfamily : ''} (${(it.sizeBytes / 1024).toFixed(0)} ק״ב, fsType ${it.fsType})`;
+        const del = doc.createElement('button');
+        del.type = 'button'; del.className = 'btn btn--icon';
+        del.textContent = '✕';
+        del.title = 'הסר את «' + it.family + '» מהרשימה המקומית';
+        del.addEventListener('click', async () => { await opts.localFonts.remove(it.family); renderList(); });
+        row.appendChild(name); row.appendChild(del);
+        listBox.appendChild(row);
+      }
+    }
+    renderList();
+
+    const lfNote = doc.createElement('div');
+    lfNote.className = 'field-note local-fonts-note';
+    lfNote.textContent = 'הגופנים נשמרים ב-IndexedDB של הדפדפן בלבד, שורדים רענון, ולעולם לא נשלחים לרשת. פרויקט ZIP שומר הפניה בשם המשפחה בלבד (לא את הקובץ); ייצוא HTML עצמאי אינו מטמיע גופן מקומי (מגבלה מתועדת).';
+    lfBody.appendChild(actions);
+    lfBody.appendChild(listBox);
+    lfBody.appendChild(lfNote);
+    lf.appendChild(lfBody);
+    root.appendChild(lf);
+  }
 
   // ---- אקורדיון הפאנלים (מ-PANELS; לא מספר קבוע — S0) ----
   const accordion = doc.createElement('div');
@@ -221,6 +339,23 @@ function buildSettingsTab(doc, opts) {
     accordion.appendChild(section);
   }
   root.appendChild(accordion);
+  let panelsDefaultLast = null;
+  function applyPanelsDefault() {
+    const v = String(getSettings()['ui-panels-default'] || 'collapsed');
+    if (v === panelsDefaultLast) return; // לא השתנה — לא נוגעים במצב הידני של המשתמש
+    panelsDefaultLast = v;
+    const open = v === 'open';
+    for (const sec of accordion.querySelectorAll('.acc-panel')) {
+      sec.classList.toggle('open', open);
+      const h = sec.querySelector('.acc-header');
+      if (h) h.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+  }
+
+  // **D-10 / X-19:** מצב הפאנלים בעלייה — collapsed (ברירת המחדל, כמו היום:
+  // .acc-body{display:none}) או open. מופעל בעלייה וכשהערך משתנה בלבד —
+  // ריענון שגרת שינוי הגדרה אינו סוגר פאנלים שהמשתמש פתח בעצמו.
+  applyPanelsDefault();
 
   // ---- חיפוש: לפי תווית עברית / מזהה / פקד; פותח את הפאנלים הרלוונטיים ----
   let searchHits = 0;
@@ -250,6 +385,7 @@ function buildSettingsTab(doc, opts) {
   /** ריענון ערכי הבקרות אחרי שינוי חיצוני (טעינת תבנית/איפוס). */
   function refreshValues() {
     const settings = getSettings();
+    applyPanelsDefault(); // **D-10 / X-19:** ערך חדש (למשל שוחזר מהסשן) — יושם פעם אחת
     for (const fr of fieldRows) {
       const ctl = fr.row.querySelector('.ctl');
       if (!ctl) continue;
@@ -286,6 +422,44 @@ function buildSettingsTab(doc, opts) {
   }
 
   root.appendChild(Object.assign(doc.createElement('div'), { className: 'settings-count', textContent: `${BINDINGS.length} הגדרות ב־${PANELS.length} פאנלים` }));
+
+  // ---- **T8.3 (30.11 — AC-U4):** פאנל מגבלות ידועות — מוצג בממשק לפני כל
+  // השמטה/נפילה (מסמך המטרה §8: מגבלה מותרת רק אם מוצגת ומתועדת). מקור
+  // הרשימה: ISSUE_REGISTRY (שורות מגבלה מתועדות) — עדכון הרשימה מחייב עדכון
+  // הרישום באותו קומיט (כלל הגבולות §0).
+  const lim = doc.createElement('details');
+  lim.className = 'acc-panel limitations-panel';
+  lim.setAttribute('dir', 'rtl');
+  const limHead = doc.createElement('summary');
+  limHead.className = 'acc-header';
+  limHead.textContent = 'ℹ מגבלות ידועות (מוצהרות — שום דבר לא נופל בשקט)';
+  lim.appendChild(limHead);
+  const limBody = doc.createElement('div');
+  limBody.className = 'acc-body limitations-list';
+  const LIMITATIONS = [
+    ['גופני CFF/OTF (sfnt OTTO)', 'המדידה והעיצוב (shaping) עובדים; ציור הקווים בתצוגה/HTML והטמעה ב-PDF אינם נתמכים — נפילה מאובחנת גלויה (לא ציור שקוי).'],
+    ['גופני WOFF2', 'תצוגה בלבד (FontFace של הדפדפן); המדידה נופלת בשקיפות לטבלה המכוילת.'],
+    ['גופנים מקומיים בפרויקט/ב-HTML (D-05)', 'גופן מקומי (TTF, fsType מתיר) נמדד ומוטמע ב-PDF; אך פרויקט ZIP שומר הפניה בשם המשפחה בלבד (לא את הקובץ), וייצוא HTML עצמאי אינו מטמיע אותו. גופן מוגבל (fsType) נדחה בקליטה בהודעה גלויה.'],
+    ['סמן הערה ככתב-עילי + סוג/גודל מספר', 'לא מומש בגרסה זו (מספור ההערות נפרד נתמך במלואו — D-02).'],
+    ['גרירת תיבות שער בעכבר', 'לא מומשה בגרסה זו; הגיאומטריה נקבעת מערכת הנושא/ההגדרות.'],
+    ['תצוגה דו-עמודית (spread)', 'לא מומשה בגרסה זו; התצוגה חד-עמודית עם התאמה לרוחב (A4 מדויק).'],
+    ['גלישה דו-צדדית (.bNN) חוצת עמודים', 'שורות ה-band שומרות את תיבותיהן גם בהמשך עמוד; דחיקת ה-band השלם לעמוד הבא — עתידית.'],
+    ['תו שאף גופן רשום אינו מכסה', 'מוצג כטקסט גלוי בתצוגה/HTML + ממצא בדוח; בנתיב הטקסט של ה-PDF התו מושמט (מתועד עם ממצא — לא בשקט).'],
+    ['תמונות בהערות-צד/סיום', 'מחוץ לתחולת D-107ג — סמן התמונה נשאר טקסט; הערות שוליים תחתונות נתמכות.'],
+    ['SVG כתמונת מסמך', 'רקעי SVG של העמוד נתמכים (דרך רסטר); קובץ SVG כתמונה inline אינו נתמך.'],
+    ['תמונות DOCX חריגות', 'EMF/תמונות חיצוניות/הערות-וורד — אזהרה מפורשת לפני ההשמטה (לעולם לא השמטה שקטה).']
+  ];
+  for (const [title, body] of LIMITATIONS) {
+    const row = doc.createElement('div');
+    row.className = 'limitation-row';
+    const t = doc.createElement('strong');
+    t.textContent = title + ' — ';
+    row.appendChild(t);
+    row.appendChild(doc.createTextNode(body));
+    limBody.appendChild(row);
+  }
+  lim.appendChild(limBody);
+  root.appendChild(lim);
 
   return { root, refreshValues, refreshFontCatalog, searchInput: search, getSearchHits: () => searchHits };
 }

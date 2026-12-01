@@ -10,6 +10,13 @@
 
 const HEB_LETTERS = ['א','ב','ג','ד','ה','ו','ז','ח','ט','י','כ','ל','מ','נ','ס','ע','פ','צ','ק','ר','ש','ת'];
 
+// **D-122/GEM-1 (30.11):** המרת מספר→אותיות עברה למקור היחיד core/gematria.js —
+// גימטריה אמיתית (11=יא, 15=טו, 16=טז, 22=כב). עד כה היה כאן רצף אלפביתי
+// בסיס-22 ביוטייבי (11=כ, 12=ל, 15=ס, 22=ת) — הפרת parity מול markerWord של
+// DP/המורשת ומול הגיליון, ובניגוד להכרעת המשתמש. HEB_LETTERS נשמר לייצוא
+// (צרכנים חיצוניים/בדיקות) — הוא אינו משמש עוד להמרה.
+const { gematriaBare, gematriaWithGeresh } = require('../core/gematria');
+
 /** **S5.2 (תיקון 10 — מוסכמת הגרשיים של הגיליון):** סיומת סמן לפי המוסכמה
  *  שמממש folio.toHebrewNumber/finish: אות בודדת ⇒ אות+גרש (א׳);
  *  שתי אותיות ומעלה ⇒ גרשיים **לפני האות האחרונה** (כ״ג — לא כג׳ הישן).
@@ -21,8 +28,31 @@ function hebrewMarkFinish(letters) {
   return letters.slice(0, -1) + '\u05F4' + letters.slice(-1);   // כ״ג — גרשיים לפני האחרונה
 }
 
-/** סמן בודד לפי סגנון הרישום (footnote-marker-style). */
-function markerFor(index1Based, style) {
+/** **D-122/GEM-1 (30.11 — תיקון שורש):** גימטריה אמיתית בלבד (בלי סיומת) —
+ *  11=יא, 12=יב, 13=יג, 14=יד, 15=טו, 16=טז, 17=יז, 22=כב, 121=קכא
+ *  (עד כה היה רצף אלפביתי בסיס-22: 11=כ, 15=ס, 22=ת). מעל 999 — חלק אלפים
+ *  בגרש (כמו toGematria של המורשת — הגבול המפורש של D-108 לשדות שאינם
+ *  פוליו): 1000=א׳, 1001=א׳א, 5702=ה׳תשב. מקור יחיד: core/gematria.js —
+ *  זהות מלאה ל-markerWord של DP/המורשת (parity סמנים מאוחד↔מורשת). */
+function hebrewBare(index1Based) {
+  return gematriaBare(index1Based);
+}
+
+/** סמן בודד לפי סגנון הרישום (footnote-marker-style).
+ *  **Iteration-003 (legacy parity):** סגנון 'hebrew' — גימטריה + מפריד הרישום
+ *  (note-num-separator, ברירת מחדל '.') — בדיוק כמו markerWord של המורשת
+ *  (toGematria(n) + sep). הגרש מהמוסכמת של הגיליון (S5.2 תיקון 10) אינו
+ *  חל על סמני הערות — גבול D-108 עצמו ("אין להסיק מכלל זה דבר על ... גרש
+ *  בהערות"); 'hebrew-geresh' נשמר כבחירה מפורשת בלבד. */
+function markerFor(index1Based, style, opts) {
+  const separator = opts && opts.separator != null ? String(opts.separator) : '.';
+  // **D-118 (30.11 — הכרעת משתמש #1: "מיספור עמודים\הערות עם\ללא גרשיים,
+  // ברירת מחדל = ללא גרשיים"):** ההגדרה gematria-geresh ('none'|'geresh',
+  // ברירת מחדל 'none') שולטת בגרש של הסמנים כאן ושל הגיליון (folio.js) כאחד.
+  // opts.geresh=true ⇒ הסגנון 'hebrew' מקבל מוסכמת גרש (hebrewMarkFinish);
+  // ברירת המחדל — חשוף+מפריד, זהה-ביטים למצב שקדם להגדרה. 'hebrew-geresh'
+  // נשאר בחירה מפורשת כפי שהיא (גרש מאולץ, בלי מפריד) — גבול D-108 נשמר.
+  const withGeresh = !!(opts && opts.geresh);
   switch (style) {
     case 'decimal': return String(index1Based);
     case 'parenthesis': return `(${index1Based})`;
@@ -30,14 +60,21 @@ function markerFor(index1Based, style) {
       const n = ((index1Based - 1) % 3) + 1; // *,**,*** ואז חוזר — policy מקובלת
       return '*'.repeat(n) + (index1Based > 3 ? String(Math.ceil(index1Based / 3)) : '');
     }
+    case 'hebrew': {
+      const bare = hebrewBare(index1Based);
+      // **D-118 + D-122:** geresh=true => מוסכנת הגרש/גרשיים (י״א/ט״ו/כ״ב)
+      // על גימטריה אמיתית — זהה ל-folio.toHebrewNumber (עד 999; מעל זה —
+      // החוזה של core/gematria); ברירת המחדל — חשוף+מפריד (יא./טו./כב.).
+      return (withGeresh ? gematriaWithGeresh(index1Based) : bare) + separator;
+    }
     case 'hebrew-geresh':
     default: {
-      let i = index1Based - 1, s = '';
-      if (i < 0) return 'א׳';
-      do { s = HEB_LETTERS[i % 22] + s; i = Math.floor(i / 22) - 1; } while (i >= 0);
-      // **S5.2 (תיקון 10):** בעבר תמיד גרש בסוף (כג׳) — בניגוד למוסכמת
-      // הגרשיים של הגיליון. כעת hebrewMarkFinish: א׳/כ״ג.
-      return hebrewMarkFinish(s);
+      // **D-122/GEM-1:** גם כאן גימטריה אמיתית + מוסכנת הגיליון — 11=י״א,
+      // 15=ט״ו, 16=ט״ז, 22=כ״ב (בעבר היה רצף אלפביתי: 11=כ׳, 15=ס׳,
+      // 22=ת׳, 23=א״א). אותו מקור יחיד core/gematria.js; סימון S5.2
+      // (תיקון 10) נשמר: א׳/כ״ב — לא הצורה הישנה כג׳.
+      if (!(Number(index1Based) >= 1)) return 'א׳';
+      return gematriaWithGeresh(index1Based);
     }
   }
 }
@@ -95,7 +132,7 @@ function makeCounter(policy, start = 0) {
  * @returns {{renumbered:number, skipped:string|null}} — כמה סמנים הוחלפו; אם דילוג — סיבתו.
  */
 function renumberPageScopedMarkers(pages, opts) {
-  const { markerStyle, markersByToken, customMarks, blocks, eventLog } = opts || {};
+  const { markerStyle, markerSeparator, markersByToken, customMarks, blocks, eventLog } = opts || {};
   const tokenMark = new Map(); // tokenId → סמן חדש (מופע ראשון)
 
   // שלב א (תכנון בלבד — בלי מוטציה): מספור פר-עמוד לפי סדר הופעה ראשון
@@ -106,7 +143,7 @@ function renumberPageScopedMarkers(pages, opts) {
       if (!n || n.tokenId == null) continue;
       if (!tokenMark.has(n.tokenId)) {
         seq += 1;
-        tokenMark.set(n.tokenId, markerFor(seq, markerStyle));
+        tokenMark.set(n.tokenId, markerFor(seq, markerStyle, { separator: markerSeparator != null ? markerSeparator : '.' }));
       }
       if (n.marker !== tokenMark.get(n.tokenId)) anyChange = true;
     }
@@ -205,4 +242,18 @@ function markerFragmentOf(word) {
   return frag || null;
 }
 
-module.exports = { markerFor, makeCounter, hebrewMarkFinish, HEB_LETTERS, renumberPageScopedMarkers, markerFragmentOf, MARK_TAG: '\uE102' };
+/** **Iteration-003:** סמן לפי ההגדרות המלאות — סגנון + מפריד (note-num-separator
+ *  מה-raw של IMUD כשקיים; ברירת מחדל '.') — מקור אחד לכל הצרכנים עם settings. */
+function markerForSettings(index1Based, settings) {
+  const s = settings || {};
+  const style = s['footnote-marker-style'];
+  const sep = s['note-num-separator'] != null ? s['note-num-separator']
+    : (s._imudRaw && s._imudRaw['note-num-separator'] != null ? s._imudRaw['note-num-separator'] : '.');
+  // **D-118 (הכרעה #1):** גרש בסמנים לפי אותה ההגדרה ששולטת בגיליון
+  // (gematria-geresh; ברירת מחדל 'none' = אפס שינוי).
+  const geresh = s['gematria-geresh'] === 'geresh'
+    || (s['gematria-geresh'] == null && s._imudRaw && s._imudRaw['gematria-geresh'] === 'geresh');
+  return markerFor(index1Based, style, { separator: sep, geresh });
+}
+
+module.exports = { markerFor, markerForSettings, makeCounter, hebrewMarkFinish, hebrewBare, HEB_LETTERS, renumberPageScopedMarkers, markerFragmentOf, MARK_TAG: '\uE102' };

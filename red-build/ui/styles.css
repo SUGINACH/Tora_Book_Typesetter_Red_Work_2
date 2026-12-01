@@ -251,3 +251,57 @@ html, body { margin: 0; height: 100%; background: var(--bg-2); color: var(--ink)
   background-repeat: no-repeat;
   background-size: contain;
 }
+
+/* ---- AC-X7 / T8.6 (30.11): שכבת-על של מיקומי שבירה בתוך הטקסט ---- */
+.editor-area-host { position: relative; display: block; }
+.editor-break-overlay { position: absolute; inset: 0; pointer-events: none;
+  overflow: hidden; border: 1px solid transparent; border-radius: 8px; }
+.editor-break-inner { position: absolute; top: 0; left: 0; right: 0; will-change: transform; }
+.editor-break-mirror { padding: 12px; font-size: 1rem;
+  font-family: 'Frank Ruhl Libre', 'David', serif; white-space: pre-wrap;
+  color: transparent; overflow-wrap: break-word; word-break: normal; }
+.editor-break-badges { position: absolute; inset: 0; pointer-events: none; }
+.brk-badge { position: absolute; pointer-events: none; z-index: 2;
+  background: rgba(224, 49, 49, .12); color: #c92a2a; border: 1px solid rgba(224, 49, 49, .35);
+  border-radius: 9px; padding: 0 6px; font-size: .62rem; line-height: 1.5;
+  font-family: 'Assistant', 'Frank Ruhl Libre', sans-serif; white-space: nowrap; }
+
+/* **T8.3 (30.11 — AC-U4):** פאנל מגבלות ידועות — גלוי בממשק לפני כל השמטה. */
+.limitations-panel{margin-top:14px;border:1px solid #d8d2c6;border-radius:8px;background:#faf7f0}
+.limitations-panel>summary{cursor:pointer;padding:10px 14px;font-weight:600;color:#6b5d3f}
+.limitations-list{padding:4px 16px 14px}
+.limitation-row{padding:6px 0;border-top:1px dashed #e4dcc9;font-size:13px;line-height:1.5;color:#444}
+.limitation-row:first-child{border-top:none}
+.limitation-row strong{color:#7a4a1e}
+
+/* ===== D-05: גופנים מקומיים (דיסק/מערכת → IndexedDB) ===== */
+.local-fonts-panel .local-fonts-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}
+.local-fonts-panel .local-fonts-list{display:flex;flex-direction:column;gap:4px;margin-bottom:8px}
+.local-fonts-panel .local-font-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 8px;border:1px solid var(--line,#ddd);border-radius:6px}
+.local-fonts-panel .local-font-row span{font-size:.92em}
+
+/* ===== D-03: עורך תיבות השער בתצוגה (8 ידיות + גרירה + איפוס פר-תיבה) ===== */
+.shaar-box-edit{position:absolute;z-index:30;cursor:move;user-select:none;touch-action:none;
+  border:1.5px dashed rgba(28,113,216,.75);background:rgba(28,113,216,.05);border-radius:2px}
+.shaar-box-edit--active{border-color:#1c71d8;background:rgba(28,113,216,.12)}
+.shaar-box-handle{position:absolute;width:11px;height:11px;background:#fff;border:1.5px solid #1c71d8;border-radius:2px}
+.shaar-box-handle--n{top:-6px;left:50%;margin-left:-5.5px;cursor:ns-resize}
+.shaar-box-handle--s{bottom:-6px;left:50%;margin-left:-5.5px;cursor:ns-resize}
+.shaar-box-handle--e{right:-6px;top:50%;margin-top:-5.5px;cursor:ew-resize}
+.shaar-box-handle--w{left:-6px;top:50%;margin-top:-5.5px;cursor:ew-resize}
+.shaar-box-handle--ne{top:-6px;right:-6px;cursor:nesw-resize}
+.shaar-box-handle--nw{top:-6px;left:-6px;cursor:nwse-resize}
+.shaar-box-handle--se{bottom:-6px;right:-6px;cursor:nwse-resize}
+.shaar-box-handle--sw{bottom:-6px;left:-6px;cursor:nesw-resize}
+.shaar-box-reset{position:absolute;top:-13px;inset-inline-start:-13px;width:24px;height:24px;
+  border-radius:50%;border:1px solid #b98a2f;background:#fdf6e3;color:#7a4a1e;cursor:pointer;
+  font-size:14px;line-height:1;display:flex;align-items:center;justify-content:center;padding:0}
+.shaar-box-reset:hover{background:#fbeed3}
+
+/* ===== D-04: תצוגת כפולה — כריכה עברית (D-158: אי-זוגיים משמאל) ===== */
+/* מודל הספר הפיזי: שורה ראשונה [1|—] (גב הכריכה), ואז הצמדים הפונים [3|2], [5|4]…
+   המקומות נקבעים ב-JS לפי מספר העמוד (--spread-row/--spread-col) וחלים רק כאן. */
+.preview-canvas.canvas--spread{display:grid;direction:ltr;grid-template-columns:repeat(2,max-content);
+  justify-content:center;align-items:start;column-gap:10px;row-gap:25px}
+.preview-canvas.canvas--spread>*{grid-row:var(--spread-row,auto);grid-column:var(--spread-col,auto)}
+.preview-canvas.canvas--spread .preview-page{direction:rtl} /* הכפולה מסדרת שמאל→ימין; תוכן העמוד נשאר RTL */

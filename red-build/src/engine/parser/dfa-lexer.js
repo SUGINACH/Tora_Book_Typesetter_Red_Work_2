@@ -88,10 +88,15 @@ function lexDocument(rawText, opts = {}) {
         if (bodyLineStart < 0) bodyLineStart = i;
         body.push(line); continue;
       }
-      const m = trimmed.split(/\s+[-–—]\s+/);
-      if (m.length >= 2 && METADATA_KEYS.includes(m[0].toLowerCase())) {
-        metadata[m[0]] = m.slice(1).join(' - ');
-        metadataLines.push({ lineIndex: i, key: m[0], value: m.slice(1).join(' - '), raw: line });
+      // **C-03 (META-PH-01 / D-139):** קבלת נקודתיים (:/：) לצד מקף מוקף רווחים
+      // בשורות המטא-דאטה בפתיח, תוך שמירת נרמול המקפים בערך (קלט קיים ⇒ פלט זהה).
+      const META_RE = /^([^:：\-–—]+?)\s*(?:[:：]\s*|\s[-–—]\s+)(.+)$/;
+      const mm = META_RE.exec(trimmed);
+      const key = mm ? mm[1].trim() : null;
+      if (mm && METADATA_KEYS.includes(key.toLowerCase())) {
+        const value = mm[2].trim().split(/\s+[-–—]\s+/).join(' - ');
+        metadata[key] = value;
+        metadataLines.push({ lineIndex: i, key, value, raw: line });
         continue;
       }
       // שורה שאינה metadata → גם היא סוגרת את הפתיח

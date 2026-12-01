@@ -32,6 +32,14 @@ READY_TIMEOUT_MS="${LAYOUT_AUDIT_READY_TIMEOUT_MS:-240000}"
 command -v agent-browser >/dev/null 2>&1 || { echo "חסר agent-browser — התקן: npm i -g agent-browser && agent-browser install"; exit 2; }
 [ -f "$FIXTURE" ] || { echo "חסר fixture: $FIXTURE"; exit 2; }
 
+# הבדיקה חייבת לשרת את ה-bundles שנבנו מהמקור הנוכחי, ולא קבצים ישנים
+# שנשמרו ב-red-build/ui. אותו build script משמש גם את פריסת ה-Preview.
+echo "Building browser bundles from current source before layout audit..."
+node "$ROOT/tools/build-worker-bundle.js" || { echo "✗ בניית bundles נכשלה — האודיט לא ירוץ על build ישן"; exit 2; }
+for f in "$UI/app.bundle.js" "$UI/engine-worker.bundle.js"; do
+  [ -s "$f" ] || { echo "✗ bundle חסר או ריק אחרי build: $f"; exit 2; }
+done
+
 rm -f "$OUT"
 
 cd "$UI"
@@ -90,6 +98,11 @@ case "$READINESS" in
   READY_*) : ;;
   *)
     echo "✗ האפליקציה לא התמודדה בזמן ($READY_TIMEOUT_MS ms) — פלט: $READINESS"
+    # Diagnostic only: preserve the readiness timeout and acceptance gate.
+    # Expose the actual app state and visible Worker/runtime failure so an
+    # initialization failure is not confused with a layout geometry regression.
+    DIAGNOSTIC="$(agent-browser eval "(function(){ const a=window.__toraApp; const s=a&&typeof a.getState==='function'?a.getState():null; const t=document.body&&document.body.innerText||''; return JSON.stringify({appAvailable:!!a,state:s,visibleText:t.slice(-5000),workerResources:performance.getEntriesByType('resource').filter(x=>/engine-worker|shaping-runtime|harfbuzz/.test(x.name)).map(x=>({name:x.name,responseEnd:x.responseEnd,duration:x.duration})).slice(-30)}); })()" 2>&1 || true)"
+    echo "LAYOUT_AUDIT_READINESS_DIAGNOSTIC=$DIAGNOSTIC"
     exit 2
     ;;
 esac
@@ -107,12 +120,67 @@ case "$READINESS" in
 esac
 
 # הזרקת האודיט (הסקריפט מוגש עם ה-UI ונטען ב-fetch — ללא בעיות escaping).
-# האודיט אסינכרוני (סריקת גלילה של ספר וירטואלי) — agent-browser ממתין ל-Promise.
+# הסריקה הארוכה רצה כאסינכרונית בתוך הדף. כל קריאת CDP קצרה:
+# 1. Start מחזיר מיד; 2. shell polls status; 3. רק בסיום מושכים את JSON הדוח.
 cp "$ROOT/tools/layout-audit/audit-in-page.js" "$UI/_layout-audit.js"
-agent-browser eval "(async()=>{ const t = await (await fetch('/_layout-audit.js')).text(); return eval(t); })()" > "$OUT" 2>/dev/null
+AUDIT_ERR="${OUT}.stderr"
+rm -f "$AUDIT_ERR" "$OUT"
+START_RESULT="$(agent-browser eval "(async()=>{ const t = await (await fetch('/_layout-audit.js')).text(); const started = eval(t); return started ? 'STARTED' : 'NO_START'; })()" 2> "$AUDIT_ERR")"
+START_RESULT="${START_RESULT//\"/}"
 rm -f "$UI/_layout-audit.js"
+if [ "$START_RESULT" != "STARTED" ]; then
+  echo "✗ האודיט לא התחיל: $START_RESULT"
+  if [ -s "$AUDIT_ERR" ]; then cat "$AUDIT_ERR"; fi
+  exit 2
+fi
 
-if [ ! -s "$OUT" ]; then echo "✗ האודיט לא הפיק דוח"; exit 2; fi
+SWEEP_TIMEOUT_MS="${LAYOUT_AUDIT_SWEEP_TIMEOUT_MS:-900000}"
+SWEEP_T0=$(date +%s%3N)
+AUDIT_STATUS="RUNNING"
+while :; do
+  AUDIT_STATUS="$(agent-browser eval "(function(){ const j=window.__layoutAuditJob; if(!j) return 'MISSING'; if(j.status==='done') return 'DONE'; if(j.status==='error') return 'ERROR'; return 'RUNNING'; })()" 2>&1 | tail -1)"
+  AUDIT_STATUS="${AUDIT_STATUS//\"/}"
+  case "$AUDIT_STATUS" in
+    DONE|ERROR|MISSING) break ;;
+  esac
+  SWEEP_NOW=$(date +%s%3N)
+  if [ $((SWEEP_NOW - SWEEP_T0)) -ge "$SWEEP_TIMEOUT_MS" ]; then
+    AUDIT_STATUS="TIMEOUT"
+    break
+  fi
+  sleep 2
+done
+
+case "$AUDIT_STATUS" in
+  DONE)
+    agent-browser eval "(function(){ return window.__layoutAuditJob.result; })()" > "$OUT" 2> "$AUDIT_ERR"
+    ;;
+  ERROR)
+    echo "✗ הסריקה נכשלה בתוך הדף:"
+    agent-browser eval "(function(){ return window.__layoutAuditJob.error || 'unknown audit error'; })()" 2>&1 || true
+    exit 2
+    ;;
+  TIMEOUT)
+    echo "✗ האודיט לא הסתיים בתוך ${SWEEP_TIMEOUT_MS}ms — אין דוח מלא ולכן הבדיקה נכשלת."
+    exit 2
+    ;;
+  *)
+    echo "✗ מצב האודיט אבד לפני קבלת תוצאה: $AUDIT_STATUS"
+    if [ -s "$AUDIT_ERR" ]; then cat "$AUDIT_ERR"; fi
+    exit 2
+    ;;
+esac
+
+if [ ! -s "$OUT" ]; then
+  echo "✗ האודיט הסתיים אך לא הפיק דוח JSON."
+  if [ -s "$AUDIT_ERR" ]; then
+    echo "--- agent-browser stderr ---"
+    cat "$AUDIT_ERR"
+    echo "--- end stderr ---"
+  fi
+  exit 2
+fi
+rm -f "$AUDIT_ERR"
 
 echo "──────────────────────────────────────────────"
 echo "דוח אודיט עימוד (דפדפן אמיתי):"

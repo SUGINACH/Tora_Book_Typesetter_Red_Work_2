@@ -19,6 +19,13 @@ const { sha256Hex } = require('../assets/hash256');
 // כל קריאותיו מעבירות tracking=0 במפורש (אומת בסקירה).
 const DEFAULT_TRACKING = 0; // em
 
+/** **ביקורת בטיחות 20.11 (U-14):** תקרת מטמון המחרורות לכל מופע MeasureAPI —
+ * אותם קבועים כמו מטמון הפריטים (מדיניות חסימה אחת לכל מטמוני המדידה).
+ * נמדד לפני החסימה (בקרה שלילית): ‏70,000 מחרורות שונות ⇒ ‏70,000 רשומות
+ * במופע — צמיחה בלתי-חסומה ב-Worker ארוך-חיים. */
+const STRING_CACHE_MAX_ENTRIES = 65536;
+const STRING_CACHE_EVICT_BATCH = 8192;
+
 /** גופנים רשומים (פרופיל → פרנסר). ההרשמה מפורשת — אין טעינת רשת (offline). */
 const registeredFonts = new Map();
 /** **תיקון ביקורת PR #22 (מפתח מטמון):** זהות תוכן לכל רישום — `fnt-<sha256[:14]>`
@@ -29,6 +36,14 @@ const _fontContentIds = new Map();
 let _fontClearSync = false;
 /** מזכר חית סביבה (מבוטל בכל שינוי רישום) — מדידות רבות לא ימיינו שמות שוב ושוב. */
 let _envFpMemo = null;
+
+/**
+ * **Iteration-006 (RC-M4):** סימנים משולבים (Mn) — ניקוד עברי, משולבים כלליים
+ * וסימני ערבית. הדפדפן מציב אותם ב-GPOS mark-to-base ב-advance 0 גם כשה-hmtx
+ * שלהם אינו אפסי (נמדד ב-FrankReal: 1.72–4.68px לסימן) — המדידה חייבת להאמין
+ * להצבה, לא ל-hmtx (ראו _isMappedMark).
+ */
+const COMBINING_MARK_RE = /[\u0300-\u036F\u0483-\u0489\u0591-\u05BD\u05BF\u05C1\u05C2\u05C4\u05C5\u05C7\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06DC\u06DF-\u06E4\u06E7\u06E8\u06EA-\u06ED\u0711\u0730-\u074A\u07A6-\u07B0\u0816-\u082D\u0859-\u085B\u08E3-\u0903]/;
 
 /** טביעת מבנה לגופן שנרשם ללא בתים (שחזור) — חלשה מזהות-תוכן אך דטרמיניסטית. */
 function _structuralFontFp(font) {
@@ -52,6 +67,9 @@ function registerFont(profileName, bytes) {
   // ההסרה ניקתה ⇒ רישום מחדש של אותה משפחה החזיר מופע ישן מהמטמון
   // (קשור לגופן הקודם) והמדידה המשיכה במטריקות הישנות.
   _familyApiCache.clear();
+  // **אופטימיזציה (19.11):** ניקוי מופעי ה-fallback המשותפים — אותה סיבה
+  // בדיוק (מופע font-metrics קשור-שם שלא יחזיק פרופיל גופן מת אחרי מחזור רישום).
+  _sharedFallbackApis.clear();
   // **S4.26 (גליפים חסרים):** 'Frank Ruhl Libre' הוא fallback הפיסוק
   // של מחסנית הרינדור (fontStack מוסיף אותו שני) — גם המדידה תשתמש
   // בו לתווים שחסרים בגופן הראשי (בדיוק כמו הדפדפן).
@@ -79,6 +97,11 @@ function restoreFontRegistration(profileName, font, bytes) {
   }
   if (String(profileName) === 'Frank Ruhl Libre') fm.setMissingGlyphFallbackFont(font);
   _familyApiCache.clear();
+  // **ביקורת בטיחות 20.11 (U-13):** גם מופעי ה-fallback המשותפים חייבים להימחק —
+  // מופע font-metrics נקשר לפרופיל הגופן בבנאי; מופע שנוצר בזמן הרישום הזמני
+  // (מסלול exportPdf) המשיך למדוד בגופן הזמני גם אחרי השחזור (נמדד:
+  // ‏76.86 במקום 67.81 אחרי מחזור רישום-החלפה-שחזור + פינוי מטמון פריטים).
+  _sharedFallbackApis.clear();
   _invalidateEnvFp();
 }
 
@@ -91,6 +114,7 @@ function unregisterFont(profileName) {
   _fontContentIds.delete(name);
   if (name === 'Frank Ruhl Libre') fm.setMissingGlyphFallbackFont(null);
   _familyApiCache.clear(); // **S5.2:** מטמון ה-API-פר-משפחה נגרר אחרי ההרשמה
+  _sharedFallbackApis.clear(); // **U-13 (20.11):** אין מופע-fallback הקשור לגופן שהוסר
   _invalidateEnvFp();
   if (!_fontClearSync) {
     _fontClearSync = true;
@@ -103,6 +127,7 @@ function clearRegisteredFonts() {
   _fontContentIds.clear();
   fm.setMissingGlyphFallbackFont(null);
   _familyApiCache.clear();
+  _sharedFallbackApis.clear();
   _invalidateEnvFp();
   if (!_fontClearSync) {
     _fontClearSync = true;
@@ -114,13 +139,39 @@ function clearRegisteredFonts() {
 class MeasureAPI {
   constructor(settings, impl = 'table') {
     this.settings = settings;
-    this.impl = impl === 'font-metrics' ? 'font-metrics' : 'table'; // 'table' | 'font-metrics'
+    this.impl = impl === 'shaped' ? 'shaped' : (impl === 'font-metrics' ? 'font-metrics' : 'table'); // 'table' | 'font-metrics' | 'shaped'
+    // **TYP-SHAPING-01:** 'shaped' מפנים לאותה מדידת פר-גופן של font-metrics
+    // (hmtx/cmap/kern) לכל מה שאינו פריט-מילה מעוצב — glue, אסימונים, מדידות
+    // צד (footnote-budget וכו'). ההבחנה בין shaped ל-font-metrics קיימת רק
+    // ב-measureItem (צריכת shapedRef) ובסימון api.impl.
+    this._metricsImpl = this.impl === 'shaped' ? 'font-metrics' : this.impl;
     this.fontProfileName = null;
     this.fontProfile = null;
     this.fontFactor = 1;
     this.cache = new Map();
-    this.stats = { calls: 0, hits: 0, fontFallbacks: 0 };
-    if (this.impl === 'font-metrics') this._bindProfile();
+    this.stats = { calls: 0, hits: 0, fontFallbacks: 0, evictions: 0 };
+    // **Iteration-006 (RC-M4):** חוזה הצבת הסימנים המשולבים של הרינדור שהכין
+    // הקורא הזה — 'combined' (הדפדפן/GPOS) או ברירת המחדל hmtx (המורשת).
+    this._marksCombined = !!(settings && settings['_marks-advance'] === 'combined');
+    if (this._metricsImpl === 'font-metrics') this._bindProfile();
+  }
+
+  /** **ביקורת בטיחות 20.11 (U-14) — חסימת מטמון המחרורות:** מופעי ה-family/fallback
+   * חיים לכל אורך חיי ה-Worker, ומטמון המחרורות היה בלתי-חסום (נמדד: כל מסמך
+   * חדש מוסיף את שלו לנצח). אותה מדיניות החסימה של מטמון הפריטים — תקרה
+   * ‏65,536 + ניפוי-באצווה ‏8,192 (FIFO לפי סדר הכנסה; המדידה היא מֵימוֹ של פונקציה
+   * טהורה — חסימה אטומה לפלט, מוכח בדטרמיניזם ובנעילות ה-cross-check). */
+  _cacheSet(key, px) {
+    if (this.cache.size >= STRING_CACHE_MAX_ENTRIES) {
+      const it = this.cache.keys();
+      for (let i = 0; i < STRING_CACHE_EVICT_BATCH; i++) {
+        const k = it.next().value;
+        if (k === undefined) break;
+        this.cache.delete(k);
+        this.stats.evictions++;
+      }
+    }
+    this.cache.set(key, px);
   }
 
   /** קשירת פרופיל הגופן לפי שם הגופן בהגדרות; fallback שקוף לטבלה אם לא נרשם. */
@@ -132,7 +183,7 @@ class MeasureAPI {
       this.fontFactor = FONT_PROFILES[name] || 1;
     } else {
       // לא נרשם גופן — מימוש B נופל בשקיפות לטבלה (מדידה עקבית, לא כשל שקט)
-      this.impl = 'table';
+      this._metricsImpl = 'table';
       this.stats.fontFallbacks++;
     }
   }
@@ -151,7 +202,7 @@ class MeasureAPI {
    * עם advance=0" (אפס אמיתי).
    */
   _charEm(ch) {
-    if (this.impl === 'font-metrics' && this.fontProfile) {
+    if (this._metricsImpl === 'font-metrics' && this.fontProfile) {
       const gid = fm.glyphIdOf(this.fontProfile, ch);
       if (gid !== 0 && gid < this.fontProfile.numGlyphs) {
         // ממופה בגופן — רוחב hmtx אמיתי (כולל 0 לניקוד)
@@ -169,12 +220,29 @@ class MeasureAPI {
     return charWidthEm(ch);
   }
 
-  /** סימן משולב ממופה עם advance=0 (ניקוד): שכבת-אפס — לא חלק מאשכול מדידה. */
+  /** סימן משולב ממופה (ניקוד): שכבת-אפס — לא חלק מאשכול מדידה.
+   * **Iteration-006 (RC-M4 — סימנים משולבים עם hmtx לא-אפסי):** חוזה S4.16
+   * הניח שסימן ניקוד ממופה מקבל advance=0 ב-hmtx (נכון ל-Guttman Rashi).
+   * FrankReal מקורקע אחרת: לסימני הניקוד שלו advance לא-אפסי ב-hmtx
+   * (1.72–4.68px @18pt — נמדד: ְ=1.72, ַ=4.68, ֵ=4.68, ּ=1.72). כאן שני
+   * חוזי רינדור, והמדידה חייבת להאמין לרינדרר שלה:
+   *  - **hmtx (ברירת המחדל — המורשת):** המנוע המקורי הציב את הסימנים
+   *    בהפרדה לפי ה-hmtx (הוכח מהייחוס: חלון «וְהָיָה» — הצרינת השורה
+   *    52.4px = מדידת hmtx 47.06+רווח; תיבת הדיו ב-PDF 47.09px = הפרדה).
+   *    הפורט חייב מדידה זו — הנעילות (legacy-*) והשוואת השורות מול הייחוס
+   *    בנויות עליה.
+   *  - **combined ('_marks-advance':'combined' — המנוע המאוחד):** ה-PageModel
+   *    ממקם מילים מוחלט והדפדפן מציב סימנים משולבים ב-GPOS mark-to-base
+   *    (advance 0 בפועל). מדידת hmtx הנפוחה הותירה את מילת-החלון «וַיְדַבֵּר»
+   *    17px משפת הטור (נמדד: fm=61.21 מול דפדפן=43.73 — הפרש 17.5px = בדיוק
+   *    חמשת הסימנים; WINDOW_WRONG_SIDE p613-614 באודיט החי). בפרופיל זה
+   *    תו ממופה שהוא סימן משולב (Mn) נמדד תמיד ב-0. */
   _isMappedMark(ch) {
-    if (this.impl !== 'font-metrics' || !this.fontProfile) return false;
+    if (this._metricsImpl !== 'font-metrics' || !this.fontProfile) return false;
     const gid = fm.glyphIdOf(this.fontProfile, ch);
-    return gid !== 0 && gid < this.fontProfile.numGlyphs
-      && fm.advanceUnitsOf(this.fontProfile, ch) === 0;
+    if (!(gid !== 0 && gid < this.fontProfile.numGlyphs)) return false;
+    if (fm.advanceUnitsOf(this.fontProfile, ch) === 0) return true;
+    return this._marksCombined === true && COMBINING_MARK_RE.test(ch);
   }
 
   /**
@@ -194,7 +262,7 @@ class MeasureAPI {
 
   /** קרנינג בין תווים סמוכים ב־em (מימוש A: 0 תמיד — כמו S1–S11). */
   _kernEm(a, b) {
-    if (this.impl === 'font-metrics' && this.fontProfile) {
+    if (this._metricsImpl === 'font-metrics' && this.fontProfile) {
       const k = fm.kernUnitsOf(this.fontProfile, a, b);
       if (k !== 0) return (k / this.fontProfile.unitsPerEm) * this.fontFactor;
     }
@@ -207,7 +275,7 @@ class MeasureAPI {
    */
   measureTextWidth(text, sizePt = null, trackingEm = DEFAULT_TRACKING) {
     const size = this._fontSpec(sizePt);
-    const key = `${this.impl}|${this.fontProfileName || ''}|${size}|${trackingEm}|${text}`;
+    const key = `${this._metricsImpl}|${this.fontProfileName || ''}|${size}|${trackingEm}|${text}`;
     this.stats.calls++;
     if (this.cache.has(key)) { this.stats.hits++; return this.cache.get(key); }
     const str = String(text);
@@ -224,7 +292,7 @@ class MeasureAPI {
       prev = ch;
     }
     const px = Math.max(0, w * size * (96 / 72)); // pt→px
-    this.cache.set(key, px);
+    this._cacheSet(key, px);
     return px;
   }
 
@@ -233,7 +301,7 @@ class MeasureAPI {
    * משמש את יישור המילה הראשונה (dropword) במקום הקירוב הקבוע.
    */
   capHeightEm() {
-    if (this.impl === 'font-metrics' && this.fontProfile) {
+    if (this._metricsImpl === 'font-metrics' && this.fontProfile) {
       return fm.capHeightEmOf(this.fontProfile) * this.fontFactor;
     }
     return 0.7; // הקירוב ההיסטורי (תיעוד dropword CSS)
@@ -242,13 +310,13 @@ class MeasureAPI {
   /** **S12 (parity גיאומטרי):** ascent/descent ב־em — מפרופיל הגופן (hhea)
    * כשנטען, אחרת הפרופיל המכויל (0.80/0.20 — תואם קו הבסיס ההיסטורי). */
   ascentEm() {
-    if (this.impl === 'font-metrics' && this.fontProfile) {
+    if (this._metricsImpl === 'font-metrics' && this.fontProfile) {
       return (this.fontProfile.ascender / this.fontProfile.unitsPerEm) * this.fontFactor;
     }
     return 0.80;
   }
   descentEm() {
-    if (this.impl === 'font-metrics' && this.fontProfile) {
+    if (this._metricsImpl === 'font-metrics' && this.fontProfile) {
       return Math.abs(this.fontProfile.descender / this.fontProfile.unitsPerEm) * this.fontFactor;
     }
     return 0.20;
@@ -288,7 +356,11 @@ MeasureAPI.forFamily = function forFamily(family, settings) {
   if (!family || !registeredFonts.has(String(family))) return null;
   const fam = String(family);
   const sizeKey = settings && settings['body-font-size-pt'] != null ? String(settings['body-font-size-pt']) : '';
-  const key = `${fam}|${sizeKey}`;
+  // **Iteration-006 (RC-M4):** חוזה הסימנים במפתח — מופע combined ומופע hmtx
+  // של אותה משפחה הם שתי מדידות שונות; בלי זה המופע הראשון שנוצר היה
+  // מוגש לשני המנועים.
+  const marksKey = settings && settings['_marks-advance'] === 'combined' ? '|mkC' : '';
+  const key = `${fam}|${sizeKey}${marksKey}`;
   if (!_familyApiCache.has(key)) {
     _familyApiCache.set(key, new MeasureAPI({ ...(settings || {}), 'body-font': fam }, 'font-metrics'));
   }
@@ -302,6 +374,10 @@ MeasureAPI.forFamily = function forFamily(family, settings) {
  * real-book-matrix.json) ועד 17% בקורפוס הגדול (794 מול 678). ההעדפה
  * בטוחה: MeasureAPI נופל בשקיפות לטבלה כשאין גופן (_bindProfile). */
 function resolveMeasureImpl(settings) {
+  // **TYP-SHAPING-01 (Stage C, 29.11):** 'shaped' — רוחב לשבירה מתוצאת shaping
+  // מלאה (HarfBuzz) דרך shapedRef על פריט-המילה; המימוש הבסיסי לפר-גופן
+  // (glue/ascent וכו') הוא font-metrics. אופט-אין בלבד — ברירת המחדל לא השתנתה.
+  if (settings && settings['measure-impl'] === 'shaped') return 'shaped';
   if (settings && settings['measure-impl'] === 'font-metrics') return 'font-metrics';
   const name = settings && settings['body-font'];
   if (name && registeredFonts.has(name)) return 'font-metrics';
@@ -389,6 +465,78 @@ function _canonicalStringify(value, depth = 0) {
   return String(value);
 }
 
+/** **אופטימיזציית מפתח (19.11, הוראת ביצועים §5):** מֵימוֹ של המחרורת הקנונית
+ *  לאובייקטים — **מודע-מוטציה** (ביקורת בטיחות 20.11, U-12): חוזה הקלט מתיר
+ * שינוי אובייקטי קלט בין מדידות; מֵימוֹ נאיבי לפי זהות היה מחזיר ייצוג ישן
+ * (נמדד: החזרת 158.35 הישן אחרי שינוי availableWidthPx 100→400 באותה הפניה).
+ * כאן: תצלום-ערכים שטוח נשמר עם הייצוג; אי-התאמה ⇒ קנוניזציה מחדש ועדכון
+ * המֵימוֹ. מבנה מקונן/ערך-עצם — בלי מֵימוֹ כלל (קנוניזציה טרייה — נכונות מלאה).
+ * WeakMap — אין החזקה. */
+const _canonicalMemo = new WeakMap();
+function _flatSnapshot(value) {
+  if (value === null || typeof value !== 'object') return null;
+  const snap = new Map();
+  for (const k of Object.keys(value)) {
+    const v = value[k];
+    const t = typeof v;
+    if (v === null || t === 'string' || t === 'number' || t === 'boolean' || t === 'undefined') snap.set(k, v);
+    else return null; // ערך-עצם/מערך — שינוי פנימי בלתי-נראה לתצלום השטוח
+  }
+  return snap;
+}
+function _snapshotMatches(snap, value) {
+  const keys = Object.keys(value);
+  if (keys.length !== snap.size) return false;
+  for (const k of keys) {
+    if (!snap.has(k) || snap.get(k) !== value[k]) return false;
+  }
+  return true;
+}
+function _canonicalStringifyStable(value) {
+  if (value === null || typeof value !== 'object') return _canonicalStringify(value);
+  // נתיב מהיר: מֵימוֹ קיים והתצלום עדיין תואם — בלי הקצאת תצלום חדש (הקריאה
+  // הנפוצה: אותה הפניה לאורך כל ה-typeset). התצלום נבנה רק במילוי/חידוש המֵימוֹ.
+  let m = _canonicalMemo.get(value);
+  if (m !== undefined && _snapshotMatches(m.snap, value)) return m.canon;
+  const snap = _flatSnapshot(value);
+  if (snap === null) return _canonicalStringify(value); // מבנה מקונן — קנוניזציה טרייה בכל קריאה
+  m = { canon: _canonicalStringify(value), snap };
+  _canonicalMemo.set(value, m);
+  return m.canon;
+}
+
+/** **אופטימיזציית מפתח (19.11, הוראת ביצועים §5):** חשיש מפתח מהיר לא-קריפטוגרפי
+ *  עבור מטמון הפריטים בתוך התהליך בלבד. מחליף את sha256Hex (Node crypto — יקר
+ *  לקריאה: ~3.4µs, נמדד) בשלושה ערוצי 32-bit (FNV-1a, ערוץ מעורבב-מיקום, sdbm)
+ *  + אורך, עם finalization של murmur3 — 96 ביטים יעילים.
+ *  **ביקורת בטיחות 20.11 (U-11):** ההסתברות אינה עוד מנגנון ההגנה. סף ה-birthday
+ *  ל-10⁷ מחרוזות על 96 ביטים הוא ‎≈6.3×10⁻¹⁶‎ ≈ ‎2⁻⁵⁰·⁵‎ (הערת הקוד הקודם, ‎2⁻⁵⁸‎,
+ *  הייתה שגויה מספרית) — נמוך, אך הסתברות אינה הוכחת נכונות: התנגשות אמיתית הייתה
+ *  מחזירה MeasuredItem של פריט אחר (נמדד בהזרקה מלאה). כעת המטמון מאמת
+ *  **מקור מדויק** בכל קריאה — התנגשות פוגעת בביצועים בלבד, לעולם לא בנכונות.
+ *  sha256Hex נשאר לזהויות
+ *  content-addressed (גופנים/נכסים) — שם הוא חלק מהחוזה. המפתח אינו נשמר
+ *  בין תהליכים ואינו חוצה את גבול ה-Worker — אין השלכות שחזור. */
+function _fmix32(h) {
+  h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16;
+  return h | 0;
+}
+function _fastKeyHash(s) {
+  let h1 = 0x811c9dc5, h2 = 0x9e3779b9, h3 = 5381;
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 0x01000193);
+    h2 = Math.imul(h2 ^ Math.imul(i + 1, c), 0x85ebca6b);
+    h3 = (Math.imul(h3, 0x21) ^ c) | 0;
+  }
+  const len = s.length;
+  h1 = _fmix32(h1 ^ len); h2 = _fmix32(h2 ^ Math.imul(len, 0x9e3779b9)); h3 = _fmix32(h3 ^ h1);
+  return (h1 >>> 0).toString(16).padStart(8, '0')
+    + (h2 >>> 0).toString(16).padStart(8, '0')
+    + (h3 >>> 0).toString(16).padStart(8, '0')
+    + len.toString(16).padStart(8, '0');
+}
+
 /** זהות נכס content-addressed לפי שרשרת המועמדים של הפריט — מה-resolver בלבד
  * (הזהות מחושבת מהבתים, לא מההצהרה). אותה הפניה (resourcePath) עם תוכן נכס
  * אחר ⇒ מזהה אחר ⇒ מפתח מטמון אחר. פותר את הפגם שבו item.id לבדו קבע את המפתח. */
@@ -409,47 +557,214 @@ function _assetIdentityFp(item, ctx) {
   return 'unresolved(' + cands.join('|') + ')';
 }
 
-/** מפתח מטמון מדידת פריט (§3.1-10) — **קנוני ודטרמיניסטי**.
- * **תיקון שורש (ביקורת PR #22):** הקוד הקודם השתמש ב-item.id לבדו כשקיים מזהה —
- * שני פריטים בעלי אותו מזהה ו-payload שונה (טקסט/תמונה/widthPct/ריצות גופן/
- * אילוצי רוחב) קיבלו את אותה מדידה. כעת המזהה הוא רכיב אחד מיני רבים:
- * (1) item.id אם קיים; (2) טביעת payload מלאה (טקסט, ריצות, widthPct, מזהי נכסים);
- * (3) סוג הפריט; (4) טביעת סגנון מלאה (גודל, גובה-שורה, משקל, family);
- * (5) זהויות גופן קנוניות — fontIds כתובות-תוכן + חית סביבה מזהויות-תוכן;
- * (6) זהות נכס content-addressed מה-resolver (שרשרת המועמדים);
- * (7) שפה וכיוון; (8) אילוצי מדידה מלאים (availableWidth/fit/align/widthPct)
- * + מפתח הקשר; (9) גרסת מנוע המדידה; (10) חית סביבה **חיה** (מחושבת כעת
- * מהרישומים בפועל — לא הצהרת caller) + חית ההקשר שהועברה. */
-function _itemCacheKey(item, style, ctx) {
-  // **מקטע ב׳ (זיכרון):** המפתח קומפקטי — sha256 יחיד על שריות הקנוניות המלאות
-  // (אותה חד-משמעיות, כולל זהות-תוכן של החלקים) — בספרים גדולים
-  // מיליוני מחרוזות-מפתח משוריבות זיכרון משמעותית.
-  const it = item || {};
-  return 'ik2:' + sha256Hex([
-    'item-key-v2',
-    MEASURE_ENGINE_VERSION,
-    environmentFingerprint(),
-    (ctx && ctx.environmentFingerprint) || '',
-    it.kind || '',
-    it.id != null ? String(it.id) : '',
-    _canonicalStringify(it.payload !== undefined ? it.payload : it),
-    _canonicalStringify(it.constraints || null),
-    _canonicalStringify(style || null),
-    (ctx && ctx.direction) || '',
-    (ctx && ctx.language) || '',
-    _canonicalStringify((ctx && ctx.constraints) || null),
-    (ctx && ctx.constraintsKey) || '',
-    (ctx && ctx.assetId) != null ? String(ctx.assetId) : '',
-    _assetIdentityFp(item, ctx)
-  ].join('~'));
+/** **U-11 (20.11):** חשיש-ניתוב מֵימוֹז לטביעת הסביבה — מחושב פעם אחת לכל
+ * מחרוזת סביבה (ההפניה יציבה דרך המֵימוֹ של environmentFingerprint). משמש את
+ * קלט החשיש של המפתח בלבד; אימות הקריאה משווה את המחרוזת המלאה עצמה. */
+let _envRouteHashMemo = null;
+function _envRouteHash(env) {
+  if (!_envRouteHashMemo || _envRouteHashMemo.env !== env) {
+    _envRouteHashMemo = { env, h: _fastKeyHash(env) };
+  }
+  return _envRouteHashMemo.h;
 }
 
-/** **תיקון ביקורת PR #22 (immutability אמיתי):** הקפאה עמוקה — כל המבנים
- * הפנימיים: inkBounds, segments וכל אובייקט segment, breakOpportunities וכל
- * הזדמנות, diagnostics, natural, fit, placement. ידידותי למחזורים (seen)
- * ודלג מוקדם על אובייקטים שכבר הוקפאו. */
+/** **B-03 (מפתחות מטמון זולים):** מזהה סגנון מספרי מ-WeakMap עם אימות מוטציה
+ * זול על 8 השדות ש-measureItem קורא בלבד (`sizePt`, `lineHeight`, `advanceFactor`,
+ * `family`, `defaultFamily`, `familyFactor`, `familyUnknownFloor`, `fontIds`).
+ * שתי הפניות שונות עם ערכים זהים מקבלות אותו מזהה מספרי (hit לגיטימי); שינוי
+ * במקום של אובייקט סגנון מזוהה מיד (בטיחות מוטציה מלאה). */
+const _styleObjMemo = new WeakMap();
+const _styleCanonToId = new Map();
+let _nextStyleId = 1;
+let _lastStyleObj = null;
+let _lastStyleRec = null;
+
+function _styleIdOf(style) {
+  if (!style || typeof style !== 'object') return 0;
+  const fids = style.fontIds;
+  const fidLen = Array.isArray(fids) ? fids.length : -1;
+  const fid0 = fidLen >= 1 ? fids[0] : undefined;
+  let rec = style === _lastStyleObj ? _lastStyleRec : _styleObjMemo.get(style);
+  if (rec !== undefined &&
+      rec.sizePt === style.sizePt &&
+      rec.lineHeight === style.lineHeight &&
+      rec.advanceFactor === style.advanceFactor &&
+      rec.family === style.family &&
+      rec.defaultFamily === style.defaultFamily &&
+      rec.familyFactor === style.familyFactor &&
+      rec.familyUnknownFloor === !!style.familyUnknownFloor &&
+      rec.fidLen === fidLen &&
+      (fidLen <= 1 ? rec.fid0 === fid0 : (fids === rec.fidsRef && rec.fidStr === fids.join(',')))) {
+    _lastStyleObj = style;
+    _lastStyleRec = rec;
+    return rec.id;
+  }
+  const fidStr = fidLen > 1 ? fids.join(',') : (fidLen === 1 ? String(fid0 || '') : '');
+  const fam = style.family == null ? '' : String(style.family);
+  const defFam = style.defaultFamily == null ? '' : String(style.defaultFamily);
+  const canon = `${style.sizePt ?? ''}|${style.lineHeight ?? ''}|${style.advanceFactor ?? ''}|${fam.length}:${fam}|${defFam.length}:${defFam}|${style.familyFactor ?? ''}|${style.familyUnknownFloor ? 1 : 0}|${fidLen}:${fidStr}`;
+  let id = _styleCanonToId.get(canon);
+  if (id === undefined) {
+    id = _nextStyleId++;
+    _styleCanonToId.set(canon, id);
+  }
+  rec = {
+    id,
+    sizePt: style.sizePt,
+    lineHeight: style.lineHeight,
+    advanceFactor: style.advanceFactor,
+    family: style.family,
+    defaultFamily: style.defaultFamily,
+    familyFactor: style.familyFactor,
+    familyUnknownFloor: !!style.familyUnknownFloor,
+    fidLen,
+    fid0,
+    fidsRef: fids,
+    fidStr
+  };
+  _styleObjMemo.set(style, rec);
+  _lastStyleObj = style;
+  _lastStyleRec = rec;
+  return id;
+}
+
+/** **B-03:** מפתח קומפקטי לאילוצי ctx.constraints — נתיב מהיר ל-4 השדות הידועים
+ * (availableWidthPx/imageFit/imageAlign/imageWidthPct) + נפילה ל-_canonicalStringifyStable
+ * למפתחות נוספים (מודע-מוטציה). */
+function _ctxConstraintsKey(cons) {
+  if (!cons || typeof cons !== 'object') return '';
+  let count = 0;
+  let extra = false;
+  for (const k in cons) {
+    if (!Object.prototype.hasOwnProperty.call(cons, k)) continue;
+    count++;
+    if (k !== 'availableWidthPx' && k !== 'imageFit' && k !== 'imageAlign' && k !== 'imageWidthPct') {
+      extra = true;
+      break;
+    }
+  }
+  if (extra) return _canonicalStringifyStable(cons);
+  if (count === 0) return '';
+  return `${cons.availableWidthPx ?? ''}|${cons.imageFit || ''}|${cons.imageAlign || ''}|${cons.imageWidthPct ?? ''}`;
+}
+
+const _shortHashToId = new Map();
+let _nextShortHashId = 1;
+function _shortHashId(h) {
+  if (!h) return '';
+  let id = _shortHashToId.get(h);
+  if (id === undefined) {
+    id = _nextShortHashId++;
+    _shortHashToId.set(h, id);
+  }
+  return id;
+}
+
+function _lp(v) {
+  if (v == null || v === '') return '0:';
+  const s = String(v);
+  return s.length + ':' + s;
+}
+
+/** מפתח מטמון מדידת פריט (§3.1-10) — **קנוני, דטרמיניסטי וזול (B-03)**.
+ * מכסה את כל השדות ש-measureItem קורא (kind, id, styleId, שדות payload/constraints
+ * לפי סוג, כיוון, שפה, impl, אילוצי הקשר, זהות נכס content-addressed וטביעת
+ * סביבה חיה) בקידוד אורך-מוקדם חד-חד-ערכי — בלי _canonicalStringify/Object.keys.sort
+ * רקורסיבי בכל מילה. הגנת התנגשות U-11 (אימות sItem + env מלא ב-get) נשמרת במלואה. */
+function _itemCacheKey(item, style, ctx) {
+  const it = item || {};
+  const kind = it.kind == null ? '' : String(it.kind);
+  const id = it.id == null ? '' : String(it.id);
+  const styleId = _styleIdOf(style);
+  const env = environmentFingerprint();
+
+  const ctxEnvFp = (ctx && ctx.environmentFingerprint) || '';
+  const ctxDir = (ctx && ctx.direction) || '';
+  const ctxLang = (ctx && ctx.language) || '';
+  const ctxImpl = (ctx && ctx.measure && ctx.measure.impl) || '';
+  const ctxConsKey = (ctx && ctx.constraintsKey) || '';
+  const ctxAssetId = (ctx && ctx.assetId) || '';
+  const ctxCons = ctx && ctx.constraints ? _ctxConstraintsKey(ctx.constraints) : '';
+
+  let payloadPart;
+  const p = it.payload;
+  if (kind === 'text') {
+    const runs = p && p.runs;
+    let runsPart = '';
+    if (Array.isArray(runs)) {
+      const rLen = runs.length;
+      if (rLen === 1) {
+        const r0 = runs[0];
+        if (r0) {
+          const t0 = r0.text == null ? '' : String(r0.text);
+          const f0 = r0.fontFamily == null ? '' : String(r0.fontFamily);
+          runsPart = `1|${t0.length}:${t0}|${f0.length}:${f0}`;
+        } else {
+          runsPart = '1|';
+        }
+      } else {
+        runsPart = String(rLen);
+        for (let i = 0; i < rLen; i++) {
+          const r = runs[i];
+          runsPart += r ? `|${_lp(r.text)}|${_lp(r.fontFamily)}` : '|';
+        }
+      }
+    }
+    const sr = p && p.shapedRef;
+    let srPart = '';
+    if (sr) {
+      const sRuns = sr.runs;
+      if (Array.isArray(sRuns)) {
+        const sLen = sRuns.length;
+        if (sLen === 1) {
+          const e0 = sRuns[0];
+          srPart = e0
+            ? `${sr.impl || ''}|1|${e0.fontId || ''}|${_shortHashId(e0.sourceHash)}|${e0.unitsPerEm ?? ''}|${e0.advanceUnits ?? ''}|${e0.glyphCount ?? ''}`
+            : `${sr.impl || ''}|1|`;
+        } else {
+          srPart = `${sr.impl || ''}|${sLen}`;
+          for (let i = 0; i < sLen; i++) {
+            const e = sRuns[i];
+            srPart += e
+              ? `|${e.fontId || ''}|${_shortHashId(e.sourceHash)}|${e.unitsPerEm ?? ''}|${e.advanceUnits ?? ''}|${e.glyphCount ?? ''}`
+              : '|';
+          }
+        }
+      } else {
+        srPart = _canonicalStringify(sr);
+      }
+    }
+    payloadPart = srPart ? `T|${runsPart}|S|${srPart}` : `T|${runsPart}`;
+  } else if (kind === 'image') {
+    const ic = it.constraints || {};
+    payloadPart = `I|${_lp(p && p.contentAssetId)}|${_lp(p && p.assetId)}|${_lp(p && p.resourcePath)}|${p && p.widthPct != null ? p.widthPct : ''}|${_lp(p && p.align)}|${_lp(ic.participates)}|${_lp(ic.wrap)}|${_lp(_assetIdentityFp(item, ctx))}`;
+  } else if (kind === 'noteMarker') {
+    payloadPart = `N|${_lp(p && p.markerText)}`;
+  } else if (kind === 'atomicToken' || kind === 'anchor' || kind === 'glue' || kind === 'penalty' || kind === 'custom' || kind.startsWith('custom:')) {
+    const txt = p && (p.text != null ? p.text : p.atomicText);
+    payloadPart = `A|${_lp(txt)}`;
+  } else {
+    payloadPart = `X|${_canonicalStringify(p !== undefined ? p : it)}|${_canonicalStringify(it.constraints || null)}`;
+  }
+
+  const ctxTail = (ctxEnvFp || ctxConsKey || ctxAssetId || ctxCons)
+    ? `${_lp(ctxEnvFp)}|${_lp(ctxConsKey)}|${_lp(ctxAssetId)}|${_lp(ctxCons)}`
+    : '';
+  const sItem = `ik4|${MEASURE_ENGINE_VERSION}|${styleId}|${kind.length}:${kind}|${id.length}:${id}|${ctxDir}|${ctxLang}|${ctxImpl}|${ctxTail}|${payloadPart}`;
+  return { k: 'ik4:' + _fastKeyHash(sItem + '\u0000' + _envRouteHash(env)), sItem, env };
+}
+
+/** **B-04:** הקפאה עמוקה רק במצב אימות (`env.verifyImmutability === true`).
+ * בברירת מחדל (`false`): `Object.freeze` לרמה העליונה בלבד — חוסך מעבר רקורסיבי
+ * והקצאות Set על כל תוצאת measureItem; הרצה אחת עם `verifyImmutability: true`
+ * בכל שער מוודאת שאף צרכן אינו משנה תוצאה. */
+let _verifyImmutability = false;
+function setVerifyImmutability(flag) { _verifyImmutability = flag === true; }
+function getVerifyImmutability() { return _verifyImmutability; }
+
 function _deepFreeze(value, seen) {
   if (!value || typeof value !== 'object' || Object.isFrozen(value)) return value;
+  if (!_verifyImmutability) return Object.freeze(value);
   if (seen === undefined) seen = new Set();
   else if (seen.has(value)) return value;
   seen.add(value);
@@ -475,14 +790,33 @@ function _deepFreeze(value, seen) {
  * = תיבת הדיו המשוערת מהתווים (מקור: advance-approximation — מתועד; עיגול
  * גליפים אמיתי יתווסף כשמנוע המדידה יחשוף glyf — בלי שינוי החוזה).
  */
+/** **אופטימיזציה (19.11, הוראת ביצועים §5):** מופעי מדידה משותפים לנתיבי
+ *  ה-fallback שבתוך measureItem (noteMarker/atomic/glue/penalty + טקסט בלי
+ *  גופן-רזולב). בעבר נוצר מופע חדש (+Map +stats) לכל קריאה — ב-very_long
+ *  נמדדו 333,456 מופעים חד-פעמיים לריצה; מטמון המחרוזות שלהם מת עם הקריאה.
+ *  המופע חסר מצב פר-קריאה (sizePt תמיד מועבר מפורשות ל-measureTextWidth;
+ *  ה-body-font בהגדרות משפיע רק על _bindProfile) — לכן מֵימוֹ לפי
+ *  (impl|family|sizePt) — בדיוק אותם ארגומנטים כמו הבנאי הקודם — מחזיר התנהגות
+ *  זהה: אותן תוצאות מדידה, ומטמון המחרוזות משריך ערכים דטרמיניסטיים זהים. */
+const _sharedFallbackApis = new Map();
+function _sharedMeasureApi(impl, family, settingsSizePt) {
+  const key = impl + '|' + (family || '') + '|' + (settingsSizePt || 0);
+  let api = _sharedFallbackApis.get(key);
+  if (!api) {
+    api = new MeasureAPI({ 'body-font-size-pt': settingsSizePt, 'body-font': family || '' }, impl);
+    _sharedFallbackApis.set(key, api);
+  }
+  return api;
+}
+
 function measureItem(item, style, ctx) {
   if (!item || typeof item !== 'object') return { ok: false, code: 'no-item', message: 'measureItem: פריט חסר' };
   const sizePt = (style && Number.isFinite(style.sizePt)) ? style.sizePt : 12;
   const lineHeight = (style && Number.isFinite(style.lineHeight)) ? style.lineHeight : 1.34;
   const dir = (ctx && ctx.direction) || 'rtl';
   const lang = (ctx && ctx.language) || 'he';
-  const key = _itemCacheKey(item, style, ctx);
-  const hit = _itemCacheGet(key);
+  const ck = _itemCacheKey(item, style, ctx);
+  const hit = _itemCacheGet(ck);
   if (hit !== undefined) return hit;
 
   let out;
@@ -504,6 +838,82 @@ function measureItem(item, style, ctx) {
       let advance = 0;
       let ascentEmMax = 0, descentEmMax = 0;
       const diagnostics = [];
+      // **TYP-SHAPING-01 (Stage C, 29.11) — מקור מדידה אחד:** פריט-מילה שנשבר
+      // מפריט מעוצב (splitTextItem ב-line-items) נושא shapedRef — סכומי
+      // התקדמויות גליפים לכל fragment (קואורדינטות מסמך; הספק —
+      // shaping-provider). כאן נצרך החוזה: אין מדידת מחרוזת שנייה אחרי
+      // ה-shaping; זהות הגופן מאומתת מול ה-resolver לפני הסכימה (PR #22).
+      const shapedRef = item.payload && item.payload.shapedRef ? item.payload.shapedRef : null;
+      if (shapedRef) {
+        const implName = (ctx && ctx.measure && ctx.measure.impl) || null;
+        let shapedError = null;
+        if (implName !== 'shaped') {
+          shapedError = { ok: false, code: 'shaped-ref-requires-shaped-impl', itemId: item.id,
+            message: "נמצא shapedRef בפריט אך מימוש המדידה אינו 'shaped' — אין מקור מדידה כפול" };
+        } else if (shapedRef.impl !== 'shaped-v1' || !Array.isArray(shapedRef.runs) || shapedRef.runs.length !== runs.length) {
+          shapedError = { ok: false, code: 'shaped-ref-invalid', itemId: item.id,
+            message: 'shapedRef פגום או לא תואם את מספר הריצות של הפריט' };
+        }
+        let shapedGlyphs = 0;
+        if (!shapedError) {
+          const sizePxForUnits = ptToPx(sizePt);
+          for (let ri = 0; ri < runs.length && !shapedError; ri++) {
+            const run = runs[ri];
+            const entry = shapedRef.runs[ri];
+            if (entry.glyphCount === 0 && entry.fontId == null) {
+              // פרוסה ללא גליפים (למשל תווי בקרה בלבד) — אפס, כמו בנתיב הקיים
+              segments.push({ fontId: null, text: run.text, advancePx: 0, family: null, source: 'shaped', glyphCount: 0 });
+              continue;
+            }
+            const res = fontResolver.resolveFontById(entry.fontId);
+            if (!res || !res.ok || !res.record || res.record.sourceHash !== entry.sourceHash) {
+              shapedError = { ok: false, code: 'shaped-font-unresolved', itemId: item.id,
+                message: `הגופן המעצב ${entry.fontId} אינו רשום עוד או שזהותו השתנתה` };
+              break;
+            }
+            if (!Number.isFinite(entry.unitsPerEm) || entry.unitsPerEm <= 0) {
+              shapedError = { ok: false, code: 'shaped-ref-invalid', itemId: item.id,
+                message: 'shapedRef ללא unitsPerEm תקין' };
+              break;
+            }
+            const fApi = MeasureAPI.forFontId(entry.fontId, { 'body-font-size-pt': sizePt });
+            if (!fApi) {
+              shapedError = { ok: false, code: 'shaped-font-unresolved', itemId: item.id,
+                message: `לא נמצאו מטריקות לגופן המעצב ${entry.fontId}` };
+              break;
+            }
+            const w = entry.advanceUnits * (sizePxForUnits / entry.unitsPerEm);
+            segments.push({ fontId: entry.fontId, text: run.text, advancePx: w,
+              family: fApi.fontProfileName, source: 'shaped', glyphCount: entry.glyphCount });
+            ascentEmMax = Math.max(ascentEmMax, fApi.ascentEm());
+            descentEmMax = Math.max(descentEmMax, fApi.descentEm());
+            advance += w;
+            shapedGlyphs += entry.glyphCount;
+          }
+        }
+        if (shapedError) {
+          out = shapedError;
+        } else {
+          if (advanceFactor !== 1) {
+            advance *= advanceFactor;
+            for (const s of segments) s.advancePx *= advanceFactor;
+          }
+          const sizePx = ptToPx(sizePt);
+          out = {
+            ok: true, kind: 'text', itemId: item.id,
+            unit: 'px', direction: dir, language: lang,
+            advance, width: advance,
+            inkBounds: { left: 0, right: advance, top: -ascentEmMax * sizePx, bottom: descentEmMax * sizePx, source: 'shaped-advance' },
+            ascent: ascentEmMax * sizePx, descent: descentEmMax * sizePx,
+            baseline: ascentEmMax * sizePx,
+            height: sizePx * lineHeight,
+            segments,
+            breakOpportunities: _textBreaks(runs),
+            diagnostics,
+            shaped: { impl: 'shaped-v1', glyphs: shapedGlyphs }
+          };
+        }
+      } else {
       for (let ri = 0; ri < runs.length; ri++) {
         const run = runs[ri];
         const fontId = (style && style.fontIds && style.fontIds[ri]) || (style && style.fontIds && style.fontIds[0]) || null;
@@ -533,7 +943,7 @@ function measureItem(item, style, ctx) {
             // בדיוק כפי ש-widthFor של הנתיב החי עשה; מקור ההחלטה אחד.
             const famFactor = (style && Number.isFinite(style.familyFactor) && style.familyFactor > 0) ? style.familyFactor : 1;
             const famFloor = !!(style && style.familyUnknownFloor);
-            const fallbackApi = new MeasureAPI({ 'body-font-size-pt': sizePt, 'body-font': (style && style.defaultFamily) || '' }, 'table');
+            const fallbackApi = _sharedMeasureApi('table', (style && style.defaultFamily) || '', sizePt);
             let w = fallbackApi.measureTextWidth(run.text, sizePt, 0) * famFactor;
             if (famFloor) w = Math.max(w, String(run.text).length * 0.6 * sizePt * (96 / 72));
             segments.push({ fontId: null, text: run.text, advancePx: w, family: null, tableApproximation: true });
@@ -561,6 +971,7 @@ function measureItem(item, style, ctx) {
         breakOpportunities: _textBreaks(runs),
         diagnostics
       };
+      } // סוף הנתיב הרגיל (ללא shapedRef)
     }
   } else if (kind === 'image') {
     const ar = ctx && ctx.assetResolver;
@@ -582,12 +993,19 @@ function measureItem(item, style, ctx) {
       if (!m) {
         out = { ok: false, code: (lastFail && lastFail.code) || 'asset-measure-failed', message: (lastFail && lastFail.message) || 'מדידת הנכס נכשלה', assetId: item.payload && item.payload.assetId };
       } else {
-        // fit/scale מהאילוצים (§3.1-4): widthPct מרוחב זמין; יחס-גובה נשמר תמיד
+        // fit/scale מהאילוצים (§3.1-4): widthPct מרוחב זמין; יחס-גובה נשמר תמיד.
+        // **P1 DOCX-images (29.11, שורש):** רוחב מופעל רק כשהמשתמש/המקור הצהיר
+        // אותו במפורש (suffix .c50/.l30/.r30 וכו'); בלי הצהרה — הגודל הטבעי
+        // (התנהגות המוצר שהוכחה ב-D-121). בעבר חסר הצהרה ⇒ 100% מהרוחב
+        // הזמין, אך ה-ctx לא קיבל לעולם availableWidthPx ⇒ המספר בסיומת
+        // לא השפיע על הגיאומטריה בפועל (ההבטחה "רוחב 50%" בהודעת ההוספה
+        // לא מומשה). עכשיו: ה-pipeline מזרים availableWidthPx למיכלים עם
+        // תמונות (pipeline-bridge) וההצהרה המפורשת חלה; בלי הצהרה — טבעי.
         const cons = (ctx && ctx.constraints) || {};
         const available = Number.isFinite(cons.availableWidthPx) ? cons.availableWidthPx : null;
-        const widthPct = item.payload && Number.isFinite(item.payload.widthPct) ? item.payload.widthPct : 100;
+        const widthPct = item.payload && Number.isFinite(item.payload.widthPct) ? item.payload.widthPct : null;
         let displayW;
-        if (available != null) displayW = available * (widthPct / 100);
+        if (widthPct != null && available != null) displayW = available * (widthPct / 100);
         else displayW = m.displayWidth;
         const displayH = displayW / m.aspectRatio;
         out = {
@@ -597,7 +1015,7 @@ function measureItem(item, style, ctx) {
           inkBounds: { left: 0, right: displayW, top: 0, bottom: displayH, source: 'asset-bounds' },
           ascent: 0, descent: 0, baseline: displayH,
           natural: { width: m.width, height: m.height, aspectRatio: m.aspectRatio, orientation: m.orientation, format: m.format },
-          fit: { policy: widthPct !== 100 ? 'width-pct' : 'natural', widthPct, availableWidthPx: available, scaled: displayW !== m.displayWidth },
+          fit: { policy: widthPct != null ? 'width-pct' : 'natural', widthPct, availableWidthPx: available, scaled: displayW !== m.displayWidth },
           breakOpportunities: [], // אטום — אין שבירה בתוך תמונה
           placement: { participates: (item.constraints && item.constraints.participates) || 'inline', align: (item.payload && item.payload.align) || 'center', wrap: (item.constraints && item.constraints.wrap) || 'none' },
           diagnostics: []
@@ -608,7 +1026,7 @@ function measureItem(item, style, ctx) {
     // סמן הערה אטומי — רוחב הסמן בגודל הרישום (גימטריה); נמדד כפריט יחיד
     const markerText = (item.payload && item.payload.markerText) || 'א.';
     const fnSizePt = (style && Number.isFinite(style.sizePt)) ? style.sizePt : 8;
-    const api = new MeasureAPI({ 'body-font-size-pt': fnSizePt }, 'table');
+    const api = _sharedMeasureApi('table', '', fnSizePt);
     const w = api.measureTextWidth(markerText, fnSizePt, 0);
     const sizePx = ptToPx(fnSizePt);
     out = {
@@ -623,8 +1041,8 @@ function measureItem(item, style, ctx) {
     };
   } else if (kind === 'atomicToken' || kind === 'anchor' || kind === 'glue' || kind === 'penalty' || kind === 'custom' || (kind && kind.startsWith('custom:'))) {
     const text = (item.payload && (item.payload.text != null ? item.payload.text : item.payload.atomicText)) || '';
-    const api = new MeasureAPI({ 'body-font-size-pt': sizePt, 'body-font': (style && style.defaultFamily) || '' },
-      (style && style.fontIds && style.fontIds[0]) ? 'font-metrics' : 'table');
+    const api = _sharedMeasureApi((style && style.fontIds && style.fontIds[0]) ? 'font-metrics' : 'table',
+      (style && style.defaultFamily) || '', sizePt);
     // **§5 (מדידה יחידה — הוראת שלב 4 ב׳):** advanceFactor חל גם כאן (אטומים
     // עם שכבת סגנון) — אותו חוזה כמו פריטי טקסט.
     const advanceFactor = (style && Number.isFinite(style.advanceFactor) && style.advanceFactor > 0) ? style.advanceFactor : 1;
@@ -651,7 +1069,7 @@ function measureItem(item, style, ctx) {
     out.environmentFingerprint = environmentFingerprint();
     out.measureEngineVersion = MEASURE_ENGINE_VERSION;
     _deepFreeze(out);
-    _itemCacheSet(key, out);
+    _itemCacheSet(ck, out);
   } else if (out) {
     _deepFreeze(out); // דחייה — גם היא בלתי-ניתנת לשינוי (אותו חוזה)
   }
@@ -702,15 +1120,21 @@ function _textBreaks(runs) {
 const ITEM_MEASURE_CACHE_MAX_ENTRIES = 65536;
 const ITEM_CACHE_EVICT_BATCH = 8192;
 const _itemMeasureCache = new Map();
-function _itemCacheGet(key) {
-  if (!_itemMeasureCache.has(key)) return undefined;
-  const v = _itemMeasureCache.get(key);
+function _itemCacheGet(ck) {
+  const e = _itemMeasureCache.get(ck.k);
+  if (e === undefined) return undefined;
+  // **ביקורת בטיחות 20.11 (U-11) — אימות מקור מדויק:** החשיש המהיר אינו הוכחת
+  // זהות. הרשומה שומרת את מקור-הפריט הקנוני המלא **ואת טביעת הסביבה** (הפניה
+  // משותפת למחרוזת המֵימוֹ של environmentFingerprint — בלי העתקה לכל רשומה);
+  // מקור שונה תחת אותו חשיש (התנגשות אמיתית — כולל כזו שהוזרקה בבדיקה) היא
+  // **miss**, לא החזרת מדידה זרה. ההשוואה מדויקת (אין חשיש בשרשרת האימות).
+  if (e.sItem !== ck.sItem || e.env !== ck.env) return undefined;
   // LRU: חידוש עדכניות — מחיקה והחזרה לסוף (סדר ה-Map = סדר הכנסה)
-  _itemMeasureCache.delete(key);
-  _itemMeasureCache.set(key, v);
-  return v;
+  _itemMeasureCache.delete(ck.k);
+  _itemMeasureCache.set(ck.k, e);
+  return e.val;
 }
-function _itemCacheSet(key, value) {
+function _itemCacheSet(ck, value) {
   if (_itemMeasureCache.size >= ITEM_MEASURE_CACHE_MAX_ENTRIES) {
     // ניפוי הערכים העתיקים ביותר באצווה אחת (הראשונים שהוכנסו ולא נגעו בהם מאז)
     const it = _itemMeasureCache.keys();
@@ -719,10 +1143,32 @@ function _itemCacheSet(key, value) {
       _itemMeasureCache.delete(k);
     }
   }
-  _itemMeasureCache.set(key, value);
+  // התנגשות hash (מקור אחר תחת אותו חשיש): הרשומה האחרונה גוברת — ההגנה
+  // היא ב-get (אימות מקור); שני המקורות פשוט יחושבו מחדש לסירוגין.
+  // ה-env הוא הפניה למחרוזת המֵימוֹ המשותפת — אין העתקה לכל רשומה.
+  _itemMeasureCache.set(ck.k, { sItem: ck.sItem, env: ck.env, val: value });
 }
 function itemCacheStats() {
   return { entries: _itemMeasureCache.size, capacity: ITEM_MEASURE_CACHE_MAX_ENTRIES };
+}
+
+/** **ביקורת בטיחות 20.11 (U-14) — אבחון מדידה, לא מנגנון שני:** סקירת מטמוני
+ *  המחרורות של המופעים ארוכי-החיים (family/shared) — למדידת זיכרון בפועל
+ *  ב-Worker חי; ההחזר כולל רשומות, ניפויים ותפוסה לכל מופע. */
+function stringCacheStats() {
+  const perInstance = [];
+  let entries = 0, evictions = 0;
+  const scan = (label, map) => {
+    for (const [k, api] of map) {
+      if (!api || !api.cache) continue;
+      perInstance.push({ label: label + ':' + k, entries: api.cache.size, capacity: STRING_CACHE_MAX_ENTRIES, evictions: api.stats.evictions || 0 });
+      entries += api.cache.size;
+      evictions += api.stats.evictions || 0;
+    }
+  };
+  scan('family', _familyApiCache);
+  scan('shared', _sharedFallbackApis);
+  return { entries, evictions, instances: perInstance.length, perInstance, capacityPerInstance: STRING_CACHE_MAX_ENTRIES };
 }
 function clearItemMeasureCache() { _itemMeasureCache.clear(); }
 
@@ -748,7 +1194,8 @@ function fontResolverAliasOf(fontId) {
 module.exports = {
   MeasureAPI, registerFont, unregisterFont, clearRegisteredFonts, restoreFontRegistration,
   charWidthEm, registeredFonts, resolveMeasureImpl,
-  measureItem, environmentFingerprint, MEASURE_ENGINE_VERSION, itemCacheStats, clearItemMeasureCache,
+  measureItem, environmentFingerprint, MEASURE_ENGINE_VERSION, itemCacheStats, clearItemMeasureCache, stringCacheStats,
   FONT_WIDTH_PROFILES, familyWidthProfileOf,
-  deepFreeze: _deepFreeze, canonicalStringify: _canonicalStringify
+  deepFreeze: _deepFreeze, canonicalStringify: _canonicalStringify,
+  setVerifyImmutability, getVerifyImmutability
 };

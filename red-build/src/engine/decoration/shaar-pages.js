@@ -1,5 +1,6 @@
 // src/engine/decoration/shaar-pages.js — Structural shaar page insertion: PT-01/02/03 (S8)
 'use strict';
+const { isImudProfile } = require('../layout/page-templates'); // **C-09 / D-131:** מקור יחיד לפרופיל (במקום בדיקת _layout-profile/_imudRaw)
 
 /**
  * הכנסת עמודי שער לרצף העמודים — החלטה מבנית (L4), לא עיטורית:
@@ -78,7 +79,8 @@ function insertShaarPages(pages, blocks, settings, customDefs) {
   const out = [];
   const inserted = [];
   const active = mainShaarActive(settings);
-  const showSub = subShaarActive(settings);
+  // **D-07:** heading-1-mode=sub-shaar מפעיל את שער החלק גם בלי show-shaar-sub.
+  const showSub = subShaarActive(settings) || settings['heading-1-mode'] === 'sub-shaar';
   const showBack = backShaarActive(settings);
   const partsCount = new Set(blocks.filter(b => b.kind === 'heading' && b.level === 1).map(b => b.part)).size;
 
@@ -106,7 +108,17 @@ function insertShaarPages(pages, blocks, settings, customDefs) {
 
   // גוף המסמך — עם שערי־משנה לפני פתיחות חלקים ועמודים מותאמים סביב חלקים
   let lastPart = 0;
+  const consumedPages = [];
   for (const pg of pages) {
+    // **D-07 (X-14):** בקשות שער מהמתכנן (כותרת ברמה במצב sub-shaar שלא זרמה לגוף) —
+    // עמוד שער-משנה לכל בקשה, לפני העמוד, עם כותרת הרמה; _gateLevel לאי-זוגי (D-01),
+    // לאיפוס «סימן» ולכותרות העליונות.
+    for (const req of (pg._gateRequests || [])) {
+      const gp = makeShaarPage(PAGE_TYPES.SHAAR_SUB, settings, out.length, { part: req.part != null ? req.part : null, title: req.title, level: req.level });
+      gp._gateLevel = req.level;
+      if (req.tokenId != null) gp._consumedH1Tokens = [req.tokenId];
+      push(gp, `shaar-sub:h${req.level}`);
+    }
     let openingPart = null;
     if (pg.chapterOpening && pg.type === 'preface') {
       // פתיחת חלק: מזהים את מספר החלק מהכותרת (docPart במטא — מקור יחיד מהבלוק)
@@ -128,15 +140,52 @@ function insertShaarPages(pages, blocks, settings, customDefs) {
         // במקף: titleMain=לפני, titleSub=אחרי). הכותרת נלקחת מהבלוק עצמו (מקור יחיד).
         const partBlock = blocks.find(b => b.kind === 'heading' && b.level === 1 && b.part === openingPart);
         const partTitle = partBlock ? partBlock.lines.map(l => l.words.join(' ')).join(' ').trim() : '';
-        push(makeShaarPage(PAGE_TYPES.SHAAR_SUB, settings, out.length, { part: openingPart, title: partTitle }), `shaar-sub:part${openingPart}`);
+        // **Iteration-003 (legacy parity — חוזה sub_shaar):** במקור ה-h1 נצרך
+        // כולו לשער-המשנה (HEADING_MODES[1]='sub_shaar' — הטוקן אינו זורם לגוף).
+        // עד כאן שורות ה-heading:1 נשארו גם על עמוד הפתיחה ⇒ כפילות H1 (השער
+        // וגם עמוד נפרד). כאן השורות מוסרות מהעמוד; התוכן עצמו אינו אובד — הוא
+        // מוצג בשער (shaarInfo → shaarLayout). עמוד שהתרוקן כליל מוסר.
+        // **היקף:** פרופיל IMUD בלבד — חוזה המקור. בפרופיל DP הכותרת זורמת
+        // בעמוד הפתיחה כפי שננעל בקורפוסים.
+        const imudProf = isImudProfile(settings);
+        const h1Lines = [];
+        if (imudProf) {
+          for (const col of pg.columns) {
+            for (let ci = col.length - 1; ci >= 0; ci--) {
+              if (col[ci].kind === 'heading' && col[ci].level === 1) h1Lines.unshift(col[ci]), col.splice(ci, 1);
+            }
+          }
+          if (pg.spanning && pg.spanning.lines) {
+            pg.spanning.lines = pg.spanning.lines.filter(ln => !(ln.kind === 'heading' && ln.level === 1));
+            if (!pg.spanning.lines.length) pg.spanning = null;
+          }
+        }
+        // **FIX FN-TAIL-DROP (29.11, כרטיסיית הבדיקה — שימור תוכן):** עמוד
+        // פתיחת-חלק שנותר ריק לאחר צריכת ה-h1 אך נושא המשכי הערות במרזב
+        // (split-rest מהעמוד הקודם) אינו נזרק — הסרתו משמיטה תוכן בשקט
+        // (BRZ-15). הוכחה: very_long, הערת t5342 — 115 מילים אבדו בעמוד שהוסר
+        // בין חלקים. העמוד נשמר (ההמשך מוצג במרזבו), השער נכנס לפניו כרגיל.
+        const pageEmpty = imudProf && !pg.spanning && pg.columns.every(c => !c.length)
+          && !(pg.footnotes && pg.footnotes.length);
+        const gatePage = makeShaarPage(PAGE_TYPES.SHAAR_SUB, settings, out.length, { part: openingPart, title: partTitle });
+        // **Iteration-003:** רישום ה-h1 שנצרך לשער — ה-TOC והעוגנים מפנים אליו
+        // (ההופעה "הראשונה" של הכותרת היא עמוד השער, כמו שערי-המשנה במורשת).
+        if (imudProf && partBlock) gatePage._consumedH1Tokens = [partBlock.tokenId];
+        push(gatePage, `shaar-sub:part${openingPart}`);
+        if (!pageEmpty) push(pg, 'part-opening-after-gate');
+        else consumedPages.push(pg.index);
+      } else {
+        push(pg);
       }
       lastPart = openingPart;
+    } else {
+      push(pg);
     }
-    push(pg);
     if (openingPart != null && customPlan) for (const d of (customPlan.afterPart.get(openingPart) || [])) {
       customPlaced.push(d.id); push(makeCustomPage(d, settings, out.length), `custom:${d.id}`);
     }
   }
+  void consumedPages;
 
   // custom:end — עמודים מותאמים בסוף המסמך (PT-09); השער האחורי כבר הוכנס אחרי
   // הראשי (סדר המקור — 03.11(ד)).

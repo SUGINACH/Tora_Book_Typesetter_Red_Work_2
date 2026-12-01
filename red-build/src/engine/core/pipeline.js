@@ -23,7 +23,7 @@
  *  - P1-1: AQ/מצבי סוף־פרק/מילה־נופלת מחוברים לצינור בפועל.
  */
 
-const { getDefaultSettings, derivePlacementFlags } = require('./settings-registry');
+const { getDefaultSettings, getSettingDefs, derivePlacementFlags } = require('./settings-registry');
 // **חוזה H3 (D-S2H3/CSS parity):** line-height 1.22 של ה-CSS המקורי — מקור
 // יחיד המשותף למדידת הכותרות כאן, לפס ה-H3 ב-planner ולמנוע המורשת.
 const { h3LineHeightPx } = require('./h3-contract');
@@ -35,15 +35,18 @@ const { tokenizeDetailed, contentHash } = require('../parser/block-tokenizer');
 const { buildDocumentModel } = require('../model/document-model');
 const { modelToTokens } = require('../model/adapter');
 const { scanBrackets } = require('../parser/bracket-scanner');
-const { MeasureAPI, resolveMeasureImpl } = require('../typography/measure-api');
+const { MeasureAPI, resolveMeasureImpl, itemCacheStats, clearItemMeasureCache } = require('../typography/measure-api');
+const { createShapingProvider } = require('../typography/shaping-provider');
 const { applyDropWord } = require('../typography/dropword');
 // **שלב 4 מקטע ב׳ (הוראה §§9-10):** מסלול השורות הקנוני — הגשר המרכזי היחיד
 // (DocumentModel → LineItems → מדידה יחידה → LineModel → תצוגה נגזרת). ארבע
 // נקודות השבירה של ה-pipeline (כותרות/הערות-סיום בגוף/פסקאות-הערה מוסגנות/
 // פסקאות) עוברות כולן דרכו; אין עוד words[] שמחליט שבירה במסלול ה-DP.
-const { layoutModelBlock, flatTextOf } = require('../line/pipeline-bridge');
+const { layoutModelBlock, flatTextOf, withParenFamily } = require('../line/pipeline-bridge');
+const { baseStyleOf } = require('../line/line-items');
 const { planPages, layoutHash, bodyGeometryHash } = require('../layout/dp-planner');
 const { buildPageTemplate, PAGE_TYPES, isImudProfile } = require('../layout/page-templates');
+const { GEO, H23_TITLE_W, H2_AREA_H, H0_AREA_H, H0_TITLE_Y, SZ_CORE } = require('../core/imud-geometry');
 // **שלב 5 פרוסה 2 (§§2.3/2.5/2.7 בביקורת):** מדדי הערה חד-פעמיים (חותמת CP2),
 // חוזי ColumnModel/PagePlan + validation + immutability, ורשם ה-trace.
 const { stampNoteMetrics } = require('../layout/footnote-budget');
@@ -56,7 +59,7 @@ const { autoQualityPass, applyChapterEndMode, alignColumnBottoms } = require('..
 const { applyHeadingModes } = require('../layout/headings-escort');
 // **S5.2 (תיקון 11):** splitPlaceholder הוסר מ-markers — קוד מת מלכודתי
 // (פיצול על ':' היה מבתק שעות כמו 12:30; ה-placeholder האמיתי משתמש ב-U+E000).
-const { markerFor, makeCounter, MARK_TAG } = require('../notes/markers');
+const { markerFor, markerForSettings, makeCounter, MARK_TAG } = require('../notes/markers');
 // **מקטע ב׳:** רווח אטומי (E000) — מפריד placeholder סמן טקסט בחשבונאות שימור התוכן (D-30). במנוע השורות הקינוני ה-placeholder
 // סונזז בגשר עם אותו מפריד — התוכן זהה לביט.
 const ATOMIC = '\uE000';
@@ -101,34 +104,108 @@ function offsetInSpans(at, spans) {
  *   אסור לו לגעת בפריסה — no-op proof נאכף בבדיקה (hash זהה עם ובלי המזליף).
  */
 function typeset(rawText, settingsIn, env = {}) {
-  // **S4.9 (פרופיל העימוד המקורי):** הגדרות שמקורן ב-default_settings.json של
-  // התוכנה המקורית (importImudSettings מסמן layout-profile='imud' ומצרף
-  // את ה-JSON הגולמי) ⇒ הפעלת הפורט הנאמן של מנוע המקור. התנהגות המקור
-  // היא המפרט — כולל הגיאומטריה המדויקת שנמדדה מקובצי הייחוס שהעלה המשתמש
-  // (בקשת 03.11: "בדיקת עימוד מתמטית ומוחלטת דרך וורקפלו").
-  // **שלב ההעברה למנוע המאוחד — דגל בדיקה דו-מנועי:** ‏RED_UNIFIED_IMUD=1
-  // משאיר את אותן ההגדרות בדיוק (כולל _imudRaw והמפתחות המיובאים) אך מריץ
-  // את המנוע המאוחד. זהו **מנגנון הוכחת שקילות בלבד** (tools/layout-parity/run-ours.js --unified):
-  // אסור שיהיה דרך להפעלה בנתיב החי. הלקח מהחיתוך הכושל של 9c.4 (דוח חקירת
-  // האתר החי, סעיף ד): ה-CI בדק את המנוע שהמשתמשים *לא* קיבלו — הדגל הזה
-  // מאפשר לבדוק את שניהם על אותם קלטים ולהשוות מול בסיס 9C.3.
-  const forceUnifiedImud = !!(typeof process !== 'undefined' && process.env
-    && String(process.env.RED_UNIFIED_IMUD) === '1');
-  if (!forceUnifiedImud && settingsIn && settingsIn['_layout-profile'] === 'imud' && settingsIn._imudRaw) {
-    const { legacyTypeset } = require('../layout/legacy-imud-flow');
-    return legacyTypeset(rawText, settingsIn, env);
+  const { setVerifyImmutability: setMeasureVerifyImm, getVerifyImmutability: getMeasureVerifyImm } = require('../typography/measure-api');
+  const { setVerifyImmutability: setShapedVerifyImm, getVerifyImmutability: getShapedVerifyImm } = require('../typography/shaped-run');
+  const { setVerifyImmutability: setPmVerifyImm, getVerifyImmutability: getPmVerifyImm } = require('./page-model');
+  const prevMeasureImm = getMeasureVerifyImm();
+  const prevShapedImm = getShapedVerifyImm();
+  const prevPmImm = getPmVerifyImm();
+  const nextImm = !!(env && env.verifyImmutability === true);
+  setMeasureVerifyImm(nextImm);
+  setShapedVerifyImm(nextImm);
+  setPmVerifyImm(nextImm);
+  try {
+    return _typesetCore(rawText, settingsIn, env);
+  } finally {
+    setMeasureVerifyImm(prevMeasureImm);
+    setShapedVerifyImm(prevShapedImm);
+    setPmVerifyImm(prevPmImm);
   }
+}
+
+function _typesetCore(rawText, settingsIn, env = {}) {
+  // **S4.9 (פרופיל העימוד המקורי — הוסר):** המנוע היחיד כעת הוא המנוע המאוחד.
+  // נתיב המורשת (legacy-imud-flow / legacy-projector / legacy-ornaments) ודגלי
+  // הכניסה הכפולה RED_UNIFIED_IMUD ו-_engine-force-unified — הוסרו מהקוד.
+  // **אין למחוק את `_layout-profile='imud'` / `_imudRaw` (F-2.1, audits/SPLIT/2.md):**
+  // אלה אינם דגלי בחירת-מנוע אלא נתוני מקור IMUD גולמיים ש-legacy-settings-map
+  // (::importImudSettings, שורות 496-497) מציב בקצה הקלט; הם נצרכים כתנאי תרגום
+  // בלבד ב-structural-stamps (עוגן RC-HDR2), folio, toc-builder, shaar-content/
+  // shaar-pages, gate-design, balancing, side-notes, notes-model, export-api —
+  // התרגום מסתיים במודל המאוחד. ה-unified engine הוא מקור האמת הבלעדי
+  // לגיאומטריה, טיפוגרפיה ופגינציה.
+  // **W-3 (27.11) — שחזור שומר-האמת (הוסר בטעות ב-2ae45b9 עם המנוע הישן):**
+  // הגדרה המסומנת unifiedSupport=false ברישום ושונה מברירת המחדל חייבת כשל
+  // מפורש ולא אי-הפעלה שקטה (עקרון אין-פילבק-שקט; החוזה נבדק ב-s10-ui/D-64).
+  // מופעל תחת דגל הכפייה בלבד — כפי שהיה קודם 2ae45b9 — כדי שלא לשנות את
+  // התנהגות צרכני המנוע שאינם מבקשים להוכיח את החוזה.
+  const forceUnifiedContract = (!!(typeof process !== 'undefined' && process.env
+    && String(process.env.RED_UNIFIED_IMUD) === '1'))
+    || !!(settingsIn && settingsIn['_engine-force-unified'] === true);
+  if (forceUnifiedContract && settingsIn) {
+    const unsupported = getSettingDefs()
+      .filter((definition) => definition.unifiedSupport === false
+        && Object.prototype.hasOwnProperty.call(settingsIn, definition.id)
+        && JSON.stringify(settingsIn[definition.id]) !== JSON.stringify(definition.default))
+      .map((definition) => definition.id);
+    if (unsupported.length) {
+      const error = new Error('unified-unsupported-settings: הגדרות אלו עדיין אינן מחוברות ל-PageModel המאוחד: ' + unsupported.join(', '));
+      error.code = 'unified-unsupported-settings';
+      error.settingKeys = unsupported;
+      throw error;
+    }
+  }
+  const settings = derivePlacementFlags({ ...getDefaultSettings(), ...(settingsIn || {}) });
   // **S10 (REQ-UI-03):** מזליף התקדמות — null כשלא סופק (אפס תקורה במסלול הרגיל).
   const onProgress = typeof env.onProgress === 'function' ? env.onProgress : null;
   const prog = (stage, pct, label, extra) => {
     if (onProgress) onProgress(Object.assign({ stage, pct, label }, extra || {}));
   };
-  // **D-39 (P0-4):** מקור־האמת note-placement-mode; קלט משתמש מפורש גובר על נגזרות.
-  const settings = derivePlacementFlags({ ...getDefaultSettings(), ...(settingsIn || {}) });
+  // **Iteration-006 (RC-M4 — חוזה הצבת סימנים משולבים במנוע המאוחד):** המאוחד
+  // מקרין מילים ממוקמות-מוחלט (PageModel) והדפדפן מציב ניקוד ב-GPOS
+  // mark-to-base (advance 0 בפועל) — המדידה חייבת להאמין לרינדרר הזה.
+  // הפורט (legacy-imud-flow) מודד hmtx בהפרדה — כמו מנוע המקור שייצר את
+  // הייחוס (הוכחה: הצרינת חלון «וְהָיָה» בייחוס 52.4px = hmtx 47.06+רווח;
+  // תיבת הדיו ב-PDF 47.09px = סימנים מופרדים). ראו measure-api::_isMappedMark.
+  settings['_marks-advance'] = 'combined';
   const eventLog = new EventLog(settings['trace-verbosity'] || 'standard'); // נצרך בפועל (P0-5)
   const ledger = new Ledger();
+  // **D-119 (30.11 — הכרעת משתמש #2: "קודם תהיה בחירה ברורה של הגופן (או נפילה
+  // לברירת מחדל), והמדידות יעשו רק אחרי זה!"):** שלב החלטת-הגופן מקדים את כל
+  // מדידה. כל תפקיד-גופן נפתר למשפחה קונקרטית רשומה; גופן שאינו רשום נופל
+  // לברירת המחדל בשרשרת מפורשת — ולא בשקט לטבלאות קירוב. ההחלטה מוחלת על
+  // מדידה+תצוגה+ייצוא כאחד (תצוגה=ייצוא מאותה בחירה), ומתועדת באירוע גלוי
+  // fonts-resolved (כולל כל נפילה). טהור — לא רושם גופנים ולא מודד כלום.
+  const fontDecision = require('../typography/font-resolution').resolveTypographyFonts(settings);
+  for (const _k of Object.keys(fontDecision.settings)) settings[_k] = fontDecision.settings[_k];
+  eventLog.emit('measure', 'fonts-resolved', {
+    rule: 'resolve-before-measure (D-119)',
+    roles: fontDecision.report.roles,
+    resolvedInline: fontDecision.report.resolvedInline,
+    resolvedCount: fontDecision.report.resolvedCount,
+    fallbackCount: fontDecision.report.fallbacks.length,
+    unresolvedCount: fontDecision.report.unresolved.length,
+    anyRegistered: fontDecision.report.anyRegistered,
+    fallbacks: fontDecision.report.fallbacks,
+    unresolved: fontDecision.report.unresolved.map(u => ({ key: u.key, reason: u.reason }))
+  });
   const notesMode = settings['note-placement-mode'];
   const parenScale = Number(settings['paren-style-scale']) || 1;
+  // **S75 (בקשה 1) + פורט 29.11 (משימה 5, 7f580ac):** מצב הצבת ההערות מתועד
+  // בכל ריצה. **הפורט הושלם** — המנוע המאוחד מריץ את שני המנגנונים:
+  // 'body-first' (ברירת המחדל — הכרעת S75: הגוף ממלא, ההערות מתחת עד
+  // תקרה 50%, רצפת פתיחה, המשכים במקביל) ו-'legacy' (שער תקציב-ההערות
+  // של S74 — נתיב קפוא). ההערות הישנות שאמרו שהמנוע מפעיל את השער בלבד
+  // ומתעלם מ-body-first הוסרו (29.11 — ניקוי לפי נספח ביקורת §4.1; אין
+  // להחזירן). האירוע המפורש הזה מונע שקר-שקט: המשתמש רואה בטרייס/בדוח
+  // איזה מנגנון פעל בפועל.
+  const fnPlacement = settings['fn-placement-mode'];
+  eventLog.emit('notes-budget', 'fn-placement-mode', {
+    requested: fnPlacement != null ? String(fnPlacement) : 'body-first',
+    active: (settings['footnotes-enabled'] && String(fnPlacement) === 'body-first')
+      ? 'body-first (גוף-תחילה)' : 'legacy (תקציב-הערות)',
+    ported: true
+  });
 
   // **S11 (REQ-PAR-06):** סגנונות מותאמים — פענוח + רישום שגיאות אימות (כמו _customPages).
   // הפקד הזה אינו ברישום ההגדרות (נכס מסמך, לא הגדרת מנוע) — דפוס _customPages של S8.
@@ -159,8 +236,8 @@ function typeset(rawText, settingsIn, env = {}) {
   // → buildDocumentModel (מבנה + זהות + מקור) → modelToTokens (תחזית נגזרת).
   // הטוקנים זהים במלואם לישירים (בדיקות adapter-equality על הקורפוסים);
   // המודל נבנה טרום-מדידה ואינו מכיל שום החלטה גאומטרית.
-  const lexResult = lexDocument(rawText, parseOpts);
-  const detail = tokenizeDetailed(lexResult.bodyLines, parseOpts);
+  let lexResult = lexDocument(rawText, parseOpts);
+  let detail = tokenizeDetailed(lexResult.bodyLines, parseOpts);
   const inlineOptions = {
     fontMarkers: settings['_inline-font-markers'] || settings._inlineFontStyles || settings._inlineFontMarkers || [],
     knownFamilies: settings['_inline-font-families'] || settings._inlineFontFamilies || []
@@ -171,7 +248,7 @@ function typeset(rawText, settingsIn, env = {}) {
   // אותו resolver, אותן זהויות, בלי נתיבי קבצים מקומיים. נכס שלא נפתר — אבחון
   // מפורש (image-unresolved-text-fallback), לא פלובק שקט.
   const docAssets = (env && env.assets) || null;
-  const documentModel = buildDocumentModel(rawText, { lexResult, detail, parseOpts, inlineOptions, assets: docAssets });
+  let documentModel = buildDocumentModel(rawText, { lexResult, detail, parseOpts, inlineOptions, assets: docAssets });
   const tokens = modelToTokens(documentModel);
   // מיפוי טוקן ← בלוק מודל (blockId נגזר ב-adapter) — פריטי המודל הם הקלט
   // למנוע השורות הקנוני (הוראה §10: DocumentModel → LineItems ישירות).
@@ -181,6 +258,36 @@ function typeset(rawText, settingsIn, env = {}) {
   const modelFlatByToken = new Map();
   for (const b of documentModel.blocks) modelFlatByToken.set(b.id, flatTextOf(b).flat);
   const metadata = lexResult.metadata;
+  // **C-03 (META-PH-01 / D-139):** כשאין שורות מטא-דאטה בפתיח המסמך — רישום ממצא
+  // `metadata-missing` (חומרה בינונית) עם רשימת השדות החסרים בלשונית הבדיקה.
+  if (!lexResult.metadataLines || lexResult.metadataLines.length === 0) {
+    const metaFieldChecks = [
+      ['שם הספר', 'imud-book-title'],
+      ['נושא', 'imud-book-subtitle'],
+      ['נושא מפורט', 'imud-book-desc'],
+      ['פרטי מהדורא', 'imud-book-sections'],
+      ['שם המחבר', 'imud-book-author'],
+      ['מקום ושנת הוצאה', 'imud-book-year'],
+      ['שמירת זכויות', 'imud-book-back-copyright'],
+      ['פרטי הוצאה לאור', 'imud-book-back-publishing'],
+      ['פרטי קשר', 'imud-book-back-contact'],
+      ['פרטים נוספים', 'imud-book-back-extra']
+    ];
+    const missingFields = metaFieldChecks
+      .filter(([, sk]) => !String(settings[sk] || '').trim())
+      .map(([label]) => label);
+    if (missingFields.length > 0) {
+      const rec = ledger.create('metadata-missing', 'preamble', null, {
+        severity: 'medium',
+        missing: missingFields
+      }, 'parse');
+      ledger.transition(rec.issue_id, 'persists', 'parse', `חסר מטא-דאטה בפתיח: ${missingFields.join(', ')}`);
+    }
+  }
+  // **D-144 (B-06 RSS):** שחרור מבני הפענוח הביניים מיד לאחר חילוץ tokens/blockById/metadata.
+  lexResult = null;
+  detail = null;
+  documentModel = null;
   for (const t of tokens) {
     const rawLine = String(t.raw != null ? t.raw : (t.text != null ? t.text : ''));
     settings._tokenTexts.set(t.id, {
@@ -193,8 +300,9 @@ function typeset(rawText, settingsIn, env = {}) {
   prog('parse', 5, 'פענוח המסמך', { tokens: tokens.length });
 
   // ---- scope-map (S2.1.3: BEFORE measuring) ----
-  const segments = tokens.filter(t => t.type === 'paragraph').map((t, i) => ({ text: t.raw, paraIndex: i }));
+  let segments = tokens.filter(t => t.type === 'paragraph').map((t, i) => ({ text: t.raw, paraIndex: i }));
   const scope = scanBrackets(segments, { open: parseOpts.fnOpen, close: parseOpts.fnClose });
+  segments = null;
   eventLog.emit('scope-map', 'cp2-scope', { pairs: scope.pairs.length, crossParagraph: scope.scopeMap.crossParagraphCount, unmatchedClosers: scope.unmatchedClosers.length });
   prog('scope-map', 10, 'מיפוי סוגריים והערות', { pairs: scope.pairs.length });
 
@@ -202,13 +310,66 @@ function typeset(rawText, settingsIn, env = {}) {
   // **S12 (REQ-LB-01 impl B):** measure-impl = table (ברירת מחדל — רציפות S1–S11) | font-metrics
   // (טבלאות אמת מגופן רשום — hmtx/cmap/kern/GPOS; registerFont מפורש, אין רשת).
   const api = new MeasureAPI(settings, resolveMeasureImpl(settings));
+  // **B-02 (MEASUREAPI-01):** רישום מדידה אחד לכל typeset (מופע MeasureAPI אחד
+  // לכל זוג משפחה+מימוש — מחליף יצירה חוזרת ב-measureWithImpl, בתוכן העניינים,
+  // בחותמות המבניות וב-materialize בלי מטמון גלובלי בין עימודים).
+  const { createMeasureRegistry } = require('./measure-registry');
+  const measureFor = createMeasureRegistry(settings);
+  const _registeredFamilies = require('../typography/measure-api').registeredFonts;
   // **S70 (R7-M4):** עטיפת מדידה משותפת עם סימון המימוש. פקטורי הגופן
   // (NOTE_FONT_FACTORS וכו') הם תיקון לטבלה של impl A ('table'); ב-impl B
   // ('font-metrics') המטריקות מדויקות והכפלה הייתה מנפחת רוחבים ומסיטה
   // תקציבי הערות. הצרכנים (footnote-budget/endnote-pages/projector)
   // בודקים את measure.impl ומדלגים על הפקטור ב-impl B.
-  const measureWithImpl = (t, s) => api.measureTextWidth(t, s);
+  // **TYP-SHAPING-01 (Stage C, 29.11) — shaping לפני שבירת השורות (אופט-אין):**
+  // measure-impl='shaped' מפעיל את ה-runtime הנעול (Unicode 18 + HarfBuzz)
+  // לחידת כל פריט טקסט לפני הפיצול למילים; רוחב השבירה הוא סכום התקדמויות
+  // הגליפים (shapedRef דרך measureItem — מקור מדידה אחד). ברירת המחדל
+  // ('table') אינה מושפעת כלל: אין ספק, אין shapedRef, פלט זהה-ביטים.
+  let shapingProvider = null;
+  if (api.impl === 'shaped') {
+    const shapedRuntime = env.typographyRuntime;
+    if (!shapedRuntime || !shapedRuntime.unicode || typeof shapedRuntime.createShaper !== 'function') {
+      const error = new Error("measure-impl='shaped' דורש את ה-runtime הנעול (Unicode 18 + HarfBuzz) — אתחול דרך typography-runtime-init או ב-Worker החי");
+      error.code = 'typography-runtime-not-initialized';
+      throw error;
+    }
+    shapingProvider = createShapingProvider({
+      runtime: shapedRuntime,
+      direction: 'rtl',
+      defaultFamily: settings['body-font'] || null,
+      ...(env.shapeMemoSeed !== undefined ? { memoSeed: env.shapeMemoSeed } : {}),
+      ...(env.shapeMemoSampleRate !== undefined ? { memoSampleRate: env.shapeMemoSampleRate } : {}),
+      ...(env.shapeMemoRunSampleRate !== undefined ? { memoRunSampleRate: env.shapeMemoRunSampleRate } : {})
+    });
+    eventLog.emit('measure', 'shaped-measurement-active', {
+      impl: 'shaped-v1', direction: 'rtl', defaultFamily: settings['body-font'] || null
+    });
+  }
+  const measureWithImpl = (t, s, fam) => {
+    // **תיקון H7/side-heading (29.11, פריסת-על P1 — מדידה=דיו) + B-02:** מדידה
+    // פר-משפחה לחותמות ההערות דרך רישום המדידה (measureFor).
+    if (fam && String(fam).trim() && String(fam).trim() !== String(settings['body-font'] || '')) {
+      const f = String(fam).trim();
+      if (_registeredFamilies.has(f)) {
+        const m = measureFor(f, 'font-metrics');
+        return m.measureTextWidth(t, s);
+      }
+    }
+    return api.measureTextWidth(t, s);
+  };
   measureWithImpl.impl = api.impl;
+  // גישה לצרכני החותמות (notes-model): אילו משפחות רשומות בפועל — משפחה
+  // רשומה מנטרלת את פקטור הקירוב (המדידה היא מטריקות אמת).
+  measureWithImpl.registeredFamilies = _registeredFamilies;
+  // **P1 (29.11 — D-107ג, תמונות בהערות שוליים תחתונות):** מטא-נתוני נכס
+  // (מידות טבעיות/aspect/assetId) מה-resolver היחיד — stampNote צורך אותם
+  // לפריסת שורת-התמונה בהערה (אותם בתים שמודדים ומטמיעים בגוף; אין מקור שני).
+  measureWithImpl.imageMeta = docAssets && typeof docAssets.measure === 'function'
+    ? (ref) => {
+        try { return docAssets.measure(ref); } catch (e) { return null; }
+      }
+    : null;
   // **שלב 3 (§3.1-2) → מקטע ב׳ (הוראה §6):** נכסי המסמך שהגיעו מה-Worker
   // כבר חוברו לבניית המודל וזורמים למדידה דרך ctx.assetResolver של הגשר
   // (אותן זהויות בדיוק). האירוע מתעד את הקליטה; אין עוד צריכה תלוית-סביבה.
@@ -239,10 +400,17 @@ function typeset(rawText, settingsIn, env = {}) {
   // (A4: תיבת ההערה [8.93,68.93] חפפה את טור הגוף ב-9.4px). כעת הרוחב
   // נתפס לשטח הפנוי בפועל בשוליים (side − 15% עוגן − 2px ביטחון).
   const snSideM = regTpl.margins && regTpl.margins.side != null ? regTpl.margins.side : (settings._outerMarginPx || 120);
-  settings._sideNoteColWidthPx = Math.max(24, Math.min(
-    Math.round(settings._outerMarginPx) - 12,
-    Math.round(snSideM * 0.85) - 2
-  ));
+  // **Iteration-003 (legacy parity):** בפרופיל IMUD טור השוליים המכויל —
+  // GEO.MARGIN_W (50.5px, margin-col של המקור). עד כאן ~101px — חרג מהשטח
+  // הזמין ודרס את שולי העמוד (נמדד: אזור 76pt מול 37pt בייחוס).
+  if (isImudProfile(settings)) {
+    settings._sideNoteColWidthPx = GEO.MARGIN_W; // **G4/RC-4c:** מדויק (50.5) — כמו wrapText של המקור; עיגול ל-51 שינה נקודות שבירה
+  } else {
+    settings._sideNoteColWidthPx = Math.max(24, Math.min(
+      Math.round(settings._outerMarginPx) - 12,
+      Math.round(snSideM * 0.85) - 2
+    ));
+  }
   // **S5.2 (P-3/P-4):** רוחב **טור בודד** בעמודי ההערות — מתבנית PT-07 עצמה
   // (עמוד דו-טורי; 269.96px בברירת המחדל). הצרכן (endnote-pages) קורא אותו
   // ישירות כרוחב טור כשendnote-columns=2; במצב טור-אחד הוא משתמש ברוחב
@@ -295,9 +463,23 @@ function typeset(rawText, settingsIn, env = {}) {
       const hSize = settings[`heading-${t.level}-size-pt`];
       const hFont = settings[`heading-${t.level}-font`];
       const hMode = settings[`heading-${t.level}-mode`];
-      const wLimit = (t.level <= 1 || hMode === 'full-width')
-        ? fullWidthWidth(settings)
-        : columnWidthFor({ kind: 'heading', level: t.level }, settings);
+      // **Iteration-003 (legacy parity — H2 בעמוד פתיחת סימן):** כותרת ה-H2
+      // נמדדת ברוחב תיבת הכותרת של המקור (H23_TITLE_W — 60% מרוחב הפס;
+      // wrapText במורשת §1350) ומוצגת כפס ממורכז — לא ברוחב טור/עמוד.
+      // **RC-F1b (i005 — legacy parity — שבירת שורות פסי H3):** גם כותרת 3
+      // (span_1col — HEADING_MODES[3] של המקור) נעטפת במקור ברוחב תיבת
+      // הכותרה H23_TITLE_W (legacy-imud-flow §2019), לא ברוחב מלא: בייחוס
+      // 252 פסים חד-שורתיים (רוחב דיו מקסימלי 330.3px ≤ 331.38) ו-83
+      // דו-שורתיים; המנוע המאוחד מדד ברוחב מלא ⇒ פסים ארוכים נשארו שורה
+      // אחת (דוח v4/F1: «ד. בשם הוצאה…» — שתי שורות בישן, אחת בחדש) ⇒
+      // גובה פס שגוי והסחת עימוד. אותו רוחב תיבה כמו H2 — מקור יחיד.
+      const h23TitleW = isImudProfile(settings) && (t.level === 2 || t.level === 3)
+        ? H23_TITLE_W
+        : null;
+      const wLimit = h23TitleW != null ? h23TitleW
+        : (t.level <= 1 || hMode === 'full-width')
+          ? fullWidthWidth(settings)
+          : columnWidthFor({ kind: 'heading', level: t.level }, settings);
       // **שלב 4 מקטע ב׳:** שבירה קנונית — פריטי המודל → מדידה יחידה → LineModel →
       // תצוגה נגזרת. הסגנון: גוף/גודל/משפחה לפי רמת הכותרת (הוראה §7) בגופן
       // הרמה שלה — כמו שהמוצר מציג ומודד את שורת הכותרת כולה (S4.26).
@@ -306,10 +488,15 @@ function typeset(rawText, settingsIn, env = {}) {
       // ב-line-height 1.22 של ה-CSS המקורי — לא body-line-height הכללי.
       // אותו חוזה כמו המנוע המורשת (legacy-imud-flow) — מקור יחיד.
       const isH3 = t.level === 3;
+      // For h4, h5, h6 use 1.45 pitch (headingItemH) instead of body line-height (1.34)
+      // This matches the legacy engine and the mathematical audit expectations.
+      const headingLineHeightPx = (t.level >= 4) ? hSize * (96 / 72) * 1.45
+        : (isH3 ? h3LineHeightPx(hSize) : api.lineHeightPx(hSize));
       const hBuilt = layoutModelBlock(blockById.get(t.blockId), {
         settings, kind: 'heading', level: t.level, widthPx: wLimit,
-        lineHeightPx: isH3 ? h3LineHeightPx(hSize) : api.lineHeightPx(hSize),
-        measureCtx: { assetResolver: docAssets, measure: api }
+        lineHeightPx: headingLineHeightPx,
+        compactLineModel: true,
+        measureCtx: { assetResolver: docAssets, measure: api, shapingProvider }
       });
       const lines = hBuilt.view;
       for (const d of (hBuilt.diagnostics || [])) {
@@ -373,7 +560,8 @@ function typeset(rawText, settingsIn, env = {}) {
         settings, kind: 'paragraph', widthPx: w,
         lineHeightPx: api.lineHeightPx(null),
         runts: settings['runt-min-width-pct'],
-        measureCtx: { assetResolver: docAssets, measure: api }
+        compactLineModel: true,
+        measureCtx: { assetResolver: docAssets, measure: api, shapingProvider }
       });
       const lines = enBuilt.view;
       for (const d of (enBuilt.diagnostics || [])) {
@@ -433,7 +621,7 @@ function typeset(rawText, settingsIn, env = {}) {
     // נתיב זה דורש מרזב פעיל; בלי מרזב — הסגנון חוזר להיות חזותי בלבד (BRZ-15: לא מאבדים תוכן).
     if (csBlock && csBlock.style.layoutMode === 'footnote' && notesMode === 'footnotes' && settings['footnotes-enabled']) {
       const mark = counters.nextMark(csBlock.style, { part: currentPart || 1, page: null });
-      const fnMark = mark || markerFor(nextMarkerNum({ page: null, part: currentPart || 1 }), markerStyle);
+      const fnMark = mark || markerForSettings(nextMarkerNum({ page: null, part: currentPart || 1 }), settings);
       const fnNotes = [{ text: flatBody, marker: fnMark, tokenId: t.id, part: currentPart || 1, customStyle: csBlock.style.id }];
       const fnBodyMarkers = [fnMark];
       // הסמן בגוף מתויג (D-53) — תיבת סמן של מנוע השורות הקנוני (מקטע ב׳)
@@ -444,12 +632,13 @@ function typeset(rawText, settingsIn, env = {}) {
         settings, kind: 'paragraph', widthPx: fnWLimit,
         lineHeightPx: api.lineHeightPx(null),
         runts: settings['runt-min-width-pct'],
+        compactLineModel: true,
         items: [{
           id: `t-${t.id}#fnmark`, kind: 'noteMarker',
           payload: { markerText: fnMark, noteRef: `fnstyle:${t.id}` },
           constraints: { atomic: true, participates: 'inline', splittable: 'never', bindToNeighbor: true }
         }],
-        measureCtx: { assetResolver: docAssets, measure: api }
+        measureCtx: { assetResolver: docAssets, measure: api, shapingProvider }
       });
       const fnLines = fnBuilt.view;
       const fnBlk = {
@@ -476,6 +665,31 @@ function typeset(rawText, settingsIn, env = {}) {
     const colW = (csBlock && csBlock.style.layoutMode === 'full-width')
       ? fullWidthWidth(settings)
       : (inH0Section ? fullWidthWidth(settings) : columnWidthFor({ kind: 'paragraph' }, settings));
+    // **RC-2a (i004) — מקטע 2, סגנון גוף ההקדמה:** גוף ה-h0 בגוף הספר ב-11.5pt
+    // בפיץ' H0_LINE_H (SZ.h0Body — הוכח מה-PDF הישן: p43-45 גוף 11.5pt, פיץ'
+    // ~15.5pt, ומילות-החלון 17.25=11.5×1.5). עד כאן זרם ההקדמה כגוף 12pt —
+    // שורות ארוכות מהייחוס, פיץ' 16.1 במקום 15.5, ומילות-חלון 18pt. הסגנון
+    // נבנה כאן פעם אחת (מקור יחיד) וזורם: מדידה (baseStyle), פיץ' (lineHeightPx),
+    // מילת-חלון (winSizePt), ורינדור (ln.sizePt — נקרא ב-line-font.js S6.3).
+    // **Iteration-006 (RC-M2 — גופן גוף ההקדמה = גופן הגוף, כמו הייחוס):**
+    // עד כאן הוזרם גם הגופן מ-heading-0-body-font (ברירת המחדל מהמקור:
+    // f-h0-body='Frank Ruhl Libre') — הן למדידת הרצות והן ל-ln.font. הייחוס
+    // מכריע שהמקור לא מימש הגדרה זו בפלט: 9 מילים מגוף ההקדמה ב-PDF הישן
+    // (p43, ToraBook@11.5 — אותו גופן מוטמע כמו גוף הספר) נמדדו מול שני
+    // המועמדים: Guttman Rashi סטייה כוללת 0.03pt (התאמה מדויקת פר-מילה —
+    // 'לדיני' 19.83=19.83, 'הוצאה' 25.27=25.27, 'רשויות' 26.56=26.56),
+    // Frank Ruhl Libre סטייה 8.58pt. בנתיב המאוחד הפער יצר מדידה≠רינדור:
+    // הרצות נמדדו ב-FRL (בלי גופן רשום באפליקציה החיה ⇒ קירוב טבלה, רחב
+    // ב-18–42%) בעוד המילים רונדרו במחסנית הגוף (Guttman) — רווחי דיו
+    // 4–15px בשפה הימנית של 19 שורות הקדמה (אודיט חי p42/p411). הקביעה
+    // כאן: גוף ההקדמה בגופן הגוף — ההיבט היחיד שהמקור מימש מ-f-h0-body
+    // הוא הגודל (11.5pt).
+    const h0BodySizePt = Number(settings['heading-0-body-size-pt']) || 11.5;
+    const h0BodyFamily = null; // גוף הגוף — כמו הייחוס (ההוכחה לעיל)
+    const h0BaseStyle = inH0Section
+      ? baseStyleOf({ ...settings, 'body-font-size-pt': h0BodySizePt }, 'paragraph')
+      : null;
+    const paraLineHeightPx = inH0Section ? api.lineHeightPx(h0BodySizePt) : api.lineHeightPx(null);
     const customFactorById = new Map(csInlineSpans.map(s => [s.styleId, s.factor]));
     let csInfo = null; // **S11:** סגנון הבלוק שיוצמד לשורות ולבלוק (מדלג על ערכי איטרציות קודמות)
 
@@ -489,7 +703,7 @@ function typeset(rawText, settingsIn, env = {}) {
     for (const p of t.parts) {
       if (p.kind !== 'note-ref') continue;
       const noteRaw = t.notes[p.noteIndex];
-      const marker = markerFor(nextMarkerNum({ page: null, part: currentPart || 1 }), markerStyle);
+      const marker = markerForSettings(nextMarkerNum({ page: null, part: currentPart || 1 }), settings);
       noteAssignments.push({ noteIndex: p.noteIndex, marker });
       const mItem = markerItems[markerItemIdx++];
       if (mItem && mItem.payload && mItem.payload.noteRef) {
@@ -527,14 +741,63 @@ function typeset(rawText, settingsIn, env = {}) {
     // LineModel → תצוגה נגזרת. שכבות-על של סוגריים/סגנון inline מוחלות בתוך הגשר בקואורדינטות
     // מקור; אין סנטינלים ואין ניקוי סנטינלים — המידע נוסע על הפרגמנטים
     // (לינאריות הרוחב בלבד — הגובה/הבסיס נשארים של השורה, כמו הנתיב החי).
-    const built = layoutModelBlock(mBlk, {
+    // **Iteration-003 (legacy parity — מילת-חלון):** בפרופיל IMUD, מילת-החלון
+    // של המקור (createDropWord: המילה הראשונה של פסקה רבת-שורות מוצאת
+    // מהזרימה ומוצגת בשפה הימנית ב-1.5× בגופן FrankReal; שתי השורות
+    // הראשונות ברוחב מוקטן). תנאי המקור: estLines ≥ drop-word-min-lines,
+    // לא מתחילה בסוגריים, המילה הראשונה בלי סמן הערה (S4.13/S6.0/F1).
+    // **היקף:** IMUD בלבד — ב-DP מנגנון ה-drop הגיאומטרי-ניטרלי של RED
+    // (applyDropWord) נשאר כפי שננעל.
+    const imudWin = isImudProfile(settings)
+      && String(settings['first-word-mode'] || '') === 'drop';
+    let winSpec = null;
+    if (imudWin) {
+      // flatTextOf מחזיר { flat, segs } — הטקסט השטוח בשדה flat
+      const flatPara = flatTextOf(mBlk);
+      const txt = String((flatPara && flatPara.flat) || '').trim();
+      const minLines = Math.max(1, Number(settings['first-word-threshold-lines']) || 2);
+      const firstWord = txt.split(/\s+/)[0] || '';
+      const startsWithParen = txt.startsWith('(');
+      const firstHasNote = !!(mBlk.items && mBlk.items[0] && mBlk.items[0].kind === 'noteMarker')
+        || firstWord.includes(String(settings['fn-delim-open'] || '['));
+      // RC-2a (i004): בסעיף h0 האמדן ומילת-החלון לפי גודל גוף ההקדמה (11.5) —
+      // הייחוס: 'כהקדמה'/'והנה'/'וכן' נמדדו 17.2pt = 11.5×1.5 (לא 18=12×1.5)
+      const bodySzForWin = inH0Section ? h0BodySizePt : settings['body-font-size-pt'];
+      const estW = txt ? api.measureTextWidth(txt, bodySzForWin) : 0;
+      // כמו המקור: עיגול כלפי מעלה (נמדע: הפסקה הראשונה 1.96→2 — בלי ceil
+      // נפסלה בניגוד לייחוס שמציג לה חלון)
+      const estLines = colW > 0 ? Math.max(1, Math.ceil(estW / colW)) : 0;
+      if (txt && firstWord && !startsWithParen && !firstHasNote && estLines >= minLines && firstWord.length <= 24) {
+        const winFam = settings['first-word-font'] || null;
+        const MeasureAPICls = require('../typography/measure-api').MeasureAPI;
+        const wApi = (winFam && MeasureAPICls.forFamily(winFam, settings)) || api;
+        const winSizePt = bodySzForWin * (Number(settings['first-word-size-em']) || 1.5);
+        const wW = wApi.measureTextWidth(firstWord, winSizePt)
+          + wApi.measureTextWidth(' ', winSizePt) + 0.5; // D-92: רווח החלון + ביטחון
+        if (wW < colW * 0.5) winSpec = { widthPx: wW };
+      }
+    }
+    // **D-08 (F-4):** משפחת הסוגריים מפוצלת לריצות לפני המדידה (עותק; ריק ⇒ אותו בלוק).
+    const built = layoutModelBlock(withParenFamily(mBlk, settings), {
       settings, kind: 'paragraph', widthPx: colW,
-      lineHeightPx: api.lineHeightPx(null),
+      lineHeightPx: paraLineHeightPx,
+      ...(h0BaseStyle ? { baseStyle: h0BaseStyle, parenContextSizePt: h0BodySizePt } : {}),
       runts: settings['runt-min-width-pct'],
       notesByRef, customStyles,
-      measureCtx: { assetResolver: docAssets, measure: api }
+      compactLineModel: true,
+      measureCtx: { assetResolver: docAssets, measure: api, shapingProvider },
+      ...(winSpec ? { window: winSpec } : {})
     });
     const lines = built.view;
+    // **RC-2a (i004):** התצוגה נושאת את גודל/גופן גוף ההקדמה — line-font.js
+    // (S6.3) קורא ln.sizePt/ln.font בהקרנת PDF וב-DOM כאחד; בלי זה נפלו
+    // ל-body-font-size-pt/body-font (12pt גוף הספר) בניגוד למדידה.
+    if (inH0Section) {
+      for (const ln of lines) {
+        ln.sizePt = h0BodySizePt;
+        if (h0BodyFamily) ln.font = h0BodyFamily;
+      }
+    }
     for (const d of (built.diagnostics || [])) {
       ledger.create('line-engine', `para:${t.id}`, null, d, 'measure');
     }
@@ -577,8 +840,13 @@ function typeset(rawText, settingsIn, env = {}) {
         const ib = blk.customStyle.infoBox || {};
         const bodyPx = (Number(settings['body-font-size-pt']) || 14) * (96 / 72);
         const maxW = settings._sideNoteColWidthPx || 84;
-        const stylePt = blk.customStyle.styleSpec && Number(blk.customStyle.styleSpec.fontSizePt) > 0
-          ? Number(blk.customStyle.styleSpec.fontSizePt) : null;
+        // **D-14:** גודל הסגנון — מוחלט או יחסי (sizeDeltaPt מעל גודל הגוף)
+        const specSize = blk.customStyle.styleSpec || {};
+        const stylePt = Number(specSize.fontSizePt) > 0
+          ? Number(specSize.fontSizePt)
+          : (Number.isFinite(Number(specSize.sizeDeltaPt)) && Number(specSize.sizeDeltaPt) !== 0
+            ? Math.max(6, (Number(settings['body-font-size-pt']) || 14) + Number(specSize.sizeDeltaPt))
+            : null);
         blk.infoBoxSpec = {
           widthPx: Math.max(24, Math.min(Math.round((Number(ib.widthEm) || 4.5) * bodyPx), maxW)),
           padPx: Math.max(0, Math.round((Number(ib.padEm) || 0.3) * bodyPx)),
@@ -590,10 +858,26 @@ function typeset(rawText, settingsIn, env = {}) {
     const fwRes = applyDropWord(blk, settings, api);
     if (fwRes.applied) fwCount++;
     blocks.push(blk);
+    // **D-144 (B-06 RSS):** בספרים ארוכים כל מילה נושאת item.id ייחודי ולכן _itemMeasureCache
+    // מגיע ל-65,536 רשומות (~120MB) ללא פגיעות; איפוס תקופתי כל 256 בלוקים מונע צמיחת שיא.
+    if ((blocks.length & 255) === 0 && itemCacheStats().entries >= 8192) {
+      clearItemMeasureCache();
+    }
   }
 
   // תבנית ההחלטה המאוחדת של כותרות (D-09) — לפני ה‑DP; ה‑DP קורא דגלים בלבד
   applyHeadingModes(blocks, settings);
+  // **D-144 (B-06 RSS):** שחרור מטמוני ה-shaping (ShapedRun של כל הפסקאות + מטמון המילים)
+  // מיד בתום שלב המדידה — לפני dp-planner ו-buildPageModel — תוך שימור צילום הסטטיסטיקות לדיווח.
+  const finalShapedStats = shapingProvider ? shapingProvider.stats() : null;
+  if (shapingProvider && typeof shapingProvider.releaseCaches === 'function') {
+    shapingProvider.releaseCaches();
+  }
+  shapingProvider = null;
+  blockById.clear();
+  if (itemCacheStats().entries >= 8192) {
+    clearItemMeasureCache();
+  }
   eventLog.emit('measure', 'cp2-measured', { blocks: blocks.length, cache: api.cacheStats(), firstWordDecorated: fwCount, parenScale });
   prog('measure', 25, 'מדידה ושבירת שורות', { blocks: blocks.length });
 
@@ -618,7 +902,8 @@ function typeset(rawText, settingsIn, env = {}) {
   if (resetPolicy === 'page' && notesMode === 'footnotes') {
     const customMarks = new Set(customFootnoteMarkers.values());
     const { renumbered, skipped } = require('../notes/markers').renumberPageScopedMarkers(pages, {
-      markerStyle, markersByToken, customMarks, blocks, eventLog,
+      markerStyle, markerSeparator: settings['note-num-separator'] != null ? settings['note-num-separator']
+        : (settings._imudRaw && settings._imudRaw['note-num-separator'] != null ? settings._imudRaw['note-num-separator'] : '.'), markersByToken, customMarks, blocks, eventLog,
     });
     if (renumbered > 0) {
       eventLog.emit('notes', 'fn-reset-page-applied', { renumbered, skipped: skipped || null });
@@ -702,6 +987,11 @@ function typeset(rawText, settingsIn, env = {}) {
         const tok = ln.tokenId != null ? ln.tokenId : (ln.meta && ln.meta.tokenId);
         if (tok != null && !firstPageByToken.has(tok)) firstPageByToken.set(tok, pg);
       }
+      // **Iteration-003:** h1 שנצרך לשער-משנה — עמוד השער הוא מקום הופעתו
+      // (בלי זה שורות ה-TOC של החלקים נעלמו אחרי צריכת הכותרת).
+      for (const tok of (pg._consumedH1Tokens || [])) {
+        if (!firstPageByToken.has(tok)) firstPageByToken.set(tok, pg);
+      }
     }
     const headingsAll = [];
     for (const b of blocks) {
@@ -718,20 +1008,40 @@ function typeset(rawText, settingsIn, env = {}) {
 
     const measureToc = (t, sz) => api.measureTextWidth(t, sz);
     const lineHToc = (sz) => api.lineHeightPx(sz);
+    // **Iteration-003 (מדידה=רינדור) + B-02 (MEASUREAPI-01):** מודד לפי משפחה רשומה
+    // דרך רישום המדידה פר-typeset — מופע MeasureAPI אחד למשפחה (במקום יצירה לכל מדידה).
+    const { registeredFonts: registeredFontsToc } = require('../typography/measure-api');
+    const famMeasureCache = new Map();
+    const measureOfFamilyToc = (fam) => {
+      if (!fam || !registeredFontsToc.has(fam)) return null;
+      let fn = famMeasureCache.get(fam);
+      if (!fn) {
+        const m = measureFor(fam, 'font-metrics');
+        fn = (t, sz) => m.measureTextWidth(t, sz);
+        famMeasureCache.set(fam, fn);
+      }
+      return fn;
+    };
     // **D-107 (9b.2):** תוכן כללי — רמות 1–6; תוכן מפורט — רמות 2–6; רמה 7 מוסתרת
     // בשניהם; שניהם פעילים בברירת המחדל. הסינון הקודם (כללי ≤2, מפורט = הכול)
     // סתר את החלטת המשתמש — במקומו טווח מפורש לכל תוכן; דגלי toc-level-N-show
     // נותרים הסינון העדין מעל הטווח (ברירת המחדל הנגזרת מהייבוא: [1..6]/[2..6]).
+    // **Iteration-003 (legacy parity):** כותרות התוכן כמו במקור; מספור סידורי
+    // לשורות — כבוי (המקור מציג תווית גימטריה בלבד; המפתחות הכלליים
+    // general/detailed-toc-count-numbering פירושם מניית עמודי התוכן בפוליו —
+    // לא מספרי שורות. נצרך ב-legacy-settings-map ל-count-toc-pages).
     if (settings['toc-general-enabled'] !== false) {
       const model = buildTocModel(headingsAll.filter(h => h.level >= 1 && h.level <= 6), settings);
-      numberRows(model.rows, settings['general-toc-count-numbering'] !== false);
-      const built = buildTocPages(model, 'toc-general', 'תוכן העניינים', settings, measureToc, lineHToc, { ledger, eventLog });
+      const imudTocProf = isImudProfile(settings);
+      numberRows(model.rows, imudTocProf ? (settings['toc-count-row-numbers'] === true) : (settings['general-toc-count-numbering'] !== false));
+      const built = buildTocPages(model, 'toc-general', imudTocProf ? 'תוכן עניינים כללי' : 'תוכן העניינים', settings, measureToc, lineHToc, { ledger, eventLog, measureOfFamily: measureOfFamilyToc });
       tocPagesAll = tocPagesAll.concat(built.pages);
     }
     if (settings['toc-detail-enabled'] !== false) {
       const model = buildTocModel(headingsAll.filter(h => h.level >= 2 && h.level <= 6), settings);
-      numberRows(model.rows, settings['detailed-toc-count-numbering'] !== false);
-      const built = buildTocPages(model, 'toc-detail', 'תוכן העניינים המפורט', settings, measureToc, lineHToc, { ledger, eventLog });
+      const imudTocProf2 = isImudProfile(settings);
+      numberRows(model.rows, imudTocProf2 ? (settings['toc-count-row-numbers'] === true) : (settings['detailed-toc-count-numbering'] !== false));
+      const built = buildTocPages(model, 'toc-detail', imudTocProf2 ? 'תוכן עניינים מפורט' : 'תוכן העניינים המפורט', settings, measureToc, lineHToc, { ledger, eventLog, measureOfFamily: measureOfFamilyToc });
       tocPagesAll = tocPagesAll.concat(built.pages);
     }
     if (tocPagesAll.length) {
@@ -854,25 +1164,62 @@ function typeset(rawText, settingsIn, env = {}) {
   }
 
   // ---- headers ----
-  // **S4.5:** שם הספר — גם המזהה הארוך של המקור (שם הספר) וגם הקצר (ספר) ו-title;
-  // וכיסוי הגדרת-על של השער (imud-book-title) גוברת על כולם (החלטה מפורשת של המשתמש).
-  const bookName = settings['imud-book-title'] || metadata['שם הספר'] || metadata['ספר'] || metadata['title'] || '';
+  // **S4.5 / Iteration-003 (legacy parity — מקור השם):** המורשת (legacy-imud-flow
+  // §1042) גוזרת את שם הספר לכותרת מ**המטא-דאטה של המסמך** (meta.bookTitle) —
+  // לא מהגדרת השער. הגדרת imud-book-title היא שדה טופס בתוכנה המקורית שברירת
+  // המחדל שלו (default_settings.json) היא שם מקום ("ספר מלכי המלוכה"); כשלמסמך
+  // יש מטא-דאטה אמיתי — המקור מציג אותו. עדכני כאן: מטא קודם, הגדרה כגיבוי.
+  const bookName = metadata['שם הספר'] || metadata['ספר'] || metadata['title'] || settings['imud-book-title'] || '';
   const { trimEdgePunctuation } = require('../decoration/headers-builder');
   // **FWD-1:** הפס חוצה־טורים נסרק גם הוא — כותרת H2 חיה שם עכשיו (S8)
   const pageLines = (pg) => [
     ...(pg.spanning ? pg.spanning.lines : []),
     ...pg.columns.flatMap(c => c)
   ];
+  // **Iteration-003 (legacy parity — הקשר רץ):** המורשת מנהלת currentH1/currentH2
+  // לאורך הספר (setHeader בזמן יצירת העמוד) — המרכז מציג את הפרק/ההקדמה
+  // הנוכחיים גם בעמודים בלי כותרת על העמוד עצמו. כאן: סריקה אחת בסדר העמודים;
+  // h0/h2 מעדכנים את currentH2 (כמו המורשת — h3 אינו משנה את המרכז), h1 מעדכן
+  // את currentH1 בלבד. עמודי TOC — מרכזם כותרת התוכן (S77 במורשת).
+  const stripSimanPrefix = (t) => String(t || '').replace(/^סימן\s+[א-ת]+[:\-–—\s]*/i, '').trim();
+  let runningH1 = '', runningH2 = '';
   pages.forEach((pg, i) => {
     let h1 = '', h2 = '';
     pg._metadata = metadata; // S8: תיבות שער ראשי קוראות שם ספר/נושא (REQ-ORN-05)
-    for (const ln of pageLines(pg)) {
-      if (ln.kind === 'heading') { if (ln.level <= 1) h1 = ln.words.join(' '); else if (ln.level === 2) h2 = ln.words.join(' '); }
+    if (pg.type === 'toc-general' || pg.type === 'toc-detail') {
+      // **S77 (כמו המורשת):** עמוד תוכן-עניינים — מרכזו הענייני = כותרת התוכן
+      h2 = (pg.toc && (pg.toc.headerTitle || pg.toc.title)) || 'תוכן העניינים';
+      pg.headerCtx = { bookName, h1: '', h2 };
+    } else {
+      // **Iteration-003 (תיקון המשך — כותרת רבת-שורות):** ההקשר הרץ נקבע מהכותרת
+      // השלמה, לא משורתה האחרונה. עד כאן כל שורת heading דרסה את ההקשר —
+      // כותרת H2 שנעטפה לשתי שורות השאירה במרכז את ההמשך בלבד (נמדד:
+      // 'בעניין מי ששכח...' איבד את 'בעניין'). כאן: קיבוץ שורות הכותרת לפי
+      // tokenId ואיחוי הטקסט המלא של הכותרת האחרונה בעמוד — כמו setHeader
+      // של המורשת שקורא את כותרת הבלוק ולא שורה בודדת.
+      const byTok = new Map();
+      for (const ln of pageLines(pg)) {
+        if (ln.kind !== 'heading') continue;
+        const key = ln.tokenId != null ? ln.tokenId : `anon-${ln.level}`;
+        if (!byTok.has(key)) byTok.set(key, []);
+        byTok.get(key).push(ln);
+      }
+      for (const [, lns] of byTok) {
+        const lvl = lns[0].level;
+        const full = lns.map(ln => ln.words.join(' ')).join(' ').replace(/\s+/g, ' ').trim();
+        if (lvl <= 1) { runningH1 = full; }
+        else if (lvl === 0 || lvl === 2) { runningH2 = stripSimanPrefix(full); }
+      }
+      // **D-07:** כותרת H2 שנצרכה לשער משנה (sub-shaar) — ההקשר הרץ מתעדכן מהשער.
+      if (pg.type === 'shaar-sub' && pg._gateLevel === 2 && pg.shaarInfo && pg.shaarInfo.title) {
+        runningH2 = stripSimanPrefix(pg.shaarInfo.title);
+      }
+      h1 = runningH1; h2 = runningH2;
+      pg.headerCtx = { bookName, h1, h2 };
     }
     const firstCol = pg.columns[0] && pg.columns[0][0];
     const lastCol = pg.columns[pg.columns.length - 1];
     const lastLine = lastCol && lastCol[lastCol.length - 1];
-    pg.headerCtx = { bookName, h1, h2 };
     // **S9 (פורט IMUD fillHeaderFirstLastWords):** מילה ראשונה/אחרונה — בלי פיסוק קצה
     // (הכותרת עצמה לא נחשבת כתוכן העמוד לעניין זה; מילים מנוקות מסימני פיסוק בקצוות).
     const bodyLines = pageLines(pg).filter(ln => ln.kind !== 'heading');
@@ -929,11 +1276,35 @@ function typeset(rawText, settingsIn, env = {}) {
   /** פיצול placeholder: `${marker}\uE000${text}` → מרקר + מילות הטקסט (D-30). */
   function explodePlaceholderWord(w) {
     const s = String(w);
-    const at = s.indexOf(ATOMIC);
-    if (at > 0) {
-      const marker = s.slice(0, at);
-      const rest = s.slice(at + 1);
+    // Handle ATOMIC (U+E000) placeholders
+    const atAtomic = s.indexOf(ATOMIC);
+    if (atAtomic > 0) {
+      const marker = s.slice(0, atAtomic);
+      const rest = s.slice(atAtomic + 1);
       return [...wordSeq(marker), ...wordSeq(rest)];
+    }
+    // Handle MARK_TAG (U+E102) tagged words — extract all markers in the word
+    const atMark = s.indexOf(MARK_TAG);
+    if (atMark >= 0) {
+      const result = [];
+      let from = 0;
+      while (true) {
+        const at = s.indexOf(MARK_TAG, from);
+        if (at < 0) break;
+        // Text before the MARK_TAG (if first segment)
+        if (at > from) {
+          result.push(...wordSeq(s.slice(from, at)));
+        }
+        // Extract marker after MARK_TAG (until NBSP or space)
+        const frag = s.slice(at + 1).split(/[  ]/)[0];
+        if (frag) result.push(...wordSeq(frag));
+        from = at + 1 + (frag ? frag.length : 1);
+      }
+      // Any remaining text after last MARK_TAG
+      if (from < s.length) {
+        result.push(...wordSeq(s.slice(from)));
+      }
+      return result;
     }
     return wordSeq(s);
   }
@@ -948,7 +1319,27 @@ function typeset(rawText, settingsIn, env = {}) {
   }
 
   function srcWordsOf(t) {
-    if (t.type === 'heading' || t.type === 'side-note') return wordSeq(t.text);
+    if (t.type === 'heading' || t.type === 'side-note') {
+      // **Iteration-003 (legacy parity — סימטריית ההשוואה):** ה-h1 נצרך לשער-המשנה
+      // ומפוצל במקף (splitPartTitle: main + ' - ' + rest) — אותה טרנספורמציה
+      // בצד המקור (כמו F11 במורשת §3561) כדי שהשוואת הרב-קבוצה תהיה הוגנת.
+      // **היקף (Iteration-003):** טרנספורמציית הפיצול רלוונטית רק כשה-h1 נצרך
+      // לשער (פרופיל IMUD); ב-DP הכותרת זורמת כמות שהיא ושני הצדדים זהים.
+      // **D-07:** אותה טרנספורמציה לכל כותרת שנצרכת לשער משנה — H1 כשהשער מוצג, וכל
+      // רמה במצב sub-shaar. H1 שאינו נצרך (שער כבוי) זורם עם המקף — בלי פיצול (עד כאן
+      // פוצל תמיד, ולכן כיבוי שער המשנה דיווח בטעות על אובדן תוכן).
+      const imudSrc = isImudProfile(settings);
+      const lvlSrc = Number(t.level);
+      const { subShaarActive } = require('../decoration/shaar-pages');
+      const consumedToGate = imudSrc && t.type === 'heading' && (lvlSrc === 1
+        ? (subShaarActive(settings) || settings['heading-1-mode'] === 'sub-shaar')
+        : settings[`heading-${lvlSrc}-mode`] === 'sub-shaar');
+      if (consumedToGate) {
+        const parts = String(t.text || '').split(/[-–—]/).map(x => x.trim()).filter(Boolean);
+        if (parts.length >= 2) return wordSeq(parts[0] + ' ' + parts.slice(1).join(' - '));
+      }
+      return wordSeq(t.text);
+    }
     if (t.type === 'endnote-class') return []; // directive (D-40) — לא תוכן
     if (t.type === 'editorial') return [];
     if (t.type === 'endnote') {
@@ -993,9 +1384,24 @@ function typeset(rawText, settingsIn, env = {}) {
     for (const pg of pages) {
       for (const ln of pageLines(pg)) {
         for (const w of (ln.words || [])) {
-          if (w.includes(ATOMIC)) out.push(...explodePlaceholderWord(w));
+          if (w.includes(ATOMIC) || w.includes(MARK_TAG)) out.push(...explodePlaceholderWord(w));
           else out.push(...wordSeq(w));
         }
+        // **Iteration-003 (מילת-חלון):** המילה הראשונה הוצאה מהזרימה אך
+        // היא תוכן מרונדר (בשפה הימנית) — נספרת כאן כדי שחשבונאות השימור
+        // תישאר מדויקת (בלי זה: כל פסקת-חלון הייתה נחשבת כחסרת מילה).
+        if (ln.windowWords && ln.windowWords.length) {
+          for (const w of ln.windowWords) out.push(...wordSeq(w));
+        }
+      }
+      // **Iteration-003 (legacy parity):** תוכן שער-המשנה — ה-h1 נצרך לשער
+      // (חוזה sub_shaar) ונרנדר מהחותמת (shaarLayout; בשלב הבדיקה היא עוד
+      // לא הוטבעה — המקור הוא shaarInfo.title, אותה טרנספורמציית פיצול
+      // כמו בצד המקור). שער ראשי/אחורי — תוכן מטא (לא טוקני מקור) ואינו
+      // נספר, כמו תוכן-העניינים והגיליון (העתקות/מספור של המנוע).
+      if (pg.type === 'shaar-sub' && Array.isArray(pg._consumedH1Tokens) && pg._consumedH1Tokens.length && pg.shaarInfo && pg.shaarInfo.title) {
+        const parts = String(pg.shaarInfo.title).split(/[-–—]/).map(x => x.trim()).filter(Boolean);
+        out.push(...wordSeq(parts.length >= 2 ? parts[0] + ' ' + parts.slice(1).join(' - ') : String(pg.shaarInfo.title)));
       }
     }
     // 2) מרזב footnotes — טקסט בלבד (הסמן נספר פעם אחת בגוף — D-30)
@@ -1027,23 +1433,28 @@ function typeset(rawText, settingsIn, env = {}) {
   let contentPreserved = true;
   const mismatchDetail = [];
   const gSrc = [], gOut = [];
-  // **D-83 (תיקון קריסת ספר־אמת 03.11):** הזרקה בלולאה בלבד. spread על מערך ענק
-  // (ספר שלם, >125,154 מילים = מגבלת הארגומנטים של V8) זרק "Maximum call stack
-  // size exceeded" — העימוד עצמו הושלם והקריסה אירעה דווקא בבדיקת שימור התוכן
-  // שבסוף ה־pipeline. לולאת for אינה תלויה בגודל המחסנית.
+    // **D-83 (תיקון קריסת ספר‑אמת 03.11):** תוקן: נוצל count-based comparison במקום
+  // sort+join שגרם "Maximum call stack size exceeded" על >125,154 מילים.
+  // לולאת for אינה תלויה בגודל המחסנית.
   const pushAll = (dst, src) => { for (let i = 0; i < src.length; i++) dst.push(src[i]); };
   for (const t of srcTokens) pushAll(gSrc, srcWordsOf(t));
   pushAll(gOut, outWordsOfAll());
 
-  const norm = (arr) => arr.slice().sort().join('\n');
-  if (norm(gSrc) !== norm(gOut)) {
-    contentPreserved = false;
-    const cnt = (a) => a.reduce((m, w) => (m[w] = (m[w] || 0) + 1, m), {});
-    const cs = cnt(gSrc), co = cnt(gOut), diff = {};
-    for (const w of new Set([...Object.keys(cs), ...Object.keys(co)])) {
-      const dd = (cs[w] || 0) - (co[w] || 0);
-      if (dd !== 0) diff[w] = dd;
+  const cnt = (a) => a.reduce((m, w) => (m[w] = (m[w] || 0) + 1, m), {});
+  const cs = cnt(gSrc), co = cnt(gOut);
+  // Compare multisets in a key-order-independent way
+  const allKeys = new Set([...Object.keys(cs), ...Object.keys(co)]);
+  let multisetsEqual = true;
+  const diff = {};
+  for (const w of allKeys) {
+    const dd = (cs[w] || 0) - (co[w] || 0);
+    if (dd !== 0) {
+      multisetsEqual = false;
+      diff[w] = dd;
     }
+  }
+  if (!multisetsEqual) {
+    contentPreserved = false;
     mismatchDetail.push({ kind: 'multiset-mismatch', diff });
   }
 
@@ -1150,6 +1561,12 @@ function typeset(rawText, settingsIn, env = {}) {
   if (!contentPreserved) {
     const rec = ledger.create('text-completeness', 'document', null, { hashIn, mismatches: mismatchDetail }, 'render');
     ledger.transition(rec.issue_id, 'persists', 'render', 'word-multiset mismatch \u2014 token loss/duplication detected');
+    // **Iteration-003 (אבחון):** פירוט הפער גם ביומן האירועים — ה-ledger מציג
+    // את הרשומה אך לא את ה-diff; בלי זה אין דרך לראות מה חסר/עודף בלי דיבאגר.
+    eventLog.emit('render', 'content-preservation-failed', {
+      mismatches: mismatchDetail.slice(0, 6),
+      total: mismatchDetail.length
+    });
   }
 
   // **P1-2: \u05d0\u05db\u05dc\u05d5\u05e1 parenRanges \u05de\u05de\u05e4\u05ea \u05d4\u05d4\u05d9\u05e7\u05e3** \u2014 \u05d4\u05d2\u05e0\u05ea paren-cross-boundary \u05d7\u05d9\u05d4
@@ -1223,14 +1640,23 @@ function typeset(rawText, settingsIn, env = {}) {
   eventLog.emit('render', 'cp5-render-ready', { layoutHash: finalHash });
   prog('render', 100, 'מוכן לתצוגה', { totalPages: pages.length, layoutHash: finalHash });
 
-  // **S11 (REQ-GOV-11):** המלצות עריכה — רק עם הוכחת dry-run חיה (D-16).
-  // דוק >200 עמודים ⇒ לא אוטומטי (שומר ביצועים); env.wantRecommendations=true ⇒ כן.
+  // **B-01 (D-134 / REC-AUTO-01):** המלצות עריכה רק לפי בקשה מפורשת (opt-in:
+  // env.wantRecommendations === true) — אינן רצות אוטומטית בתוך העימוד (מאיץ פי
+  // 7–9 בספרים עד 200 עמ׳). ה-Worker והממשק מפעילים אותן בנפרד על התוצאה האחרונה
+  // (הודעת recommendations), כולל ביטול שיתופי (shouldCancel) ורקע ב-requestIdleCallback.
   let recommendations = null;
-  if (!env || env.noRecommendations !== true) {
+  if (env && env.wantRecommendations === true) {
     recommendations = computeEditingRecommendations(
       rawText, settingsIn || {},
       { pages, ledger, layoutHash: finalHash },
-      { force: !!(env && env.wantRecommendations === true) }
+      {
+        force: env.forceRecommendations === true,
+        shouldCancel: typeof env.shouldCancel === 'function' ? env.shouldCancel : null,
+        env: {
+          typographyRuntime: env.typographyRuntime || null,
+          assets: env.assets || null
+        }
+      }
     );
   }
 
@@ -1269,8 +1695,14 @@ function typeset(rawText, settingsIn, env = {}) {
   // ההחלטות (הצבות, איזונים, פיוס הערות, עיטורים ומספור) ולפני בניית
   // ה-PageModel: ה-materialization צורך חותמות ואינו מודד (מונה הנפילות 0).
   const { stampStructuralGeometry } = require('../layout/structural-stamps');
-  const structuralStamps = stampStructuralGeometry(pages, settings, api);
+  const structuralStamps = stampStructuralGeometry(pages, settings, api, { measureFor });
   eventLog.emit('page-model', 'structural-stamps', { ...structuralStamps.stamped, pages: structuralStamps.pagesStamped });
+
+  // **D-144 (B-06 RSS):** שחרור מערכי ביניים שכבר סיימו את תפקידם לפני בניית PageModel.
+  blocks.length = 0;
+  blocksByToken.clear();
+  blockById.clear();
+  modelFlatByToken.clear();
 
   // ---- **שלב 7 (§§18–22): PageModel יחיד, סופי ו-immutable** ----
   // הבונה היחיד: מאמת את התוכנית, מוכיח כיסוי מלא (אין יתומים/כפילויות),
@@ -1287,12 +1719,26 @@ function typeset(rawText, settingsIn, env = {}) {
     pages, tokens, settings, contentHashIn: hashIn
   }, {
     measure: api,
+    measureFor,
+    releaseTransient: true,
     ...(resolvedAssetIds && resolvedAssetIds.size ? { assets: { ids: resolvedAssetIds } } : {})
   });
   for (const v of pageModelResult.validation.violations) {
     const rec = ledger.create('page-model-invalid', `${v.code}:${(v.detail || '').slice(0, 40)}`, null, v, 'page-model');
     ledger.transition(rec.issue_id, 'persists', 'page-model', `PageModel invariant violated: ${v.code}`);
   }
+  // **C-06 (L-5 — זיהוי, בלי שינוי עימוד):** שורה באמצע פסקה שהרווח בין
+  // מילותיה גדול מ-150% מחציון הרווחים בעמוד — ממצא `sparse-line`.
+  // נקרא מה-PageModel הסופי (מדידה = דיו) ואינו משנה אותו (E-2).
+  // **D-148:** אחרי הפיזור בתוך הפסקה (D-147) השארית מוסברת — מידע בלבד
+  // (`severity:'info'`, `explained:'D-148'`): אין כיווץ רווחים ואין שורה נוספת.
+  const { detectSparseLines } = require('../audit/sparse-lines');
+  const sparseLines = detectSparseLines(pageModelResult.model.pages);
+  for (const f of sparseLines.findings) {
+    const rec = ledger.create('sparse-line', `line:${f.lineId}`, f.page, { severity: 'info', explained: 'D-148', ...f }, 'page-model');
+    ledger.transition(rec.issue_id, 'persists', 'page-model', `שורה דלילה (מידע — שארית מוסברת, D-148): רווח ${f.lineGapPx}px מול חציון ${f.pageMedianPx}px בעמוד (×${f.ratio})`);
+  }
+  eventLog.emit('page-model', 'sparse-lines-detected', { checked: sparseLines.checked, found: sparseLines.findings.length, ratio: sparseLines.ratio });
   eventLog.emit('page-model', 'page-model-built', {
     schema: pageModelResult.model.schema,
     pages: pageModelResult.model.pages.length,
@@ -1300,6 +1746,52 @@ function typeset(rawText, settingsIn, env = {}) {
     contentHash: pageModelResult.model.contentHash.slice(0, 16),
     validation: pageModelResult.validation.summary
   });
+
+  // **TYP-SHAPING-01 (Stage C):** סיכום ה-shaping בפועל — אירוע מפורש
+  // (אין שקר-שקט): אפס פריטים מעוצבים תחת impl='shaped' היא תקלה.
+  if (finalShapedStats) {
+    eventLog.emit('measure', 'shaped-measurement-summary', finalShapedStats);
+    // **T3.1 (30.11 — AC-T3):** גרפמות שאף גופן רשום אינו מכסה — הפריט
+    // הוצא ממסלול ה-shaping והוקרן כטקסט גלוי בכל היעדים (פולבק מפורש
+    // ברמת המילה). האבחון חייב להיות גלוי: הוא נרשם כממצא בדוח
+    // (ledger→findings→לשונית הבדיקה) — אין נפילה שקטה ואין כישלון עימוד
+    // שלם בגלל תו בודד. דה-דופליקציה לפי itemId (הספק אוסף פעם לכל פריט).
+    for (const d of (finalShapedStats.uncoveredDiagnostics || [])) {
+      ledger.create('line-engine', `shaped-uncovered:${d.itemId}`, null, d, 'measure');
+    }
+  }
+
+  // **B-05 (CHECKLIST שלב 0, 30.11) + B-07 (שלב B, 01.12):** חישוב modelSha (עמודים בלבד)
+  // ו-modelHash (עמודים ואחריהם model.document) במעבר JSON.stringify אחד על כל עמוד.
+  // כש-crypto.Hash תומך ב-.copy() (Node ושימת הדפדפן הזורמת) גם דחיסת ה-SHA-256 רצה פעם אחת בלבד.
+  let modelSha = null;
+  let modelHash = null;
+  {
+    const cryptoMod = require('crypto');
+    const hPages = cryptoMod.createHash('sha256');
+    const canCopy = typeof hPages.copy === 'function';
+    const hFull = canCopy ? null : cryptoMod.createHash('sha256');
+    for (const p of pageModelResult.model.pages) {
+      const s = JSON.stringify(p);
+      hPages.update(s);
+      if (hFull) hFull.update(s);
+    }
+    const doc = pageModelResult.model.document;
+    if (canCopy) {
+      const hDoc = doc ? hPages.copy() : null;
+      modelSha = hPages.digest('hex');
+      if (hDoc) {
+        hDoc.update(JSON.stringify(doc));
+        modelHash = hDoc.digest('hex');
+      } else {
+        modelHash = modelSha;
+      }
+    } else {
+      modelSha = hPages.digest('hex');
+      if (doc) hFull.update(JSON.stringify(doc));
+      modelHash = hFull.digest('hex');
+    }
+  }
 
   return {
     metadata, tokens, pages, ledger, events: eventLog,
@@ -1311,6 +1803,8 @@ function typeset(rawText, settingsIn, env = {}) {
     contentHashIn: hashIn,
     contentPreserved,
     layoutHash: finalHash,
+    modelSha,
+    modelHash,
     plannedLayoutHash: planned.hash,
     geometryNeutralVerified,
     ornaments: ornamentPass,

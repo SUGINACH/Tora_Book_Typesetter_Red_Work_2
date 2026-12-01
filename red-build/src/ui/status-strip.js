@@ -15,6 +15,16 @@ function buildStatusStrip(doc, opts) {
   root.className = 'status-strip';
   root.setAttribute('role', 'status');
 
+  // ---- צ'יפ פרופיל ענף preview (engine/legacy-parity-preview-20261119) ----
+  // מזהה בעין אנושית איזה מנוע רץ בענף זה + commit — כדי שאף אחד לא יטעה
+  // בין האתר הציבורי (legacy) לבין סביבת הניסוי (unified). תווית הניסוי
+  // מפורשת: preview אינו אישור לנכונות המנוע ואינו אישור cutover.
+  const profileChip = doc.createElement('span');
+  profileChip.className = 'chip chip--profile';
+  profileChip.style.display = 'none';
+  root.appendChild(profileChip);
+
+
   // ---- מצב מנוע + התקדמות ----
   const engine = doc.createElement('span');
   engine.className = 'chip chip--engine';
@@ -77,6 +87,15 @@ function buildStatusStrip(doc, opts) {
   runInfo.setAttribute('aria-live', 'polite');
   runInfo.textContent = '';
 
+  // ---- **T1.2 (30.11 — Stage G/AC-T5):** מונה אבחוני הקרנה (pmr-*) ----
+  // גלוי רק כשיש אבחונים; מתאפס בכל עימוד חדש. הפירוט המלא ב-tooltip.
+  const diag = doc.createElement('span');
+  diag.className = 'chip chip--diag';
+  diag.setAttribute('role', 'status');
+  diag.setAttribute('aria-live', 'polite');
+  diag.style.display = 'none';
+  diag.textContent = '';
+
   // ---- הודעות חולפות (S11: ייבוא/סירוב פורמט/החלת המלצה — חוק 14 בלי חלונות) ----
   const notice = doc.createElement('span');
   notice.className = 'chip chip--notice';
@@ -85,7 +104,7 @@ function buildStatusStrip(doc, opts) {
   notice.textContent = '';
   let noticeTimer = null;
 
-  for (const el of [engine, progress, pending, bolt, cancelBtn, offline, fonts, pages, runInfo, notice]) root.appendChild(el);
+  for (const el of [engine, progress, pending, bolt, cancelBtn, offline, fonts, pages, runInfo, diag, notice]) root.appendChild(el);
 
   return {
     root, bolt, cancelBtn,
@@ -137,7 +156,10 @@ function buildStatusStrip(doc, opts) {
         return;
       }
       const short = String(info.layoutHash).slice(0, 8);
-      const parts = [`🔒 ${short}`];
+      // **B-05 (30.11):** חתימת המודל המלאה לצד ה-layoutHash — מכסה גם גאומטריה/
+      // גופנים/כותרות/קישורים (להשוואות A/B ו-Node↔דפדפן); null בתוצאות ישנות.
+      const mShort = info.modelHash ? ` 🧬 ${String(info.modelHash).slice(0, 8)}` : '';
+      const parts = [`🔒 ${short}${mShort}`];
       if (info.contentPreserved != null) parts.push(info.contentPreserved ? 'שימור ✓' : 'שימור ✗');
       if (info.pages != null) parts.push(`${info.pages} עמ׳`);
       if (info.ms != null && Number.isFinite(info.ms)) {
@@ -148,11 +170,39 @@ function buildStatusStrip(doc, opts) {
       const tip = [];
       if (info.jobId) tip.push(`מזהה ריצה: ${info.jobId}`);
       tip.push(`hash פריסה: ${info.layoutHash}`);
+      if (info.modelHash) tip.push(`hash מודל (B-05): ${info.modelHash}`);
       if (info.contentHashIn) tip.push(`hash קלט: ${info.contentHashIn}`);
       if (info.engineVersion) tip.push(`גרסת נכסים: ${info.engineVersion}`);
       runInfo.title = tip.join('\n');
     },
     /** הודעה חולפת (8 שניות) — ייבוא, סירוב פורמט, החלת המלצה. */
+    /** **ענף preview:** צ'יפ פרופיל מנוע ומידע בריאה — מוצג רק בענף הניסיון. */
+    setBranchProfile(profile, buildInfo) {
+      if (!profile) { profileChip.style.display = 'none'; return; }
+      const commit = buildInfo && buildInfo.commit ? String(buildInfo.commit).slice(0, 7) : null;
+      const builtAt = buildInfo && buildInfo.builtAt ? String(buildInfo.builtAt) : null;
+      profileChip.style.display = '';
+      profileChip.textContent = commit
+        ? `⚙ מנוע: unified (ניסיון) · ${commit}`
+        : '⚙ מנוע: unified (ניסיון)';
+      profileChip.title = [
+        'סביבת ניסיון — ענף engine/legacy-parity-preview',
+        'אינה אישור לנכונות המנוע ולא אישור cutover.',
+        commit ? `מקור: ${commit}` : null,
+        builtAt ? `נבנה: ${builtAt}` : null
+      ].filter(Boolean).join('\n');
+    },
+    /** **T1.2 (30.11):** מונה אבחוני הקרנה גלוי — pmr-* מהעמודים שרוכמו
+     * בעימוד הנוכחי (דה-דופליקציה לפי kind+זהות). count=0 ⇒ הצ'יפ מוסתר.
+     * detail — סיכום ל-tooltip (סוגים ופירוט מקוצר). */
+    setDiagnostics(count, detail) {
+      const n = Math.max(0, Number(count) || 0);
+      if (!n) { diag.style.display = 'none'; diag.textContent = ''; diag.title = ''; diag.classList.remove('chip--warn'); return; }
+      diag.style.display = '';
+      diag.textContent = `⚠️ אבחוני הקרנה: ${n}`;
+      diag.title = String(detail || 'אבחוני pmr-* מהמקרין — ראה דוח בדיקה/ייצוא');
+      diag.classList.add('chip--warn');
+    },
     setNotice(text) {
       notice.textContent = String(text != null ? text : '');
       notice.classList.toggle('chip--notice-on', !!text);

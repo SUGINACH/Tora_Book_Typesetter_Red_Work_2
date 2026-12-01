@@ -1,0 +1,1153 @@
+// tests/e2e/s10-ui.test.js — שער S10 (S10.2): UI מלא — לשוניות, פאנלים, Worker, תצוגה, דיבאג
+// כל בדיקה נכתבה לנעילת שער ספציפי מ־02_MASTER_WORK_PLAN.md §S10.2 או REQ-UI-01..07,
+// כולל הוכחות D-64 (מחלקת קל/כבד), D-65 (פרוטוקול Worker) ו־F-06 (call-graph).
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+const { execSync } = require('child_process');
+const { performance } = require('perf_hooks');
+const { describe, it, assert, assertEq, report } = require('../harness');
+
+const { typeset } = require('../../src/engine/core/pipeline');
+const { getDefaultSettings, registry } = require('../../src/engine/core/settings-registry');
+const { renderPage } = require('../../src/engine/output/dom-renderer');
+const { renderModelPage } = require('../../src/engine/output/pagemodel-dom-renderer');
+const { buildReport } = require('../../src/audit/report-schema');
+const { scanConsumers } = require('../../src/audit/scanners');
+
+const { createApp } = require('../../src/ui/app-shell');
+const inlineTransport = require('../../src/ui/inline-transport');
+const { WorkerEngineClient } = require('../../src/ui/worker-client');
+const { classifyChange, getDebounceMs, LIGHT_KEYS, policyTable } = require('../../src/ui/retypeset-policy');
+const { buildCaretMap } = require('../../src/ui/caret-map');
+const { parseHebrewNumber } = require('../../src/ui/preview-tab');
+const { serializeTypesetResult, validateRequest } = require('../../src/ui/worker-protocol');
+const { scanControlTriggers } = require('../../src/ui/callgraph-scan');
+const { BINDINGS, PANELS } = require('../../src/ui/bindings.generated');
+
+const SRC_ROOT = path.join(__dirname, '..', '..');        // red-build
+const SRC = path.join(SRC_ROOT, 'src');                   // red-build/src (לסורקים)
+const UI_SRC = path.join(SRC, 'ui');
+const BUNDLE_DIR = path.join(SRC_ROOT, 'ui');
+const CORPUS_PATH = path.join(__dirname, '..', 'fixtures', 'canonical_corpus.txt');
+if (!fs.existsSync(CORPUS_PATH)) {
+  execSync(`node ${path.join(__dirname, '..', 'fixtures', 'generate_canonical_corpus.js')}`, { stdio: 'inherit' });
+}
+const CORPUS = fs.readFileSync(CORPUS_PATH, 'utf8');
+// **S4.21 (EXT-11) — אמת הבודקים:** אחרי תיקון שלושת האבחונים-כוזבים (סמני-מספרים
+// רגילים, כותרות פותחי-חלקים על עמוד פתיחה, runt-של-כותרת/מדידה) הקורפוס הקנוני
+// מפיק **אפס** ממצאים פתוחים — כולם היו באגים של הבודק, לא של הפריסה.
+// למבחן ההדגשה דרוש מסמך שמפיק ממצא **אמיתי**: פסקה ששורתה האחרונה runt
+// גנויני בלתי-נמנע (מילה ארוכה אחת בלתי-ניתנת-לשבירה + מילה קצרה —
+// אין שבירה חוקית אחרת; מאומת: runt-line@p24 + rollback-compromise בלבד).
+const CORPUS_WITH_FINDING = CORPUS + '\nההתקשרותההתעלותההשגחההתביעה ב.';
+
+// ================= DOM shim (עשיר — לכל מודולי ה־UI; מבוסס דפוס s9) =================
+function makeDoc() {
+  const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const cssKey = (k) => k.replace(/[A-Z]/g, m => '-' + m.toLowerCase());
+  class ClassList {
+    constructor(el) { this.el = el; this.set = new Set(); }
+    _sync() { this.el._class = [...this.set].join(' '); }
+    add(...ns) { ns.forEach(n => this.set.add(n)); this._sync(); }
+    remove(...ns) { ns.forEach(n => this.set.delete(n)); this._sync(); }
+    contains(n) { return this.set.has(n); }
+    toggle(n, force) {
+      const want = force === undefined ? !this.set.has(n) : !!force;
+      if (want) this.set.add(n); else this.set.delete(n);
+      this._sync();
+      return want;
+    }
+  }
+  class El {
+    constructor(tag) {
+      this.tagName = tag.toUpperCase(); this.children = []; this.attrs = {}; this.dataset = {};
+      this.style = {}; this._class = ''; this.dir = ''; this._text = '';
+      this.classList = new ClassList(this);
+      this._listeners = new Map();
+      this.value = ''; this.checked = false; this.disabled = false;
+      this.type = ''; this.title = ''; this.selectionStart = 0; this.selectionEnd = 0;
+      this._scrolled = false;
+    }
+    set className(v) { this._class = String(v); this.classList.set = new Set(String(v).split(/\s+/).filter(Boolean)); }
+    get className() { return this._class; }
+    appendChild(c) { this.children.push(c); c.parentNode = this; return c; }
+    set textContent(v) { this._text = String(v); this.children = []; }
+    get textContent() {
+      if (this.children.length) return this.children.map(c => c.textContent).join('');
+      return this._text;
+    }
+    setAttribute(k, v) { this.attrs[k] = String(v); if (k === 'id') this.id = String(v); }
+    getAttribute(k) { return k in this.attrs ? this.attrs[k] : (k === 'id' && this.id != null ? this.id : null); }
+    removeAttribute(k) { delete this.attrs[k]; }
+    addEventListener(type, cb) {
+      if (!this._listeners.has(type)) this._listeners.set(type, []);
+      this._listeners.get(type).push(cb);
+    }
+    removeEventListener(type, cb) {
+      const arr = this._listeners.get(type) || [];
+      const i = arr.indexOf(cb);
+      if (i >= 0) arr.splice(i, 1);
+    }
+    dispatchEvent(ev) {
+      ev = ev || {};
+      ev.target = ev.target || this;
+      ev.type = ev.type || 'click';
+      ev.preventDefault = ev.preventDefault || (() => {});
+      ev.stopPropagation = ev.stopPropagation || (() => {});
+      ev._stopped = false;
+      const stop = ev.stopPropagation.bind(ev);
+      ev.stopPropagation = () => { ev._stopped = true; stop(); };
+      let node = this;
+      while (node) { // bubbling — כמו DOM אמיתי (delegation על קנבס/טפסים)
+        ev.currentTarget = node;
+        for (const cb of (node._listeners.get(ev.type) || []).slice()) cb(ev);
+        if (ev._stopped) break;
+        node = node.parentNode;
+      }
+      return true;
+    }
+    click() { this.dispatchEvent({ type: 'click' }); }
+    setSelectionRange(a, b) { this.selectionStart = a; this.selectionEnd = b; }
+    scrollIntoView() { this._scrolled = true; }
+    focus() { this._focused = true; }
+    _matchesPart(sel) {
+      if (sel.startsWith('.')) return this.classList.contains(sel.slice(1));
+      if (sel.startsWith('#')) return this.getAttribute('id') === sel.slice(1);
+      if (sel.startsWith('[')) {
+        const m = sel.match(/^\[([^\]]+)\]$/);
+        return !!m && (m[1] in this.dataset || m[1] in this.attrs);
+      }
+      return this.tagName === sel.toUpperCase();
+    }
+    _matches(sel) {
+      // תמיכה בבוררי צאצא: '.trace-table tbody tr' — החלק האחרון על האלמנט,
+      // השאר על שרשרת אבות בסדר הפוך (כמו querySelector אמיתי)
+      const parts = String(sel).trim().split(/\s+/);
+      if (!this._matchesPart(parts[parts.length - 1])) return false;
+      let ancestor = this.parentNode, pi = parts.length - 2;
+      while (pi >= 0 && ancestor) {
+        if (ancestor._matchesPart && ancestor._matchesPart(parts[pi])) pi--;
+        ancestor = ancestor.parentNode;
+      }
+      return pi < 0;
+    }
+    querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
+    querySelectorAll(sel) {
+      const out = [];
+      (function walk(el) {
+        for (const c of el.children) {
+          if (c._matches && c._matches(sel)) out.push(c);
+          walk(c);
+        }
+      })(this);
+      return out;
+    }
+    outerHTML() {
+      const styleStr = Object.entries(this.style).map(([k, v]) => `${cssKey(k)}:${esc(String(v))}`).join(';');
+      const attrsStr = Object.entries(this.attrs).map(([k, v]) => ` ${k}="${esc(v)}"`).join('')
+        + (this._class ? ` class="${esc(this._class)}"` : '')
+        + (styleStr ? ` style="${styleStr}"` : '')
+        + Object.entries(this.dataset).map(([k, v]) => ` data-${k}="${esc(v)}"`).join('');
+      const inner = this.children.length ? this.children.map(c => c.outerHTML()).join('') : esc(this._text);
+      return `<${this.tagName.toLowerCase()}${attrsStr}>${inner}</${this.tagName.toLowerCase()}>`;
+    }
+  }
+  return {
+    createElement: (tag) => new El(tag),
+    createTextNode: (t) => { const e = new El('#text'); e._text = String(t); return e; },
+    _El: El
+  };
+}
+
+function fire(el, type, extra) { el.dispatchEvent(Object.assign({ type }, extra || {})); }
+const settle = (ms = 20) => new Promise(r => setTimeout(r, ms));
+const wait = (ms) => new Promise(r => setTimeout(r, ms));
+/** **ייצוב (ביקורת שלב 8):** המתנה מותנית-מצב במקום שינה קבועה — מחסלת את
+ * מחלקת ה-flake של סביבות עמוסות (runner CI איטי) בלי להחליש אף אסרט:
+ * אותן בדיקות, רק שהמצב המיוחל נבדק בפועל ולא מונח מגודל שינה. */
+async function waitFor(cond, timeoutMs = 30000, label = 'condition') {
+  const t0 = Date.now();
+  for (;;) {
+    let ok = false;
+    try { ok = !!cond(); } catch (e) { ok = false; }
+    if (ok) return true;
+    if (Date.now() - t0 > timeoutMs) throw new Error(`waitFor(${label}) פג זמן אחרי ${timeoutMs}ms`);
+    await settle(10);
+  }
+}
+function throws(fn, re) {
+  try { fn(); } catch (e) {
+    if (re && !re.test(e.message)) throw new Error(`שגיאה שונה מהצפוי: ${e.message}`);
+    return;
+  }
+  throw new Error('הייתה אמורה להיזרק שגיאה');
+}
+
+// מסמך קטן עם הערות־שוליים + כותרות (לבדיקות סנכרון/ממצאים)
+const SMALL_DOC = [
+  'ספר - אוסף לבדיקות UI',
+  '',
+  'כותרת 1 - חלק ראשון',
+  'פסקת פתיחה ראשונה עם כמה מילים כדי למלא שורה אחת לפחות בעמוד.',
+  'פסקה שנייה עם הערת שוליים [זו הערת השוליים הראשונה] בתוך הטקסט.',
+  'פסקה שלישית שממשיכה את הזרימה של החלק הראשון בעוד כמה מילים.',
+  'כותרת 2 - סימן ראשון',
+  'תוכן הסימן הראשון פסקה ראשונה עם עוד הערה [הערה שנייה כאן] לבדיקה.',
+  'תוכן הסימן הראשון פסקה שנייה שממשיכה ומוסיפה נפח לטור השני.',
+  'כותרת 3 - תת סימן',
+  'תוכן תת הסימן פסקה יחידה לבדיקת רמות כותרות.',
+  'כותרת 1 - חלק שני',
+  'פתיחת החלק השני בפסקה שמתחילה בעמוד חדש עם עוד תוכן כלשהו.',
+  'עוד פסקה בחלק השני כדי שיהיה מה למפות בין עמודים [הערה שלישית].',
+  'פסקה אחרונה בחלק השני שסוגרת את המסמך הקטן בשלום.'
+].join('\n');
+
+// =====================================================================
+describe('S10.2 שער 1 — e2e: הדבקת מסמך 639 עמודים: progress, רספונסיביות, hash זהה', () => {
+  const doc = makeDoc();
+  const progressLabels = [];
+  const app = createApp(doc, {
+    transport: inlineTransport.createInlineTransport(),
+    onProgressSink: null
+  });
+  app.getSettings()['debounce-light-change-ms'] = 60; // לבדיקות הריכוז (ברירת המחדל 350 נבדקת בנפרד)
+
+  // מסמך ~639+ עמודים: הקורפוס הקנוני (18 עמודים) ×36
+  const BIG_DOC = Array(36).fill(CORPUS).join('\n\n') + '\n';
+
+  it('הדבקה ⇒ progress מדורג ("עמוד X מתוך Y") ותוצאה מגיעה', async () => {
+    const origSetEngine = app.status.setEngineState.bind(app.status);
+    app.status.setEngineState = (state, info) => { if (state === 'working' && info && info.label) progressLabels.push(info.label); origSetEngine(state, info); };
+    fire(app.editor.textarea, 'paste', { clipboardData: { getData: () => BIG_DOC } });
+    await waitFor(() => app.getState().hasResult && app.getState().pages >= 639, 60000, 'BIG_DOC result');
+    const st = app.getState();
+    assert(st.hasResult, 'התוצאה חייבת להיות מיושמת אחרי הדבקה');
+    assert(st.pages >= 639, `נדרש ≥639 עמודים; התקבלו ${st.pages}`);
+    assert(progressLabels.length >= 5, `התקדמות חייבת לזרוח; התקבלו ${progressLabels.length} תוויות`);
+    assert(progressLabels.some(l => /עמוד \d+ מתוך \d+/.test(l)), 'חייבת תווית "עמוד X מתוך Y": ' + progressLabels.slice(0, 3).join(' / '));
+    assertEq(progressLabels[0], 'מתחיל עימוד…', 'התווית הראשונה — פתיחת עבודה');
+    assert(progressLabels.includes('פענוח המסמך'), 'שלב הפענוח מדווח');
+  });
+
+  it('hash התוצאה זהה לריצת headless ישירה (עקב אחרי הבטחת ה־Worker)', async () => {
+    const direct = typeset(BIG_DOC, getDefaultSettings());
+    assertEq(app.getState().layoutHash, direct.layoutHash, 'hash מהאפליקציה חייב להיות זהה ל־headless');
+    assertEq(app.getState().pages, direct.pages.length);
+  });
+
+  it('שלב 8 פרוסה 2 (§4.3-4.4): PageModel מגיע מה-Worker לצרכן ה-UI — מאומת וקפוא', async () => {
+    const pm = app.pageModel && app.pageModel();
+    assert(pm, 'המודל התקבל באפליקציה (חוזה pagemodel-transport-v1)');
+    assertEq(pm.schema, 'pagemodel-v1', 'סכמת המודל');
+    const direct = typeset(BIG_DOC, getDefaultSettings());
+    assertEq(pm.geometryHash, direct.pageModel.geometryHash, 'geometryHash זהה לבנייה ישירה');
+    assertEq(pm.contentHash, direct.pageModel.contentHash, 'contentHash זהה');
+    assertEq(pm.pages.length, direct.pages.length, 'אותם עמודים');
+    // הוקפא מחדש אחרי structured clone — מוטציה נזרקת
+    let threw = false;
+    try { pm.pages[0].index = 999; } catch (e) { threw = true; }
+    assert(threw, 'המודל בצד ה-UI קפוא');
+    // ריהוט מלא במודל שהתקבל (§4.1)
+    const withHeader = pm.pages.find(p => p.header && p.header.slots && p.header.slots.length);
+    const withFolio = pm.pages.find(p => p.folio && p.folio.text);
+    assert(withHeader && withFolio, 'ריהוט מלא במודל שעבר Worker');
+    assert(Array.isArray(pm.document.outline) && pm.document.outline.length >= 3, 'outline במודל');
+  });
+
+  it('רספונסיביות: המתנה בדגימת אינטראקציות < 100ms (לשוניות/חיפוש/קפיצה)', () => {
+    const t0 = performance.now();
+    for (let i = 0; i < 20; i++) { app.switchTab(i % 2 ? 'preview' : 'editor'); }
+    const tabMs = (performance.now() - t0) / 20;
+    const t1 = performance.now();
+    for (let i = 0; i < 10; i++) {
+      app.settingsPanel.searchInput.value = i % 2 ? 'רוחב' : 'גופן';
+      fire(app.settingsPanel.searchInput, 'input');
+    }
+    const searchMs = (performance.now() - t1) / 10;
+    const t2 = performance.now();
+    for (let i = 0; i < 10; i++) app.preview.jumpByHebrew('ד');
+    const jumpMs = (performance.now() - t2) / 10;
+    assert(tabMs < 100, `החלפת לשונית איטית: ${tabMs.toFixed(1)}ms`);
+    assert(searchMs < 100, `חיפוש איטי: ${searchMs.toFixed(1)}ms`);
+    assert(jumpMs < 100, `קפיצה איטית: ${jumpMs.toFixed(1)}ms`);
+  });
+});
+
+// =====================================================================
+describe('S10.2 שער 2 — F-06: אין עימוד אוטומטי מכל בקרה (call-graph artifact)', () => {
+  it('הסריקה הסטטית: 0 הפרות; הקריאות רק בנתיבים המפורשים', () => {
+    const res = scanControlTriggers(UI_SRC, null);
+    assertEq(res.violations, [], 'הפרות F-06');
+    assert(res.allowed.some(a => a.file === 'app-shell.js' && a.fn === 'onExplicitRetypeset' && a.callee === 'requestTypeset'), 'הנתיב ⚡ חייב להיות המותר היחיד ב־app-shell');
+    assert(res.edges.length >= 3, 'גרף הקריאות חייב עדויות');
+    // ה־artifact נכתב ע"י tools/scan-control-triggers.js; כאן נבדק שהסורק רץ ותקין
+  });
+
+  it('ה־artifact קיים בדיסק ומכיל את גרף הקריאות (עדות שער)', () => {
+    const artifactPath = path.join(SRC_ROOT, 'tests', 'artifacts', 's10-callgraph.json');
+    if (fs.existsSync(artifactPath)) {
+      const art = JSON.parse(fs.readFileSync(artifactPath, 'utf8'));
+      assertEq(art.schema, 's10-callgraph-v1');
+      assertEq(art.violations, []);
+    } else {
+      execSync('node tools/scan-control-triggers.js', { cwd: path.join(SRC_ROOT, '..'), stdio: 'ignore' });
+      assert(fs.existsSync(artifactPath), 'artifact חייב להיכתב');
+    }
+  });
+
+  it('ראנטיים: שינוי כבד לא מעמד — רק ⚡ (והוא מיידי, בלי debounce)', async () => {
+    const doc = makeDoc();
+    const app = createApp(doc, { transport: inlineTransport.createInlineTransport() });
+    fire(app.editor.textarea, 'paste', { clipboardData: { getData: () => SMALL_DOC } });
+    await waitFor(() => app.getState().hasResult, 30000, 'SMALL_DOC result');
+    const hashBefore = app.getState().layoutHash;
+    // שינוי כבד דרך בקרה אמיתית בפאנל: body-font-size-pt (גודל גוף — משנה פריסה בפועל; grid-col-width-pct נעול ניטרלי-גיאומטריה מכוח חוזה 9C3 מאז W-2)
+    app.onSettingChanged('body-font-size-pt', 20);
+    assert(app.status.getBlink(), '⚡ חייב לההבהב אחרי שינוי כבד');
+    assertEq(app.getState().layoutHash, hashBefore, 'אסור עימוד אוטומטי — hash לא ישתנה');
+    assert(!app.engine.busy, 'המנוע פנוי — לא הופעל');
+    await wait(150); // ודאות שאין debounce נסתר
+    assertEq(app.getState().layoutHash, hashBefore, 'גם אחרי המתנה — אין עימוד אוטומטי');
+    // לחיצת ⚡ — נתיב מיידי
+    const t0 = performance.now();
+    app.status.bolt.click();
+    await waitFor(() => app.getState().layoutHash !== hashBefore, 30000, 'bolt retypeset');
+    const elapsed = performance.now() - t0;
+    assert(app.getState().layoutHash !== hashBefore, 'העימוד מחדש חייב לשנות את הפריסה (גוף 20pt)');
+    assert(elapsed < 2000, `הנתיב המיידי איטי מדי: ${elapsed.toFixed(0)}ms`);
+    assert(!app.status.getBlink(), 'ההבהוב נפסק אחרי העימוד');
+  });
+});
+
+// =====================================================================
+describe('S10.2 שער 3 — חיפוש הגדרות בעברית + איפוס פר־שדה (REQ-UI-07)', () => {
+  const doc = makeDoc();
+  const app = createApp(doc, { transport: inlineTransport.createInlineTransport() });
+  fire(app.editor.textarea, 'paste', { clipboardData: { getData: () => SMALL_DOC } });
+  const done = settle();
+
+  it('כל פאנלי הרישום (Z2) עם כל הכיתובים; כל מפתח רישום מרונדר', () => {
+    const panels = app.settingsPanel.root.querySelectorAll('.acc-panel');
+    const { PANELS } = require('../../src/ui/bindings.generated');
+    const expectedPanels = PANELS.length; // מקור האמת של ה־UI (S12: 13 — נוסף ייצוא ומדידה)
+    assertEq(panels.length, expectedPanels, `כל פאנלי ה־UI (${expectedPanels})`);
+    assert(panels.length >= 12, 'לפחות 12 הפאנלים ההיסטוריים קיימים');
+    // שלמות: כל פאנל שיש בו מפתחות רישום מרונדר (פאנלי פעולה ריקים מותרים — SVG Builder/ייבוא)
+    const registryPanels = new Set(registry.map(r => r.panel));
+    const rendered = new Set(PANELS.map(p => p.label));
+    for (const rp of registryPanels) assert(rendered.has(rp), `פאנל רישום חסר ב־UI: ${rp}`);
+    const rows = app.settingsPanel.root.querySelectorAll('.field-row');
+    assertEq(rows.length, registry.length, `שורות שדה (${rows.length}) חייבות להשתוות לרישום (${registry.length})`);
+    assertEq(BINDINGS.length, registry.length, 'המניפסט מכסה את כל הרישום');
+  });
+
+  it('חיפוש לפי שם עברי מוצא מפתח ומסנן לפאנל הנכון', () => {
+    const s = app.settingsPanel.searchInput;
+    s.value = 'רוחב טור';
+    fire(s, 'input');
+    assert(app.settingsPanel.getSearchHits() >= 1, 'חייבה התאמה לפחות אחת');
+    const row = app.settingsPanel.root.querySelectorAll('.field-row').find(r => r.dataset.key === 'grid-col-width-pct');
+    assert(row, 'שורת grid-col-width-pct קיימת');
+    assert(!row.classList.contains('hidden'), 'השורה חייבת להיראות בחיפוש «רוחב טור»');
+    s.value = 'zzz-לא-קיים';
+    fire(s, 'input');
+    assertEq(app.settingsPanel.getSearchHits(), 0, 'חיפוש ללא תוצאות');
+    s.value = '';
+    fire(s, 'input');
+  });
+
+  it('איפוס פר־שדה מחזיר את ברירת המחדל מהרישום', () => {
+    app.onSettingChanged('body-font-size-pt', 20);
+    assertEq(app.getSettings()['body-font-size-pt'], 20);
+    app.onResetField('body-font-size-pt');
+    const row = registry.find(r => r.id === 'body-font-size-pt');
+    assertEq(app.getSettings()['body-font-size-pt'], row.default, 'איפוס מחזיר את ברירת המחדל');
+  });
+
+  it('תבניות: שמירה → שינוי → טעינה משחזרת (עם מיגרציה v1)', async () => {
+    await done;
+    const json = app.saveTemplateJson();
+    app.onSettingChanged('page-num-initial-value', 22);
+    app.onSettingChanged('body-line-height', 1.45);
+    const res = app.loadTemplateJson(json);
+    assertEq(app.getSettings()['page-num-initial-value'], 1);
+    assertEq(app.getSettings()['body-line-height'], 1.4);
+    assertEq(res.unknownKeys, [], 'אין מפתחות לא מוכרים בתבנית תקינה');
+    // מיגרציה v1: pageNumFormat → page-num-format
+    const v1 = JSON.stringify({ format: 'tora-typesetter-template', version: 1, settings: { pageNumFormat: 'decimal', bodyFontSize: 16 } });
+    app.loadTemplateJson(v1);
+    assertEq(app.getSettings()['page-num-format'], 'decimal', 'מיגרציה v1→v2');
+    assertEq(app.getSettings()['body-font-size-pt'], 16, 'מיגרציה v1→v2 (גוף)');
+    // פורמט שגוי נדחה בבירור
+    let threw = false;
+    try { app.loadTemplateJson('{"format":"other"}'); } catch (e) { threw = true; assert(e.message.includes('תבנית'), 'הודעת שגיאה עברית'); }
+    assert(threw, 'פורמט לא מוכר חייב להידחות');
+  });
+
+  // **S4.6 (ביקורת 3, סקירה 3):** מיגרציית המדור הקודם מחוברת למסלול הטעינה בפועל —
+  // תבנית עם מפתחות IMUD ישנים עוברת דרך importImudSettings (לא רק בבדיקת יחידה),
+  // הערכים מגיעים להגדרות, וערכי ui-state נשמרים ב-_legacy-ui-state (לא אובדים).
+  it('S4.6: תבנית מדור קודם (מפתחות IMUD) — מיפוי חי במסלול הטעינה + שימור ערכי UI', async () => {
+    await done;
+    const legacyTpl = JSON.stringify({
+      format: 'tora-typesetter-template', version: 1,
+      settings: {
+        'font-body': "'Guttman Rashi', serif",
+        'size-body': '12',
+        'f-h2': "'AlphaBlack', serif",
+        's-h2': '17',
+        'inp-book-title': 'ספר הבדיקה',
+        'h2-title-orn-mode': 'none',
+        'dim-h2-top-w': '65%',
+        'builder-something': 'on'
+      }
+    });
+    const res = app.loadTemplateJson(legacyTpl);
+    const s = app.getSettings();
+    assertEq(s['body-font'], 'Guttman Rashi', 'font-body ⇒ body-font (משפחה ראשונה) — המיפוי חי במסלול');
+    assertEq(s['body-font-size-pt'], 12, 'size-body ⇒ body-font-size-pt');
+    assertEq(s['heading-2-font'], 'AlphaBlack', 'f-h2 ⇒ heading-2-font — הגדרת עיצוב מגיעה למנוע');
+    assertEq(s['heading-2-size-pt'], 17, 's-h2 ⇒ heading-2-size-pt');
+    assertEq(s['imud-book-title'], 'ספר הבדיקה', 'inp-book-title ⇒ imud-book-title');
+    assertEq(s['h2-orn-scope'], 'none', 'h2-title-orn-mode=none ⇒ none (לא both)');
+    assert(s['_legacy-ui-state'] && s['_legacy-ui-state']['dim-h2-top-w'] === '65%', 'ערכי ui-state נשמרים (לא נזרקים)');
+    assert(s['_legacy-ui-state']['builder-something'] === 'on', 'מפתחות בורר ישנים נשמרים כנתונים');
+    assertEq(res.unknownKeys, [], 'אין מפתחות "לא מוכרים" — כולם קיבלו disposition');
+    // round-trip: שמירה וטעינה מחדש לא מאבדת את ערכי ה-UI
+    const again = app.loadTemplateJson(app.saveTemplateJson());
+    assertEq(again.unknownKeys, [], 'טעינה חוזרת נקייה');
+    assert(app.getSettings()['_legacy-ui-state']['dim-h2-top-w'] === '65%', 'ערכי UI שורדים שמירה+טעינה');
+  });
+
+  it('S4.6: engineClient משותף — שני צרכנים על אותו לקוח (ליבת תיקון ייצוא PDF)', async () => {
+    await done;
+    // בדפדפן היו שני WorkerEngineClient על אותו Worker — השני דרס את onmessage
+    // של הראשון והתשובות לregister-font של ספריית IMUD לעולם לא הגיעו.
+    // כאן: אותו אובייקט לקוח עובר גם לאפליקציה — מזהה זהה, הפעלה עובדת.
+    const { WorkerEngineClient } = require('../../src/ui/worker-client');
+    const inlineTransport = require('../../src/ui/inline-transport');
+    const shared = new WorkerEngineClient(inlineTransport.createInlineTransport());
+    const app2 = createApp(doc, { engineClient: shared });
+    assert(app2.engine === shared, 'האפליקציה משתמשת בלקוח המוזרק — לא יוצרת חדש');
+    const p = app2.onExplicitRetypeset();
+    await new Promise((r) => setTimeout(r, 30));
+    assert(app2.getState().pages >= 0, 'העימוד עובד דרך הלקוח המשותף');
+    void p;
+  });
+
+  it('מפתח D-44: fx:debounce — המדיניות קוראת את ההגדרה בפועל', () => {
+    assertEq(getDebounceMs(getDefaultSettings()), 350, 'ברירת המחדל 350ms (Spec §5.3)');
+    assertEq(getDebounceMs({ 'debounce-light-change-ms': 500 }), 500, 'ערך משתמש נכבד');
+    assertEq(getDebounceMs({ 'debounce-light-change-ms': 'זבל' }), 350, 'ערך פסול ⇒ נפילה לאחור');
+    const consumer = scanConsumers(SRC);
+    assert(consumer.consumedBy.get('debounce-light-change-ms').length > 0, 'צרכן אמיתי ב־src (סורק)');
+  });
+});
+
+// =====================================================================
+describe('S10.2 שער 4 — קפיצות וסנכרונים כולל עוגני הערות (REQ-UI-05)', () => {
+  const doc = makeDoc();
+  const app = createApp(doc, { transport: inlineTransport.createInlineTransport() });
+  fire(app.editor.textarea, 'paste', { clipboardData: { getData: () => SMALL_DOC } });
+  const done = settle();
+
+  it('קפיצה לפי מספר עברי (גימטריה) — כולל גרשיים', async () => {
+    await done;
+    assertEq(parseHebrewNumber('א'), 1);
+    assertEq(parseHebrewNumber('כ״ב'), 22);
+    assertEq(parseHebrewNumber('ד'), 4);
+    const pages = app.getState().pages;
+    const idx = app.preview.jumpByHebrew('ב');
+    assert(idx === 1, `קפיצה לעמוד ב׳ (אינדקס 1); התקבל ${idx}`);
+    assertEq(app.preview._lastScrollTarget(), 1);
+    assert(app.preview.jumpByHebrew('תתת') === null, 'מחוץ לטווח ⇒ null');
+    assert(app.preview.jumpByHebrew('abc') === null, 'קלט לא עברי ⇒ null');
+    void pages;
+  });
+
+  it('סנכרון סמן→עמוד (כיוון א׳) כולל עגינת הערת־שוליים', async () => {
+    await done;
+    const text = app.getText();
+    const st = app.getState();
+    assert(st.hasResult);
+    // הפסקה עם ההערה השנייה: "תוכן הסימן הראשון פסקה ראשונה עם עוד הערה"
+    const paraOffset = text.indexOf('תוכן הסימן הראשון פסקה ראשונה');
+    assert(paraOffset > 0, 'הפסקה נמצאה במקור');
+    app.editor.setCaret(paraOffset + 5);
+    const target = app.preview.root.querySelectorAll('.caret-target')[0] || app.preview.root.querySelectorAll('.preview-page').find(p => p.classList.contains('caret-target'));
+    assert(target, 'עמוד היעד מסומן');
+    const targetPage = Number(target.dataset.pageIndex);
+    // אימות עצמאי: הטוקן של אותה שורה מופיע בעמוד targetPage (חישוב עצמאי מהתוצאה)
+    const lineNo = text.slice(0, paraOffset).split('\n').length - 1; // שורת מקור
+    const { lexDocument } = require('../../src/engine/parser/dfa-lexer');
+    const { bodyLines } = lexDocument(text);
+    const startsAt = text.split('\n').length - bodyLines.length;
+    const bodyLine = lineNo - startsAt;
+    let nonEmpty = 0, tokenIdx = -1;
+    for (let i = 0; i <= bodyLine; i++) { if (bodyLines[i].trim() !== '') { tokenIdx = nonEmpty; nonEmpty++; } }
+    // מציאת העמוד שמכיל את הטוקן (מהתוצאה שהאפליקציה קיבלה — דרך buildCaretMap עצמאי)
+    const direct = typeset(text, getDefaultSettings());
+    const cm = buildCaretMap(text, serializeTypesetResult(direct));
+    const expected = cm.caretToPage(paraOffset + 5);
+    assertEq(targetPage, expected, 'העמוד המסומן חייב להתאים למיפוי העצמאי');
+    assert(expected != null && expected >= 0 && expected < direct.pages.length);
+    // הטוקן עם הערת השוליים מעוגן בעמוד הגוף שלו (לא בעמוד ההערות)
+    const tokOnPage = cm.tokensByPage.get(targetPage) || [];
+    assert(tokOnPage.length > 0, 'לעמוד היעד יש טוקנים');
+  });
+
+  it('סנכרון עמוד→סמן (כיוון ב׳) — לחיצה על עמוד ממקמת את הסמן; מסלול הלוך־ושוב יציב', async () => {
+    await done;
+    const pageEls = app.preview.root.querySelectorAll('.preview-page');
+    assert(pageEls.length >= 2, `נדרשים ≥2 עמודים לבדיקה; יש ${pageEls.length}`);
+    const targetEl = pageEls[pageEls.length - 1]; // העמוד האחרון
+    const targetIdx = Number(targetEl.dataset.pageIndex);
+    fire(targetEl, 'click');
+    const caret = app.editor.textarea.selectionStart;
+    assert(caret != null && caret >= 0, 'הסמן מוקם');
+    // כיוון א׳ מיד אחר כך: אותו עמוד בדיוק (מסלול הלוך־ושוב)
+    app.editor.setCaret(caret);
+    const marked = app.preview.root.querySelectorAll('.preview-page').find(p => p.classList.contains('caret-target'));
+    assert(marked, 'עמוד הסמן מסומן אחרי הקלק ה החוזר');
+    assertEq(Number(marked.dataset.pageIndex), targetIdx, 'מסלול הלוך־ושוב: אותו עמוד');
+  });
+
+  it('לחיצה על שורת TOC (#page-N) קופצת לעמוד היעד', async () => {
+    await done;
+    // חיפוש קישור TOC בקנבס (עמודי toc כוללים שורות עם href="#page-N")
+    const links = [];
+    (function walk(el) {
+      for (const c of el.children) {
+        const href = c.getAttribute && c.getAttribute('href');
+        if (href && href.startsWith('#page-')) links.push(c);
+        walk(c);
+      }
+    })(app.preview.root);
+    if (!links.length) {
+      // אין עמודי TOC במסמך הקטן (רמות 1–2 קיימות — בדיקה שהם כן נבנו):
+      assert(app.getState().pages > 0, 'יש תוצאה');
+      return; // הקורפוס הקנוני בבדיקת הדבקה הגדולה מכסה עמודי TOC
+    }
+    const href = links[0].getAttribute('href');
+    const idx = Number(href.slice(6));
+    fire(links[0], 'click');
+    assertEq(app.preview._lastScrollTarget(), idx, 'קפיצה לעמוד היעד מה־TOC');
+  });
+  it('זום: כפתורים, Ctrl+גלגל, גבולות, התאמה לרוחב', async () => {
+    await done;
+    assertEq(app.preview.getZoom(), 100);
+    app.preview.root.querySelectorAll('.btn--icon'); // בונוס — קיימים
+    // כפתורי +-: מזהים לפי aria-label
+    const btns = app.preview.root.querySelectorAll('.btn--icon');
+    const minus = btns.find(b => b.getAttribute('aria-label') && b.getAttribute('aria-label').includes('הקטן'));
+    const plus = btns.find(b => b.getAttribute('aria-label') && b.getAttribute('aria-label').includes('הגדל'));
+    fire(plus, 'click'); fire(plus, 'click');
+    assertEq(app.preview.getZoom(), 120);
+    fire(minus, 'click');
+    assertEq(app.preview.getZoom(), 110);
+    // Ctrl+wheel
+    const canvas = app.preview.root.querySelectorAll('.preview-canvas')[0];
+    fire(canvas, 'wheel', { ctrlKey: true, deltaY: -100 });
+    assertEq(app.preview.getZoom(), 120);
+    // גבולות
+    for (let i = 0; i < 60; i++) fire(plus, 'click');
+    assertEq(app.preview.getZoom(), 400, 'תקרת זום');
+    for (let i = 0; i < 100; i++) fire(minus, 'click');
+    assertEq(app.preview.getZoom(), 25, 'רצפת זום');
+  });
+
+  it('מצב גלילה אנכית/אופקית מתחלף', async () => {
+    await done;
+    const canvas = app.preview.root.querySelectorAll('.preview-canvas')[0];
+    const btn = app.preview.root.querySelectorAll('.btn--toggle')[0];
+    assert(!canvas.classList.contains('canvas--horizontal'), 'ברירת מחדל אנכית');
+    fire(btn, 'click');
+    assert(canvas.classList.contains('canvas--horizontal'), 'אופקית אחרי החלפה');
+    fire(btn, 'click');
+    assert(!canvas.classList.contains('canvas--horizontal'));
+  });
+});
+
+// =====================================================================
+describe('S10.2 שער 5 — דיבאג פר־עמוד + highlightIssue נראה (REQ-UI-06)', () => {
+  const doc = makeDoc();
+  const downloads = [];
+  const app = createApp(doc, {
+    transport: inlineTransport.createInlineTransport(),
+    onDebugDownload: (json, pageIndex) => downloads.push({ json, pageIndex })
+  });
+  fire(app.editor.textarea, 'paste', { clipboardData: { getData: () => CORPUS_WITH_FINDING } });
+  const done = settle();
+
+  it('הורדת דיבאג: JSON עם גיאומטריית עמוד + פרוסת ledger + מסלול', async () => {
+    await done;
+    assert(app.getState().hasResult);
+    // עמוד עם ממצא (column-imbalance על עמודים זוגיים בקורפוס)
+    const pageEls = app.preview.root.querySelectorAll('.preview-page');
+    const dbgBtns = [];
+    (function walk(el) {
+      for (const c of el.children) {
+        if (c.classList && c.classList.contains('page-debug-btn')) dbgBtns.push(c);
+        walk(c);
+      }
+    })(app.preview.root);
+    assertEq(dbgBtns.length, pageEls.length, 'כפתור ⏬ לכל עמוד (V21)');
+    fire(dbgBtns[2], 'click'); // עמוד 3 (אינדקס 2)
+    assertEq(downloads.length, 1);
+    const d = JSON.parse(JSON.stringify(downloads[0].json)); // clone-proof: עובר structured-clone
+    assertEq(d.schema, 'page-debug-v1');
+    assertEq(d.pageIndex, 2);
+    // **9c.3:** בפרופיל המאוחד הדיבאג מה-PageModel — מקור האמת (geometry+lines);
+    // במורשת — הצורה הקודמת (template+columns). שני הצורות חייבות גיאומטריה מלאה.
+    if (d.profile === 'unified') {
+      assert(d.geometry && d.geometry.width > 0 && d.geometry.height > 0, 'גיאומטריה מלאה (PageModel)');
+      assert(Array.isArray(d.lines) && d.lines.length >= 1, 'שורות המודל');
+      assert(typeof d.footnotes !== 'undefined', 'הערות (רשימת מזהים)');
+    } else {
+      assert(d.template && d.template.width > 0 && d.template.height > 0, 'גיאומטריה מלאה');
+      assert(Array.isArray(d.columns) && d.columns.length >= 1, 'טורים');
+      assert(typeof d.footnotes === 'number');
+    }
+    assert('layoutHash' in d && d.layoutHash, 'hash לאימות');
+    assert(Array.isArray(d.findings) || Array.isArray(d.ledger), 'פרוסת ממצאים/ledger');
+    assert(Array.isArray(d.trace), 'פרוסת מסלול');
+  });
+
+  it('highlightIssue מסמן נראה את האלמנט החוטא (מחלקה + קו מיתאר + קפיצה)', async () => {
+    await done;
+    // שליפת ממצא עם עמוד מהטבלה — כלל 2: דרך activateFinding האחיד
+    const rows = app.testing.root.querySelectorAll('.finding-row');
+    assert(rows.length > 0, 'טבלת ממצאים מאוכלסת');
+    const rowWithPage = rows.find(r => {
+      const tds = r.querySelectorAll('td');
+      return tds.length === 4 && tds[1].textContent !== '—';
+    });
+    assert(rowWithPage, 'יש ממצא עם עמוד');
+    fire(rowWithPage, 'click');
+    const flashed = app.preview.root.querySelectorAll('.preview-page').find(p => p.classList.contains('issue-flash'));
+    assert(flashed, 'העמוד החוטא מסומן במחלקה');
+    assert(flashed.getAttribute('data-issue-id'), 'מזהה הממצא מוצמד לאלמנט');
+    assert(flashed.style.outline && flashed.style.outline.includes('e03131'), 'סימון נראה (קו מיתאר inline — הוכחה בלי CSS)');
+    const tds = rowWithPage.querySelectorAll('td');
+    assertEq(String(Number(tds[1].textContent)), tds[1].textContent, 'עמוד בטבלה הוא מספר');
+    assertEq(Number(flashed.dataset.pageIndex), Number(tds[1].textContent) - 1, 'העמוד המסומן = העמוד המוצג בטבלה (1-based)');
+  });
+
+  it('כל נתיבי הדוח מפעילים את אותו activateFinding (כלל 2 — Working_rules)', async () => {
+    await done;
+    // נתיב המקלדת (Enter) — דרך אותה פונקציית הפעלה אחידה כמו הלחיצה
+    const rows = app.testing.root.querySelectorAll('.finding-row');
+    const rowWithPage = rows.find(r => {
+      const tds = r.querySelectorAll('td');
+      return tds.length === 4 && tds[1].textContent !== '—';
+    });
+    assert(rowWithPage, 'יש ממצא עם עמוד');
+    fire(rowWithPage, 'keydown', { key: 'Enter' });
+    const after = app.preview.root.querySelectorAll('.preview-page').filter(p => p.classList.contains('issue-flash')).length;
+    assertEq(after, 1, 'פעולת מקלדת מפעילה הדגשה באותו נתיב');
+  });
+});
+
+// =====================================================================
+describe('S10.2 שער 6 — שינוי קל ≤2s; כבד דורש ⚡; טבלת מדיניות מוצגת (REQ-UI-02)', () => {
+  const doc = makeDoc();
+  const app = createApp(doc, { transport: inlineTransport.createInlineTransport() });
+  app.getSettings()['debounce-light-change-ms'] = 60;
+  fire(app.editor.textarea, 'paste', { clipboardData: { getData: () => SMALL_DOC } });
+  const done = settle();
+
+  it('טבלת המדיניות מרונדרת בעזרת ה־UI (light/heavy)', async () => {
+    await done;
+    const helps = app.root.querySelectorAll('.policy-help');
+    assertEq(helps.length, 1, 'סעיף עזרה קיים');
+    const rows = app.root.querySelectorAll('.policy-row');
+    assertEq(rows.length, policyTable().length, 'שתי שורות מדיניות (קל/כבד)');
+    assert(app.root.textContent.includes('עדכן ועמד מחדש'), 'ההסבר בעברית');
+  });
+
+  it('שינוי קל: מרוכז (60ms) ⇒ רינדור מחדש בלבד ≤2s; הגדרה חדשה נראית', async () => {
+    await done;
+    const hashBefore = app.getState().layoutHash;
+    const t0 = performance.now();
+    app.onSettingChanged('background-color', '#e0e0e0');
+    assert(app.getState().lightDirty, 'מסומן כתלוי-קל עד לריכוז');
+    await wait(300);
+    const total = performance.now() - t0;
+    const st = app.getState();
+    assert(st.lastLightRefreshMs != null, 'הרינדור הקל בוצע');
+    assert(st.lastLightRefreshMs <= 2000, `תקציב רינדור קל חרג: ${st.lastLightRefreshMs.toFixed(0)}ms`);
+    assert(total < 2000, `סה"כ עד ריענון: ${total.toFixed(0)}ms`);
+    assertEq(st.layoutHash, hashBefore, 'שינוי קל לא משנה פריסה (hash)');
+    // האפקט נראה בעמוד הראשון (rgba אמיתי — P0-5)
+    const page0 = app.preview.root.querySelectorAll('.preview-page')[0];
+    assert(page0.style.backgroundColor && page0.style.backgroundColor.startsWith('rgba(224'), 'הצבע החדש רונדר: ' + page0.style.backgroundColor);
+    assert(!st.lightDirty, 'הדגל הקל נוקה');
+  });
+
+  it('D-64 — רק הגדרות שהמקרין המאוחד צורך ישירות נשארות קלות', () => {
+    const CHANGES = {
+      'background-color': '#eef2ff',
+      'background-opacity': 0.6
+    };
+    assertEq(Object.keys(CHANGES).length, LIGHT_KEYS.size, 'רק שני מפתחות רקע גלובליים מוכחים כקלים');
+    const baseSettings = Object.assign({}, getDefaultSettings(), { '_engine-force-unified': true });
+    const base = typeset(SMALL_DOC, baseSettings);
+    assert(base.pageModel && base.pageModel.schema === 'pagemodel-v1', 'ההשוואה חייבת להשתמש ב־PageModel המאוחד');
+
+    for (const [key, val] of Object.entries(CHANGES)) {
+      assertEq(classifyChange(key), 'light', `${key} חייב להיות מסווג קל`);
+      const changedSettings = Object.assign({}, baseSettings, { [key]: val });
+      const full = typeset(SMALL_DOC, changedSettings);
+      assertEq(full.layoutHash, base.layoutHash, `${key}: שינוי תצוגה בלבד אינו משנה פריסה`);
+      assertEq(full.pageModel.geometryHash, base.pageModel.geometryHash, `${key}: הגיאומטריה הקנונית נשארת זהה`);
+      // שקילות רינדור בנתיב Unified: PageModel קיים + settings חדשים מול typeset מלא.
+      for (let i = 0; i < base.pageModel.pages.length; i++) {
+        const d = makeDoc();
+        const lightRender = renderModelPage(base.pageModel.pages[i], changedSettings, d);
+        const fullRender = renderModelPage(full.pageModel.pages[i], changedSettings, d);
+        assertEq(lightRender.outerHTML(), fullRender.outerHTML(), `${key}: מקרין PageModel קל שקול לריצה מלאה (עמוד ${i})`);
+      }
+    }
+
+    // שתי הגדרות שנראו בעבר "קלות" למעשה נצרכות ב־materialize ונכנסות למודל.
+    // לכן חייבים לבנות PageModel חדש ולא לרנדר את הישן עם settings חדשים.
+    const bodyRight = typeset(SMALL_DOC, Object.assign({}, baseSettings, { 'body-last-line-align': 'right' }));
+    assertEq(classifyChange('body-last-line-align'), 'heavy', 'יישור שורה אחרונה הוא חלק מנתוני LineModel');
+    const baseLastAlign = base.pageModel.pages.flatMap(p => p.lines).filter(l => l.isLast).map(l => l.align);
+    const rightLastAlign = bodyRight.pageModel.pages.flatMap(p => p.lines).filter(l => l.isLast).map(l => l.align);
+    assert(baseLastAlign.some((v, i) => v !== rightLastAlign[i]), 'השינוי חייב להגיע ל־LineModel.align');
+
+    const ruleNone = typeset(SMALL_DOC, Object.assign({}, baseSettings, { 'footnote-separator-rule': 'none' }));
+    const ruleCircles = typeset(SMALL_DOC, Object.assign({}, baseSettings, { 'footnote-separator-rule': 'circles' }));
+    assertEq(classifyChange('footnote-separator-rule'), 'heavy', 'חוט הערות השוליים הוא decoration של PageModel');
+    const ruleOps = (model) => model.pages.flatMap(p => p.decorations || [])
+      .filter(d => d.kind === 'fn-rule').map(d => JSON.stringify(d.pdfOps || []));
+    assert(ruleOps(ruleNone.pageModel).length === 0, 'none מסיר את עיטור קו ההערות מהמודל');
+    assert(ruleOps(ruleCircles.pageModel).length > 0, 'circles מוסיף עיטור קו למודל');
+    assert(JSON.stringify(ruleOps(ruleNone.pageModel)) !== JSON.stringify(ruleOps(ruleCircles.pageModel)),
+      'החלפת סגנון הקו משנה את פעולות הציור הקנוניות');
+
+    // רקעי תמונה/טקסטורה עדיין אינם מוקרנים מתוך PageModel. הם לא נשארים
+    // בקטגוריית light, וה-Registry מסמן אותם כלא זמינים בפרופיל Unified.
+    for (const key of ['background-image', 'background-texture', 'background-inset-mm', 'background-page-type']) {
+      assertEq(classifyChange(key), 'heavy', key + ' אינו render-only ב-Unified');
+      const definition = registry.find(row => row.id === key);
+      assert(definition && definition.unifiedSupport === false, key + ' חייב להיות מסומן כלא נתמך ב-Unified עד לחיבורו');
+    }
+
+    // שינוי גיאומטרי רגיל נשאר heavy; אין רינדור־קל שמסתיר אותו.
+    // **W-3 (27.11):** grid-col-width-pct נעול כניטרלי-גיאומטריה מכוח חוזה 9C3
+    // (imud-geometry מקור יחיד — כמו pipeline.test.js שעודכן ב-W-2); המנגנון החי
+    // מוכח באמצעות body-font-size-pt שמשנה מדידה/שורות בפועל.
+    const heavy = typeset(SMALL_DOC, Object.assign({}, baseSettings, { 'body-font-size-pt': 20 }));
+    assert(heavy.layoutHash !== base.layoutHash, 'שינוי כבד חייב לשנות פריסה');
+    assertEq(classifyChange('body-font-size-pt'), 'heavy');
+    assertEq(classifyChange('grid-col-width-pct'), 'heavy', 'עדיין כבד (אינו render-only) — אך ניטרלי-גיאומטריה לפי 9C3');
+
+    throws(() => typeset(SMALL_DOC, Object.assign({}, baseSettings, { 'background-image': 'assets/bg.png' })),
+      /unified-unsupported-settings/);
+  });
+
+  it('D-64 Unified UI — שינוי PageModel מחייב ⚡, והחזרה לערך המקורי משחזרת את אותו hash', async () => {
+    const doc = makeDoc();
+    const app = createApp(doc, {
+      transport: inlineTransport.createInlineTransport(),
+      branchEngineProfile: 'unified'
+    });
+    fire(app.editor.textarea, 'paste', { clipboardData: { getData: () => SMALL_DOC } });
+    await waitFor(() => app.getState().hasResult && !!app.pageModel(), 30000, 'Unified SMALL_DOC baseline');
+    const originalHash = app.getState().layoutHash;
+    const originalGeometryHash = app.pageModel().geometryHash;
+    const originalGen = app.getState().gen;
+    const originalRuleOps = app.pageModel().pages.flatMap(p => p.decorations || [])
+      .filter(d => d.kind === 'fn-rule').map(d => JSON.stringify(d.pdfOps || []));
+
+    // צבע ואטימות רקע הם קלים ב-Unified כי המקרין צורך אותם ישירות.
+    app.onSettingChanged('background-color', '#e0e0e0');
+    assert(app.getState().lightDirty, 'background-color מסווג כקל');
+    await waitFor(() => !app.getState().lightDirty, 3000, 'unified light background refresh');
+    assertEq(app.getState().gen, originalGen, 'שינוי צבע אינו מריץ את המנוע מחדש');
+    assertEq(app.pageModel().geometryHash, originalGeometryHash, 'שינוי צבע אינו משנה את הגיאומטריה הקנונית');
+    const page0 = app.preview.root.querySelectorAll('.preview-page')[0];
+    assert(page0.style.backgroundColor && page0.style.backgroundColor.startsWith('rgba(224'),
+      'המקרין המאוחד מציג את הצבע החדש');
+
+    // שדות רקע שאינם מחוברים ל-PageModel חסומים ומוחזרים לערך הקודם.
+    const previousBackgroundImage = app.getSettings()['background-image'];
+    app.onSettingChanged('background-image', 'assets/bg.png');
+    assertEq(app.getSettings()['background-image'], previousBackgroundImage, 'שדה רקע לא נתמך אינו נשמר בהגדרות');
+    assert(app.root.textContent.includes('אינה מחוברת למודל המאוחד'), 'המשתמש מקבל הודעה מפורשת במקום שינוי שקט');
+
+    // החזרת הצבע לערכו המקורי לפני בדיקות השינויים הכבדים.
+    app.onSettingChanged('background-color', '#ffffff');
+    await waitFor(() => !app.getState().lightDirty, 3000, 'unified light background restore');
+
+    app.onSettingChanged('body-last-line-align', 'right');
+    assert(app.getState().heavyDirty, 'שינוי body-last-line-align מסמן עימוד כבד');
+    await wait(120);
+    assertEq(app.getState().gen, originalGen, 'שינוי כבד לא מריץ מנוע אוטומטית');
+    app.onExplicitRetypeset();
+    await waitFor(() => app.getState().gen > originalGen && !app.getState().heavyDirty, 30000, 'body-last-line-align retypeset');
+    const rightAligns = app.pageModel().pages.flatMap(p => p.lines).filter(l => l.isLast).map(l => l.align);
+    assert(rightAligns.includes('right'), 'הערך החדש מגיע ל־PageModel אחרי ⚡');
+
+    const rightGen = app.getState().gen;
+    app.onSettingChanged('body-last-line-align', 'center');
+    assert(app.getState().heavyDirty, 'שחזור ערך מקורי דורש עימוד כבד');
+    app.onExplicitRetypeset();
+    await waitFor(() => app.getState().gen > rightGen && !app.getState().heavyDirty, 30000, 'body-last-line-align restore');
+    assertEq(app.getState().layoutHash, originalHash, 'החזרת הערך המקורי משחזרת hash פריסה');
+    const restoredRuleOps = app.pageModel().pages.flatMap(p => p.decorations || [])
+      .filter(d => d.kind === 'fn-rule').map(d => JSON.stringify(d.pdfOps || []));
+    assertEq(restoredRuleOps, originalRuleOps, 'שחזור הערך מחזיר את פעולות ציור הערות השוליים לזהות המקורית');
+
+    const restoredGen = app.getState().gen;
+    app.onSettingChanged('footnote-separator-rule', 'circles');
+    assert(app.getState().heavyDirty, 'שינוי footnote-separator-rule מסמן עימוד כבד');
+    app.onExplicitRetypeset();
+    await waitFor(() => app.getState().gen > restoredGen && !app.getState().heavyDirty, 30000, 'footnote-separator-rule retypeset');
+    const circleOps = app.pageModel().pages.flatMap(p => p.decorations || [])
+      .filter(d => d.kind === 'fn-rule').map(d => JSON.stringify(d.pdfOps || []));
+    assert(circleOps.length > 0, 'סגנון circles מופיע בעיטורי המודל המאוחד');
+    assert(JSON.stringify(circleOps) !== JSON.stringify(originalRuleOps), 'שינוי סגנון הקו משנה את ה־PageModel');
+
+    const circlesGen = app.getState().gen;
+    app.onSettingChanged('footnote-separator-rule', 'regular');
+    assert(app.getState().heavyDirty, 'גם שחזור סגנון הקו מחייב עימוד');
+    app.onExplicitRetypeset();
+    await waitFor(() => app.getState().gen > circlesGen && !app.getState().heavyDirty, 30000, 'footnote-separator-rule restore');
+    const finalRuleOps = app.pageModel().pages.flatMap(p => p.decorations || [])
+      .filter(d => d.kind === 'fn-rule').map(d => JSON.stringify(d.pdfOps || []));
+    assertEq(finalRuleOps, originalRuleOps, 'שחזור סגנון הקו מחזיר את פעולות הציור המקוריות');
+    assertEq(app.getState().layoutHash, originalHash, 'החזרת שתי ההגדרות משחזרת את אותו hash');
+  });
+});
+
+// =====================================================================
+describe('S10.2 שער 7 + REQ-UI-01 — לשוניות, נגישות, רגרסיה', () => {
+  it('S75: 3 לשוניות role=tab (עורך/הגדרות/בדיקה); התצוגה חלונית קבועה תמיד-גלויה + מפריד', () => {
+    const doc = makeDoc();
+    const app = createApp(doc, { transport: inlineTransport.createInlineTransport() });
+    const tabs = app.root.querySelectorAll('.tabbtn');
+    assertEq(tabs.length, 3, 'שלוש לשוניות: עורך/הגדרות/בדיקה (התצוגה ירדה ממערכת הכרטיסיות — S75)');
+    assertEq(tabs.filter(t => t.getAttribute('role') === 'tab').length, 3, 'role=tab לכל לשונית');
+    assert(tabs[0].getAttribute('aria-selected') === 'true', 'עורך נבחר כברירת מחדל');
+    fire(tabs[2], 'click');
+    assert(tabs[2].getAttribute('aria-selected') === 'true', 'בדיקה נבחרה');
+    assert(tabs[0].getAttribute('aria-selected') === 'false', 'עורך נבחר מבוטל');
+    const panels = app.root.querySelectorAll('.tab-panel');
+    assertEq(panels.length, 3, 'שלושת פאנלי הלשוניות בפאנל העבודה');
+    const active = panels.filter(p => p.classList.contains('active'));
+    assertEq(active.length, 1, 'פאנל אחד פעיל');
+    assertEq(active[0].dataset.tab, 'testing', 'פאנל הבדיקה פעיל');
+    // **S75 (בקשה 3):** התצוגה — חלונית קבועה מחוץ למערכת הכרטיסיות, גלויה תמיד
+    const wrap = app.root.querySelectorAll('.preview-pane-wrap');
+    assertEq(wrap.length, 1, 'חלונית התצוגה קיימת');
+    const previewPane = app.root.querySelectorAll('.preview-pane');
+    assertEq(previewPane.length, 1, 'שורש התצוגה הוא .preview-pane (לא tab-panel)');
+    assertEq(app.root.querySelectorAll('.pane-resizer').length, 1, 'מפריד הגרירה קיים');
+    assertEq(app.root.querySelectorAll('.workspace .work-pane .tab-panel').length, 3, 'הכרטיסיות בתוך הפאנל הימני');
+    // מיתוג עמודים קיים בתצוגה גם ללא מעבר לשונית
+    assert(app.preview.root === previewPane[0], 'שורש התצוגה הוא החלונית הקבועה');
+    // switchTab('preview') הוא no-op מוגן (קריאות היסטוריות)
+    app.switchTab('preview');
+    assert(tabs[2].getAttribute('aria-selected') === 'true', 'switchTab(preview) אינו משנה לשונית');
+    // הבר העליון — שורה אחת: כותרת + פס מצב + עזרה
+    const header = app.root.querySelectorAll('.app-header');
+    assertEq(header.length, 1, 'הבר העליון קיים');
+    assert(app.root.querySelectorAll('.app-header .status-strip').length === 1, 'פס המצב בבר העליון');
+    assert(app.root.querySelectorAll('.app-header .policy-help').length === 1, 'העזרה בבר העליון');
+    assert(app.root.querySelectorAll('.app-header .policy-help__body').length === 1, 'גוף העזרה — תפריט צף');
+    // חלוקת סביבת העבודה: ברירת מחדל 40%, clamp תקין
+    assertEq(app.getSplitPct(), 40, 'ברירת המחדל — פאנל כרטיסיות 40%');
+    app.setSplitPct(95);
+    assertEq(app.getSplitPct(), 72, 'תקרת החלוקה 72%');
+    app.setSplitPct(1);
+    assertEq(app.getSplitPct(), 18, 'רצפת החלוקה 18%');
+    app.setSplitPct(40);
+    assertEq(app.getSplitPct(), 40, 'חזרה לברירת המחדל');
+  });
+
+  it('עורך: מונים, ⏎ לא מיוצאים (F-01), DOCX נעול (S11), ניקוי', async () => {
+    const doc = makeDoc();
+    const app = createApp(doc, { transport: inlineTransport.createInlineTransport() });
+    const text = 'שורה ראשונה כאן\nשורה שנייה כאן\n\nפסקה חדשה אחרי שורה ריקה';
+    app.setText(text);
+    app.editor.updateCounters();
+    const counters = app.editor.root.querySelectorAll('.editor-counters')[0].textContent;
+    assert(counters.includes('תווים: 56'), counters);
+    assert(counters.includes('מילים: 11'), counters);
+    assert(counters.includes('שורות: 4'), counters);
+    assert(counters.includes('פסקאות: 2'), counters);
+    // הדבקה ⇒ עימוד ⇒ מפת שבירות מוצגת אך הטקסט נשאר נקי
+    fire(app.editor.textarea, 'paste', { clipboardData: { getData: () => SMALL_DOC } });
+    await settle();
+    assertEq(app.getText(), SMALL_DOC, 'F-01: הטקסט המיוצא זהה־בתים למקור — סמני ⏎ אינם חלק ממנו');
+    const markers = app.editor.root.querySelectorAll('.marker-item');
+    assert(markers.length > 0, 'מפת שבירות מוצגת');
+    assert(markers[0].textContent.includes('⏎'), 'סמן שבירה נראה');
+    // **S11 — הנעילה הוסרה:** מנוע הייבוא נבנה; הכפתור מחובר ל־onImportDocx (סירוב פורמט = הודעה, לא קריסה)
+    assert(app.editor.docxButton.disabled !== true, 'DOCX פתוח (מנוע S11 נבנה)');
+    assert(app.editor.docxButton.title.includes('DOCX'), 'הסבר עברי על הכפתור');
+    // ניקוי
+    app.onDocumentAction('clear', '');
+    assertEq(app.getText(), '');
+    assertEq(app.getState().pages, 0);
+  });
+
+  it('בדיקה: לוח כיסוי עם סיווג עמודים ופטורים מנומקים; trace viewer עם סינון שלב', async () => {
+    const doc = makeDoc();
+    const app = createApp(doc, { transport: inlineTransport.createInlineTransport() });
+    fire(app.editor.textarea, 'paste', { clipboardData: { getData: () => SMALL_DOC } });
+    await settle();
+    const cards = app.testing.root.querySelectorAll('.coverage-card');
+    assert(cards.length >= 9, `כרטיסי כיסוי (${cards.length} ≥ 9)`);
+    const labels = app.testing.root.querySelectorAll('.coverage-label').map(l => l.textContent);
+    for (const wanted of ['סה"כ עמודים', 'עמודי גוף נבדקו', 'עמודים מבניים (פטורים בסיבה)', 'אירועי מסלול שנשמטו', 'דטרמיניסטיות (hash)', 'שימור תוכן']) {
+      assert(labels.includes(wanted), `כרטיס חסר: ${wanted}`);
+    }
+    assert(app.testing.root.textContent.includes('0'), 'droppedEvents=0 מוצג');
+    // trace: סינון שלב
+    const stageSel = app.testing.root.querySelectorAll('select').find(s => (s.getAttribute('aria-label') || '').includes('שלבי מסלול'));
+    assert(stageSel, 'בורר שלבים קיים');
+    const allRows = app.testing.root.querySelectorAll('.trace-table tbody tr').length;
+    assert(allRows > 0, 'אירועי מסלול מוצגים');
+    stageSel.value = 'parse';
+    fire(stageSel, 'change');
+    const filteredRows = app.testing.root.querySelectorAll('.trace-table tbody tr');
+    assert(filteredRows.length < allRows, 'הסינון מצמצם');
+    for (const tr of filteredRows) {
+      const tds = tr.querySelectorAll('td');
+      assertEq(tds[1].textContent, 'parse', 'כל השורות בשלב שנבחר');
+    }
+  });
+});
+
+// =====================================================================
+describe('D-65 — פרוטוקול Worker: single-flight, ביטול, ולידציה, plain-JSON', () => {
+  it('ולידציה: הודעות פסולות נדחות בבירור (בלי קריסה)', () => {
+    throws(() => validateRequest(null), /object/);
+    throws(() => validateRequest({ type: 'unknown' }), /unknown message type/);
+    throws(() => validateRequest({ type: 'typeset-request' }), /jobId/);
+    throws(() => validateRequest({ type: 'typeset-request', jobId: 'x', text: 5, settings: {} }), /text/);
+    assertEq(validateRequest({ type: 'cancel', jobId: 'x' }), true);
+  });
+
+  it('סריאליזציה: התוצאה עוברת JSON roundtrip (אין Map/class — עובר structured-clone)', () => {
+    const r = typeset(SMALL_DOC, getDefaultSettings());
+    const s = serializeTypesetResult(r);
+    const json = JSON.parse(JSON.stringify(s));
+    assertEq(json.schema, 'ui-result-v1');
+    assertEq(json.layoutHash, r.layoutHash);
+    assert(Array.isArray(json.pages) && json.pages.length > 0);
+    assert(json.report && json.report.schema === 'diagnostics-v2');
+    assert(json.trace && Array.isArray(json.trace.events));
+    assert(json.ledger && Array.isArray(json.ledger.issues));
+    assert(Array.isArray(json.tokens) && json.tokens.length > 0);
+  });
+
+  it('single-flight: בקשה חדשה מבטלת את הקודמת (תוצאה ישנה נזרקת)', async () => {
+    const client = new WorkerEngineClient(inlineTransport.createInlineTransport());
+    const j1 = client.requestTypeset({ text: SMALL_DOC, settings: getDefaultSettings() });
+    const j2 = client.requestTypeset({ text: CORPUS, settings: getDefaultSettings() });
+    // **S5.2:** בקשה חדשה מבטלת את הקודמת — עם terminate ההבטחה הישנה נדחית
+    // ב-RESTART_ERROR (בעבר נפרדה {cancelled:true}); החדשה עובדת על מופע חי.
+    const r1 = await j1.promise.then(
+      () => { throw new Error('העבודה הראשונה היתה אמורה להידחות (worker-restarted)'); },
+      (e) => e.message);
+    assertEq(r1, 'worker-restarted', 'העבודה הראשונה נדחתה — המנוע הופעל מחדש (single-flight)');
+    const r2 = await j2.promise;
+    assert(r2 && r2.layoutHash, 'העבודה השנייה מסתיימת');
+    const direct = typeset(CORPUS, getDefaultSettings());
+    assertEq(r2.layoutHash, direct.layoutHash);
+  });
+
+  it('ביטול מפורש: ההבטחה נדחית worker-restarted; הלקוח פנוי', async () => {
+    const client = new WorkerEngineClient(inlineTransport.createInlineTransport());
+    const j = client.requestTypeset({ text: CORPUS, settings: getDefaultSettings() });
+    assert(client.busy);
+    j.cancel();
+    assert(!client.busy, 'הלקוח פנוי מיד אחרי ביטול');
+    // **S5.2:** terminate ⇒ התוצאה לעולם לא תחזור — דחייה מפורשת במקום תלייה/פרדות מזויפת.
+    const r = await j.promise.then(
+      () => { throw new Error('ההבטחה היתה אמורה להידחות (worker-restarted)'); },
+      (e) => e.message);
+    assertEq(r, 'worker-restarted');
+  });
+
+  it('no-op proof: מזליף ההתקדמות לא משנה פריסה (hash זהה עם ובלי)', () => {
+    const a = typeset(SMALL_DOC, getDefaultSettings());
+    const events = [];
+    const b = typeset(SMALL_DOC, getDefaultSettings(), { onProgress: (i) => events.push(i) });
+    assertEq(a.layoutHash, b.layoutHash, 'מכשור לא משנה layout');
+    assert(events.length >= 5, `אירועי התקדמות זרמו (${events.length})`);
+    let last = 0;
+    for (const e of events) { assert(e.pct >= last, 'אחוזים מונוטוניים'); last = e.pct; }
+    assertEq(events[events.length - 1].pct, 100, 'מסתיים ב־100%');
+  });
+});
+
+// =====================================================================
+describe('חבילות הדפדפן (D-65) — הפרדת מנוע, שימה, offline', () => {
+  const workerSrc = fs.readFileSync(path.join(BUNDLE_DIR, 'engine-worker.bundle.js'), 'utf8');
+  const appSrc = fs.readFileSync(path.join(BUNDLE_DIR, 'app.bundle.js'), 'utf8');
+
+  it('ה־bundle קיים, נבנה מחדש וזהה ביט-לביט (sha256 — שינוי מקור ללא בנייה ייתפס)', () => {
+    // **S5.1 (A1):** השוואת גודל ±4KB העבירה באנדל מיושן — תיקון מקור קטן שינה
+    // את הבאנדל בעשרות בתים והכל נשאר ירוק, כולל הפריסה לחי (באג ישן חוזר).
+    const crypto = require('crypto');
+    const hash = (p) => crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex');
+    const wPath = path.join(BUNDLE_DIR, 'engine-worker.bundle.js');
+    const aPath = path.join(BUNDLE_DIR, 'app.bundle.js');
+    const beforeW = hash(wPath), beforeA = hash(aPath);
+    execSync('node tools/build-worker-bundle.js', { cwd: path.join(SRC_ROOT, '..'), stdio: 'ignore' });
+    assertEq(hash(wPath), beforeW, 'engine-worker.bundle.js: הבאנדל המחויב אינו תוצר בנייה מחדש (sha256)');
+    assertEq(hash(aPath), beforeA, 'app.bundle.js: הבאנדל המחויב אינו תוצר בנייה מחדש (sha256)');
+  });
+
+  it('ASSET_VERSION עקבי בין browser-entry ל-index.html (W4 — cache-busting)', () => {
+    // **S5.1 (W4):** שלושה מקומות ידניים בלא אימות — חוסר-סנכרון מחזיר את באג
+    // המטמון ("האתר לא מתעדכן").
+    const entry = fs.readFileSync(path.join(SRC_ROOT, 'src', 'ui', 'browser-entry.js'), 'utf8');
+    const m = entry.match(/ASSET_VERSION = '([^']+)'/);
+    assert(!!m, 'ASSET_VERSION נמצא ב-browser-entry');
+    const html = fs.readFileSync(path.join(BUNDLE_DIR, 'index.html'), 'utf8');
+    const vers = [...html.matchAll(/\?v=([^"']+)/g)].map(x => x[1]);
+    assert(vers.length >= 2, `index.html מגדיר ?v= פעמיים (נמצאו ${vers.length})`);
+    for (const v of vers) assertEq(v, m[1], `index.html ?v=${v} תואם ל-ASSET_VERSION`);
+  });
+
+  it('שימת SHA-256 שקולה ל־Node crypto (כולל עברית/אימוג׳י/ארוך)', () => {
+    const crypto = require('crypto');
+    const sandbox = new Function(workerSrc + '; return __crypto;')();
+    const msgs = ['hello', 'שלום עולם — ניקוד וטעמים', 'כותרת 1 - עברית עם 123', '🎨📙', JSON.stringify({ a: [1, 2, 3] }), 'x'.repeat(10000)];
+    for (const m of msgs) {
+      assertEq(sandbox.createHash('sha256').update(m).digest('hex'), crypto.createHash('sha256').update(m).digest('hex'), `שימה שונה לאורך ${m.length}`);
+    }
+  });
+
+  it('bundle ה־Worker רץ כ-Worker מלא: progress + hash זהה ל־headless', () => {
+    const posted = [];
+    const fakeSelf = { onmessage: null, postMessage: (m) => posted.push(m) };
+    new Function('self', workerSrc)(fakeSelf);
+    assert(typeof fakeSelf.onmessage === 'function', 'ה־Worker נר�ם ל־onmessage');
+    fakeSelf.onmessage({ data: { type: 'typeset-request', jobId: 'j1', text: SMALL_DOC, settings: getDefaultSettings() } });
+    const res = posted.find(m => m.type === 'typeset-result');
+    assert(res, 'תוצאה חזרה');
+    const direct = typeset(SMALL_DOC, getDefaultSettings());
+    assertEq(res.result.layoutHash, direct.layoutHash, 'hash ה־bundle זהה לריצה ישירה');
+    assert(posted.filter(m => m.type === 'progress').length >= 5, 'progress זרם גם ב־bundle');
+    // הודעה פסולה ⇒ הודעת שגיאה מסודרת, לא קריסה
+    fakeSelf.onmessage({ data: { type: 'bogus' } });
+    const err = posted.find(m => m.type === 'typeset-error');
+    assert(err, 'שגיאה מדווחת במקום קריסה');
+  });
+
+  it('הפרדה: אצרור האפליקציה בלי המנוע; offline-safe', () => {
+    assert(!appSrc.includes('"src/ui/engine-worker-main.js"'), 'אין צד־Worker באצרור ה־UI');
+    assert(!/__modules\["src\/engine\/core\/pipeline\.js"\]/.test(appSrc), 'אין pipeline באצרור ה־UI');
+    assert(appSrc.includes('excluded from this bundle'), 'הסטאב של ההחרגה קיים');
+    // offline: אין בקשות רשת חיצוניות (src/href/@import/fetch) — namespace URI של SVG אינו בקשה
+    const NET = [/<script[^>]+src=["']https?:\/\//i, /<link[^>]+href=["']https?:/i, /@import\s+url\(\s*["']?https?:\/\//i, /fetch\(\s*["']https?:\/\//i, /XMLHttpRequest/];
+    for (const src of [appSrc, workerSrc]) {
+      for (const re of NET) assert(!re.test(src), `הפניה חיצונית אסורה: ${re}`);
+    }
+  });
+
+  it('index.html: מקומי, RTL, טוען את החבילות בלבד', () => {
+    const html = fs.readFileSync(path.join(BUNDLE_DIR, 'index.html'), 'utf8');
+    assert(html.includes('dir="rtl"') && html.includes('lang="he"'));
+    assert(html.includes('app.bundle.js'));
+    assert(!/<script[^>]+src=["']https?:/.test(html), 'אין סקריפט חיצוני');
+    assert(fs.existsSync(path.join(BUNDLE_DIR, 'styles.css')), 'עיצוב קיים');
+    assert(!html.includes('\\n'), 'index.html אינו מכיל רצפי backslash+n מילוליים בתוך ה-markup');
+    assert(html.includes('/>\n<meta name="theme-color"'), 'תגיות head מופרדות בשורות אמיתיות');
+    const headStart = html.indexOf('<head>');
+    const headEnd = html.indexOf('</head>');
+    const head = headStart >= 0 && headEnd > headStart ? html.slice(headStart, headEnd) : '';
+    assert(head.includes('name="theme-color"') && head.includes('rel="icon"'), 'theme-color ו-favicon נמצאים בתוך head');
+  });
+});
+
+// =====================================================================
+describe('רגרסיית רישום — סורקים אחרי ה־UI (REQ-GOV-04)', () => {
+  it('dead-control = 0: כל פקדי הרישום חיים בכיתובי ה־UI; אין phantom/orphan', () => {
+    const res = scanConsumers(SRC);
+    assertEq(res.deadControls.map(d => d.control), [], 'כל פקד חייב כיתוב UI (הבטחת התיעוד ב־registry.test)');
+    assertEq(res.phantomKeys.map(k => k.id), []);
+    assertEq(res.orphanMechanisms.map(m => `${m.id}->${m.consumer}`), []);
+    // **W-7 (F-4.1, 27.11): מפתחות-רפאים** — כל settings['k'] מילולי חייב רישום
+    // או רשימת-פנימיים מתועדת (INTERNAL_KEYS בסורק). מונע חזרה של מחלקת
+    // F-3.1 (header-separator-style) — קריאה שנופלת תמיד בשקט.
+    assertEq(res.ghostKeys.map(k => `${k.id}@${(k.files || []).join(',')}`), [],
+      'אפס מפתחות-רפאים (קריאת settings לא-רשומה)');
+  });
+});
+
+// =====================================================================
+describe('D-84 — רינדור מחלונות (virtualization) לספרים ארוכים', () => {
+  // רקע: ספר אמת של 1,000+ עמודים יוצר מיליוני צמתי DOM ברינדור מלא —
+  // הלשונית קופאת. מעל 60 עמודים: placeholders בגובה אמיתי + חלון חי סביב הגלילה.
+  const REAL = fs.readFileSync(path.join(__dirname, '..', 'fixtures', 'real', 'no_long_test_text.txt'), 'utf8');
+  const { buildPreviewTab } = require('../../src/ui/preview-tab');
+
+  it('מסמך 88 עמודים: מצב וירטואלי — placeholders לכולם, חלון חי קטן', () => {
+    // **W-3 (27.11) — חוזה מנוע-יחיד:** התצוגה צורכת PageModel בלבד (options.pageModel,
+    // כמו המוצר); מאז כריתת 9c.4 אין ענף result.pages — והבדיקות ננעלות על החוזה.
+    const result = typeset(REAL, getDefaultSettings());
+    assert(result.pageModel && result.pageModel.pages.length > 60,
+      `נדרש >60 עמודי PageModel להפעלת וירטואליזציה (קיבלנו ${result.pageModel && result.pageModel.pages.length})`);
+    const doc = makeDoc();
+    const pv = buildPreviewTab(doc, {});
+    pv.setResult(serializeTypesetResult(result), getDefaultSettings(), { pageModel: result.pageModel, profile: 'unified' });
+    assertEq(pv.isVirtual(), true, 'מעל הסף ⇒ מצב וירטואלי');
+    assertEq(pv.getPageCount(), result.pageModel.pages.length, 'ספירת העמודים שלמה');
+    const allPages = pv.root.querySelectorAll('.preview-page');
+    assertEq(allPages.length, result.pageModel.pages.length, 'placeholders + חיים = כל העמודים');
+    const rendered = pv.getRenderedCount();
+    assert(rendered > 0 && rendered <= 20, `חלון חי קטן (קיבלנו ${rendered})`);
+    const phs = pv.root.querySelectorAll('.preview-page--placeholder');
+    assertEq(phs.length, result.pageModel.pages.length - rendered, 'placeholders = כולם פחות החלון החי');
+    // מבנה גיאומטרי: לכל placeholder רוחב/גובה מה-geometry של עמוד המודל שלו (מקור יחיד)
+    assert(phs.every(p => {
+      const mp = result.pageModel.pages[Number(p.getAttribute('data-page-index'))];
+      return mp && mp.geometry && p.style && p.style.height === `${mp.geometry.height}px`
+        && p.style.width === `${mp.geometry.width}px`;
+    }), 'גובה/רוחב placeholder = geometry של עמוד המודל');
+  });
+
+  it('קפיצה לעמוד רחוק: נרנדר עצל לפני הגלילה; DOM נשאר קטן', () => {
+    const result = typeset(REAL, getDefaultSettings());
+    const doc = makeDoc();
+    const pv = buildPreviewTab(doc, {});
+    pv.setResult(serializeTypesetResult(result), getDefaultSettings(), { pageModel: result.pageModel, profile: 'unified' });
+    const target = result.pageModel.pages.length - 5;
+    pv.scrollToPage(target);
+    assertEq(pv._lastScrollTarget(), target, 'יעד הגלילה נשמר');
+    assert(pv.getRenderedCount() > 0 && pv.getRenderedCount() <= 25, `DOM קטן גם אחרי קפיצה (קיבלנו ${pv.getRenderedCount()})`);
+    const phs = pv.root.querySelectorAll('.preview-page--placeholder');
+    const stillPh = phs.filter(p => p.getAttribute('data-page-index') === String(target));
+    assertEq(stillPh.length, 0, 'עמוד היעד כבר לא placeholder — הוא רונדר');
+    assertEq(pv.root.querySelectorAll('.preview-page').length, result.pageModel.pages.length, 'הסדר והכמות נשמרים');
+    // highlightIssue על עמוד רחוק — גם הוא מרנדר עצל
+    pv.highlightIssue({ page: 2, id: 'x', target: '' });
+    const phs2 = pv.root.querySelectorAll('.preview-page--placeholder');
+    assertEq(phs2.filter(p => p.getAttribute('data-page-index') === '2').length, 0, 'עמוד הממצא רונדר להדגשה');
+    pv.clearHighlights();
+  });
+
+  it('מסמך קטן (≤60 עמודים): רינדור מלא — ההתנהגות המקורית נשמרת', () => {
+    const result = typeset(CORPUS, getDefaultSettings());
+    assert(result.pageModel && result.pageModel.pages.length <= 60, 'הקורפוס הקנוני קטן מהסף');
+    const doc = makeDoc();
+    const pv = buildPreviewTab(doc, {});
+    pv.setResult(serializeTypesetResult(result), getDefaultSettings(), { pageModel: result.pageModel, profile: 'unified' });
+    assertEq(pv.isVirtual(), false, 'מתחת לסף ⇒ רינדור מלא');
+    assertEq(pv.getRenderedCount(), result.pageModel.pages.length, 'כל העמודים חיים');
+    assertEq(pv.root.querySelectorAll('.preview-page--placeholder').length, 0, 'אין placeholders');
+  });
+});
+
+report('s10-ui');

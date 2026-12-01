@@ -1,0 +1,20 @@
+{
+  "stagesHit": [
+    "balance",
+    "decorations",
+    "folio",
+    "justify",
+    "ledger-finalize",
+    "measure",
+    "notes-budget",
+    "page-model",
+    "page-plan",
+    "parse",
+    "protections",
+    "render",
+    "scope-map",
+    "toc"
+  ],
+  "eventsTotal": 14,
+  "notExercised": []
+}

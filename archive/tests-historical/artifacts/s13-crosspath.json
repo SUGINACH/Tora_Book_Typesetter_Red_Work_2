@@ -1,0 +1,45 @@
+{
+  "generatedBy": "s13-acceptance/cross-path (חיזוק ביקורת 03.11)",
+  "rule": "מולטיסט תווים מדויק מול כל הטקסט המצויר; pdfinfo ≡ live ≡ pdf; bbox ≤6px",
+  "tolerance": {
+    "bboxPx": 6
+  },
+  "configs": [
+    {
+      "config": "default",
+      "pages": 38,
+      "identity": true,
+      "worstBboxPx": 1.8
+    },
+    {
+      "config": "ornaments",
+      "pages": 38,
+      "identity": true,
+      "worstBboxPx": 1.8
+    },
+    {
+      "config": "aq-on",
+      "pages": 38,
+      "identity": true,
+      "worstBboxPx": 1.8
+    },
+    {
+      "config": "continuous-notes",
+      "pages": 38,
+      "identity": true,
+      "worstBboxPx": 1.8
+    },
+    {
+      "config": "verso-headers",
+      "pages": 38,
+      "identity": true,
+      "worstBboxPx": 1.8
+    },
+    {
+      "config": "custom-styles",
+      "pages": 38,
+      "identity": true,
+      "worstBboxPx": 1.8
+    }
+  ]
+}

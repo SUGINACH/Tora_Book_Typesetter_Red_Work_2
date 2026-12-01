@@ -75,7 +75,13 @@ function docToFlat(segs, at) {
 }
 
 /** **D-42 (P1-2):** קדם-פאס סוגריים עגולים על הטקסט השטוח (בלי הערות) —
- * עבר הנה מה-pipeline (אותה לוגיקה בדיוק; ה-pipeline כבר אינו מודד בעצמו). */
+ * עבר הנה מה-pipeline (אותה לוגיקה בדיוק; ה-pipeline כבר אינו מודד בעצמו).
+ *
+ * **RC-1b (i004):** סוגר פותח שלא נסגר בפסקה — המורשת סופרת עומק תו-אחר-תו
+ * (legacy-imud-flow S4.13), ולכן כל הטקסט מה-'(' ועד סוף הפסקה נחשב בתוך
+ * הסוגריים (הוכח מה-PDF הישן: '(ובעיקר סוגיא דהתם…' נצבע ב-10pt עד סוף
+ * הפסקה למרות שה-')' היחיד סוגר סוגריים פנימיים). ספאן בלתי-מאוזן נמתח
+ * עד סוף ה-flat, כמו עומק המורשת שנשאר >0 עד סוף הפסקה. */
 function parenSpansOfFlat(flat) {
   const spans = [];
   const stack = [];
@@ -85,18 +91,32 @@ function parenSpansOfFlat(flat) {
       if (stack.length) { spans.push({ from: stack.pop(), to: i }); }
     }
   }
+  for (const from of stack) spans.push({ from, to: flat.length - 1 });
   return spans;
 }
 
 /**
  * שכבות-על פר-מילה בקואורדינטות מסמך: סוגריים (parenScale) וסגנונות inline
- * מותאמים (factor לפי styleId). הסיווג זהה לנתיב החי: סוגריים — תחילת המילה
- * בתוך הטווח (strictly inside); סגנון inline — חפיפת טווח המילה. עדיפות
+ * מותאמים (factor לפי styleId). הסיווג זהה לנתיב החי: סוגריים — חפיפת טווח
+ * המילה עם טווח הסוגריים (RC-1c i004 = anyParen של המורשת: מילה שנוגעת
+ * בסוגר כלשהו בעומק>0 נצבעת כולה, כולל פיסוק עוקב — הוכח מה-PDF הישן:
+ * 'מחשבת).' ו-'זה(דשימוש' שלמות ב-10pt); סגנון inline — חפיפת טווח המילה. עדיפות
  * סגנון inline על פני סוגריים (הסגנון תופס ראשון — שניהם לא חופפים בפועל).
  * @returns {{wordStyleOf:(docStart:number,docEnd:number)=>({advanceFactor:number,paren?:boolean,customStyleId?:string}|null), diagnostics:Array}}
  */
-function wordOverlayFactory(blk, settings, customStyles) {
-  const parenScale = Number(settings['paren-style-scale']) || 1;
+function wordOverlayFactory(blk, settings, customStyles, opts) {
+  // **RC-2c (i004): גודל הסוגריים אבסולוטי כמו המורשת** (SZ.body+parenDelta =
+  // 10pt קבוע — גם בהקדמה שגופה 11.5pt; הוכח מה-PDF הישן: ספאני סוגריים
+  // ב-p43 ב-10.0pt ממש כמו בגוף). ה-scale המיובא הוא יחסי לגוף (10/12);
+  // לבלוק שגודל גופו שונה (הקדמה) נגזר מחדש: factor = absParen / contextSize.
+  // ה-DOM כבר מציג אבסולוטי (parenPx = SZ.body+parenDelta) — בלי זה המדידה
+  // וה-PDF (9.58pt) סוטים מהתצוגה (10pt).
+  const rawScale = Number(settings['paren-style-scale']) || 1;
+  const ctxSz = opts && Number(opts.contextSizePt) > 0 ? Number(opts.contextSizePt) : null;
+  const bodySz = Number(settings['body-font-size-pt']);
+  const parenScale = (ctxSz && rawScale !== 1 && Number.isFinite(bodySz) && bodySz > 0)
+    ? (bodySz * rawScale) / ctxSz
+    : rawScale;
   const { flat, segs } = flatTextOf(blk);
   const overlays = []; // {docFrom, docTo, advanceFactor, kind:'paren'|'custom', styleId?}
   const diagnostics = [];
@@ -136,16 +156,76 @@ function wordOverlayFactory(blk, settings, customStyles) {
         return { advanceFactor: ov.advanceFactor, customStyleId: ov.styleId };
       }
     }
-    // סוגריים — תחילת המילה בתוך הטווח (strictly inside)
+    // סוגריים — חפיפת טווח המילה עם טווח הסוגריים (RC-1c, i004 = anyParen של
+    // המורשת): מילה שנוגעת בסוגריים כלשהם — שמתחילה ב-'(' עצמה, שמתחילה לפני
+    // '(' אך מכילה אותו ('זה(דשימוש'), או שמסתיימת אחרי ')' עם פיסוק עוקב
+    // ('מחשבת).') — כולה ב-span, כמו ספירת העומק תו-אחר-תו של המקור
+    // (legacy-imud-flow S4.13: wordParen=anyParen — הוכח מה-PDF הישן שהמילה
+    // כולה נצבעת ב-10pt). הכללים הקודמים (strictly inside, ואחר-כך start-in-span)
+    // החריגו מילים והשאירו 1,782+13 גליפי סוגריים בגודל הגוף (12pt) במקום 10pt,
+    // ושורות נשברו במקומות שונים. שריד מתועד: המדידה כאן אחידה-פר-מילה
+    // (advanceFactor), המורשת מודדת פר-תו (S4.16) — הפרש של ~0.5px במילים
+    // מעורבות, יימדד בנפרד.
     for (const ov of overlays) {
       if (ov.kind !== 'paren') continue;
-      if (flatStart > ovFlatFrom(ov, segs) && flatStart < ovFlatTo(ov, segs)) {
+      if (flatStart <= ovFlatTo(ov, segs) && flatStart + (docEnd - docStart) > ovFlatFrom(ov, segs)) {
         return { advanceFactor: ov.advanceFactor, paren: true };
       }
     }
     return null;
   };
   return { wordStyleOf, flat, diagnostics };
+}
+
+/**
+ * **D-08 (F-4, R-01) — משפחת גופן לטקסט בסוגריים, לפני המדידה (D-119):** מחזיר עותק של
+ * הבלוק שבו כל מילה שנוגעת בסוגריים (אותו כלל anyParen של סקאלת הסוגריים — מילה
+ * שחופפת טווח בעומק>0, כולל פיסוק עוקב) מקבלת `fontFamily = paren-font` בריצות שלה —
+ * רק בריצות בלי משפחה מפורשת (סימון גופן בתוך הטקסט גובר). הטווחים מחושבים על כל
+ * הפסקה, ולכן מצב «בתוך סוגריים» רציף בין שורות ועמודים. הבלוק המקורי אינו משתנה
+ * (מודל המסמך עשוי להיות משותף בין עימודים). ריק (ברירת המחדל) ⇒ אותו אובייקט ⇒ זהה-ביטים.
+ */
+function withParenFamily(blk, settings) {
+  const fam = String((settings && settings['paren-font']) || '').split(',')[0].trim().replace(/^['"]|['"]$/g, '');
+  if (!fam || !blk || !Array.isArray(blk.items)) return blk;
+  const { flat, segs } = flatTextOf(blk);
+  const spans = parenSpansOfFlat(flat);
+  if (!spans.length) return blk;
+  const mark = new Uint8Array(flat.length);
+  const re = /\S+/g;
+  let m;
+  while ((m = re.exec(flat))) {
+    const ws = m.index, we = ws + m[0].length;
+    for (const sp of spans) { if (ws <= sp.to && we > sp.from) { mark.fill(1, ws, we); break; } }
+  }
+  let segIdx = 0;
+  let changed = false;
+  const items = blk.items.map((it) => {
+    const isText = it.kind === 'text' && it.payload && Array.isArray(it.payload.runs) && it.payload.runs.length;
+    if (!isText) {
+      if ((it.kind === 'image' || (it.kind && it.kind.startsWith('custom:'))) && it.sourceText != null) segIdx++;
+      return it;
+    }
+    const runs = [];
+    for (const r of it.payload.runs) {
+      const seg = segs[segIdx++];
+      const text = String(r.text == null ? '' : r.text);
+      if (!seg || r.fontFamily || !text.length) { runs.push(r); continue; }
+      let k = 0;
+      while (k < text.length) {
+        const flag = mark[seg.flatStart + k];
+        let e = k + 1;
+        while (e < text.length && mark[seg.flatStart + e] === flag) e++;
+        const piece = { ...r, text: text.slice(k, e), fontFamily: flag ? fam : (r.fontFamily || null) };
+        if (Number.isFinite(r.sourceStart)) { piece.sourceStart = r.sourceStart + k; piece.sourceEnd = r.sourceStart + e; }
+        if (flag) changed = true;
+        runs.push(piece);
+        k = e;
+      }
+    }
+    return { ...it, payload: { ...it.payload, runs } };
+  });
+  return changed ? { ...blk, items } : blk;
 }
 
 function ovFlatFrom(ov, segs) { return docToFlat(segs, ov.docFrom); }
@@ -215,7 +295,8 @@ function layoutModelBlock(blk, spec) {
   if (spec.kind === 'heading') baseStyle.familyOverridesRuns = true;
   const { wordStyleOf } = spec.wordOverlay
     ? { wordStyleOf: spec.wordOverlay }
-    : wordOverlayFactory(blk, settings, spec.customStyles || null);
+    : wordOverlayFactory(blk, settings, spec.customStyles || null,
+        spec.parenContextSizePt ? { contextSizePt: spec.parenContextSizePt } : undefined);
   // סמנטיקת כותרת 3 (D-S2H3, §21/§13 בהוראה): פריט סמנטי אחד — הרווח
   // התחתון שייך לכולו ומופיע פעם אחת אחרי ה-fragment האחרון; ה-pitch נגזר
   // מהחוזה לפי גודל הכותרת בפועל (core/h3-contract — מקור יחיד).
@@ -233,7 +314,18 @@ function layoutModelBlock(blk, spec) {
     : null;
   const sequence = buildContainerSequence(
     { id: blk.id, kind: spec.kind, items, item0Kind: items[0] ? items[0].kind : 'text', baseStyle, wordStyleOf },
-    Object.assign({ settings }, spec.measureCtx || {}),
+    Object.assign(
+      { settings },
+      spec.measureCtx || {},
+      // **P1 DOCX-images (29.11):** מיכל שמכיל פריטי תמונה מקבל אילוץ רוחב
+      // זמין (רוחב השורה של הבלוק) — הקשר המדידה היחיד שבו widthPct מופעל
+      // (measure-api: רק כשהרוחב הוצהר במפורש). מיכל בלי תמונות מקבל ctx
+      // זהה לקודם (אין constraints) — הנתיב ההיסטורי ומפתחות המטמון זהים,
+      // פלט ברירת המחדל זהה-ביטים.
+      (items.some((it) => it && it.kind === 'image') && Number.isFinite(spec.widthPx))
+        ? { constraints: { availableWidthPx: spec.widthPx } }
+        : null
+    ),
     { semantic }
   );
   if (!sequence) {
@@ -243,8 +335,27 @@ function layoutModelBlock(blk, spec) {
     maxWidthPx: spec.widthPx,
     settings,
     runts: spec.runts,
-    lineHeightPx: spec.lineHeightPx
+    lineHeightPx: spec.lineHeightPx,
+    // **C-06 / D-147:** פסקאות (גוף, הערות, הערות סיום) — פיזור המילים בתוך
+    // הפסקה במספר שורות קבוע; כותרות ושורות מבניות — ללא שינוי.
+    redistribute: spec.kind === 'paragraph',
+    // **Iteration-003 (מילת-חלון):** רוחב החלון מה-pipeline (פרופיל IMUD)
+    // — השורות 0–1 נשברות ברוחב מוקטן והמילה מסומנת על שורה 0.
+    ...(spec.window ? { window: spec.window } : {}),
+    // **TYP-SHAPING-01 שלב D:** הספק עובר למנוע השורות — עיצוב-מחדש
+    // שפת-שורה תחת measure-impl='shaped' בלבד (אופט-אין; ברירת המחדל
+    // אינה מזרימה ספק ואינה מושפעת).
+    ...(spec.measureCtx && spec.measureCtx.shapingProvider
+      ? { shapingProvider: spec.measureCtx.shapingProvider } : {})
   });
+  // **D-144 (B-06 RSS):** שחרור רשומות ה-ShapedRun של פריטי הבלוק מיד לאחר
+  // ש-applyLineShaping (בתוך layoutSequence) סיים לצרוך אותן — מונע הצטברות של
+  // כל 5,742 הפסקאות (~200MB ArrayBuffers + מעטפות) לאורך שלב המדידה, תוך שמירה
+  // על shapeMemo ברמת המילה חי בין פסקאות.
+  if (spec.measureCtx && spec.measureCtx.shapingProvider &&
+      typeof spec.measureCtx.shapingProvider.evictItems === 'function') {
+    spec.measureCtx.shapingProvider.evictItems(items);
+  }
   // **שלב 8 פרוסה 2 (§4.2 — מדידה אחת לטקסט-המקור של צף):** תחביר המקור של
   // תמונה צפה נספר ב-words לחשבונאות התוכן ומוצג כמילה (התנהגות המוצר עד
   // שלב 8) — אך אינו בזרימת ה-LineModel. עד כאן ההקרנה מדדה אותו מחדש
@@ -267,7 +378,72 @@ function layoutModelBlock(blk, spec) {
   const view = legacyViewOfLines(res.lines, {
     kind: spec.viewKind || spec.kind, level: spec.level, blockId: blk.id
   });
+  if (spec.compactLineModel === true && Array.isArray(res.lines)) {
+    compactLineModelsForPipeline(res.lines);
+  }
   return { lines: res.lines, view, floats: res.floats || [], diagnostics, rejected: sequence.rejected, sequence };
+}
+
+const EMPTY_COMPACT_ARR = Object.freeze([]);
+/** **D-144 (B-06 RSS):** דחיסת שדות ביניים ב-LineModel שאינם נקראים עוד לאחר
+ * legacyViewOfLines (f.fragments, f.sourceRange, f.inkBounds, f.overlay,
+ * lm.itemIds, lm.glue[1..N], lm.shaped.runs/summary) — שומרת 100% מהשדות
+ * הנצרכים ב-protectors, materialize, page-model ו-plan-model. */
+function compactLineModelsForPipeline(lines) {
+  for (let li = 0; li < lines.length; li++) {
+    const lm = lines[li];
+    if (!lm) continue;
+    lm.itemIds = null;
+    if (Array.isArray(lm.fragments) && lm.fragments.length) {
+      const frs = lm.fragments;
+      const out = new Array(frs.length);
+      for (let i = 0; i < frs.length; i++) {
+        const f = frs[i];
+        // **C-02 (INLINE-TABLE-01):** שמירת חלקי גופן inline קומפקטיים רק כשיש
+        // במילה משפחת גופן פנימית (0 עלות ל-100% ממילות הגוף הרגילות).
+        let inlineParts = null;
+        if (Array.isArray(f.fragments) && f.fragments.length) {
+          for (let k = 0; k < f.fragments.length; k++) {
+            if (f.fragments[k] && f.fragments[k].fontFamily) {
+              inlineParts = f.fragments.map((sf) => ({
+                text: sf.text,
+                fontFamily: sf.fontFamily || null,
+                w: sf.advancePx || 0
+              }));
+              break;
+            }
+          }
+        }
+        const entry = f.sourceText != null
+          ? { itemId: f.itemId, kind: f.kind, measuredAdvance: f.measuredAdvance, sourceText: f.sourceText }
+          : { itemId: f.itemId, kind: f.kind, measuredAdvance: f.measuredAdvance };
+        if (inlineParts) entry.inlineParts = inlineParts;
+        out[i] = entry;
+      }
+      lm.fragments = out;
+    }
+    if (Array.isArray(lm.flow) && lm.flow.length) {
+      const fl = lm.flow;
+      const out = new Array(fl.length);
+      for (let i = 0; i < fl.length; i++) {
+        const s = fl[i];
+        if (s.type === 'glue') {
+          out[i] = s.internal
+            ? { type: 'glue', internal: true }
+            : (s.breakGlue ? { type: 'glue', breakGlue: true } : { type: 'glue' });
+        } else {
+          out[i] = { type: 'box', itemId: s.itemId };
+        }
+      }
+      lm.flow = out;
+    }
+    if (Array.isArray(lm.glue)) {
+      lm.glue = lm.glue.length ? [{ naturalPx: lm.glue[0].naturalPx }] : EMPTY_COMPACT_ARR;
+    }
+    if (lm.shaped) {
+      lm.shaped = { words: lm.shaped.words };
+    }
+  }
 }
 
 /**
@@ -359,6 +535,12 @@ function legacyViewOfLines(lines, extras = {}) {
       ...(customSpans.length ? { customSpans } : {}),
       // ה-LineModel המלא — מגיע ל-Planner/רנדרר בלי שיטוח (שער §17: "LineModel מלא מגיע ל-Planner")
       lineModel: ln,
+      // **Iteration-003 (מילת-חלון):** דגלי החלון עוברים ל-view — ה-DOM
+      // (line--window-wrap / w--window) והמקרן (הזחת תיבת השורה + פליטת
+      // המילה ב-1.5× בגופן החלון) צורכים אותם.
+      ...(ln.window ? { window: true } : {}),
+      ...(ln.windowW != null ? { windowW: ln.windowW } : {}),
+      ...(ln.windowWords ? { windowWords: ln.windowWords } : {}),
       // סמנטיקה (H3 — D-S2H3): מוצמדת לשורה; שום שלב אינו מוסיף רווח נוסף
       ...(ln.semantic ? { semantic: ln.semantic } : {})
     };
@@ -375,5 +557,6 @@ function imageWordOf(fragment) {
 }
 
 module.exports = {
+  withParenFamily,
   layoutModelBlock, legacyViewOfLines, displayItemsOf, flatTextOf, wordOverlayFactory
 };

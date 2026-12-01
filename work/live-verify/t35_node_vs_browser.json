@@ -1,0 +1,28 @@
+{
+  "task": "T3.5 — Node↔Browser identity (D-113, F-BL3)",
+  "date": "2026-11-30",
+  "method": {
+    "node": "typeset() from src (same engine as HEAD; bundles unchanged since 90206fcc — git-diff verified docs-only) with browser-boot-equivalent settings: getDefaultSettings() + importImudSettings(IMUD default_settings.json, regKeys, availableFonts=catalog families); fonts registered through fontResolver.registerFont (the Worker protocol single entry point, engine-worker-main.js:88) for all FONT_SETTING_KEYS + FrankReal + DavidLibre-Bold",
+    "browser": "Chromium real browser over local HTTP serving red-build/ui (committed bundles, fresh profile, boot applies IMUD defaults + theme-set 40); direct engine.requestTypeset({text, settings: app.getSettings()}) — the app's own request path"
+  },
+  "results": [
+    {
+      "corpus": "audits/mid_long_test_text.txt (667,220 B)",
+      "node": { "pages": 129, "layoutHash": "3b60f876c95fb0c6fe9aa1f927bd52942e06ff54b369bd343e220e3480943d3d", "ms": 2688 },
+      "browser": { "pages": 129, "layoutHash": "3b60f876c95fb0c6fe9aa1f927bd52942e06ff54b369bd343e220e3480943d3d" },
+      "identical": true
+    },
+    {
+      "corpus": "audits/no_long_test_text.txt (233,739 B)",
+      "node": { "pages": 51, "layoutHash": "cbcf1c594c6e218a012b357dd889b05884ee23b7afd0c2d95607135a75f331ba", "ms": 10102 },
+      "browser": { "pages": 51, "layoutHash": "cbcf1c594c6e218a012b357dd889b05884ee23b7afd0c2d95607135a75f331ba" },
+      "identical": true
+    }
+  ],
+  "settings_parity": "full key-by-key diff of effective settings (browser getSettings() vs Node import): 0 key-set differences; 3 value differences in imud-shaar-{main,sub,back} (theme-set 40 background refs, applied at browser boot; display/asset-only) — layoutHash identical with and without them (backgrounds do not enter the layout hash)",
+  "negative_control": {
+    "finding": "registering fonts via measure-api.registerFont alone (as scripts/dump-page.js historically did) leaves font-resolver aliases empty; run items then fall to table-approximation (word widths ~1.24x wider, e.g. סוגיית 45.44px vs 35.94px) while resolveMeasureImpl still reports font-metrics — 160 pages instead of 129 on mid_long",
+    "interpretation": "harness/entry-point contract, not a product defect: the product always registers through the Worker protocol handler which feeds both registries in one call (fontResolver.registerFont). Root candidate for historical Node-vs-browser page-count confusion in old parity harnesses."
+  },
+  "fonts_resolved": { "browser": { "roles": 29, "resolved": 29, "anyRegistered": true, "fallbacks": ["dh-font: David HB -> Frank Ruhl Libre (font-not-registered-fallback-default)"] } }
+}

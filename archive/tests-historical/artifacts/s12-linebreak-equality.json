@@ -1,0 +1,10 @@
+{
+  "doc": "canonical_corpus.txt",
+  "pages": 38,
+  "lines": 618,
+  "diffs": 0,
+  "hashA": "ce70ae37def23a7d48a006a419a1ef07cd36e6c4bb54bb07581b784544bced30",
+  "hashB": "ce70ae37def23a7d48a006a419a1ef07cd36e6c4bb54bb07581b784544bced30",
+  "implA": "table",
+  "implB": "font-metrics(fixture)"
+}

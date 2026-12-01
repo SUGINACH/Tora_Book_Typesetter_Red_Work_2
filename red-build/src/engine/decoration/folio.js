@@ -1,12 +1,13 @@
 // src/engine/decoration/folio.js — Page numbering: Hebrew letters, frames, positions, initial value (REQ-HDR-03/04, S9)
 'use strict';
+const { isImudProfile } = require('../layout/page-templates'); // **C-09 / D-131:** מקור יחיד לפרופיל (במקום בדיקת _layout-profile/_imudRaw)
 
 const UNITS = ['', 'א', 'ב', 'ג', 'ד', 'ה', 'ו', 'ז', 'ח', 'ט'];
 const TENS = ['', 'י', 'כ', 'ל', 'מ', 'נ', 'ס', 'ע', 'פ', 'צ'];
 const HUND = ['', 'ק', 'ר', 'ש', 'ת', 'תר', 'תש', 'תת', 'תתק'];
 
 /**
- * מספר עברי (D-37):
+ * מספר עברי (D-37) — **לשדות שאינם פוליו בלבד** (D-108: פוליו חשוף, ראה toBareGematria):
  *  - אות בודדת ⇒ אות + גרש (׳): א׳=1, כ׳=20, ת׳=400.
  *  - שתי אותיות ומעלה ⇒ גרשיים (״) לפני האות האחרונה: ט״ו=15, ט״ז=16, כ״א=21, תש״ב=702, תשמ״ב=742.
  *  - 15/16 ⇒ ט״ו/ט״ז (לא יה+וו).
@@ -52,11 +53,56 @@ function finish(thousands, letters) {
   return thousands ? thousands + body : body;
 }
 
+/** **D-108 (19.11 — תיקון מפורש להחלת D-31 על פוליו):** גימטריה חשופה למספרי
+ *  עמודים מודפסים — הגיליון בתחתית העמוד ומספרי העמודים בתוכן העניינים —
+ *  בלי גרש (U+05F3), בלי גרשיים (U+05F4), בלי אפוסטרוף ASCII ובלי מפריד
+ *  אחר, גם בחלק האלפים: 1=א, 2=ב, 15=טו, 16=טז, 21=כא, 22=כב, 100=ק,
+ *  999=תתקצט, 1000=א, 1001=אא, 5702=התשב.
+ *  D-31/D-37 (המספור עם גרש/גרשיים) **אינם חלים על פוליו** — הם נשארים
+ *  לשדות שאינם פוליו (סמני הערות ותצוגות אחרות; "אין להסיק מכלל זה דבר
+ *  על סימני ציטוט/גרש בהערות, בגוף הטקסט או בשדות אחרים").
+ *  **מקור סמכות יחיד:** זהו פורמט הפוליו הקנוני של שני המנועים — מסלול
+ *  המורשת (legacy-imud-flow) קורא אותה ל-folioDisplay ולתוויות ה-TOC
+ *  (parity legacy↔unified; היסטורית toGematria של המורשת היה חשוף עד 999
+ *  והוסיף מפריד אלפים מעליו — D-108 אוסר מפריד בכל ערך).
+ *  ערך לא-חיובי/בלתי-נבדל ⇒ '' (כמו המורשת: folioDisplay ריק). */
+function toBareGematria(n) {
+  n = parseInt(n, 10);
+  if (isNaN(n) || n <= 0) return '';
+  if (n === 15) return 'טו';
+  if (n === 16) return 'טז';
+  // אלפים — בלי שום מפריד (D-108): 1000=א, 1001=אא, 5702=התשב
+  if (n >= 1000) return toBareGematria(Math.floor(n / 1000)) + toBareGematria(n % 1000);
+  const hundreds = ['', 'ק', 'ר', 'ש', 'ת', 'תק', 'תר', 'תש', 'תת', 'תתק'];
+  const tens = ['', 'י', 'כ', 'ל', 'מ', 'נ', 'ס', 'ע', 'פ', 'צ'];
+  const ones = ['', 'א', 'ב', 'ג', 'ד', 'ה', 'ו', 'ז', 'ח', 'ט'];
+  let str = '';
+  let h = Math.floor(n / 100);
+  if (h > 0) { str += hundreds[Math.min(h, 9)]; n %= 100; }
+  const t = Math.floor(n / 10), o = n % 10;
+  if (t === 1 && (o === 5 || o === 6)) str += (o === 5) ? 'טו' : 'טז';
+  else str += tens[t] + ones[o];
+  return str;
+}
+
+/** **D-118 (30.11 — הכרעת משתמש #1: "מיספור עמודים\הערות עם\ללא גרשיים —
+ *  2 אפשרויות לבחירה בלוח ההגדרות; ברירת מחדל = ללא גרשיים"):** ההגדרה
+ *  gematria-geresh ('none'|'geresh', ברירת מחדל 'none') שולטת בפורמט הגימטריה
+ *  של הגיליון/תוויות ה-TOC **ושל סמני ההערות** (notes/markers) כאחד.
+ *  'none' (ברירת המחדל) = D-108 בדיוק — גימטריה חשופה, זהה-ביטים למצב
+ *  שקדם להגדרה. 'geresh' = מוסכמת הגרש/גרשיים הקנונית (toHebrewNumber,
+ *  D-37: א׳, כ״א, ה׳תש״ב) — הפורמט הישן של D-31/D-37 חוזר כבחירה מפורשת. */
 function formatPageNumber(value, settings) {
+  const withGeresh = !!(settings && settings['gematria-geresh'] === 'geresh');
   switch (settings['page-num-format']) {
     case 'decimal': return String(value);
-    case 'daf-hebrew': return `דף ${toHebrewNumber(value)}`;
-    default: return toHebrewNumber(value);
+    // **D-108:** מספר עמוד מוצג בגימטריה חשופה בלבד — הן הפורמט העברי
+    // (ברירת המחדל; 'gematria' של ערכות IMUD נופל לכאן) והן חלק המספר
+    // של daf-hebrew. אין גרש/גרשיים/מפריד בשום פוליו ובשום תווית TOC.
+    // **D-118:** gematria-geresh='geresh' מוסיף את מוסכמת הגרש (D-37)
+    // כבחירה מפורשת של המשתמש — ברירת המחדל נשארת חשופה בדיוק.
+    case 'daf-hebrew': return `דף ${withGeresh ? toHebrewNumber(value) : toBareGematria(value)}`;
+    default: return withGeresh ? toHebrewNumber(value) : toBareGematria(value);
   }
 }
 
@@ -100,7 +146,20 @@ function assignNumbers(pages, settings) {
   return pages.map(p => {
     const tpl = p.template;
     let counted = !!tpl.counts;
-    if (p.type === 'shaar-main' || p.type === 'shaar-sub' || p.type === 'shaar-back') counted = counted && settings['count-shaar-pages'];
+    // **Iteration-003 (legacy parity):** המקור מונה שער-משנה בפוליו אך לא ראשי/אחורי —
+    // בקרה פר-סוג (sub-shaar-count-numbering=true, main/back=false ברירת המקור).
+    // **D-125 (Q-11, 01.12) — בחירה (1) אילו עמודים נספרים:** שער אחורי קיבל
+    // בקרה נפרדת (count-shaar-back-pages — עד כאן מוזגה עם count-shaar-pages);
+    // עמודים ריקים (blank/PG-06) — בקרה חדשה count-blank-pages (ברירת מחדל true:
+    // נספרים, כמו שהיה עד כאן בפועל).
+    if (p.type === 'shaar-main') counted = counted && settings['count-shaar-pages'];
+    if (p.type === 'shaar-back') counted = counted && settings['count-shaar-back-pages'];
+    if (p.type === 'shaar-sub') counted = counted && (settings['count-shaar-sub-pages'] === true || settings['count-shaar-pages']);
+    if (p.type === 'blank') counted = counted && (settings['count-blank-pages'] !== false);
+    // עמודי התוכן — מקור יחיד: count-toc-pages. דגלי המקור
+    // (general/detailed-toc-count-numbering=true) ממופים אליו בייבוא
+    // (legacy-settings-map — לאחר תיקון הכפילות); עד כאן נקראו גם כאן
+    // ישירות והמנייה דלפה גם לפרופיל DP (ברירת המחדל ברגיסטרי true).
     if (p.type === 'toc-general') counted = counted && settings['count-toc-pages'];
     if (p.type === 'toc-detail') counted = counted && settings['count-toc-pages'];
     if (p.type === 'endnotes') counted = counted && (settings['count-endnote-pages'] === true);
@@ -108,12 +167,28 @@ function assignNumbers(pages, settings) {
     if (!counted) return { page: null, ordinal: null, display: '', shown: false, counted: false };
     ordinal++; // סוד העמוד הנספר (1 ואילך)
     const effective = ordinal - startIdx + initialValue;
-    // D-36: פתיחת פרק/סימן — נספר, לא מוצג; עמודי הערות לא מציגים כותרת עליונה ממילא
-    const suppressDisplay = p.chapterOpening === true;
+    // D-36: פתיחת פרק/סימן — נספר, לא מוצג (מוסכמת ספרים כללית; פרופיל DP);
+    // עמודי הערות לא מציגים כותרת עליונה ממילא.
+    // **Iteration-006 (F5/RC-F5b — התנהגות הייחוס בפרופיל IMUD):** פתיחות-סימן
+    // בייחוס מציגות גיליון (נמדד: p44 «מב», p57 «נה», p70 «סח», p87 «פה» —
+    // כל 88 פתיחות הייחוס עם פוליו; נמדדו גם בפורט המורשת). D-91: התנהגות
+    // המקור היא המפרס — הכותרות העליונות של הפתיחות הושבו כבר ב-03.11(ד)
+    // מאותו שורש; הפוליו מושב כאן. DP נשאר על D-36 (נעול ב-NC-04/s9).
+    const imud = isImudProfile(settings);
+    const suppressDisplay = p.chapterOpening === true && !imud;
     // D-62: show-numbering של עמודי תוכן־העניינים (מוחל רק כשנספרים)
+    // **D-125 (Q-11, 01.12) — בחירה (2) אילו עמודים (הנספרים) מציגים את המספר:**
+    // שער-משנה ועמודים ריקים — נספרים אך אינם מציגים כברירת מחדל; בשערים
+    // הראשי/אחורי ההצגה נשלטת לחוד כשמופעלת המנייה. שעת תצוגה זו מתווספת
+    // לתנאים הקיימים (suppressDisplay של D-36 ממשיך לחול על פתיחות
+    // פרק/סימן — היא אינה מוסרת עקב הגדרה זו).
     let showFlag = true;
     if (p.type === 'toc-general') showFlag = settings['general-toc-show-numbering'] !== false;
     if (p.type === 'toc-detail') showFlag = settings['detailed-toc-show-numbering'] !== false;
+    if (p.type === 'shaar-main') showFlag = settings['show-folio-shaar-main'] === true;
+    if (p.type === 'shaar-back') showFlag = settings['show-folio-shaar-back'] === true;
+    if (p.type === 'shaar-sub') showFlag = settings['show-folio-shaar-sub'] === true;
+    if (p.type === 'blank') showFlag = settings['show-folio-blank'] === true;
     const visible = ordinal >= startIdx; // V1: הצגה רק מ‑start‑idx ואילך
     const display = visible ? frameNumber(formatPageNumber(effective, settings), settings['page-num-frame']) : '';
     return {
@@ -127,6 +202,6 @@ function assignNumbers(pages, settings) {
 }
 
 module.exports = {
-  toHebrewNumber, formatPageNumber, frameNumber, tocPageLabel,
+  toHebrewNumber, toBareGematria, formatPageNumber, frameNumber, tocPageLabel,
   isCssFrame, assignNumbers,
 };

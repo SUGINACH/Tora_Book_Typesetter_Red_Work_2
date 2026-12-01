@@ -1,0 +1,123 @@
+{
+  "generatedBy": "s13-acceptance",
+  "doc": "canonical_corpus.txt",
+  "configs": [
+    {
+      "config": "default",
+      "pages": 38,
+      "ms": 287,
+      "contentPreserved": true,
+      "geometryNeutral": true,
+      "layoutHash": "ce70ae37def23a7d48a006a419a1ef07cd36e6c4bb54bb07581b784544bced30",
+      "findingsOpen": 17,
+      "findingsHigh": 0,
+      "openByKind": {
+        "column-imbalance": 7,
+        "rollback-compromise": 1,
+        "page-item-contract": 9
+      },
+      "htmlDeterministic": true,
+      "pdfDeterministic": true,
+      "pdfPages": 38
+    },
+    {
+      "config": "ornaments",
+      "pages": 38,
+      "ms": 138,
+      "contentPreserved": true,
+      "geometryNeutral": true,
+      "layoutHash": "ce70ae37def23a7d48a006a419a1ef07cd36e6c4bb54bb07581b784544bced30",
+      "findingsOpen": 17,
+      "findingsHigh": 0,
+      "openByKind": {
+        "column-imbalance": 7,
+        "rollback-compromise": 1,
+        "page-item-contract": 9
+      },
+      "htmlDeterministic": true,
+      "pdfDeterministic": true,
+      "pdfPages": 38
+    },
+    {
+      "config": "aq-on",
+      "pages": 38,
+      "ms": 122,
+      "contentPreserved": true,
+      "geometryNeutral": true,
+      "layoutHash": "ce70ae37def23a7d48a006a419a1ef07cd36e6c4bb54bb07581b784544bced30",
+      "findingsOpen": 17,
+      "findingsHigh": 0,
+      "openByKind": {
+        "column-imbalance": 7,
+        "rollback-compromise": 1,
+        "page-item-contract": 9
+      },
+      "htmlDeterministic": true,
+      "pdfDeterministic": true,
+      "pdfPages": 38
+    },
+    {
+      "config": "continuous-notes",
+      "pages": 38,
+      "ms": 87,
+      "contentPreserved": true,
+      "geometryNeutral": true,
+      "layoutHash": "f429165a25dfdf8b4bd11c3408d7f5fc96c967cc3ee834df3a301d8514c6d8c4",
+      "findingsOpen": 17,
+      "findingsHigh": 0,
+      "openByKind": {
+        "column-imbalance": 7,
+        "rollback-compromise": 1,
+        "page-item-contract": 9
+      },
+      "htmlDeterministic": true,
+      "pdfDeterministic": true,
+      "pdfPages": 38
+    },
+    {
+      "config": "verso-headers",
+      "pages": 38,
+      "ms": 106,
+      "contentPreserved": true,
+      "geometryNeutral": true,
+      "layoutHash": "ce70ae37def23a7d48a006a419a1ef07cd36e6c4bb54bb07581b784544bced30",
+      "findingsOpen": 17,
+      "findingsHigh": 0,
+      "openByKind": {
+        "column-imbalance": 7,
+        "rollback-compromise": 1,
+        "page-item-contract": 9
+      },
+      "htmlDeterministic": true,
+      "pdfDeterministic": true,
+      "pdfPages": 38
+    },
+    {
+      "config": "custom-styles",
+      "pages": 38,
+      "ms": 94,
+      "contentPreserved": true,
+      "geometryNeutral": true,
+      "layoutHash": "ce70ae37def23a7d48a006a419a1ef07cd36e6c4bb54bb07581b784544bced30",
+      "findingsOpen": 17,
+      "findingsHigh": 0,
+      "openByKind": {
+        "column-imbalance": 7,
+        "rollback-compromise": 1,
+        "page-item-contract": 9
+      },
+      "htmlDeterministic": true,
+      "pdfDeterministic": true,
+      "pdfPages": 38
+    }
+  ],
+  "paths": [
+    "live",
+    "html",
+    "pdf"
+  ],
+  "acceptance": {
+    "maxHighOpen": 0,
+    "contentPreservedAll": true
+  }
+}

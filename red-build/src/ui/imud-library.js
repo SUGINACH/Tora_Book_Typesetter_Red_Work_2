@@ -28,8 +28,12 @@ const DESIGN_FILES = {
   'hdr-orn': 'header_ornaments.json'
 };
 
+// **TYP-SHAPING-01 שלב G (29.11):** זהות תוכן לגופנים — מפתח מ-fnt-<sha256[:14]>
+// (אותה נוסחה כמו font-resolver ב-Worker) לבתים שנטענו בתהליך הראשי.
+const { sha256Hex } = require('../engine/assets/hash256');
+
 function createImudLibrary(engine) {
-  const fontCatalog = { loaded: false, loading: null, families: [], byFamily: new Map(), bytesB64: new Map(), faces: new Set(), extended: [], extendedByFamily: new Map() };
+  const fontCatalog = { loaded: false, loading: null, families: [], byFamily: new Map(), bytesB64: new Map(), bytesRaw: new Map(), faces: new Set(), extended: [], extendedByFamily: new Map() };
   const designs = new Map(); // collection → {loaded, items:[{id,name,box}], raw:Map|null, registered:Set}
   const designLoads = new Map(); // **P-1:** collection → Promise (משיכת הקובץ המלא — single-flight)
   const appliedFontsReady = new Map(); // family → Promise<ArrayBuffer|null>
@@ -109,6 +113,9 @@ function createImudLibrary(engine) {
       const r = await fetch(`${BASE}/fonts/${file}`);
       if (!r.ok) return null;
       const buf = await r.arrayBuffer();
+      // **שלב G:** בתים חיים לספק הגליפים של התצוגה/הייצוא — אותו אובייקט
+      // לכל הקריאות (יציבות זהות למטמון ה-WeakMap של glyph-outlines).
+      fontCatalog.bytesRaw.set(family, buf);
       // בסיס 64 לייצוא HTML העצמאי (@font-face data-URI) — מחושב פעם אחת בטעינה
       try {
         const u8 = new Uint8Array(buf);
@@ -310,6 +317,14 @@ function createImudLibrary(engine) {
    * הגופן מותקן במערכת; הוכח מסימון הייחוס: 116 מילות-חלון ברוחב
    * FrankReal-Bold בדיוק 0.03px). בלי זה — המדידה והתצוגה נופלות לגופן
    * הגוף ושורות 0–1 של כל פסקת-חלון נשברות אחרת. */
+  /** **C-09 / D-131:** גופני האתחול בלבד — בלי ייבוא הגדרות IMUD (ברירות המחדל הן
+   * הרישום). גופן החלון (S4.15) וגופן הכותרות (S4.26) נרשמים כמו ב-loadLegacyDefaults. */
+  async function loadBootFonts() {
+    if (!fontCatalog.loaded) await loadFontCatalog().catch(() => {});
+    try { await loadWindowFont(); } catch (e) { /* אין FrankReal-Bold — fallback */ }
+    try { await loadHeadingFont(); } catch (e) { /* אין DavidLibre-Bold — fallback */ }
+  }
+
   async function loadLegacyDefaults() {
     if (!fontCatalog.loaded) await loadFontCatalog().catch(() => {});
     const legacy = await fetchJson(`${BASE}/default_settings.json`);
@@ -334,6 +349,7 @@ function createImudLibrary(engine) {
       const r = await fetch(`${BASE}/fonts/FrankReal-Bold.ttf`);
       if (!r.ok) return null;
       const buf = await r.arrayBuffer();
+      fontCatalog.bytesRaw.set('FrankReal', buf); // **שלב G:** בתים חיים לספק הגליפים
       const u8 = new Uint8Array(buf);
       try {
         let bin = '';
@@ -375,6 +391,7 @@ function createImudLibrary(engine) {
       const r = await fetch(`${BASE}/fonts/DavidLibre-Bold.ttf`);
       if (!r.ok) return null;
       const buf = await r.arrayBuffer();
+      fontCatalog.bytesRaw.set('DavidLibre-Bold', buf); // **שלב G:** בתים חיים לספק הגליפים
       try {
         await engine.registerFont({ name: 'DavidLibre-Bold', bytes: buf.slice(0) });
       } catch (e) {
@@ -405,6 +422,40 @@ function createImudLibrary(engine) {
       css += `@font-face{font-family:'${family}';src:url(data:font/${fmt};base64,${b64}) format('${fmt === 'woff2' ? 'woff2' : 'truetype'}');font-display:swap}\n`;
     }
     return css;
+  }
+
+  // ---- **TYP-SHAPING-01 שלב G (29.11): ספק גופנים מעוצבים למקרין הקנוני** ----
+  // אינדקס מצטבר של fontId → בתים מהגופנים שנטענו (אותה נוסחת זהות כמו
+  // font-resolver ב-Worker: fnt-<sha256(bytes)[:14]>). הגופן שעיצב את המסמך
+  // נרשם בהכרח גם כאן (נטען דרך loadFont לפני העימוד) — לכן זיהוי לפי
+  // זהות תוכן הוא מדויק, ואי-התאמה sourceHash מדווחת ככשל מפורש (D-113).
+  const fontIdIndex = new Map(); // fontId → { hash, buf }
+  const hashedFamilies = new Set();
+  function indexFontIds() {
+    for (const [family, buf] of fontCatalog.bytesRaw) {
+      if (hashedFamilies.has(family)) continue;
+      hashedFamilies.add(family);
+      try {
+        const hash = sha256Hex(new Uint8Array(buf));
+        fontIdIndex.set('fnt-' + hash.slice(0, 14), { hash, buf });
+      } catch (e) { /* גופן שלא ניתן לחישוב זהות — פשוט לא באינדקס (המקרין ידווח) */ }
+    }
+  }
+
+  /**
+   * ספק גופנים מעוצבים למקרין ה-DOM/HTML (שלב G): (fontId, sourceHash) →
+   * { bytes } | null. מאומת מול זהות התוכן המלאה (sha256) — אין התאמה
+   * חלקית/שקטה. המקרין מטמון את הפענוח לפי אובייקט הבתים (WeakMap).
+   * @returns {function(string, string): {bytes:ArrayBuffer}|null}
+   */
+  function shapedFontProvider() {
+    return function shapedFontOf(fontId, sourceHash) {
+      indexFontIds();
+      const hit = fontIdIndex.get(String(fontId || ''));
+      if (!hit) return null;
+      if (sourceHash != null && hit.hash !== String(sourceHash)) return null; // זהות שונה — לא אותו גופן
+      return { bytes: hit.buf };
+    };
   }
 
   /** **S6.2 (בקשת משתמש — "האם כל העיטורים, שערים... יובאו?"): הפעלת
@@ -442,7 +493,7 @@ function createImudLibrary(engine) {
     return fontCatalog.loaded ? new Set(fontCatalog.byFamily.keys()) : null;
   }
 
-  return { loadFontCatalog, loadFont, loadDefaultExportFont, listDesigns, ensureDesign, ensureThemeSet, loadLegacyDefaults, loadHeadingFont, exportFontCss, resolveFamily, loadFontStack, catalogFamilies, listSettingSets, loadSettingSet, fontStatus, catalogEntries };
+  return { loadFontCatalog, loadFont, loadDefaultExportFont, listDesigns, ensureDesign, ensureThemeSet, loadLegacyDefaults, loadBootFonts, loadHeadingFont, exportFontCss, resolveFamily, loadFontStack, catalogFamilies, listSettingSets, loadSettingSet, fontStatus, catalogEntries, shapedFontProvider };
 }
 
 module.exports = { createImudLibrary, DESIGN_FILES };

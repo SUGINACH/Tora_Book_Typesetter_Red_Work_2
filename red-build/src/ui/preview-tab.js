@@ -3,13 +3,13 @@
 
 /**
  * קנבס כהה מאחורי העמודים (S10.1-8 — ריהוט מקצועי). העמודים עצמם נבנים
- * ע"י dom-renderer.renderPage — מקור יחיד; ה־UI רק עוטף (כפתור ⏬ לכל עמוד —
- * בקשת V21; highlightIssue — כלל 2 Working_rules).
+ * ע"י המקרין הטהור מה-PageModel — מקור יחיד; ה־UI רק עוטף (כפתור ⏬ לכל
+ * עמוד — בקשת V21; highlightIssue — כלל 2 Working_rules).
+ * **W-2 (השלמת כריתת 9c.4, 27.11):** ענף renderPage של המורשת הוסר —
+ * המנוע המאוחד הוא היחיד מאז 2ae45b9/6cc5f76; אין פרופיל legacy ואין רנדרר
+ * שני. חסר-מודל = שגיאת פרופיל מפורשת (ב-setResult) — לא נפילה שקטה.
  */
 
-const { renderPage } = require('../engine/output/dom-renderer');
-// **שלב 8 פרוסה 3 (§2):** המקרין הטהור מה-PageModel — פרופיל unified בלבד.
-// פרופיל legacy ממשיך להשתמש ב-renderPage הישן (מצב תאימות מפורש עד שלב 9).
 const { renderModelPage } = require('../engine/output/pagemodel-dom-renderer');
 
 /** פענוח מספר עברי (גימטריה) — עבור "קפיצה לפי מספר עברי". */
@@ -53,6 +53,29 @@ function buildPreviewTab(doc, opts) {
   const bar = doc.createElement('div');
   bar.className = 'preview-bar';
 
+  // **D-04 (U-11/D-124ד/D-158): תצוגת כפולה לפי כיוון כריכה עברי.**
+  // כמו ספר עברי כרוך (כריכה מימין): עמודים אי-זוגיים בצד **שמאל**, זוגיים
+  // בצד ימין. השורה הראשונה — עמוד 1 לבדו משמאל (הגב של הכריכה מימין);
+  // אחריה הצמדים הפיזיים הפונים זה לזה: [3|2], [5|4]… — כמו בספר פתוח.
+  // עמודים ריקים (כולל ריקים מכוונים לאי-זוגי) נכנסים למקומם בכפולה.
+  // מצב ממשק בלבד (כמו גלילה אנכית/אופקית) — אינו נוגע למנוע/לייצוא.
+  let spread = false;
+  const spreadBtn = doc.createElement('button');
+  spreadBtn.type = 'button'; spreadBtn.className = 'btn btn--toggle';
+  spreadBtn.textContent = '📖 כפולה';
+  spreadBtn.setAttribute('aria-label', 'תצוגת כפולה — ספר פתוח, אי-זוגיים משמאל');
+  spreadBtn.addEventListener('click', () => {
+    spread = !spread;
+    canvas.classList.toggle('canvas--spread', spread);
+    spreadBtn.textContent = spread ? '📄 בודדים' : '📖 כפולה';
+    if (spread && horizontal) { // המצבים מוכרים הדדית — הכפולה היא אנכית
+      horizontal = false;
+      canvas.classList.remove('canvas--horizontal');
+      scrollMode.textContent = '↕ גלילה אנכית';
+    }
+    onVirtualScroll(); // חישוב טווח הרינדור מחדש לפריסה החדשה
+  });
+
   const scrollMode = doc.createElement('button');
   scrollMode.type = 'button'; scrollMode.className = 'btn btn--toggle';
   scrollMode.textContent = '↕ גלילה אנכית';
@@ -62,6 +85,11 @@ function buildPreviewTab(doc, opts) {
     horizontal = !horizontal;
     canvas.classList.toggle('canvas--horizontal', horizontal);
     scrollMode.textContent = horizontal ? '↔ גלילה אופקית' : '↕ גלילה אנכית';
+    if (horizontal && spread) { // אופקי מכבה כפולה — המצבים מוכרים הדדית
+      spread = false;
+      canvas.classList.remove('canvas--spread');
+      spreadBtn.textContent = '📖 כפולה';
+    }
   });
 
   const zoomOut = doc.createElement('button');
@@ -115,7 +143,7 @@ function buildPreviewTab(doc, opts) {
   exportBar.appendChild(mkExport('pdf', '📄 PDF', 'ייצוא PDF עם טקסט נבחר, סימניות וקישורי תוכן'));
   exportBar.appendChild(mkExport('zip', '🗜 חבילת פרויקט', 'ייצוא חבילת פרויקט ZIP (מסמך+הגדרות+הרחבות)'));
 
-  bar.appendChild(scrollMode); bar.appendChild(zoomOut); bar.appendChild(zoomPct); bar.appendChild(zoomIn); bar.appendChild(zoomFit);
+  bar.appendChild(scrollMode); bar.appendChild(spreadBtn); bar.appendChild(zoomOut); bar.appendChild(zoomPct); bar.appendChild(zoomIn); bar.appendChild(zoomFit);
   bar.appendChild(jumpInput); bar.appendChild(jumpBtn); bar.appendChild(pageIndicator);
   bar.appendChild(exportBar);
   root.appendChild(bar);
@@ -129,9 +157,9 @@ function buildPreviewTab(doc, opts) {
 
   let zoom = 100;
   let pageEls = new Map(); // pageIndex → element (במצב וירטואלי: רק החלון החי)
-  // **9c.3:** אין עוד lastResult — מקור העמודים הקנוני לשני הפרופילים הוא
-  // virtual.pages (unified = עמודי PageModel; legacy = result.pages). כל
-  // הניווט/המחוונים/מפת הגיליונות נגזרים ממנו — אין תלות סמויה ב-result.pages.
+  // **9c.3 + W-2:** אין עוד lastResult — מקור העמודים הקנוני הוא virtual.pages
+  // (עמודי ה-PageModel בלבד — אין עוד פרופילים). כל הניווט/המחוונים/מפת
+  // הגיליונות נגזרים ממנו — אין תלות סמויה ב-result.pages.
   let lastScrollTarget = null;
 
   // ---- D-84: רינדור מחלונות (virtualization) לספרים ארוכים ----
@@ -142,27 +170,39 @@ function buildPreviewTab(doc, opts) {
   const VIRTUAL_THRESHOLD = 60;
   const VIRTUAL_WINDOW = 4; // ריפוד משני צידי הטווח הנראה
   const virtual = { on: false, pages: [], settings: null, rendered: new Set(), phW: 794, phH: 1123, tocLinks: [] };
-  // **פרוסה 3 (§2.3 — הפרדת פרופילים מפורשת):** legacy = הרנדרר הישן (עד
-  // שלב 9); unified = המקרין הטהור מה-PageModel בלבד. בפרופיל unified היעדר
-  // מודל הוא **שגיאה מפורשת** — לא נפילה שקטה לרנדרר הישן (§2.3).
-  let profile = 'legacy';
+  // **פרוסה 3 (§2.3) + W-2 (השלמת 9c.4):** המקרין הטהור מה-PageModel הוא
+  // הנתיב היחיד — היעדר מודל הוא **שגיאה מפורשת** — לא נפילה שקטה (§2.3).
   let profileError = null;
   let scrollRaf = null;
 
+  /** **D-04:** מקום העמוד בכפולה — משתני CSS שחלים רק תחת ‎.canvas--spread
+   * (עמוד p אי-זוגי ⇒ שורה (p+1)/2 בעמודה השמאלית; זוגי ⇒ שורה p/2+1 בעמודה
+   * הימנית; עמוד 1 לבדו בשורה הראשונה). נקבע בבניית האלמנט — החלפת המצב
+   * אינה דורשת רינדור מחדש. */
+  function applySpreadSlot(el, index) {
+    const p = index + 1;
+    const row = (p % 2 === 1) ? (p + 1) / 2 : (p / 2) + 1;
+    const col = (p % 2 === 1) ? 1 : 2;
+    el.style.setProperty('--spread-row', String(row));
+    el.style.setProperty('--spread-col', String(col));
+  }
+
   /** בניית אלמנט עמוד אחד (מקור יחיד לרינדור מלא ולווירטואלי) — כולל ⏬ ולחיצה.
-   * פרופיל unified: העמוד הוא עמוד PageModel והרינדור טהור מהמודל (§2.2).
-   * **9c.3:** מלבני קישורי ה-TOC מועברים למקרין (§4.3 — TOC click). */
+   * העמוד הוא עמוד PageModel והרינדור טהור מהמודל (§2.2).
+   * **9c.3:** מלבני קישורי ה-TOC מועברים למקרין (§4.3 — TOC click).
+   * **W-2 (השלמת 9c.4):** ענף ה-renderPage של המורשת הוסר — המקרין מה-
+   * PageModel הוא הנתיב היחיד; result.pages אינו נצרך עוד בתצוגה. */
   function buildPageEl(page) {
-    // **9c.3:** הנתיב המאוחד — המקרין הטהור מה-PageModel בלבד (חסר-מודל =
-    // שגיאת פרופיל מפורשת ב-setResult, לעיל). נתיב ה-renderPage הישן הוא
-    // **9c.4-marker** — צריכת result.pages הגולמיים של פרופיל המורשת בלבד;
-    // יוסר עם הסרת המנוע ב-9c.4 (אחרי הוכחת DOM parity — s8d).
-    const el = profile === 'unified'
-      ? renderModelPage(page, virtual.settings, doc, {
-          tocLinks: virtual.tocLinks,
-          onDiagnostic: (d) => { if (opts.onModelDiagnostic) opts.onModelDiagnostic(page.index, d); }
-        })
-      : renderPage(page, virtual.settings, doc);
+    const el = renderModelPage(page, virtual.settings, doc, {
+      tocLinks: virtual.tocLinks,
+      // **D-121 (הכרעה #4 — תמונות מסמך):** פותר resourcePath → data:URI
+      // ממאגר הנכסים של האפליקציה — אותם בתים שהועברו לעימוד/ייצוא.
+      resolveDocumentAsset: typeof opts.resolveDocumentAsset === 'function' ? opts.resolveDocumentAsset : null,
+      // **שלב G (TYP-SHAPING-01):** ספק גופנים מעוצבים — מילים עם רשומות sg
+      // מצוירות ממתארי הגליף שבמודל; בלי ספק/גופן המקרין מדווח אבחון גלוי.
+      shapedGlyphs: opts.shapedGlyphs || null,
+      onDiagnostic: (d) => { if (opts.onModelDiagnostic) opts.onModelDiagnostic(page.index, d); }
+    });
     el.classList.add('preview-page');
     // כפתור דיבאג פר־עמוד (V21): גיאומטריה + פרוסת ledger — בלי לגעת ברינדור
     const dbg = doc.createElement('button');
@@ -180,6 +220,12 @@ function buildPreviewTab(doc, opts) {
       pageIndicator.textContent = `עמוד ${page.index + 1} מתוך ${virtual.pages.length || 0}`;
       opts.onActivatePage && opts.onActivatePage(page.index);
     });
+    // **D-03:** עורך תיבות השער — שכבת-על על תיבת השער של עמוד זה (אם הוא שער
+    // והעורך פעיל). נקרא בכל רינדור — מלא ווירטואלי כאחד; כשל בעורך אינו חוסם רינדור.
+    if (typeof opts.onPageElement === 'function') {
+      try { opts.onPageElement(el, page.index); } catch (e) { /* עורך אינו חוסם */ }
+    }
+    applySpreadSlot(el, page.index); // **D-04:** מקום בכפולה (בתוקף רק כשהמצב דלוק)
     return el;
   }
 
@@ -189,11 +235,13 @@ function buildPreviewTab(doc, opts) {
     ph.className = 'preview-page preview-page--placeholder';
     ph.setAttribute('data-page-index', String(i));
     ph.setAttribute('aria-hidden', 'true');
+    applySpreadSlot(ph, i); // **D-04:** מקום בכפולה גם ל-placeholder (וירטואלי)
     const page = virtual.pages[i];
-    // **פרוסה 3 (§2.5):** מידות ה-placeholder מה-PageModel בפרופיל המאוחד.
+    // **פרוסה 3 (§2.5) + W-2:** מידות ה-placeholder מה-PageModel — כל עמודי
+    // המודל נושאים geometry; נפילה לגודל ברירת-המחדל רק אם הוא חסר.
     const g = page && page.geometry;
-    const w = (g && g.width) || (page && page.template && page.template.width) || virtual.phW;
-    const h = (g && g.height) || (page && page.template && page.template.height) || virtual.phH;
+    const w = (g && g.width) || virtual.phW;
+    const h = (g && g.height) || virtual.phH;
     if (ph.style) { ph.style.width = `${w}px`; ph.style.height = `${h}px`; }
     return ph;
   }
@@ -291,7 +339,8 @@ function buildPreviewTab(doc, opts) {
     let x = 0;
     for (let i = 0; i < virtual.pages.length; i++) {
       const pg = virtual.pages[i];
-      const w = (pg && pg.template && Number(pg.template.width) > 0) ? Number(pg.template.width) : virtual.phW;
+      // **W-2 (השלמת 9c.4):** עמודי המודל בלבד — geometry (אין עוד template).
+      const w = (pg && pg.geometry && Number(pg.geometry.width) > 0) ? Number(pg.geometry.width) : virtual.phW;
       out.push([x, x + w]);
       x += w + H_GAP;
     }
@@ -428,8 +477,18 @@ function buildPreviewTab(doc, opts) {
   function rebuildFolioIndex() {
     folioIndex = new Map();
     const pages = virtual.pages || [];
-    for (let i = 0; i < pages.length; i++) { // מעבר ראשון: גיליונות אמיתיים — עדיפות
-      const n = folioNumberOf(pages[i] && pages[i].folioDisplay);
+    // **D-108:** הגיליון חשוף (בלי גרש/גרשיים ובלי מפריד אלפים) — פענוח מספרי
+    // מהטקסט עמום באלפים ('אקפ' = 1180 אך גם 181 בסכימה פשוטה). לכן, לעמודים
+    // שמציגים גיליון, מקור המפתחה המספרי הוא page.pageNumber (קיים בשני
+    // הפרופילים) במקום פענוח הטקסט. סמנטיקת S5.2 (12) נשמרת בדיוק: רק עמוד
+    // שמציג גיליון תופס את מספרו; עמוד ללא גיליון (שער/תוכן/פתיחה מדוכאת)
+    // נכנס תחת אינדקס+1 במעבר השני.
+    for (let i = 0; i < pages.length; i++) { // מעבר ראשון: גיליון מוצג — מספר קנוני
+      const pg = pages[i] || {};
+      if (!pg.folioDisplay) continue;
+      const n = (typeof pg.pageNumber === 'number' && pg.pageNumber >= 1)
+        ? pg.pageNumber
+        : folioNumberOf(pg.folioDisplay);
       if (n != null && !folioIndex.has(n)) folioIndex.set(n, i);
     }
     for (let i = 0; i < pages.length; i++) { // מעבר שני: בלי גיליון — מספר פיזי (אם פנוי)
@@ -455,13 +514,13 @@ function buildPreviewTab(doc, opts) {
     const anchor = keepView ? currentScrollAnchor() : null;
     canvas.textContent = '';
     pageEls = new Map();
-    // **פרוסה 3 (§2.3):** קביעת הפרופיל — מפורשת מהקריאה; ברירת המחדל
-    // לתוצאות ללא סימון היא legacy (מצב המעבר). בפרופיל unified חסר-מודל
-    // = שגיאה מפורשת וגלויה — שום נפילה שקטה לרנדרר הישן (§2.3).
-    profile = (options && options.profile) || (serializedResult.legacyProfile ? 'legacy' : (options && options.pageModel ? 'unified' : 'legacy'));
+    // **פרוסה 3 (§2.3) + W-2 (השלמת 9c.4):** אין עוד פרופילים — המקרין מה-
+    // PageModel הוא הנתיב היחיד. חסר-מודל = שגיאה מפורשת וגלויה — שום
+    // נפילה שקטה לרנדרר הישן (§2.3). options.profile נשמר לתאימות קריאה
+    // בלבד (app-shell מעביר 'unified') ואינו משנה התנהגות.
     const modelPages = (options && options.pageModel && Array.isArray(options.pageModel.pages)) ? options.pageModel.pages : null;
     profileError = null;
-    if (profile === 'unified' && !modelPages) {
+    if (!modelPages) {
       profileError = 'פרופיל מאוחד ללא PageModel — שגיאה מפורשת (אין נפילה שקטה לרנדרר הישן)';
       if (opts.onProfileError) opts.onProfileError(profileError);
       const errEl = doc.createElement('div');
@@ -474,11 +533,12 @@ function buildPreviewTab(doc, opts) {
       pageIndicator.textContent = 'שגיאת פרופיל — אין מודל עמוד';
       return;
     }
-    // **9c.3:** מקור העמודים הקנוני — unified: עמודי ה-PageModel בלבד;
-    // legacy: result.pages (ענף 9c.4-marker). מכאן ואילך הכל נגזר מ-virtual.pages.
-    const pageSource = profile === 'unified' ? modelPages : (serializedResult.pages || []);
+    // **9c.3 + W-2:** מקור העמודים הקנוני — עמודי ה-PageModel בלבד (ענף
+    // result.pages של המורשת הוסר בהשלמת 9c.4 — הפרמטר serializedResult
+    // נשמר לתאימות חתימה ואינו נקרא). מכאן ואילך הכל נגזר מ-virtual.pages.
+    const pageSource = modelPages;
     // **9c.3 (§4.3):** מלבני קישורי ה-TOC מהמודל — מועברים למקרין (קליק מסונכרן).
-    virtual.tocLinks = (profile === 'unified' && options.pageModel && options.pageModel.document && Array.isArray(options.pageModel.document.tocLinks))
+    virtual.tocLinks = (options && options.pageModel && options.pageModel.document && Array.isArray(options.pageModel.document.tocLinks))
       ? options.pageModel.document.tocLinks : [];
     virtual.on = Array.isArray(pageSource) && pageSource.length > VIRTUAL_THRESHOLD;
     virtual.settings = settings;
@@ -494,10 +554,10 @@ function buildPreviewTab(doc, opts) {
       }
     } else {
       // ספר ארוך — placeholders לכולם + חלון חי ראשוני (D-84)
-      // **פרוסה 3 (§2.5):** בפרופיל המאוחד המידות מ-geometry של המודל.
+      // **פרוסה 3 (§2.5) + W-2:** המידות מ-geometry של המודל (אין עוד תבניות מורשת).
       const p0 = virtual.pages[0] || {};
-      virtual.phW = (p0.geometry && p0.geometry.width) || (p0.template && p0.template.width) || 794;
-      virtual.phH = (p0.geometry && p0.geometry.height) || (p0.template && p0.template.height) || 1123;
+      virtual.phW = (p0.geometry && p0.geometry.width) || 794;
+      virtual.phH = (p0.geometry && p0.geometry.height) || 1123;
       for (let i = 0; i < virtual.pages.length; i++) {
         const ph = makePlaceholder(i);
         canvas.appendChild(ph);

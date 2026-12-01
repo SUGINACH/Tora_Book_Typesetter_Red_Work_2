@@ -42,8 +42,46 @@ function serializePageModelTransport(model) {
     model,
     geometryHash: model.geometryHash,
     contentHash: model.contentHash,
-    bytesEstimate: JSON.stringify(model).length
+    // **תיקון "Invalid string length" (מסמכים גדולים):** הערך הישן חושב
+    // JSON.stringify(model).length — מירטיאלז את כל המודל למחרוזת אחת רק
+    // כדי למדוד אותה (מעל ~512MB תווים: RangeError שהפיל את העברת התוצאה
+    // אחרי עימוד מוצלח). אומדן זול ודטרמיניסטי — אותה סדר גודל, אפס מחרוזות
+    // ענקיות. צרכן קיים רק לאבחון (חסם תחתון בבדיקות החוזה) — לא חוזה ערך מדויק.
+    bytesEstimate: estimateJsonBytes(model)
   };
+}
+
+/** אומדן אורך JSON בייטים בלי בניית מחרוזת: סוגריים/פסיקים/נקודותיים,
+ * מפתחות במרכאות, ערכי מחרוזת כולל תוספת נפיחות של תווי בקרה/מרכאות,
+ * מספרים כפי שהם. דטרמיניסטי לחלוטין (אותו מודל ⇒ אותו אומדן). */
+function estimateJsonBytes(value) {
+  let total = 0;
+  const stack = [value];
+  while (stack.length) {
+    const v = stack.pop();
+    if (v === null || v === undefined) { total += 4; continue; }          // null
+    switch (typeof v) {
+      case 'number': total += String(v).length; break;                     // לרבות 1e+21 וכו'
+      case 'boolean': total += (v ? 4 : 5); break;
+      case 'string': total += v.length + 2 + Math.ceil(v.length / 64); break; // תווי בקרה/בריחות — אומדן
+      default: {
+        if (Array.isArray(v)) {
+          total += 2 + Math.max(0, v.length - 1);                          // [ ] ,
+          for (let i = v.length - 1; i >= 0; i--) stack.push(v[i]);
+        } else if (v instanceof Date) {
+          total += 32;
+        } else {
+          const keys = Object.keys(v);
+          total += 2 + Math.max(0, keys.length - 1);                       // { } ,
+          for (let i = keys.length - 1; i >= 0; i--) {
+            total += keys[i].length + 4;                                   // "k":
+            stack.push(v[keys[i]]);
+          }
+        }
+      }
+    }
+  }
+  return total;
 }
 
 /** סריאליזציית תוצאת מנוע → plain JSON עובר structured-clone (D-65). */
@@ -52,11 +90,14 @@ function serializeTypesetResult(result) {
   const report = buildReport(result);
   return {
     schema: 'ui-result-v1',
-    // **פרוסה 3 (§2.3):** פרופיל המנוע שהריץ את התוצאה — ה-UI קובע לפיו את
-    // פרופיל הרינדור (legacy=רנדרר ישן; unified=מקרין PageModel). שדה additive
-    // לחוזה ui-result-v1; עד כאן אבד בסריאליזציה וה-UI לא ידע מי רץ.
-    legacyProfile: result.legacyProfile === true,
+    // **פרוסה 3 (§2.3) — המנוע המאוחד הוא היחיד:** תמיד 'unified' (מקרין PageModel).
+    // שדה legacyProfile הוסר — אין עוד נתיב מורשת.
+    legacyProfile: false,
     layoutHash: result.layoutHash,
+    // **B-05 (CHECKLIST שלב 0, 30.11) + B-07 (שלב B, 01.12):** חתימות מצטברות על ה-PageModel
+    // (modelSha = עמודים בלבד, modelHash = עמודים + model.document) — additive ל-ui-result-v1.
+    modelSha: result.modelSha || null,
+    modelHash: result.modelHash || null,
     plannedLayoutHash: result.plannedLayoutHash,
     contentHashIn: result.contentHashIn,
     contentPreserved: result.contentPreserved,
@@ -135,9 +176,56 @@ function validateRequest(msg) {
     if (msg.fontBytes != null && !(msg.fontBytes instanceof ArrayBuffer) && !(msg.fontBytes && msg.fontBytes.byteLength != null)) {
       throw new Error('protocol: fontBytes must be ArrayBuffer/TypedArray or null');
     }
+    // **29.11 (השלמת D-121 — §7.4.1):** נכסי תמונת המסמך לייצוא ZIP —
+    // מערך {path,bytes} בלבד; מסלול חוקי תחת images/ בלבד (אין .., אין
+    // תווים אסורים) — אותו ביטוי-כלל כמו בכותב ה-ZIP עצמו.
+    if (msg.docAssets != null) {
+      if (!Array.isArray(msg.docAssets)) throw new Error('protocol: docAssets must be array');
+      for (const a of msg.docAssets) {
+        if (!a || typeof a.path !== 'string' || !/^images\/[A-Za-z0-9א-ת._-]+$/.test(a.path)) {
+          throw new Error('protocol: docAssets entry path must be images/* (safe)');
+        }
+        if (!(a.bytes instanceof ArrayBuffer) && !(a.bytes && a.bytes.byteLength != null)) {
+          throw new Error('protocol: docAssets bytes must be ArrayBuffer/TypedArray');
+        }
+      }
+    }
+    return true;
+  }
+  // **29.11 (השלמת D-121 — §7.4.1):** פתיחת חבילת פרויקט ZIP במנוע ה-Worker
+  if (msg.type === 'import-project-zip') {
+    if (typeof msg.jobId !== 'string' || !msg.jobId) throw new Error('protocol: jobId required');
+    if (!(msg.bytes instanceof ArrayBuffer) && !(msg.bytes && msg.bytes.byteLength != null)) {
+      throw new Error('protocol: bytes (ArrayBuffer/TypedArray) required');
+    }
+    return true;
+  }
+  // **B-01 (D-134):** בקשת המלצות עריכה על התוצאה האחרונה ב-Worker בלי עימוד בסיס נוסף
+  if (msg.type === 'recommendations') {
+    if (typeof msg.jobId !== 'string' || !msg.jobId) throw new Error('protocol: jobId required');
+    if (msg.force != null && typeof msg.force !== 'boolean') throw new Error('protocol: force must be boolean');
     return true;
   }
   throw new Error(`protocol: unknown message type ${msg && msg.type}`);
+}
+
+
+/**
+ * Validate the explicit, worker-context-only request to load the pinned local
+ * typography runtime. Kept separate from validateRequest so the in-process
+ * synchronous typesetting handler remains unchanged.
+ */
+function validateTypographyRuntimeInitRequest(msg) {
+  if (!msg || typeof msg !== 'object' || Array.isArray(msg)) {
+    throw new Error('protocol: typography runtime init message must be an object');
+  }
+  if (msg.type !== 'typography-runtime-init') {
+    throw new Error('protocol: typography runtime init type required');
+  }
+  if (typeof msg.jobId !== 'string' || !msg.jobId || msg.jobId.length > 128) {
+    throw new Error('protocol: typography runtime init jobId must be a non-empty string of at most 128 characters');
+  }
+  return true;
 }
 
 /** בניית הודעת התקדמות (worker-side). */
@@ -151,4 +239,4 @@ function progressMessage(jobId, info) {
   };
 }
 
-module.exports = { PROTOCOL_VERSION, serializeTypesetResult, serializePageModelTransport, validateRequest, progressMessage };
+module.exports = { PROTOCOL_VERSION, serializeTypesetResult, serializePageModelTransport, validateRequest, validateTypographyRuntimeInitRequest, progressMessage };

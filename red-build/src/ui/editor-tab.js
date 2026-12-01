@@ -37,7 +37,15 @@ function buildEditorTab(doc, opts) {
   btnGenRandom.title = 'הזרקת מסמך בדיקה חדש (~300+ עמודים) — טקסט שונה בכל לחיצה';
   btnGenRandom.setAttribute('aria-label', 'הזרקת מסמך בדיקה רנדומלי');
   btnGenRandom.addEventListener('click', () => opts.onGenerateTestDocument && opts.onGenerateTestDocument('random'));
-  genBar.appendChild(btnGenFixed); genBar.appendChild(btnGenRandom);
+  // **D-117-ב (29.11 — "העמד את הקובץ הגדול מאוד", בקשת משתמש):** טעינת
+  // הקורפוס הראשי (very_long — "מקום בינה", ~363K מילים, D-98) בלחיצה אחת —
+  // הקובץ מוגש מהאתר (_vl.txt לצד הבאנדלים); ההורדה והפתיחה ב-app-shell.
+  const btnVl = doc.createElement('button');
+  btnVl.type = 'button'; btnVl.className = 'btn btn--ghost'; btnVl.textContent = '📚 הקובץ הגדול (מקום בינה)';
+  btnVl.title = 'טעינת הקורפוס הראשי — הספר המלא "מקום בינה" (~363 אלף מילים, עימוד של מאות עמודים)';
+  btnVl.setAttribute('aria-label', 'טעינת הקובץ הגדול — הספר המלא מקום בינה');
+  btnVl.addEventListener('click', () => opts.onOpenVeryLongDocument && opts.onOpenVeryLongDocument());
+  genBar.appendChild(btnGenFixed); genBar.appendChild(btnGenRandom); genBar.appendChild(btnVl);
   root.appendChild(genBar);
 
   // ---- אזור ההדבקה ----
@@ -59,11 +67,36 @@ function buildEditorTab(doc, opts) {
   btnDocx.setAttribute('aria-label', 'ייבוא מסמך וורד');
   btnDocx.title = 'ייבוא DOCX: כותרות וורד → כותרות המנוע; הערות וורד → הערות סוגריים; פסקאות → טקסט';
   btnDocx.addEventListener('click', () => opts.onImportDocx && opts.onImportDocx()); // **S11:** נפתח — המנוע נבנה
+  // **D-121 (הכרעה #5 — יכולת הוספת תמונות למסמך):** כפתור בחירת תמונה
+  // (PNG/JPG/JPEG). F-06: הכפתור קורא ל-callback בלבד; הלוגיקה — קריאת
+  // הבתים, נתיב בטוח, רישום נכס והזרקת התחביר `#images/<name>.c50#` — ב-app-shell.
+  const btnImg = doc.createElement('button');
+  btnImg.type = 'button'; btnImg.className = 'btn'; btnImg.textContent = '🖼 הוסף תמונה';
+  btnImg.title = 'הוספת תמונה למסמך (PNG/JPG) — מוזרקת במקום הסמן: ממורכזת ברוחב 50% מרוחב הטור. תחביר ידני: #images/שם.r80# (צד ימין, 80%), .l/.c/.r = שמאל/מרכז/ימין';
+  btnImg.setAttribute('aria-label', 'הוספת תמונה למסמך');
+  const fileImg = doc.createElement('input');
+  fileImg.type = 'file'; fileImg.accept = 'image/png,image/jpeg';
+  fileImg.style.display = 'none';
+  fileImg.addEventListener('change', () => {
+    const f = fileImg.files && fileImg.files[0] ? fileImg.files[0] : null;
+    if (f && opts.onRequestImageImport) opts.onRequestImageImport(f);
+    fileImg.value = ''; // איפוס — בחירת אותו קובץ שוב תירשם שוב
+  });
+  btnImg.addEventListener('click', () => fileImg.click());
+  btnImg.appendChild(fileImg);
+  // **29.11 (השלמת D-121 — §7.4.1):** פתיחת פרויקט ZIP — חבילה מלאה
+  // (מסמך+הגדרות+הרחבות+ערכה+תמונות המסמך). F-06: הכפתור קורא callback
+  // בלבד; בחירת הקובץ ב-boot, הפענוח ב-Worker וההחלה ב-app-shell.
+  const btnProj = doc.createElement('button');
+  btnProj.type = 'button'; btnProj.className = 'btn'; btnProj.textContent = '📦 פתח פרויקט';
+  btnProj.title = 'פתיחת חבילת פרויקט ZIP שיוצאה מהאפליקציה — משוחזרים המסמך, ההגדרות, ההרחבות, הערכה ותמונות המסמך';
+  btnProj.setAttribute('aria-label', 'פתיחת פרויקט ZIP');
+  btnProj.addEventListener('click', () => opts.onImportProject && opts.onImportProject());
   const btnClear = doc.createElement('button');
   btnClear.type = 'button'; btnClear.className = 'btn btn--ghost'; btnClear.textContent = '🗑 נקה';
   btnClear.setAttribute('aria-label', 'ניקוי העורך');
   btnClear.addEventListener('click', () => opts.onClearDocument && opts.onClearDocument());
-  bar.appendChild(btnTxt); bar.appendChild(btnDocx); bar.appendChild(btnClear);
+  bar.appendChild(btnTxt); bar.appendChild(btnDocx); bar.appendChild(btnImg); bar.appendChild(btnProj); bar.appendChild(btnClear);
   root.appendChild(bar);
 
   // ---- מונים (תווים/מילים/שורות/פסקאות) — חי ----
@@ -95,7 +128,85 @@ function buildEditorTab(doc, opts) {
 
   let lastBreaks = [];
 
-  /** עדכון מפת השבירות מתוצאת העימוד: [{tokenIndex, pageIndex, firstWord}] */
+  // ---- AC-X7 / T8.6 (30.11): שכבת-על מוטמעת של מיקומי השבירה בתוך הטקסט ----
+  // מראה שקופה (אותו גופן/רוחב/ריווח/white-space כמו ה-textarea ⇒ אותן נקודות
+  // שבירת-גלישה) + תגי ⏎ ממוקמים ב-Range של מיקום ה-caret של כל שבירה.
+  // F-01 מובטח פיזית: pointer-events:none, הטקסט במראה שקוף, ו-getText()
+  // מחזיר תמיד את ערך ה-textarea המקורי — הבייטים לעולם אינם משתנים.
+  const overlay = doc.createElement('div');
+  overlay.className = 'editor-break-overlay';
+  overlay.setAttribute('aria-hidden', 'true');
+  const overlayInner = doc.createElement('div');
+  overlayInner.className = 'editor-break-inner';
+  const mirror = doc.createElement('div');
+  mirror.className = 'editor-break-mirror';
+  const badgeLayer = doc.createElement('div');
+  badgeLayer.className = 'editor-break-badges';
+  overlayInner.appendChild(mirror);
+  overlayInner.appendChild(badgeLayer);
+  overlay.appendChild(overlayInner);
+  // מסגרת: ה-textarea והשכבה באותו תא גלישה ממוצע (wrap)
+  const areaPositioned = (typeof getComputedStyle === 'function')
+    ? getComputedStyle(area).position !== 'static'
+    : false;
+  if (areaPositioned) {
+    // ה-textarea כבר ממוקם — השכבה נצמדת אליו ישירות
+    area.insertAdjacentElement('afterend', overlay);
+  } else {
+    // עוטף יחסי חדש סביב ה-textarea; הרוחב נשמר (block)
+    const host = doc.createElement('div');
+    host.className = 'editor-area-host';
+    area.parentElement.replaceChild(host, area);
+    host.appendChild(area);
+    host.appendChild(overlay);
+  }
+
+  /** מדידת מיקום כל שבירה ב-Range של צומת הטקסט של המראה → תגים מוחלטים. */
+  function renderBreakOverlay() {
+    const text = area.value || '';
+    mirror.textContent = text;
+    badgeLayer.textContent = '';
+    const node = mirror.firstChild;
+    if (!node || node.nodeType !== 3 || !text.length) return;
+    const base = mirror.getBoundingClientRect();
+    for (const b of lastBreaks) {
+      if (b == null || b.caret == null) continue;
+      const off = Math.max(0, Math.min(Number(b.caret), node.length));
+      try {
+        const r = doc.createRange();
+        r.setStart(node, off); r.setEnd(node, off);
+        const rect = r.getBoundingClientRect();
+        if (!rect || (rect.top === 0 && rect.left === 0)) continue;
+        const badge = doc.createElement('span');
+        badge.className = 'brk-badge';
+        badge.textContent = '⏎' + toHebrewNumber(b.pageIndex + 1);
+        badge.title = 'שבירת עמוד — מיקום תצוגה בלבד (לא חלק מהטקסט)';
+        badge.style.left = Math.round(rect.left - base.left) + 'px';
+        badge.style.top = Math.round(rect.top - base.top - 2) + 'px';
+        badgeLayer.appendChild(badge);
+      } catch (e) { /* מיקום חורג — תג מדולג; המפה הצדדית נותרת */ }
+    }
+  }
+
+  // סנכרון גלילה — השכבה עוקבת אחרי ה-textarea (בלי להאט: transform בלבד)
+  area.addEventListener('scroll', () => {
+    overlayInner.style.transform = `translateY(${-area.scrollTop}px)`;
+  });
+  // שינוי טקסט/רוחב ⇒ התגים פגי-תוקף עד עימוד חדש (אין סימון מטעה)
+  area.addEventListener('input', () => { badgeLayer.textContent = ''; });
+  let overlayResizeTimer = null;
+  const scheduleOverlayRender = () => {
+    if (overlayResizeTimer != null) clearTimeout(overlayResizeTimer);
+    overlayResizeTimer = setTimeout(() => { overlayResizeTimer = null; renderBreakOverlay(); }, 200);
+  };
+  if (typeof ResizeObserver !== 'undefined') {
+    const ro = new ResizeObserver(scheduleOverlayRender);
+    ro.observe(area);
+  } else if (typeof window !== 'undefined' && window.addEventListener) {
+    window.addEventListener('resize', scheduleOverlayRender);
+  }
+
+  /** עדכון מפת השבירות מתוצאת העימוד: [{tokenIndex, pageIndex, firstWord, caret}] */
   function setPageBreaks(breaks) {
     lastBreaks = breaks || [];
     markersList.textContent = '';
@@ -107,6 +218,9 @@ function buildEditorTab(doc, opts) {
       li.addEventListener('click', () => opts.onJumpToPage && opts.onJumpToPage(b.pageIndex));
       markersList.appendChild(li);
     }
+    // AC-X7: השכבה המוטמעת — מיקומי השבירה בתוך הטקסט (פריסה אחרי צבירת ה-DOM)
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(renderBreakOverlay);
+    else renderBreakOverlay();
   }
 
   // ---- אירועי טקסט ----
@@ -146,8 +260,29 @@ function buildEditorTab(doc, opts) {
   }
   function getText() { return area.value; } // מקור נקי — סמנים אינם חלק ממנו (F-01)
 
+  /** **D-121 (הכרעה #5):** הזרקת טקסט במקום הסמן (תמונות) — בסוף אם אין סמן.
+   *  מדלג על בחירה קיימת (החלפה תמורת הוספה) ומקפיץ את הסמן אחרי הטקסט
+   *  המוזרק; מדליק את אירועי הטקסט (onTextChange) — העורך נשאר מקור-אמת. */
+  function insertAtCursor(insertText) {
+    const t = String(insertText == null ? '' : insertText);
+    if (!t) return;
+    const start = Number.isFinite(area.selectionStart) ? area.selectionStart : (area.value || '').length;
+    const end = Number.isFinite(area.selectionEnd) ? area.selectionEnd : start;
+    const before = (area.value || '').slice(0, start);
+    const after = (area.value || '').slice(end);
+    // הזרקה בשורה משלה כשהסמן באמצע שורה — מקום בטוח לתחביר התמונה
+    const needsNlBefore = before !== '' && !/\n$/.test(before);
+    const body = (needsNlBefore ? '\n' : '') + t + '\n';
+    area.value = before + body + after;
+    const caret = (before + body).length;
+    try { area.setSelectionRange(caret, caret); } catch (e) { area.selectionStart = area.selectionEnd = caret; }
+    updateCounters();
+    opts.onTextChange && opts.onTextChange(area.value);
+    fireCaret();
+  }
+
   setText('');
-  return { root, setText, getText, setPageBreaks, updateCounters, setCaret, textarea: area, docxButton: btnDocx,
+  return { root, setText, getText, setPageBreaks, updateCounters, setCaret, insertAtCursor, textarea: area, docxButton: btnDocx,
     generateFixedButton: btnGenFixed, generateRandomButton: btnGenRandom };
 }
 

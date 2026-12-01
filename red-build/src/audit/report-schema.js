@@ -19,6 +19,7 @@ const GEOM_KIND_NAMES = {
   'column-imbalance': 'אי־איזון טורים',
   'page-underfill': 'עמוד חסר מילוי',
   'terminal-residual': 'שארית סופית (allowed)',
+  'chapter-end-residual': 'שארית סוף פרק — טור ריק (C-05 / D-133)',
   'stretch-overshoot': 'מתיחה מעבר לעמוד',
   'containment-rounding': 'חריגת עיגול 10px (non-finding)',
   'containment': 'חריגת מיכל אמיתית',
@@ -49,6 +50,7 @@ const GEOM_KIND_NAMES = {
   'ornament-asymmetry': 'עיטור לא סימטרי',
   'divider-height': 'גובה מפריד שגוי',
   'shaar-not-shown': 'שער לא הוצג (F-10)',
+  'metadata-missing': 'חסר מטא-דאטה לספר (שערים וכותרות)',
   // ייצוא/סביבה
   'offline-request': 'בקשה חיצונית (exit 7)',
   'export-pagebreak-marker': 'סימן ⏎ בייצוא (F-01)',
@@ -71,12 +73,9 @@ function buildReport(result, opts = {}) {
   // **S4.10:** תוצאת מנוע-מורשת מקבלת hash מחדש בשיטת המורשת עצמה — hash של DP
   // על עמודי מורשת אינו מוגדר (שדות שונים) והיה מסמן אקראיות שקרית.
   const { layoutHash } = require('../engine/layout/dp-planner');
-  const { legacyLayoutHashDigest } = require('../engine/layout/legacy-imud-flow');
   let recomputed = null;
   if (result.pages) {
-    recomputed = result.legacyProfile
-      ? 'legacy-' + legacyLayoutHashDigest(result.pages)
-      : layoutHash(result.pages);
+    recomputed = layoutHash(result.pages);
   }
   const deterministic = recomputed === result.layoutHash;
   const findings = [];
@@ -87,8 +86,10 @@ function buildReport(result, opts = {}) {
   const snapCtx = result.stageSnapshots && result.stageSnapshots.findingsContext ? result.stageSnapshots.findingsContext : null;
   for (const rec of result.ledger.issues.values()) {
     if (NON_FINDINGS.has(rec.kind)) continue;
+    const sev = rec.predicate_before && rec.predicate_before.severity ? rec.predicate_before.severity : undefined;
     const f = {
       id: rec.issue_id, kind: rec.kind, kindHe: GEOM_KIND_NAMES[rec.kind] || rec.kind,
+      ...(sev ? { severity: sev } : {}),
       target: rec.target, page: rec.page, status: rec.status,
       predicate_before: rec.predicate_before, predicate_after: rec.predicate_after,
       capacity_before: rec.capacity_before, capacity_after: rec.capacity_after,

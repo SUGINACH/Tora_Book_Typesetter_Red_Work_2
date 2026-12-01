@@ -103,6 +103,26 @@ const DISPOSITIONS = {
   'font-body': { kind: 'mapped', to: 'body-font', transform: resolveStack, reason: 'מחסנית CSS של המקור — נפתרת מול הקטלוג המוטמע כשהוא זמין (EXT-9: גוף המקור "\'Guttman Rashi\', \'Frank Ruhl Libre\'" ⇒ Frank Ruhl Libre המוטמע); בלי קטלוג — המשפחה הראשונה (התנהגות היסטורית). בלי זה המדידה נפלה לטבלה בעוד התצוגה בגופן אמיתי — סחף live↔ייצוא מסוג EXT-13' },
   'size-body': { kind: 'mapped', to: 'body-font-size-pt', transform: parseFloat, reason: 'pt (המקור 12; RED 14 — ההפרש מתועד כהחלטת RED)' },
   'line-height-body': { kind: 'mapped', to: 'body-line-height', transform: parseFloat },
+  // **F09 (parity iteration-002):** גודל הסוגריים של המקור — הגדרת ספר אמיתית
+  // (s-paren-mode='relative', s-paren='-2' ⇒ size-body−2 = 10pt בגוף 12). עד כאן
+  // נפלה תחת כלל המשפחה /^s-/ (ui-state) בטענה "מומש במפתחות RED המקבילים" —
+  // אך שום מיפוי לא הציב ערך, והמנוע המאוחד מדד והדפיס סוגריים בגודל הגוף
+  // המלא (12pt מול 10pt במקור; נמדד: ‎−11 עמודים בספר ההשוואה). ההמרה למנגנון
+  // האחיד הקיים — paren-style-scale (advanceFactor במדידה + סקאלת גודל ברינדור,
+  // מקור אחד) — משחזרת את החוזה: גופן הגוף (f-paren ריק), גודל body+delta.
+  's-paren': {
+    kind: 'mapped', to: 'paren-style-scale',
+    transform: (v, ctx) => {
+      if (!ctx || ctx.parenMode !== 'relative') return undefined; // S77: מצב לא מוכר — אין דריסה
+      const bodyPt = Number(ctx.bodyPt) > 0 ? Number(ctx.bodyPt) : 12;
+      const delta = parseFloat(v);
+      if (!Number.isFinite(delta)) return undefined;
+      const scale = (bodyPt + delta) / bodyPt;
+      return Math.max(0.8, Math.min(1, scale)); // טווח הרישום 0.8–1
+    },
+    reason: 'F09 (parity iter-002): סוגריים יחסיות במקור (‎-2pt על גוף 12 ⇒ 10pt) — מומר ל-scale של מנגנון RED האחיד (מדידה+רינדור יחד); בלי זה הסוגריים בגודל הגוף המלא'
+  },
+  's-paren-mode': { kind: 'ui-state', reason: 'נצרך על ידי מיפוי s-paren (relative=דלתא-pt מגוף הטקסט); נשמר כנתון' },
   'body-last-line-align': { kind: 'mapped', to: 'body-last-line-align' },
 
   // ============ מילה ראשונה ============
@@ -129,11 +149,15 @@ const DISPOSITIONS = {
   // (legacy-imud-flow): ‏ensureOddPageStart כללי (הליכה על הסדר הסופי לפני
   // עמוד פתיחת-מקטע מסומן שנוחת בגב) + המונה האוטומטי והאיפוס (autoSimanH2/
   // resetSimanOnH1) — היו קיימים ב-flow אך סומנו בטעות כ-removed.
-  'odd-h0': { kind: 'ui-state', reason: 'פתיחת H0 בעמוד אי-זוגי — ensureOddPageStart של המקור, מיושם בהרכבת ה-legacy (עמוד ריק לפני פתיחת מקטע בגב) — S4.20', issue: 'EXT-15' },
-  'odd-h1': { kind: 'ui-state', reason: 'פתיחת H1 בעמוד אי-זוגי — כמו odd-h0 (החליף את המקרה הפרטי של שער-המשנה) — S4.20', issue: 'EXT-15' },
-  'odd-h2': { kind: 'ui-state', reason: 'פתיחת H2 בעמוד אי-זוגי — ברירת המחדל של המקור כבויה — S4.20', issue: 'EXT-15' },
-  'h2-auto-siman': { kind: 'ui-state', reason: 'מספור סימן אוטומטי (א-ב-ג) — מיושם ב-legacy-imud-flow (autoSimanH2) — S4.20/EXT-16' },
-  'h2-reset-siman': { kind: 'ui-state', reason: 'איפוס מונה סימנים לכל פרק — מיושם ב-legacy-imud-flow (resetSimanOnH1) — S4.20/EXT-16' },
+  // **D-01 (H-6):** «התחלה בעמוד אי-זוגי» — מפתחות רשומים odd-start-* (עד כאן נקראו מה-raw).
+  'odd-h0': { kind: 'mapped', to: 'odd-start-h0', transform: (v) => v !== false && v !== 'false', reason: 'D-01: פתיחת H0 בעמוד אי-זוגי — מפתח רשום (ensureOddPageStart של המקור)' },
+  'odd-h1': { kind: 'mapped', to: 'odd-start-h1', transform: (v) => v !== false && v !== 'false', reason: 'D-01: פתיחת H1 בעמוד אי-זוגי — מפתח רשום' },
+  'odd-h2': { kind: 'mapped', to: 'odd-start-h2', transform: (v) => v === true || v === 'true', reason: 'D-01: פתיחת H2 בעמוד אי-זוגי — מפתח רשום (כבוי במקור)' },
+  // **D-09 (H-2):** «סימן» — מפתחות רשומים; עד כאן נקראו מ-_imudRaw בלבד.
+  'h2-auto-siman': { kind: 'mapped', to: 'siman-enabled', transform: (v) => v !== false && v !== 'false', reason: 'D-09: «סימן» אוטומטי (א-ב-ג) — מפתח רשום' },
+  'h2-reset-siman': { kind: 'mapped', to: 'siman-reset-on-part', transform: (v) => v !== false && v !== 'false', reason: 'D-09: איפוס מונה הסימנים בכל חלק — מפתח רשום' },
+  'f-siman': { kind: 'mapped', to: 'siman-font', transform: resolveStack, reason: 'D-09: גופן נפרד ל«סימן» — מפתח רשום (מחסנית המקור נפתרת מול הספרייה)' },
+  's-siman': { kind: 'mapped', to: 'siman-size-pt', transform: parseFloat, reason: 'D-09: גודל «סימן» — מפתח רשום' },
   'h2-top-distance': { kind: 'mapped', to: 'h2-top-offset', transform: pctToPx, reason: '22% מגובה תיבת התוכן (1040px ב-A4 של RED) ⇒ פיקסלים' },
 
   // ============ מזהי הערות (S4.5-ג — הוטמעו זה עתה) ============
@@ -210,6 +234,24 @@ const DISPOSITIONS = {
   'show-main-shaar': { kind: 'mapped', to: 'shaar-main-enabled', transform: (v) => v !== false && v !== 'false', reason: '03.11(ד): מתג שער ראשי — ברירת המחדל במקור true (השער חלק ממבנה הספר, לא אופציה)' },
   'show-sub-shaar': { kind: 'mapped', to: 'shaar-sub-enabled', transform: (v) => v !== false && v !== 'false', reason: '03.11(ד): מתג שער־משנה — ברירת מחדל true כמקור' },
   'show-back-shaar': { kind: 'mapped', to: 'shaar-back-enabled', transform: (v) => v !== false && v !== 'false', reason: '03.11(ד): מתג שער אחורי — ברירת מחדל true כמקור' },
+  // **D-03 (Q-N9/D-124ד):** מתג עורך תיבות השער של המקור — ממופה לרישום כמו שאר
+  // מתגי השער; ברירת המחדל ברישום זהה למקור (true) ⇒ שני הנתיבים זהים.
+  'enable-shaar-box-editor': { kind: 'mapped', to: 'enable-shaar-box-editor', transform: (v) => v !== false && v !== 'false', reason: 'D-03: עורך תיבות השער (ממשק בלבד) — ברירת מחדל true כמקור' },
+  // **D-13 (G-4/R-33):** רקעי המקור לפי תפקיד — ממופים למפתחות page-bg-*. ברירות המחדל
+  // ברישום זהות למקור (none/#f4f1e8/15/'') ⇒ שני הנתיבים זהים; מפתח מדויק גובר על
+  // כלל המשפחה /^(cbg|data-cbg)-/ (ui-state). תפקידי תוכן-העניינים אינם במקור.
+  'cbg-regular-mode': { kind: 'mapped', to: 'page-bg-regular-mode', reason: 'D-13: רקע regular — מצב (מקור: none)' },
+  'cbg-regular-color': { kind: 'mapped', to: 'page-bg-regular-color', reason: 'D-13: רקע regular — צבע' },
+  'data-cbg-regular-img': { kind: 'mapped', to: 'page-bg-regular-image', reason: 'D-13: רקע regular — נכס' },
+  'cbg-regular-opacity': { kind: 'mapped', to: 'page-bg-regular-opacity', transform: Number, reason: 'D-13: רקע regular — אטימות %' },
+  'cbg-h0Open-mode': { kind: 'mapped', to: 'page-bg-h0-open-mode', reason: 'D-13: רקע h0-open — מצב (מקור: none)' },
+  'cbg-h0Open-color': { kind: 'mapped', to: 'page-bg-h0-open-color', reason: 'D-13: רקע h0-open — צבע' },
+  'data-cbg-h0Open-img': { kind: 'mapped', to: 'page-bg-h0-open-image', reason: 'D-13: רקע h0-open — נכס' },
+  'cbg-h0Open-opacity': { kind: 'mapped', to: 'page-bg-h0-open-opacity', transform: Number, reason: 'D-13: רקע h0-open — אטימות %' },
+  'cbg-h2Open-mode': { kind: 'mapped', to: 'page-bg-h2-open-mode', reason: 'D-13: רקע h2-open — מצב (מקור: none)' },
+  'cbg-h2Open-color': { kind: 'mapped', to: 'page-bg-h2-open-color', reason: 'D-13: רקע h2-open — צבע' },
+  'data-cbg-h2Open-img': { kind: 'mapped', to: 'page-bg-h2-open-image', reason: 'D-13: רקע h2-open — נכס' },
+  'cbg-h2Open-opacity': { kind: 'mapped', to: 'page-bg-h2-open-opacity', transform: Number, reason: 'D-13: רקע h2-open — אטימות %' },
   'f-sh-title': { kind: 'mapped', to: 'shaar-title-font', transform: resolveStack, reason: '03.11(ד): גופן כותרת השער (מקור: Lia Sgula → Bellefair המוטמע)' },
   's-sh-title': { kind: 'mapped', to: 'shaar-title-size-pt', transform: parseFloat, reason: '03.11(ד): גודל כותרת השער (מקור: 46)' },
   'f-sh-sub': { kind: 'mapped', to: 'shaar-subtitle-font', transform: resolveStack, reason: '03.11(ד): גופן כותרת־משנה בשער (מקור: Livorna → David Libre)' },
@@ -239,17 +281,22 @@ const DISPOSITIONS = {
   // RED (הenum: continuous/page/section/part) והפאנל הציג ערך שבור.
   'fn-reset-mode': { kind: 'mapped', to: 'footnote-reset-policy', transform: (v) => ({ 'siman': 'section', 'chapter': 'section', 'page': 'page', 'continuous': 'continuous', 'part': 'part' }[v] || 'page') },
   'fn-title-text': { kind: 'mapped', to: 'endnote-title-text' },
-  'note-numbering-style': { kind: 'mapped', to: 'footnote-marker-style', transform: (v) => ({ 'gematria': 'hebrew-geresh', 'hebrew': 'hebrew-geresh', 'decimal': 'decimal', 'asterisk': 'asterisk', 'parenthesis': 'parenthesis' }[v] || 'hebrew-geresh') },
+  'note-numbering-style': { kind: 'mapped', to: 'footnote-marker-style', transform: (v) => ({ 'gematria': 'hebrew', 'hebrew': 'hebrew', 'decimal': 'decimal', 'asterisk': 'asterisk', 'parenthesis': 'parenthesis' }[v] || 'hebrew') },
   // **S5.2 (S2):** note-marker-type ('super') אינו סגנון סמן — הוא העלאת
   // בסיס (עניין רינדור). בעבר מופה merged ל-footnote-marker-style בלי
   // transform והערך הגולמי 'super' דרס את הסגנון החוקי (ערך מחוץ ל-enum;
   // ניצל רק בזכות ה-default-branch של markerFor). כעת ui-state — נשמר
   // להצגה, לא מזהם את ה-enum.
   'note-marker-type': { kind: 'ui-state', reason: 'סוג הסמן (super) — עניין העלאת-בסיס ברינדור, לא סגנון מספור; הסגנון מגיע מ-note-numbering-style' },
-  'note-marker-size': { kind: 'ui-state', reason: 'גודל מילת-הסמן בגוף (ברירת מחדל 8) — מיושם בפרויקטור ה-legacy (S4.20/EXT-17)', issue: 'EXT-17' },
-  'note-listing-num-size': { kind: 'ui-state', reason: 'גודל סמן הרישום ברשימת ההערות — מיושם בפרויקטור ה-legacy — S4.20/EXT-17' },
-  'note-num-separator': { kind: 'ui-state', reason: 'המפריד אחרי מספר ההערה (ברירת מחדל .) — מיושם ב-markerWord — S4.20/EXT-17' },
-  'note-rule-style': { kind: 'mapped', to: 'footnote-separator-rule', reason: 'star ⇒ star (enum זהה ב-RED)' },
+  // **D-02 (N-6):** גודל הסמן בגוף — מפתח רשום. גודל הסמן ברשימה נשאר נתון: האתר מציג
+  // אותו בגודל גוף ההערה (ברירת המחדל 0 = כמו גוף ההערה, C-09/D-131 — ערכי האתר גוברים).
+  'note-marker-size': { kind: 'mapped', to: 'footnote-marker-body-size-pt', transform: parseFloat, reason: 'D-02: גודל מילת-הסמן בגוף (ברירת מחדל 8) — מפתח רשום' },
+  'note-listing-num-size': { kind: 'ui-state', reason: 'D-02: גודל הסמן ברשימת ההערות — במקור 8; באתר (ברירת המחדל) כמו גוף ההערה. הבחירה בלוח: footnote-marker-list-size-pt' },
+  'note-num-separator': { kind: 'ui-state', reason: 'המפריד אחרי מספר ההערה (ברירת מחדל .) — מיושם ב-markerWord — S4.20/EXT-17; Iteration-003: נצרך גם ב-markerFor(hebrew) של המאוחד' },
+  // **Iteration-003 (legacy parity — נמדד בייחוס):** המנוע הישן אינו מצייר חוט
+  // מפריד מעל מרזב ההערות (עמודי ההערות ב-PDF הייחוס נפתחים ישירות בסמן,
+  // ללא כל קו/כוכב). ערך המקור נשמר ב-_imudRaw; הייבוא מכבה את הציור.
+  'note-rule-style': { kind: 'mapped', to: 'footnote-separator-rule', transform: () => 'none', reason: 'Iteration-003: הייחוס ללא חוט מפריד — הערך הגולמי נשמר ב-_imudRaw בלבד' },
   'note-header-orn-r': { kind: 'removed', reason: 'עיטור בצד ימין של כותרת עמודי-ההערות — טרם ממומש ב-RED', issue: 'EXT-4' },
   'note-header-orn-l': { kind: 'removed', reason: 'עיטור בצד שמאל של כותרת עמודי-ההערות — טרם ממומש ב-RED', issue: 'EXT-4' },
 
@@ -278,19 +325,40 @@ const DISPOSITIONS = {
 
   // ============ מספור ============
   'page-num-position': { kind: 'mapped', to: 'page-num-position', transform: (v) => NUMPOS_MAP[v] || 'bottom-center' },
-  'page-num-format': { kind: 'mapped', to: 'page-num-format' },
+  // **F-J2 (W-5, 27.11):** 'gematria' של המקור = העברית-החשופה של RED (D-108) —
+  // תרגום בשער הייבוא במקום ענף default נסתר ב-folio.js; הערך הבלתי-חוקי
+  // כבר אינו מגיע למנוע (נבדק גם ב-sanitize של הייבוא).
+  'page-num-format': { kind: 'mapped', to: 'page-num-format', transform: (v) => (v === 'gematria' ? 'hebrew' : v), reason: 'F-J2: gematria (ערכת המקור) ⇒ hebrew של RED — אותה גימטריה חשופה (D-108)' },
   'page-num-frame': { kind: 'mapped', to: 'page-num-frame' },
   'page-num-start-idx': { kind: 'mapped', to: 'page-num-start-idx', transform: parseInt },
   'page-num-initial-value': { kind: 'mapped', to: 'page-num-initial-value', transform: parseInt },
   'main-shaar-count-numbering': { kind: 'merged', to: 'count-shaar-pages', reason: 'RED מונה עמודי שער גלובלית (count-shaar-pages); בקרה פר-סוג טרם נפרדה', issue: 'EXT-18' },
-  'main-shaar-show-number': { kind: 'merged', to: 'count-shaar-pages', reason: 'הצגת מספר בשער ראשי — בקרה פר-סוג במעקב', issue: 'EXT-18' },
-  'back-shaar-count-numbering': { kind: 'merged', to: 'count-shaar-pages', reason: 'מניית שער אחורי — RED מונה עמודי שער גלובלית', issue: 'EXT-18' },
-  'back-shaar-show-number': { kind: 'merged', to: 'count-shaar-pages', reason: 'הצגת מספר בשער אחורי — בקרה פר-סוג במעקב', issue: 'EXT-18' },
-  'sub-shaar-count-numbering': { kind: 'merged', to: 'count-shaar-pages', reason: 'מניית שער משנה — RED מונה עמודי שער גלובלית', issue: 'EXT-18' },
-  'sub-shaar-show-number': { kind: 'merged', to: 'count-shaar-pages', reason: 'הצגת מספר בשער משנה — בקרה פר-סוג במעקב', issue: 'EXT-18' },
-  'general-toc-count-numbering': { kind: 'mapped', to: 'general-toc-count-numbering' },
+  // **Iteration-003 (legacy parity — מניית הפוליו):** המקור מונה שערי-משנה
+  // (sub=true) אך לא את הראשי/אחורי (main/back=false) — המורשת מונה את
+  // השער-משנה בלבד. עד כאן המיפוי המאוחד לא מיפה כלום ⇒ הפוליו נדחק.
+  // **תיקון המשך (כפילות מפתח):** עד כאן הופיעו כאן גם הערכים הישנים
+  // (merged→count-shaar-pages ל-sub-count, identity ל-toc-count) בשנית —
+  // במפת עצם JS האחרון מנצח, והם דרסו את המיפויים החדשים (בדוק: ייבוא
+  // הניח count-toc-pages=false מול raw=true). הוסרו — מקור אחד לכל מפתח.
+  'sub-shaar-count-numbering': { kind: 'mapped', to: 'count-shaar-sub-pages', transform: (v) => v !== false && v !== 'false', reason: 'מניית שער-משנה בפוליו — כמו המקור' },
+  // **D-125 (Q-11, הכרעת משתמש 01.12 — בחירה (1) בלוח):** ברירת המחדל הקנונית
+  // השתנתה בהכרעה מפורשת — תוכן-עניינים **אינו נספר** במספור (עד כאן יובא
+  // raw=true ונספר). ייבוא הדגל הופסק; הערך הגולמי נשמר בפרופיל (D-112 —
+  // נאמנות פרופיל) ובקרת המנייה בלוח ההגדרות (count-toc-pages) קובעת.
+  'general-toc-count-numbering': { kind: 'ui-state', reason: 'D-125: ברירת המחדל הקנונית — תוכ״ע לא נספר; הבקרה בלוח (count-toc-pages). הערך הגולמי נשמר לתיעוד הפרופיל' },
+  'detailed-toc-count-numbering': { kind: 'ui-state', reason: 'D-125: כנ"ל general-toc-count-numbering' },
+  // **Iteration-003 (הפרדת סמנטיקה):** מפתחות ה-show כותבים עד כאן אל
+  // count-shaar-pages (דגל מנייה!) — הצגה ומנייה הן שתי סמנטיקות שונות;
+  // במנוע המאוחד השערים אינם מציגים גיליון ממילא (chapterOpening ⇒ דיכוי
+  // תצוגה). הערכים נשמרים כ-ui-state (EXT-18) ואינם משחיתים את דגל המנייה.
+  'main-shaar-show-number': { kind: 'ui-state', reason: 'הצגת מספר בשער ראשי — השערים אינם מציגים גיליון במנוע המאוחד (chapterOpening); Iteration-003: הוסר הכתיב אל count-shaar-pages (הפרדת show מ-count)', issue: 'EXT-18' },
+  // **D-125 (הרחבה לשער אחורי):** בקרת מנייה נפרדת (עד כאן מוזגה עם
+  // count-shaar-pages). ערך המקור (False) זהה לברירת המחדל החדשה — אין שינוי
+  // אפקטיבי בפרופיל; ההפרדה מאפשרת בקרה עצמאית בלוח.
+  'back-shaar-count-numbering': { kind: 'mapped', to: 'count-shaar-back-pages', transform: (v) => v !== false && v !== 'false', reason: 'D-125: מניית שער אחורי — בקרה נפרדת מהשער הראשי (EXT-18 נסגר)' },
+  'back-shaar-show-number': { kind: 'ui-state', reason: 'הצגת מספר בשער אחורי — כנ"ל main-shaar-show-number; Iteration-003: הוסר הכתיב אל count-shaar-pages', issue: 'EXT-18' },
+  'sub-shaar-show-number': { kind: 'ui-state', reason: 'הצגת מספר בשער-משנה — השער נספר (count-shaar-sub-pages) אך אינו מציג (chapterOpening); Iteration-003: הוסר הכתיב אל count-shaar-pages', issue: 'EXT-18' },
   'general-toc-show-numbering': { kind: 'mapped', to: 'general-toc-show-numbering' },
-  'detailed-toc-count-numbering': { kind: 'mapped', to: 'detailed-toc-count-numbering' },
   'detailed-toc-show-numbering': { kind: 'mapped', to: 'detailed-toc-show-numbering' },
   // **S77 (בקשה 3 — הגשר החי):** מתגי הפעלת התכנים — עד כאן ui-state (לא
   // הגיעו למנוע); כעת ממופים למפתחות הרישום שהגשר קורא (ברירת המחדל
@@ -300,7 +368,7 @@ const DISPOSITIONS = {
 
   // ============ שערים/ערכות נושא (בוררי האפליקציה הישנה) ============
   'style-set-select': { kind: 'ui-state', reason: 'בורר סגנון כללי בפאנל הישן; ב-RED: תבניות/ערכות נושא' },
-  'active-theme-select': { kind: 'ui-state', reason: 'ערכת נושא פעילה — ב-RED: theme-set-id / imud-shaar-*' },
+  'active-theme-select': { kind: 'mapped', to: 'imud-theme-set', transform: (v) => { const m = String(v || '').match(/json_theme_(\d+)/); return m ? Number(m[1]) : 0; }, reason: 'C-09/D-131: ערכת השערים בעלייה — מספר הערכה (json_theme_40 ⇒ 40); ב-RED גם theme-set-id / imud-shaar-*' },
 
   // ============ **S6.3 (חיבור הגדרות — "וכמויות של הגדרות שלא מחוברות")** ============
   // מפתחות שהיו נופלים לכללי המשפחה (^aq-, ^inp-…) ואינם ממופים למפתח
@@ -323,17 +391,25 @@ const DISPOSITIONS = {
   'inp-book-back-publishing': { kind: 'mapped', to: 'imud-book-back-publishing', reason: '9b.5: פרטי הוצאה לאור בשער האחורי (D-107)' },
   'inp-book-back-contact': { kind: 'mapped', to: 'imud-book-back-contact', reason: '9b.5: פרטי קשר בשער האחורי (D-107)' },
   'inp-book-back-extra': { kind: 'mapped', to: 'imud-book-back-extra', reason: '9b.5: פרטים נוספים בשער האחורי (D-107)' },
-  's-note-body': { kind: 'ui-state', reason: 'S6.3: גודל גוף ההערה — נקרא מה-raw (readConfig ⇒ SZ.fnBody; ברירת המחדל של המקור 9)' },
-  's-h0': { kind: 'mapped', to: 'heading-0-size-pt', transform: parseFloat, reason: 'S6.3: גודל H0 — גם נקרא מה-raw בפרופיל המורשת (SZ.h0Title; במקור 26pt)' },
-  's-h1': { kind: 'mapped', to: 'heading-1-size-pt', transform: parseFloat, reason: 'S6.3: גודל H1 — נקרא מה-raw לשער-המשנה (cfg.h1Size; במקור 50pt)' },
-  's-sh-title': { kind: 'mapped', to: 'shaar-title-size-pt', transform: parseFloat, reason: 'S6.3: גם נקרא מה-raw (cfg.shTitle)' },
-  's-sh-sub': { kind: 'mapped', to: 'shaar-subtitle-size-pt', transform: parseFloat, reason: 'S6.3: גם נקרא מה-raw (cfg.shSub)' },
-  's-sh-desc': { kind: 'mapped', to: 'shaar-desc-size-pt', transform: parseFloat, reason: 'S6.3: גם נקרא מה-raw (cfg.shDesc)' },
-  's-sh-sec': { kind: 'mapped', to: 'shaar-sections-size-pt', transform: parseFloat, reason: 'S6.3: גם נקרא מה-raw (cfg.shSec)' },
-  's-sh-author': { kind: 'mapped', to: 'shaar-author-size-pt', transform: parseFloat, reason: 'S6.3: גם נקרא מה-raw (cfg.shAuthor)' },
-  's-sh-year': { kind: 'mapped', to: 'shaar-year-size-pt', transform: parseFloat, reason: 'S6.3: גם נקרא מה-raw (cfg.shYear)' },
+  's-note-body': { kind: 'mapped', to: 'footnote-body-size-pt', transform: parseFloat, reason: 'C-09/D-131: גודל גוף ההערה (ברירת המחדל של המקור 9) — מפתח רשום; עד כאן נקרא מה-raw' },
+  's-gtoc-1': { kind: 'mapped', to: 'toc-general-level-1-size-pt', transform: parseFloat, reason: 'C-09/D-131: גודל שורת תוכן כללי רמה 1' },
+  's-dtoc-1': { kind: 'mapped', to: 'toc-detail-level-1-size-pt', transform: parseFloat, reason: 'C-09/D-131: גודל שורת תוכן מפורט רמה 1' },
+  's-gtoc-2': { kind: 'mapped', to: 'toc-general-level-2-size-pt', transform: parseFloat, reason: 'C-09/D-131: גודל שורת תוכן כללי רמה 2' },
+  's-dtoc-2': { kind: 'mapped', to: 'toc-detail-level-2-size-pt', transform: parseFloat, reason: 'C-09/D-131: גודל שורת תוכן מפורט רמה 2' },
+  's-gtoc-3': { kind: 'mapped', to: 'toc-general-level-3-size-pt', transform: parseFloat, reason: 'C-09/D-131: גודל שורת תוכן כללי רמה 3' },
+  's-dtoc-3': { kind: 'mapped', to: 'toc-detail-level-3-size-pt', transform: parseFloat, reason: 'C-09/D-131: גודל שורת תוכן מפורט רמה 3' },
+  's-gtoc-4': { kind: 'mapped', to: 'toc-general-level-4-size-pt', transform: parseFloat, reason: 'C-09/D-131: גודל שורת תוכן כללי רמה 4' },
+  's-dtoc-4': { kind: 'mapped', to: 'toc-detail-level-4-size-pt', transform: parseFloat, reason: 'C-09/D-131: גודל שורת תוכן מפורט רמה 4' },
+  's-gtoc-5': { kind: 'mapped', to: 'toc-general-level-5-size-pt', transform: parseFloat, reason: 'C-09/D-131: גודל שורת תוכן כללי רמה 5' },
+  's-dtoc-5': { kind: 'mapped', to: 'toc-detail-level-5-size-pt', transform: parseFloat, reason: 'C-09/D-131: גודל שורת תוכן מפורט רמה 5' },
+  's-gtoc-6': { kind: 'mapped', to: 'toc-general-level-6-size-pt', transform: parseFloat, reason: 'C-09/D-131: גודל שורת תוכן כללי רמה 6' },
+  's-dtoc-6': { kind: 'mapped', to: 'toc-detail-level-6-size-pt', transform: parseFloat, reason: 'C-09/D-131: גודל שורת תוכן מפורט רמה 6' },
+  's-gtoc-7': { kind: 'mapped', to: 'toc-general-level-7-size-pt', transform: parseFloat, reason: 'C-09/D-131: גודל שורת תוכן כללי רמה 7' },
+  's-dtoc-7': { kind: 'mapped', to: 'toc-detail-level-7-size-pt', transform: parseFloat, reason: 'C-09/D-131: גודל שורת תוכן מפורט רמה 7' },
+  // **F-J3 (W-5, 27.11):** ערכים כפולים הוסרו — הגדרה יחידה סמכותית לכל מפתח (s-h0/s-h1/s-sh-*; העתקות S6.3 היו זהות מילולית במיפוי — דריסה שקטה של אותה רשומה).
   'f-note-title': { kind: 'mapped', to: 'endnote-title-font', transform: resolveStack, reason: 'S6.3: גופן כותרת ההערות' },
   'f-h0-body': { kind: 'mapped', to: 'heading-0-body-font', transform: resolveStack, reason: 'S6.3: גופן גוף ההקדמה (Frank Ruhl Libre במקור)' },
+  's-h0-body': { kind: 'mapped', to: 'heading-0-body-size-pt', transform: parseFloat, reason: 'RC-2a (i004): גודל גוף ההקדמה (s-h0-body=11.5 במקור) — עד כאן לא מופה ייבוא ⇒ ההקדמה זרמה ב-12pt במקום 11.5 (הוכח מה-PDF הישן: p43 כולו 11.5pt בפיץ׳ 15.5 בקירוב)' },
 
   // ============ כותרות עליונות (25 מפתחות hdr-*) ============
   'hdr-title-split': { kind: 'ui-state', reason: 'פיצול שם הספר לחצאים בכותרת העליונה — מיושם תמידית ב-legacy (hdrR/hdrL) כמו בייחוס — S4.20/EXT-19' },
@@ -390,7 +466,13 @@ function importImudSettings(legacy, registryKeys, opts = {}) {
   const unmapped = [];
   const report = { mapped: 0, merged: 0, uiState: 0, removed: 0 };
   const valid = registryKeys instanceof Set ? registryKeys : (Array.isArray(registryKeys) ? new Set(registryKeys) : null);
-  const ctx = { contentHeightPx: Number(opts.contentHeightPx) > 0 ? Number(opts.contentHeightPx) : 1040 };
+  // **F09 (parity iter-002):** הקשר גודל-הגוף ומצב הסוגריים לטרנספורם של s-paren —
+  // מקור אחד (size-body/s-paren-mode של אותו קובץ הגדרות), לא קבוע מקומי.
+  const ctx = {
+    contentHeightPx: Number(opts.contentHeightPx) > 0 ? Number(opts.contentHeightPx) : 1040,
+    bodyPt: parseFloat(legacy && legacy['size-body']) || 12,
+    parenMode: String((legacy && legacy['s-paren-mode']) || 'relative')
+  };
   // **03.11(ד):** קטלוג הגופנים הזמין (אם הועבר) — לפתרון מחסניות הגופן של המקור
   // מול מה שבאמת קיים בספרייה המוטמעת (f-h0="'AlphaBlack', 'David Libre', serif"
   // ⇒ David Libre כש-AlphaBlack אינה בספרייה — בדיוק כמו שהדפדפן היה נופל).
@@ -454,21 +536,37 @@ function importImudSettings(legacy, registryKeys, opts = {}) {
     && legacy['line-height-body'] !== undefined) {
     settings['_imudRaw'] = legacy;
     settings['_layout-profile'] = 'imud';
-    // **S77 (בקשה 3 — חיבור הגדרות תוכן-העניינים לנתיב המורשת):** דגלי
-    // toc-level-N-show נגזרים מרשימות המקור (gtoc-show/dtoc-show; ברירות
-    // המחדל [1..6]/[2..6]) — כך ברירת המחדל המיובאת משמרת את הפלט המכויל
-    // במדויק, והדגלים החיים שולטים מעתה (הסרה/הוספה של רמות בשני התכנים).
-    // inline נפתח כבוי בכל הרמות — ה-TOC של המורשת אינו ממזג שורות כברירת
-    // מחדל; הפעלה מפורשת ממזגת רשומות רצופות לשורת ההורה.
-    // הפרש המשתמש השמור מוחל אחרי הייבוא — דגל שהמשתמש שינה גובר על הנגזר.
+    // **S77 (בקשה 3) + D-117 (29.11, הוראת משתמש מפורשת — תצוגת ה-TOC כמו
+    // "דוגמא לתוכן עניינים.pdf"):** דגלי toc-level-N-show נגזרים מרשימות המקור
+    // (gtoc-show/dtoc-show; ברירות המחדל [1..6]/[2..6]). inline — רמות 3–6
+    // זורמות מתחת להורה («כותרת – עמוד» מופרדות במקצוע) כמו בייחוס; רמות 1–2
+    // שומרות שורה משלהן. הפרש המשתמש השמור מוחל אחרי הייבוא — דגל שהמשתמש
+    // שינה גובר על הנגזר.
     const gtocList = Array.isArray(legacy['gtoc-show']) ? legacy['gtoc-show'] : [1, 2, 3, 4, 5, 6];
     const dtocList = Array.isArray(legacy['dtoc-show']) ? legacy['dtoc-show'] : [2, 3, 4, 5, 6];
     for (let n = 1; n <= 7; n++) {
       settings[`toc-level-${n}-show`] = gtocList.includes(n) || dtocList.includes(n);
-      settings[`toc-level-${n}-inline`] = false;
+      settings[`toc-level-${n}-inline`] = n >= 3 && n <= 6;
     }
   }
   return { settings, uiState, dispositions, unmapped, report };
 }
 
-module.exports = { DISPOSITIONS, dispositionOf, importImudSettings, firstFamily, resolveStack, pctToPx };
+/**
+ * **F-J1 (W-5, 27.11) — תרגום ערך-בודד מעידן המקור:** למפתחות הכפולים
+ * (גם ברישום RED וגם באוצר-המילים של המקור) שהגיעו מתבנית/פרויקט הישן עם
+ * ערך שאינו חוקי ברישום — מנסים את ה-transform של ה-disposition (כשהיעד
+ * זהה למקור). מחזיר את הערך המתורגם, או undefined כשאין תרגום ישים.
+ * משמש את ה-sanitize של הייבוא (project-io/app-shell) — ערך בלתי-חוקי
+ * לעולם אינו מגיע למנוע בשקט.
+ */
+function translateLegacyValue(key, value, ctx) {
+  const d = DISPOSITIONS[key];
+  if (!d || d.kind !== 'mapped' || d.to !== key || typeof d.transform !== 'function') return undefined;
+  try {
+    const out = d.transform(value, ctx || {});
+    return out === undefined ? undefined : out;
+  } catch (e) { return undefined; }
+}
+
+module.exports = { DISPOSITIONS, dispositionOf, translateLegacyValue, importImudSettings, firstFamily, resolveStack, pctToPx };

@@ -13,6 +13,7 @@ const { WorkerEngineClient } = require('./worker-client');
 const { createImudLibrary } = require('./imud-library');
 const { createSettingsPersistence } = require('./settings-persistence'); // **S6.1 (פער 2):** SRS §17.1
 const { BASE_CSS } = require('../engine/output/html-export');
+const { getDefaultSettings } = require('../engine/core/settings-registry'); // **C-09 / D-131:** ערכת השערים בעלייה
 
 /** **03.11(ג) תיקון קטסטרופת התצוגה:** הזרקת BASE_CSS — מקור הכללים של העמודים
  * (טורים/שורות/פסים/עיטורים/שערים) המשמש את הייצוא העצמאי — גם לתצוגה החיה.
@@ -76,11 +77,27 @@ function pickBinaryFile(accept, cb) {
   inp.click();
 }
 
+// **ענף preview לצורך parity (engine/legacy-parity-preview-20261119):**
+// הענף מריץ את המנוע המאוחד בנתיב הַחַן של הַאַפַּלִיקָצִיה בלבד — אותן הגדרות מיובאות (IMUD),
+// אותם גופנים, אותן תבניות הערכה 40 — אך במנוע המאוחד. זהו צד הַהַשְוואה של המיילסטון — לא cutover.
+// בַּאַתְרורִית: האתר הציבורי ממשיך לעבוד עם המנוע המורשת; הענף הזה אינו מוזג לאחר שערי parity יוכחו.
+const BRANCH_ENGINE_PROFILE = 'unified';
+
+/** מידע בריאה עבור צ'יפ הפרופיל: build-info.json נכתב על ידי הַוּוַרְקְפְלוֹ (commit SHA + חותמת זמן). נתיב יחסי — עובד גם מתוך subpath של Pages. */
+async function fetchBuildInfo() {
+  try {
+    const r = await fetch('build-info.json');
+    if (!r.ok) return null;
+    const j = await r.json();
+    return (j && typeof j === 'object') ? j : null;
+  } catch (e) { return null; }
+}
+
 function boot() {
   const mount = document.getElementById('app');
   if (!mount) return;
   injectPageBaseCss();
-  const ASSET_VERSION = '2026-11-18-s9c3'; // cache-busting: מנע גרסה מיושנת מהמטמון אחרי פריסה
+  const ASSET_VERSION = '2026-12-02-d14'; // cache-busting: מנע גרסה מיושנת מהמטמון אחרי פריסה
   // **S5.2:** התעבורה מקבלת מפעל () => new Worker(url) במקום מופע קיים —
   // cancel/קריסה (terminate) נטרלו בעבר את המנוע לצמיתות; עכשיו הפוסט הבא
   // בונה מופע חדש מאותו URL (כולל ?v=). בלי זה כל בקשה אחרי ביטול הוחברה
@@ -92,9 +109,16 @@ function boot() {
   const settingsPersistence = (typeof window !== 'undefined' && window.localStorage)
     ? createSettingsPersistence(window.localStorage)
     : null;
+  const buildInfoPromise = fetchBuildInfo();
+  // **D-05 (השלמת השער — תצוגה = PDF):** גישה מאוחרת למנהל הגופנים המקומיים
+  // (נקשר אחרי יצירת האפליקציה — המנהל חוזר ב-API שלה). דרוש לייצוא PDF:
+  // גופן גוף מקומי חייב להיות מוטמע בבתים שלו ולא ליפול לברירת המחדל.
+  let localFontsApi = null;
   const app = createApp(document, {
     engineClient: engine,
-    engineVersion: ASSET_VERSION, // **S1-ה/U-2:** מזהה גרסת הנכסים (שתי החבילות נבנות יחד) — מוצג במידע הריצה
+    engineVersion: ASSET_VERSION,
+    branchEngineProfile: BRANCH_ENGINE_PROFILE, // **ענף preview:** unified בנתיב החן; בַּאַתְרוֹ main השורה אינה קיימת
+    branchBuildInfoPromise: buildInfoPromise, // **S1-ה/U-2:** מזהה גרסת הנכסים (שתי החבילות נבנות יחד) — מוצג במידע הריצה
     settingsPersistence, // **S6.1 (פער 2):** השתמרות הגדרות (SRS §17.1)
     fontStatus: (typeof document !== 'undefined' && document.fonts) ? 'loading' : 'ready',
     // **03.11:** ייצוא PDF/ZIP במנוע ה־Worker + הורדה בפועל בדפדפן
@@ -105,6 +129,14 @@ function boot() {
       else if (kind === 'zip') downloadBytes(name || 'book-project.zip', data, 'application/zip');
     },
     getExportFont: async (family) => {
+      // **D-05 (השלמת השער):** גופן מקומי (IndexedDB) — הבתים מהמנהל המקומי
+      // ולא מהספרייה המוטמעת; המדידה (Worker) וההטמעה בייצוא באותה משפחה —
+      // תצוגה = PDF. בלי זה גוף הטקסט בגופן מקומי נמדד במנוע נכון אך ה-PDF
+      // מוטמע בגופן ברירת המחדל (נמצא בבדיקה החיה של d9).
+      if (localFontsApi && typeof localFontsApi.has === 'function' && localFontsApi.has(family)) {
+        const bytes = await localFontsApi.ensureRegistered(family);
+        if (bytes && bytes.byteLength) return { name: family, bytes };
+      }
       // **03.11(ג):** הגוף המבוקש לא בספרייה (למשל שם אנגלי כשהקטלוג בעברית) —
       // נפילה מפורשת לגופן יציב מהסט המוטמע (ברירות מחדל בעברית של IMUD),
       // כך שייצוא PDF עובד מהקופסה גם בלי בחירת גופן מהספרייה. ההודעה מדווחת.
@@ -124,6 +156,9 @@ function boot() {
     imudLibrary: imud,
     onRequestTxtImport: () => pickFile('.txt,text/plain', (text) => app.onDocumentAction('import-txt', text)),
     onRequestDocxImport: () => pickBinaryFile('.docx', (bytes, name) => app.importDocxFile(bytes, name)), // **S11**
+    // **29.11 (השלמת D-121 — §7.4.1):** פתיחת פרויקט ZIP — חבילה מלאה כולל
+    // תמונות המסמך; הפענוח ב-Worker, ההחלה ב-app-shell.
+    onRequestProjectImport: () => pickBinaryFile('.zip,application/zip', (bytes, name) => app.openProjectZipFile(bytes, name)),
     onRequestExtensionsImport: () => pickFile('.json,application/json', (json) => app.extensions.importFromText(json, 'הרחבות.json')), // **S11**
     onSaveExtensions: (json) => downloadJson('tora-extensions.json', json), // **S11**
     onSaveTemplate: (json) => downloadJson('settings-template.json', json),
@@ -134,9 +169,17 @@ function boot() {
         alert('טעינת התבנית נכשלה: ' + (e && e.message ? e.message : e));
       }
     }),
+    // **D-117-ב:** הקובץ הגדול — הורדת _vl.txt מהאתר (לצד הבאנדלים; cache-buster
+    // כמו כל נכסי הגרסה). כשל רשת/404 נדחה בהודעה עברית ברורה ב-app-shell.
+    fetchVeryLongDocument: async () => {
+      const r = await fetch(`_vl.txt?v=${ASSET_VERSION}`);
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      return r.text();
+    },
     onDebugDownload: (json, pageIndex) => downloadJson(`page-debug-${pageIndex + 1}.json`, JSON.stringify(json, null, 2)),
     onOpenBuilder: () => { /* הבורר חי בפאנל ההגדרות (settings-panel) מאז 03.11 */ }
   });
+  localFontsApi = app.localFonts || null; // **D-05:** לייצוא PDF בגופן גוף מקומי
   mount.appendChild(app.root);
   // **S5.2:** נתיב כשל טעינה של ה-Worker — בעבר לא היה כלל: הסטטוס היה תקוע
   // ב"עמל…" לנצח בלי הודעה. הלקוח כבר דחה את ההבטחות שבטיסה (reject in-flight);
@@ -169,30 +212,25 @@ function boot() {
   // את האפליקציה בפרופיל המאוחד (PageModel renderer). זהו מתג ביקורת בלבד:
   // ברירת המחדל של המשתמש אינה משתנה (עמוד רגיל = legacy, כמו קודם).
   const auditUnified = /[?&]engine=unified\b/.test(String((typeof location !== 'undefined' && location && location.search) || ''));
-  const bootLegacy = !auditUnified && imud.loadFontCatalog().then(() => imud.loadLegacyDefaults());
-  (auditUnified ? Promise.resolve({ settings: {}, report: { note: 'unified-audit-boot' } }) : bootLegacy).then(async ({ settings: imported, report }) => {
-    // **S6.2 (בקשת משתמש — "האם כל העיטורים, שערים... יובאו?"): ערכת הנושא
-    // הפעילה של המקור.** ברירת המחדל של המקור היא active-theme-select =
-    // "json_theme_40" — כלומר עמודי השערים נולדים עם רקע מעוצב (שער ראשי/
-    // משנה/אחורי של ערכה 40), לא טקסט על רקע ריק. עד כאן ההגדרה מופתה כ-ui-state
-    // והושמטה — עכשיו היא ממומשת: פענוח מספר הערכה, רישום שלושת השערים
-    // בשני הצדדים (UI לתצוגה + Worker לייצוא) ומיזוג ההפניות להגדרות האתחול.
-    // כישלון (ספרייה חסרה) אינו חוסם — השערים נשארים טקסטואליים, מתועד.
+  // **C-09 / D-131 (שכבת ברירות מחדל אחת):** בעלייה אין עוד ייבוא IMUD — ברירות
+  // המחדל הן הרישום (settings-registry), זהות לערכי האתר. נטענים רק הגופנים
+  // (קטלוג, גופן החלון, גופן הכותרות) וערכת השערים שברישום (imud-theme-set =
+  // ערכה 40 של המקור — S6.2: שערים עם רקע מעוצב). ייבוא IMUD נשאר כמייבא
+  // לקבצי הגדרות ישנים ולכפתור «ברירות המקור» בלוח בלבד.
+  const bootDefaults = !auditUnified && imud.loadFontCatalog().then(() => imud.loadBootFonts());
+  (auditUnified ? Promise.resolve() : bootDefaults).then(async () => {
+    const imported = {};
     try {
-      const raw = imported && imported._imudRaw ? imported._imudRaw : {};
-      const m = String(raw['active-theme-select'] || '').match(/json_theme_(\d+)/);
-      if (m && typeof imud.ensureThemeSet === 'function') {
-        const refs = await imud.ensureThemeSet(Number(m[1]));
+      const setNo = auditUnified ? 0 : Number(getDefaultSettings()['imud-theme-set']);
+      if (setNo > 0 && typeof imud.ensureThemeSet === 'function') {
+        const refs = await imud.ensureThemeSet(setNo);
         if (refs && Object.keys(refs).length) Object.assign(imported, refs);
       }
     } catch (e) { /* ספריית השערים לא זמינה — שערים טקסטואליים, מתועד */ }
     return app.applyLegacyDefaults(imported, { source: 'boot', retypeset: false })
       .then(() => {
-        // **S6.2 (תיקון D):** אישור חיובי גלוי — המשתמש רואה שברירות המחדל
-        // המקוריות הוחלו בפועל (לא רק בשקט). בלי זה אין דרך לדעת שהאתחול
-        // הצליח עד לעימוד.
-        const fonts = report && report.mapped != null ? ` · ${report.mapped} הגדרות מהמקור` : '';
-        app.status.setNotice(`ברירות המחדל המקוריות הוחלו — גופנים, שערים וכותרות${fonts}.`);
+        // אישור גלוי שהאתחול הושלם (S6.2 תיקון D).
+        app.status.setNotice('ברירות המחדל הוחלו — גופנים, שערים וכותרות.');
       });
   }).then(() => {
     // **S6.1 (פער 2 — SRS §17.1):** אחרי החלת ברירות המחדל (הבסיס) — שחזור
@@ -203,6 +241,12 @@ function boot() {
       app.status.setNotice(`הוחלו ${restored.restored} הגדרות שמורות מהסשן הקודם.`);
     }
   }).then(() => {
+    // **D-10 / X-20:** פתיחת העורך — empty (ברירת המחדל, כמו היום) או sample:
+    // מסמך הבדיקה הקבוע נטען ומתעמד מיד בעלייה (פעולת מסמך מפורשת — נתיב F-06).
+    if (String(app.getSettings()['editor-startup']) === 'sample' && !(app.getText() || '').trim()) {
+      app.onGenerateTestDocument('fixed');
+      return;
+    }
     // עימוד מפורש רק אם כבר יש טקסט בעורך (עלייה עם מסמך שמור)
     if (app.getText && app.getText().trim()) retypesetWhenIdle();
   }).catch(() => { /* נכסים לא זמינים — ברירות RED, מתועד */ });

@@ -83,12 +83,62 @@
 
     const typeOfCls = (cls) => { const s = String(cls || ''); for (const t of TYPES) if (s.includes('page--' + t)) return t; return 'unknown'; };
 
-    // ── **S5.2:** גימטריה ← מספר — היפוך toHebrewNumber (folio.js) ──
-    // ט״ו/ט״ז נספרים טבעית (ט+ו=15); גרש בודד אחרי אות אחת = אות בודדת (א׳=1);
-    // גרש ואחריו אותיות נוספות = אלפים (ה׳תש״ב=5702); גרשיים מוסרים; נתמכות מסגרות
-    // (א) [א] ❖א❖ ◇א◇, קידומת "דף " (daf-hebrew) וספרות לועזיות (decimal).
+    // ── **S5.2:** גימטריה ← מספר — היפוך פורמט הפוליו ──
+    // **D-108 (19.11):** הפוליו המודפס חשוף — בלי גרש/גרשיים ובלי מפריד אלפים
+    // ('אקפ'=1180). מחרוזת חשופה עמומה באלפים: 'א' יכול להיות 1 או 1000, ו-'אקפ'
+    // נסכם 181 אך 181 הקנוני הוא 'קפא'. לכן הפענוח מחזיר **מועמדים קנוניים
+    // בלבד** — ערך שאינו מרוכב בדיוק כמו פורמט הפוליו אינו מועמד — ואי-העמימות
+    // של אלפים שלמים נפתרת בהקשר הרצף (atLeast = הגיליון הקודם). הכלי עצמאי
+    // בכוונה (מוזרק לדפדפן בלי המנוע) — ההתאמה ל-folio.toBareGematria נאכפת
+    // בבדיקות (d108-bare-folio: round-trip מלא).
+    // נתמכות מסגרות (א) [א] ❖א❖ ◇א◇, קידומת "דף " (daf-hebrew), ספרות לועזיות
+    // (decimal) וגם צורות היסטוריות עם גרש (א׳) וגרשיים (ט״ו, ה׳תש״ב=5702).
     const GEM = { 'א': 1, 'ב': 2, 'ג': 3, 'ד': 4, 'ה': 5, 'ו': 6, 'ז': 7, 'ח': 8, 'ט': 9, 'י': 10, 'כ': 20, 'ל': 30, 'מ': 40, 'נ': 50, 'ס': 60, 'ע': 70, 'פ': 80, 'צ': 90, 'ק': 100, 'ר': 200, 'ש': 300, 'ת': 400 };
-    function gematriaToNumber(txt) {
+    /** הרכבה חשופה — מקבילה ל-folio.toBareGematria (D-108). */
+    function composeBare(n) {
+      if (!Number.isInteger(n) || n <= 0) return '';
+      if (n === 15) return 'טו';
+      if (n === 16) return 'טז';
+      if (n >= 1000) return composeBare(Math.floor(n / 1000)) + composeBare(n % 1000);
+      const H = ['', 'ק', 'ר', 'ש', 'ת', 'תק', 'תר', 'תש', 'תת', 'תתק'];
+      const T = ['', 'י', 'כ', 'ל', 'מ', 'נ', 'ס', 'ע', 'פ', 'צ'];
+      const O = ['', 'א', 'ב', 'ג', 'ד', 'ה', 'ו', 'ז', 'ח', 'ט'];
+      let s = '';
+      const h = Math.floor(n / 100);
+      if (h > 0) { s += H[Math.min(h, 9)]; n %= 100; }
+      const t = Math.floor(n / 10), o = n % 10;
+      if (t === 1 && (o === 5 || o === 6)) s += (o === 5) ? 'טו' : 'טז';
+      else s += T[t] + O[o];
+      return s;
+    }
+    function sumLetters(str) {
+      let v = 0;
+      for (const ch of str) { const g = GEM[ch]; if (g == null) return null; v += g; }
+      return v;
+    }
+    /** כל הערכים שההרכבה החשופה הקנונית שלהם === המחרוזת (טווח העמודים עד
+     *  999,999 — שתי רמות אלפים; מעבר לזה אין לספרים משמעות). כולל
+     *  אלפים שלמים: 'א' מייצג גם 1 וגם 1000 — ההכרעה בהקשר (atLeast). */
+    function bareCandidates(s) {
+      const out = [];
+      const plain = sumLetters(s);
+      if (plain != null && plain >= 1 && composeBare(plain) === s) out.push(plain);
+      for (let i = 1; i < s.length; i++) {
+        const p = sumLetters(s.slice(0, i)), r = sumLetters(s.slice(i));
+        if (p == null || r == null || p < 1 || r < 1 || r >= 1000) continue;
+        const v = p * 1000 + r;
+        if (composeBare(v) === s && !out.includes(v)) out.push(v);
+      }
+      // אלפים שלמים (שארית 0): 'א'=1000, 'כב'=22000 — המחרוזת כולה היא חלק
+      // האלפים. בלי זה עמוד 1000 ('א') היה נפענח כ-1 ושובר את רצף הגיליונות.
+      if (plain != null && plain >= 1) {
+        const v = plain * 1000;
+        if (composeBare(v) === s && !out.includes(v)) out.push(v);
+      }
+      return out;
+    }
+    function gematriaToNumber(txt, opts) {
+      const atLeast = (opts && typeof opts.atLeast === 'number' && opts.atLeast >= 1) ? opts.atLeast : null;
       let s = String(txt == null ? '' : txt).trim();
       if (!s) return null;
       s = s.replace(/^דף\s*/u, '')
@@ -107,10 +157,17 @@
         for (const ch of s.slice(geresh + 1).replace(/\u05F4/g, '')) { const v = GEM[ch]; if (v == null) return null; rest += v; }
         return th * 1000 + rest;
       }
-      s = s.replace(/[\u05F3\u05F4]/g, '');
-      if (!s) return null;
+      const bare = s.replace(/[\u05F3\u05F4]/g, '');
+      if (!bare) return null;
+      // **D-108:** חשוף — מועמדים קנוניים בלבד; אלפים שלמים ('א'=1|1000) לפי הקשר
+      const cands = bareCandidates(bare);
+      if (cands.length) {
+        const ok = atLeast != null ? cands.filter(c => c >= atLeast) : cands;
+        return (ok.length ? ok : cands)[0];
+      }
+      // צורה לא-קנונית — סכום פשוט כרשת ביטחון (טקסט שאינו מפורמט הפוליו)
       let sum = 0;
-      for (const ch of s) { const v = GEM[ch]; if (v == null) return null; sum += v; }
+      for (const ch of bare) { const v = GEM[ch]; if (v == null) return null; sum += v; }
       return sum >= 1 ? sum : null;
     }
 
@@ -126,6 +183,9 @@
       const { cnt, S } = ctx;
       const idx = pg.i;
       if (pg.t === 'unknown') cnt('TYPE_UNKNOWN', { type: 'TYPE_UNKNOWN', severity: 'high', page: idx, detail: 'מסווג סוג העמוד לא זיהה אף מחלקת page--* (בעבר עבר בשקט)' });
+      if (pg.pagemodel && (pg.t === 'toc-general' || pg.t === 'toc-detail') && !(pg.tocRows || []).length) {
+        cnt('TOC_EMPTY', { type: 'TOC_EMPTY', severity: 'high', page: idx, detail: 'עמוד TOC של PageModel ללא שורות structural מוקרנות' });
+      }
       if (pg.header) {
         if (pg.header.bottom > FLOW_TOP + 0.5 || pg.header.top < -0.5) cnt('HEADER_POSITION', { type: 'HEADER_POSITION', severity: 'high', page: idx, top: Math.round(pg.header.top * 10) / 10, bottom: Math.round(pg.header.bottom * 10) / 10 });
       }
@@ -402,7 +462,10 @@
         let lastVal = null, lastIdx = null;
         for (const p of seq) {
           if (!p.folio || !p.folio.text) continue;
-          const v = gematriaToNumber(p.folio.text);
+          // **D-108:** atLeast=הגיליון הקודם — פותר את עמימות האלפים החשופים
+          // ('א' אחרי 999 = 1000, לא 1). גיליון יורד אמיתי עדיין נתפס: אם
+          // אין מועמד קנוני ≥ הקודם, חוזר הקטן והדלתא שלילית.
+          const v = gematriaToNumber(p.folio.text, { atLeast: lastVal });
           if (v == null) { cnt('FOLIO_SEQUENCE', { type: 'FOLIO_SEQUENCE', severity: 'high', page: p.i, text: p.folio.text, detail: 'טקסט גיליון לא ניתן לפענוח בגימטריה' }); continue; }
           if (lastVal != null) {
             const gap = p.i - lastIdx - 1;
@@ -583,7 +646,11 @@
         pages: seq.length, slots: meta.slots || seq.length, virtualized: !!meta.virtualized,
         sweep: meta.sweep || null, shaarPages: types.filter((t) => /shaar/.test(t)).length,
         bodyPagesWithHeader: (function () { const bp = seq.filter((p) => /regular|sign-open|preface|h3-spread|toc/.test(p.t)); return bp.filter((p) => p.header && p.header.text).length + '/' + bp.length; })(),
-        totalLines: seq.reduce((s, p) => s + (p.lines || 0), 0),
+        totalLines: seq.reduce((s, p) => s + (p.renderedLines != null ? p.renderedLines : (p.lines || 0)), 0),
+        columnLines: seq.reduce((s, p) => s + (p.lines || 0), 0),
+        spanningLines: seq.reduce((s, p) => s + (p.spanningLines || 0), 0),
+        structuralLines: seq.reduce((s, p) => s + (p.structuralLines || 0), 0),
+        shaarLines: seq.reduce((s, p) => s + (p.shaarLines || 0), 0),
         totalWords: seq.reduce((s, p) => s + (p.words || 0), 0),
         // **S70 (R9):** מילות גוף בלבד (ללא שורות ה-TOC המכפילות כותרות) — לרצפת הנפח
         bodyWords: seq.reduce((s, p) => s + ((p.words || 0) - (p.tocWords || 0)), 0),
@@ -675,7 +742,9 @@ if (typeof document !== 'undefined') {
     if (audited.has(idx)) return;
     const pr = R(pg);
     const origin = { x: pr.x, y: pr.y };
-    const info = { i: idx, t: audit.typeOfCls(pg.className), pw: Math.round(pr.w * 10) / 10, ph: Math.round(pr.h * 10) / 10, gates: 0, cols: [], bands: [], tocRows: [], fns: [], fnAreaN: 0, fnRuleN: 0, words: 0, dirOk: 0, dirBad: 0 };
+    const info = { i: idx, t: audit.typeOfCls(pg.className), pw: Math.round(pr.w * 10) / 10, ph: Math.round(pr.h * 10) / 10, gates: 0, cols: [], bands: [], tocRows: [], fns: [], fnAreaN: 0, fnRuleN: 0, words: 0, dirOk: 0, dirBad: 0,
+      pagemodel: /(?:^|\s)pmr-page(?:\s|$)/.test(String(pg.className)),
+      structuralLines: 0, structuralWords: 0, spanningLines: 0, spanningWords: 0, shaarLines: 0, shaarWords: 0 };
     audited.set(idx, info);
 
     const hdr = pg.querySelector('.running-head');
@@ -692,6 +761,18 @@ if (typeof document !== 'undefined') {
     }
     info.gates = [...pg.querySelectorAll('.band--gate')].filter((b) => (b.textContent || '').trim()).length;
     info.g = info.gates;
+    // שערי PageModel מציגים תוכן כשורות .line בתוך .shaar-content;
+    // ב-legacy הטקסט כבר נספר דרך .band ולכן אין לספור אותו פעמיים.
+    if (info.pagemodel) {
+      const shaarLines = [...pg.querySelectorAll('.shaar-content .line')];
+      info.shaarLines = shaarLines.length;
+      // SHAAR_EMPTY הוא בדיקת קיום תוכן שער, לא רק class של נתיב legacy.
+      // ב-PageModel שורות השער structural בתוך .shaar-content; סופרים אותן
+      // כגייטים רק כאשר אין band--gate (שלא ליצור כפילות).
+      if (!info.gates) info.gates = shaarLines.length;
+      info.g = info.gates;
+      for (const ln of shaarLines) { const nWords = wc(ln.textContent); info.words += nWords; info.shaarWords += nWords; }
+    }
 
     // פסים (כולל שערים) — תיבה + דיו + יישור
     for (const b of pg.querySelectorAll('.band')) {
@@ -701,6 +782,28 @@ if (typeof document !== 'undefined') {
       band.ink = inkOf(b, origin);
       info.bands.push(band);
       info.words += wc(b.textContent);
+    }
+
+    // **Iteration-006 (RC-P1 — עיוורון פסי הפרופיל המאוחד):** בנתיב ה-PageModel
+    // הפסים אינם בעלי מחלקת .band: פס חוצה-הטורים הוא .spanning-band ופס H3
+    // באמצע עמוד הוא .mid-bands — שניהם מיכלים ברמת העמוד, לא ילדי טור.
+    // בלי איסופם היו בדיקות הפטון (bandBetween ב-PITCH_UNIFORMITY וב-
+    // COLUMN_TOPS_ALIGN) עיוורות אליהם: נמדדו 188 הפרות PITCH שווא (פס H3
+    // בין שורות גוף עוקבות — pitch 63.4=21.44×2+פס — לא נראה לבדיקה) ו-9
+    // הפרות TOPS. אותה גיאומטריה בדיוק נאספת כאן; מילות ה-spanning נספרות
+    // כבר בספירת השורות להלן (בלי כפילות) — מילות ה-mid-bands נספרות כאן
+    // (הן תוכן H3 שלא נספר בשום מסלול אחר).
+    for (const b of pg.querySelectorAll('.spanning-band, .mid-bands')) {
+      if (!(b.textContent || '').trim()) continue;
+      const br = rel(R(b), origin);
+      const bcs = getComputedStyle(b);
+      const band = { cls: String(b.className), x: br.x, y: br.y, w: br.w, h: br.h, align: bcs.textAlign, text: (b.textContent || '').slice(0, 24), ink: null };
+      band.ink = inkOf(b, origin);
+      info.bands.push(band);
+      if (String(b.className).indexOf('mid-bands') >= 0) {
+        info.words += wc(b.textContent);
+        info.midBandLines = (info.midBandLines || 0) + b.querySelectorAll('.line').length;
+      }
     }
 
     // שורות תוכן-עניינים — מורשת: בנות של העמוד; מודרני: בתוך .toc-rows
@@ -713,6 +816,36 @@ if (typeof document !== 'undefined') {
       // **S70 (R9):** מילות ה-TOC נספרות בנפרד — הן כפילות של כותרות הגוף;
       // רצפת הנפח משתמשת ב-bodyWords כדש לא להיחלש את הבדיקה.
       info.tocWords = (info.tocWords || 0) + wc(rowEl.textContent);
+    }
+
+    // PageModel: שורות TOC הן .line מבניות ישירות תחת .pmr-page, לא .toc-row.
+    // פריטי inline בעלי אותו baseline מאוחדים לשורה לוגית אחת לבדיקת pitch.
+    if (info.pagemodel && (info.t === 'toc-general' || info.t === 'toc-detail') && !info.tocRows.length) {
+      const structuralRows = Array.from(pg.children || []).filter(el => el.classList && el.classList.contains('line'));
+      const modelRows = structuralRows.filter(el => !(el.classList && el.classList.contains('toc-title')));
+      info.tocInContainer = true; // גיאומטריית PageModel מוחלטת; תחום המתיחה של legacy אינו חל
+      info.structuralLines += structuralRows.length;
+      info.structuralTitleLines = structuralRows.length - modelRows.length;
+      const groups = new Map();
+      for (const titleEl of structuralRows.filter(el => el.classList && el.classList.contains('toc-title'))) {
+        const nWords = wc(titleEl.textContent);
+        info.words += nWords;
+        info.tocWords = (info.tocWords || 0) + nWords;
+        info.structuralWords += nWords;
+      }
+      for (const rowEl of modelRows) {
+        const rr = rel(R(rowEl), origin);
+        const nWords = wc(rowEl.textContent);
+        info.words += nWords;
+        info.tocWords = (info.tocWords || 0) + nWords;
+        info.structuralWords += nWords;
+        const key = Math.round(rr.y * 10) / 10;
+        let g = groups.get(key);
+        if (!g) { g = { x: rr.x, right: rr.x + rr.w, y: rr.y, h: rr.h, texts: [] }; groups.set(key, g); }
+        else { g.x = Math.min(g.x, rr.x); g.right = Math.max(g.right, rr.x + rr.w); g.h = Math.max(g.h, rr.h); }
+        g.texts.push((rowEl.textContent || '').trim());
+      }
+      for (const g of groups.values()) info.tocRows.push({ x: g.x, y: g.y, w: g.right - g.x, h: g.h, text: g.texts.join(' | ').slice(0, 48) });
     }
 
     // אזור הערות מודרני (.footnotes) + קו מפריד (.fn-rule)
@@ -803,6 +936,14 @@ if (typeof document !== 'undefined') {
       for (const l of (colRec.lines || [])) for (const m of l.markers) { info.mk += m.t; info.mkList.push(m.t); info.mkn++; }
     }
     info.lines = totalLines;
+    // H2/H3 בפס החוצה-טורים הם תוכן גוף ב-PageModel, אך אינם ילדי .column.
+    // סופרים אותם לנפח ולדיווח שורות, לא לחישובי איזון/פיץ' של הטורים.
+    if (info.pagemodel) {
+      const spanningLines = [...pg.querySelectorAll('.spanning-band > .line')];
+      info.spanningLines = spanningLines.length;
+      for (const ln of spanningLines) { const nWords = wc(ln.textContent); info.words += nWords; info.spanningWords += nWords; }
+    }
+    info.renderedLines = info.lines + info.structuralLines + info.spanningLines + info.shaarLines;
 
     // הערות שוליים (מורשת: בנות של העמוד) — תיבה + כל סמני הפתיחה שבתוכן
     // **S5.2 (27):** בזרימה רציפה כל ההערות של העמוד באלמנט אחד — המילה-הראשונה
@@ -818,18 +959,23 @@ if (typeof document !== 'undefined') {
     for (const f of fns) {
       const fr = rel(R(f), origin);
       const fcs = getComputedStyle(f);
-      const markers = [...f.querySelectorAll('.w--fnmarker')].map((m) => (m.textContent || '').trim()).filter(Boolean);
+      const continuationOf = f.getAttribute('data-continuation-of') || (f.dataset && f.dataset.continuationOf) || null;
+      const isContinuation = continuationOf != null || /fn--continuation/.test(String(f.className));
+      const visualMarkers = [...f.querySelectorAll('.w--fnmarker')].map((m) => (m.textContent || '').trim()).filter(Boolean);
+      // PageModel uses data-continuation-of rather than the legacy CSS class.
+      // Continuation rows are not new openings, even when they re-display a marker.
+      const markers = isContinuation ? [] : visualMarkers.slice();
       // נפילה (נתיב מודרני בלי ספאנים): המילה הראשונה של הטקסט. **S5.2 (תיקון
       // המשכים):** אלמנט המשך (.fn--continuation — מורשת block ומודרני כאחד) אינו
       // פתיחת-הערה ואסור לו לתרום סמן למולטיסט: במודרני ההמשך מציג את הסמן
       // בשנית (S7.1.3) ובמורשת block הוא נפתח ב-'(המשך)' בלבד — שניהם היו
       // מזייפים "סמן בהערות בלי סמן בגוף" (או כפילות). המולטיסט משווה
       // **פתיחות** מול סמני-גוף — המשכים מחוץ לאוכלוסייה מטבעם.
-      if (!markers.length && !/fn--continuation/.test(String(f.className))) {
+      if (!isContinuation && !markers.length) {
         const first = (f.textContent || '').trim().replace(/^\(המשך\)\s*/, '').split(/[\s\u200F]+/)[0] || '';
         if (first && !/^\(המשך\)$/.test(first)) markers.push(first);
       }
-      info.fns.push({ x: fr.x, y: fr.y, w: fr.w, h: fr.h, markers, text: (f.textContent || '').slice(0, 24), fs: parseFloat(fcs.fontSize) || 0 });
+      info.fns.push({ x: fr.x, y: fr.y, w: fr.w, h: fr.h, markers, visualMarkers, isContinuation, continuationOf, noteId: f.getAttribute('data-note-id') || (f.dataset && f.dataset.noteId) || null, anchor: f.getAttribute('data-anchor') || (f.dataset && f.dataset.anchor) || null, text: (f.textContent || '').slice(0, 24), fs: parseFloat(fcs.fontSize) || 0 });
       info.fnMk += markers.join('');
       info.fnMkList.push(...markers);
       info.words += wc(f.textContent);
@@ -906,7 +1052,10 @@ if (typeof document !== 'undefined') {
     h: p.header ? p.header.text : null, fo: p.folio ? p.folio.text : null,
     g: p.gates, colsN: p.cols.length, cols: p.cols.map((c) => ({ n: c.n, x: c.x, w: c.w, tops: c.tops, f: c.f, at: c.at, p: c.p })),
     fn: p.fns.length, fnMk: p.fnMk || '', fnMkList: p.fnMkList || [], mk: p.mk || '', mkList: p.mkList || [], mkn: p.mkn || 0,
-    colContent: p.colContent, lines: p.lines, words: p.words,
+    colContent: p.colContent, lines: p.lines, renderedLines: p.renderedLines, words: p.words,
+    spanningLines: p.spanningLines || 0, spanningWords: p.spanningWords || 0,
+    structuralLines: p.structuralLines || 0, structuralWords: p.structuralWords || 0,
+    shaarLines: p.shaarLines || 0, shaarWords: p.shaarWords || 0,
     tocRows: p.tocRows.length, fnAreaN: p.fnAreaN, fnRuleN: p.fnRuleN, gutter: p.gutter,
     sideNotes: p.sideNotes || [], enNotes: p.enNotes || []
   }));

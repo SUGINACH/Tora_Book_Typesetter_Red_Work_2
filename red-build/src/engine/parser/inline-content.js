@@ -61,9 +61,15 @@ function parseImagePayload(raw) {
   let resourcePath = payload;
   let align = null;
   let widthPct = null;
-  const suffix = resourcePath.match(/\.([lcr])(\d{1,3})$/i);
-  if (suffix) {
-    align = ({ l: 'left', c: 'center', r: 'right' })[suffix[1].toLowerCase()];
+  // **P1 DOCX-images (29.11):** האות (l/c/r) הפכה אופציונלית בסיומת —
+  // `#images/x.png.50#` = inline ברוחב 50% (בלי יישור); `#x.png.c50#` נשאר
+  // ממורזז; `#x.png#` נשאר inline בגודל טבעי. תחביר ישן נתמך מילולית.
+  // **T2.5 (30.11 — bands, D-107ג):** `b` = גלישה דו-צדדית — התמונה במרכז
+  // הטור והטקסט זורם משני צדדיה (BandSpec). אות חדשה כדי לא לשנות את
+  // הסמנטיקה המאומתת של `.c` (בלוק ממורכז — D-121; כפתור העורך מזריק .c50).
+  const suffix = resourcePath.match(/\.([lcrb]?)(\d{1,3})$/i);
+  if (suffix && (suffix[1] || suffix[2])) {
+    align = suffix[1] ? ({ l: 'left', c: 'center', r: 'right', b: 'band' })[suffix[1].toLowerCase()] : null;
     widthPct = Number(suffix[2]);
     resourcePath = resourcePath.slice(0, suffix.index);
   }

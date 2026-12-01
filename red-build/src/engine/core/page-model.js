@@ -26,10 +26,11 @@
  * דטרמיניזם: אין תאריך/אקראיות/מזהי ריצה; אותו קלט ⇒ אותו מודל ואותם hashes.
  */
 
-const crypto = require('crypto');
+const { sha256OfJsonArrayElements } = require('./canonical-hash');
 // **שלב 8 (§4.1):** materialization חד-פעמי — המנגנון הפנימי הטהור (לא
 // מקרין, לא מודד, לא מחליט; צורך LineModel + חותמות structural-stamps).
-const { materializeDocument } = require('./materialize');
+const { materializeDocument, materializePage } = require('./materialize');
+const { createMeasureRegistry } = require('./measure-registry');
 const { stampIsValid } = require('../layout/notes-model');
 
 /** גרסת הסכמה — עולה רק בשינוי חוזה שובר-צרכן (תכנית §7.1-10). */
@@ -41,7 +42,26 @@ const BOUNDS_TOLERANCE_PX = 1.5;
 /** סוגי שורות שאינן שורות טור-גוף ב-out.lines (הקרנות ייעודיות לפריטי עמוד). */
 const NON_BODY_LINE_KINDS = new Set(['side-note', 'info-box']);
 
-// ─── עזרי הקפאה עמוקה (immutable final model — §7.1-12) ───
+/**
+ * **Iteration-006 (RC-S1 — פס פתיחת-הסימן במודל העמוד):** חותמות-פס ברמת העמוד
+ * מההקרנה (materialize) שאין להן שורת-תוכנית בטורים — המתכנן מטביע אותן
+ * כחותמת עמוד (page.simanBand), לא כשורות זרימה. אם הן משתתפות במיפוי
+ * שורות-הגוף (ה-zip מול page.columns) הן מזיזות כל ציוות באחד: שורת הפס
+ * נכנסת לטור 0 עם גיאומטריית רוחב-מלא (552.3px) ומעל לראשית הטור
+ * (y=307.88 מול contentBox.top=391.45) — ובטור השני שורת-גוף עם גיאומטריית
+ * טור-0 מקבלת col=1 (נמדד: «את דברי הראשונים» right=−253px; LINE_OVERLAP
+ * 557px ב-DOM; ושורת הגוף האחרונה נפלטת ל-structural). הוכחה נוספת:
+ * מנוע המורשת טיפל בפס הסימן כ-pg.bands ברמת העמוד (y=307.88, tokenId:null)
+ * — לא כשורת טור. הן מסווגות כאן structural —
+ * מיקום מוחלט בקואורדינטות העמוד, כמו תוכן השער ושורות ה-TOC.
+ */
+const STAMPED_BAND_KINDS = new Set(['h2-siman']);
+
+// ─── עזרי הקפאה עמוקה (immutable final model — §7.1-12; D-143: עמוקה רק במצב אימות) ───
+
+let _verifyImmutability = false;
+function setVerifyImmutability(flag) { _verifyImmutability = flag === true; }
+function getVerifyImmutability() { return _verifyImmutability; }
 
 /**
  * הקפאה עמוקה: מערכים ואובייקטים מוקפאים רקורסיבית. מחזירה את השורש.
@@ -56,6 +76,22 @@ function deepFreeze(value) {
   }
   for (const key of Object.keys(value)) deepFreeze(value[key]);
   return Object.freeze(value);
+}
+
+/** **D-143:** הקפאת מעטפת המודל והעמודים ללא מעבר על מיליוני רשומות גליפים (ברירת מחדל);
+ * במצב `env.verifyImmutability === true` מופעלת `deepFreeze` מלאה לכל עומק. */
+function freezeModelShell(model) {
+  if (!model || typeof model !== 'object') return model;
+  if (model.meta && typeof model.meta === 'object') Object.freeze(model.meta);
+  if (model.document && typeof model.document === 'object') Object.freeze(model.document);
+  if (Array.isArray(model.pages)) {
+    for (let i = 0; i < model.pages.length; i++) {
+      const p = model.pages[i];
+      if (p && typeof p === 'object') Object.freeze(p);
+    }
+    Object.freeze(model.pages);
+  }
+  return Object.freeze(model);
 }
 
 /**
@@ -77,20 +113,22 @@ function buildPageModel(result, opts = {}) {
   const settings = result.settings;
   const pages = result.pages;
   const measure = opts.measure || null;
+  const measureFor = typeof opts.measureFor === 'function' ? opts.measureFor : null;
   const assetIds = opts.assets && opts.assets.ids instanceof Set ? opts.assets.ids : null;
   const diagnostics = [];
 
-  // (1) הקרנת fragments חד-פעמית — **שלב 8 ביקורת §3.1: מצב 'production'.**
+  // (1) הקרנת fragments חד-פעמית עמוד-אחר-עמוד (D-144 streaming) — **שלב 8 ביקורת §3.1: מצב 'production'.**
   // ההקרנה צורכת חותמות/LineModel בלבד; אסורה מדידת טקסט — כל חוסר נתון
   // מדווח ב-materializeFallbacks (מנוהל להלן כ-diagnostic + violation), ולא
   // מושחזר/מחושב מחדש במקרין. מוכח בבדיקת s8b (prototype-patch שזורק).
-  const projected = materializeDocument(result, settings, { measure, mode: 'production' });
-  // **ביקורת §3.1-6:** חשבונאות גלויה — כל נפילת materialization במסלול הייצור
-  // נכנסת ל-diagnostics של המודל ול-violations של האימות (לא רק מונה שקט).
-  const materializeFallbacks = projected.materializeFallbacks || [];
-  for (const fb of materializeFallbacks) {
-    diagnostics.push({ kind: 'materialize-fallback', ...fb });
-  }
+  const materializeFallbacks = [];
+  const releaseTransient = opts.releaseTransient === true;
+  const pageMatOpts = {
+    measure,
+    measureFor: measureFor || createMeasureRegistry(settings),
+    mode: 'production',
+    ...(releaseTransient ? { releaseTransient: true } : {})
+  };
 
   // (2) מיפוי זהות: כל שורת תוכנית → נציגותה במודל (token/part) — בסיס
   // הוכחת הכיסוי המלא ואפס-הכפילויות (§21-1).
@@ -107,7 +145,7 @@ function buildPageModel(result, opts = {}) {
 
   // (3) בניית העמודים: גיאומטריה סופית + זהות מקור + פריטי עמוד
   const modelPages = pages.map((page, pi) => {
-    const pp = projected.pages[pi];
+    const pp = materializePage(page, settings, pageMatOpts, materializeFallbacks);
     const tpl = page.template;
     const geo = {
       width: r2(tpl.width), height: r2(tpl.height),
@@ -144,14 +182,32 @@ function buildPageModel(result, opts = {}) {
         li++;
       }
     } else {
+      // **Iteration-006 (RC-S1):** חותמות-פס ברמת העמוד (h2-siman — פתיחת הסימן)
+      // מוקרנות בגיאומטריית עמוד מוחלטת ואין להן שורת-תוכנית בטורים —
+      // הן מוצבות כאן כ-structural (לפני הטורים, בסדר הקריאה של העמוד)
+      // ואינן משתתפות במיפוי שורות-הגוף. בלי זה הן הזיזו כל ציוות באחד
+      // (ראו STAMPED_BAND_KINDS למעלה).
+      for (const pl of ((pp && pp.lines) || [])) {
+        if (!STAMPED_BAND_KINDS.has(pl.kind)) continue;
+        lines.push(placeLine(pl, { gapBeforePx: 0, aqStretch: 1 }, { page: page.index, area: 'structural', col: -1, li: lines.length }));
+      }
       // שורות הגוף: out.lines נבנה בסדר "טור 0 ואז טור 1" ואז הקרנות פריטי-עמוד
       // (הערות-צד וכו') — מסננים את אלה שאינן שורות גוף וממפים בסדר.
-      const bodyProjected = ((pp && pp.lines) || []).filter(pl => !NON_BODY_LINE_KINDS.has(pl.kind));
+      const bodyProjected = ((pp && pp.lines) || []).filter(pl => !NON_BODY_LINE_KINDS.has(pl.kind) && !STAMPED_BAND_KINDS.has(pl.kind));
       // **פרוסה 2 (§4.2):** מילוי המיפוי שורת-תוכנית → שורת-מודל לפי אובייקט
       // (מדויק — טוקן אחד מתפרס על כמה שורות, וחיפוש לפי tokenId פגע במיקום התמונה).
       let cursor = 0;
       (page.columns || []).forEach((col, ci) => {
         col.forEach((ln) => {
+          // **Iteration-001 (legacy parity):** רשומות-צל/זנב של פס H3 —
+          // רזרבציות בלבד, אין להן הקרנה (אין דיו). מקבלות מציין projected:false
+          // במודל ואינן צורכות משבצת במיפוי שורות-הגוף — ההזחה נשארת מדויקת.
+          if (ln.h3BandShadow || ln.h3BandTail) {
+            const placedShadow = placeLine(null, ln, { page: page.index, area: 'column', col: ci, li: lines.length });
+            lines.push(placedShadow);
+            bodyLineOf.set(ln, placedShadow);
+            return;
+          }
           const pl = bodyProjected[cursor++];
           const placed = placeLine(pl, ln, { page: page.index, area: 'column', col: ci, li: lines.length });
           lines.push(placed);
@@ -222,6 +278,11 @@ function buildPageModel(result, opts = {}) {
           slots: (pp.header.slots || []).map(s2 => ({
             pos: s2.pos, align: s2.align || null, text: s2.text,
             x: r2(s2.x), w: r2(s2.w), sizePt: s2.sizePt != null ? s2.sizePt : null,
+            // **RC-HDR2-20261127:** בסיס פר-סלוט מהחותמת (GEO.HEADER_BASELINE —
+            // מעל קו המפריד) + ascentEm פר-סלוט חייבים לשרוד את הסריאליזציה:
+            // ה-PDF קורא את baselineY, ה-DOM מחשב top=baseline−ascent×size.
+            ...(s2.baselineY != null ? { baselineY: r2(s2.baselineY) } : {}),
+            ...(s2.ascentEm != null ? { ascentEm: s2.ascentEm } : {}),
             ...(s2.fontKey ? { fontKey: s2.fontKey } : {}),
             ...(s2.color ? { color: s2.color } : {})
           }))
@@ -263,8 +324,17 @@ function buildPageModel(result, opts = {}) {
             // (מההקרנה). הרנדרר מקבל x/y סופיים ואינו גוזר גאומטריה (§2.2).
             const colBox = (tpl.columns || [])[ci] || null;
             let fx = null;
+            // **T2.5/FLOAT-BOX-01 (30.11 — תיקון שורש):** עוגן הצד תוקן —
+            // side הוא 'start'/'end' (כיווני זרימה), לא 'left'/'right': ב-RTL,
+            // start = צד ימין (עוגן ימני) ו-end = צד שמאל (עוגן שמאלי). עד
+            // כאן כל צף שאינו 'left' (כלומר גם 'end') עוגן לימין — בדיוק לצד
+            // שהטקסט ה-RTL נצמד אליו ⇒ חפיפה שיטתית. 'left' ההיסטורי נשמר
+            // כעוגן שמאלי מילולית (תאימות לאחור לערכים ישנים).
             if (colBox && ml) {
-              fx = a.side === 'left' ? colBox.x : (colBox.x + colBox.w - (a.widthPx || 0));
+              // **T2.5 (band):** תמונת-band ממורכזת בטור — עוגן מרכזי.
+              fx = a.side === 'band'
+                ? (colBox.x + (colBox.w - (a.widthPx || 0)) / 2)
+                : ((a.side === 'end' || a.side === 'left') ? colBox.x : (colBox.x + colBox.w - (a.widthPx || 0)));
             }
             images.push({
               itemId: a.itemId, placement: 'float', side: a.side || null,
@@ -304,7 +374,29 @@ function buildPageModel(result, opts = {}) {
       });
     });
 
-    return {
+    // **P1 (D-107ג — תמונות בהערות שוליים תחתונות):** תמונות ההערות נכנסות לאותו
+    // מלאי (placement 'footnote') — ה-DOM וה-PDF מציירים את pg.images כולו,
+    // כך שההערות זוכות לאותו מסלול הטמעה/פתרון כמו תמונות הגוף (docImages).
+    for (const fn of footnotes) {
+      for (const im of (fn.images || [])) {
+        if (im.x == null || im.y == null) {
+          diagnostics.push({ kind: 'page-model-note-image-without-geometry', note: fn.noteId || null, page: page.index });
+          continue;
+        }
+        images.push({
+          itemId: null, placement: 'footnote',
+          noteId: fn.noteId || null,
+          side: null, align: 'center',
+          assetId: im.assetId != null ? im.assetId : null,
+          resourcePath: im.resourcePath != null ? im.resourcePath : null,
+          x: im.x, y: im.y, w: im.w, h: im.h,
+          lineId: null,
+          resolved: im.assetId != null ? (assetIds ? assetIds.has(im.assetId) : false) : false
+        });
+      }
+    }
+
+    const builtPage = {
       index: page.index,
       type: page.type,
       isRecto: page.isRecto === true,
@@ -315,7 +407,7 @@ function buildPageModel(result, opts = {}) {
       // **פרוסה 3 (§2.4):** תיבת השער (כרום העטיפה — variant + rect) ותוכן
       // עמודים מותאמים — מהתוכנית/ההקרנה; המקרינים קוראים ואינם גוזרים.
       ...(page.shaarLayout ? { shaar: { variant: page.type === 'shaar-main' ? 'main' : page.type === 'shaar-sub' ? 'sub' : 'back', box: { x: r2(page.shaarLayout.box.x), y: r2(page.shaarLayout.box.y), w: r2(page.shaarLayout.box.w), h: r2(page.shaarLayout.box.h) } } } : {}),
-      ...(pp && pp.custom ? { custom: { boxes: pp.custom.boxes.map(b => ({ x: r2(b.x), y: r2(b.y), w: r2(b.w), h: r2(b.h), text: b.text })), images: pp.custom.images.map(im => ({ x: r2(im.x), y: r2(im.y), w: r2(im.w), h: r2(im.h), src: im.src })) } } : {}),
+      // **D-14:** תוכן העמודים המותאמים זורם עכשיו דרך lines (תיבות ממודדות) ו-decorations (כרום+תמונות) — מקור אחד לשני המקרינים (עד כאן היה כאן mp.custom שהוצג ב-DOM בלבד ולא הגיע ל-PDF).
       lines,
       footnotes,
       sideNotes,
@@ -333,6 +425,8 @@ function buildPageModel(result, opts = {}) {
         // **פרוסה 5 (§4):** פעולות הציור שחושבו בהקרנה (svgToPdfOps) —
         // הכותב מהמודל אוסף אותן כמו שהכותב הקיים אוסף מהפרויקטור.
         ...(Array.isArray(d.pdfOps) ? { pdfOps: d.pdfOps } : {}),
+        // **D-12:** פרימיטיבים וקטוריים של קו/סמל מפריד — התצוגה מציירת מהם (תצוגה = PDF)
+        ...(Array.isArray(d.vector) && d.vector.length ? { vector: d.vector } : {}),
         ...(d.ink ? { ink: { ...d.ink } } : {}),
         ...(d.inkMissing ? { inkMissing: true } : {}),
         ...(d.natural ? { natural: { w: d.natural.w, h: d.natural.h } } : {}),
@@ -349,7 +443,33 @@ function buildPageModel(result, opts = {}) {
       folio,
       reservations: (page.reservations || []).map(r => ({ kind: r.kind, scope: r.scope, px: r2(r.px), reason: r.reason }))
     };
+    if (releaseTransient) {
+      if (page && page.spanning && Array.isArray(page.spanning.lines)) {
+        for (let i = 0; i < page.spanning.lines.length; i++) {
+          const lm = page.spanning.lines[i] && page.spanning.lines[i].lineModel;
+          if (lm) { lm.shaped = null; lm.fragments = null; lm.flow = null; lm.wordFrags = null; lm.glue = null; }
+        }
+      }
+      if (page && Array.isArray(page.columns)) {
+        for (let ci = 0; ci < page.columns.length; ci++) {
+          const col = page.columns[ci];
+          if (!Array.isArray(col)) continue;
+          for (let i = 0; i < col.length; i++) {
+            const lm = col[i] && col[i].lineModel;
+            if (lm) { lm.shaped = null; lm.fragments = null; lm.flow = null; lm.wordFrags = null; lm.glue = null; }
+          }
+        }
+      }
+    }
+    return builtPage;
   });
+
+  // **ביקורת §3.1-6:** חשבונאות גלויה — כל נפילת materialization במסלול הייצור
+  // נכנסת ל-diagnostics של המודל (באותו סדר כמו קודם) ול-violations של האימות.
+  if (materializeFallbacks.length) {
+    const fbDiags = materializeFallbacks.map(fb => ({ kind: 'materialize-fallback', ...fb }));
+    diagnostics.unshift(...fbDiags);
+  }
 
   // (4) אינטגריטי נכסים (§21-10): כל מזהה נכס שהוצהר — נפתר או מדווח מפורש
   // **פרוסה 2 (S8-DL1 חלקי — תיקון שורש):** עד כאן הלולאה קראה ln.lineModel.assets
@@ -397,8 +517,10 @@ function buildPageModel(result, opts = {}) {
     if (tp.type !== 'toc-general' && tp.type !== 'toc-detail') continue;
     const rows = (tp.tocLayout && tp.tocLayout.rows) || [];
     for (const row of rows) {
-      if (row.kind === 'group') {
-        for (const it of (row.items || [])) {
+      // **D-117 (זרם ה-TOC):** תיבות קישור פר-פריט (inlineItems/group/stream) —
+      // כל פריט זרם נושא את תיבת הקישור שלו; שורה ללא תיבות — קישור שורה.
+      if (Array.isArray(row.items) && row.items.length) {
+        for (const it of row.items) {
           if (it.targetPage != null) tocLinks.push({ page: tp.index, x: r2(it.x), y: r2(it.y), w: r2(it.w), h: r2(it.h), targetPage: it.targetPage });
         }
       } else if (row.targetPage != null) {
@@ -435,8 +557,10 @@ function buildPageModel(result, opts = {}) {
   model.geometryHash = geometryHashOf(model);
   model.contentHash = contentHashOf(model);
 
-  // (7) הקפאה עמוקה — המודל אינו משתנה עוד (§7.1-12)
-  deepFreeze(model);
+  // (7) הקפאה — במצב אימות (`env.verifyImmutability`) הקפאה עמוקה מלאה (§7.1-12);
+  // בברירת מחדל (D-143) הקפאת מעטפת המודל והעמודים ללא מעבר על מיליוני אובייקטי גליף.
+  if (_verifyImmutability) deepFreeze(model);
+  else freezeModelShell(model);
   return { model, validation };
 }
 
@@ -461,7 +585,10 @@ function placeLine(pl, srcLine, where) {
     || (pl && pl.tokenId != null ? pl.tokenId : null);
   const id = `p${where.page}.${where.area === 'spanning' ? 'sp' : (where.area === 'endnotes' ? 'en' : 'c' + where.col)}.${where.li}`;
   if (!pl) {
-    return { id, sourceTokenId: tok != null ? String(tok) : null, projected: false, ...where };
+    // **Iteration-001:** רשומת-צל (h3band-shadow) — רזרבציה מתוכננת ללא הקרנה;
+    // ה-kind נשמר כדי שהוולידטור יבחין בה מכשל הקרנה אמיתי. words ריק —
+    // כל צרכן שסופר מילים לא יישבר על שורה בלי הקרנה.
+    return { id, sourceTokenId: tok != null ? String(tok) : null, kind: (srcLine && srcLine.kind) || null, words: [], projected: false, ...where };
   }
   return {
     id,
@@ -469,6 +596,14 @@ function placeLine(pl, srcLine, where) {
     part: srcLine && srcLine.part != null ? srcLine.part : null,
     seq: srcLine && srcLine.seq != null ? srcLine.seq : null,
     kind: pl.kind || 'paragraph',
+    // **Iteration-001 (legacy parity):** דגל פס-H3 באמצע עמוד — גיאומטריית
+    // עמוד (המקרינים מציבים אותו ברמת העמוד, לא בתוך קופסת טור).
+    ...(pl.midBand ? { midBand: true } : {}),
+    // **Iteration-006 (RC-W1):** דגלי פסקת-חלון — שורות 0–1 נמדדו ברוחב
+    // מוקטן ושורה 0 נושאת את מילת-החלון; המקרינים (DOM/PDF) והאודיט
+    // זקוקים להם כדי לסמן line--window-wrap / w--window (כמו המורשת).
+    ...(pl.window ? { window: true, windowW: r2(pl.windowW) } : {}),
+    ...(pl.windowWords ? { windowWords: pl.windowWords } : {}),
     level: pl.level != null ? pl.level : null,
     isLast: pl.isLast === true,
     align: pl.align || null,
@@ -485,10 +620,28 @@ function placeLine(pl, srcLine, where) {
       ...(wd.fontKey != null ? { fontKey: wd.fontKey } : {}),
       ...(wd.baselineY != null ? { baselineY: r2(wd.baselineY) } : {}),
       ...(wd.color != null ? { color: wd.color } : {}),
-      ...(wd.mk ? { mk: true } : {})
+      ...(wd.mk ? { mk: true } : {}),
+      // **P1 (D-107ג — מילת-תמונה):** הדגל עולה למודל — המקרינים (DOM/PDF/
+      // HTML) מדלגים על ציור הטקסט; הדיו הוא התמונה עצמה. המילה נשמרת
+      // לגיאומטריה (page-model אוכל את x/w לתיבת התמונה) ולחשבונאות.
+      ...(wd.img ? { img: true } : {}),
+      // **C-02 (INLINE-TABLE-01 / S1-ARCH3):** קטעי גופן מעורבים במילה אחת
+      // (בנתיבי table/font-metrics כשאין sg; אפס שינוי ב-shaped ובמילים רגילות).
+      ...(Array.isArray(wd.parts) && wd.parts.length ? {
+        parts: wd.parts.map(pt => ({
+          text: pt.text,
+          ...(pt.fontKey != null ? { fontKey: pt.fontKey } : {}),
+          w: r2(pt.w)
+        }))
+      } : {}),
+      // **TYP-SHAPING-01 שלב E:** רשומת ה-glyph המעוצבת של המילה (אופט-אין —
+      // נוכחת רק תחת measure-impl='shaped'; נצרכת ע"י כותב ה-PDF, שלב F)
+      ...(wd.sg ? { sg: wd.sg } : {})
     })),
     projected: true,
     ...where,
+    // **TYP-SHAPING-01 שלב E:** טבלת הגופנים המעוצבים של השורה (אופט-אין)
+    ...(pl.shapedFonts && pl.shapedFonts.length ? { shapedFonts: pl.shapedFonts } : {}),
     // **פרוסה 3 (§2.2 — מאפייני עיצוב מהסמכות):** מחלקת הסגנון/משקל/ריווח-
     // אותיות של שורות מובנות (שערים) — עוברים מהחותמת למודל; המקרין קורא.
     ...(pl.cls ? { styleClass: String(pl.cls) } : {}),
@@ -521,8 +674,20 @@ function notePlacement(n, proj, where) {
       baselineY: wd.baselineY != null ? r2(wd.baselineY) : null,
       ...(wd.sizePt != null ? { sizePt: wd.sizePt } : {}),
       ...(wd.fontKey != null ? { fontKey: wd.fontKey } : {}),
-      ...(wd.color != null ? { color: wd.color } : {})
+      ...(wd.color != null ? { color: wd.color } : {}),
+      ...(wd.mk ? { mk: true } : {})
     })) : [],
+    // **P1 (D-107ג — תמונות בהערות שוליים):** גיאומטריה סופית מההקרנה — עולה
+    // גם למלאי התמונות של העמוד (placement 'footnote') כך ששלושת המקרינים
+    // מציירים מאותו מקור (כמו תמונות הגוף/הצפים).
+    images: proj && Array.isArray(proj.images) && proj.images.length
+      ? proj.images.map(im => ({
+          x: r2(im.x), y: r2(im.y), w: r2(im.w), h: r2(im.h),
+          resourcePath: im.resourcePath || null,
+          assetId: im.assetId || null,
+          lineIndex: im.lineIndex != null ? im.lineIndex : null
+        }))
+      : [],
     ...where
   };
 }
@@ -607,7 +772,12 @@ function validatePageModel(model, ctx = {}) {
   for (const page of model.pages) {
     for (const ln of page.lines) {
       if (ln.projected === false) {
-        violations.push({ code: 'line-not-projected', detail: `${page.index}:${ln.id}` });
+        // **Iteration-001 (legacy parity):** רשומת-צל של פס H3 היא רזרבציה
+        // מתוכננת — אין לה הקרנה מעצם הגדרתה (אין דיו). כל שורה אחרת שלא
+        // הוקרנה נותרת הפרה מלאה.
+        if (ln.kind !== 'h3band-shadow' && ln.kind !== 'h3band-tail') {
+          violations.push({ code: 'line-not-projected', detail: `${page.index}:${ln.id}` });
+        }
       } else if (ln.area !== 'endnotes' && ln.area !== 'structural' && ln.sourceTokenId == null) {
         violations.push({ code: 'line-without-source', detail: `${page.index}:${ln.id}` });
       } else if (ln.sourceTokenId != null && !tokenIds.has(ln.sourceTokenId)) {
@@ -699,25 +869,37 @@ function validatePageModel(model, ctx = {}) {
 
 /** geometryHash — טביעת-אצבע גיאומטרית: מיקומים וגדלים סופיים בלבד (בלי טקסט). */
 function geometryHashOf(model) {
-  const canon = model.pages.map(p => ({
-    i: p.index, t: p.type,
-    l: p.lines.map(l => l.projected === false ? '∅' : `${l.id}:${l.x},${l.y},${l.w},${l.h},${l.baselineY}:${(l.words || []).map(w => `${Math.round(w.x * 10) / 10}+${Math.round(w.w * 10) / 10}`).join(',')}`),
-    fn: p.footnotes.map(n => `${n.noteId}:${n.x},${n.y},${n.w},${n.h}`),
-    sn: p.sideNotes.map(s => `${s.noteId}:${s.x},${s.yTop},${s.heightPx}`),
-    d: (p.decorations || []).map(d => `${d.kind}:${d.x},${d.y},${d.w},${d.h}`)
-  }));
-  return crypto.createHash('sha256').update(JSON.stringify(canon), 'utf8').digest('hex');
+  // **תיקון "Invalid string length" (מסמכים גדולים):** האש אינקרמנטלי עמוד-עמוד —
+  // זהות בתים מלאה עם JSON.stringify(canon) הישן, בלי למרטיאלז מחרוזת בגודל
+  // המודל כולו (V8: ~512MB תווים הסף — RangeError שהפיל מסמכים גדולים בסוף
+  // העימוד, אחרי דקות של עבודת פריסה).
+  return sha256OfJsonArrayElements((function* canonPages() {
+    for (const p of model.pages) {
+      yield {
+        i: p.index, t: p.type,
+        l: p.lines.map(l => l.projected === false ? '∅' : `${l.id}:${l.x},${l.y},${l.w},${l.h},${l.baselineY}:${(l.words || []).map(w => `${Math.round(w.x * 10) / 10}+${Math.round(w.w * 10) / 10}`).join(',')}`),
+        fn: p.footnotes.map(n => `${n.noteId}:${n.x},${n.y},${n.w},${n.h}`),
+        sn: p.sideNotes.map(s => `${s.noteId}:${s.x},${s.yTop},${s.heightPx}`),
+        d: (p.decorations || []).map(d => `${d.kind}:${d.x},${d.y},${d.w},${d.h}`)
+      };
+    }
+  })());
 }
 
 /** contentHash — הוכחת שימור מקור ברמת המודל הסופי (טקסט השורות בסדר הקריאה). */
 function contentHashOf(model) {
-  const canon = model.pages.map(p => ({
-    i: p.index,
-    l: p.lines.map(l => (l.words || []).map(w => w.text).join('\u00A7')),
-    fn: p.footnotes.map(n => `${n.marker || ''}§${n.text}`),
-    sn: p.sideNotes.map(s => s.text)
-  }));
-  return crypto.createHash('sha256').update(JSON.stringify(canon), 'utf8').digest('hex');
+  // **תיקון "Invalid string length":** כמו geometryHashOf — אינקרמנטלי, בלי
+  // מחרוזת קנון אחת ענקית; זהות בתים עם הייצוג הישן נשמרת.
+  return sha256OfJsonArrayElements((function* canonPages() {
+    for (const p of model.pages) {
+      yield {
+        i: p.index,
+        l: p.lines.map(l => (l.words || []).map(w => w.text).join('\u00A7')),
+        fn: p.footnotes.map(n => `${n.marker || ''}§${n.text}`),
+        sn: p.sideNotes.map(s => s.text)
+      };
+    }
+  })());
 }
 
 module.exports = {
@@ -725,6 +907,8 @@ module.exports = {
   buildPageModel,
   validatePageModel,
   deepFreeze,
+  setVerifyImmutability,
+  getVerifyImmutability,
   geometryHashOf,
   contentHashOf
 };

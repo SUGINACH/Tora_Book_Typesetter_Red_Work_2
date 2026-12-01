@@ -20,6 +20,52 @@ const SHAAR_BACK_SEGMENTS = ['frame', 'title-box', 'body-box', 'footer-ornament'
 /** 3 סוגי העמודים לרקעים (REQ-ORN-08). */
 const BACKGROUND_PAGE_CLASSES = ['regular', 'preface-open', 'sign-open'];
 
+/** **D-13 (G-4 / R-33 / פניות V20):** 6 תפקידי עמוד לרקעים. */
+const BACKGROUND_ROLES = ['regular', 'toc-first', 'toc-last', 'toc-regular', 'h0-open', 'h2-open'];
+
+/** **D-13:** תפקיד הרקע של עמוד — מקור יחיד: עמודי תוכן-העניינים (toc-*) לפי
+ * גבולות הרצף (ראשון/אחרון/רגיל — ראשון גובר כשהתוכן עמוד אחד); פתיחת H0
+ * ‏(preface+chapterOpening); פתיחת H2 ‏(sign-open); כל השאר — טקסט רגיל.
+ * עמודי שער נפסלים בחותמת עצמם (כמו הרקע הוותיק). */
+function backgroundRoleForPage(page, index, firstToc, lastToc) {
+  const t = (page && page.type) || '';
+  if (/^toc-/.test(t)) {
+    if (firstToc >= 0 && index === firstToc) return 'toc-first';
+    if (lastToc >= 0 && index === lastToc) return 'toc-last';
+    return 'toc-regular';
+  }
+  if (t === 'preface' && page.chapterOpening) return 'h0-open';
+  if (t === 'sign-open') return 'h2-open';
+  return 'regular';
+}
+
+/** **D-13:** תכנון רקע לפי תפקיד — 4 מצבים (none/color/texture/image).
+ * ‏color: הצבע מעורבב מעל לבן (בסיס העמוד) לפי האטימות עוד בתכנון — דיו
+ * אחיד וזהה בדיוק בתצוגה וב-PDF (אין צורך בערוץ אלפא נפרד). texture/image:
+ * הנכס עם אטימות (ערבוב בהרכבת הרסטר ב-PDF; ‏CSS opacity ב-DOM — שווי־ערך
+ * מעל לבן) והתאמה (fit): ‏tile למרקם (ריצוף בגודל הטבעי) ‏/ fill לתמונה.
+ * @returns {{mode:string,color:number[]|null,image:string|null,opacity:number,fit:string|null}|null}
+ * ‏null = אין רקע (כולל mode=none — ברירת המחדל שומרת את הפלט). */
+function planRoleBackground(role, settings) {
+  const mode = settings[`page-bg-${role}-mode`];
+  if (mode !== 'color' && mode !== 'texture' && mode !== 'image') return null;
+  const pct = Number(settings[`page-bg-${role}-opacity`]);
+  const a = Math.max(0, Math.min(1, (Number.isFinite(pct) ? pct : 15) / 100));
+  if (mode === 'color') {
+    const m = /^#?([0-9a-fA-F]{6})$/.exec(String(settings[`page-bg-${role}-color`] || '').trim());
+    if (!m) return null;
+    const n = parseInt(m[1], 16);
+    const blend = (v) => 1 - (1 - v) * a; // ערבוב מעל לבן — אותו דיו בשני המקרינים
+    return {
+      mode, color: [blend(((n >> 16) & 255) / 255), blend(((n >> 8) & 255) / 255), blend((n & 255) / 255)],
+      image: null, opacity: a, fit: null
+    };
+  }
+  const image = settings[`page-bg-${role}-image`] || '';
+  if (!image) return null;
+  return { mode, color: null, image, opacity: a, fit: mode === 'texture' ? 'tile' : 'fill' };
+}
+
 const { MM_TO_PX } = require('../layout/page-templates');
 
 /** תנאי התאמת סוג־עמוד למחלקת רקע. */
@@ -125,5 +171,6 @@ function applyDecorationSlots(rootEl, doc, slots) {
 
 module.exports = {
   planDecorations, applyDecorationSlots, planBackground, backgroundClassForPage,
-  SHAAR_BACK_SEGMENTS, BACKGROUND_PAGE_CLASSES
+  backgroundRoleForPage, planRoleBackground,
+  SHAAR_BACK_SEGMENTS, BACKGROUND_PAGE_CLASSES, BACKGROUND_ROLES
 };

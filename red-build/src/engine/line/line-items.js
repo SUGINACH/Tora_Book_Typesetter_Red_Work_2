@@ -1,5 +1,6 @@
 // src/engine/line/line-items.js — LineItem contract קנוני + בנאי הרצף (שלב 4, §4.1-1..3)
 'use strict';
+const { fnMarkerBodySizePt } = require('../typography/note-marker-style'); // D-02 (N-6)
 
 /**
  * **חוזה:** spec/00 §4.1-1 — "Line Item contract אחיד: box/glue/penalty או ייצוג
@@ -74,14 +75,18 @@ function baseStyleOf(settings, kind, level) {
     family = s[`heading-${level}-font`] || family;
   }
   const prof = familyWidthProfileOf(family, s);
+  // For h4, h5, h6 use 1.45 pitch (headingItemH) instead of body line-height (1.34)
+  // This matches the legacy engine and the mathematical audit expectations (S4.24).
+  const headingPitch = (kind === 'heading' && level >= 4) ? 1.45
+    : (Number.isFinite(s['body-line-height']) ? s['body-line-height'] : 1.34);
   return {
     sizePt,
     // **חוזה H3 (D-S2H3/CSS parity):** שורות כותרת 3 ב-line-height 1.22 של
     // ה-CSS המקורי — לא body-line-height הכללי. מקור יחיד: core/h3-contract.
     lineHeight: (kind === 'heading' && level === 3)
       ? H3_CONTRACT_LINE_HEIGHT
-      : (Number.isFinite(s['body-line-height']) ? s['body-line-height'] : 1.34),
-    fnSize: Number.isFinite(s['f-note-body-size-pt']) ? s['f-note-body-size-pt'] : 8,
+      : headingPitch,
+    fnSize: fnMarkerBodySizePt(s), // D-02 (N-6)
     family,
     defaultFamily: s['body-font'] || null,
     ...(prof ? { familyFactor: prof.factor, familyUnknownFloor: prof.floor } : {})
@@ -123,7 +128,7 @@ function buildLineSequences(model, ctx = {}) {
   const base = {
     bodySize: Number.isFinite(settings['body-font-size-pt']) ? settings['body-font-size-pt'] : 12,
     lineHeight: Number.isFinite(settings['body-line-height']) ? settings['body-line-height'] : 1.34,
-    fnSize: Number.isFinite(settings['f-note-body-size-pt']) ? settings['f-note-body-size-pt'] : 8,
+    fnSize: fnMarkerBodySizePt(settings), // D-02 (N-6)
     defaultFamily: settings['body-font'] || null
   };
   const sequences = [];
@@ -154,7 +159,7 @@ function buildLineSequences(model, ctx = {}) {
   const fnBase = {
     bodySize: Number.isFinite(settings['f-note-body-size-pt']) ? settings['f-note-body-size-pt'] : 8,
     lineHeight: 1.2,
-    fnSize: Number.isFinite(settings['f-note-body-size-pt']) ? settings['f-note-body-size-pt'] : 8,
+    fnSize: fnMarkerBodySizePt(settings), // D-02 (N-6)
     defaultFamily: settings['f-note-body-font'] || settings['body-font'] || null
   };
   for (const note of (model.notes || [])) {
@@ -196,7 +201,7 @@ function buildContainerSequence(cont, ctx = {}, opts = {}) {
   const base = opts.base || {
     bodySize: Number.isFinite(settings['body-font-size-pt']) ? settings['body-font-size-pt'] : 12,
     lineHeight: Number.isFinite(settings['body-line-height']) ? settings['body-line-height'] : 1.34,
-    fnSize: Number.isFinite(settings['f-note-body-size-pt']) ? settings['f-note-body-size-pt'] : 8,
+    fnSize: fnMarkerBodySizePt(settings), // D-02 (N-6)
     defaultFamily: settings['body-font'] || null
   };
   const blockId = cont.id;
@@ -206,6 +211,11 @@ function buildContainerSequence(cont, ctx = {}, opts = {}) {
     baseStyle: cont.baseStyle || null,
     wordStyleOf: typeof cont.wordStyleOf === 'function' ? cont.wordStyleOf : null
   };
+  // **TYP-SHAPING-01 (Stage C, 29.11):** ספק shaping פעיל רק תחת
+  // measure-impl='shaped' (ה-pipeline בונה ומזרים דרך ctx). ברירת המחדל —
+  // null: אין itemization, אין shapedRef, פלט זהה-ביטים לקודם.
+  const shapingProvider = ctx.shapingProvider || null;
+  if (shapingProvider) env.__shapingProvider = shapingProvider;
   const items = (cont.items || []).length ? cont.items : [];
   if (!items.length) return null;
 
@@ -214,6 +224,15 @@ function buildContainerSequence(cont, ctx = {}, opts = {}) {
   const rejected = [];
   for (const it of items) {
     if (it.kind === 'text') {
+      // **TYP-SHAPING-01 (Stage A+C):** itemization+shaping לפני הפיצול למילים
+      // (נקודת ההכנסה הקנונית של החוזה). כישלון — exception מקודד שעולה ל-typeset
+      // (אין פילבק שקט למדידה אחרת). familyOverride — כותרות (S4.26).
+      if (shapingProvider && it.payload && Array.isArray(it.payload.runs) && it.payload.runs.length) {
+        shapingProvider.shapeTextItem(it, {
+          defaultFamily: (env.base && env.base.defaultFamily) || null,
+          familyOverride: (env.baseStyle && env.baseStyle.familyOverridesRuns && env.baseStyle.family) || null
+        });
+      }
       splitTextItem(it, env, boxes, rejected);
     } else if (it.kind === 'noteMarker' || it.kind === 'image' || it.kind === 'atomicToken' || it.kind === 'anchor' || it.kind === 'glue' || it.kind === 'penalty' || (it.kind && (it.kind === 'custom' || it.kind.startsWith('custom:')))) {
       boxes.push({ source: it, word: null, joinedToPrev: false });
@@ -386,7 +405,17 @@ function boxItemFor(b, env) {
     const wordItemId = `${src.id}#w@${docStart}-${docEnd}`;
     const runsPayload = b.word.fragments.map((f) => ({ text: f.text, fontFamily: f.fontFamily || (style && style.family) || undefined }));
     const measureStyle = wordStyleFor(style, b.word.fragments);
-    const m = measuredVia({ id: wordItemId, kind: 'text', payload: { runs: runsPayload } }, measureStyle, env);
+    // **TYP-SHAPING-01 (Stage C):** פרוסות ה-shaping של המילה מצורפות לפריט
+    // ונצרכות על ידי measureItem בלבד (מקור מדידה אחד; שום רוחב אינו
+    // מחושב כאן). ללא ספק/רשומה — הפריט נשאר בדיוק כפי שהיה.
+    const wordPayload = { runs: runsPayload };
+    if (env.__shapingProvider) {
+      const shapedRec = env.__shapingProvider.shapedRecordFor(src);
+      if (shapedRec) {
+        wordPayload.shapedRef = env.__shapingProvider.shapedRefForFragments(shapedRec, b.word.fragments);
+      }
+    }
+    const m = measuredVia({ id: wordItemId, kind: 'text', payload: wordPayload }, measureStyle, env);
     const fragments = b.word.fragments.map((f, k) => ({
       itemId: wordItemId,
       runIndex: f.runIndex,
@@ -640,6 +669,13 @@ function styleForContainer(env, box) {
  * inline אינן גוברות במדידה; family המקורי נשמר בפרגמנט (אין אובדן נתון). */
 function wordStyleFor(style, fragments) {
   const base0 = (style && style.fontIds && style.fontIds[0]) || null;
+  if (fragments.length === 1 && style && Array.isArray(style.fontIds) && style.fontIds.length === 1) {
+    const f0 = fragments[0];
+    const id0 = (style.familyOverridesRuns
+      ? fontResolver.fontIdOfAlias(style.family || '')
+      : fontResolver.fontIdOfAlias(f0.fontFamily || style.family || '')) || base0;
+    if (id0 === base0) return style;
+  }
   const ids = fragments.map((f) => {
     if (style && style.familyOverridesRuns) {
       return fontResolver.fontIdOfAlias(style.family || '') || base0;

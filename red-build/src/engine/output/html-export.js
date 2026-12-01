@@ -61,9 +61,14 @@ html,body,.page,.line,.rh,.band,.footnote,.footnotes,.endnote-note,.endnote-list
    "הקדמה" נדבקת לקצה הימני — אסימטריה 494px). :not(.band) מחזיר את
    המרכוז; רינדור ה-DOM גם קובע text-align-last:auto ישירות ב-mkLine. */
 .band{text-align-last:auto}
-.running-head{display:flex;width:100%}
-.head--sep-gray{border-bottom:1px solid #999}
-.head--sep-black{border-bottom:1.5px solid #000}
+/* **W-2 (השלמת כריתת 9c.4, 27.11 — F-3.1/F-3.4):** כללי ההקרנה של ראנדרר
+   המורשת הוסרו מכאן (.running-head{display:flex} + .head--sep-gray/black).
+   מקור הקו המפריד האמיתי בנתיב המאוחד הוא עיטור hdr-rule מ-gate-design
+   (נצבע ב-PageModel — ב-DOM החי וב-PDF כאחד); מיכל הכותרת של המקרין
+   (pagemodel-dom-renderer) נושא position/left/width/height inline וסלוטיו
+   אבסולוטיים — ה-flex לא פעל מעולם בנתיב זה. class ה-head--sep-* נשאר
+   על האלמנט כסמנטיקה חיה בלבד (F-3.2) — בלי כלל CSS, כדי שתיקון שם
+   המפתח לא יצייר קו-שני פנטום בתחתית המיכל. */
 .footnotes{position:absolute;bottom:8px;left:12px;right:12px;border-top:1px solid transparent;font-size:.8em}
 .footnotes--continuous{border-top:none}
 .fn-rule--regular{border-top:1px solid #000;height:0}
@@ -144,16 +149,19 @@ html,body,.page,.line,.rh,.band,.footnote,.footnotes,.endnote-note,.endnote-list
 /* **03.11(ד) — תוכן מובנה של עמודי השער (פורט CSS המקור):** */
 .shaar-content{position:absolute;display:flex;flex-direction:column;justify-content:space-between;align-items:center;text-align:center;z-index:20}
 .shaar-content--sub,.shaar-content--back{justify-content:center}
-.bsd-header{font-family:'David Libre',serif;font-size:15pt;letter-spacing:5px;font-weight:700;margin-bottom:40px}
+.bsd-header{font-family:'David Libre',serif;font-size:15pt;letter-spacing:5px;margin-bottom:40px}
 .book-title-main{line-height:1.1;margin:10px 0 40px 0;font-weight:400}
 .shaar-content--sub .book-title-main,.shaar-content--back .book-title-main{margin:10px 0 15px 0}
-.book-subtitle{font-weight:700;line-height:1.25}
+/* **Iteration-003 (parity משקל):** המשקל בא מדגל ה-bold של הבלוק (מוטבע
+   inline) — לא מה-CSS; כך IMUD (רגיל בייחוס) ו-DP (מודגש) חולקים כלל
+   אחד בלי סתירת פרופילים. */
+.book-subtitle{line-height:1.25}
 .shaar-crown{width:180px;height:24px;margin:12px auto}
 .shaar-crown svg{width:100%;height:100%;display:block}
 .book-description{line-height:1.5;max-width:65%;margin:10px auto}
-.book-sections-summary{line-height:1.5;border-top:1px solid #ccc;border-bottom:1px solid #ccc;padding:6px 12px;margin:8px 0;font-weight:700}
+.book-sections-summary{line-height:1.5;border-top:1px solid #ccc;border-bottom:1px solid #ccc;padding:6px 12px;margin:8px 0}
 .author-block{line-height:1.3}
-.publication-footer{font-weight:700;letter-spacing:1px}
+.publication-footer{letter-spacing:1px}
 .back-shaar-text-line{font-size:10.5pt;line-height:1.6;max-width:90%;margin:10px auto;color:#333}
 .book-title-main--back{font-size:36pt}
 .cs-counter{display:inline-block;min-width:1.4em;margin-inline-end:6px;font-weight:700;opacity:.7;font-size:.85em}
@@ -165,7 +173,9 @@ html,body,.page,.line,.rh,.band,.footnote,.footnotes,.endnote-note,.endnote-list
 
 /** בניית מסמך HTML עצמאי מעמודי ה‑DOM שכבר רוכמו (string-level; עובד גם Node-side). */
 function buildStandaloneHtml(pagesHtml, settings, meta = {}) {
-  const title = meta.title || settings['book-name'] || 'ספר';
+  // **W-7 (F-4.1, 27.11):** 'book-name' הוא מפתח-רפאים (מעולם לא נרשם/הוצב) —
+  // המקור הרשום לשם הספר הוא imud-book-title.
+  const title = meta.title || settings['imud-book-title'] || 'ספר';
   // **S12 (REQ-EXP-02):** כללי @page מרישום גדלי העמוד — הדפסה מדויקת מהקובץ העצמאי (אין רשת)
   const pageRules = meta.pageRules || '';
   // **03.11:** @font-face מוטמעים (data-URI) — מסופקים מה-UI; עוברים את offline-guard (אין http)

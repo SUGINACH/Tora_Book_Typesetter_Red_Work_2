@@ -23,16 +23,24 @@ const L = {
   'page-num-initial-value': 'ערך התחלתי של מספור', 'page-num-start-idx': 'עמוד תחילת התצוגה (סוד)',
   // **S73 (גופן/גודל/צבע גיליון + צבע פר-גופן):** תוויות ההגדרות החדשות
   'page-num-font': 'גופן מספר העמוד (ריק = גוף)', 'page-num-size-pt': 'גודל מספר העמוד (pt)',
+  // **D-118 (הכרעה #1):** גרשיים במספור הגימטריה — גיליון וסמני הערות כאחד
+  'gematria-geresh': 'גרשיים במספור גימטריה (גיליון וסמני הערות)',
   'page-num-color': 'צבע מספר העמוד',
   'body-color': 'צבע גוף הטקסט', 'first-word-color': 'צבע מילה ראשונה',
   'dh-color': 'צבע דיבור־המתחיל', 'heading-0-body-color': 'צבע גוף ההקדמה',
   'endnote-title-color': 'צבע כותרת עמודי ההערות',
   'f-note-body-color': 'צבע גוף הערת־שוליים', 's-note-body-color': 'צבע גוף הערת־צד',
-  'count-shaar-pages': 'מניית עמודי שער במספור', 'count-toc-pages': 'מניית עמודי תוכן־עניינים',
-  'count-endnote-pages': 'מניית עמודי הערות־סיום',
+  // **D-125 (Q-11) — בחירה כפולה בלוח: (1) מי נספר; (2) מי מציג:**
+  'count-shaar-pages': 'שער ראשי — נספר במספור', 'count-shaar-back-pages': 'שער אחורי — נספר במספור',
+  'count-shaar-sub-pages': 'שער משנה — נספר במספור', 'count-toc-pages': 'תוכן עניינים — נספר במספור',
+  'count-blank-pages': 'עמודים ריקים — נספרים במספור', 'count-endnote-pages': 'מניית עמודי הערות־סיום',
+  'show-folio-shaar-main': 'שער ראשי — הצגת מספר העמוד (כשנספר)', 'show-folio-shaar-back': 'שער אחורי — הצגת מספר העמוד (כשנספר)',
+  'show-folio-shaar-sub': 'שער משנה — הצגת מספר העמוד (כשנספר)', 'show-folio-blank': 'עמודים ריקים — הצגת מספר העמוד (כשנספרים)',
   // TYPO
   'body-font': 'גופן גוף הטקסט', 'body-font-size-pt': 'גודל גוף הטקסט (pt)',
-  'body-line-height': 'גובה שורה (יחס)', 'paren-style-scale': 'סקאלת סוגריים',
+  'body-line-height': 'גובה שורה (יחס)', 'paren-style-scale': 'סקאלת סוגריים', 'paren-font': 'גופן הטקסט בסוגריים (ריק = גוף)',
+  // **D-02 (N-6):** סמן ההערה
+  'footnote-marker-superscript': 'סמן הערה בגוף — כתב עילי', 'footnote-marker-body-size-pt': 'גודל סמן ההערה בגוף (pt)', 'footnote-marker-list-size-pt': 'גודל סמן ההערה ברשימה (pt; 0 = כמו גוף ההערה)',
   'first-word-mode': 'אופן מילה ראשונה', 'first-word-length': 'אורך מילה ראשונה (מילים)',
   'first-word-font': 'גופן מילה ראשונה',
   'first-word-threshold-lines': 'סף שורות למילה ראשונה', 'first-word-align-cap-top': 'יישור מילה ראשונה לקו בסיס גוף',
@@ -54,11 +62,13 @@ const L = {
   'note-placement-mode': 'אופן הצבת הערות', 'footnotes-enabled': 'הערות שוליים מופעלות',
   'footnote-marker-style': 'סגנון סמן הערה', 'footnote-reset-policy': 'מדיניות איפוס מונה הערות',
   'footnote-columns': 'מספר טורי הערות שוליים', 'footnote-separator-rule': 'קו הפרדה של סרגל הערות',
-  'fn-layout-mode': 'אופן פריסת הערות (בלוק/רציף)', 'endnotes-enabled': 'הערות סיום מופעלות',
+  'fn-layout-mode': 'אופן פריסת הערות (בלוק/רציף)',
   // **S75 (בקשה 1):** בחירת מנגנון הצבת ההערות — body-first (ברירת המחדל) / legacy.
   'fn-placement-mode': 'מנגנון הצבת הערות (גוף תחילה / ישן)',
   'endnote-title-text': 'כותרת עמודי הערות', 'endnote-columns': 'מספר טורי הערות־סיום',
   'f-note-body-font': 'גופן גוף הערת־שוליים', 's-note-body-font': 'גופן גוף הערת־צד',
+  // **P1 (29.11):** יישור כותרות-הצד — ממורזן (ברירת מחדל) או לפי הטור המארח.
+  'side-note-align': 'יישור כותרות-הצד (ממורזן/לפי הטור)',
   'fn-bar-max-height-px': 'תקרת גובה סרגל הערות (px)', 'long-footnote-policy': 'מדיניות הערה ארוכה',
   // QUALITY
   'prevent-widows-top': 'מנע אלמנות בראש עמוד', 'prevent-widows-bottom': 'מנע אלמנות בסוף עמוד',
@@ -107,6 +117,21 @@ const L = {
   'shaar-back-text': 'טקסט השער האחורי (שמירת זכויות)',
   'shaar-main-image': 'תמונת שער ראשי', 'shaar-sub-image': 'תמונת שער משנה',
   'shaar-back-enabled': 'שער אחורי מופעל', 'background-page-type': 'מחלקת עמוד לרקע',
+  // **D-03:** עורך תיבות השער — מתג + מפת מיקומים (מנוהל על ידי העורך בתצוגה)
+  'enable-shaar-box-editor': 'עורך תיבות שער בתצוגה (גרירה)', 'shaar-box-positions': 'מיקומי תיבות שער (JSON — עורך בתצוגה)',
+  // **D-13:** רקעים לפי תפקיד עמוד — 6 תפקידים × (מצב/צבע/נכס/אטימות)
+  'page-bg-regular-mode': 'רקע טקסט רגיל — מצב', 'page-bg-regular-color': 'רקע טקסט רגיל — צבע',
+  'page-bg-regular-image': 'רקע טקסט רגיל — נכס (תמונה/מרקם)', 'page-bg-regular-opacity': 'רקע טקסט רגיל — אטימות %',
+  'page-bg-toc-first-mode': 'רקע תוכן — ראשון — מצב', 'page-bg-toc-first-color': 'רקע תוכן — ראשון — צבע',
+  'page-bg-toc-first-image': 'רקע תוכן — ראשון — נכס (תמונה/מרקם)', 'page-bg-toc-first-opacity': 'רקע תוכן — ראשון — אטימות %',
+  'page-bg-toc-last-mode': 'רקע תוכן — אחרון — מצב', 'page-bg-toc-last-color': 'רקע תוכן — אחרון — צבע',
+  'page-bg-toc-last-image': 'רקע תוכן — אחרון — נכס (תמונה/מרקם)', 'page-bg-toc-last-opacity': 'רקע תוכן — אחרון — אטימות %',
+  'page-bg-toc-regular-mode': 'רקע תוכן — רגיל — מצב', 'page-bg-toc-regular-color': 'רקע תוכן — רגיל — צבע',
+  'page-bg-toc-regular-image': 'רקע תוכן — רגיל — נכס (תמונה/מרקם)', 'page-bg-toc-regular-opacity': 'רקע תוכן — רגיל — אטימות %',
+  'page-bg-h0-open-mode': 'רקע פתיחת H0 — מצב', 'page-bg-h0-open-color': 'רקע פתיחת H0 — צבע',
+  'page-bg-h0-open-image': 'רקע פתיחת H0 — נכס (תמונה/מרקם)', 'page-bg-h0-open-opacity': 'רקע פתיחת H0 — אטימות %',
+  'page-bg-h2-open-mode': 'רקע פתיחת H2 — מצב', 'page-bg-h2-open-color': 'רקע פתיחת H2 — צבע',
+  'page-bg-h2-open-image': 'רקע פתיחת H2 — נכס (תמונה/מרקם)', 'page-bg-h2-open-opacity': 'רקע פתיחת H2 — אטימות %',
   'background-image': 'תמונת רקע', 'background-texture': 'טקסטורת רקע',
   'background-inset-mm': 'שקיעת רקע מהשוליים (מ״מ)',
   // ADVANCED
@@ -120,7 +145,30 @@ const L = {
   'imud-chapter-end': 'עיטור סיום פרק (IMUD)', 'imud-divider': 'מפריד מעוצב (IMUD)',
   'imud-book-title': 'כותרת הספר בשער (עקיפה)', 'imud-book-subtitle': 'כותרת־משנה בשער',
   'en-line-prefix': 'קידומת הערת סיום (ריק = ביטול)', 'fn-delim-open': 'תוחם פתיחת הערת שוליים',
-  'fn-delim-close': 'תוחם סגירת הערת שוליים'
+  'fn-delim-close': 'תוחם סגירת הערת שוליים',
+  // **C-09 / D-131:** מפתחות שנוספו מערכי raw
+  'footnote-body-size-pt': 'גודל גוף הערת שוליים (pt)', 'imud-theme-set': 'ערכת שערים בעלייה (מספר; 0 = בלי)',
+  // **D-11 (T-5):** סגנון כותרת עמודי התוכן
+  'toc-title-font': 'כותרת התוכן — גופן (ריק = כמו H2)', 'toc-title-size-pt': 'כותרת התוכן — גודל (pt)',
+  // **D-09 (H-2):** «סימן»
+  'siman-enabled': '«סימן» אוטומטי מעל כל H2', 'siman-reset-on-part': '«סימן» — איפוס המונה בכל חלק',
+  'siman-font': '«סימן» — גופן', 'siman-size-pt': '«סימן» — גודל (pt)',
+  'siman-orn-kind': '«סימן» — עיטור נפרד (ללא = בלי עיטור)', 'siman-orn-position': '«סימן» — מיקום העיטור (מעל / משני הצדדים / מעל ומתחת)',
+  // **D-01 (H-6):** «התחלה בעמוד אי-זוגי»
+  'odd-start-h0': 'הקדמה (H0) — התחלה בעמוד אי-זוגי', 'odd-start-h1': 'חלק / שער משנה (H1) — התחלה בעמוד אי-זוגי',
+  'odd-start-h2': 'H2 — התחלה בעמוד אי-זוגי', 'odd-start-toc': 'תוכן עניינים — התחלה בעמוד אי-זוגי',
+  // **D-12 (N-5):** קישורי הערות הלוך-חזור ב-PDF
+  'pdf-note-links': 'קישורי סמן הערה ↔ ההערה ב-PDF',
+  // **D-12ג (N-3) / D-156(4):** הערות רציפות (run-on)
+  'footnote-run-on': 'הערות רציפות — הערה הבאה בהמשך הקודמת (run-on)',
+  // **D-10 / X-07 + X-09:** פרופיל איזון + תבנית כותרות עליונות
+  'balance-profile': 'פרופיל טווחי איזון (AQ)',
+  'header-preset': 'תבנית כותרות עליונות',
+  // **D-10:** הגדרות סתירות V2
+  'underfill-threshold': 'סף עמוד דליל (%) — 0 = כבוי',
+  'apply-mode': 'אופן החלת שינויים (עימוד חי)',
+  'ui-panels-default': 'פאנלים בעלייה (מקופלים / פתוחים)',
+  'editor-startup': 'פתיחת העורך (ריק / מסמך לדוגמה)'
 };
 
 // משפחות שיטתיות — תוויות מיוצרות
@@ -137,6 +185,12 @@ function labelFor(id) {
     const pos = { right: 'ימין', center: 'מרכז', left: 'שמאל' }[m[2]];
     const what = { 'align': 'יישור', 'width-pct': 'רוחב (%)', 'font': 'גופן', 'size-pt': 'גודל (pt)', 'custom-text': 'טקסט מותאם', 'color': 'צבע' }[m[3]];
     return `${side} — סלוט ${pos} — ${what}`;
+  }
+  // **C-09 / D-11:** גודל וגופן שורת התוכן לכל רמה (כללי / מפורט)
+  if ((m = id.match(/^toc-(general|detail)-level-(\d)-(size-pt|font)$/))) {
+    const kind = { general: 'תוכן כללי', detail: 'תוכן מפורט' }[m[1]];
+    const what = { 'size-pt': 'גודל שורה (pt)', 'font': 'גופן שורה (ריק = גופן הכותרת)' }[m[3]];
+    return `${kind} — רמה ${m[2]} — ${what}`;
   }
   if ((m = id.match(/^toc-level-(\d)-(show|inline)$/))) {
     const what = { 'show': 'הצגה', 'inline': 'שורה משורטטת (inline)' }[m[2]];
@@ -162,7 +216,11 @@ const PANEL_ORDER = [
   { key: 'ADVANCED', label: PANELS.ADVANCED, kind: 'settings' }
 ];
 
-const bindings = registry.map(r => ({
+// **D-127 (T73-F1):** רשומות רישום בלי פקד (control=null — ערכים פנימיים של המנוע,
+// למשל endnotes-enabled הנגזר מ-note-placement-mode) אינן נכנסות לקטלוג הפקדים
+// ולקישורים — הן אינן מרונדרות בלוח ההגדרות.
+const internal = registry.filter(r => !r.control).map(r => r.id);
+const bindings = registry.filter(r => r.control).map(r => ({
   id: r.id,
   control: r.control,
   panel: r.panel,
@@ -193,7 +251,11 @@ module.exports = { BINDINGS, PANELS };
 const outPath = path.join(RED, 'src', 'ui', 'bindings.generated.js');
 fs.writeFileSync(outPath, out, 'utf8');
 console.log(`gen-ui-bindings: ${bindings.length} bindings, ${PANEL_ORDER.length} panels → ${path.relative(process.cwd(), outPath)}`);
-// אימות: כל מזהה פקד מופיע מילולית (סורק dead-control יעבור)
-const missing = registry.filter(r => !out.includes(`"${r.control}"`));
+if (internal.length) console.log(`internal (no-control, engine-only): ${internal.join(', ')}`);
+// אימות: כל מזהה פקד מופיע מילולית (סורק dead-control יעבור) — רק לרשומות שיש להן פקד
+const missing = registry.filter(r => r.control && !out.includes(`"${r.control}"`));
 if (missing.length) { console.error('MISSING CONTROLS:', missing.map(m => m.control)); process.exit(1); }
-console.log('all control ids present literally ✓');
+// אימות D-127: ערך פנימי של המנוע אינו מופיע בקטלוג הפקדים כלל
+const leaked = internal.filter(id => out.includes(`"${id}"`));
+if (leaked.length) { console.error('INTERNAL KEYS LEAKED INTO CATALOG:', leaked); process.exit(1); }
+console.log('all control ids present literally ✓ (internal engine-only keys excluded from catalog)');

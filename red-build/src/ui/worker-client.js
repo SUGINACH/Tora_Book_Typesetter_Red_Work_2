@@ -25,6 +25,7 @@ class WorkerEngineClient {
     }
     this.transport = transport;
     this.activeJob = null;      // {jobId, resolve, reject, onProgress, cancelled}
+    this.activeRecJob = null;   // **B-01:** חישוב המלצות עריכה — מבוטל שיתופית בלי terminate ל-Worker
     this.pending = new Map();   // **03.11:** עבודות צד (ייצוא/רישום גופן) — מקבילות לעימוד
     this._errorCbs = [];       // **S5.2:** מאזיני כשל של התעבורה (worker.onerror)
     // **S70 (R8-M2):** רישומים שהועברו ל-Worker לאורך החיים — לניגון חוזר אחרי
@@ -88,6 +89,12 @@ class WorkerEngineClient {
       const rej = job.reject; job.resolve = null; job.reject = null;
       if (rej) try { rej(new Error(reason)); } catch (e) { /* נקי כבר */ }
     }
+    const recJob = this.activeRecJob;
+    if (recJob) {
+      this.activeRecJob = null;
+      const rej = recJob.reject; recJob.resolve = null; recJob.reject = null;
+      if (rej) try { rej(new Error(reason)); } catch (e) { /* נקי כבר */ }
+    }
     this._rejectPending(reason);
     this._notifyError(new Error(reason));
   }
@@ -114,6 +121,24 @@ class WorkerEngineClient {
       else if (m.ok === false) p.reject(new Error(`side-job: ${m.error || m.message || 'failed'}`));
       else p.resolve(m);
       return;
+    }
+    // **B-01:** הודעות המלצות עריכה — לפי מזהה activeRecJob
+    const recJob = this.activeRecJob;
+    if (recJob && m && m.jobId === recJob.jobId) {
+      if (m.type === 'recommendations-progress') {
+        if (!recJob.cancelled && recJob.onProgress) recJob.onProgress(m);
+        return;
+      }
+      if (m.type === 'recommendations-result') {
+        this.activeRecJob = null;
+        if (!recJob.cancelled && recJob.resolve) recJob.resolve(m.recommendations);
+        return;
+      }
+      if (m.type === 'recommendations-error') {
+        this.activeRecJob = null;
+        if (!recJob.cancelled && recJob.reject) recJob.reject(new Error(`recommendations: ${m.message || 'failed'}`));
+        return;
+      }
     }
     const job = this.activeJob;
     if (!job || !m || m.jobId !== job.jobId) return; // הודעה מעבודה ישנה/זרה — נזרקת
@@ -163,12 +188,52 @@ class WorkerEngineClient {
     });
   }
 
-  /** **03.11:** בקשת ייצוא PDF/ZIP במנוע המלא שב־Worker. bytes חוזר כ-Uint8Array. */
-  requestExport({ kind, text, settings, fontBytes, fontName, extensions }) {
+  /** **03.11:** בקשת ייצוא PDF/ZIP במנוע המלא שב־Worker. bytes חוזר כ-Uint8Array.
+   * **W-8 (29.11):** svgRasters — מפת רסטרים 'p<page>#<deco>' שחושבה בתהליך
+   * הראשי (רקעי SVG — ה-Worker אינו יכול לפענח SVG ב-Chromium).
+   * **29.11 (השלמת D-121 — §7.4.1):** docAssets — מערך {path,bytes} של
+   * נכסי תמונות המסמך, לשמירה בחבילת הפרויקט (ZIP בלבד; PDF מוסיף
+   * לשלם דרך המודל+resolver). */
+  requestExport({ kind, text, settings, fontBytes, fontName, extensions, svgRasters, docAssets }) {
     this._maybeReplayRegistrations(); // **S70 (R8-M2):** הייצוא מודד כמו העימוד — גופנים חייבים להיות רשומים
     const { jobId, promise } = this._newPendingJob('export');
-    this.transport.post({ type: 'export-request', jobId, kind, text, settings, fontBytes: fontBytes || null, fontName: fontName || null, extensions: extensions || null });
+    this.transport.post({ type: 'export-request', jobId, kind, text, settings, fontBytes: fontBytes || null, fontName: fontName || null, extensions: extensions || null, svgRasters: svgRasters || null, docAssets: docAssets || null });
     return promise;
+  }
+
+  /** **29.11 (השלמת D-121 — §7.4.1):** פתיחת חבילת פרויקט ZIP במנוע ה-Worker
+   * (מסמך+הגדרות+הרחבות+ערכה+נכסי תמונה). עבודת צד — כמו registerFont.
+   * @param {{bytes:(ArrayBuffer|Uint8Array)}} req
+   * @returns {Promise<{ok:boolean,text?:string,settings?:object,extensions?:object,theme?:object,docAssets?:Array,assetIssues?:Array,unknownKeys?:Array,issues?:Array}>} */
+  requestImportProject({ bytes }) {
+    const { jobId, promise } = this._newPendingJob('import');
+    this.transport.post({ type: 'import-project-zip', jobId, bytes: bytes || null });
+    return promise;
+  }
+
+  /** **B-01 (D-134):** בקשת המלצות עריכה על התוצאה האחרונה ב-Worker בלי עימוד בסיס נוסף.
+   * בקשה חדשה מבטלת את הקודמת שיתופית (בלי terminate — _lastTypesetResult ו-WASM נשארים חיים). */
+  requestRecommendations({ force = false, onProgress = null } = {}) {
+    if (this.activeRecJob) this.cancelRecommendations();
+    const jobId = `rec-${Date.now().toString(36)}-${++jobSeq}`;
+    let resolve, reject;
+    const promise = new Promise((res, rej) => { resolve = res; reject = rej; });
+    const recJob = { jobId, resolve, reject, onProgress: onProgress || null, cancelled: false };
+    this.activeRecJob = recJob;
+    this.transport.post({ type: 'recommendations', jobId, force: force === true });
+    return { promise, jobId, cancel: () => this.cancelRecommendations() };
+  }
+
+  /** **B-01:** ביטול שיתופי של חישוב ההמלצות — שולח cancel בלי להרוג את ה-Worker. */
+  cancelRecommendations() {
+    const recJob = this.activeRecJob;
+    if (!recJob) return;
+    recJob.cancelled = true;
+    this.activeRecJob = null;
+    try { this.transport.post({ type: 'cancel', jobId: recJob.jobId }); } catch (_) { /* best-effort */ }
+    const resolve = recJob.resolve;
+    recJob.resolve = null; recJob.reject = null;
+    if (resolve) resolve({ computed: false, reason: 'cancelled', recommendations: [], rejected: 0, dryRuns: 0 });
   }
 
   /**
@@ -182,6 +247,7 @@ class WorkerEngineClient {
    * @returns {{promise:Promise<object>, jobId:string|null, cancel:()=>void}}
    */
   requestTypeset({ text, settings, onProgress, assets }) {
+    if (this.activeRecJob) this.cancelRecommendations();
     if (this.activeJob) this.cancel();
     this._maybeReplayRegistrations(); // **S70 (R8-M2):** רישום חוזר לפני העימוד אחרי respawn
     let assetsTransport = null;
@@ -218,6 +284,7 @@ class WorkerEngineClient {
    * נדחות ב־RESTART_ERROR — הן לעולם לא ייענו; בלי זה ההבטחות נתלות (bug S5.2).
    * תעבורה בלי terminate (תיאורטי): המנוע חי — הפרדה {cancelled:true} המקורית. */
   cancel() {
+    if (this.activeRecJob) this.cancelRecommendations();
     const job = this.activeJob;
     if (!job) return;
     job.cancelled = true;
@@ -237,6 +304,7 @@ class WorkerEngineClient {
   }
 
   get busy() { return this.activeJob != null; }
+  get recommendationsBusy() { return this.activeRecJob != null; }
 }
 
 /** **S5.2:** מתאם Worker אמיתי (דפדפן) — עם respawn.

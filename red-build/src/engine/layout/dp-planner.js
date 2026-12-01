@@ -1,11 +1,13 @@
 // src/engine/layout/dp-planner.js — Multi-column/page DP planner (REQ-BAL-01/02/04/08/10)
 'use strict';
 
-const crypto = require('crypto');
+const { sha256OfJsonArrayElements } = require('../core/canonical-hash');
+const { gematriaBare } = require('../core/gematria'); // **D-122/GEM-1 (30.11):** מקור יחיד לגימטריה — תיקון שורש (ראה למטה ליד toGematria)
 // **חוזה H3 (D-S2H3/CSS parity):** ריפודי פס כותרת 3 ממקור יחיד —
-// אותו חוזה כמו המנוע המורשת (legacy-imud-flow) ומדידת ה-pipeline.
-const { H3_TOP_PAD_PX, H3_BOTTOM_PAD_PX, H3_MARGIN_BOTTOM_PX, h3BandHeightPx } = require('../core/h3-contract');
-const { PAGE_TYPES, buildPageTemplate } = require('./page-templates');
+// אותו חוזה כמו מדידת ה-pipeline.
+const { H3_TOP_PAD_PX, H3_BOTTOM_PAD_PX, H3_MARGIN_BOTTOM_PX, H3_FOLLOW_MIN_PX, h3BandHeightPx, h3BandRoomThresholdPx } = require('../core/h3-contract');
+const { PAGE_TYPES, buildPageTemplate, isImudProfile } = require('./page-templates');
+const { H0_TITLE_Y, H2_SIMAN_Y, H2_SIMAN_Y_SPAN, H2_TITLE_Y, H2_TITLE_Y_SPAN, H2_TITLE_LINE_PITCH_PX, GEO, FLOW_BOTTOM, SINGLE_W, SZ_CORE, simanOrnamentSpec } = require('../core/imud-geometry'); // **G3/RC-3 (i004):** עוגני פתיחת-הסימן — מקור יחיד (S4.19)
 const { Ledger } = require('../core/ledger');
 const { runProtections } = require('./protections-matrix');
 const { runRetreatLoop } = require('./retreat-loop');
@@ -15,10 +17,489 @@ const { fixDropWordInColumns } = require('../typography/protectors');
 const { MARK_TAG } = require('../notes/markers'); // markerFragmentOf אינו נדרש כאן — הזיהוי לפי MARK_TAG ישירות (תבנית D-53)
 const { moveLineForward } = require('./ordering');
 const { optimalSplit } = require('./balancing'); // **EXT-8:** חלוקה גלובלית אופטימלית
-const { getFootnotesReservedHeight, noteHeight, noteMetrics, stampNoteMetrics } = require('./footnote-budget'); // **שלב 5:** noteMetrics — מקור יחיד למדדי ההערה (חילוץ מ-#16); **פרוסה 2:** stampNoteMetrics — מדידה אחת ביצירה
-const { stampNote, makeNoteRecord, NOTE_KINDS } = require('./notes-model'); // **שלב 6 פרוסה 2:** מודל ההערות המאוחד — זהות/עוגן + חותמת הערות-צד ביצירה
+const { getFootnotesReservedHeight, noteHeight, noteMetrics, stampNoteMetrics, bodyFirstCaps, bodyFirstBudgetPx, laneWidth } = require('./footnote-budget'); // **שלב 5:** noteMetrics — מקור יחיד למדדי ההערה (חילוץ מ-#16); **פרוסה 2:** stampNoteMetrics — מדידה אחת ביצירה; **S75-פורט (29.11):** bodyFirstCaps/bodyFirstBudgetPx — SSOT תקרת/תקציב body-first; **D-12ג:** laneWidth — רוחב נתיב המרזב לאריסת run-on
+const { stampNote, makeNoteRecord, NOTE_KINDS, repackNoteLane } = require('./notes-model'); // **שלב 6 פרוסה 2:** מודל ההערות המאוחד — זהות/עוגן + חותמת הערות-צד ביצירה; **D-12ג:** repackNoteLane — אריסת run-on (אותו מקור לתקציב ולהקרנה)
 const CM = require('./constraint-matrix'); // **שלב 5:** מטריצת האילוצים המאוחדת (חילוץ שורש מ-#16/#17)
 const { createTraceRecorder } = require('./decision-trace'); // **פרוסה 2 (§2.7):** תיעוד החלטות דטרמיניסטי קומפקטי
+const { getDefaultSettings, findKey } = require('../core/settings-registry');
+const { breakLines, FIT_EPS, STRETCH_RATIO, SHRINK_RATIO } = require('../typography/kp-linebreak');
+
+/**
+ * LineBreaker class — wraps breakLines for backward compatibility with tests.
+ * Tests expect: new LineBreaker(api, cfg, windowApi, headingApi)
+ */
+class LineBreaker {
+  constructor(api, cfg, windowApi, headingApi) {
+    this.api = api;
+    this.cfg = cfg;
+    this.win = windowApi;
+    this.winCache = new Map();
+    this.hApi = headingApi;
+    this.hCache = new Map();
+    this.cache = new Map();
+  }
+
+  w(text, sizePt) {
+    const key = sizePt + '|' + text;
+    let v = this.cache.get(key);
+    if (v === undefined) { v = this.api.measureTextWidth(text, sizePt, 0); this.cache.set(key, v); }
+    return v;
+  }
+  hw(text, sizePt, apiOverride) {
+    const useApi = apiOverride || this.hApi;
+    if (!useApi) return this.w(text, sizePt);
+    if (!useApi._hwCache) useApi._hwCache = new Map();
+    const key = sizePt + '|' + text;
+    let v = useApi._hwCache.get(key);
+    if (v === undefined) { v = useApi.measureTextWidth(text, sizePt, 0); useApi._hwCache.set(key, v); }
+    return v;
+  }
+  wWin(text, sizePt) {
+    if (!this.win) return this.w(text, sizePt);
+    const key = sizePt + '|' + text;
+    let v = this.winCache.get(key);
+    if (v === undefined) { v = this.win.measureTextWidth(text, sizePt, 0); this.winCache.set(key, v); }
+    return v;
+  }
+
+  splitWords(text, opts) {
+    const { fnOpen, fnClose } = this.cfg;
+    const safe = String(text).trim();
+    // Simple findNotes implementation
+    const notes = [];
+    let idx = 0;
+    while (true) {
+      const openIdx = safe.indexOf(fnOpen, idx);
+      if (openIdx === -1) break;
+      const closeIdx = safe.indexOf(fnClose, openIdx + fnOpen.length);
+      if (closeIdx === -1) break;
+      notes.push({ start: openIdx, end: closeIdx + fnClose.length });
+      idx = closeIdx + fnClose.length;
+    }
+    let atomic = safe;
+    for (const n of notes) {
+      const inner = safe.slice(n.start + fnOpen.length, n.end - fnClose.length).replace(/\s+/g, '');
+      atomic = atomic.slice(0, n.start + fnOpen.length) + inner + atomic.slice(n.end - fnClose.length);
+    }
+    const words = atomic.split(/\s+/).filter(Boolean);
+    const escO = fnOpen.replace(/[-/\\^$*+?.()|[\]{}]/g, '\\$&');
+    const escC = fnClose.replace(/[-/\\^$*+?.()|[\]{}]/g, '\\$&');
+    const inWord = new RegExp(escO + '[\\s\\S]*?' + escC, 'g');
+    const markerOf = (opts && typeof opts.markerOf === 'function') ? opts.markerOf : null;
+    const markerSzPt = (opts && Number.isFinite(opts.markerSizePt)) ? opts.markerSizePt : null;
+    const markerMw = (opts && typeof opts.markerMeasure === 'function') ? opts.markerMeasure : null;
+    const bodySzPt = (opts && Number.isFinite(opts.bodySizePt)) ? opts.bodySizePt : null;
+    const bodyMw = (opts && typeof opts.bodyMeasure === 'function') ? opts.bodyMeasure : markerMw;
+    const canMeasureMarker = !!(markerOf && markerMw && markerSzPt != null && bodySzPt != null);
+    const dispW = new Array(words.length).fill(null);
+    let noteOrdinal = 0;
+    const markerTextOf = () => {
+      if (!markerOf) return 'א';
+      return LineBreaker.markerWord(markerOf(noteOrdinal), this.cfg.fnNumSeparator);
+    };
+    const disp = words.map((word, wi) => {
+      if (word.startsWith(fnOpen) && word.endsWith(fnClose)) {
+        const mText = markerOf ? markerTextOf() : 'א';
+        noteOrdinal++;
+        if (markerOf && markerMw && markerSzPt != null) dispW[wi] = markerMw(mText, markerSzPt);
+        return markerOf ? mText : 'א';
+      }
+      if (canMeasureMarker) {
+        const m = word.match(inWord);
+        if (m) {
+          const full = word.replace(inWord, '\u0001');
+          const parts = full.split('\u0001');
+          if (parts.length === 2) {
+            const mText = markerTextOf();
+            noteOrdinal++;
+            dispW[wi] = (parts[0] ? bodyMw(parts[0], bodySzPt) + bodyMw(' ', bodySzPt) : 0)
+              + markerMw(mText, markerSzPt)
+              + (parts[1] ? bodyMw(' ', bodySzPt) + bodyMw(parts[1], bodySzPt) : 0);
+            return parts[0] + ' ' + mText + ' ' + parts[1];
+          }
+        }
+      }
+      return word.replace(inWord, ' א ');
+    });
+    const out = words.map(word => word.replace(//g, ' '));
+    return { words, disp, out, notes, dispW };
+  }
+
+  static markerWord(n, sep) { return toGematria(n) + (sep != null ? sep : '.'); }
+
+  breakPara(text, colWidthPx, sizePt, allowWindow, measureApi = null, opts = null) {
+    const cfg = this.cfg;
+    const mw = measureApi
+      ? (t, sz) => measureApi.measureTextWidth(t, sz, 0)
+      : (t, sz) => this.w(t, sz);
+    const { disp, out, notes, dispW } = this.splitWords(text, opts);
+    const spaceW = mw(' ', sizePt);
+    const parenSize = sizePt - 2; // 12-2 = 10pt
+    const wordWs = new Array(out.length);
+    const wordParen = new Array(out.length);
+    const endsInParen = new Array(out.length);
+    const startsInParen = new Array(out.length);
+    {
+      let depth = 0;
+      for (let i = 0; i < out.length; i++) {
+        const wd = disp[i];
+        if (dispW && dispW[i] != null) {
+          wordWs[i] = dispW[i];
+          if (out[i].startsWith(cfg.fnOpen) && out[i].endsWith(cfg.fnClose)) {
+            wordParen[i] = false;
+            startsInParen[i] = false;
+            endsInParen[i] = false;
+            continue;
+          }
+          let anyParen = false;
+          for (let c = 0; c < wd.length; c++) {
+            const ch = wd[c];
+            if (ch === '(') depth++;
+            const inParen = depth > 0;
+            if (inParen) anyParen = true;
+            if (c === 0) startsInParen[i] = inParen;
+            endsInParen[i] = inParen;
+            if (ch === ')' && depth > 0) depth--;
+          }
+          wordParen[i] = anyParen;
+          continue;
+        }
+        let w = 0, seg = '', segParen = false;
+        let anyParen = false;
+        for (let c = 0; c < wd.length; c++) {
+          const ch = wd[c];
+          if (ch === '(') { depth++; segParen = true; }
+          const inParen = depth > 0;
+          if (inParen) anyParen = true;
+          if (c === 0) startsInParen[i] = inParen;
+          endsInParen[i] = inParen;
+          if (ch === ')' && depth > 0) { depth--; if (depth === 0) segParen = false; }
+        }
+        wordParen[i] = anyParen;
+        const sz = wordParen[i] ? parenSize : sizePt;
+        wordWs[i] = mw(wd, sz);
+      }
+    }
+    const lines = [];
+    let i = 0;
+    let hasWindow = false;
+    let windowWords = null;
+    const dropWordMode = cfg.dropWordMode || 'window';
+    const dropWordCount = cfg.dropWordCount || 1;
+    const dropWordMinLines = cfg.dropWordMinLines || 2;
+    while (i < out.length) {
+      let w = 0;
+      let lineWords = [];
+      let lineDisp = [];
+      let lineDispW = [];
+      let j = i;
+      // Check for window word
+      if (allowWindow && dropWordMode === 'window' && j < out.length && lines.length < dropWordMinLines) {
+        const winW = this.wWin(out[j], sizePt * 1.5);
+        if (winW > colWidthPx - FIT_EPS) {
+          // Single word wider than column -> window mode
+          hasWindow = true;
+          windowWords = [out[j]];
+          const line = { words: [disp[j]], heightPx: sizePt * 96 / 72 * 1.5, window: true, windowW: winW };
+          lines.push(line);
+          i = j + 1;
+          continue;
+        }
+      }
+      // Regular greedy fill
+      while (j < out.length) {
+        const addW = (lineWords.length ? spaceW : 0) + wordWs[j];
+        if (w + addW > colWidthPx - FIT_EPS) break;
+        w += addW;
+        lineWords.push(out[j]);
+        lineDisp.push(disp[j]);
+        lineDispW.push(dispW[j] != null ? dispW[j] : wordWs[j]);
+        j++;
+      }
+      if (!lineWords.length) {
+        // Force at least one word
+        lineWords.push(out[i]);
+        lineDisp.push(disp[i]);
+        lineDispW.push(dispW[i] != null ? dispW[i] : wordWs[i]);
+        i++;
+      } else {
+        i = j;
+      }
+      lines.push({ words: lineDisp, widthPx: w, heightPx: sizePt * 96 / 72, isLast: i >= out.length, window: false });
+    }
+    return { lines, hasWindow, windowW: hasWindow ? this.wWin(windowWords[0], sizePt * 1.5) : 0 };
+  }
+}
+
+// Hebrew gematria helper — **D-122/GEM-1 (30.11 — תיקון שורש):**
+// עד כה הייתה כאן טבלת lookup בת ~200 ערכים שהייתה נכונה רק עד 120; מעל
+// 121 חסרה קידומת ה-ק (121=ככא, 130=ככל, 140=ככמ — במקום קכא/קל/קמ) ומעל
+// 199 הייתה נופלת ל-'א' (letters[n] undefined). הוחלפה במקור היחיד
+// core/gematria.js — גימטריה אמיתית לכל ערך: 11=יא, 15=טו, 16=טז, 22=כב,
+// 121=קכא, 999=תתקצט; אלפים נשמרים כמו שהיו (1000=א׳, 1001=א׳א, 5702=ה׳תשב)
+// — כך ש-markerWord זהה כעת ל-markerFor('hebrew') של המאוחד (parity סמנים,
+// סגירת אי-העקביות P1-3 עד הסוף). ערכי 1..120 ומעל 999 זהים-ביטים לקודם.
+function toGematria(n) {
+  return gematriaBare(n);
+}
+
+/** גובה פריט כותרת inline (h4/h5/h6) בטור — גודל×1.45.
+ * **S4.14 (מדידה שיטתית מעוגני הייחוס):** מרחק תווית-hN → עוגן הפסקה הבא
+ * באותו טור, על פני כל המסמך: h4=24-25px (32 מדידות; 12.5pt), h5=22px
+ * (7 מדידות; 11.5pt), h6=20px (5 מדידות; 10.5pt) — כלומר גודל×1.45 בדיוק
+ * (24.2/22.2/20.3). הנוסחה הקודמת ×1.22+6 נתנה 26.3/24.7 — גבוהה ב-2 עד 2.5px
+ * לכל כותרת, והפער הצטבר לשורה שלמה בעמודים עם כותרות מרובות. */
+function headingItemH(level) {
+  const sz = ({ 4: SZ_CORE.h4, 5: SZ_CORE.h5, 6: SZ_CORE.h6 })[level] || SZ_CORE.body;
+  return sz * (96 / 72) * 1.45;
+}
+
+/** גלישת שורות גרידה גנרית (להערות). */
+function wrapText(text, api, widthPx, sizePt) {
+  const words = String(text).split(/\s+/).filter(Boolean);
+  const lines = [];
+  let cur = [], curW = 0;
+  const spaceW = api.measureTextWidth(' ', sizePt, 0);
+  for (const w of words) {
+    const ww = api.measureTextWidth(w, sizePt, 0);
+    const add = ww + (cur.length ? spaceW : 0);
+    // **D-92:** רווח-ביטחון התאמת-דפדפן (הערות השוליים מרונדרות מחדש ב-DOM).
+    if (cur.length && curW + add > widthPx - FIT_EPS) { lines.push(cur.join(' ')); cur = [w]; curW = ww; }
+    else { cur.push(w); curW += add; }
+  }
+  if (cur.length) lines.push(cur.join(' '));
+  return lines;
+}
+
+/**
+ * **גשר הגדרות (S77):** ממיר את ה-raw של IMUD (default_settings.json) + הרשמה
+ * לאובייקט הגדרות שהמנוע המאוחד משתמש בו — יחידת כניסה יחידה למודול ה-DP.
+ * ערכי ההגדרה החיים (settings registry) גוברים על ה-raw; ברירות המחדל של המקור
+ * נשמרות כ-fallback מדויק (אותן הערכים המכוילים).
+ */
+function readConfig(imudRaw, settings) {
+  // IMUD raw key -> RED registry ID key mapping (from legacy-settings-map.js DISPOSITIONS)
+  // The settings object uses the registry ID (e.g., 'heading-4-size-pt') not the control name (e.g., 'rng-h4-size')
+  const IMUD_TO_REGISTRY = {
+    // Typography
+    'font-body': 'body-font',
+    'size-body': 'body-font-size-pt',
+    'line-height-body': 'body-line-height',
+    's-paren': 'paren-style-scale', // handled specially with transform
+    's-paren-mode': null, // ui-state
+    'body-last-line-align': 'body-last-line-align',
+    // Drop word
+    'drop-word-mode': 'first-word-mode',
+    'drop-word-count': 'first-word-length',
+    'drop-word-min-lines': 'first-word-threshold-lines',
+    'font-first-word': 'first-word-font',
+    'size-first-word': 'first-word-size-em',
+    // DH
+    'auto-dh': 'dh-auto-detect',
+    'font-dh': 'dh-font',
+    // Heading modes
+    'mode-h0': 'heading-0-mode',
+    'mode-h1': 'heading-1-mode',
+    'mode-h2': 'heading-2-mode',
+    'mode-h3': 'heading-3-mode',
+    'mode-h4': 'heading-4-mode',
+    'mode-h5': 'heading-5-mode',
+    'mode-h6': 'heading-6-mode',
+    'mode-h7': 'heading-7-mode',
+    // Odd page starts (ui-state)
+    'odd-h0': 'odd-start-h0', 'odd-h1': 'odd-start-h1', 'odd-h2': 'odd-start-h2',
+    'h2-auto-siman': 'siman-enabled', 'h2-reset-siman': 'siman-reset-on-part',
+    'h2-top-distance': 'h2-top-offset',
+    // Notes
+    'en-line-prefix': 'en-line-prefix',
+    'fn-delim-open': 'fn-delim-open',
+    'fn-delim-close': 'fn-delim-close',
+    // Font families (heading fonts)
+    'f-h0': 'heading-0-font', 'f-h1': 'heading-1-font', 'f-h2': 'heading-2-font',
+    'f-h3': 'heading-3-font', 'f-h4': 'heading-4-font', 'f-h5': 'heading-5-font',
+    'f-h6': 'heading-6-font', 'f-h7': 'heading-7-font',
+    // Heading sizes - use registry ID (e.g., heading-4-size-pt), not control name (rng-h4-size)
+    's-h0': 'heading-0-size-pt', 's-h1': 'heading-1-size-pt', 's-h2': 'heading-2-size-pt',
+    's-h3': 'heading-3-size-pt', 's-h4': 'heading-4-size-pt', 's-h5': 'heading-5-size-pt',
+    's-h6': 'heading-6-size-pt', 's-h7': 'heading-7-size-pt',
+    // Note body font
+    'f-note-body': 'f-note-body-font',
+    // Header fonts and sizes
+    'f-hdr-r': 'header-recto-right-font', 'f-hdr-c': 'header-recto-center-font', 'f-hdr-l': 'header-recto-left-font',
+    's-hdr-r': 'header-recto-right-size-pt', 's-hdr-c': 'header-recto-center-size-pt', 's-hdr-l': 'header-recto-left-size-pt',
+    'f-hdr-verso-r': 'header-verso-right-font', 'f-hdr-verso-c': 'header-verso-center-font', 'f-hdr-verso-l': 'header-verso-left-font',
+    // Header slot types
+    'hdr-r-type': 'header-recto-right-source', 'hdr-c-type': 'header-recto-center-source', 'hdr-l-type': 'header-recto-left-source',
+    'hdr-verso-r-type': 'header-verso-right-source', 'hdr-verso-c-type': 'header-verso-center-source', 'hdr-verso-l-type': 'header-verso-left-source',
+    'hdr-verso-same-as-recto': 'header-verso-same-as-recto',
+    'hdr-divider-style': 'header-separator-line',
+    // Page numbering
+    'page-num-position': 'page-num-position',
+    'page-num-format': 'page-num-format',
+    'page-num-frame': 'page-num-frame',
+    'page-num-start-idx': 'page-num-start-idx',
+    'page-num-initial-value': 'page-num-initial-value',
+    // Column/proportion settings
+    'prop-col': 'grid-col-width-pct', 'prop-margin': 'grid-margin-side-pct', 'prop-gutter': 'grid-gutter-pct', 'prop-gap': 'grid-gap-pct',
+    'prop-mt': 'margin-top-px', 'prop-mb': 'margin-bottom-px', 'prop-mt-h2': 'h2-top-offset',
+    // Other
+    'fn-columns': 'footnote-columns',
+    'fn-layout-mode': 'fn-layout-mode',
+    'fn-reset-mode': 'footnote-reset-policy',
+    'fn-title-text': 'fn-title-text',
+    'f-note-title': 'f-note-title',
+    's-note-title': 's-note-title',
+    'f-note-body': 'f-note-body-font',
+    's-note-body': 'footnote-body-size-pt', // **C-09 / D-131:** מפתח רשום
+    'show-back-shaar': 'shaar-back-enabled', // **C-09 / D-131:** מפתח רשום (במקום raw)
+    'note-numbering-style': 'footnote-marker-style',
+    'note-marker-type': null, // ui-state
+    'note-marker-size': 'note-marker-size',
+    'note-listing-num-size': 'note-listing-num-size',
+    'note-num-separator': 'note-num-separator',
+    'note-rule-style': 'footnote-separator-rule',
+    'avoid-orphans': 'avoid-orphans', 'avoid-widows': 'avoid-widows', 'avoid-runt-word': 'avoid-runt-word',
+    'hdr-distinct-even-odd': 'hdr-distinct-even-odd',
+    'hdr-alternating': 'hdr-alternating',
+    'hdr-title-split': 'split-book-title',
+    // TOC
+    'enable-general-toc': 'enable-general-toc', 'enable-detailed-toc': 'enable-detailed-toc',
+    'f-gtoc-1': 'f-gtoc-1', 's-gtoc-1': 'toc-general-level-1-size-pt', 'f-gtoc-2': 'f-gtoc-2', 's-gtoc-2': 'toc-general-level-2-size-pt',
+    'f-gtoc-3': 'f-gtoc-3', 's-gtoc-3': 'toc-general-level-3-size-pt', 'f-gtoc-4': 'f-gtoc-4', 's-gtoc-4': 'toc-general-level-4-size-pt',
+    'f-gtoc-5': 'f-gtoc-5', 's-gtoc-5': 'toc-general-level-5-size-pt', 'f-gtoc-6': 'f-gtoc-6', 's-gtoc-6': 'toc-general-level-6-size-pt',
+    'f-gtoc-7': 'f-gtoc-7', 's-gtoc-7': 'toc-general-level-7-size-pt',
+    'f-dtoc-1': 'f-dtoc-1', 's-dtoc-1': 'toc-detail-level-1-size-pt', 'f-dtoc-2': 'f-dtoc-2', 's-dtoc-2': 'toc-detail-level-2-size-pt',
+    'f-dtoc-3': 'f-dtoc-3', 's-dtoc-3': 'toc-detail-level-3-size-pt', 'f-dtoc-4': 'f-dtoc-4', 's-dtoc-4': 'toc-detail-level-4-size-pt',
+    'f-dtoc-5': 'f-dtoc-5', 's-dtoc-5': 'toc-detail-level-5-size-pt', 'f-dtoc-6': 'f-dtoc-6', 's-dtoc-6': 'toc-detail-level-6-size-pt',
+    'f-dtoc-7': 'f-dtoc-7', 's-dtoc-7': 'toc-detail-level-7-size-pt',
+    // Shaar
+    'show-main-shaar': 'show-main-shaar', 'show-back-shaar': 'show-back-shaar', 'show-sub-shaar': 'show-sub-shaar',
+    'count-shaar-pages': 'count-shaar-pages', 'count-toc-pages': 'count-toc-pages',
+    // **D-125 (Q-11):** בקרות המנייה/התצוגה החדשות — עברות במסלול DP (לא ghost)
+    'count-shaar-back-pages': 'count-shaar-back-pages', 'count-blank-pages': 'count-blank-pages',
+    'show-folio-shaar-main': 'show-folio-shaar-main', 'show-folio-shaar-back': 'show-folio-shaar-back',
+    'show-folio-shaar-sub': 'show-folio-shaar-sub', 'show-folio-blank': 'show-folio-blank',
+    'main-shaar-count-numbering': 'main-shaar-count-numbering', 'main-shaar-show-number': 'main-shaar-show-number',
+    'back-shaar-count-numbering': 'back-shaar-count-numbering', 'back-shaar-show-number': 'back-shaar-show-number',
+    'sub-shaar-count-numbering': 'sub-shaar-count-numbering', 'sub-shaar-show-number': 'sub-shaar-show-number',
+    'general-toc-count-numbering': 'general-toc-count-numbering', 'general-toc-show-numbering': 'general-toc-show-numbering',
+    'detailed-toc-count-numbering': 'detailed-toc-count-numbering', 'detailed-toc-show-numbering': 'detailed-toc-show-numbering',
+    // Footer
+    'page-num-format': 'page-num-format',
+    // fn-bar-max-height-px (legacy)
+    'fn-bar-max-height-px': null, // removed
+    // Background
+    'cbg-regular-mode': 'cbg-regular-mode', 'cbg-regular-color': 'cbg-regular-color',
+    'cbg-regular-opacity': 'cbg-regular-opacity', 'data-cbg-regular-img': 'data-cbg-regular-img',
+    'cbg-h0Open-mode': 'cbg-h0Open-mode', 'cbg-h0Open-color': 'cbg-h0Open-color',
+    'cbg-h0Open-opacity': 'cbg-h0Open-opacity', 'data-cbg-h0Open-img': 'data-cbg-h0Open-img',
+    'cbg-h2Open-mode': 'cbg-h2Open-mode', 'cbg-h2Open-color': 'cbg-h2Open-color',
+    'cbg-h2Open-opacity': 'cbg-h2Open-opacity', 'data-cbg-h2Open-img': 'data-cbg-h2Open-img',
+  };
+
+  const g = (k, d) => {
+    // S77: הגדרה חיה של הרישום גוברת על ה-raw (הייבוא מסנכרן את ברירות
+    // המחדל — התנהגות ברירת המחדל נשמרת במדויק)
+    // תרגום אוצר-מילים: 'drop' של הרישום = 'window' של המקור (אותו
+    // מנגנון מילת-חלון — כך מיפוי הייבוא); המנוע המורשת בודק 'window'.
+    if (k === 'drop-word-mode' && settings) {
+      const fm = settings['first-word-mode'];
+      if (fm != null && fm !== '') return fm === 'drop' ? 'window' : String(fm);
+    }
+    // Map IMUD key to registry ID (not control name)
+    const registryKey = IMUD_TO_REGISTRY[k];
+    if (registryKey) {
+      if (settings && settings[registryKey] !== undefined && settings[registryKey] !== null && settings[registryKey] !== '') {
+        return settings[registryKey];
+      }
+    }
+    const def = findKey(k);
+    const rk = def ? def.id : null;  // Use registry ID, not control name
+    if (rk && settings && settings[rk] !== undefined && settings[rk] !== null && settings[rk] !== '') return settings[rk];
+    return (imudRaw && imudRaw[k] !== undefined && imudRaw[k] !== '' ? imudRaw[k] : d);
+  };
+  const b = (k, d) => {
+    const v = g(k, d);
+    return v === true || v === 'true' || v === '1' || v === 1;
+  };
+  const n = (k, d) => {
+    const v = parseFloat(g(k, d));
+    return isNaN(v) ? d : v;
+  };
+  return {
+    fnOpen: String(g('fn-delim-open', '[')),
+    fnClose: String(g('fn-delim-close', ']')),
+    endPrefix: String(g('en-line-prefix', 'הערת סיום -')),
+    dropWordMode: String(g('drop-word-mode', 'window')),
+    dropWordCount: n('drop-word-count', 1),
+    dropWordMinLines: n('drop-word-min-lines', 2),
+    avoidRunt: b('avoid-runt-word', true),
+    autoSimanH2: b('h2-auto-siman', true),
+    resetSimanOnH1: b('h2-reset-siman', true),
+    showMainShaar: b('show-main-shaar', true),
+    showBackShaar: b('show-back-shaar', false),
+    showSubShaar: b('show-sub-shaar', true),
+    countSubShaar: b('sub-shaar-count-numbering', true),
+    countGeneralToc: b('general-toc-count-numbering', true),
+    countDetailedToc: b('detailed-toc-count-numbering', true),
+    enableGeneralToc: b('enable-general-toc', true),
+    enableDetailedToc: b('enable-detailed-toc', true),
+    oddH0: b('odd-h0', true),
+    oddH1: b('odd-h1', true),
+    oddH2: b('odd-h2', false),
+    // EXT-17 (גדלים נפרדים לסמן הערה/מספור ברשימה/מפריד): במקור שלוש
+    // הגדרות עצמאיות — אצלנו היו נגזרות מגודל הגוף. ברירות המחדל של המקור:
+    // ‏8/‏8/'.' (מילה-סמן בגוף, סמן ברשימת ההערות, המפריד אחרי המספר).
+    fnMarkerSize: n('note-marker-size', 8),
+    fnListingNumSize: n('note-listing-num-size', 8),
+    fnNumSeparator: String(g('note-num-separator', '.')),
+    // D-89 (כלל הכותרת התחתון): hdr-divider-style של המקור (black/gray/none).
+    // פרופיל המורשת מכויל לייחוס — שם הכלל נמדד שחור מלא (43,62)-(553,63)pt
+    // בכל עמודי הגוף/התוכן; 'none' מבטל.
+    hdrDivider: String(g('hdr-divider-style', 'black')),
+    // D-89 (עיצוב שערים): עיטור שער-המשנה מ-section_dividers.json
+    // (shaar-sub-divider; 'none' = גל המובנה של המקור — כמו renderSubShaar).
+    shaarSubDivider: String(g('shaar-sub-divider', 'none')),
+    // EXT-19 (כותרות מתחלפות): החלפת החצאים בעמודים זוגיים (ברירת
+    // המחדל במקור: כבוי — שני החצאים קבועים; hdr-title-split כבר ממומש
+    // בפיצול שם הספר לחצאים ב-setHeader).
+    hdrAlternating: b('hdr-alternating', false),
+    hdrRType: String(g('hdr-r-type', 'book_title_split_r')),
+    hdrCType: String(g('hdr-c-type', 'h2_without_siman')),
+    hdrLType: String(g('hdr-l-type', 'book_title_split_l')),
+    gtocShow: imudRaw && 'gtoc-show' in imudRaw ? imudRaw['gtoc-show'] : [1, 2, 3, 4, 5, 6],
+    dtocShow: imudRaw && 'dtoc-show' in imudRaw ? imudRaw['dtoc-show'] : [2, 3, 4, 5, 6],
+    // S5.2 (F2 — הערות סיום): כותרת עמודי הערות-הסיום מהמקור
+    // (fn-title-text; ממופה ב-legacy-settings-map ל-endnote-title-text).
+    fnTitleText: String(g('fn-title-text', 'הערות')),
+    // S6.3 (חיבור הגדרות — "וכמויות של הגדרות שלא מחוברות"): טקסטי
+    // השער האחורי משדות הפאנל של המקור (inp-book-back-*) — במקור הם
+    // מקור התוכן של renderBackShaar; המטא-דאטה של המסמך רק מילאה את
+    // השדות. ערך ריק בהגדרה ⇒ נפילה למטא (התנהגות קודמת).
+    backCopyright: String(g('inp-book-back-copyright', '')),
+    backPublishing: String(g('inp-book-back-publishing', '')),
+    backContact: String(g('inp-book-back-contact', '')),
+    backExtra: String(g('inp-book-back-extra', '')),
+    // S6.3: גדלים מההגדרות — עד כאן היו קשיחים ב-SZ/בקוד (מכוילי
+    // ייחוס); ערכי המקור גוברים (ברירות המחדל של default_settings.json).
+    h0Size: n('s-h0', 17),
+    h1Size: n('s-h1', 50),
+    h1SubSize: n('s-sh-sub', 21),
+    shTitle: n('s-sh-title', 46),
+    shSub: n('s-sh-sub', 21),
+    shDesc: n('s-sh-desc', 12),
+    shSec: n('s-sh-sec', 11.5),
+    shAuthor: n('s-sh-author', 15),
+    shYear: n('s-sh-year', 12),
+    fnBodySize: n('s-note-body', 8.5),
+    gtocSizes: { 1: n('s-gtoc-1', 12), 2: n('s-gtoc-2', 11), 3: n('s-gtoc-3', 10.5), 4: n('s-gtoc-4', 10), 5: n('s-gtoc-5', 9.5), 6: n('s-gtoc-6', 9), 7: n('s-gtoc-7', 8.8) },
+    dtocSizes: { 1: n('s-dtoc-1', 12), 2: n('s-dtoc-2', 11), 3: n('s-dtoc-3', 10.5), 4: n('s-dtoc-4', 10), 5: n('s-dtoc-5', 9.5), 6: n('s-dtoc-6', 9), 7: n('s-dtoc-7', 8.8) },
+    // S6.3 (בקשת משתמש — "אי איזון = שני טורים מאותו בלוק שאינם
+    // מסתיימים בגובה זהה סימטרי"): סף אי-האיזון מההגדרות (במקום
+    // 60px קשיח) — imbalance-max-delta-px של המרשם (ברירת מחדל 5).
+    imbalanceMaxDeltaPx: n('imbalance-max-delta-px', 5)
+  };
+}
 
 /** חתימת פריסה דטרמיניסטית — ללא Date/random (REQ-GOV determinism).
  * תיקון S7-E2E: tokenId נמצא ב‑meta של pushLines (לא על השורה עצמה) — יש לחלץ משם,
@@ -49,14 +530,20 @@ function reAlignColumns(page) {
 }
 
 function layoutHash(pages) {
-  const canon = pages.map(p => ({
-    i: p.index, t: p.type,
-    c: p.columns.map(col => col.map(ln => `${lineTokenId(ln)}:${(ln.words || []).join('\u00A7')}`)),
-    // **S4.10:** דפנסיביות — עמודי מנוע המורשת אינם מחויבים לכל השדות
-    // (לפני כן p.sideNotes.length קרס על undefined). לעמודי DP אין שינוי ערך.
-    fn: (p.footnotes || []).length, sn: (p.sideNotes || []).length
-  }));
-  return crypto.createHash('sha256').update(JSON.stringify(canon), 'utf8').digest('hex');
+  // **תיקון "Invalid string length" (מסמכים גדולים):** האש אינקרמנטלי עמוד-עמוד
+  // בזהות בתים מלאה עם הייצוג הישן (JSON.stringify של מערך הקנון כולו) —
+  // בלי למרטיאלז מחרוזת בגודל המסמך (V8 מגביל ~512MB תווים למחרוזת).
+  return sha256OfJsonArrayElements((function* canonPages() {
+    for (const p of pages) {
+      yield {
+        i: p.index, t: p.type,
+        c: p.columns.map(col => col.map(ln => `${lineTokenId(ln)}:${(ln.words || []).join('\u00A7')}`)),
+        // **S4.10:** דפנסיביות — עמודי מנוע המורשת אינם מחויבים לכל השדות
+        // (לפני כן p.sideNotes.length קרס על undefined). לעמודי DP אין שינוי ערך.
+        fn: (p.footnotes || []).length, sn: (p.sideNotes || []).length
+      };
+    }
+  })());
 }
 
 /**
@@ -67,11 +554,16 @@ function layoutHash(pages) {
  * — נבדק לפני ואחרי פאס העיטורים בpipeline; שינוי אמיתי בשורות ⇒ הבדיקה נכשלת.
  */
 function bodyGeometryHash(pages) {
-  const canon = pages.map(p => ({
-    i: p.index, t: p.type,
-    c: p.columns.map(col => col.map(ln => `${lineTokenId(ln)}:${(ln.words || []).join('\u00A7')}:${ln.seq != null ? 's' + ln.seq : ''}`))
-  }));
-  return crypto.createHash('sha256').update(JSON.stringify(canon), 'utf8').digest('hex');
+  // **תיקון "Invalid string length":** כמו layoutHash — אינקרמנטלי, בלי מחרוזת
+  // קנון אחת ענקית. זהות בתים עם הייצוג הישן נשמרת (נעילות/באזליינים לא משתנים).
+  return sha256OfJsonArrayElements((function* canonPages() {
+    for (const p of pages) {
+      yield {
+        i: p.index, t: p.type,
+        c: p.columns.map(col => col.map(ln => `${lineTokenId(ln)}:${(ln.words || []).join('\u00A7')}:${ln.seq != null ? 's' + ln.seq : ''}`))
+      };
+    }
+  })());
 }
 
 /**
@@ -118,6 +610,22 @@ function planPages(blocks, settings, eventLog, ledger = new Ledger(), env = {}) 
   const lineH = Math.round(settings['body-font-size-pt'] * (96 / 72) * settings['body-line-height']);
   const imbMax = settings['imbalance-max-delta-px'];
 
+  // **S75 (בקשה 1 — 12.11) · פורט המנוע המאוחד (29.11): מנגנון הצבת ההערות body-first.**
+  // החלטת המשתמש שאושרה ב-S75 ונשארה פתוחה מאז 2ae45b9 (W-4/F-2.2 תיעד את הפער):
+  // (1) הגוף ממלא את אזור הטקסט תמיד — פסקה נושאת-הערות אינה נדחקת לעמוד הבא
+  //     בגלל גודל ההערות (ביטול שער התקציב הקשיח כחוסם הצבה);
+  // (2) המרזב נכנס בחלל שמתחת לגוף עד תקרה יחסית — 50% מגובה הזרימה בברירת
+  //     המחדל (fn-bar-max-height-px חיובי גובר, חתוך לקיבולת);
+  // (3) רצפת התחלות — הערה טרייה מתחילה בעמוד שבו סמנה הוצב, עד קיבולת פיזית;
+  // (4) המשכים/נדחות זורמים בראש מרזב העמוד הבא **במקביל** למילוי הגוף.
+  // 'legacy' = שער תקציב-ההערות של S74 — ללא שינוי כלשהו (נתיב קפוא ביט-לביט).
+  const fnBodyFirst = !!settings['footnotes-enabled'] && String(settings['fn-placement-mode']) === 'body-first';
+
+  // **S75-פורט:** תור ההמשכים/הנדחות — מועבר לראש המרזב של כל עמוד חדש ב-body-first
+  // (ב-legacy נשאר כשהיה: ממתין ל-block הבא שנושא הערות). ההכרזה לפני newPage —
+  // הניקוז ב-newPage קורא לה ממש בפתיחת העמוד.
+  const pendingBarNotes = [];
+
   // **FX-1 (דוח 06, שלב 5 — חילוץ שורש מ-#17):** נעילת ליווי — הטור שאומת
   // למחסנית כותרת+ליווי הוא startCol של ההצבה עד השלמת שורות הליווי;
   // נאפס בכל עמוד חדש.
@@ -141,7 +649,12 @@ function planPages(blocks, settings, eventLog, ledger = new Ledger(), env = {}) 
     // **פרוסה 2 (§2.5):** dpPlanned — סימון עמוד הזרימה לחוזה ה-PagePlan
     // (finalizePagePlans ב-pipeline); openedBy — מעברי עמוד/סוג; reservations —
     // שמורות אחידות של שלב 6 (מנגנון ההרחבה של מודל הקיבולת).
-    return { index: pageIdx++, type, template: tpl, columns: Array.from({ length: tpl.columns.length }, () => []), footnotes: [], sideNotes: [], headingsOnPage: [], balanceInfo: null, fnReservedHeightPx: 0, chapterOpening: false, dpPlanned: true, openedBy: null, reservations: [] };
+    const pg = { index: pageIdx++, type, template: tpl, columns: Array.from({ length: tpl.columns.length }, () => []), footnotes: [], sideNotes: [], headingsOnPage: [], balanceInfo: null, fnReservedHeightPx: 0, chapterOpening: false, dpPlanned: true, openedBy: null, reservations: [] };
+    // **S75-port (29.11, body-first):** pending continuations/deferred from the previous page enter the new page's gutter head immediately ("the body keeps filling the next pages normally, in parallel with the notes continuing to flow in the gutters" — S75; legacy: pendingFootnotes pushed at every page head before column fill).
+    if (fnBodyFirst && pendingBarNotes.length) {
+      pg.footnotes.push(...pendingBarNotes.splice(0));
+    }
+    return pg;
   }
 
   let cur = newPage(PAGE_TYPES.REGULAR);
@@ -149,17 +662,53 @@ function planPages(blocks, settings, eventLog, ledger = new Ledger(), env = {}) 
   // **FWD-1 (S8):** פס כותרת חוצה־טורים (spanning band) — כותרת שנמדדה ברוחב
   // מלא מוצבת בפס עליון חוצה־טורים במקום בטור חצי־רוחב (בעבר: נמדדה ברוחב מלא
   // והוצבה בטור רגיל ⇒ גלישה אופקית שקטה). הטורים מתחילים מתחת לפס.
-  const spanH = (page) => (page && page.spanning ? page.spanning.heightPx : 0);
-  // **S5.2 (P-2 — קיבולת מאוחדת):** כל חישובי הקיבולת עוברים דרך colCapacityOf
-  // (column-flow — מקור יחיד). כאן usedHeight כבר כולל את תקציב ההערות על
-  // הטור האחרון (F-17) — ולכן הקיבולת נלקחת בלי התקציב (fnBudget:false;
-  // שקול מתמטית: used+fn ≤ cap ⟺ used ≤ cap−fn). הפס החוצה־טורים נכלל תמיד.
-  const colCapacity = (tpl, page) => colCapacityOf(page, { fnBudget: false }) || (tpl && tpl.contentBox ? tpl.contentBox.height - spanH(page) : 0);
+  // **S5.2 / U-8 (מקור קיבולת יחיד):** כל חישובי ההצבה צורכים את
+  // colCapacityOf(page) בלבד. תבנית תקינה יכולה להניב קיבולת 0 לאחר הפחתת
+  // spanning/notes/reservations; אסור ל-fallback להחזיר שטח גולמי במקרה הזה.
+  // ה-fallback נשמר רק לעמודים ישנים ללא template קנוני (אם יגיעו מנתיב תאימות).
+  // **S75-port (29.11) — usableHeightOf:** content box minus spanning band — the
+  // shared vertical space the body and the gutter divide (single source; the same
+  // subtraction colCapacityOf performs before reservations/budget).
+  function usableHeightOf(page) {
+    if (!page || !page.template || !page.template.contentBox) return 0;
+    return page.template.contentBox.height - ((page.spanning && page.spanning.heightPx) || 0);
+  }
+
+  // **S75-port (29.11) — dynamic fill budget (body-first).** The legacy S74 gate
+  // froze page.fnReservedHeightPx at commit time and shrank every column's capacity
+  // by it (U-8) — so a notes-carrying paragraph could be pushed off the page purely
+  // by note size. body-first instead derives the gutter claim at every capacity
+  // query: soft = max(min(need, relCap), starts-floor) clamped to the space below
+  // the body already laid (minus one body line) — the body is NEVER pushed by the
+  // notes; the gutter takes what is left below it. Pure function of (footnotes,
+  // settings, used heights) — deterministic. SSOT: footnote-budget.bodyFirstBudgetPx.
+  function dynamicFnBudget(page) {
+    if (page.fnPlacementFinalized) return page.fnReservedHeightPx > 0 ? page.fnReservedHeightPx : 0;
+    if (!settings['footnotes-enabled'] || !page.footnotes || !page.footnotes.length) return 0;
+    let maxUsed = 0;
+    for (const c of page.columns) maxUsed = Math.max(maxUsed, usedHeight(c, page));
+    // **S75 (רצפת ההתחלות):** ה-clamp קפוא מרגע ההתחייבות (reserveNotes) — כמו
+    // applyFnReserve במנוע הישן: התקציב תובע את החלל שמתחת לגוף בשעת הצבת
+    // הסמנים ואינו מצטמק כשהגוף ממשיך למלא — אחרת הגוף היה “אוכל” את שורת
+    // הפתיחה של ההערה הטרייה האחרונה (מדוד: עמוד מלא עד 1004px עם מרזב
+    // של שורה בודדת). החלק הרך (צורך/תקרה/רצפה) מחושב מחדש מול הסט הנוכחי.
+    return bodyFirstBudgetPx(page.footnotes, settings, measureFn, usableHeightOf(page), lineH, maxUsed, page.fnBodyFirstClampPx != null ? page.fnBodyFirstClampPx : Number.POSITIVE_INFINITY);
+  }
+
+  const colCapacity = (tpl, page) => {
+    if (page && page.template && page.template.contentBox) {
+      // **S75-port:** in body-first the note budget is dynamic (see dynamicFnBudget);
+      // colCapacityOf's static subtraction stays authoritative for the legacy gate.
+      if (fnBodyFirst) return colCapacityOf(page, { fnBudget: false }) - dynamicFnBudget(page);
+      return colCapacityOf(page);
+    }
+    return tpl && tpl.contentBox ? tpl.contentBox.height - ((page && page.spanning && page.spanning.heightPx) || 0) : 0;
+  };
 
   /**
-   * גובה תפוס = שורות + **יתרת תקציב ההערות של העמוד** — כך ה‑probe וה‑reservation
-   * זהים (F-17). התקציב נרשם פעם אחת בסוף הטור האחרון.
-   * תיקון P1-8: חתימה (col, page) — page חובה; אין עוד עמוד ברירת־מחדל שגוי.
+   * גובה תפוס = שורות בלבד (**U-8 — אמנה אחת**: התקציב חי בקיבולת, לא ב-used).
+   * תיקון P1-8: חתימה (col, page) — page נשמר לתאימות צרכנים; planningUsedHeight
+   * עצמו כבר אינו צורך אותו.
    */
   // **שלב 5 (חילוץ שורש מ-#16):** גובה תפוס בזמן תכנון — מקור יחיד
   // (column-flow.planningUsedHeight); סמנטיקת הרינדור (עם aqStretch) חיה
@@ -173,6 +722,21 @@ function planPages(blocks, settings, eventLog, ledger = new Ledger(), env = {}) 
    */
   function recomputeFnBudget(page) {
     if (!settings['footnotes-enabled'] || !page.footnotes.length) { page.fnReservedHeightPx = 0; return 0; }
+    // **S75-port (29.11):** body-first — a closed page keeps its FINAL placed height
+    // (the fill budget must never clobber it); during fill the dynamic budget is
+    // recorded for trace/invariants — every placement decision goes through
+    // colCapacity→dynamicFnBudget, which recomputes against current used heights.
+    if (fnBodyFirst) {
+      if (page.fnPlacementFinalized) {
+        // closed page: the placed height derives from the placed set — a
+        // reconcile/tail mutation of the set refreshes through this same gate
+        // (single semantics for every closed-page consumer).
+        page.fnReservedHeightPx = getFootnotesReservedHeight(page.footnotes, settings, measureFn);
+        return page.fnReservedHeightPx;
+      }
+      page.fnReservedHeightPx = dynamicFnBudget(page); // frozen clamp + live soft (S75)
+      return page.fnReservedHeightPx;
+    }
     const reserved = getFootnotesReservedHeight(page.footnotes, settings, measureFn) // **S70:** העברת הפונקציה עצמה שומרת על סימון ה-impl (להתאמת פקטורים);
     page.fnReservedHeightPx = reserved;
     return reserved;
@@ -193,16 +757,381 @@ function planPages(blocks, settings, eventLog, ledger = new Ledger(), env = {}) 
     return -1;
   }
 
+  /** **U-8 (ביקורת שלמות 19.11) — הכלה ברמת העמוד:** המרזב פרוש על רוחב
+   *  תיבת-התוכן כולה; כשהערה מתחייבת בעמוד, **כל** טורי העמוד חייבים לעמוד
+   *  מעל המרזב (used ≤ cap−תקציב). בדיקת המחסנית של שורת הסמן לבדה אינה
+   *  מספיקה: הסמן עשוי להיכנס לטור פנוי בעוד טור אחר כבר מלא מעבר למרזב
+   *  (נמדד: no_long ‏p58 — חדירה 44.5px; mid_long ‏26 עמודים כאלה). אם תנאי
+   *  זה נכשל — העמוד נסגר בלי ההערה (הקווים שהוצבו בלעדיה עומדים בקיבולת
+   *  המלאה) וההערה עוברת עם שורת הסמן לעמוד הבא — F-17 נשמר. */
+  function pageFitsNoteBudget() {
+    const cap = colCapacity(cur.template, cur);
+    for (let c = 0; c < cur.columns.length; c++) {
+      if (usedHeight(cur.columns[c], cur) > cap + CM.CAPACITY_EPS) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  // **Iteration-001 (legacy parity — span_1col):** פס H3 באמצע עמוד. המנגנון:
+  // רשומות-פס בתוך מערכי הטורים עצמם — כל שורת כותרת הופכת רשומה רגילה
+  // (heightPx/gapBeforePx) בטור הימני, ו"צל" שקוף באותו גובה בטור השמאלי
+  // (רזרבציה ללא טקסט). כל החשבונות הקיימים (planningUsedHeight, colCapacityOf,
+  // containment, retreat) עובדים ללא מקרים מיוחדים; הפס מהווה מחסום-פלח
+  // לאיזון/הזזות (האיזון פועל על פלח-הזנב בלבד) ולסדר-קריאה (הליכה מודעת-פלחים
+  // ב-protections). הקרנה: materialize מקרין את שורות הפס ברוחב כל הטורים
+  // וממורכזות; הצל מוקרן כשורה ריקה (מיפוי 1:1 של המודל נשמר).
+  const isBandRec = (ln) => Boolean(ln && (ln.h3Band || ln.h3BandShadow || ln.h3BandTail));
+  /** אינדקס תחילת פלח-הזנב — אחרי רשומת הפס האחרונה בטור (0 אם אין פסים). */
+  function tailStartOf(col) {
+    for (let i = col.length - 1; i >= 0; i--) if (isBandRec(col[i])) return i + 1;
+    return 0;
+  }
+  /** האם לעמוד פסי-H3 באמצע (רשומות פס בתוך הטורים). */
+  function pageHasMidBands(page) {
+    return (page.columns || []).some(c => c.some(isBandRec));
+  }
+  /** פלח-הזנב של טור — עותק (הרשומות עצמן משותפות). */
+  function tailSegmentOf(col) {
+    return col.slice(tailStartOf(col));
+  }
+  /** איזון פלחי-הזנב של עמוד עם פסים — הפסים עצמם לא זזים (אמנת סינכרון
+   *  הגבהים בין הטורים). cap של הפלח = קיבולת העמוד פחות הגובה שלפני הפס. */
+  function resplitTailSegments(page, capAll) {
+    if ((page.columns || []).length !== 2) return false;
+    const s0 = tailStartOf(page.columns[0]), s1 = tailStartOf(page.columns[1]);
+    const t0 = page.columns[0].slice(s0), t1 = page.columns[1].slice(s1);
+    const h0 = planningUsedHeight(t0), h1 = planningUsedHeight(t1);
+    if (Math.abs(h0 - h1) <= imbMax) return false;
+    const pre0 = planningUsedHeight(page.columns[0].slice(0, s0));
+    const pre1 = planningUsedHeight(page.columns[1].slice(0, s1));
+    const preMax = Math.max(pre0, pre1);
+    const cap = (capAll != null ? capAll : colCapacity(page.template, page)) - preMax;
+    const best = optimalSplit([t0, t1], { cap });
+    // **Iteration-001 (legacy parity):** אין פיצול חוקי — או שכל פיצול חוקי-
+    // קיבולית שובר ווידוא/יתום/ליווי (unclean) — המילוי נשמר כמו המקור
+    // (balanceBlock של המקור: מועמדי min-2; בלי מועמדים — הבלוק נשאר
+    // במילויו ואי-האיזון מדווח). פיצול unclean היה יוצר יתומים שהנסיגה
+    // נתקעת עליהם בתנודה (נמדד: very_long p43).
+    if (!best || !best.clean) return false;
+    const seq = [...t0, ...t1];
+    const nt0 = seq.slice(0, best.k), nt1 = seq.slice(best.k);
+    // GAP_HEAD_POLICY לראש כל פלח-זנב חדש (ראש טור לכל דבר — הפס מעליו)
+    if (nt0.length && nt0[0].gapBeforePx) nt0[0] = { ...nt0[0], gapBeforePx: 0 };
+    if (nt1.length && nt1[0].gapBeforePx) nt1[0] = { ...nt1[0], gapBeforePx: 0 };
+    page.columns[0] = page.columns[0].slice(0, s0).concat(nt0);
+    page.columns[1] = page.columns[1].slice(0, s1).concat(nt1);
+    trace.emit(page.index, 'balance-resplit-tail', { k: best.k, delta: Math.round(best.delta), clean: best.clean });
+    return true;
+  }
+  /**
+   * **C-05 / D-133 (Q-RES — סוף פרק כמו מעמד אנושי; L-8, L-9):** בנקודת סיום
+   * הפרק (לפני פתיחת H2, לפני H1/H0, ובסוף המסמך) — לפני שהעמוד האחרון נסגר,
+   * בתוך התכנון (לא מעבר תיקון אחרי הפריסה, E-2). עמוד סיום שאינו יכול להחזיק
+   * 2+2 שורות (1–3 שורות בטור אחד — טור ריק):
+   *  1. **משיכה לאחור:** השארית נכנסת לעמוד הקודם בהידוק אנכי עד 95% — קודם
+   *     ריווח הפסקאות (gapBeforePx), אחר כך ריווח השורות (aqStretch ≥ 0.95).
+   *     רק כשאין בעמוד השארית הערות, הערות צד, כותרות או פסים, ואין בשארית סמן הערה.
+   *  2. **דחיפה קדימה:** שורות עוברות מסוף העמוד הקודם עד 2+2 בעמוד האחרון, והעמוד
+   *     הקודם מרווח עד 105% (aqStretch ≤ 1.05; בעמוד עם פסים — פלח-הזנב בלבד).
+   *     בלי לשבור הגנות: אין סמן הערה, כותרת או פס בשורות שעוברות; אין יתום/אלמנה בתפר.
+   *  3. **ממצא:** אם שתי הדרכים נכשלו — `chapter-end-residual` (חמור), להחלטת המשתמש.
+   * כל שינוי נבדק אחר כך שוב בהגנות ובלולאת הנסיגה (runRetreatLoop) כמו כל עמוד.
+   */
+  const CHAPTER_END_TIGHTEN_MIN = 0.95;
+  const CHAPTER_END_SPREAD_MAX = 1.05;
+  // ריווח הפסקאות מתהדק ראשון, אך לא מתחת ל-50% (הפרדת הפסקאות נשמרת, וחותמת
+  // הפער בפתיחת בלוק — חוזה ה-PagePlan — אינה נעלמת); היתרה מריווח השורות.
+  const CHAPTER_END_GAP_MIN_SCALE_COMPLEMENT = 0.5;
+  const hasNoteAnchor = (ln) => Boolean(ln && (ln.words || []).some(w => String(w).includes(MARK_TAG)));
+  function chapterEndPullBack(prev, body) {
+    const s0 = tailStartOf(prev.columns[0]), s1 = tailStartOf(prev.columns[1]);
+    const pre0 = prev.columns[0].slice(0, s0), pre1 = prev.columns[1].slice(0, s1);
+    const t0 = prev.columns[0].slice(s0), t1 = prev.columns[1].slice(s1);
+    const preMax = Math.max(planningUsedHeight(pre0), planningUsedHeight(pre1));
+    const capT = colCapacity(prev.template, prev) - preMax;
+    if (!(capT > 0)) return null;
+    const best = optimalSplit([t0, [...t1, ...body]], { cap: capT / CHAPTER_END_TIGHTEN_MIN });
+    if (!best || !best.clean) return null;
+    const seq = [...t0, ...t1, ...body];
+    const tighten = (col) => {
+      const lines = col.map((ln, i) => (i === 0 && ln.gapBeforePx ? { ...ln, gapBeforePx: 0 } : ln));
+      let R = 0, G = 0;
+      for (const ln of lines) { R += ln.heightPx || 0; G += ln.gapBeforePx || 0; }
+      const nat = R + G;
+      const need = nat - capT;
+      if (need <= CM.CAPACITY_EPS) return { lines, gapScale: 1, factor: 1, need: 0 };
+      if (need > nat * (1 - CHAPTER_END_TIGHTEN_MIN) + 1e-6) return null;
+      const gapTake = Math.min(need, G * CHAPTER_END_GAP_MIN_SCALE_COMPLEMENT);
+      const factor = R > 0 ? (R - (need - gapTake)) / R : 1;
+      if (factor < CHAPTER_END_TIGHTEN_MIN - 1e-9) return null;
+      return { lines, gapScale: G > 0 ? (G - gapTake) / G : 1, factor, need };
+    };
+    const A = tighten(seq.slice(0, best.k)), B = tighten(seq.slice(best.k));
+    if (!A || !B) return null;
+    const apply = (r) => (r.gapScale === 1 && r.factor === 1) ? r.lines : r.lines.map((ln) => ({
+      ...ln,
+      ...(ln.gapBeforePx ? { gapBeforePx: ln.gapBeforePx * r.gapScale } : {}),
+      ...(r.factor !== 1 ? { aqStretch: r.factor } : {})
+    }));
+    prev.columns[0] = pre0.concat(apply(A));
+    prev.columns[1] = pre1.concat(apply(B));
+    return { k: best.k, needPx: [Math.round(A.need * 10) / 10, Math.round(B.need * 10) / 10], factor: [A.factor, B.factor].map(f => Number(f.toFixed(4))) };
+  }
+  function chapterEndPushForward(prev, body) {
+    const need = 4 - body.length;
+    if (need <= 0) return null;
+    const lastCol = prev.columns[1].length ? 1 : 0;
+    const col = prev.columns[lastCol];
+    const ts = tailStartOf(col);
+    if (col.length - ts < need + 2) return null;
+    const moved = col.slice(col.length - need);
+    if (moved.some(ln => isBandRec(ln) || ln.kind === 'heading' || hasNoteAnchor(ln))) return null;
+    const tok = lineTokenId(moved[0]);
+    if (!tok || moved.some(ln => lineTokenId(ln) !== tok)) return null;
+    let keep = 0;
+    for (let i = col.length - need - 1; i >= ts && lineTokenId(col[i]) === tok; i--) keep++;
+    if (keep === 1) return null; // יתום בתחתית העמוד הקודם
+    let run = moved.length;
+    for (const ln of body) { if (lineTokenId(ln) === tok) run++; else break; }
+    if (run < 2) return null; // אלמנה בראש העמוד האחרון
+    prev.columns[lastCol] = col.slice(0, col.length - need);
+    if (pageHasMidBands(prev)) resplitTailSegments(prev);
+    else {
+      const capB = colCapacity(prev.template, prev);
+      const b = optimalSplit(prev.columns, { cap: capB });
+      if (b && b.clean && b.k !== prev.columns[0].length) {
+        const s = [...prev.columns[0], ...prev.columns[1]];
+        prev.columns[0] = s.slice(0, b.k);
+        prev.columns[1] = s.slice(b.k);
+        normalizeColumnGaps(prev.columns[0]);
+        normalizeColumnGaps(prev.columns[1]);
+      }
+    }
+    const capP = colCapacity(prev.template, prev);
+    const factors = [];
+    for (let c = 0; c < prev.columns.length; c++) {
+      const cc = prev.columns[c];
+      const ts2 = tailStartOf(cc);
+      const preH = planningUsedHeight(cc.slice(0, ts2));
+      const tail = cc.slice(ts2);
+      let R = 0, G = 0;
+      for (const ln of tail) { R += ln.heightPx || 0; G += ln.gapBeforePx || 0; }
+      const f = R > 0 ? Math.min(CHAPTER_END_SPREAD_MAX, (capP - preH - G) / R) : 1;
+      factors.push(Number(f.toFixed(4)));
+      if (f > 1 + 1e-4) prev.columns[c] = cc.slice(0, ts2).concat(tail.map((ln) => ({ ...ln, aqStretch: f })));
+    }
+    const all = [...moved, ...body];
+    const k = Math.ceil(all.length / 2);
+    cur.columns[0] = all.slice(0, k);
+    cur.columns[1] = all.slice(k);
+    normalizeColumnGaps(cur.columns[0]);
+    normalizeColumnGaps(cur.columns[1]);
+    return { moved: need, prevFactors: factors };
+  }
+  function resolveChapterEndResidual(at) {
+    if (!cur || cur.type !== PAGE_TYPES.REGULAR || cur.columns.length !== 2) return;
+    const prev = pages[pages.length - 1];
+    if (!prev || !prev.columns || prev.columns.length !== 2) return;
+    const body = [...cur.columns[0], ...cur.columns[1]];
+    if (!body.length || body.length >= 4) return;
+    if (cur.spanning || (cur.sideNotes && cur.sideNotes.length) || (cur.headingsOnPage && cur.headingsOnPage.length)) return;
+    if (body.some(ln => isBandRec(ln) || ln.kind === 'heading')) return;
+    const pullable = !(cur.footnotes && cur.footnotes.length) && !body.some(hasNoteAnchor);
+    const pulled = pullable ? chapterEndPullBack(prev, body) : null;
+    if (pulled) {
+      cur.columns[0] = [];
+      cur.columns[1] = [];
+      eventLog.emit('page-plan', 'chapter-end-pull-back', { page: prev.index, lines: body.length, at, ...pulled }, prev.index);
+      trace.emit(prev.index, 'chapter-end-pull-back', { lines: body.length, at, ...pulled });
+      return;
+    }
+    const pushed = chapterEndPushForward(prev, body);
+    if (pushed) {
+      eventLog.emit('page-plan', 'chapter-end-push-forward', { page: cur.index, lines: body.length, at, ...pushed }, cur.index);
+      trace.emit(cur.index, 'chapter-end-push-forward', { lines: body.length, at, ...pushed });
+      return;
+    }
+    const rec = ledger.create('chapter-end-residual', `page#${cur.index}`, cur.index, { severity: 'high', lines: body.length, at, pullable }, 'page-plan');
+    ledger.transition(rec.issue_id, 'persists', 'page-plan', `שארית סוף פרק: ${body.length} שורות בטור אחד — משיכה לאחור (95%) ודחיפה קדימה (2+2, 105%) נכשלו`);
+    trace.emit(cur.index, 'chapter-end-residual', { lines: body.length, at });
+  }
+  /** הצבת פס H3 באמצע העמוד — רשומות לכל שורות הכותרת בטור 0 (עם טקסט)
+   *  וצל זהה בטור 1 (רזרבציה ללא טקסט; אותו seq של רשומת הטקסט).
+   *  **טוהר מדידה (s5b):** גובה כל רשומת-פס = lineHeightPx המקורי מה-LineModel —
+   *  הזנב של הפס (ריפוד תחתון 4 + שוליים 4) הוא רשומה סינתטית נפרדת
+   *  (h3BandTail, בלי lineModel) — כמו gapBeforePx, גיאומטריה מתוכננת
+   *  ולא שינוי מדידה. הזרימה ממשיכה מטור 0 מתחת לפס (כמו openBlock של המקור).
+   *
+   *  **RC-F1a (i005 — חוזה spanning אחיד):** עוגן הפס = התחתית המשותפת של
+   *  כל הטורים הפתוחים לזרימה — blockBottom של המקור (‏max סמני הטורים,
+   *  legacy-imud-flow §2005: `blockBottom() = max(cursor[0], cursor[1])`) —
+   *  ועליו פער-הבלוק כמו לכל בלוק הנפתח מתחת לתוכן קיים (pushLines/gapHere),
+   *  ואז ריפוד הפס העליון. הצל בכל טור משני מזמין את ההפרש עד העוגן
+   *  (‏gapBeforePx גיאומטרי, קבוע כמו הפס עצמו — isFixedBandLine): שני
+   *  הטורים מפנים את אותו טווח-y באותו מיקום, והתוכן ממשיך מתחת לפס
+   *  באותו y בשני הטורים. עד כאן הצל הוצב בגובה המילוי של הטור המשני
+   *  עצמו — הפרש הטורים שנותר אחרי איזון פלחי-הזנב (גרנולריות שורה)
+   *  גרם לגוף הטור המשני לחדור לטווח הפס (919 זוגות חפיפה ב-154 עמ',
+   *  מול 11 בייחוס — דוח v4/F1; הוכחה: p143 — פס 312.16–334.12 מול
+   *  שורת גוף c1.52 ב-316.68). עוגן-max + מרווח-עד-העוגן סוגרים את השורש. */
+  function pushH3BandRecords(blk, bandTotal) {
+    const n = blk.lines.length;
+    const tailPx = H3_BOTTOM_PAD_PX + H3_MARGIN_BOTTOM_PX;
+    const gap = cur.columns[0].length ? blockGapPx(settings, lineH) : 0; // GAP_HEAD_POLICY: ראש טור ריק — אין פער (כמו בלוק ריק במקור)
+    const usedAll = cur.columns.map(c => planningUsedHeight(c));
+    const base = Math.max(...usedAll); // blockBottom של המקור
+    const leadPx = gap + H3_TOP_PAD_PX; // פער הבלוק + ריפוד הפס — פעם אחת לפני השורה הראשונה
+    const seqs = blk.lines.map(() => seqCounter++);
+    for (let i = 0; i < n; i++) {
+      const ln = blk.lines[i];
+      cur.columns[0].push({
+        ...ln,
+        h3Band: true,
+        kind: 'heading',
+        gapBeforePx: i === 0 ? leadPx + (base - usedAll[0]) : 0,
+        meta: { tokenId: blk.tokenId, firstOfBlock: i === 0, docPart: blk.part, h3Band: true },
+        seq: seqs[i]
+      });
+    }
+    for (let c = 1; c < cur.columns.length; c++) {
+      for (let i = 0; i < n; i++) {
+        cur.columns[c].push({
+          h3BandShadow: true,
+          kind: 'h3band-shadow',
+          synthetic: true,
+          words: [],
+          heightPx: blk.lines[i].heightPx || 0,
+          gapBeforePx: i === 0 ? leadPx + (base - usedAll[c]) : 0,
+          meta: { tokenId: blk.tokenId, h3BandShadow: true, docPart: blk.part },
+          seq: seqs[i]
+        });
+      }
+    }
+    for (let c = 0; c < cur.columns.length; c++) {
+      // הזנב — רשומה סינתטית בלי lineModel (טוהר המדידה נשמר; בלי seq — אינה תוכן)
+      cur.columns[c].push({
+        h3BandTail: true,
+        kind: 'h3band-tail',
+        synthetic: true,
+        words: [],
+        heightPx: tailPx,
+        gapBeforePx: 0,
+        meta: { tokenId: blk.tokenId, h3BandTail: true, docPart: blk.part }
+      });
+    }
+    flowCol = 0; // הבלוק הבא נפתח בטור הימני מתחת לפס (כמו openBlock של המקור)
+    eventLog.emit('page-plan', 'h3-band-midpage', { token: blk.tokenId, page: cur.index, heightPx: Math.round(bandTotal), lines: n }, cur.index);
+    trace.emit(cur.index, 'h3-band-midpage', { token: blk.tokenId, heightPx: Math.round(bandTotal), lines: n, anchor: Math.round(base), leadPx });
+  }
+
+  /** **S75-port (29.11) — finalizeBodyFirstNotes:** the body-first placement at
+   * page close. Semantics (S75 as approved):
+   *  - avail = min(fullCap, usableH − actual body bottom); an explicit
+   *    fn-bar-max-height-px > 0 caps the placed gutter as well.
+   *  - Notes are placed in queue order while they fit whole; the first note
+   *    that does not fit is placed PARTIALLY at a row boundary (splitNoteAtRow)
+   *    and its remainder flows to the next page's queue head; a note with no
+   *    room for even one row defers whole (a fresh note stays fresh — it opens
+   *    on the next page with its own marker; a continuation stays split-rest).
+   *  - fnReservedHeightPx becomes the FINAL placed height (probe==reserved for
+   *    the projection: materialize anchors the gutter at contentBox.bottom −
+   *    placed) and fnPlacementFinalized freezes it for every later consumer.
+   *  - Runs AFTER balancing (the body bottom is final) and BEFORE the BRZ-14
+   *    containment invariant — which then holds by construction
+   *    (placed ≤ usableH − maxUsed ⇒ used ≤ cap for every column). */
+  function finalizeBodyFirstNotes(page) {
+    page.fnPlacementFinalized = true;
+    if (!settings['footnotes-enabled'] || !page.footnotes.length) { page.fnReservedHeightPx = 0; return; }
+    const usableH = usableHeightOf(page);
+    let maxUsed = 0;
+    for (const c of page.columns) maxUsed = Math.max(maxUsed, usedHeight(c, page));
+    const caps = bodyFirstCaps(settings, usableH, lineH);
+    const explicit = Number(settings['fn-bar-max-height-px']);
+    let avail = Math.max(0, Math.min(caps.fullCapPx, usableH - maxUsed));
+    if (Number.isFinite(explicit) && explicit > 0) avail = Math.min(avail, explicit);
+    const placed = [];
+    let usedPx = 0;
+    let splitCount = 0, deferredCount = 0;
+    // **D-12ג / D-156(4):** run-on — התאמת ההצבה נמדדת על אריסת ה-run-on של
+    // הרשימה המצטברת (מודל חד-נתיבי שמרני, כמו הסכום ההיסטורי): כל חיבור
+    // חוסך פיץ' אחד, ולכן הערה שלא נכנסה כבלוק יכולה להיכנס מחוברת. החיתוך
+    // — בגבול מילה מהשורות שאריסת ה-run-on קבעה להערה זו (splitNoteAtWordIdx).
+    const runOn = settings['footnote-run-on'] === true;
+    const runOnLaneW = runOn ? laneWidth(settings) : 0;
+    for (const n of page.footnotes) {
+      const h = n.heightPx != null ? n.heightPx : noteHeight(n, settings, measureFn);
+      if (runOn) {
+        const rep = repackNoteLane(placed.concat([n]), runOnLaneW, { gapSpaces: 2 });
+        if (rep.totalHeightPx <= avail + 0.01) { placed.push(n); usedPx = rep.totalHeightPx; continue; }
+        // חיתוך בגיאומטריית האריסה: כמה שורות של n נכנסות (השורות של n הן
+        // האחרונות באריסה — העטיפה קדם-יציבה, חיתוך הזנב אינו מזיז קודמות)
+        const it = rep.items[rep.items.length - 1];
+        const rows = (it && it.rows) || [];
+        let k = 0;
+        for (let r = 1; r <= rows.length; r++) {
+          const row = rows[r - 1];
+          const bottom = it.yTop + (Number(row.dy) || 0) + (row.h != null ? row.h : caps.lineH);
+          if (bottom <= avail + 0.01) k = r; else break;
+        }
+        if (k >= 1) {
+          const split = splitNoteAtWordIdx(n, rows[k - 1].wTo, rows.slice(0, k));
+          if (split) {
+            placed.push(split.first);
+            usedPx = repackNoteLane(placed, runOnLaneW, { gapSpaces: 2 }).totalHeightPx;
+            pendingBarNotes.push(stampNoteMetrics(split.rest, settings, measureFn));
+            splitCount++;
+            eventLog.emit('notes-budget', 'fn-split', { token: n.tokenId, marker: n.marker, at: 'body-first-finalize-runon', firstWords: split.first.noteWords.length, firstRows: split.first.linesCount }, page.index);
+            continue;
+          }
+        }
+        // אין חדר אפילו לשורה אחת / אין חיתוך חוקי — ההערה עוברת בשלמותה לראש העמוד הבא
+        const isCont = n.isContinuation === true || n.mode === 'split-rest';
+        pendingBarNotes.push({ ...n, deferredToNextPage: true, mode: isCont ? n.mode : 'deferred' });
+        deferredCount++;
+        continue;
+      }
+      if (usedPx + h <= avail + 0.01) { placed.push(n); usedPx += h; continue; }
+      const rowsFit = Math.floor((avail - usedPx + 0.01) / caps.lineH);
+      const split = rowsFit >= 1 ? splitNoteAtRow(n, Math.min(rowsFit, (n.noteRows || []).length)) : null;
+      if (split) {
+        placed.push(split.first);
+        usedPx += split.first.heightPx;
+        pendingBarNotes.push(stampNoteMetrics(split.rest, settings, measureFn));
+        splitCount++;
+        eventLog.emit('notes-budget', 'fn-split', { token: n.tokenId, marker: n.marker, at: 'body-first-finalize', firstWords: split.first.noteWords.length, firstRows: split.first.linesCount }, page.index);
+        continue;
+      }
+      // אין חדר אפילו לשורה אחת / אין חיתוך חוקי — ההערה עוברת בשלמותה לראש העמוד הבא
+      const isCont = n.isContinuation === true || n.mode === 'split-rest';
+      pendingBarNotes.push({ ...n, deferredToNextPage: true, mode: isCont ? n.mode : 'deferred' });
+      deferredCount++;
+    }
+    page.footnotes = placed;
+    page.fnReservedHeightPx = placed.length ? getFootnotesReservedHeight(placed, settings, measureFn) : 0;
+    if (placed.length || splitCount || deferredCount) {
+      eventLog.emit('notes-budget', 'fn-body-first-finalize', {
+        page: page.index, placed: placed.length, placedPx: Math.round(page.fnReservedHeightPx),
+        availPx: Math.round(avail), bodyBottomPx: Math.round(maxUsed), split: splitCount, deferred: deferredCount
+      }, page.index);
+    }
+  }
+
   function flushPage() {
     // איזון טורים: Δ≤5px (BRZ-3) — **EXT-8: החלוקה הגלובלית האופטימלית**
     // (פיצול רציף ממזער |lH−rH| בכפוף לקיבולת; סדר קריאה נשמר מבנית — תיקון P0-3
     // מובנה בהגדרת מרחב המצבים; הוכחת מינימליות ב-balancing.optimalSplit)
+    // **Iteration-001 (legacy parity):** עמוד עם פסי H3 באמצע — האיזון פועל על
+    // פלחי-הזנב בלבד (אחרי הפס האחרון); הפסים והצללים שלהם לעולם אינם זזים
+    // בין טורים — אחרת שני הטורים מפסיקים להיות מסונכרנים בגובה הפס.
     if (cur.columns.length === 2) {
       const a0 = usedHeight(cur.columns[0], cur), b0 = usedHeight(cur.columns[1], cur);
       if (Math.abs(a0 - b0) > imbMax) {
         const cap = colCapacity(cur.template, cur);
-        const best = optimalSplit(cur.columns, { cap, extraLast: cur.fnReservedHeightPx || 0 });
-        if (best && best.k !== cur.columns[0].length) {
+        // **U-8:** התקציב כבר בתוך cap (לכל טור) — extraLast היה מכפיל אותו
+        const best = optimalSplit(cur.columns, { cap });
+        if (best && best.k !== cur.columns[0].length && !pageHasMidBands(cur)) {
           const seq = [...cur.columns[0], ...cur.columns[1]];
           cur.columns[0] = seq.slice(0, best.k);
           cur.columns[1] = seq.slice(best.k);
@@ -211,6 +1140,8 @@ function planPages(blocks, settings, eventLog, ledger = new Ledger(), env = {}) 
           normalizeColumnGaps(cur.columns[0]);
           normalizeColumnGaps(cur.columns[1]);
           trace.emit(cur.index, 'balance-resplit', { k: best.k, delta: Math.round(best.delta), clean: best.clean });
+        } else if (pageHasMidBands(cur)) {
+          resplitTailSegments(cur, cap);
         }
       }
       // מילה נופלת בין טורים (פורטר מ‑Gold) — גם שומר סדר (המילה חוצה את הגבול קדימה)
@@ -219,14 +1150,32 @@ function planPages(blocks, settings, eventLog, ledger = new Ledger(), env = {}) 
       // (naturalWidthPx של שורת המילה הבודדת + רווח טבעי מה-glue של השורה
       // המקבלת): אפס מדידה חוזרת בתכנון; מילה שאינה נכנסת נשארת בטור המקורי
       // (בלי גלישה אופקית שקטה — מחלקת D-92).
-      if (fixDropWordInColumns(cur.columns, 3, { colW: cur.template.columns[0].w })) {
+      // **Iteration-001:** בעמוד עם פסים — המיזוג רץ על פלחי-הזנב (קצה טור 0
+      // הוא סמוך-קריאה לראש טור 1 רק בתוך אותו פלח; מעבר לפס אינו סמיכות)
+      // — ואז כתיבה חזרה של הפלחים לטורים (המיזוג משנה את אורכי הפלחים).
+      if (pageHasMidBands(cur)) {
+        const s0 = tailStartOf(cur.columns[0]), s1 = tailStartOf(cur.columns[1]);
+        const t0 = cur.columns[0].slice(s0), t1 = cur.columns[1].slice(s1);
+        if (fixDropWordInColumns([t0, t1], 3, { colW: cur.template.columns[0].w })) {
+          cur.columns[0] = cur.columns[0].slice(0, s0).concat(t0);
+          cur.columns[1] = cur.columns[1].slice(0, s1).concat(t1);
+          eventLog.emit('balance', 'fix-drop-word', { page: cur.index, tail: true }, cur.index);
+        }
+      } else if (fixDropWordInColumns(cur.columns, 3, { colW: cur.template.columns[0].w })) {
         eventLog.emit('balance', 'fix-drop-word', { page: cur.index }, cur.index);
       }
       const a = usedHeight(cur.columns[0], cur), b = usedHeight(cur.columns[1], cur);
       cur.balanceInfo = { before: [a0, b0], after: [a, b] };
       eventLog.emit('balance', 'column-balance', { page: cur.index, delta: Math.abs(a - b) }, cur.index);
     }
-    // Invariant BRZ-14: scrollHeight ≤ clientHeight (בכפוף לפס החוצה־טורים — FWD-1)
+    // **S75-port (29.11):** body-first — finalize the gutter at page close: place
+    // what truly fits below the ACTUAL body bottom (the gutter grows into free
+    // space when the body ends early — S75 priority 1), split at row boundaries,
+    // defer the rest to the next page's queue head. AFTER balancing (the body
+    // bottom is final) and BEFORE the containment invariant (which then holds by
+    // construction).
+    if (fnBodyFirst) finalizeBodyFirstNotes(cur);
+    // Invariant BRZ-14: element height ≤ container height (בכפוף לפס החוצה־טורים — FWD-1)
     for (const col of cur.columns) {
       if (usedHeight(col, cur) > colCapacity(cur.template, cur) + 0.5) {
         const rec = ledger.create('containment', `page#${cur.index}`, cur.index, { used: usedHeight(col, cur), cap: colCapacity(cur.template, cur) }, 'page-plan');
@@ -275,7 +1224,12 @@ function planPages(blocks, settings, eventLog, ledger = new Ledger(), env = {}) 
       // שורה אינה חוזרת לטור מוקדם מהזרימה (ראה flowCol לעיל).
       for (let c = Math.max(startCol, flowCol); c < cur.columns.length && !placed; c++) {
         // FX-6: החותמת — רק מתחת לתוכן קיים (דיכוי בראש טור/עמוד/אחרי פס).
-        const gapHere = firstOfCall && gap > 0 && cur.columns[c].length > 0 ? gap : 0;
+        // **Iteration-001:** מתחת לפס H3 אין פער-כניסה נוסף — הזנב של הפס
+        // (4+4px, בתוך heightPx של רשומת הפס) הוא ההפרדה, כמו openBlock של
+        // המקור וכמו הפס העליון (עמוד ריק ⇒ gapHere=0 ממילא).
+        const lastRec = cur.columns[c].length ? cur.columns[c][cur.columns[c].length - 1] : null;
+        const afterBandRec = Boolean(lastRec && (lastRec.h3Band || lastRec.h3BandShadow || lastRec.h3BandTail));
+        const gapHere = firstOfCall && gap > 0 && cur.columns[c].length > 0 && !afterBandRec ? gap : 0;
         const needPx = ln.heightPx + gapHere - CM.CAPACITY_EPS;
         if (colCapacity(cur.template, cur) - usedHeight(cur.columns[c], cur) >= needPx) {
           cur.columns[c].push({ ...ln, meta, seq: seqCounter++, ...(gapHere > 0 ? { gapBeforePx: gapHere } : {}) });
@@ -314,7 +1268,97 @@ function planPages(blocks, settings, eventLog, ledger = new Ledger(), env = {}) 
    * fn-layout-mode (D-34): block ⇒ תקרת fn-bar-max-height-px נאכפת; continuous ⇒
    * אין תקרה (ההערות זורמות) — מנגנון אמיתי, לא מחלקת CSS בלבד.
    */
-  const pendingBarNotes = [];
+  /** **S75-port (29.11) — splitNoteAtRow:** split a note at an absolute row
+   * boundary taken from its measured stamp (noteRows) — the one split mechanics
+   * shared by the barMax gate (reserveNotes) and the body-first page-close
+   * placement. Field-for-field identical to the historical inline construction
+   * (Stage 6 slice 2: continuationOf + wordRange + fragmentIndex identity; the
+   * fragment is measured exactly once via stampNoteMetrics at its birth site).
+   * @returns {{first:object, rest:object}|null} null = no legal cut (whole note). */
+  function splitNoteAtRow(n, cutRow) {
+    const fnLH = n.lineH || noteMetrics(settings).lineHeightPx;
+    const rows = n.noteRows || [];
+    const wordsArr = n.noteWords || String(n.text).replace(/\uE000/g, ' ').split(/\s+/).filter(Boolean);
+    if (!rows.length || !Number.isFinite(cutRow) || cutRow < 1 || cutRow >= rows.length) return null;
+    const cutIdx = rows[cutRow - 1].wTo;
+    if (cutIdx == null || cutIdx <= 0 || cutIdx >= wordsArr.length) return null;
+    const firstText = wordsArr.slice(0, cutIdx).join(' ');
+    const restText = wordsArr.slice(cutIdx).join(' ');
+    const srcNoteId = n.noteId || makeNoteRecord(n, { kind: NOTE_KINDS.FOOTNOTE, numberingScope: settings['footnote-reset-policy'], splitPolicy: 'split' }).noteId;
+    const baseFrom = n.wordRange ? n.wordRange.from : 0;
+    const first = {
+      ...n, text: firstText, heightPx: cutRow * fnLH, lineH: fnLH, linesCount: cutRow,
+      noteRows: rows.slice(0, cutRow), noteWords: wordsArr.slice(0, cutIdx),
+      mode: 'split-first', linesShown: cutRow,
+      wordRange: { from: baseFrom, to: baseFrom + cutIdx }
+    };
+    const rest = makeNoteRecord(
+      { text: restText, marker: n.marker, tokenId: n.tokenId, noteIndex: n.noteIndex, part: n.part },
+      {
+        kind: NOTE_KINDS.FOOTNOTE,
+        numberingScope: settings['footnote-reset-policy'],
+        splitPolicy: 'split', continuationPolicy: 'split',
+        continuationOf: srcNoteId,
+        fragmentIndex: (n.fragmentSeq != null ? n.fragmentSeq : 0) + 1,
+        wordRange: { from: baseFrom + cutIdx, to: baseFrom + wordsArr.length }
+      }
+    );
+    rest.isContinuation = true;
+    rest.mode = 'split-rest';
+    rest.fragmentSeq = (n.fragmentSeq != null ? n.fragmentSeq : 0) + 1;
+    return { first, rest };
+  }
+
+  /** **D-12ג / D-156(4) — splitNoteAtWordIdx:** פיצול בגבול **מילה** שנגזר
+   * מאריסת ה-run-on (השורה הראשונה של ההערה צרה — ההיסק של החיבור — ולכן
+   * גבולות השורות שלה שונים משורות החותמת המקוריות). הזהות, ההמשך והחוזה
+   * — מילולית כמו splitNoteAtRow; שורות החלק הראשון נחתכות לטווח המילים
+   * (רוחבי המילים בחותמת אינם תלויי העטיפה — האריסה בהקרנה זהה); גובהו
+   * מסכום גבהי השורות שנכנסו (כולל שורות-תמונה). */
+  function splitNoteAtWordIdx(n, cutIdx, firstRows) {
+    const fnLH = n.lineH || noteMetrics(settings).lineHeightPx;
+    const rows = n.noteRows || [];
+    const wordsArr = n.noteWords || String(n.text).replace(/\uE000/g, ' ').split(/\s+/).filter(Boolean);
+    if (!rows.length || !Number.isFinite(cutIdx) || cutIdx <= 0 || cutIdx >= wordsArr.length) return null;
+    // שורות החלק הראשון — חיתוך שורות החותמת לטווח [0..cutIdx)
+    const firstNoteRows = [];
+    for (const row of rows) {
+      if (row.wFrom >= cutIdx) break;
+      const wTo = Math.min(row.wTo, cutIdx);
+      firstNoteRows.push(wTo === row.wTo ? row : {
+        ...row, wTo,
+        wordW: row.wordW.slice(0, wTo - row.wFrom)
+      });
+    }
+    if (!firstNoteRows.length) return null;
+    const firstText = wordsArr.slice(0, cutIdx).join(' ');
+    const restText = wordsArr.slice(cutIdx).join(' ');
+    const srcNoteId = n.noteId || makeNoteRecord(n, { kind: NOTE_KINDS.FOOTNOTE, numberingScope: settings['footnote-reset-policy'], splitPolicy: 'split' }).noteId;
+    const baseFrom = n.wordRange ? n.wordRange.from : 0;
+    const firstH = Math.round((firstRows || firstNoteRows).reduce((s, r) => s + (r && r.h != null ? r.h : fnLH), 0) * 1000) / 1000;
+    const first = {
+      ...n, text: firstText, heightPx: firstH, lineH: fnLH, linesCount: firstNoteRows.length,
+      noteRows: firstNoteRows, noteWords: wordsArr.slice(0, cutIdx),
+      mode: 'split-first', linesShown: firstNoteRows.length,
+      wordRange: { from: baseFrom, to: baseFrom + cutIdx }
+    };
+    const rest = makeNoteRecord(
+      { text: restText, marker: n.marker, tokenId: n.tokenId, noteIndex: n.noteIndex, part: n.part },
+      {
+        kind: NOTE_KINDS.FOOTNOTE,
+        numberingScope: settings['footnote-reset-policy'],
+        splitPolicy: 'split', continuationPolicy: 'split',
+        continuationOf: srcNoteId,
+        fragmentIndex: (n.fragmentSeq != null ? n.fragmentSeq : 0) + 1,
+        wordRange: { from: baseFrom + cutIdx, to: baseFrom + wordsArr.length }
+      }
+    );
+    rest.isContinuation = true;
+    rest.mode = 'split-rest';
+    rest.fragmentSeq = (n.fragmentSeq != null ? n.fragmentSeq : 0) + 1;
+    return { first, rest };
+  }
+
   function reserveNotes(blk) {
     const notes = (blk.notes || []);
     if (!notes.length) return null;
@@ -322,7 +1366,7 @@ function planPages(blocks, settings, eventLog, ledger = new Ledger(), env = {}) 
     // חייבת להיות הפיכה כל עוד הפסקה עודנה בהכרעת מיקום. snap.clean=false
     // אחרי פעולות בעלות תופעות לוואי (פיצול/העברה/החזרה לגוף) — אין שחזור
     // אחריהן (המשכים שנוצרו, מצב הבלוק וה-ledger אינם הפיכים בבטחה).
-    const snap = { clean: true, footLenBefore: cur.footnotes.length, fnBefore: cur.fnReservedHeightPx || 0, pendingBefore: pendingBarNotes.slice() };
+    const snap = { clean: true, footLenBefore: cur.footnotes.length, fnBefore: cur.fnReservedHeightPx || 0, pendingBefore: pendingBarNotes.slice(), clampBefore: cur.fnBodyFirstClampPx != null ? cur.fnBodyFirstClampPx : null };
     // המשכים מהעמוד הקודם קודם כל (שמירת סדר ההערות)
     const queue = [...pendingBarNotes.splice(0), ...notes];
     const barMax = settings['fn-layout-mode'] === 'continuous'
@@ -365,42 +1409,20 @@ function planPages(blocks, settings, eventLog, ledger = new Ledger(), env = {}) 
             cur.footnotes.push({ ...n, heightPx: h, mode: isCont ? 'split-rest' : 'normal', isContinuation: isCont });
             continue;
           }
-          const cutRow = Math.min(linesFit, rows.length);
-          const cutIdx = rows[cutRow - 1].wTo;
-          const wordsArr = n.noteWords || String(n.text).replace(/\uE000/g, ' ').split(/\s+/).filter(Boolean);
-          if (cutIdx >= wordsArr.length) {
+          // **S75-port (29.11):** the split construction itself now lives in
+          // splitNoteAtRow (single mechanics, shared with the body-first
+          // page-close placement); identical fields and identity contract.
+          const split = splitNoteAtRow(n, Math.min(linesFit, rows.length));
+          if (!split) {
+            // אין חיתוך חוקי (גבול שורה חופף את סוף ההערה/חותמה חלקית) — בשלמותה
             cur.footnotes.push({ ...n, heightPx: h, mode: isCont ? 'split-rest' : 'normal', isContinuation: isCont });
             continue;
           }
-          const firstText = wordsArr.slice(0, cutIdx).join(' ');
-          const restText = wordsArr.slice(cutIdx).join(' ');
-          const srcNoteId = n.noteId || makeNoteRecord(n, { kind: NOTE_KINDS.FOOTNOTE, numberingScope: settings['footnote-reset-policy'], splitPolicy: 'split' }).noteId;
-          cur.footnotes.push({
-            ...n, text: firstText, heightPx: cutRow * fnLH, lineH: fnLH, linesCount: cutRow,
-            noteRows: rows.slice(0, cutRow), noteWords: wordsArr.slice(0, cutIdx),
-            mode: 'split-first', linesShown: cutRow,
-            wordRange: { from: n.wordRange ? n.wordRange.from : 0, to: (n.wordRange ? n.wordRange.from : 0) + cutIdx }
-          });
-          // ההמשך נולד כרשומת חוזה מלאה (makeNoteRecord — זהות+עוגן+מדיניות,
-          // עם fragmentIndex ל-noteId) — לא כשק חלקי של המקור.
-          const frag = makeNoteRecord(
-            { text: restText, marker: n.marker, tokenId: n.tokenId, noteIndex: n.noteIndex, part: n.part },
-            {
-              kind: NOTE_KINDS.FOOTNOTE,
-              numberingScope: settings['footnote-reset-policy'],
-              splitPolicy: 'split', continuationPolicy: 'split',
-              continuationOf: srcNoteId,
-              fragmentIndex: (n.fragmentSeq != null ? n.fragmentSeq : 0) + 1,
-              wordRange: { from: (n.wordRange ? n.wordRange.from : 0) + cutIdx, to: (n.wordRange ? n.wordRange.from : 0) + wordsArr.length }
-            }
-          );
-          frag.isContinuation = true;
-          frag.mode = 'split-rest';
-          frag.fragmentSeq = (n.fragmentSeq != null ? n.fragmentSeq : 0) + 1;
-          pendingBarNotes.push(stampNoteMetrics(frag, settings, measureFn));
+          cur.footnotes.push(split.first);
+          pendingBarNotes.push(stampNoteMetrics(split.rest, settings, measureFn));
           snap.clean = false; // נוצר המשך חדש — אין שחזור בטוח
-          eventLog.emit('notes-budget', 'fn-split', { token: n.tokenId, marker: n.marker, barMax, firstWords: cutIdx, firstRows: cutRow }, cur.index);
-          trace.emit(cur.index, 'note-split', { token: n.tokenId, marker: n.marker, firstRows: cutRow, restRows: n.linesCount - cutRow });
+          eventLog.emit('notes-budget', 'fn-split', { token: n.tokenId, marker: n.marker, barMax, firstWords: split.first.noteWords.length, firstRows: split.first.linesCount }, cur.index);
+          trace.emit(cur.index, 'note-split', { token: n.tokenId, marker: n.marker, firstRows: split.first.linesCount, restRows: n.linesCount - split.first.linesCount });
           continue;
         }
         if (settings['long-footnote-policy'] === 'move-whole') {
@@ -418,6 +1440,18 @@ function planPages(blocks, settings, eventLog, ledger = new Ledger(), env = {}) 
       }
       cur.footnotes.push({ ...n, heightPx: h, lineH: n.lineH || noteMetrics(settings).lineHeightPx, isContinuation: isCont, mode: isCont ? 'split-rest' : 'normal' });
     }
+    // **S75-port (רצפת ההתחלות):** הקפאת ה-clamp ברגע ההתחייבות — החלל שמתחת
+    // לגוף שהונח עד עכשיו, פחות שורת-גוף אחת (מינימום שורת-הערה). ערך זה
+    // משמש את dynamicFnBudget עד סגירת העמוד; התחייבויות מאוחרות מהדקות
+    // אותו בלבד (מונוטוניות המילוי). שחזור — ב-uncommitNotes (snap.clampBefore).
+    if (fnBodyFirst) {
+      const uh = usableHeightOf(cur);
+      let mu = 0;
+      for (const c of cur.columns) mu = Math.max(mu, usedHeight(c, cur));
+      const caps = bodyFirstCaps(settings, uh, lineH);
+      const clampNow = Math.max(caps.lineH, uh - mu - lineH);
+      cur.fnBodyFirstClampPx = cur.fnBodyFirstClampPx != null ? Math.min(cur.fnBodyFirstClampPx, clampNow) : clampNow;
+    }
     recomputeFnBudget(cur); // probe==reserved — פונקציה אחת (unified) לשני הצרכים
     return snap;
   }
@@ -429,6 +1463,10 @@ function planPages(blocks, settings, eventLog, ledger = new Ledger(), env = {}) 
   function uncommitNotes(page, snap) {
     page.footnotes.length = snap.footLenBefore;
     page.fnReservedHeightPx = snap.fnBefore;
+    if (fnBodyFirst) {
+      if (snap.clampBefore != null) page.fnBodyFirstClampPx = snap.clampBefore;
+      else delete page.fnBodyFirstClampPx;
+    }
     pendingBarNotes.length = 0;
     for (const p of snap.pendingBefore) pendingBarNotes.push(p);
   }
@@ -450,11 +1488,15 @@ function planPages(blocks, settings, eventLog, ledger = new Ledger(), env = {}) 
     if (!snap) return;
     const isFirst = !markerLine;
     const stack = CM.stackHeightPx([markerLine || blk.lines[0]], isFirst ? blockGapPx(settings, lineH) : 0);
-    if (snap.clean && ensureRoomFor(stack) === -1) {
+    // **U-8:** גם התאמת שורת הסמן וגם הכלת כל טורי העמוד מעל המרזב —
+    // אחרת העמוד נסגר בלי ההערה והיא עוברת עם הסמן לעמוד הבא (F-17).
+    // **S75-port:** in body-first the note budget NEVER flushes the page (that is
+    // the budget-first push S75 removed) — only a natural marker-line misfit does.
+    if (snap.clean && (ensureRoomFor(stack) === -1 || (!fnBodyFirst && !pageFitsNoteBudget()))) {
       uncommitNotes(cur, snap);
       flushPage(); cur = newPage(PAGE_TYPES.REGULAR);
       reserveNotes(blk);
-      if (ensureRoomFor(stack) === -1) {
+      if (ensureRoomFor(stack) === -1 || (!fnBodyFirst && !pageFitsNoteBudget())) {
         // מצב פתולוגי (הערה בגודל עמוד): מתועד, לא שקט
         ledger.create('fn-degenerate', blk.tokenId, cur.index, { reservedPx: cur.fnReservedHeightPx }, 'notes-budget');
       }
@@ -546,20 +1588,55 @@ function planPages(blocks, settings, eventLog, ledger = new Ledger(), env = {}) 
 
     // REQ-HDG-02 (החלטה מאוחדת — headings-escort.applyHeadingModes, D-09):
     // הדגלים נקבעים בpipeline לפני ה‑DP; כאן רק צריכה.
+    // **C-05 / D-133:** כותרת פרק (H0–H2) שפותחת עמוד חדש — נקודת סיום הפרק הקודם
+    if (blk.kind === 'heading' && blk.forcePageBreakBefore && blk.level != null && blk.level <= 2) resolveChapterEndResidual('h' + blk.level);
     if (blk.kind === 'heading' && blk.forcePageBreakBefore && cur.columns.some(c => c.length)) {
       flushPage(); cur = newPage(PAGE_TYPES.REGULAR);
       eventLog.emit('page-plan', 'heading-new-page-mode', { token: blk.tokenId }, cur.index);
+    }
+    // **D-07 (X-14 / H-1) — «שער משנה נפרד» לרמה (לא H1 — לו נתיב שער החלק הקיים):**
+    // הכותרת אינה זורמת לגוף. העמוד הבא נפתח נקי (גם פס פתיחה בלי טורים נסגר),
+    // ונרשמת בקשת שער; insertShaarPages מוסיף לפניו עמוד שער-משנה עם הכותרת
+    // (_consumedH1Tokens — העוגן של תוכן העניינים ושל שימור התוכן).
+    if (blk.kind === 'heading' && blk.subShaar && blk.level !== 1 && isImudProfile(settings)) {
+      if (cur.columns.some(c => c.length) || (cur.spanning && cur.spanning.lines && cur.spanning.lines.length)) {
+        flushPage(); cur = newPage(PAGE_TYPES.REGULAR);
+      }
+      const gateTitle = (blk.lines || []).map(l => (l.words || []).map(w => (typeof w === 'string' ? w : (w && w.text) || '')).join(' ')).join(' ').replace(/\s+/g, ' ').trim();
+      (cur._gateRequests || (cur._gateRequests = [])).push({ level: blk.level, tokenId: blk.tokenId, part: blk.part, title: gateTitle });
+      eventLog.emit('page-plan', 'heading-sub-shaar', { token: blk.tokenId, level: blk.level }, cur.index);
+      continue;
     }
     // פתיחת חלק (H1) / פתיחת ספר (H0 — PT-04 טור רחיד): עמוד חדש + סימון chapterOpening (D-36)
     // **תיקון S8 (באג חבוי):** המרת סוג עמוד חייבת ליישר גם את מערך הטורים לתבנית
     // החדשה — בעבר נשאר מערך שני־טורי מעל תבנית חד־טורית ⇒ טור פנטום בלי תבנית.
     if (blk.kind === 'heading' && (blk.level === 1 || blk.level === 0)) {
+      resolveChapterEndResidual('h' + blk.level); // **C-05 / D-133**
       if (cur.columns.some(c => c.length)) { flushPage(); cur = newPage(PAGE_TYPES.REGULAR); }
       cur.chapterOpening = true;
       cur.type = PAGE_TYPES.PREFACE;
       cur.template = buildPageTemplate(PAGE_TYPES.PREFACE, settings, cur.isRecto !== false);
       reAlignColumns(cur);
       eventLog.emit('page-plan', 'part-opening', { token: blk.tokenId, level: blk.level }, cur.index);
+      // **Iteration-003 (legacy parity — כותרת ההקדמה):** ה-h0 נצרך לפס
+      // ממורכז בעוגן המכויל (H0_TITLE_Y=309) בתוך השטח השמור של התבנית
+      // (H0_AREA_H) — כמו bands.push(kind:'h0-title') במורשת §1326. הזרימה
+      // מתחילה מתחת לאזור; עד כאן הכותרת זרמה כשורה ראשונה בראש העמוד.
+      if (blk.level === 0 && isImudProfile(settings) && cur.template.columns.length >= 1) {
+        const startY = H0_TITLE_Y;
+        let yy = startY;
+        cur.spanning = {
+          lines: blk.lines.map((ln) => {
+            const rec = { ...ln, yPx: yy, meta: { tokenId: blk.tokenId, firstOfBlock: true, docPart: blk.part }, seq: seqCounter++ };
+            yy += ln.heightPx || 0;
+            return rec;
+          }),
+          heightPx: 0, // free band — חי בשטח השמור; אינו מקצץ את קיבולת הטורים
+          freeBand: true, bandTopPx: startY, titleTopPadPx: 0, orn: null
+        };
+        eventLog.emit('page-plan', 'h0-title-band', { token: blk.tokenId, y: startY }, cur.index);
+        continue; // הכותרת הוצבה בפס; הפסקאות ימלאו מתחת לאזור השמור
+      }
     }
 
     // REQ-FN-05/06: heading mode=side-note → הערת שוליים בטור מקביל (H7 doctrine)
@@ -656,27 +1733,59 @@ function planPages(blocks, settings, eventLog, ledger = new Ledger(), env = {}) 
     // **03.11(ד) — span_1col של המקור ל-H3–H6 (mode=full-width):** עד כאן כותרת
     // שנמדדה ברוחב מלא (674px) הוצבה בטור של 270px — שורה ברוחב 471px בטור
     // חצי-רוחב, נגררת בדפדפן לגלישה/חפיפה ("טקסטים אחד על השני" — דיווח משתמש 3).
-    // עתה היא מוצבת בפס חוצה־טורים כמו H2 (FWD-1) — בלי עמוד חדש (המקור:
-    // כותרת הענף ממשיכה באותו עמוד; עמוד חדש רק אם אין מקום לפס).
+    // עתה היא מוצבת בפס חוצה־טורים כמו H2 (FWD-1).
+    // **Iteration-001 (legacy parity — span_1col אמיתי):** המקור ממשיך את כותרת
+    // הענף **באותו עמוד** ושובר עמוד רק כשאין מקום לפס (legacy-imud-flow:
+    // איזון הטורים לפני ההחלטה; סף max(60, גובה-פס+22)). עד כאן הענף שטף את
+    // העמוד ללא תנאי בכל כותרת — 335 שבירות-עמוד בקורפוס ההשוואה (מול ~22
+    // במקור), 239 מתוכן כשלעמוד הקודם נותר מקום פנוי — הגורם הדומיננטי לפער
+    // 699→882 העמודים (מדידות ב-audits/legacy-parity-iteration/iteration-001).
+    // עתה: איזון פלחי-הזנב → בדיקת מקום לפי סף המקור → הצבת הפס באמצע העמוד
+    // (רשומות-פס בטור הימני + צל בשמאלי); רק אם אין מקום — שטיפה ופס עליון
+    // (הנתיב הקיים, ללא שינוי לעמודים ריקים).
     if (blk.kind === 'heading' && blk.level >= 3 && blk.level <= 6 && blk.fullWidth) {
-      if (cur.spanning || cur.columns.some(c => c.length)) {
-        flushPage();
-        cur = newPage(PAGE_TYPES.REGULAR);
+      const bandH3 = blk.lines.reduce((s, ln) => s + (ln.heightPx || 0), 0);
+      const bandTotal = h3BandHeightPx(bandH3);
+      const roomNeeded = h3BandRoomThresholdPx(bandTotal);
+      const pageHasContent = cur.spanning || cur.columns.some(c => c.length);
+      let placedMidPage = false;
+      if (pageHasContent && cur.template.columns.length >= 2) {
+        // כמו המקור (S4.12): איזון לפני החלטת ה-span — בלוק שמולא חמדנית מנפח
+        // את התחתית ופוסל span שהיה נכנס בקלות אחרי איזון.
+        resplitTailSegments(cur, colCapacity(cur.template, cur));
+        const cap = colCapacity(cur.template, cur);
+        const usedMax = Math.max(...cur.columns.map(c => usedHeight(c, cur)));
+        // **RC-F1a (i005):** פער הבלוק של הפס עצמו נכלל בבדיקת המקום — כמו
+        // curY של המקור (blockBottom כולל מרווח הפסקה העוקב) — אחרת הפס
+        // נכנס ב-4px שאינם קיימים ושוקע לתוך תקרית הקיבולת.
+        const bandGap = cur.columns[0].length ? blockGapPx(settings, lineH) : 0;
+        if (cap - usedMax - bandGap >= roomNeeded - CM.CAPACITY_EPS) {
+          pushH3BandRecords(blk, bandTotal);
+          placedMidPage = true;
+        }
       }
-      if (!cur.spanning && cur.template.columns.length >= 2) {
-        const bandH3 = blk.lines.reduce((s, ln) => s + (ln.heightPx || 0), 0);
-        // **חוזה H3 (D-S2H3/CSS parity):** הפס נושא ריפוד עליון 8px פעם אחת,
-        // ריפוד תחתון 4px + שוליים 4px פעם אחת אחרי השורה האחרונה — כמו
-        // .block-h3-span ב-CSS המקורי. ה-line-height עצמו (1.22) נקבע במדידה
-        // (core/pipeline.js). מקור יחיד: core/h3-contract.js.
-        cur.spanning = {
-          lines: blk.lines.map((ln, i) => ({ ...ln, meta: { tokenId: blk.tokenId, firstOfBlock: i === 0, docPart: blk.part }, seq: seqCounter++ })),
-          heightPx: h3BandHeightPx(bandH3),
-          titleTopPadPx: H3_TOP_PAD_PX,
-          orn: null
-        };
-        eventLog.emit('page-plan', 'h3-spanning', { token: blk.tokenId, level: blk.level, heightPx: cur.spanning.heightPx }, cur.index);
-        continue; // הכותרת בפס; הבלוקים הבאים ימלאו את הטורים מתחת
+      if (!placedMidPage) {
+        if (pageHasContent) {
+          flushPage();
+          cur = newPage(PAGE_TYPES.REGULAR);
+        }
+        if (!cur.spanning && cur.template.columns.length >= 2) {
+          // **חוזה H3 (D-S2H3/CSS parity):** הפס נושא ריפוד עליון 8px פעם אחת,
+          // ריפוד תחתון 4px + שוליים 4px פעם אחת אחרי השורה האחרונה — כמו
+          // .block-h3-span ב-CSS המקורי. ה-line-height עצמו (1.22) נקבע במדידה
+          // (core/pipeline.js). מקור יחיד: core/h3-contract.js.
+          cur.spanning = {
+            lines: blk.lines.map((ln, i) => ({ ...ln, meta: { tokenId: blk.tokenId, firstOfBlock: i === 0, docPart: blk.part }, seq: seqCounter++ })),
+            heightPx: bandTotal,
+            titleTopPadPx: H3_TOP_PAD_PX,
+            orn: null
+          };
+          eventLog.emit('page-plan', 'h3-spanning', { token: blk.tokenId, level: blk.level, heightPx: cur.spanning.heightPx }, cur.index);
+          continue; // הכותרת בפס עליון; הבלוקים הבאים ימלאו את הטורים מתחת
+        }
+        // תבנית חד-טורית — נפילה לנתיב הכותרת הכללי (כמו המקור; הכותרת מוצבת בטור)
+      } else {
+        continue; // הפס הוצב באמצע העמוד; הבלוקים הבאים ימלאו מתחת לפס
       }
     }
 
@@ -684,6 +1793,7 @@ function planPages(blocks, settings, eventLog, ledger = new Ledger(), env = {}) 
       // PT-05: עמוד חדש תמיד + סימון פתיחת סימן (D-36) + בניית תבנית מלאה
       // (בעבר בענף ה־else הוחלף סוג העמוד בלי בניית תבנית SIGN_OPEN —
       // נשארה תבנית REGULAR ללא h2-top-offset; תוקן ב‑S8 עם FWD-1)
+      resolveChapterEndResidual('h2'); // **C-05 / D-133**
       if (cur.columns.some(c => c.length)) { flushPage(); cur = newPage(PAGE_TYPES.SIGN_OPEN); }
       else if (cur.type !== PAGE_TYPES.SIGN_OPEN) {
         cur.type = PAGE_TYPES.SIGN_OPEN;
@@ -692,6 +1802,48 @@ function planPages(blocks, settings, eventLog, ledger = new Ledger(), env = {}) 
       }
       cur.chapterOpening = true;
       eventLog.emit('page-plan', 'h2-new-page', { token: blk.tokenId }, cur.index);
+      // **Iteration-003 (legacy parity — חוזה פתיחת הסימן):** בפרופיל IMUD
+      // כותרת ה-H2 היא פס ממורכז בעוגן המכויל (344.05px — bands של המורשת
+      // §1351) בתוך אזור ה-h2 השמור של התבנית — לא שורה בטור. הפס חופשי
+      // (freeBand): הוא חי בשטח השמור ואינו מקצץ קיבולת. הסימן נחתם
+      // בהטבעה (structural-stamps — h2-siman).
+      if (isImudProfile(settings) && cur.template.columns.length >= 2) {
+        // **G3/RC-3 (i004) — הכיל הכפול של המורשת (S4.19, flowSection §1335):**
+        // פתיחת-סימן שהמקטע שלה נפתח בכותרת רוחבית (h3-span —
+        // HEADING_MODES[3]=span_1col היחידי) משתמשת באזור ובעוגנים מורמים: נמדד מהיחוס
+        // (עמ' 11: סימן 284.9 / כותרת 321.1 / אזור 261.3) מול פתיחה רגילה (עמ' 24/38:
+        // 307.88 / 344.05 / 284.25). במנוע המאוחד היה עוגן קבוע 344.05 בלבד — 69 מתוך 88
+        // עמודי היחוס הם פתיחות-עם-span (הדומיננטי).
+        const spanExempt = !!(next && next.kind === 'heading' && next.level === 3 && next.fullWidth);
+        // **D-152:** עיטור «סימן» מתחת לשורה — הכותרת יורדת באותה הזזה כמו ראש הטורים בתבנית.
+        const simanSpecH2 = simanOrnamentSpec(settings);
+        const startY = (spanExempt ? H2_TITLE_Y_SPAN : H2_TITLE_Y) + (simanSpecH2 ? simanSpecH2.shiftPx : 0);
+        cur._h2SpanExempt = spanExempt; // לחותמת פס-הסימן (עוגן דואלי)
+        // **Iteration-006 (G3/RC-C1 — שורות כותרת-h2 עטופות דוחפות את ראש הזרימה):**
+        // כל שורה עטופה מעבר לראשונה מורידה את ראש הטורים ב-H2_TITLE_LINE_PITCH_PX —
+        // הרווח התחתון של האזור נשמר (חוזה flowSection: top = FLOW_TOP + areaH +
+        // (h2Lines−1)×30). הוכחת ייחוס p278 «בגדר פסול דלמעלה מעשרים אמה / בנר חנוכה»:
+        // ה-H3 שאחרי כותרת דו-שורתית ב-421.45px במדויק; בלי הדחיפה ה-H3 עלה ל-391.45px
+        // ונגע בשורת-הכותרת השנייה (374.05–404.05px) — נמדד במאוחד לפני התיקון.
+        const h2ExtraLines = Math.max(0, blk.lines.length - 1);
+        cur._h2ExtraLines = h2ExtraLines; // לבנייה החוזרת של D-63 (RC-3c — כמו _h2SpanExempt)
+        if (spanExempt !== !!cur.template.h2SpanExempt || h2ExtraLines !== (cur.template.h2ExtraLines || 0)) {
+          cur.template = buildPageTemplate(PAGE_TYPES.SIGN_OPEN, settings, cur.isRecto !== false, { h2SpanExempt: spanExempt, h2ExtraLines });
+          reAlignColumns(cur);
+        }
+        cur.spanning = {
+          lines: blk.lines.map((ln, li) => {
+            // **G3/RC-C1:** פס שטוח בין שורות הכותרת — כמו המורשת (y = עוגן + li×30,
+            // h=30; נמדד בייחוס p278: Δ=30.0px במדויק מול 30.4 ב-heightPx היחסי).
+            const rec = { ...ln, yPx: startY + li * H2_TITLE_LINE_PITCH_PX, meta: { tokenId: blk.tokenId, firstOfBlock: true, docPart: blk.part }, seq: seqCounter++ };
+            return rec;
+          }),
+          heightPx: 0, // free band — חי בשטח השמור; אינו מקצץ את קיבולת הטורים
+          freeBand: true, bandTopPx: startY, titleTopPadPx: 0, orn: null
+        };
+        eventLog.emit('page-plan', 'h2-spanning', { token: blk.tokenId, heightPx: 0, freeBand: true, y: startY }, cur.index);
+        continue; // הכותרת הוצבה בפס; הבלוקים הבאים ימלאו את הטורים מתחת לאזור
+      }
       // **FWD-1:** H2 שנמדדה ברוחב מלא (mode=full-width, ברירת המחדל) ⇒ פס
       // חוצה־טורים — לא טור חצי־רוחב. הטורים נמדדים מתחת לפס (colCapacity מותאם).
       if (blk.fullWidth && cur.template.columns.length >= 2) {
@@ -713,14 +1865,36 @@ function planPages(blocks, settings, eventLog, ledger = new Ledger(), env = {}) 
 
     // REQ-BAL-10: heading escort ≥2 שורות אחרי כותרת H1–H6 באותו טור.
     if (blk.kind === 'heading' && blk.level <= 6) {
-      const following = (next && next.lines) ? next.lines.length : 0;
+      // **Iteration-006 (G4/RC-D1 — הליווי רואה דרך בלוקי-צד):** בלוק הערת-צד
+      // (H7/asSideNote) שבין הכותרת לפסקה ריק את בדיקת הליווי — following=0 ⇒
+      // הכותרת הוצבה בלי ליווי ושורת הפסקה הראשונה נכנסה לבדה לתחתית הטור
+      // (נמדד: p50 — H4 t95, אחריו בלוק-צד t96, ואז פסקה t97 בת 14 שורות;
+      // שורה אחת נותרה עם הכותרת, 13 בעמוד הבא — הפרת "מנע-כותרת-יתומה לא
+      // ייצר אלמנת-גוף" מבעיה D). העוקב האמיתי לליווי = הבלוק הגופני הראשון
+      // אחרי בלוקי-צד/בלוקים ריקים.
+      let follower = null;
+      for (let fj = bi + 1; fj < blocks.length; fj++) {
+        const cand = blocks[fj];
+        const isSide = cand.asSideNote === true || (cand.kind === 'heading' && cand.level === 7);
+        if (!isSide && cand.lines && cand.lines.length) { follower = cand; break; }
+      }
+      const following = (follower && follower.lines) ? follower.lines.length : 0;
       if (following >= 1) {
         // **FX-1/FX-5 (דוח 06, שלב 5):** הבדיקה מודדת את המחסנית הפיזית האמיתית
         // (CM.escortStackHeightPx — גבהי הכותרת + פערי כניסה + שורות הליווי)
         // ותוצאתה מנוצלת להצבה מכוונת (escortLockCol/startCol) — בדיקה שאינה
         // קשורה להצבה יוצרת כותרות יתומות שאין להן תיקון (הוכח: FX-1 בדוח 06).
         const escortN = Math.min(CM.ESCORT_MIN_LINES, following);
-        const escortStack = CM.escortStackHeightPx(blk, next, () => blockGapPx(settings, lineH));
+        let escortStack = CM.escortStackHeightPx(blk, follower, () => blockGapPx(settings, lineH));
+        // **Iteration-001 (escort×תקציב-הערות):** פסקת הליווי נושאת לעתים הערות
+        // שיוקצו לתקציד המרזב בהצבה בפועל (FX-3 — reserveAtMarker לפני השורות).
+        // בדיקת הליווי חייבת לראות את הקיבולת שאחרי ההקצאה: בלי זה נמדד
+        // (very_long p43) כותרת-H4 מוצבת בתחתית הטור, התקציד מצטמצם, ושורת
+        // הפתיחה של הפסקה נותרת בודדת (orphan-bottom שנסיגת האיזון נתקעה
+        // עליו בתנודה). הערכה עליונה שמרנית — גובה ההערות החתום של הפסקה.
+        if (settings['footnotes-enabled'] && (follower.notes || []).length) {
+          escortStack += follower.notes.reduce((s, n) => s + noteHeight(n, settings, null), 0);
+        }
         let pushed = false;
         let room = ensureRoomFor(escortStack);
         if (room === -1) {
@@ -746,30 +1920,79 @@ function planPages(blocks, settings, eventLog, ledger = new Ledger(), env = {}) 
     const needStack = CM.stackHeightPx(blk.lines, blockGapPx(settings, lineH));
     let chosenCol = ensureRoomFor(needStack);
     if (chosenCol === -1) {
-      const splitAt = findSplit(blk, cur, colCapacity, usedHeight, lineH, ledger, eventLog, settings, generateCandidates, trace);
-      if (splitAt > 0) {
-        // **FX-3:** ההערות מחויבות לעמוד של החלק שבו שורת הסמן:
-        // הסמן בחלק הראשון ⇒ כאן; הסמן בהמשך ⇒ בעמוד החדש (לאחר ה-flush).
-        const splitMIdx = (blk.kind === 'paragraph' && (blk.notes || []).length && settings['footnotes-enabled'])
-          ? firstMarkerLineOf(blk) : -1;
-        if (blk.kind === 'paragraph' && splitMIdx < splitAt) reserveNotes(blk);
-        // **FX-6 (פרוסה 2):** החלק הראשון של הפיצול הוא פתיחת בלוק בפועל
-        // בטור שמתחתיו תוכן קיים — חותמת פער כמו כל פתיחת בלוק (בעבר חלק
-        // הפיצול לא סומן כלל כ-firstOfBlock ⇒ הפער לא נגבה גם כשער כניסה).
-        pushLines(blk.lines.slice(0, splitAt - 1), { tokenId: blk.tokenId, part: 'first', firstOfBlock: true, docPart: blk.part });
-        pushLines([blk.lines[splitAt - 1]], { tokenId: blk.tokenId, part: 'first', isLast: true });
-        flushPage(); cur = newPage(PAGE_TYPES.REGULAR);
-        cur.openedBy = blk.tokenId; // מעבר עמוד בפיצול — הבלוק פתח את העמוד החדש
-        if (blk.kind === 'paragraph' && splitMIdx >= splitAt) reserveNotes(blk);
-        pushLines(blk.lines.slice(splitAt), { tokenId: blk.tokenId, part: 'rest', docPart: blk.part });
-        continue;
+      // **RC-5d (i004) — בלוק שנכנס לעמוד כמכלול זורם, לא מוזז:** ensureRoomFor
+      // בודק טור בודד; בלוק שאינו נכנס לאף טור בנפרד אך נכנס לסך השארית של כל
+      // הטורים הפתוחים לזרימה — המורשת מזרימה אותו (breakPara חוצה-טורים,
+      // טור-אחר-טור). הזרמה = נפילה לנתיב הרגיל למטה: pushLines ממלא את הטורים
+      // הפתוחים זה אחר זה, ורק שארית שאינה נכנסת פותחת עמוד חדש מתוך pushLines
+      // עצמו. נמדד לפני התיקון: מסלול זה הגיע ל-findSplit שם maxFit=linesCount ⇒
+      // החלון דורש ≥1 ליעד ⇒ null ⇒ הזזה מלאה של הבלוק ושארית-העמוד כולה נשארת
+      // ריקה (split-none free=530 עם 18/18 שורות — מקור הספירה לאחור של RC-5c).
+      // גרסת הביניים הראשונה של התיקון דילגה ל-splitAt=0 ונפלה בטעות לענף
+      // "אין פיצול חוקי" (flush+הזזה מלאה) — ההפך מכוונת התיקון; נמדד:
+      // very_long 1021→1111 עמודים. המבנה כאן מבטיח ש-fitsPageTotal אינו
+      // עובר כלל דרך ענף ההזזה.
+      let totalFree = 0;
+      for (let c = Math.max(0, flowCol); c < cur.columns.length; c++) {
+        totalFree += Math.max(0, colCapacity(cur.template, cur) - usedHeight(cur.columns[c], cur));
       }
-      // **FX-5/#16 — שמירת עמוד ריק:** אם העמוד ריק משורות גוף — אין טעם לאטום
-      // אותו; הבלוק נכנס לכאן (בעבר נאטם עמוד ריק עם הערות יתומות).
-      if (cur.columns.some(c => c.length)) {
-        flushPage();
-        cur = newPage(PAGE_TYPES.REGULAR);
+      const fitsPageTotal = needStack <= totalFree + CM.CAPACITY_EPS;
+      if (!fitsPageTotal) {
+        let splitAt = findSplit(blk, cur, colCapacity, usedHeight, lineH, ledger, eventLog, settings, generateCandidates, trace, flowCol);
+        if (splitAt > 0) {
+          // **FX-3:** ההערות מחויבות לעמוד של החלק שבו שורת הסמן:
+          // הסמן בחלק הראשון ⇒ כאן; הסמן בהמשך ⇒ בעמוד החדש (לאחר ה-flush).
+          const splitMIdx = (blk.kind === 'paragraph' && (blk.notes || []).length && settings['footnotes-enabled'])
+            ? firstMarkerLineOf(blk) : -1;
+          // **RC-F1c (i005 — שעת הכלה בהתחייבות הסמן של נתיב הפיצול):** עד כאן
+          // התחייבות ההערות כאן רצה **בלי שעת הכלה של U-8** (בניגוד ל-reserveAtMarker)
+          // — נמדד ב-very_long/IMUD: p600, טור 0 ב-630px קיבל תקציב 112px ⇒
+          // חריגת טור 34–63px שנתפסה רק באודיט ההקרנה. כעת: אם התקציב אינו
+          // נכנס — הסמן וההערה עוברים יחד לעמוד הבא (F-17): החיתוך נסוג
+          // לפני שורת הסמן; סמן בשורה 0 ⇒ אין חיתוך חוקי — נפילה לנתיב
+          // "אין פיצול" (שטיפה + התחייבות מבוקרת בעמוד החדש דרך reserveAtMarker).
+          if (blk.kind === 'paragraph' && splitMIdx >= 0 && splitMIdx < splitAt) {
+            const snap = reserveNotes(blk);
+            if (snap && snap.clean && !fnBodyFirst && !pageFitsNoteBudget()) {
+              uncommitNotes(cur, snap);
+              splitAt = splitMIdx > 0 ? splitMIdx : 0;
+            }
+          }
+          if (splitAt > 0) {
+            // **FX-6 (פרוסה 2):** החלק הראשון של הפיצול הוא פתיחת בלוק בפועל
+            // בטור שמתחתיו תוכן קיים — חותמת פער כמו כל פתיחת בלוק (בעבר חלק
+            // הפיצול לא סומן כלל כ-firstOfBlock ⇒ הפער לא נגבה גם כשער כניסה).
+            // **T4.8 (30.11 — עמוד של שורה-אחת מהפיצול; AC-X3 טור ריק):** עד
+            // כאן ה-flush אחרי החלק הראשון היה חסר-תנאי. כששורת הסיום של
+            // החלק הראשון גולשת בעצמה לעמוד חדש (pushLines-overflow —
+            // אי-התאמת הקיבולת של findSplit מול ההצבה בפועל, נמדד 615 מול
+            // 624 עם תקציב-הערה), ה-flush הכפול כולא את השורה הגולשת בעמוד
+            // פרטי של שורה-אחת עם טור שני ריק לגמרי (נמדד: mid_long עמ' 105 —
+            // 1 שורה + טור ריק; שוחזר ב-47KB וב-4.4KB בודדים). העמוד שנפתח
+            // בגלישה הוא-הוא עמוד ההמשך של הפיצול — ה-rest זורם אליו ישירות;
+            // ה-flush מבוצע רק כשהחלק הראשון נשאר בעמוד המקורי של הפיצול.
+            const pageAtSplitStart = cur;
+            pushLines(blk.lines.slice(0, splitAt - 1), { tokenId: blk.tokenId, part: 'first', firstOfBlock: true, docPart: blk.part });
+            pushLines([blk.lines[splitAt - 1]], { tokenId: blk.tokenId, part: 'first', isLast: true });
+            if (cur === pageAtSplitStart) {
+              flushPage(); cur = newPage(PAGE_TYPES.REGULAR);
+              cur.openedBy = blk.tokenId; // מעבר עמוד בפיצול — הבלוק פתח את העמוד החדש
+            }
+            if (blk.kind === 'paragraph' && splitMIdx >= splitAt) reserveNotes(blk);
+            pushLines(blk.lines.slice(splitAt), { tokenId: blk.tokenId, part: 'rest', docPart: blk.part });
+            continue;
+          }
+        }
+        // **FX-5/#16 — שמירת עמוד ריק:** אם העמוד ריק משורות גוף — אין טעם לאטום
+        // אותו; הבלוק נכנס לכאן (בעבר נאטם עמוד ריק עם הערות יתומות).
+        if (cur.columns.some(c => c.length)) {
+          flushPage();
+          cur = newPage(PAGE_TYPES.REGULAR);
+        }
       }
+      // fitsPageTotal=true: הבלוק זורם בנתיב הרגיל למטה (pushLines ממלא
+      // את הטורים הפתוחים טור-אחר-טור — breakPara של המורשת). chosenCol
+      // אינו בשימוש בהמשך; האיפוס לצורך קריאות בלבד.
       chosenCol = 0;
     }
     // **FX-3 (דוח 06, שלב 5):** התחייבות ההערות בעמוד שבו שורת הסמן נוחתת
@@ -804,6 +2027,7 @@ function planPages(blocks, settings, eventLog, ledger = new Ledger(), env = {}) 
   // **S6.0 (R3-C1 — אובדן תוכן בזנב):** פס חוצה-טורים (H3–H6) או הערת-צד
   // שנותרו לבד בעמוד האחרון (בלי שורות טור ובלי הערות) לא הופיעו בפלט
   // — הם נפלטו ב-flushPage אך התנאי לא כלל אותם ⇒ העמוד לא נסגר מעולם.
+  resolveChapterEndResidual('end'); // **C-05 / D-133** — סוף המסמך הוא סוף פרק
   if (cur.columns.some(c => c.length) || cur.footnotes.length
     || (cur.spanning && cur.spanning.lines && cur.spanning.lines.length)
     || (cur.sideNotes && cur.sideNotes.length) || pages.length === 0) flushPage();
@@ -824,17 +2048,33 @@ function planPages(blocks, settings, eventLog, ledger = new Ledger(), env = {}) 
         ...(n.lineH != null ? {} : { lineH: tailLineH })
       });
     }
+    // **S75-port (29.11):** body-first — recomputeFnBudget refreshes the placed
+    // height from the placed set on the finalized last page; legacy keeps its gate.
     recomputeFnBudget(last);
     // **שלב 5 (אין fallback שקט):** ההמשכים חייבים להישמר (BRZ-15 — אין אובדן
     // תוכן), אך אם תקציבם חורג מקיבולת העמוד האחרון — נרשם אבחון מפורש
     // (fn-tail-overflow) במקום גלישה שקטה. זהו מצב פתולוגי מבני (המשכים
     // שנצברו בסוף המסמך); לתקנת השורש המלאה נדרש מנגנון עמודי-גלישה להערות
     // — שלב B של התוכנית (דוח 06).
-    const tailCap = colCapacityOf(last, { fnBudget: false });
+    const tailCap = colCapacityOf(last); // **U-8:** מודע-תקציב, כמו ההצבה
     const tailUsed = planningUsedHeight(last.columns[last.columns.length - 1], last);
-    if (tailUsed > tailCap + CM.CAPACITY_EPS) {
+    // **S75-port (29.11):** body-first — overflow = placed gutter beyond the space
+    // actually left below the body bottom (same no-silent-loss rule: the notes
+    // stay, the condition is reported). Legacy gate stays byte-identical.
+    let tailOverflow, tailDetail;
+    if (fnBodyFirst) {
+      let tailMaxUsed = 0;
+      for (const c of last.columns) tailMaxUsed = Math.max(tailMaxUsed, planningUsedHeight(c, last));
+      const tailAvailPx = usableHeightOf(last) - tailMaxUsed;
+      tailOverflow = last.fnReservedHeightPx > tailAvailPx + 0.5;
+      tailDetail = { placedPx: Math.round(last.fnReservedHeightPx), availPx: Math.round(tailAvailPx), notes: pendingBarNotes.length };
+    } else {
+      tailOverflow = tailUsed > tailCap + CM.CAPACITY_EPS;
+      tailDetail = { usedPx: Math.round(tailUsed), capPx: Math.round(tailCap), notes: pendingBarNotes.length };
+    }
+    if (tailOverflow) {
       const rec = ledger.create('fn-tail-overflow', `tail@p${last.index}`, last.index,
-        { usedPx: Math.round(tailUsed), capPx: Math.round(tailCap), notes: pendingBarNotes.length }, 'notes-budget');
+        tailDetail, 'notes-budget');
       ledger.transition(rec.issue_id, 'persists', 'notes-budget', 'tail continuations exceed last-page capacity (structural; documented — stage B)');
     }
     eventLog.emit('notes-budget', 'fn-tail-continuation', { count: pendingBarNotes.length, page: last.index }, last.index);
@@ -928,11 +2168,29 @@ function planPages(blocks, settings, eventLog, ledger = new Ledger(), env = {}) 
         }
         target.footnotes.splice(insertAt, 0, n);
         recomputeFnBudget(target);
-        // **קיבולת מצטברת אמיתית:** הטור האחרון של היעד (כולל התקציב המעודכן —
-        // כולל הערות שהועברו קודם לאותו עמוד באותה סריקה) אינו עובר את הקיבולת.
-        const capNoFn = colCapacityOf(target, { fnBudget: false });
-        const usedLast = planningUsedHeight(target.columns[target.columns.length - 1], target);
-        if (usedLast <= capNoFn + CM.CAPACITY_EPS) {
+        // **קיבולת מצטברת אמיתית (U-8 — אמנה אחת):** cap מודע-תקציב, used = שורות
+        // בלבד — אותו אי-שוויון בדיוק (שורות ≤ cap−תקציב), כולל הערות שהועברו
+        // קודם לאותו עמוד באותה סריקה.
+        // **RC-F1c (i005 — סגירת חור רדום בשער ההכלה):** הבדיקה נעשתה על הטור
+        // **האחרון** בלבד — מול אמנת U-8 המתועדת ("כל טורי העמוד חייבים לעמוד
+        // מעל המרזב"). עמוד שטורו הראשון מלא (נמדד: very_long בהקשר IMUD —
+        // p646, טור 0 ב-629.8 מול cap 566.8 אחרי העברת הערה בתקציב 64) קיבל
+        // את ההערה בכוח ⇒ חריגת טור של 34–63px. כעת נבדקים כל הטורים —
+        // בדיוק כמו pageFitsNoteBudget — שער אחד, אמנה אחת.
+        // **S75-port (29.11):** body-first — the moved note grows the target's
+        // PLACED gutter; legal only if the placed set still fits below the
+        // target's actual body bottom. Legacy keeps the U-8 columns-above-budget
+        // check (same one gate, one covenant).
+        let allColsFit;
+        if (fnBodyFirst) {
+          let tMaxUsed = 0;
+          for (const c of target.columns) tMaxUsed = Math.max(tMaxUsed, planningUsedHeight(c, target));
+          allColsFit = target.fnReservedHeightPx <= usableHeightOf(target) - tMaxUsed + 0.5;
+        } else {
+          const capWithFn = colCapacityOf(target);
+          allColsFit = target.columns.every(c => planningUsedHeight(c, target) <= capWithFn + CM.CAPACITY_EPS);
+        }
+        if (allColsFit) {
           changed = true;
           movedCount++;
           movedList.push({ noteId: n.noteId || null, marker: n.marker, from: pg.index, to: target.index });
@@ -1006,21 +2264,72 @@ function planPages(blocks, settings, eventLog, ledger = new Ledger(), env = {}) 
  * **EXT-8 — חלוקה גלובלית אופטימלית** (במקום טיפוס גרידי שורה-שורה):
  * מרחב המצבים החוקי = פיצולים רציפים של רצף הקריאה; המינימום הגלובלי של |lH−rH|
  * נמצא ב-O(n) (הוכחה ב-balancing.optimalSplit). סדר קריאה נשמר מבנית.
- * תיקון P1-8: גובה כולל את תקציב ההערות של **העמוד המאוזן עצמו** (על הטור האחרון). */
+ * **U-8 (19.11):** הקיבולת מודעת-תקציב לכל טור; ה-|Δ| על שורות בלבד — התקציב
+ * משותף לשני הטורים (המרזב פרוש על רוחב תיבת-התוכן כולה). */
 function balancePageSafe(page, settings, ledger) {
   const deltaOf = () => {
-    const hh = (c) => c.reduce((s, ln) => s + (ln.heightPx || 0), 0)
-      + (page.columns[page.columns.length - 1] === c ? (page.fnReservedHeightPx || 0) : 0);
+    // **U-8:** התקציב משותף לשני הטורים (המרזב פרוש על כולם) — הוא אינו
+    // משפיע על הפרש האיזון ואינו נכנס לחישוב ה-|Δ|.
+    const hh = (c) => c.reduce((s, ln) => s + (ln.heightPx || 0), 0);
     return Math.abs(hh(page.columns[0]) - hh(page.columns[1]));
   };
   const maxDelta = settings['imbalance-max-delta-px'];
   if (deltaOf() <= maxDelta) return true; // כבר מאוזן — אין התערבות (יציבות פריסה)
   if (!page.columns || page.columns.length < 2) return false;
+  // **Iteration-001 (legacy parity):** עמוד עם פסי H3 באמצע — הפסים הם
+  // מחסומים; האיזון פועל על פלחי-הזנב בלבד (רשומות הפס והצללים לא זזים
+  // — אחרת שני הטורים מפסיקים להיות מסונכרנים בגובה הפס). ה-|Δ| של העמוד
+  // כולו נגזר מהפלחים ממילא (הפסים שווים בשני הטורים).
+  const isBandRecMod = (ln) => Boolean(ln && (ln.h3Band || ln.h3BandShadow || ln.h3BandTail));
+  const hasBands = page.columns.some(c => c.some(isBandRecMod));
+  if (hasBands) {
+    const tailStart = (col) => {
+      for (let i = col.length - 1; i >= 0; i--) if (isBandRecMod(col[i])) return i + 1;
+      return 0;
+    };
+    const s0 = tailStart(page.columns[0]), s1 = tailStart(page.columns[1]);
+    const t0 = page.columns[0].slice(s0), t1 = page.columns[1].slice(s1);
+    const th0 = t0.reduce((s, ln) => s + (ln.heightPx || 0), 0);
+    const th1 = t1.reduce((s, ln) => s + (ln.heightPx || 0), 0);
+    if (Math.abs(th0 - th1) <= maxDelta) return true; // פלחי-הזנב כבר מאוזנים
+    const preMax = Math.max(
+      page.columns[0].slice(0, s0).reduce((s, ln) => s + (ln.heightPx || 0), 0),
+      page.columns[1].slice(0, s1).reduce((s, ln) => s + (ln.heightPx || 0), 0)
+    );
+    const capAll = colCapacityOf(page);
+    const bestT = optimalSplit([t0, t1], { cap: capAll - preMax });
+    // **Iteration-001 (legacy parity):** פיצול unclean אינו מוחל — המקור אינו
+    // מפצל בלוק בלי מועמד min-2 חוקי; אי-האיזון נשאר מדווח.
+    if (!bestT || !bestT.clean) {
+      const recT = ledger.create('rollback-compromise', `balance@p${page.index}`, page.index, { reason: bestT ? 'unclean-seam' : 'capacity', tails: true, delta: Math.round(deltaOf()) }, 'balance');
+      ledger.transition(recT.issue_id, 'correction-blocked', 'balance', bestT ? 'only unclean tail splits exist (widow/orphan/escort) — fill preserved like legacy balanceBlock' : 'no capacity-legal tail split exists (band barriers preserved)');
+      return false;
+    }
+    const seqT = [...t0, ...t1];
+    const nt0 = seqT.slice(0, bestT.k), nt1 = seqT.slice(bestT.k);
+    if (nt0.length && nt0[0].gapBeforePx) nt0[0] = { ...nt0[0], gapBeforePx: 0 };
+    if (nt1.length && nt1[0].gapBeforePx) nt1[0] = { ...nt1[0], gapBeforePx: 0 };
+    const snapCols = page.columns.map(c => c.slice());
+    page.columns[0] = page.columns[0].slice(0, s0).concat(nt0);
+    page.columns[1] = page.columns[1].slice(0, s1).concat(nt1);
+    const overflowsT = (c, ci) => {
+      const hh = c.reduce((s, ln) => s + (ln.heightPx || 0) * (ln.aqStretch || 1) + (ln.gapBeforePx || 0), 0);
+      return hh > colCapacityOf(page, { colIndex: ci }) + 0.5;
+    };
+    if (page.columns.some(overflowsT)) {
+      page.columns = snapCols;
+      const recR = ledger.create('rollback-compromise', `balance@p${page.index}`, page.index, { reason: 'capacity', tails: true }, 'balance');
+      ledger.transition(recR.issue_id, 'correction-reverted', 'balance', 'hard reject: overflow after tail move');
+      return false;
+    }
+    return true;
+  }
   // **S5.2 (P-2 — קיבולת מאוחדת):** colCapacityOf — כולל הפס החוצה־טורים
-  // (בעבר חושב מ-contentBox.height גולמי ⇒ איזון שגלש מתחת לפס בעמודי H2);
-  // תקציב ההערות עובר כ-extraLast (P1-8) — בלי כפילה.
-  const cap = colCapacityOf(page, { fnBudget: false });
-  const best = optimalSplit(page.columns, { cap, extraLast: page.fnReservedHeightPx || 0 });
+  // (בעבר חושב מ-contentBox.height גולמי ⇒ איזון שגלש מתחת לפס בעמודי H2).
+  // **U-8 (19.11):** תקציב ההערות בתוך cap לכל טור — extraLast הוסר (היה
+  // מכפיל את התקציב על הטור האחרון).
+  const cap = colCapacityOf(page);
+  const best = optimalSplit(page.columns, { cap });
   if (!best || best.k === page.columns[0].length) {
     // **EXT-8:** אין פיצול חוקי, או שהנוכחי כבר האופטימלי הגלובלי — הפרש שנותר
     // מעל הסף הוא **פשרה מתועדת**: שלמות פסקה (הימנעות מיתום/ווידוא בגבול
@@ -1059,9 +2368,19 @@ function balancePageSafe(page, settings, ledger) {
 }
 
 /** בחירת נקודת פיצול עם הגנות widow/orphan (≥2 שורות לכל צד). */
-function findSplit(blk, cur, colCapacity, usedHeight, lineH, ledger, eventLog, settings = {}, candidatesFn = null, trace = null) {
+function findSplit(blk, cur, colCapacity, usedHeight, lineH, ledger, eventLog, settings = {}, candidatesFn = null, trace = null, fromCol = 0) {
   const cap = colCapacity(cur.template, cur);
-  const free = cap - usedHeight(cur.columns[cur.columns.length - 1], cur);
+  // **RC-5c (i004) — המקום הפנוי הוא של כל הטורים שהזרימה עוד יכולה למלא:**
+  // עד כאן נספר רק הטור האחרון — part1 נמדד לשטח של טור אחד אך pushLines
+  // הציב אותו מהטור הראשון של הזרימה ⇒ הטור השני לא מולא מעולם, ואיזון
+  // ה-flush משך את העמוק לחצי הסך — עמודים שלמים עצרו ~5 שורות מעל התחתית
+  // (הוכח: NEW p136 עוצר ב-y649 מול OLD p140 שממלא שני טוריו עד y769
+  // באותו תוכן; מקור הדומיננטי של עמודי גוף שאינם מגיעים לתחתית). המורשת
+  // ממלאת את שארית שני הטורים בטרם עוברת עמוד (breakPara זורם טור-אחר-טור).
+  let free = 0;
+  for (let c = Math.max(0, fromCol); c < cur.columns.length; c++) {
+    free += Math.max(0, cap - usedHeight(cur.columns[c], cur));
+  }
   // **FX-5 (פרוסה 2 — השלמת תיקון השורש):** maxFit נספר מהגבהים האמיתיים
   // (heightPx מצטבר + פער הכניסה של הבלוק) מול המקום הפנוי — לא מהמרת
   // lineH. ההמרה ההיסטורית (floor(free/lineH)) פסלה פיצולים חוקיים בכל בלוק
@@ -1075,16 +2394,22 @@ function findSplit(blk, cur, colCapacity, usedHeight, lineH, ledger, eventLog, s
     acc += add; maxFit = i + 1;
   }
   // **שלב 5 (#16) + פרוסה 2 (מקור יחיד):** חלון הפיצול החוקי —
-  // constraint-matrix.legalSplitWindow: ≥2 שורות לכל צד **והחלק הראשון
-  // נכנס פיזית** (maxFit). null ⇒ אין פיצול חוקי → הזזה מלאה.
-  const win = CM.legalSplitWindow(blk.lines.length, maxFit);
+  // constraint-matrix.legalSplitWindow: **RC-5b (i004):** בגבול העמוד המינימום
+  // הוא שורה אחת לכל צד (זרימה גרידית כמו המורשת — זנבות 1-2 שורות בראש
+  // העמוד הבא קיימים בייחוס, 43 עמודים; S4.18). המינימום 2-לכל-צד נשאר
+  // לפיצולים הפנימיים בין טורים. null ⇒ אין פיצול חוקי → הזזה מלאה.
+  const win = CM.legalSplitWindow(blk.lines.length, maxFit, { minPerSide: 1 });
   if (!win) {
     if (trace) trace.emit(cur.index, 'split-none', { token: blk.tokenId, lines: blk.lines.length, maxFit, free: Math.round(free) });
     return 0; // אין פיצול חוקי → הזזה מלאה
   }
 
   if (candidatesFn) {
-    const cands = candidatesFn(blk, maxFit, cap, settings, ledger);
+    // **RC-5a (i004):** המועמדים מקבלים את **המקום הפנוי בפועל** של הטור
+    // היעד (cap−used) — לא את הקיבולת המלאה. הניקוד ממזער את השארית
+    // בטור הנוכחי (מילוי גרידי כמו המורשת); עם הקיבולת המלאה הוא
+    // התנהג כאילו הטור ריק ואיזן את גובה שני חלקי הבלוק (חצי-חצי).
+    const cands = candidatesFn(blk, maxFit, free, settings, ledger, { minPerSide: 1 });
     if (cands.length) {
       eventLog.emit('protections', 'candidate-split', { token: blk.tokenId, at: cands[0].cut, score: cands[0].score });
       if (trace) trace.emit(cur.index, 'split-candidate', {
@@ -1101,4 +2426,4 @@ function findSplit(blk, cur, colCapacity, usedHeight, lineH, ledger, eventLog, s
   return maxFit;
 }
 
-module.exports = { planPages, layoutHash, bodyGeometryHash, lineTokenId, moveLineForward, balancePageSafe };
+module.exports = { planPages, layoutHash, bodyGeometryHash, lineTokenId, moveLineForward, balancePageSafe, readConfig, LineBreaker, GEO, FLOW_BOTTOM, SINGLE_W, SZ: SZ_CORE, headingItemH, wrapText };

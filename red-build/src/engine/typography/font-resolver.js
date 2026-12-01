@@ -37,8 +37,13 @@ function registerFont(alias, bytes, meta = {}) {
   if (!bytes || !bytes.length) return { ok: false, code: 'empty-bytes', message: `גופן ללא בתים: ${alias}` };
   const parsed = fm.parseFont(bytes);
   if (!parsed.ok) return { ok: false, code: 'unparseable-font', message: `פענוח הגופן נכשל (${alias}): ${parsed.error}` };
-  const fontId = `fnt-${sha256Hex(bytes).slice(0, 14)}`;
+  const sourceHash = sha256Hex(bytes);
+  const fontId = `fnt-${sourceHash.slice(0, 14)}`;
   let record = _fonts.get(fontId);
+  if (record && record.sourceHash !== sourceHash) {
+    return { ok: false, code: 'font-id-prefix-collision', fontId,
+      message: 'A short fontId prefix collision was detected; the existing font record was not replaced' };
+  }
   const isNew = !record;
   if (isNew) {
     record = {
@@ -46,7 +51,8 @@ function registerFont(alias, bytes, meta = {}) {
       aliases: [],
       face: meta.face || alias,
       source: meta.source || null,
-      fingerprint: sha256Hex(bytes).slice(14, 28), // טביעת אצבע משלימה (מעבר המזהה)
+      sourceHash,
+      fingerprint: sourceHash.slice(14, 28), // טביעת אצבע משלימה (מעבר המזהה)
       unitsPerEm: parsed.font.unitsPerEm,
       numGlyphs: parsed.font.numGlyphs,
       metrics: {
@@ -118,6 +124,147 @@ function resolveFont(alias, opts = {}) {
   return hit;
 }
 
+
+/**
+ * Resolve a font for one complete extended grapheme.
+ *
+ * requiredCodePoints must come from the pinned Unicode itemizer after
+ * excluding Unicode Default_Ignorable_Code_Point scalars. Coverage is checked
+ * for every remaining scalar against this exact registered font's cmap.
+ * No codepoint-level splitting or implicit measure fallback is permitted.
+ */
+function resolveFontForGrapheme(alias, requiredCodePoints, opts = {}) {
+  if (!Array.isArray(requiredCodePoints)) {
+    return { ok: false, code: 'invalid-grapheme-codepoints', message: 'Required grapheme code points must be an array', fallbackChain: [], diagnostics: [] };
+  }
+  const codePoints = Array.from(new Set(requiredCodePoints));
+  if (codePoints.some((cp) => !Number.isSafeInteger(cp) || cp < 0 || cp > 0x10FFFF || (cp >= 0xD800 && cp <= 0xDFFF))) {
+    return { ok: false, code: 'invalid-grapheme-codepoints', message: 'Required grapheme code points must be Unicode scalar values', fallbackChain: [], diagnostics: [] };
+  }
+  if (opts.fallbacks != null && !Array.isArray(opts.fallbacks)) {
+    return { ok: false, code: 'invalid-font-fallback-list', message: 'Explicit font fallbacks must be an array', fallbackChain: [], diagnostics: [] };
+  }
+  const requestedAlias = alias == null
+    ? (opts.defaultFamily == null ? null : String(opts.defaultFamily))
+    : String(alias);
+  const candidates = [];
+  const seen = new Set();
+  const addCandidate = (value, reason) => {
+    if (value == null) return;
+    if (typeof value !== 'string' || !value.trim()) {
+      throw new TypeError('Font fallback aliases must be non-empty strings');
+    }
+    if (seen.has(value)) return;
+    seen.add(value);
+    candidates.push({ alias: value, reason });
+  };
+  try {
+    addCandidate(requestedAlias, 'direct');
+    for (const fallback of (opts.fallbacks || [])) addCandidate(fallback, 'stack-fallback');
+    if (opts.defaultFamily != null && String(opts.defaultFamily) !== requestedAlias) {
+      addCandidate(String(opts.defaultFamily), 'settings-default');
+    }
+  } catch (error) {
+    return { ok: false, code: 'invalid-font-fallback-list', message: error.message, fallbackChain: [], diagnostics: [] };
+  }
+
+  const fallbackChain = [];
+  const diagnostics = [];
+  for (const candidate of candidates) {
+    const fontId = _aliases.get(candidate.alias);
+    const record = fontId == null ? null : _fonts.get(fontId);
+    if (!record) {
+      fallbackChain.push({ alias: candidate.alias, fontId: null, chosen: false, reason: 'not-registered' });
+      diagnostics.push({ code: 'font-not-registered', alias: candidate.alias, message: "The font alias is not registered" });
+      continue;
+    }
+    const cmap = record.font && record.font.charToGlyph;
+    const missingCodePoints = codePoints.filter((codePoint) => {
+      if (!cmap || typeof cmap.get !== 'function') return true;
+      const gid = cmap.get(codePoint);
+      return !Number.isSafeInteger(gid) || gid <= 0 || gid >= record.numGlyphs;
+    });
+    if (missingCodePoints.length) {
+      fallbackChain.push({
+        alias: candidate.alias, fontId, chosen: false,
+        reason: 'missing-grapheme-coverage', missingCodePoints
+      });
+      diagnostics.push({
+        code: 'font-missing-grapheme-coverage',
+        alias: candidate.alias,
+        fontId,
+        missingCodePoints
+      });
+      continue;
+    }
+    fallbackChain.push({
+      alias: candidate.alias, fontId, chosen: true,
+      reason: candidate.reason === 'direct' ? 'direct' : 'grapheme-coverage-fallback'
+    });
+    return {
+      ok: true,
+      fontId,
+      record,
+      requestedAlias,
+      chosenAlias: candidate.alias,
+      fallbackUsed: candidate.alias !== requestedAlias,
+      fallbackChain,
+      diagnostics
+    };
+  }
+  // **תיקון mixed-font/grapheme (29.11, פריסת־על §10 P1):** אף מועמד מוגדר
+  // (מבוקש/מחסנית/ברירת מחדל) אינו מכסה את כל הסקלארים של הגרפמה — מיצו
+  // מנגנון "סריקת רישום" לפני הכרזת כישלון: כל **שאר** הגופנים הרשומים,
+  // בסדר רישום דטרמיניסטי (Map שומר סדר הכנסה), נבדקים לכיסוי **מלא**
+  // של הגרפמה. זהו פתרון כיסוי ברמת ה-EGC בשלמותו — אין פיצול גרפמה
+  // (חוזה המקור: מעבר גופן רק בין EGC-ים; base/mark/ZWJ לעולם לא נפצלים)
+  // ואין מנוע שני. הבחירה מתועדת בשרשרת (reason 'registered-sweep') ובפולבק.
+  // גרפמה שאף גופן רשום אינו מכסה כולה ⇒ נותרת כשל מאובחן גלוי
+  // (font-unavailable-for-grapheme) — לא נפילה שקטה ולא השלמה חלקית.
+  {
+    const triedFontIds = new Set(fallbackChain.filter((e) => e.fontId != null).map((e) => String(e.fontId)));
+    for (const [sweepFontId, record] of _fonts) {
+      if (triedFontIds.has(String(sweepFontId))) continue;
+      const cmap = record.font && record.font.charToGlyph;
+      const missing = codePoints.filter((codePoint) => {
+        if (!cmap || typeof cmap.get !== 'function') return true;
+        const gid = cmap.get(codePoint);
+        return !Number.isSafeInteger(gid) || gid <= 0 || gid >= record.numGlyphs;
+      });
+      if (missing.length) {
+        fallbackChain.push({ alias: record.face, fontId: String(sweepFontId), chosen: false, reason: 'registered-sweep', missingCodePoints: missing });
+        continue;
+      }
+      fallbackChain.push({ alias: record.face, fontId: String(sweepFontId), chosen: true, reason: 'registered-sweep' });
+      diagnostics.push({
+        code: 'grapheme-coverage-registered-sweep',
+        alias: record.face,
+        fontId: String(sweepFontId),
+        message: 'Grapheme covered by a registered font outside the configured chain (registered sweep)'
+      });
+      return {
+        ok: true,
+        fontId: String(sweepFontId),
+        record,
+        requestedAlias,
+        chosenAlias: record.face,
+        fallbackUsed: true,
+        fallbackChain,
+        diagnostics
+      };
+    }
+  }
+  return {
+    ok: false,
+    code: 'grapheme-font-coverage-unavailable',
+    alias: requestedAlias,
+    requiredCodePoints: codePoints,
+    message: 'No configured font covers every required scalar in the complete grapheme',
+    fallbackChain,
+    diagnostics
+  };
+}
+
 /** פתרון לפי זהות (מהמודל הקנוני — styleRef/fontId). */
 function resolveFontById(fontId) {
   const rec = _fonts.get(String(fontId));
@@ -177,6 +324,6 @@ function fontCount() { return _fonts.size; }
 function aliasCount() { return _aliases.size; }
 
 module.exports = {
-  registerFont, resolveFont, resolveFontById, fontOf, fontIdOfAlias,
+  registerFont, resolveFont, resolveFontForGrapheme, resolveFontById, fontOf, fontIdOfAlias,
   clearFontResolver, unregisterAlias, fontCount, aliasCount
 };

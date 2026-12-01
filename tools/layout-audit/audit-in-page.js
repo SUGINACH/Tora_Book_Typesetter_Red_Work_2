@@ -27,7 +27,13 @@
  * הרצה: bash tools/layout-audit/run.sh  (מגיש את הסקריפט הזה לדפדפן)
  */
 
-(async function () {
+(function () {
+  // Run the long virtualized sweep asynchronously in the page instead of
+  // making one long CDP Runtime.evaluate await the entire Promise. The shell
+  // polls this state with short CDP calls and retrieves the final JSON only
+  // after the scan is complete.
+  const job = window.__layoutAuditJob = { status: 'running', result: null, error: null };
+  const run = async function () {
   const t0 = Date.now();
   const R = (el) => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height, r: r.right, b: r.bottom }; };
   const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
@@ -101,7 +107,11 @@
       shaarPages: types.filter((t) => /shaar/.test(t)).length,
       shaarSubPages: types.filter((t) => t === 'shaar-sub').length,
       bodyPagesWithHeader: `${bodyPages.filter((p) => p.headerText).length}/${bodyPages.length}`,
-      totalLines: seq.reduce((s, p) => s + p.lines, 0),
+      totalLines: seq.reduce((s, p) => s + (p.renderedLines != null ? p.renderedLines : p.lines), 0),
+      columnLines: seq.reduce((s, p) => s + p.lines, 0),
+      structuralLines: seq.reduce((s, p) => s + (p.structuralLines || 0), 0),
+      spanningLines: seq.reduce((s, p) => s + (p.spanningLines || 0), 0),
+      shaarLines: seq.reduce((s, p) => s + (p.shaarLines || 0), 0),
       problems: problems.length,
       bySeverity,
       sweepMs: Date.now() - t0
@@ -146,7 +156,8 @@
       return;
     }
     if (audited.has(idx)) return;
-    const info = { idx, type: typeOf(pg), headerText: null, columns: 0, lines: 0, gates: [], ornaments: 0, fonts: [] };
+    const info = { idx, type: typeOf(pg), headerText: null, columns: 0, lines: 0, gates: [], ornaments: 0, fonts: [],
+      pagemodel: /(?:^|\s)pmr-page(?:\s|$)/.test(String(pg.className)), tocRows: [], tocInContainer: false, structuralLines: 0, spanningLines: 0, shaarLines: 0 };
     audited.set(idx, info);
     // **S5.2:** סוג לא מזוהה — בעבר עבר בשקט (false-green)
     if (info.type === 'unknown') {
@@ -183,8 +194,28 @@
     info.tocInContainer = !!(tocWrapEl && tocWrapEl.querySelector('.toc-row'));
     info.tocRows = [...pg.querySelectorAll('.toc-row')].map((rowEl) => {
       const rr = R(rowEl);
-      return { y: rr.y - pgR.y, h: rr.height, text: (rowEl.textContent || '').trim().slice(0, 24) };
+      return { y: rr.y - pgR.y, h: rr.h, text: (rowEl.textContent || '').trim().slice(0, 24) };
     });
+    // PageModel TOC שורות הן .line מבניות ישירות תחת .pmr-page; פריטי inline
+    // בעלי אותו baseline מקובצים לשורה אחת. תחום המתיחה של legacy לא חל כאן.
+    if (info.pagemodel && (info.type === 'toc-general' || info.type === 'toc-detail') && !info.tocRows.length) {
+      const structuralRows = Array.from(pg.children || []).filter(el => el.classList && el.classList.contains('line'));
+      const modelRows = structuralRows.filter(el => !(el.classList && el.classList.contains('toc-title')));
+      info.tocInContainer = true;
+      info.structuralLines = structuralRows.length;
+      info.structuralTitleLines = structuralRows.length - modelRows.length;
+      const groups = new Map();
+      for (const rowEl of modelRows) {
+        const rr = R(rowEl);
+        const y = rr.y - pgR.y;
+        const key = Math.round(y * 10) / 10;
+        let g = groups.get(key);
+        if (!g) { g = { y, h: rr.h, texts: [] }; groups.set(key, g); }
+        else g.h = Math.max(g.h, rr.h);
+        g.texts.push((rowEl.textContent || '').trim());
+      }
+      info.tocRows = [...groups.values()].map(g => ({ y: g.y, h: g.h, text: g.texts.join(' | ').slice(0, 48) }));
+    }
 
     // תוכן שער (מנוע מורשת): שורות השער הן .band--gate;
     // **פרוסה 3 (מקרין ה-PageModel):** בפרופיל המאוחד תוכן השער הוא שורות
@@ -250,7 +281,43 @@
           problems.push({ page: idx, col: ci, type: 'LINE_OUTSIDE_COLUMN', severity: 'high', text: lr.el.textContent.slice(0, 25), dx: Math.round(Math.max(lr.r.r - cr.r, cr.x - lr.r.x)) });
         }
         if (lr.r.b > cr.b + 2) {
-          problems.push({ page: idx, col: ci, type: 'LINE_BELOW_COLUMN', severity: 'high', text: lr.el.textContent.slice(0, 25), dy: Math.round(lr.r.b - cr.b) });
+          // Evidence payload: preserve the exact DOMRect pair that caused the
+          // invariant to fire. Threshold and severity remain unchanged.
+          const px1 = (v) => Math.round(v * 10) / 10;
+          const numData = (el, key) => {
+            const n = Number(el && el.dataset ? el.dataset[key] : NaN);
+            return Number.isFinite(n) ? n : null;
+          };
+          const modelPageH = numData(pg, 'modelHeight');
+          const scaleY = modelPageH > 0 ? pgR.h / modelPageH : null;
+          const modelLineY = numData(lr.el, 'modelY');
+          const modelLineH = numData(lr.el, 'modelH');
+          const modelColTop = numData(c, 'modelTop');
+          const modelColHeight = numData(c, 'modelHeight');
+          const modelColBottom = numData(c, 'modelBottom');
+          problems.push({
+            page: idx, col: ci, type: 'LINE_BELOW_COLUMN', severity: 'high',
+            text: lr.el.textContent.slice(0, 80),
+            lineId: lr.el.getAttribute('data-id') || null,
+            lineClass: String(lr.el.className || ''),
+            lineBox: { x: px1(lr.r.x), y: px1(lr.r.y), w: px1(lr.r.w), h: px1(lr.r.h), bottom: px1(lr.r.b) },
+            columnBox: { x: px1(cr.x), y: px1(cr.y), w: px1(cr.w), h: px1(cr.h), bottom: px1(cr.b) },
+            modelLine: {
+              y: modelLineY, h: modelLineH,
+              bottom: modelLineY != null && modelLineH != null ? px1(modelLineY + modelLineH) : null,
+              aqStretch: numData(lr.el, 'modelAQ'), gapBeforePx: numData(lr.el, 'modelGap'),
+              sourceTokenId: lr.el.dataset ? lr.el.dataset.sourceTokenId || null : null
+            },
+            modelColumn: { top: modelColTop, height: modelColHeight, bottom: modelColBottom },
+            pageScaleY: scaleY,
+            domVsModel: scaleY != null && modelLineY != null && modelLineH != null ? {
+              topDeltaPx: px1((lr.r.y - pgR.y) - modelLineY * scaleY),
+              heightDeltaPx: px1(lr.r.h - modelLineH * scaleY),
+              columnBottomDeltaPx: modelColBottom != null ? px1((cr.b - pgR.y) - modelColBottom * scaleY) : null
+            } : null,
+            overflowPx: px1(lr.r.b - cr.b),
+            computed: { fontSize: getComputedStyle(lr.el).fontSize, lineHeight: getComputedStyle(lr.el).lineHeight, position: getComputedStyle(lr.el).position }
+          });
         }
       }
       // 3. יישור: שורות גוף שאינן אחרונות/כותרות — חייבות להיות מיושרות.
@@ -389,6 +456,11 @@
       }
     }
     info.fonts = [...fonts];
+    if (info.pagemodel) {
+      info.spanningLines = pg.querySelectorAll('.spanning-band > .line').length;
+      info.shaarLines = pg.querySelectorAll('.shaar-content .line').length;
+    }
+    info.renderedLines = info.lines + info.structuralLines + info.spanningLines + info.shaarLines;
   }
 
   // ---------- שלב 2: סריקה — כל העמודים, גם בספר וירטואלי ----------
@@ -456,4 +528,17 @@
 
   finish();
   return JSON.stringify(report);
+  };
+
+  Promise.resolve().then(run).then(
+    (result) => {
+      job.result = result;
+      job.status = 'done';
+    },
+    (error) => {
+      job.error = error && (error.stack || error.message) ? String(error.stack || error.message) : String(error);
+      job.status = 'error';
+    }
+  );
+  return JSON.stringify({ status: 'started' });
 })()

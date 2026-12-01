@@ -1,5 +1,5 @@
 // src/engine/layout/headings-escort.js — החלטת מצב כותרות + ליווי (S5.1; נרשם S4)
-// heading-{0..7}-mode: full-width | regular | side-note | new-page
+// heading-{0..7}-mode: full-width | regular | side-note | new-page | sub-shaar (D-07)
 'use strict';
 
 /**
@@ -10,8 +10,10 @@ function headingLayoutDecision(level, settings) {
   const mode = settings[`heading-${level}-mode`] || 'regular';
   return {
     fullWidth: mode === 'full-width' && level >= 1, // H0 always full width anyway (PT rules)
-    forcePageBreak: mode === 'new-page',
-    asSideNote: mode === 'side-note' || level === 7, // ברירת מחדל H7 = הערת צד (BRZ)
+    // **D-07 (X-14 / H-1):** «שער משנה נפרד» — הכותרת פותחת עמוד חדש, ושער משנה לפניו
+    forcePageBreak: mode === 'new-page' || mode === 'sub-shaar',
+    subShaar: mode === 'sub-shaar',
+    asSideNote: (mode === 'side-note' || level === 7) && mode !== 'sub-shaar', // ברירת מחדל H7 = הערת צד (BRZ)
   };
 }
 
@@ -25,6 +27,7 @@ function applyHeadingModes(blocks, settings) {
     const d = headingLayoutDecision(b.level, settings);
     b.fullWidth = d.fullWidth || b.level === 0;
     b.forcePageBreakBefore = d.forcePageBreak;
+    b.subShaar = d.subShaar;
     b.asSideNote = d.asSideNote;
   }
   return blocks;

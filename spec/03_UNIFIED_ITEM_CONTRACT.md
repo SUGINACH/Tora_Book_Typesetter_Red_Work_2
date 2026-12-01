@@ -1,5 +1,8 @@
 # 03_UNIFIED_ITEM_CONTRACT — חוזה הפריט האחיד וממשקי המעבר בין שלבי הצינור (שלב 1)
 
+
+> **קטלוג רכיבי המסמך והגדרות העימוד — מקור הייחוס התיעודי המרכזי:** [קטלוג HTML עריך](קטלוג-רכיבי-מסמך-הגדרות-עימוד.html) · [נתוני המקור המאומתים](קטלוג-רכיבי-מסמך-הגדרות-עימוד.data.json). אין לשכפל במסמך זה רשימות של הגדרות, ערכים, אפשרויות, ברירות מחדל, מזהי טקסט, קבועים מוקשחים או מיפויי מורשת; יש להפנות לקטלוג ולעדכן אותו באותו PR/commit של כל שינוי. יש להציג בנפרד ערכי Registry, ערכים מיובאים, fallback והיסטוריה. הקטלוג הוא מקור הייחוס התיעודי, אך קוד, חוזי מנוע ובדיקות נשארים מקור האמת להתנהגות בפועל.
+
 > **מעמד:** תוצר "חוזה ארכיטקטוני מעודכן" של שלב 1 בתוכנית `spec/00_CURRENT_ENGINE_COMPLETION_PLAN.md` §1.2.
 > **מבוסס על:** מיפוי המצב ב־`audits/ENGINE_CURRENT_STATE.md`, `ENGINE_RUNTIME_PATHS.md`, `ENGINE_DUPLICATION_REGISTER.md` — כולם על commit `95e829d`.
 > **החוזה מתאר מה חייב להישמר גם אם הייצוג הפנימי ישתנה** (תוכנית §1.1-12). הוא אינו מימוש; מימוש מתחיל בשלב 2.
@@ -123,9 +126,16 @@ Run { text: string, styleRef: StyleRef, role?: 'paren'|'window'|'marker'|'custom
 9. **ערכת 40 + שערי המקור פעילים אוטומטית** (החלטת משתמש; נבדק ברגרסיה).
 10. **מורשת נשארת עד הוכחה מקצה לקצה** (החלטת משתמש; הסרה בשלב 9 בלבד).
 
-## 7. מנגנון הרחבה (עתיד — מימוש בשלב 6, מוגדר כאן)
+## 7. מנגנון הרחבה ופריטי עמוד (מימוש ב־`layout/page-items.js`)
 
-פריט מותאם חדש נרשם ב־**registry** אחד: `kind` → { schema, validation, resource-deps, measurement, constraints, placement-participation, diagnostics, DOM/PDF projection }. הוספת kind **אסור** שתדרוש: ענף pipeline, breaker שני, מתכנן שני, מקרין שני, או תנאים מפוזרים ב־parser/planner/renderer. תרגיל ההוכחה מוגדר בשלב 10 של התוכנית.
+פריט מותאם חדש נרשם ב־**registry** אחד (`red-build/src/engine/layout/page-items.js`): `kind` → { schema, validation, resource-deps, measurement, constraints, placement-participation, diagnostics, `projectDOM` (`pagemodel-dom-renderer`), `projectPDF` (`pdf-writer`) }. הוספת kind **אסור** שתדרוש: ענף pipeline, breaker שני, מתכנן שני, מקרין שני, או תנאים מפוזרים ב־parser/planner/renderer.
+
+### פס חופשי (`spanning-band` עם `freeBand: true` — C-04)
+
+לפריט מסוג `spanning-band` קיימות שתי תצורות חוקיות בחוזה (`validate: Array.isArray(b.lines) && (b.freeBand === true || (b.heightPx || 0) > 0)`):
+
+1. **פס חוסם רגיל (`heightPx > 0`, ללא `freeBand`):** חוצה את הטורים ותופס גובה מתוך קיבולת הטורים (`colCapacityOf` מופחת ב-`heightPx`, כולל הזמנת עיטורי כותרת).
+2. **פס חופשי (`freeBand: true, heightPx: 0, bandTopPx`):** כותרות פתיחה (`H0` ב-`PREFACE` ו-`H2` ב-`SIGN_OPEN` בפרופיל IMUD, `dp-planner.js`) היושבות בתוך השטח השמור המוקצה מראש בתבנית העמוד (`buildPageTemplate`). מכיוון שהשטח כבר מוקצה בתבנית עצמה, תפוסת הפס על הטורים היא `0` ואינה מקצצת את קיבולת הטורים פעם נוספת. ההקרנה (`core/materialize.js` ← `PageModel` ← `pagemodel-dom-renderer` / `pdf-writer`) מציבה את שורות הפס לפי העוגן המפורש (`yPx` / `bandTopPx`).
 
 ## 8. מילון נתונים (מחייב את כל הקוד החדש)
 
