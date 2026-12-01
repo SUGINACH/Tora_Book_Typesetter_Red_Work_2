@@ -528,9 +528,9 @@ function insertTocPages(pages, tocPages, settings, io = {}) {
   const openerOf = (p, prevOut) => {
     if (p._secStartLevel != null) return p._secStartLevel;
     if (p.type === 'shaar-sub') return p._gateLevel != null ? p._gateLevel : 1;
-    // H0: כמו עד כאן — זיהוי בטורים בלבד (ODD-H0-01: H0 שבפס הרוחבי אינו מזוהה,
-    // וההקדמה נוחתת בעמוד זוגי למרות odd-h0; התיקון משנה עימוד וממתין לאישור).
-    if (p.type === 'preface' && (p.columns || []).some(c => c.some(ln => ln.kind === 'heading' && ln.level === 0))) return 0;
+    // **D-153 (ODD-H0-01):** H0 מזוהה גם בפס הרוחבי (שם הוא חי בפרופיל IMUD). עד כאן
+    // נבדקו רק הטורים, ולכן odd-h0 לא פעל מעולם וההקדמה נחתה גם בעמוד זוגי.
+    if (p.type === 'preface' && hasHeading(p, 0)) return 0;
     if (p.type === 'preface' && p.chapterOpening && hasHeading(p, 1)) return (prevOut && prevOut.type === 'shaar-sub') ? null : 1;
     if (p.type === 'sign-open') return 2;
     if ((p.type === 'toc-general' || p.type === 'toc-detail') && !(prevOut && prevOut.type === p.type)) return 'toc';
