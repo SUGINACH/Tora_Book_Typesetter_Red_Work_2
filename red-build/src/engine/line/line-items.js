@@ -668,6 +668,13 @@ function styleForContainer(env, box) {
  * inline אינן גוברות במדידה; family המקורי נשמר בפרגמנט (אין אובדן נתון). */
 function wordStyleFor(style, fragments) {
   const base0 = (style && style.fontIds && style.fontIds[0]) || null;
+  if (fragments.length === 1 && style && Array.isArray(style.fontIds) && style.fontIds.length === 1) {
+    const f0 = fragments[0];
+    const id0 = (style.familyOverridesRuns
+      ? fontResolver.fontIdOfAlias(style.family || '')
+      : fontResolver.fontIdOfAlias(f0.fontFamily || style.family || '')) || base0;
+    if (id0 === base0) return style;
+  }
   const ids = fragments.map((f) => {
     if (style && style.familyOverridesRuns) {
       return fontResolver.fontIdOfAlias(style.family || '') || base0;

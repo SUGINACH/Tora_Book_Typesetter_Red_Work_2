@@ -1,10 +1,32 @@
 # WORKLOG.md — יומן עבודה לפי שלב · Tora Book Typesetter Red
-> כלל: כל שלב מתועד עם מה נעשה, ראיות ובדיקות. עדכון אחרון: **01.12.2026 — B-02 (דווח): רישום מדידה פר-typeset (`core/measure-registry.js`); בניית `MeasureAPI` ירדה מ-~4.5% ל-0.07% מהפרופיל (<0.5%); 6/6 חתימות זהות לבסיס.** קודם: **01.12.2026 — B-01 (`8e22db3`, דווח).**
+> כלל: כל שלב מתועד עם מה נעשה, ראיות ובדיקות. עדכון אחרון: **01.12.2026 — B-03 (דווח): מפתחות מטמון זולים ב-`measure-api.js` (`_itemCacheKey` ירד מ-10.43% ל-4.12% מהפרופיל; `very_long shaped` 97.7→88.2ש׳, `table` 36.6→31.0ש׳); 6/6 חתימות זהות לבסיס.** קודם: **01.12.2026 — B-02 (`44aeb41`, דווח).**
+
+## 01.12.2026 — B-03: מפתחות מטמון זולים (`typography/measure-api.js`, `line/line-items.js`) — דווח
+
+- **מזהה משימה:** `B-03` · **סטטוס:** דווח.
+- **SHA לפני:** `44aeb41` · **SHA אחרי:** קומיט זה (`typography/measure-api.js`, `line/line-items.js`, `WORKLOG.md`).
+- **סביבה:** Node `v22.23.5`, מכונה `2 vCPU / 7,959 MiB RAM`, דגל heap `--max-old-space-size=6144`, רתמה `verify-kit-v2`.
+- **מה נעשה:**
+  - מיפוי מלא של כל השדות ש-`measureItem` קורא (`kind`, `id`, 8 שדות `style`, שדות `ctx` כולל `constraints`/`measure.impl`, וכל שדות `payload`/`constraints` לפי `kind`).
+  - `typography/measure-api.js`: החלפת `_canonicalStringify` הרקורסיבי ב-`_itemCacheKey` בקידוד אורך-מוקדם חד-חד-ערכי (`ik4`) + מזהה סגנון מספרי מ-`WeakMap` (`_styleIdOf`, מודע-מוטציה + דדופליקציה ערכית) + `_shortHashId` לקיצור מזהי `sourceHash` 64-תווים + `_ctxConstraintsKey` זול. הגנת ההתנגשות U-11 (אימות `sItem` + `env` מלא ב-`get`) נשמרה במלואה.
+  - `line/line-items.js`: נתיב מהיר ב-`wordStyleFor` שמחזיר את `style` הקיים כשהמילה היא פרגמנט יחיד עם אותו `fontIds[0]`, לחיסכון הקצאות והגדלת פגיעות ב-`WeakMap`.
+- **בדיקות בטיחות מטמון (מחוץ לריפו):** אימות miss בטקסט שונה על אותו `id`, hit בסדר מפתחות שונה, אימות זיהוי מוטציה במקום של `style.sizePt` ו-`style.fontIds[0]` ו-`ctx.constraints`, ואימות היעדר התנגשות מפרידים (`a|b` מול `a`/`b`).
+- **פרופיל CPU לפני ואחרי (`node --cpu-prof`, `mid_long shaped`):**
+  - לפני (`44aeb41`, `18.42s`): `_itemCacheKey` **`10.43%` (`1,921.8ms`)**, `_canonicalStringify` `5.02%` (`924.5ms`).
+  - אחרי (קומיט זה, `17.10s`): `_itemCacheKey` **`4.12%` (`704.3ms`, ×2.7 מהיר יותר, מתחת ליעד 5%)**, `_canonicalStringify` **`0.00%`** (`_itemCacheGet` `0.81%`, `_itemCacheSet` `0.30%`). (אימות `verifyImmutability` מתבצע ב-B-04.)
+- **V-3 (שלושת הקורפוסים × shaped/table) — 6/6 זהות מלאה (64 תווים) לטבלת הבסיס, `contentPreserved=true`:**
+  - `no_long | shaped` (50 עמ׳): `7,270ms`, `415MB` · `layoutHash=dc1810c0…`, `modelSha=1ee8c981…`, `modelHash=6d5d4a93…` (64/64 זהה)
+  - `no_long | table` (50 עמ׳): `3,078ms`, `235MB` · `layoutHash=dc1810c0…`, `modelSha=aae6db76…`, `modelHash=891932e9…` (64/64 זהה)
+  - `mid_long | shaped` (129 עמ׳, עם `--cpu-prof`): `16,095ms`, `821MB` · `layoutHash=bf498be1…`, `modelSha=19a13caa…`, `modelHash=24adec57…` (64/64 זהה)
+  - `mid_long | table` (129 עמ׳): `6,233ms`, `444MB` · `layoutHash=4863d784…`, `modelSha=8c11a8b1…`, `modelHash=ea448b10…` (64/64 זהה)
+  - `very_long | shaped` (658 עמ׳): **`88,237ms`** (לפני `97,734ms`, **−9.5ש׳**), `2,434MB` · `layoutHash=b4f5159f…`, `modelSha=2e0b29b8…`, `modelHash=815d4c01…` (64/64 זהה)
+  - `very_long | table` (658 עמ׳): **`31,014ms`** (לפני `36,640ms`, **−5.6ש׳**), `1,404MB` · `layoutHash=bf890192…`, `modelSha=bd924f11…`, `modelHash=5ea08cbc…` (64/64 זהה)
+- **V-7:** לא נדרש (זהה-פלט; 6/6 חתימות זהות).
 
 ## 01.12.2026 — B-02: רישום מדידה לכל typeset (`core/measure-registry.js` / MEASUREAPI-01) — דווח
 
 - **מזהה משימה:** `B-02` · **סטטוס:** דווח.
-- **SHA לפני:** `8e22db3` · **SHA אחרי:** קומיט זה (`core/measure-registry.js` חדש, `core/pipeline.js`, `layout/structural-stamps.js`, `core/page-model.js`, `core/materialize.js`, `ISSUE_REGISTRY.md`, `WORKLOG.md`).
+- **SHA לפני:** `8e22db3` · **SHA אחרי:** `44aeb41` (`core/measure-registry.js` חדש, `core/pipeline.js`, `layout/structural-stamps.js`, `core/page-model.js`, `core/materialize.js`, `ISSUE_REGISTRY.md`, `WORKLOG.md`).
 - **סביבה:** Node `v22.23.5`, מכונה `2 vCPU / 7,959 MiB RAM`, דגל heap `--max-old-space-size=6144`, רתמה `verify-kit-v2`.
 - **מה נעשה:** יצירת `createMeasureRegistry(settings)` ב-`core/measure-registry.js` (מופע `MeasureAPI` אחד לכל `(family, impl)` בתוך `typeset` בודד, בלי מטמון גלובלי בין עימודים) והעברת `measureFor` לכל אתרי היצירה החוזרת (`pipeline.js:305, 945`, `structural-stamps.js:39–44` וכל 6 פונקציות החותמת, `page-model.js:94`, `materialize.js:219, 394, 482`).
 - **פרופיל CPU לפני ואחרי (`node --cpu-prof`, `mid_long shaped`):**

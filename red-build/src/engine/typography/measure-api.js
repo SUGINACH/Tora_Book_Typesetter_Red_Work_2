@@ -568,58 +568,190 @@ function _envRouteHash(env) {
   return _envRouteHashMemo.h;
 }
 
-/** מפתח מטמון מדידת פריט (§3.1-10) — **קנוני ודטרמיניסטי**.
- * **תיקון שורש (ביקורת PR #22):** הקוד הקודם השתמש ב-item.id לבדו כשקיים מזהה —
- * שני פריטים בעלי אותו מזהה ו-payload שונה (טקסט/תמונה/widthPct/ריצות גופן/
- * אילוצי רוחב) קיבלו את אותה מדידה. כעת המזהה הוא רכיב אחד מיני רבים:
- * (1) item.id אם קיים; (2) טביעת payload מלאה (טקסט, ריצות, widthPct, מזהי נכסים);
- * (3) סוג הפריט; (4) טביעת סגנון מלאה (גודל, גובה-שורה, משקל, family);
- * (5) זהויות גופן קנוניות — fontIds כתובות-תוכן + חית סביבה מזהויות-תוכן;
- * (6) זהות נכס content-addressed מה-resolver (שרשרת המועמדים);
- * (7) שפה וכיוון; (8) אילוצי מדידה מלאים (availableWidth/fit/align/widthPct)
- * + מפתח הקשר; (9) גרסת מנוע המדידה; (10) חית סביבה **חיה** (מחושבת כעת
- * מהרישומים בפועל — לא הצהרת caller) + חית ההקשר שהועברה. */
+/** **B-03 (מפתחות מטמון זולים):** מזהה סגנון מספרי מ-WeakMap עם אימות מוטציה
+ * זול על 8 השדות ש-measureItem קורא בלבד (`sizePt`, `lineHeight`, `advanceFactor`,
+ * `family`, `defaultFamily`, `familyFactor`, `familyUnknownFloor`, `fontIds`).
+ * שתי הפניות שונות עם ערכים זהים מקבלות אותו מזהה מספרי (hit לגיטימי); שינוי
+ * במקום של אובייקט סגנון מזוהה מיד (בטיחות מוטציה מלאה). */
+const _styleObjMemo = new WeakMap();
+const _styleCanonToId = new Map();
+let _nextStyleId = 1;
+let _lastStyleObj = null;
+let _lastStyleRec = null;
+
+function _styleIdOf(style) {
+  if (!style || typeof style !== 'object') return 0;
+  const fids = style.fontIds;
+  const fidLen = Array.isArray(fids) ? fids.length : -1;
+  const fid0 = fidLen >= 1 ? fids[0] : undefined;
+  let rec = style === _lastStyleObj ? _lastStyleRec : _styleObjMemo.get(style);
+  if (rec !== undefined &&
+      rec.sizePt === style.sizePt &&
+      rec.lineHeight === style.lineHeight &&
+      rec.advanceFactor === style.advanceFactor &&
+      rec.family === style.family &&
+      rec.defaultFamily === style.defaultFamily &&
+      rec.familyFactor === style.familyFactor &&
+      rec.familyUnknownFloor === !!style.familyUnknownFloor &&
+      rec.fidLen === fidLen &&
+      (fidLen <= 1 ? rec.fid0 === fid0 : (fids === rec.fidsRef && rec.fidStr === fids.join(',')))) {
+    _lastStyleObj = style;
+    _lastStyleRec = rec;
+    return rec.id;
+  }
+  const fidStr = fidLen > 1 ? fids.join(',') : (fidLen === 1 ? String(fid0 || '') : '');
+  const fam = style.family == null ? '' : String(style.family);
+  const defFam = style.defaultFamily == null ? '' : String(style.defaultFamily);
+  const canon = `${style.sizePt ?? ''}|${style.lineHeight ?? ''}|${style.advanceFactor ?? ''}|${fam.length}:${fam}|${defFam.length}:${defFam}|${style.familyFactor ?? ''}|${style.familyUnknownFloor ? 1 : 0}|${fidLen}:${fidStr}`;
+  let id = _styleCanonToId.get(canon);
+  if (id === undefined) {
+    id = _nextStyleId++;
+    _styleCanonToId.set(canon, id);
+  }
+  rec = {
+    id,
+    sizePt: style.sizePt,
+    lineHeight: style.lineHeight,
+    advanceFactor: style.advanceFactor,
+    family: style.family,
+    defaultFamily: style.defaultFamily,
+    familyFactor: style.familyFactor,
+    familyUnknownFloor: !!style.familyUnknownFloor,
+    fidLen,
+    fid0,
+    fidsRef: fids,
+    fidStr
+  };
+  _styleObjMemo.set(style, rec);
+  _lastStyleObj = style;
+  _lastStyleRec = rec;
+  return id;
+}
+
+/** **B-03:** מפתח קומפקטי לאילוצי ctx.constraints — נתיב מהיר ל-4 השדות הידועים
+ * (availableWidthPx/imageFit/imageAlign/imageWidthPct) + נפילה ל-_canonicalStringifyStable
+ * למפתחות נוספים (מודע-מוטציה). */
+function _ctxConstraintsKey(cons) {
+  if (!cons || typeof cons !== 'object') return '';
+  let count = 0;
+  let extra = false;
+  for (const k in cons) {
+    if (!Object.prototype.hasOwnProperty.call(cons, k)) continue;
+    count++;
+    if (k !== 'availableWidthPx' && k !== 'imageFit' && k !== 'imageAlign' && k !== 'imageWidthPct') {
+      extra = true;
+      break;
+    }
+  }
+  if (extra) return _canonicalStringifyStable(cons);
+  if (count === 0) return '';
+  return `${cons.availableWidthPx ?? ''}|${cons.imageFit || ''}|${cons.imageAlign || ''}|${cons.imageWidthPct ?? ''}`;
+}
+
+const _shortHashToId = new Map();
+let _nextShortHashId = 1;
+function _shortHashId(h) {
+  if (!h) return '';
+  let id = _shortHashToId.get(h);
+  if (id === undefined) {
+    id = _nextShortHashId++;
+    _shortHashToId.set(h, id);
+  }
+  return id;
+}
+
+function _lp(v) {
+  if (v == null || v === '') return '0:';
+  const s = String(v);
+  return s.length + ':' + s;
+}
+
+/** מפתח מטמון מדידת פריט (§3.1-10) — **קנוני, דטרמיניסטי וזול (B-03)**.
+ * מכסה את כל השדות ש-measureItem קורא (kind, id, styleId, שדות payload/constraints
+ * לפי סוג, כיוון, שפה, impl, אילוצי הקשר, זהות נכס content-addressed וטביעת
+ * סביבה חיה) בקידוד אורך-מוקדם חד-חד-ערכי — בלי _canonicalStringify/Object.keys.sort
+ * רקורסיבי בכל מילה. הגנת התנגשות U-11 (אימות sItem + env מלא ב-get) נשמרת במלואה. */
 function _itemCacheKey(item, style, ctx) {
-  // **מקטע ב׳ (זיכרון):** המפתח קומפקטי — חשיש יחיד על שריות הקנוניות המלאות
-  // (אותה חד-משמעיות, כולל זהות-תוכן של החלקים) — בספרים גדולים
-  // מיליוני מחרוזות-מפתח משורבות זיכרון משמעותי.
-  // **אופטימיזציה (19.11, הוראת ביצועים §5):** (א) _fastKeyHash במקום sha256Hex —
-  // המפתח משרת מטמון בתהליך בלבד (לא זהות content-addressed); (ב) ctx.constraints
-  // דרך מֵימוֹ קנוני לפי זהות — אותה הפניה לכל אורך ה-typeset.
-  // **ביקורת בטיחות 20.11 (U-11):** מוחזרים מקור-הפריט הקנוני המלא (sItem),
-  // טביעת הסביבה (env — הפניה משותפת למחרוזת המֵימוֹ של environmentFingerprint)
-  // והחשיש (k) יחד — המטמון מאמת מקור מדויק בכל קריאה; התנגשות hash אמיתית
-  // היא miss (חישוב מחדש), לא החזרת מדידה זרה — הגנת PR #22 מובטחת
-  // דטרמיניסטית, לא הסתברותית.
-  // פרדת רכיבים ב-NUL (\u0000): רכיבי המקור הגולמיים עטופים ב-JSON.stringify
-  // (מבריח תווי בקרה, כולל NUL עצמו) — המפריד חד-משמעי גם לרכיבים חיצוניים
-  // (item.id/resourcePath); אין היווצרות מקור זהה מרכיבים שונים.
-  // **זיכרון (הפרדת ה-env):** טביעת הסביבה (~16KB בקטלוג IMUD המלא) אינה
-  // מוטמעת עוד בכל רשומה — הרשומה מחזיקה הפניה למחרוזת המשותפת; נמדד
-  // לפני ההפרדה: ‏65,536 רשומות × ‏16KB ≈ ‏1.0GB שמור (OOM ב-very_long).
   const it = item || {};
-  const raw = (v) => JSON.stringify(v == null ? '' : String(v));
+  const kind = it.kind == null ? '' : String(it.kind);
+  const id = it.id == null ? '' : String(it.id);
+  const styleId = _styleIdOf(style);
   const env = environmentFingerprint();
-  const sItem = [
-    'item-key-v3',
-    MEASURE_ENGINE_VERSION,
-    (ctx && ctx.environmentFingerprint) || '',
-    raw(it.kind),
-    raw(it.id),
-    _canonicalStringify(it.payload !== undefined ? it.payload : it),
-    _canonicalStringify(it.constraints || null),
-    _canonicalStringify(style || null),
-    raw(ctx && ctx.direction),
-    raw(ctx && ctx.language),
-    _canonicalStringifyStable((ctx && ctx.constraints) || null),
-    raw(ctx && ctx.constraintsKey),
-    raw(ctx && ctx.assetId),
-    raw(_assetIdentityFp(item, ctx))
-  ].join('\u0000');
-  // **זיכרון/מהירות:** ה-env נכנס לחשיש הניתוב דרך חשיש-עזר מֵימוֹז (96 ביט לכל
-  // שינוי סביבה) במקום העתקת ‏16KB לכל קריאה — הניתוב בלבד; האימות ב-get נשאר
-  // השוואת מחרוזות מדויקת של ה-env המלא (דטרמיניסטי).
-  return { k: 'ik3:' + _fastKeyHash(sItem + '\u0000' + _envRouteHash(env)), sItem, env };
+
+  const ctxEnvFp = (ctx && ctx.environmentFingerprint) || '';
+  const ctxDir = (ctx && ctx.direction) || '';
+  const ctxLang = (ctx && ctx.language) || '';
+  const ctxImpl = (ctx && ctx.measure && ctx.measure.impl) || '';
+  const ctxConsKey = (ctx && ctx.constraintsKey) || '';
+  const ctxAssetId = (ctx && ctx.assetId) || '';
+  const ctxCons = ctx && ctx.constraints ? _ctxConstraintsKey(ctx.constraints) : '';
+
+  let payloadPart;
+  const p = it.payload;
+  if (kind === 'text') {
+    const runs = p && p.runs;
+    let runsPart = '';
+    if (Array.isArray(runs)) {
+      const rLen = runs.length;
+      if (rLen === 1) {
+        const r0 = runs[0];
+        if (r0) {
+          const t0 = r0.text == null ? '' : String(r0.text);
+          const f0 = r0.fontFamily == null ? '' : String(r0.fontFamily);
+          runsPart = `1|${t0.length}:${t0}|${f0.length}:${f0}`;
+        } else {
+          runsPart = '1|';
+        }
+      } else {
+        runsPart = String(rLen);
+        for (let i = 0; i < rLen; i++) {
+          const r = runs[i];
+          runsPart += r ? `|${_lp(r.text)}|${_lp(r.fontFamily)}` : '|';
+        }
+      }
+    }
+    const sr = p && p.shapedRef;
+    let srPart = '';
+    if (sr) {
+      const sRuns = sr.runs;
+      if (Array.isArray(sRuns)) {
+        const sLen = sRuns.length;
+        if (sLen === 1) {
+          const e0 = sRuns[0];
+          srPart = e0
+            ? `${sr.impl || ''}|1|${e0.fontId || ''}|${_shortHashId(e0.sourceHash)}|${e0.unitsPerEm ?? ''}|${e0.advanceUnits ?? ''}|${e0.glyphCount ?? ''}`
+            : `${sr.impl || ''}|1|`;
+        } else {
+          srPart = `${sr.impl || ''}|${sLen}`;
+          for (let i = 0; i < sLen; i++) {
+            const e = sRuns[i];
+            srPart += e
+              ? `|${e.fontId || ''}|${_shortHashId(e.sourceHash)}|${e.unitsPerEm ?? ''}|${e.advanceUnits ?? ''}|${e.glyphCount ?? ''}`
+              : '|';
+          }
+        }
+      } else {
+        srPart = _canonicalStringify(sr);
+      }
+    }
+    payloadPart = srPart ? `T|${runsPart}|S|${srPart}` : `T|${runsPart}`;
+  } else if (kind === 'image') {
+    const ic = it.constraints || {};
+    payloadPart = `I|${_lp(p && p.contentAssetId)}|${_lp(p && p.assetId)}|${_lp(p && p.resourcePath)}|${p && p.widthPct != null ? p.widthPct : ''}|${_lp(p && p.align)}|${_lp(ic.participates)}|${_lp(ic.wrap)}|${_lp(_assetIdentityFp(item, ctx))}`;
+  } else if (kind === 'noteMarker') {
+    payloadPart = `N|${_lp(p && p.markerText)}`;
+  } else if (kind === 'atomicToken' || kind === 'anchor' || kind === 'glue' || kind === 'penalty' || kind === 'custom' || kind.startsWith('custom:')) {
+    const txt = p && (p.text != null ? p.text : p.atomicText);
+    payloadPart = `A|${_lp(txt)}`;
+  } else {
+    payloadPart = `X|${_canonicalStringify(p !== undefined ? p : it)}|${_canonicalStringify(it.constraints || null)}`;
+  }
+
+  const ctxTail = (ctxEnvFp || ctxConsKey || ctxAssetId || ctxCons)
+    ? `${_lp(ctxEnvFp)}|${_lp(ctxConsKey)}|${_lp(ctxAssetId)}|${_lp(ctxCons)}`
+    : '';
+  const sItem = `ik4|${MEASURE_ENGINE_VERSION}|${styleId}|${kind.length}:${kind}|${id.length}:${id}|${ctxDir}|${ctxLang}|${ctxImpl}|${ctxTail}|${payloadPart}`;
+  return { k: 'ik4:' + _fastKeyHash(sItem + '\u0000' + _envRouteHash(env)), sItem, env };
 }
 
 /** **תיקון ביקורת PR #22 (immutability אמיתי):** הקפאה עמוקה — כל המבנים
