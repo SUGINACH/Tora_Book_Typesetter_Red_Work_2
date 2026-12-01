@@ -79,6 +79,7 @@ function _resolverForAssets(assetsMsg) {
 /** **פרוסה 5 (§4):** תוצאת העימוד האחרונה בזיכרון ה-Worker — ה-PageModel שלה
  * משמש את ייצוא ה-PDF בפרופיל המאוחד (אותו מודל שנשלח ל-UI; אין עימוד שני). */
 let _lastTypesetResult = null;
+let _lastTypesetInput = null; // B-01: טקסט והגדרות הריצה האחרונה לחישוב המלצות בלי עימוד בסיס נוסף
 let _lastDocAssets = null; // D-121: נכסי המסמך של הריצה האחרונה (להטמעת תמונות בייצוא)
 
 function handleRegisterFont(msg, post) {
@@ -211,6 +212,61 @@ function handleImportProjectZip(msg, post) {
   }
 }
 
+/** **B-01 (D-134):** חישוב המלצות עריכה על התוצאה האחרונה ב-Worker בלי עימוד בסיס נוסף.
+ * תומך בביטול שיתופי (cancel עם אותו jobId) תוך עימוד ניסיון אחד — בלי להרוג את ה-Worker. */
+async function handleRecommendationsRequest(msg, post, getTypographyRuntime, ensureTypographyRuntime, computeRecs) {
+  const jobId = msg.jobId;
+  if (cancelledJobs.has(jobId)) {
+    cancelledJobs.delete(jobId);
+    post({ type: 'recommendations-result', jobId, ok: true, recommendations: { computed: false, reason: 'cancelled', recommendations: [], rejected: 0, dryRuns: 0 } });
+    return;
+  }
+  if (!_lastTypesetResult || !_lastTypesetInput) {
+    post({ type: 'recommendations-result', jobId, ok: true, recommendations: { computed: false, reason: 'no-result', recommendations: [], rejected: 0, dryRuns: 0 } });
+    return;
+  }
+  const snapResult = _lastTypesetResult;
+  const snapInput = _lastTypesetInput;
+  const snapAssets = _lastDocAssets;
+  try {
+    if (snapInput.settings && snapInput.settings['measure-impl'] === 'shaped' &&
+        !getTypographyRuntime() && ensureTypographyRuntime) {
+      await ensureTypographyRuntime();
+      if (cancelledJobs.has(jobId) || _lastTypesetResult !== snapResult) {
+        cancelledJobs.delete(jobId);
+        post({ type: 'recommendations-result', jobId, ok: true, recommendations: { computed: false, reason: 'cancelled', recommendations: [], rejected: 0, dryRuns: 0 } });
+        return;
+      }
+    }
+    const runner = typeof computeRecs === 'function'
+      ? computeRecs
+      : require('../engine/audit/editing-recommendations').computeEditingRecommendationsAsync;
+    const recs = await runner(
+      snapInput.text,
+      snapInput.settings || {},
+      { pages: snapResult.pages, ledger: snapResult.ledger, layoutHash: snapResult.layoutHash },
+      {
+        force: msg.force === true,
+        shouldCancel: () => cancelledJobs.has(jobId) || _lastTypesetResult !== snapResult,
+        onProgress: (info) => {
+          if (!cancelledJobs.has(jobId) && _lastTypesetResult === snapResult) {
+            post({ type: 'recommendations-progress', jobId, ...info });
+          }
+        },
+        env: {
+          typographyRuntime: getTypographyRuntime() || null,
+          assets: snapAssets || null
+        }
+      }
+    );
+    cancelledJobs.delete(jobId);
+    post({ type: 'recommendations-result', jobId, ok: true, recommendations: recs });
+  } catch (e) {
+    cancelledJobs.delete(jobId);
+    post({ type: 'recommendations-error', jobId, ok: false, message: e && e.message ? e.message : String(e) });
+  }
+}
+
 /** מטפל הודעות — pure, מקבל post חיצוני (מבודד לבדיקות). */
 function createEngineWorkerMain(post, options = {}) {
   if (typeof post !== 'function') throw new Error('engine-worker-main: post(message) required');
@@ -224,6 +280,9 @@ function createEngineWorkerMain(post, options = {}) {
   // ה-WASM מתבצעת לפני הרצת העבודה — פעם אחת, ואז סינכרונית כרגיל.
   const ensureTypographyRuntime = typeof options.ensureTypographyRuntime === 'function'
     ? options.ensureTypographyRuntime
+    : null;
+  const computeRecommendations = typeof options.computeRecommendations === 'function'
+    ? options.computeRecommendations
     : null;
   return function onMessage(msg) {
     try {
@@ -244,6 +303,7 @@ function createEngineWorkerMain(post, options = {}) {
     if (msg.type === 'register-assets') { handleRegisterAssets(msg, post); return; }
     if (msg.type === 'export-request') { handleExportRequest(msg, post); return; }
     if (msg.type === 'import-project-zip') { handleImportProjectZip(msg, post); return; }
+    if (msg.type === 'recommendations') { handleRecommendationsRequest(msg, post, getTypographyRuntime, ensureTypographyRuntime, computeRecommendations); return; }
     const jobId = msg.jobId;
     const runTypesetJob = () => {
     try {
@@ -288,9 +348,11 @@ function createEngineWorkerMain(post, options = {}) {
         serializedResult = serializeResult(result);
       } catch (e) {
         _lastTypesetResult = null; // שחרור מיידי — התוצאה לא נשלחה ולא תישלח
+        _lastTypesetInput = null;
         throw e;
       }
       _lastTypesetResult = result;
+      _lastTypesetInput = { text: msg.text, settings: msg.settings || {} };
       post({ type: 'typeset-result', jobId, result: serializedResult });
     } catch (e) {
       if (cancelledJobs.has(jobId)) { cancelledJobs.delete(jobId); return; }

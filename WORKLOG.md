@@ -1,5 +1,29 @@
 # WORKLOG.md — יומן עבודה לפי שלב · Tora Book Typesetter Red
-> כלל: כל שלב מתועד עם מה נעשה, ראיות ובדיקות. עדכון אחרון: **01.12.2026 — שער שלב A עבר (דווח, נבדק על `f8f9bf9`): A-01 עד A-07 סגורות, 0 שינויים ב-`red-build/src/**` ו-`audits/**` מ-`6fb94084`, ו-V-2 ×2 על שלושת הקורפוסים × shaped/table זהה ביט-לביט ב-6/6 לטבלת הבסיס (64 תווים).** קודם: **01.12.2026 — מסמכי V3 ופרומפטים לשלבים A–G הועלו ל-`docs/production-v3/` (D-129, D-130); סדר הסמכות עודכן.** קודם: **01.12.2026 — ‏T6.1 ‏שלב-ב (קומיט 5ce48d7, ‏D-128): ‏ShapedRun ‏v2 ‏SoA — ‏very_long ‏shaped ‏67.7→34.2 שנ׳ (×2.0), ‏פלט ‏זהה-ביטים (29f0f3cd/6e996084), ‏99 ‏בדיקות ‏יחידה; ‏יעד ‏≤20 ‏שנ׳ ‏טרם ‏נפגש ‏במכונת ‏2 ‏ליבות — ‏הצומת ‏ב-PERF-Q3-SHAPED-DEFAULT.** קודם: עדכון אחרון: **01.12.2026 — ‏T6.1 ‏שלב-א (dd6bb30): ‏אופטימיזציות shaped ‏זהות-פלט — 69.5→66.1 שנ׳, ‏RSS ‏3.21→2.95GB; ‏יעד ‏≤20 שנ׳ הוכח בלתי-ניתן בארכיטקטורה הנוכחית — הצומת ב-PERF-Q3-SHAPED-DEFAULT.** קודם: **01.12.2026 — ‏פריסה ‏b03 ‏חיה ‏(BUNDLE_BYTES_VERIFIED; ‏gh-pages ‏4842115): ‏T-04/Q-2 ‏shaped ‏ברירת מחדל; ‏D-125 ‏מומש; ‏S-00 ‏נסגר; ‏T73-F1/F3 ‏תוקנו.**
+> כלל: כל שלב מתועד עם מה נעשה, ראיות ובדיקות. עדכון אחרון: **01.12.2026 — B-01 (דווח): המלצות עריכה רק לפי בקשה (opt-in) + ביטול שיתופי ב-Worker + כפתורים ורקע לפי D-134; 6/6 חתימות זהות לבסיס; `no_long shaped` ברירת מחדל 56.7→7.68ש׳ (×7.4).** קודם: **01.12.2026 — שער שלב A עבר (דווח, נבדק על `f8f9bf9`).**
+
+## 01.12.2026 — B-01: המלצות עריכה רק לפי בקשה (opt-in) + Worker + ביטול שיתופי (D-134 / REC-AUTO-01) — דווח
+
+- **מזהה משימה:** `B-01` · **סטטוס:** דווח.
+- **SHA לפני:** `22f049e` · **SHA אחרי:** קומיט זה (`core/pipeline.js`, `audit/editing-recommendations.js`, `ui/worker-protocol.js`, `ui/engine-worker-main.js`, `ui/worker-client.js`, `ui/testing-tab.js`, `ui/app-shell.js`, `ISSUE_REGISTRY.md`, `WORKLOG.md`).
+- **סביבה:** Node `v22.23.5`, מכונה `2 vCPU / 7,959 MiB RAM`, דגל heap `--max-old-space-size=6144`, רתמה `verify-kit-v2`.
+- **מה נעשה:**
+  - `core/pipeline.js`: מעבר מ-opt-out (`noRecommendations !== true`) ל-opt-in (`env && env.wantRecommendations === true`), עם העברת `forceRecommendations` ו-`shouldCancel`.
+  - `audit/editing-recommendations.js`: הוספת בדיקת `opts.shouldCancel()` לפני כל עימוד ניסיון (מחזיר `{ computed: false, reason: 'cancelled', ... }`), שמירת `MAX_DRY_RUNS = 8` ו-`MAX_PAGES_GUARD = 200`, והוספת `computeEditingRecommendationsAsync` שמוותר ללולאת האירועים בין ניסיונות כדי לאפשר ביטול תוך ניסיון אחד ב-Worker בלי להרוג את ה-Worker.
+  - `ui/worker-protocol.js`, `ui/engine-worker-main.js`, `ui/worker-client.js`: הודעה חדשה `recommendations` המחשבת על התוצאה האחרונה (`_lastTypesetResult`/`_lastTypesetInput`) **בלי עימוד בסיס נוסף**, תומכת בהתקדמות (`recommendations-progress`) ובביטול שיתופי (`cancelRecommendations` — בלי `terminate`).
+  - `ui/testing-tab.js`, `ui/app-shell.js`: כפתור «חשב המלצות» וכפתור «בטל», תרגום סיבת שומר 200 עמ׳ לעברית עם כפתור עקיפה מפורש, הפסקת הציפייה להמלצות בתוצאת העימוד (`applyResultToViews`), ותזמון חישוב שקט ברקע (`requestIdleCallback`, לפרקים/מסמכים עם ממצאים ועד 200 עמ׳ בלבד) לפי D-134.
+- **בדיקה פונקציונלית ב-Node (מחוץ לריפו):**
+  - `typeset` ברירת מחדל (`no_long table`): `recommendations === null`, `3587ms`, חתימות זהות.
+  - `shouldCancel` סינכרוני: נעצר לפני ניסיון 2 (`{ computed: false, reason: 'cancelled', dryRuns: 1 }`).
+  - שומר גודל (250 עמ׳): `{ computed: false, reason: 'doc-size-guard:250>200', dryRuns: 0 }`.
+  - פרוטוקול Worker (`WorkerEngineClient` + `createInlineTransport`): `requestTypeset` ← `recommendations: null`; `requestRecommendations` + ביטול בהודעת `dryRun=1` ← נעצר תוך ניסיון 1 (`progCount=1`, `reason='cancelled'`) בלי להרוג את ה-Worker; בקשה שנייה על אותו Worker חישבה 3 המלצות מוכחות (`dryRuns: 6`, `rejected: 3`, בלי עימוד בסיס נוסף).
+- **V-3 + V-13 (ריצת ברירת מחדל ב-`run.js` בלי `--no-rec`! 3 ריצות ל-`no_long`/`mid_long`, ריצה ל-`very_long`):** **6/6 התאמה מלאה (64 תווים) לטבלת הבסיס, `contentPreserved=true`:**
+  - `no_long | shaped` (50 עמ׳): **לפני (ברירת מחדל עם המלצות): `56,734ms`, `1,295MB`** → **אחרי: med `7,680ms` (`[7680,7666,8182]`), `maxRSS=424MB` (×7.4 מהיר יותר)** · `layoutHash=dc1810c09c46df2013a55e4088fa19689e8bb6d37577628b7a45a99ddfcf62cd`, `modelSha=1ee8c981c6f4869f1cb03810dc5725a1860b02bbc7eca2687a6fd6ae072b6897`, `modelHash=6d5d4a938296af55095d36a38ca1aac9ca199f3263937610e30951fa1ad2a696`
+  - `no_long | table` (50 עמ׳): med `3,759ms` (`[3447,3829,3759]`), `maxRSS=230MB` · `layoutHash=dc1810c0…`, `modelSha=aae6db76…`, `modelHash=891932e9…` (64/64 זהה)
+  - `mid_long | shaped` (129 עמ׳): med `16,395ms` (`[16973,16395,16215]`), `maxRSS=787MB` (במכונה זו 2 vCPU; יעד ≤5ש׳ יימדד לאחר B-02..B-05) · `layoutHash=bf498be16a4b901034bfd4ad0e40536f9eac0876b6732743ffb9c196f2f81d34`, `modelSha=19a13caa9b6725187ece76ff8e867609f5bdf7467e2ab2bd2a50b31b4865a73f`, `modelHash=24adec57f75c3857a0daff1c3ee84874f5b6821f8c207060fd85636b4ad9025f`
+  - `mid_long | table` (129 עמ׳): med `7,292ms` (`[7292,7471,7126]`), `maxRSS=428MB` · `layoutHash=4863d784…`, `modelSha=8c11a8b1…`, `modelHash=ea448b10…` (64/64 זהה)
+  - `very_long | shaped` (658 עמ׳): `99,924ms`, `maxRSS=2,356MB` · `layoutHash=b4f5159f…`, `modelSha=2e0b29b8…`, `modelHash=815d4c01…` (64/64 זהה)
+  - `very_long | table` (658 עמ׳): `40,871ms`, `maxRSS=1,470MB` · `layoutHash=bf890192…`, `modelSha=bd924f11…`, `modelHash=5ea08cbc…` (64/64 זהה)
+- **V-7:** לא נדרש (שינוי זהה-פלט; 6/6 חתימות זהות). V-8 חי לכפתורים/ביטול בדפדפן יאומת לאחר פריסה ב-B-09 / E-03.
 
 ## 01.12.2026 — שער שלב A (Gate A): אימות מלא על ה-SHA הסופי (`f8f9bf9`) — עבר (דווח)
 

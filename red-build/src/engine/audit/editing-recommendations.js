@@ -171,29 +171,93 @@ function findingSigs(result) {
 }
 
 /**
- * חישוב ההמלצות. כל המלצה כוללת proof — אחרת היא לא מוחזרת.
- * @param {string} rawText
- * @param {object} settings — כפי שהועברו ל־typeset
- * @param {object} result — תוצאת typeset
- * @param {{force?:boolean}} [opts] — force: עקיפת שומר הגודל (דרישה מפורשת)
- * @returns {{computed:boolean, reason:string, recommendations:Array, rejected:number, dryRuns:number}}
+ * הכנת הקשר משותפת (סינכרוני ואסינכרוני) — בודקת שומר גודל, ממצאים כשירים ומיפוי שורות.
  */
-function computeEditingRecommendations(rawText, settings, result, opts) {
+function prepareRecommendationRun(rawText, result, opts) {
   const force = !!(opts && opts.force);
-  if (!result || !result.pages) return { computed: false, reason: 'no-result', recommendations: [], rejected: 0, dryRuns: 0 };
+  const shouldCancel = (opts && typeof opts.shouldCancel === 'function') ? opts.shouldCancel : null;
+  if (shouldCancel && shouldCancel()) {
+    return { early: { computed: false, reason: 'cancelled', recommendations: [], rejected: 0, dryRuns: 0 } };
+  }
+  if (!result || !result.pages) {
+    return { early: { computed: false, reason: 'no-result', recommendations: [], rejected: 0, dryRuns: 0 } };
+  }
   if (!force && result.pages.length > MAX_PAGES_GUARD) {
-    return { computed: false, reason: `doc-size-guard:${result.pages.length}>${MAX_PAGES_GUARD}`, recommendations: [], rejected: 0, dryRuns: 0 };
+    return {
+      early: {
+        computed: false,
+        reason: `doc-size-guard:${result.pages.length}>${MAX_PAGES_GUARD}`,
+        guardPages: result.pages.length,
+        guardLimit: MAX_PAGES_GUARD,
+        recommendations: [],
+        rejected: 0,
+        dryRuns: 0
+      }
+    };
   }
   const findings = qualifyingFindings(result);
-  if (!findings.length) return { computed: true, reason: 'no-qualifying-findings', recommendations: [], rejected: 0, dryRuns: 0 };
+  if (!findings.length) {
+    return { early: { computed: true, reason: 'no-qualifying-findings', recommendations: [], rejected: 0, dryRuns: 0 } };
+  }
   const map = mapTokensToRawLines(rawText);
-  if (!map) return { computed: true, reason: 'raw-mapping-failed', recommendations: [], rejected: 0, dryRuns: 0 };
-
+  if (!map) {
+    return { early: { computed: true, reason: 'raw-mapping-failed', recommendations: [], rejected: 0, dryRuns: 0 } };
+  }
   const before = {
     hash: result.layoutHash,
     sigs: findingSigs(result).map(s => s.sig),
     pages: result.pages.length
   };
+  return { findings, map, before, shouldCancel };
+}
+
+/** הרצת עימוד-ניסיון בודד והערכת הוכחה (D-16) — משותף למסלול הסינכרוני והאסינכרוני. */
+function evaluateSingleEdit(finding, edit, map, settings, before, opts, dryRunIndex, recIndex) {
+  const editedText = applyEdit(map.lines, edit);
+  if (editedText == null) return null;
+  // **TYP-SHAPING-01 (29.11) + B-01:** מעבירים רכיבי הסביבה של הריצה האם
+  // (typographyRuntime + assets) ושומרים wantRecommendations: false — אין רקורסיה.
+  const after = engineTypeset(editedText, settings, {
+    ...(opts && opts.env ? opts.env : {}),
+    wantRecommendations: false,
+    noRecommendations: true
+  });
+  const afterSigs = findingSigs(after).map(s => s.sig);
+  const targetSig = sigOf(finding);
+  const removed = !afterSigs.includes(targetSig);
+  const added = afterSigs.filter(s => !before.sigs.includes(s) && s !== targetSig);
+  if (after.layoutHash === before.hash) return null; // no-op — לא המלצה
+  if (!removed || added.length > 0) return null;     // בלי הוכחה — נפסל (D-16)
+  return {
+    id: `rec-${recIndex}`,
+    finding: { kind: finding.kind, target: finding.target, page: finding.page, evidence: finding.predicate_before || null },
+    edit: {
+      type: edit.type, description: edit.description,
+      lineFrom: map.lines[edit.fromLine], lineTo: map.lines[edit.toLine],
+      lineFromIdx: edit.fromLine, lineToIdx: edit.toLine, // להחלה ב־UI על טקסט המקור
+      before: edit.before, after: edit.after
+    },
+    proof: {
+      beforeHash: before.hash, afterHash: after.layoutHash,
+      pagesBefore: before.pages, pagesAfter: after.pages.length,
+      removedFinding: targetSig, newFindings: added, dryRunIndex
+    }
+  };
+}
+
+/**
+ * חישוב ההמלצות (סינכרוני). כל המלצה כוללת proof — אחרת היא לא מוחזרת.
+ * @param {string} rawText
+ * @param {object} settings — כפי שהועברו ל־typeset
+ * @param {object} result — תוצאת typeset
+ * @param {{force?:boolean, shouldCancel?:()=>boolean, env?:object}} [opts]
+ * @returns {{computed:boolean, reason:string, recommendations:Array, rejected:number, dryRuns:number}}
+ */
+function computeEditingRecommendations(rawText, settings, result, opts) {
+  const prep = prepareRecommendationRun(rawText, result, opts);
+  if (prep.early) return prep.early;
+  const { findings, map, before, shouldCancel } = prep;
+
   const recommendations = [];
   let rejected = 0, dryRuns = 0;
 
@@ -201,47 +265,64 @@ function computeEditingRecommendations(rawText, settings, result, opts) {
   for (const finding of findings) {
     for (const edit of candidateEdits(finding, map)) {
       if (dryRuns >= MAX_DRY_RUNS || recommendations.length >= MAX_RECOMMENDATIONS) break outer;
+      if (shouldCancel && shouldCancel()) {
+        return { computed: false, reason: 'cancelled', recommendations: [], rejected, dryRuns };
+      }
       dryRuns++;
-      const editedText = applyEdit(map.lines, edit);
-      if (editedText == null) { rejected++; continue; }
-      // **TYP-SHAPING-01 (29.11, תיקון שורש — dry-run תחת shaped):** עד כאן
-      // ה-dry-run הופעל עם env ריק — במסמך ≤200 עמודים תחת measure-impl='shaped'
-      // זה הפיל את העימוד כולו ("דורש את ה-runtime הנעול") כי ה-runtime לא הועבר.
-      // כעת מועברים הרכיבים הסביבתיים של הריצה האם (typographyRuntime + assets);
-      // noRecommendations נשמר — אין רקורסיה.
-      const after = engineTypeset(editedText, settings, {
-        ...(opts && opts.env ? opts.env : {}),
-        noRecommendations: true
-      });
-      const afterSigs = findingSigs(after).map(s => s.sig);
-      const targetSig = sigOf(finding);
-      const removed = !afterSigs.includes(targetSig);
-      const added = afterSigs.filter(s => !before.sigs.includes(s) && s !== targetSig);
-      if (after.layoutHash === before.hash) { rejected++; continue; } // no-op — לא המלצה
-      if (!removed || added.length > 0) { rejected++; continue; }     // בלי הוכחה — נפסל (D-16)
-      recommendations.push({
-        id: `rec-${recommendations.length + 1}`,
-        finding: { kind: finding.kind, target: finding.target, page: finding.page, evidence: finding.predicate_before || null },
-        edit: {
-          type: edit.type, description: edit.description,
-          lineFrom: map.lines[edit.fromLine], lineTo: map.lines[edit.toLine],
-          lineFromIdx: edit.fromLine, lineToIdx: edit.toLine, // להחלה ב־UI על טקסט המקור
-          before: edit.before, after: edit.after
-        },
-        proof: {
-          beforeHash: before.hash, afterHash: after.layoutHash,
-          pagesBefore: before.pages, pagesAfter: after.pages.length,
-          removedFinding: targetSig, newFindings: added, dryRunIndex: dryRuns
-        }
-      });
+      const rec = evaluateSingleEdit(finding, edit, map, settings, before, opts, dryRuns, recommendations.length + 1);
+      if (!rec) { rejected++; continue; }
+      recommendations.push(rec);
       if (recommendations.length >= MAX_RECOMMENDATIONS) break outer;
     }
   }
   return { computed: true, reason: 'ok', recommendations, rejected, dryRuns };
 }
 
+/**
+ * חישוב ההמלצות אסינכרוני (לצד ה-Worker — B-01): מוותר ללולאת האירועים בין
+ * עימודי ניסיון כך שהודעת cancel נענית תוך עימוד ניסיון אחד בלי להרוג את ה-Worker.
+ */
+async function computeEditingRecommendationsAsync(rawText, settings, result, opts) {
+  const prep = prepareRecommendationRun(rawText, result, opts);
+  if (prep.early) return prep.early;
+  const { findings, map, before, shouldCancel } = prep;
+  const onProgress = (opts && typeof opts.onProgress === 'function') ? opts.onProgress : null;
+  const yieldTick = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+  const recommendations = [];
+  let rejected = 0, dryRuns = 0;
+
+  outer:
+  for (const finding of findings) {
+    for (const edit of candidateEdits(finding, map)) {
+      if (dryRuns >= MAX_DRY_RUNS || recommendations.length >= MAX_RECOMMENDATIONS) break outer;
+      if (shouldCancel && shouldCancel()) {
+        return { computed: false, reason: 'cancelled', recommendations: [], rejected, dryRuns };
+      }
+      // ויתור קצר לפני כל ניסיון — מאפשר ל-Worker לקלוט הודעת cancel בתור ההודעות.
+      await yieldTick();
+      if (shouldCancel && shouldCancel()) {
+        return { computed: false, reason: 'cancelled', recommendations: [], rejected, dryRuns };
+      }
+      dryRuns++;
+      if (onProgress) {
+        try { onProgress({ dryRun: dryRuns, maxDryRuns: MAX_DRY_RUNS, found: recommendations.length }); } catch (_) { /* אבחון בלבד */ }
+      }
+      const rec = evaluateSingleEdit(finding, edit, map, settings, before, opts, dryRuns, recommendations.length + 1);
+      if (!rec) { rejected++; continue; }
+      recommendations.push(rec);
+      if (recommendations.length >= MAX_RECOMMENDATIONS) break outer;
+    }
+  }
+  if (shouldCancel && shouldCancel()) {
+    return { computed: false, reason: 'cancelled', recommendations: [], rejected, dryRuns };
+  }
+  return { computed: true, reason: 'ok', recommendations, rejected, dryRuns };
+}
+
 module.exports = {
-  computeEditingRecommendations, qualifyingFindings, findingSigs,
+  computeEditingRecommendations, computeEditingRecommendationsAsync,
+  qualifyingFindings, findingSigs,
   candidateEdits, sigOf, mapTokensToRawLines,
   QUALIFYING_KINDS, MAX_DRY_RUNS, MAX_RECOMMENDATIONS, MAX_PAGES_GUARD
 };

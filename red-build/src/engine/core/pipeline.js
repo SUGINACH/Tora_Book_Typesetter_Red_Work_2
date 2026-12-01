@@ -1552,20 +1552,21 @@ function typeset(rawText, settingsIn, env = {}) {
   eventLog.emit('render', 'cp5-render-ready', { layoutHash: finalHash });
   prog('render', 100, 'מוכן לתצוגה', { totalPages: pages.length, layoutHash: finalHash });
 
-  // **S11 (REQ-GOV-11):** המלצות עריכה — רק עם הוכחת dry-run חיה (D-16).
-  // דוק >200 עמודים ⇒ לא אוטומטי (שומר ביצועים); env.wantRecommendations=true ⇒ כן.
-  // **TYP-SHAPING-01 (29.11):** ה-dry-run מקבל את רכיבי הסביבה של הריצה האם
-  // (typographyRuntime/assets) — בלי זה מסמך קצר תחת shaped קרס בשלב ההמלצות.
+  // **B-01 (D-134 / REC-AUTO-01):** המלצות עריכה רק לפי בקשה מפורשת (opt-in:
+  // env.wantRecommendations === true) — אינן רצות אוטומטית בתוך העימוד (מאיץ פי
+  // 7–9 בספרים עד 200 עמ׳). ה-Worker והממשק מפעילים אותן בנפרד על התוצאה האחרונה
+  // (הודעת recommendations), כולל ביטול שיתופי (shouldCancel) ורקע ב-requestIdleCallback.
   let recommendations = null;
-  if (!env || env.noRecommendations !== true) {
+  if (env && env.wantRecommendations === true) {
     recommendations = computeEditingRecommendations(
       rawText, settingsIn || {},
       { pages, ledger, layoutHash: finalHash },
       {
-        force: !!(env && env.wantRecommendations === true),
+        force: env.forceRecommendations === true,
+        shouldCancel: typeof env.shouldCancel === 'function' ? env.shouldCancel : null,
         env: {
-          typographyRuntime: (env && env.typographyRuntime) || null,
-          assets: (env && env.assets) || null
+          typographyRuntime: env.typographyRuntime || null,
+          assets: env.assets || null
         }
       }
     );

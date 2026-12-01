@@ -497,7 +497,9 @@ function createApp(doc, opts = {}) {
 
   const testing = buildTestingTab(doc, {
     onActivateFinding: (f) => activateFinding(f), // כלל 2: נתיב ההפעלה האחיד
-    onApplyRecommendation: (rec) => applyRecommendation(rec) // **S11:** החלה על המקור
+    onApplyRecommendation: (rec) => applyRecommendation(rec), // **S11:** החלה על המקור
+    onComputeRecommendations: (o) => runRecommendations({ force: !!(o && o.force), background: false }), // **B-01:** חישוב ידני
+    onCancelRecommendations: () => cancelRecommendations({ userInitiated: true }) // **B-01:** ביטול שיתופי
   });
 
   // ================= בניית שלד =================
@@ -653,6 +655,7 @@ function createApp(doc, opts = {}) {
 
   /** ⚡ — הנתיב המיידי היחיד להרצת המנוע מה־UI (בלי debounce; מנקה המתנות). */
   function onExplicitRetypeset() {
+    cancelRecommendations({ userInitiated: false });
     if (lightTimer != null) { clearTimeout(lightTimer); lightTimer = null; }
     lightDirty = false; heavyDirty = false;
     status.setPending({ light: false, heavy: false });
@@ -758,6 +761,7 @@ function createApp(doc, opts = {}) {
    * — כאן רק הקריאה והחזרת המצב לפנוי. התוצאה המבוטלת אינה מיושמת (ההבטחה
    * נדחית ב-RESTART_ERROR או נפרדת כ-cancelled — שני הנתיבים שקטים ב-S5.2). */
   function onCancelTypeset() {
+    cancelRecommendations({ userInitiated: false });
     try { if (engine && typeof engine.cancel === 'function') engine.cancel(); } catch (e) { /* best-effort */ }
     status.setEngineState('idle');
   }
@@ -768,6 +772,7 @@ function createApp(doc, opts = {}) {
       // **S6.0 (R8-M1 — ספר רפאים):** ביטול עימוד ממריץ לפני הניקוי —
       // בעבר תוצאה שהגיעה אחרי הניקוי "החייתה" את המסמך שנמחק (עמודים
       // מוצגים מול עורך ריק; ייצוא רץ על טקסט ריק).
+      cancelRecommendations({ userInitiated: false });
       try { if (engine && typeof engine.cancel === 'function') engine.cancel(); } catch (e) { /* best-effort */ }
       text = '';
       editor.setText('');
@@ -945,6 +950,128 @@ function createApp(doc, opts = {}) {
     onExplicitRetypeset(); // פעולה מפורשת — נתיב מיידי
     status.setNotice('ההמלצה הוחלה והמסמך עומד מחדש.');
     return true;
+  }
+
+  // **B-01 (D-134 / Q-REC):** המלצות עריכה מופרדות מהעימוד — תצוגה מיידית,
+  // חישוב שקט ברקע ב-requestIdleCallback רק לפרקים/מסמכים עם ממצאים (עד 200 עמ׳),
+  // וכפתור ידני «חשב המלצות» + ביטול שיתופי «בטל» בלשונית הבדיקה.
+  const REC_QUALIFYING_KINDS = new Set(['runt-line', 'column-imbalance', 'containment']);
+  const REC_MAX_PAGES_GUARD = 200;
+  let recIdleHandle = null;
+  let recIdleUsesRic = false;
+  let recRequestGen = 0;
+
+  function clearScheduledRecommendations() {
+    if (recIdleHandle == null) return;
+    try {
+      if (recIdleUsesRic && typeof globalThis.cancelIdleCallback === 'function') {
+        globalThis.cancelIdleCallback(recIdleHandle);
+      } else {
+        clearTimeout(recIdleHandle);
+      }
+    } catch (_) { /* best-effort */ }
+    recIdleHandle = null;
+    recIdleUsesRic = false;
+  }
+
+  function cancelRecommendations({ userInitiated = false } = {}) {
+    clearScheduledRecommendations();
+    recRequestGen++;
+    try {
+      if (engine && typeof engine.cancelRecommendations === 'function') engine.cancelRecommendations();
+    } catch (_) { /* best-effort */ }
+    if (testing && typeof testing.setRecommendationsState === 'function') {
+      testing.setRecommendationsState('idle');
+    }
+    if (userInitiated && testing && typeof testing.setRecommendations === 'function') {
+      testing.setRecommendations({ computed: false, reason: 'cancelled', recommendations: [], rejected: 0, dryRuns: 0 });
+    }
+  }
+
+  function hasQualifyingFindings(res) {
+    const findings = res && res.report && Array.isArray(res.report.findings) ? res.report.findings : [];
+    for (const f of findings) {
+      if (f && f.status !== 'resolved' && REC_QUALIFYING_KINDS.has(f.kind)) return true;
+    }
+    return false;
+  }
+
+  function runRecommendations({ force = false, background = false } = {}) {
+    clearScheduledRecommendations();
+    if (!result || !engine || typeof engine.requestRecommendations !== 'function') return null;
+    const myGen = ++recRequestGen;
+    const myTypesetGen = typesetGen;
+    testing.setRecommendationsState('running', background ? 'מחשב המלצות ברקע…' : 'מחשב המלצות עריכה…');
+    const req = engine.requestRecommendations({
+      force: force === true,
+      onProgress: (info) => {
+        if (myGen !== recRequestGen || myTypesetGen !== typesetGen) return;
+        testing.setRecommendationsState('running', `מחשב המלצות עריכה (ניסיון ${info.dryRun} מתוך ${info.maxDryRuns})…`);
+      }
+    });
+    req.promise.then((recs) => {
+      if (myGen !== recRequestGen || myTypesetGen !== typesetGen) return;
+      testing.setRecommendationsState('idle');
+      testing.setRecommendations(recs || null);
+    }).catch((e) => {
+      if (myGen !== recRequestGen || myTypesetGen !== typesetGen) return;
+      const msg = e && e.message ? e.message : String(e);
+      if (msg === RESTART_ERROR) { testing.setRecommendationsState('idle'); return; }
+      testing.setRecommendationsState('error', 'שגיאה בחישוב המלצות: ' + msg);
+    });
+    return req;
+  }
+
+  function scheduleBackgroundRecommendations() {
+    clearScheduledRecommendations();
+    if (!result) return;
+    // אם המלצות כבר צורפו לתוצאה (קריאה ישירה עם wantRecommendations=true) — מציגים אותן כמות שהן.
+    if (result.recommendations) {
+      testing.setRecommendations(result.recommendations);
+      testing.setRecommendationsState('idle');
+      return;
+    }
+    const pages = canonicalPages();
+    if (pages.length > REC_MAX_PAGES_GUARD) {
+      // מעל 200 עמ׳ — הצגת סיבת השומר בעברית מיד, בלי שום עימוד ניסיון.
+      testing.setRecommendations({
+        computed: false,
+        reason: `doc-size-guard:${pages.length}>${REC_MAX_PAGES_GUARD}`,
+        guardPages: pages.length,
+        guardLimit: REC_MAX_PAGES_GUARD,
+        recommendations: [],
+        rejected: 0,
+        dryRuns: 0
+      });
+      testing.setRecommendationsState('idle');
+      return;
+    }
+    if (!hasQualifyingFindings(result)) {
+      testing.setRecommendations({ computed: true, reason: 'no-qualifying-findings', recommendations: [], rejected: 0, dryRuns: 0 });
+      testing.setRecommendationsState('idle');
+      return;
+    }
+    testing.setRecommendations(null);
+    if (!engine || typeof engine.requestRecommendations !== 'function') {
+      testing.setRecommendationsState('idle');
+      return;
+    }
+    // **D-134 (Q-REC):** הספר כבר הוצג מיד — מתזמנים חישוב שקט ברקע רק כשיש ממצאים, עם ביטול.
+    const myTypesetGen = typesetGen;
+    testing.setRecommendationsState('scheduled', 'מתוזמן חישוב המלצות שקט ברקע…');
+    const trigger = () => {
+      recIdleHandle = null;
+      recIdleUsesRic = false;
+      if (myTypesetGen !== typesetGen || !result || (engine && engine.busy)) return;
+      runRecommendations({ force: false, background: true });
+    };
+    if (typeof globalThis.requestIdleCallback === 'function') {
+      recIdleUsesRic = true;
+      recIdleHandle = globalThis.requestIdleCallback(trigger, { timeout: 1500 });
+    } else {
+      recIdleUsesRic = false;
+      recIdleHandle = setTimeout(trigger, 100);
+    }
   }
 
   // ================= S12: ייצוא (HTML עצמאי / PDF / ZIP) =================
@@ -1136,7 +1263,7 @@ function createApp(doc, opts = {}) {
     // הישן (מצב תעבור מפורש עד שלב 9). ברירת המחדל החיה אינה משתנה.
     preview.setResult(result, settings, { pageModel: pageModelObj, profile: engineProfile });
     testing.setResult(result, { pageModel: pageModelObj, profile: engineProfile });
-    testing.setRecommendations(result.recommendations || null); // **S11:** המלצות עם הוכחות
+    scheduleBackgroundRecommendations(); // **B-01 (D-134):** תצוגה מיידית + חישוב ברקע/ידני בלי לחסום עימוד
     // מפת שבירות עמודים לעורך (⏎ — תצוגה בלבד, F-01) — מהמקור הקנוני (9c.3)
     const breaks = [];
     for (const pg of pages) {

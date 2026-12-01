@@ -199,6 +199,12 @@ function validateRequest(msg) {
     }
     return true;
   }
+  // **B-01 (D-134):** בקשת המלצות עריכה על התוצאה האחרונה ב-Worker בלי עימוד בסיס נוסף
+  if (msg.type === 'recommendations') {
+    if (typeof msg.jobId !== 'string' || !msg.jobId) throw new Error('protocol: jobId required');
+    if (msg.force != null && typeof msg.force !== 'boolean') throw new Error('protocol: force must be boolean');
+    return true;
+  }
   throw new Error(`protocol: unknown message type ${msg && msg.type}`);
 }
 

@@ -268,38 +268,118 @@ function buildTestingTab(doc, opts) {
     }
   }
 
-  // ================= S11: המלצות עריכה עם הוכחה (REQ-GOV-11) =================
+  // ================= S11 + B-01 (D-134): המלצות עריכה עם הוכחה =================
   const recsWrap = doc.createElement('section');
   recsWrap.className = 'recommendations';
   recsWrap.setAttribute('aria-label', 'המלצות עריכה עם הוכחה');
   const recsTitle = doc.createElement('h3');
   recsTitle.textContent = 'המלצות עריכה (עם הוכחת reflow חיה — בלי הוכחה לא מוצג)';
   recsWrap.appendChild(recsTitle);
+
+  const recsControls = doc.createElement('div');
+  recsControls.className = 'testing-filter-row recommendations-controls';
+  const recsComputeBtn = doc.createElement('button');
+  recsComputeBtn.type = 'button';
+  recsComputeBtn.className = 'btn';
+  recsComputeBtn.dataset.action = 'compute-recommendations';
+  recsComputeBtn.textContent = 'חשב המלצות';
+  recsComputeBtn.setAttribute('aria-label', 'חשב המלצות עריכה על התוצאה האחרונה');
+  recsComputeBtn.addEventListener('click', () => opts.onComputeRecommendations && opts.onComputeRecommendations({ force: false }));
+
+  const recsCancelBtn = doc.createElement('button');
+  recsCancelBtn.type = 'button';
+  recsCancelBtn.className = 'btn btn--cancel';
+  recsCancelBtn.dataset.action = 'cancel-recommendations';
+  recsCancelBtn.textContent = 'בטל';
+  recsCancelBtn.setAttribute('aria-label', 'בטל חישוב המלצות עריכה');
+  recsCancelBtn.hidden = true;
+  recsCancelBtn.disabled = true;
+  recsCancelBtn.addEventListener('click', () => opts.onCancelRecommendations && opts.onCancelRecommendations());
+
+  const recsStatus = doc.createElement('span');
+  recsStatus.className = 'testing-summary recommendations-status';
+  recsStatus.setAttribute('role', 'status');
+
+  recsControls.appendChild(recsComputeBtn);
+  recsControls.appendChild(recsCancelBtn);
+  recsControls.appendChild(recsStatus);
+  recsWrap.appendChild(recsControls);
+
   const recsList = doc.createElement('div');
   recsList.className = 'recommendations-list';
   recsWrap.appendChild(recsList);
   root.appendChild(recsWrap);
+
+  function setRecommendationsState(state, detail) {
+    if (state === 'running') {
+      recsComputeBtn.disabled = true;
+      recsCancelBtn.hidden = false;
+      recsCancelBtn.disabled = false;
+      recsStatus.textContent = detail || 'מחשב המלצות עריכה…';
+    } else if (state === 'scheduled') {
+      recsComputeBtn.disabled = false;
+      recsCancelBtn.hidden = false;
+      recsCancelBtn.disabled = false;
+      recsStatus.textContent = detail || 'מתוזמן חישוב המלצות שקט ברקע…';
+    } else if (state === 'error') {
+      recsComputeBtn.disabled = !lastResult;
+      recsCancelBtn.hidden = true;
+      recsCancelBtn.disabled = true;
+      recsStatus.textContent = detail || 'שגיאה בחישוב המלצות.';
+    } else {
+      recsComputeBtn.disabled = !lastResult;
+      recsCancelBtn.hidden = true;
+      recsCancelBtn.disabled = true;
+      recsStatus.textContent = detail || '';
+    }
+  }
+
+  function formatNonComputedReasonHe(recsResult) {
+    const r = String((recsResult && recsResult.reason) || '');
+    const m = /^doc-size-guard:(\d+)>(\d+)$/.exec(r);
+    if (m) {
+      return {
+        isGuard: true,
+        limit: Number(m[2]),
+        text: `המלצות אינן מחושבות אוטומטית מעל ${m[2]} עמודים (מסמך זה: ${m[1]} עמודים) — שומר ביצועים.`
+      };
+    }
+    if (r === 'cancelled') return { isGuard: false, text: 'חישוב ההמלצות בוטל.' };
+    if (r === 'no-result') return { isGuard: false, text: 'אין תוצאת עימוד בזיכרון — הפעילו עימוד לפני חישוב המלצות.' };
+    return { isGuard: false, text: `המלצות לא חושבו (${r || 'לא ידוע'}). ניתן ללחוץ «חשב המלצות».` };
+  }
 
   function setRecommendations(recsResult) {
     recsList.textContent = '';
     if (!recsResult) {
       const d = doc.createElement('div');
       d.className = 'recommendations-none';
-      d.textContent = 'המלצות כבויות בריצה זו.';
+      d.textContent = 'המלצות עריכה אינן רצות בזמן העימוד לשמירת מהירות. לחצו «חשב המלצות» לחישוב על התוצאה הנוכחית.';
       recsList.appendChild(d);
       return;
     }
     const head = doc.createElement('div');
     head.className = 'recommendations-head';
     head.setAttribute('role', 'status');
+    let guardInfo = null;
     if (recsResult.computed && recsResult.recommendations.length) {
       head.textContent = `חושבו ${recsResult.recommendations.length} המלצות מוכחות (${recsResult.dryRuns} הרצות בדיקה; ${recsResult.rejected} מועמדות נפסלו בהיעדר הוכחה).`;
     } else if (recsResult.computed) {
       head.textContent = 'אין המלצות עריכה כרגע — אין ממצאים המקבלים המלצה, או שאף עריכה לא עברה את מבחן ההוכחה.';
     } else {
-      head.textContent = `המלצות לא חושבו אוטומטית (${recsResult.reason}). ניתן לדרוש חישוב מפורש.`;
+      guardInfo = formatNonComputedReasonHe(recsResult);
+      head.textContent = guardInfo.text;
     }
     recsList.appendChild(head);
+    if (guardInfo && guardInfo.isGuard && opts.onComputeRecommendations) {
+      const forceBtn = doc.createElement('button');
+      forceBtn.type = 'button';
+      forceBtn.className = 'btn btn--ghost';
+      forceBtn.dataset.action = 'force-recommendations';
+      forceBtn.textContent = `חשב בכל זאת (עקיפת שומר ${guardInfo.limit} עמ׳)`;
+      forceBtn.addEventListener('click', () => opts.onComputeRecommendations({ force: true }));
+      recsList.appendChild(forceBtn);
+    }
     for (const rec of recsResult.recommendations || []) {
       const card = doc.createElement('article');
       card.className = 'recommendation-card';
@@ -337,7 +417,7 @@ function buildTestingTab(doc, opts) {
     }
   }
 
-  return { root, setResult, setRecommendations };
+  return { root, setResult, setRecommendations, setRecommendationsState };
 }
 
 module.exports = { buildTestingTab, STATUS_HE };
