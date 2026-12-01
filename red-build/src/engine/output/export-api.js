@@ -638,11 +638,16 @@ function exportProjectZip(text, settings, extras = {}) {
     assetList.push({ path: p, bytes: u8.length });
   }
   const parts = ['document.txt', 'settings.json', 'extensions.json', 'theme.json', ...(assetEntries.length ? ['assets/*'] : [])];
+  // **F-02 (D-05 — הפניות לגופנים מקומיים):** שמות המשפחה בלבד (לעולם לא בתי
+  // הגופן — D-05), ממוינים ומנורמלים ⇒ הלוך-חזור זהה בבתים. בלי גופנים מקומיים
+  // השדה אינו נכתב — חבילות קיימות זהות בבתים לפני ואחרי.
+  const localFonts = normalizeLocalFontRefs(extras.localFonts);
   const manifest = JSON.stringify({
     format: 'tora-typesetter-project-zip',
     format_version: 2,
     parts,
     ...(assetList.length ? { assets: assetList } : {}),
+    ...(localFonts.length ? { local_fonts: localFonts } : {}),
     settings_version: 2
   }, null, 2);
   const entries = [
@@ -662,6 +667,23 @@ function exportProjectZip(text, settings, extras = {}) {
  * מערך {path,bytes} גולמי; חבילות v1 ללא נכסים ⇒ מערך ריק (תאימות מלאה).
  * @returns {{ok:boolean, error?:string, text?:string, settings?:object, extensions?:object, theme?:object, docAssets?:Array<{path:string,bytes:Uint8Array}>, unknownKeys?:Array, issues?:Array}}
  */
+/**
+ * **F-02 (D-05):** נרמול רשימת ההפניות לגופנים מקומיים — {family, subfamily?}
+ * בלבד (מחרוזות קצרות, בלי בתים), ייחודי לפי family, ממוין. אותה פונקציה
+ * בייצוא ובייבוא — קלט זר/פגום מסונן ולא מפיל את הפתיחה.
+ */
+function normalizeLocalFontRefs(list) {
+  if (!Array.isArray(list)) return [];
+  const byFamily = new Map();
+  for (const r of list) {
+    const family = r && typeof r.family === 'string' ? r.family.trim().slice(0, 200) : '';
+    if (!family || byFamily.has(family)) continue;
+    const sub = r && typeof r.subfamily === 'string' && r.subfamily.trim() ? r.subfamily.trim().slice(0, 100) : null;
+    byFamily.set(family, sub ? { family, subfamily: sub } : { family });
+  }
+  return Array.from(byFamily.values()).sort((a, b) => (a.family < b.family ? -1 : a.family > b.family ? 1 : 0));
+}
+
 /**
  * **F-04 (קלט פגום — הודעה בעברית):** כשל פתיחת חבילה = קוד טכני (error, לאבחון)
  * + משפט עברי למשתמש (message). התוכן הקודם אינו נגוע — הפונקציה טהורה, וה-UI
@@ -733,6 +755,7 @@ function importProjectZip(bytes) {
     settings: proj.settings,
     extensions, theme,
     docAssets,
+    localFonts: normalizeLocalFontRefs(manifest.local_fonts), // **F-02 (D-05)**
     ...(assetIssues.length ? { assetIssues } : {}),
     unknownKeys: proj.unknownKeys,
     issues: proj.issues

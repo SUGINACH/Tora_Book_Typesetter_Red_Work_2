@@ -201,10 +201,10 @@ class WorkerEngineClient {
    * **29.11 (השלמת D-121 — §7.4.1):** docAssets — מערך {path,bytes} של
    * נכסי תמונות המסמך, לשמירה בחבילת הפרויקט (ZIP בלבד; PDF מוסיף
    * לשלם דרך המודל+resolver). */
-  requestExport({ kind, text, settings, fontBytes, fontName, extensions, svgRasters, docAssets }) {
+  requestExport({ kind, text, settings, fontBytes, fontName, extensions, svgRasters, docAssets, localFonts }) {
     this._maybeReplayRegistrations(); // **S70 (R8-M2):** הייצוא מודד כמו העימוד — גופנים חייבים להיות רשומים
     const { jobId, promise } = this._newPendingJob('export');
-    this.transport.post({ type: 'export-request', jobId, kind, text, settings, fontBytes: fontBytes || null, fontName: fontName || null, extensions: extensions || null, svgRasters: svgRasters || null, docAssets: docAssets || null });
+    this.transport.post({ type: 'export-request', jobId, kind, text, settings, fontBytes: fontBytes || null, fontName: fontName || null, extensions: extensions || null, svgRasters: svgRasters || null, docAssets: docAssets || null, localFonts: localFonts || null });
     return promise;
   }
 

@@ -124,6 +124,26 @@ function createApp(doc, opts = {}) {
       return uri;
     } catch (e) { return null; }
   }
+  // **F-02 (D-05):** הפניות לגופנים מקומיים מהפרויקט האחרון שנפתח — נשמרות כל עוד
+  // המשפחה בשימוש בהגדרות, גם אם אינה מותקנת בדפדפן הזה (הלוך-חזור זהה בבתים
+  // בין מחשבים; הגופן עצמו לעולם לא נכנס לחבילה).
+  let projectLocalFontRefs = [];
+  /** משפחות הגופן המקומיות שבשימוש ההגדרות הנוכחיות — {family, subfamily?} (ללא בתים). */
+  function computeLocalFontRefs() {
+    const used = new Set();
+    for (const d of getSettingDefs()) {
+      const v = d && d.type === 'font' ? settings[d.id] : null;
+      if (typeof v === 'string' && v.trim()) used.add(v.trim());
+    }
+    const out = [];
+    for (const r of localFonts.list()) {
+      if (used.has(r.family)) out.push(r.subfamily ? { family: r.family, subfamily: r.subfamily } : { family: r.family });
+    }
+    for (const r of projectLocalFontRefs) {
+      if (r && used.has(r.family) && !localFonts.has(r.family)) out.push(r);
+    }
+    return out; // הנרמול והמיון — במנוע (normalizeLocalFontRefs)
+  }
   /** **F-04:** סך הבתים של תמונות המסמך הרשומות (לתקרת ההעברה ל-Worker). */
   function documentAssetBytesTotal() {
     let n = 0;
@@ -249,6 +269,12 @@ function createApp(doc, opts = {}) {
       if (res.extensions && res.extensions.ok) {
         extensions.setBundle(res.extensions, `ההרחבות מהפרויקט נטענו${fileName ? ` («${fileName}»)` : ''}.`);
       }
+      // **F-02 (D-05):** הפניות הגופנים המקומיים של הפרויקט — חסר בדפדפן הזה ⇒ מוצהר
+      projectLocalFontRefs = Array.isArray(res.localFonts) ? res.localFonts.slice() : [];
+      const missingLocal = projectLocalFontRefs.filter(r => r && r.family && !localFonts.has(r.family)).map(r => `«${r.family}»`);
+      const fontNote = missingLocal.length
+        ? ` · גופנים מקומיים שאינם מותקנים בדפדפן זה: ${missingLocal.join(', ')} — יוצגו בגופן חלופי עד שיתווספו (הגדרות ← 📁 גופנים מקומיים)`
+        : '';
       // מסמך — נתיב מפורש
       text = String(res.text != null ? res.text : '');
       editor.setText(text);
@@ -264,7 +290,7 @@ function createApp(doc, opts = {}) {
       const setIssues = reverted.length
         ? ` · ${reverted.length} ערכי הגדרות לא חוקיים הוחזרו לברירת המחדל (${reverted.slice(0, 3).map(i => i.key).join(', ')}${reverted.length > 3 ? '…' : ''})`
         : '';
-      status.setNotice(`הפרויקט נפתח${fileName ? ` («${fileName}»)` : ''}${assetNote}${issueNote}${rejectedImagesNote(assetsRes.rejected)}${extErr}${setIssues} — מעומד כעת.`);
+      status.setNotice(`הפרויקט נפתח${fileName ? ` («${fileName}»)` : ''}${assetNote}${issueNote}${rejectedImagesNote(assetsRes.rejected)}${extErr}${setIssues}${fontNote} — מעומד כעת.`);
       onExplicitRetypeset(); // הצג מיידית
       return true;
     } catch (e) {
@@ -1304,7 +1330,8 @@ function createApp(doc, opts = {}) {
       // {path,bytes} — structured-clone ל-Worker, בלי מצב משותף.
       const docAssets = [];
       for (const [p, b] of docAssetBytes) docAssets.push({ path: p, bytes: b });
-      const res = await engine.requestExport({ kind: 'zip', text, settings, extensions: extensions.getBundle ? extensions.getBundle() : null, ...(docAssets.length ? { docAssets } : {}) });
+      const localFontRefs = computeLocalFontRefs(); // **F-02 (D-05)**
+      const res = await engine.requestExport({ kind: 'zip', text, settings, extensions: extensions.getBundle ? extensions.getBundle() : null, ...(docAssets.length ? { docAssets } : {}), ...(localFontRefs.length ? { localFonts: localFontRefs } : {}) });
       if (opts.onExportFile) opts.onExportFile('zip', res.bytes, 'book-project.zip');
       status.setNotice(docAssets.length
         ? `יוצאה חבילת פרויקט ZIP (מסמך+הגדרות+הרחבות+ערכה+${docAssets.length} תמונות).`
@@ -1396,6 +1423,7 @@ function createApp(doc, opts = {}) {
         }
         const bytes = exportProjectZip(text, settings, {
           extensions: extensions.getBundle ? extensions.getBundle() : null,
+          localFonts: computeLocalFontRefs(), // **F-02 (D-05)**
           // **29.11 (§7.4.1):** נכסי התמונות בחבילה — גם בנתיב ה-Node הישיר
           docAssets: (() => { const out = []; for (const [p, b] of docAssetBytes) out.push({ path: p, bytes: b }); return out; })()
         });

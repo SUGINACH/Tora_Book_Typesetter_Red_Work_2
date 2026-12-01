@@ -175,7 +175,7 @@ async function handleExportRequest(msg, post) {
       // בחבילת הפרויקט (assets/<path> — בתים גולמיים, אותו מקור שהועבר
       // לעימוד). מערך {path,bytes} עובר כאן כלאחר-heap (structured-clone) —
       // אין מצב משותף עם התהליך הראשי.
-      const bytes = exportProjectZip(msg.text, msg.settings, { extensions: msg.extensions || null, docAssets: msg.docAssets || null });
+      const bytes = exportProjectZip(msg.text, msg.settings, { extensions: msg.extensions || null, docAssets: msg.docAssets || null, localFonts: msg.localFonts || null }); // **F-02:** + הפניות לגופנים מקומיים
       post({ type: 'export-result', jobId: msg.jobId, kind: 'zip', ok: true, bytes: new Uint8Array(bytes) });
       return;
     }
@@ -208,7 +208,7 @@ function handleImportProjectZip(msg, post) {
     // docAssets: מערך {path,bytes} — הבתים מועתקים ל-Uint8Array טהור לפני
     // ה-post (בלי byteOffset — structured-clone בטוח), כמו bytes של הייצוא.
     const docAssets = (res.docAssets || []).map(a => ({ path: String(a.path), bytes: new Uint8Array(a.bytes) }));
-    post({ type: 'import-project-zip-result', jobId: msg.jobId, ok: true, text: res.text, settings: res.settings, extensions: res.extensions || null, theme: res.theme || null, docAssets, ...(res.assetIssues && res.assetIssues.length ? { assetIssues: res.assetIssues } : {}), unknownKeys: res.unknownKeys || [], issues: res.issues || [] });
+    post({ type: 'import-project-zip-result', jobId: msg.jobId, ok: true, text: res.text, settings: res.settings, extensions: res.extensions || null, theme: res.theme || null, docAssets, ...(res.assetIssues && res.assetIssues.length ? { assetIssues: res.assetIssues } : {}), unknownKeys: res.unknownKeys || [], issues: res.issues || [], localFonts: res.localFonts || [] });
   } catch (e) {
     post({ type: 'import-project-zip-result', jobId: msg.jobId, ok: false, error: e && e.message ? e.message : String(e),
       message: 'פתיחת הפרויקט נכשלה: שגיאה פנימית בפענוח החבילה.' });
