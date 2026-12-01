@@ -1,5 +1,34 @@
 # WORKLOG.md — יומן עבודה לפי שלב · Tora Book Typesetter Red
-> כלל: כל שלב מתועד עם מה נעשה, ראיות ובדיקות. עדכון אחרון: **01.12.2026 — C-02 (`INLINE-TABLE-01`, דווח): העברת `fontKey` ומערך `parts: [{ text, fontKey, w }]` למילים רב-גופניות בנתיבי `table`/`font-metrics` (`pipeline-bridge`, `materialize`, `page-model`, `pagemodel-dom-renderer`, `pdf-writer`, `export-api`) + ביקורת כל קוראי `'font-metrics'` הקבועים — התאמת V-10 עד `0.02pt` בין `shaped`/`table`/`font-metrics` ו-DOM↔PDF, 6/6 חתימות זהות.** קודם: **01.12.2026 — C-03 (`f3e8c72`, דווח).**
+> כלל: כל שלב מתועד עם מה נעשה, ראיות ובדיקות. עדכון אחרון: **01.12.2026 — C-07 (`L-13`, דווח): אימות מלא ל-H4–H6 בראש טור בלי ריווח עליון במסמך ייעודי חיצוני (`/tmp/c07_verify/h456_test.txt` × ברירת מחדל / `grid-block-gap-pct=8` / `heading-dividers-h3-h6=true` / `shaped` / `table` / `RED DP` / DOM) + ביקורת כל כותרות H4–H6 בקורפוסים (`very_long` 94 כותרות, `no_long` ו-`mid_long`) — 0 ריווח עליון בראש טור (`gapBeforePx=0`, `y=contentBox.top`, DOM `top=0px`), 0 מפרידים בראש טור, 0 הפרות ליווי (≥2 שורות), V-4/V-5/V-6/V-7 נקיים, 6/6 חתימות ללא שינוי.** קודם: **01.12.2026 — C-02 (`164de89`, דווח).**
+
+## 01.12.2026 — C-07: H4–H6 בראש טור בלי ריווח עליון (`L-13`, אימות במסמך קלט ייעודי חיצוני + 3 הקורפוסים) — דווח
+
+- **מזהה משימה:** `C-07` (`L-13` / `L-05`) · **סטטוס:** דווח (ממתין לאישור המשתמש על תמונות V-7).
+- **SHA לפני:** `164de89` · **SHA אחרי:** קומיט זה (אימות מלא ללא שינוי קוד — כלל `GAP_HEAD_POLICY` כבר ממומש בכל נתיבי המנוע).
+- **סביבה:** Node `v22.23.5`, מכונה `2 vCPU / 7,959 MiB RAM`, דגל heap `--max-old-space-size=6144`, רתמה `verify-kit-v2` (`fb2d7b2`), PyMuPDF, `pdftoppm`.
+- **ביקורת קוד (`GAP_HEAD_POLICY` / `L-13`):**
+  - `layout/dp-planner.js:1061–1064, 1085`: בהצבה בראש טור ריק, בראש עמוד חדש, או מיד מתחת לפס H3 באמצע עמוד — `gapHere = 0` (`gapBeforePx` אינו נחתם).
+  - `layout/column-flow.js:46` + `layout/dp-planner.js:820–821, 971–972, 2071–2072, 2113–2114` + `layout/balancing.js:164–165`: `normalizeColumnGaps` מאפס `col[0].gapBeforePx = 0` אחרי כל פיצול/איזון טורים.
+  - `layout/balancing.js:346`: מתיחת `autoQualityPass` נוגעת רק ב-`g0 > 0` ולכן אינה מוסיפה פער בראש טור.
+  - `decoration/ornament-fit.js:150` + `decoration/dividers.js:64`: `dividerInsertable` דוחה מפריד כותרת בראש טור (`columnLines.length <= 1`).
+  - `layout/dp-planner.js:1629–1676` + `layout/constraint-matrix.js:165–166`: הגנת `heading-escort` ו-`escortCleanBoundary` אוכפות ≥2 שורות אחרי כל כותרת H4–H6 באותו טור.
+- **אימות מסמך ייעודי מחוץ לריפו (`/tmp/c07_verify/h456_test.txt` — H4, H5, H6 בראש טור ימין, בראש טור שמאל, מתחת לפס H3, ובאמצע טור):**
+  - פקודה: `node ~/imud-verify-v2/run.js "$REPO/red-build" /tmp/c07_verify/h456_test.txt /tmp/c07_verify/out_default --pdf --png --geo && python3 ~/imud-verify-v2/pdfcheck.py ... && python3 ~/imud-verify-v2/letters.py ...`
+  - תוצאה (`shaped`, 10 עמ׳, `738ms`, `115MB`, `contentPreserved=true`): `layoutHash=97cf4bbe8263b903499314b9d5abbab241c6c7183849cdb71091395cdb42cb1f`, `modelSha=e2fda9713bf1e93c11edea33f67847d617d6f8a0ccdf8428ac6bb0990e7896b7`, `modelHash=3e0d9f541e1af826ecb469429070a7cb1c42e07a0ba107bf794586d17c6250b7`.
+  - V-4 `pdfcheck.py`: 10 עמ׳, 0 שגיאות (`not_embedded=[]`, `replacement_chars=0`, `out_of_page=[]`, `degenerate_links=0`).
+  - V-5 `letters.py`: `source 9864 pdf 11082 missing 0 {}`.
+  - V-6 `--geo`: `empty-column pages 0 []`.
+  - גיאומטריית H4–H6 בכל תצורה:
+    - ברירת מחדל (`grid-block-gap-pct=2`, `shaped`): H4 בראש עמ׳ 5 טור 0 (`y=421.45=oppY`, `gap=0`), H5 מיד מתחת לפס H3 עמ׳ 7 (`gap=0`), H5/H6 בראש טורים עמ׳ 9 (`y=391.45=oppY`, `gap=0`), H6/H4 בראש טורים עמ׳ 10 (`y=391.45=oppY`, `gap=0`); אמצע טור `gap=4`; `topBad=0`, `bandHeadBad=0`, `escortBad=0`.
+    - `grid-block-gap-pct=8` (`gap=17px` באמצע טור): `topBad=0`, `bandHeadBad=0`, `escortBad=0`.
+    - `heading-dividers-h3-h6=true`: `topBad=0`, `topDividers=0`, `escortBad=0`.
+    - `IMUD table` (11 עמ׳): `topH=4, topBad=0, badEscort=0`; `RED DP table` (13 עמ׳): `topH=4, topBad=0, badEscort=0`.
+    - `pagemodel-dom-renderer` (DOM): 3/3 עמודים עם כותרת בראש טור — `c0.top=0px === c1.top=0px`, `dataset.modelGap="0"`, `badDom=0`.
+- **ביקורת H4–H6 בשלושת הקורפוסים הקנוניים (`164de89`, 6/6 חתימות ללא שינוי):**
+  - `no_long` (50 עמ׳, `layoutHash=dc1810c0...`, `modelSha=1ee8c981...`, `modelHash=6d5d4a93...`): 4 כותרות בראש טור (`p31c1:H6`, `p34c0:H4` מתחת לפס H3, `p36c0:H4`, `p50c0:H4`), כולן `gap=0` ובאותו גובה `y` של הטור המקביל; `badEscort=0`.
+  - `mid_long` (129 עמ׳): 0 כותרות H4–H6 בראש טור, `badEscort=0`.
+  - `very_long` (658 עמ׳): 94 כותרות H4–H6, 8 בראש טור — כולן `gap=0` ובאותו `y` של הטור המקביל (כולל `p65c0:H4` מתחת לפס H3), `badEscort=0`.
+- **V-7 (נפתחו בעין ונשמרו בתיקיית הארטיפקטים):** `c07_h456_p05.png`, `c07_h456_p07.png`, `c07_h456_p09.png`, `c07_h456_p10.png` (מהמסמך הייעודי — H4/H5/H6 בראש טור א/ב, מתחת לפס H3, ובאמצע טור) + `c07_nolong_p31.png` (H6 «רצון» בראש טור שמאל), `c07_nolong_p50.png` (H4 «מלאכה גרועה» בראש טור ימין). שני הטורים מתחילים באותו קו עליון בדיוק בכל 6 העמודים.
 
 ## 01.12.2026 — C-02: מדידה = דיו בכל הנתיבים — טווחי גופן ומילים רב-גופניות (`line/pipeline-bridge.js`, `core/materialize.js`, `core/page-model.js`, `output/pagemodel-dom-renderer.js`, `output/pdf-writer.js`, `output/export-api.js`) — דווח
 
