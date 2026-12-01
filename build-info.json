@@ -1,8 +1,8 @@
 {
  "profile": "unified",
  "branch": "fix/pdf-header-baseline-20261127",
- "commit": "9d1535e",
- "builtAt": "2026-12-01T13:18:26Z",
+ "commit": "0f4df5e",
+ "builtAt": "2026-12-01T13:47:09Z",
  "mode": "manual-gh-pages-deploy-no-workflows",
- "note": "deploy (ASSET_VERSION 2026-12-01-d5, D-146): Stage D batch 5: fix notes gutter placement in display (display=PDF) + two-way PDF note links (pdf-note-links). Defaults identical (6/6). Code commit 9d1535e."
+ "note": "deploy (ASSET_VERSION 2026-12-01-d6, D-146): Stage D batch 6: V2-contradiction keys X-06/X-18/X-19/X-20 (underfill-threshold, apply-mode, ui-panels-default, editor-startup). Defaults identical (6/6). Code commit 0f4df5e."
 }
