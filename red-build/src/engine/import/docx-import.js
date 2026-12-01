@@ -23,7 +23,7 @@
  * {ok:false, reason, message} והקובץ אינו נטען.
  */
 
-const { readZip, utf8Decode } = require('./zip-reader');
+const { readZip, utf8Decode, zipErrorHe } = require('./zip-reader');
 const { parseXml } = require('./xml-lite');
 
 /** מיפוי סגנונות Word → רמות כותרת של המנוע. */
@@ -481,7 +481,8 @@ function importDocx(bytes, fileName) {
   }
   const zip = readZip(bytes);
   if (!zip.ok) {
-    return { ok: false, text: '', stats: {}, assets: [], message: `פורמט לא נתמך: «${name}» אינו ארכיון תקין (${zip.error}). הקובץ לא נטען.` };
+    // **F-04:** תיאור עברי במקום הקוד הטכני (הקוד נשאר בשדה error לאבחון)
+    return { ok: false, error: `zip:${zip.error}`, text: '', stats: {}, assets: [], message: `לא ניתן לפתוח את «${name}»: ${zipErrorHe(zip.error)}. הקובץ לא נטען.` };
   }
   if (zip.denied.length) {
     // רשומות מסוכנות נדחו — מדווח; לא חוסם אם המסמך עצמו תקין (path traversal לא מגיע לדיסק)
