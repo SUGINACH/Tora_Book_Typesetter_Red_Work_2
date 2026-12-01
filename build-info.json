@@ -1,8 +1,8 @@
 {
  "profile": "unified",
  "branch": "fix/pdf-header-baseline-20261127",
- "commit": "f117400",
- "builtAt": "2026-12-01T16:29:14Z",
+ "commit": "8228d1e",
+ "builtAt": "2026-12-01T17:04:59Z",
  "mode": "manual-gh-pages-deploy-no-workflows",
- "note": "deploy (ASSET_VERSION 2026-12-02-d10, D-146): Stage D batch 10: D-05 export fix — local body font embedded in PDF from local manager (display=PDF). Engine untouched (6/6). Code commit f117400."
+ "note": "deploy (ASSET_VERSION 2026-12-02-d11, D-146): Stage D batch 11: D-03 shaar box editor (drag/8 handles/per-box reset; positions saved per shaar id in settings + ZIP). Defaults identical (6/6). Code commit 8228d1e."
 }
