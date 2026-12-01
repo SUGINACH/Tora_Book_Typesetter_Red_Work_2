@@ -16301,6 +16301,28 @@ function columnStretchParts(col) {
   return { lines, gaps };
 }
 
+/**
+ * **C-07 / L-13 (הבהרת המשתמש 01.12 — ראש כל טור בבלוק, גם באמצע עמוד):**
+ * פס H3 באמצע עמוד הוא מחסום סינכרון בין הטורים: עוגן הפס והצל שלו בטור
+ * המשני נקבעים בתכנון מגבהים לא-מתוחים (planningUsedHeight — הצל מזמין
+ * את ההפרש עד העוגן המשותף). מתיחה/כיווץ אנכיים שחלים על השורות שמעל
+ * הפס הזיזו את הפס בטור אחד ביחס לצל בטור השני — ראשי הטורים מתחת לפס
+ * כבר לא התחילו באותו גובה (נמדד: עד 19px; ‏very_long — 51 עמודים). לכן
+ * בעמוד עם פסים המתיחה חלה רק על פלח-הזנב (אחרי רשומת הפס האחרונה);
+ * הרישא (כולל הפסים) נשארת בגובהה המתוכנן ומנוכה מהיעד כקבועה. בעמוד בלי
+ * פסים — הזנב הוא הטור כולו והרישא 0 (זהות-ביטים להתנהגות הקודמת).
+ */
+function stretchScope(col) {
+  let ts = 0;
+  for (let i = col.length - 1; i >= 0; i--) if (isFixedBandLine(col[i])) { ts = i + 1; break; }
+  let preH = 0;
+  for (let i = 0; i < ts; i++) {
+    const ln = col[i];
+    preH += (ln.heightPx || 0) * (ln.aqStretch || 1) + (ln.gapBeforePx || 0);
+  }
+  return { tail: ts ? col.slice(ts) : col, preH };
+}
+
 /** **U-10 (20.11 — אמנת פקטור אבסולוטי):** סכום גבהי השורות **הגולמיים** של
  * טור (בלי מתיחה). כל כותב aqStretch מחשב את המקדם האבסולוטי הסופי מכאן:
  * f = (target − Σgap) / ΣheightPx, מוחל כהחלפה. בעבר המקדם חושב מהסכום
@@ -16469,9 +16491,10 @@ function alignColumnBottoms(pages, settings, eventLog, opts = {}) {
     // של השורה (כך מפרשים אותו usedHeight, optimalSplit, ההקרנה והאודיט).
     // בעבר חושב מ-Σ(heightPx×stretch הנוכחי) — מכפיל מתיחה קיימת — אך הוחל
     // כהחלפה ⇒ טור שנכנס מכווץ היה מוחלף במקדם שאינו מתחשב בכיווץ.
-    const partsS = columnStretchParts(shortCol);
-    const rawS = rawLinesOf(shortCol);
-    const fixedS = fixedBandPx(shortCol); // **Iteration-001:** הפסים קבועים — ניכוי מהיעד
+    const scS = stretchScope(shortCol); // **C-07/L-13:** רק פלח-הזנב נמתח; הרישא קבועה
+    const partsS = columnStretchParts(scS.tail);
+    const rawS = rawLinesOf(scS.tail);
+    const fixedS = scS.preH; // **Iteration-001 + C-07:** הרישא (כולל הפסים) קבועה — ניכוי מהיעד
     const stretchTo = (target) => rawS > 0.5 ? (target - partsS.gaps - fixedS) / rawS : 1;
     const raw = stretchTo(Math.max(h0, h1));
     if (!(raw > 1 + 1e-4)) continue;
@@ -16483,30 +16506,52 @@ function alignColumnBottoms(pages, settings, eventLog, opts = {}) {
     // (פער גדול על טורים קצרים) — מתיחה חד-צדדית עד התקרה ושארית
     // מדווחת באירוע (clamped=true).
     const mid = (Math.max(h0, h1) + usedS) / 2;
-    const partsT = columnStretchParts(tallCol);
-    const rawT = rawLinesOf(tallCol);
-    const fixedT = fixedBandPx(tallCol); // **Iteration-001:** הפסים קבועים — ניכוי מהיעד
+    const scT = stretchScope(tallCol);
+    const partsT = columnStretchParts(scT.tail);
+    const rawT = rawLinesOf(scT.tail);
+    const fixedT = scT.preH; // **Iteration-001 + C-07:** הרישא (כולל הפסים) קבועה — ניכוי מהיעד
     const fShort = stretchTo(mid);
     const fTall = rawT > 0.5 ? (mid - partsT.gaps - fixedT) / rawT : 1;
-    let factor, shared = false;
+    let factor, shared = false, fTallUse = fTall;
     if (raw > hi + 1e-9 && fShort <= hi + 1e-9 && fTall >= lo - 1e-9) {
       factor = fShort; shared = true;
     } else {
-      factor = Math.min(hi, raw);
-      if (!(factor > 1 + 1e-4)) continue;
+      // **C-07/L-13:** בעמוד עם פסים המתיחה מוגבלת לפלחי-הזנב, ולכן נקודת האמצע
+      // עלולה לחרוג מהגבולות — מחפשים נקודת מפגש בטווח האפשרי [lo,hi] של שני
+      // הזנבות, הקרובה ביותר לאמצע. בעמוד בלי פסים — ההתנהגות הקודמת בדיוק.
+      const banded = scS.preH > 0 || scT.preH > 0;
+      if (banded && raw > hi + 1e-9 && rawS > 0.5 && rawT > 0.5) {
+        const tLo = Math.max(usedS, partsT.gaps + fixedT + lo * rawT);
+        const tHi = Math.min(Math.max(h0, h1), partsS.gaps + fixedS + hi * rawS);
+        if (tLo <= tHi + 1e-9) {
+          const tMeet = Math.min(tHi, Math.max(tLo, mid));
+          factor = stretchTo(tMeet);
+          fTallUse = (tMeet - partsT.gaps - fixedT) / rawT;
+        } else {
+          // אין נקודת מפגש בגבולות — שני הזנבות בקצה הגבול (קצר ב-hi, ארוך ב-lo):
+          // ההפרש הנותר מזערי, והוא מדווח באירוע (clamped).
+          factor = hi;
+          fTallUse = lo;
+        }
+        shared = factor > 1 + 1e-4 || fTallUse < 1 - 1e-4;
+      }
+      if (!shared) {
+        factor = Math.min(hi, raw);
+        if (!(factor > 1 + 1e-4)) continue;
+      }
     }
-    for (const ln of shortCol) if (!isFixedBandLine(ln)) ln.aqStretch = factor;
-    if (shared) for (const ln of tallCol) if (!isFixedBandLine(ln)) ln.aqStretch = fTall;
+    for (const ln of scS.tail) ln.aqStretch = factor;
+    if (shared) for (const ln of scT.tail) ln.aqStretch = fTallUse;
     aligned++;
     // **FX-6:** דיווח מדויק — הגובה בפועל אחרי מתיחה = Σgap + Σ(heightPx×factor)
     // **U-10:** מהגבהים הגולמיים — הפקטור אבסולוטי.
     const afterShort = partsS.gaps + fixedS + rawS * factor;
-    const afterTall = shared ? (partsT.gaps + fixedT + rawT * fTall) : Math.max(h0, h1);
+    const afterTall = shared ? (partsT.gaps + fixedT + rawT * fTallUse) : Math.max(h0, h1);
     eventLog.emit('balance', 'bottom-align', {
       page: page.index, col: shortI, factor: Number(factor.toFixed(4)),
-      factorTall: shared ? Number(fTall.toFixed(4)) : null,
+      factorTall: shared ? Number(fTallUse.toFixed(4)) : null,
       deltaBefore: Number(delta.toFixed(1)), deltaAfter: Number(Math.abs(afterShort - afterTall).toFixed(1)),
-      shared, clamped: !shared && raw > hi + 1e-9
+      shared, clamped: raw > hi + 1e-9 && Math.abs(afterShort - afterTall) > 0.5
     }, page.index);
   }
   return { aligned, skipped };
@@ -16630,15 +16675,16 @@ function autoQualityPass(pages, settings, eventLog) {
           // תקציב הערות שהוזמן אחרי מילוי הטור (FX-3) שצימצם את הקיבולת
           // בדיעבד. כמו המסלול הכללי — כיווץ עד המינימום; זה מנגנון הכלה
           // (containment), לא המתיחה האסתטית שביטלנו לעיל.
-          const parts = columnStretchParts(lines);
-          const rawL = rawLinesOf(lines);
-          const fixed = fixedBandPx(lines);
+          const sc = stretchScope(lines); // **C-07/L-13:** רק פלח-הזנב מתכווץ
+          const parts = columnStretchParts(sc.tail);
+          const rawL = rawLinesOf(sc.tail);
+          const fixed = sc.preH;
           const rawFactor = rawL > 0.5 ? (cap - parts.gaps - fixed) / rawL : 1;
           const [lo] = stageBounds(settings, 'word-spacing');
           const hi = 1;
           const factor = Math.max(lo, Math.min(hi, rawFactor));
           if (Math.abs(factor - 1) > 1e-4) {
-            for (const ln of lines) if (!isFixedBandLine(ln)) ln.aqStretch = factor;
+            for (const ln of sc.tail) ln.aqStretch = factor;
             applied++;
             eventLog.emit('justify', 'aq-imud-compress', { page: page.index, col: c, factor: Number(factor.toFixed(4)) }, page.index);
           }
@@ -16656,9 +16702,10 @@ function autoQualityPass(pages, settings, eventLog) {
         // יצא מעל הקיבולת (נמדד: ‏7 עמודות 12.9–31.3px — LINE_BELOW_COLUMN
         // ×8 באודיט very_long). גם בדיקת ה-clamp תוקנה: newUsed המדויק
         // = Σgap + factor×Σh_גולמי (לא used×factor שניפח את הפערים).
-        const parts = columnStretchParts(lines);
-        const rawL = rawLinesOf(lines);
-        const fixed = fixedBandPx(lines); // **Iteration-001:** הפסים קבועים — ניכוי מהיעד
+        const sc = stretchScope(lines); // **C-07/L-13:** רק פלח-הזנב נמתח/מתכווץ
+        const parts = columnStretchParts(sc.tail);
+        const rawL = rawLinesOf(sc.tail);
+        const fixed = sc.preH; // **Iteration-001 + C-07:** הרישא (כולל הפסים) קבועה — ניכוי מהיעד
         const rawFactor = rawL > 0.5 ? (cap - parts.gaps - fixed) / rawL : 1;
         for (const stage of AQ_STAGES) {
           const [lo, hi] = stageBounds(settings, stage);
@@ -16669,7 +16716,7 @@ function autoQualityPass(pages, settings, eventLog) {
           if (settings['aq-shared-load']) {
             if (stage !== 'word-spacing') continue;
           } else if (factor >= hi && stage !== 'word-spacing') continue;
-          for (const ln of lines) if (!isFixedBandLine(ln)) ln.aqStretch = factor;
+          for (const ln of sc.tail) ln.aqStretch = factor;
           applied++;
           eventLog.emit('justify', `aq-${stage}`, { page: page.index, col: c, factor: Number(factor.toFixed(4)) }, page.index);
           break;
@@ -16678,15 +16725,16 @@ function autoQualityPass(pages, settings, eventLog) {
         // עודף מעל התקרה ⇒ כיווץ עד min (כיווץ לפני מתיחה — compress-first)
         // **S72 (שיפור 4) + FX-6:** מקדם מדויק גם בכיווץ — (cap − Σgap)/Σh.
         // **U-10:** אותה אמנת פקטור אבסולוטי מגבהים גולמיים.
-        const parts = columnStretchParts(lines);
-        const rawL = rawLinesOf(lines);
-        const fixed = fixedBandPx(lines); // **Iteration-001:** הפסים קבועים — ניכוי מהיעד
+        const sc = stretchScope(lines); // **C-07/L-13:** רק פלח-הזנב נמתח/מתכווץ
+        const parts = columnStretchParts(sc.tail);
+        const rawL = rawLinesOf(sc.tail);
+        const fixed = sc.preH; // **Iteration-001 + C-07:** הרישא (כולל הפסים) קבועה — ניכוי מהיעד
         const rawFactor = rawL > 0.5 ? (cap - parts.gaps - fixed) / rawL : 1;
         for (const stage of AQ_STAGES) {
           const [lo, hi] = stageBounds(settings, stage);
           const factor = Math.max(lo, Math.min(hi, rawFactor));
           if (Math.abs(factor - 1) < 1e-4) continue;
-          for (const ln of lines) if (!isFixedBandLine(ln)) ln.aqStretch = factor;
+          for (const ln of sc.tail) ln.aqStretch = factor;
           applied++;
           eventLog.emit('justify', `aq-${stage}-compress`, { page: page.index, col: c, factor: Number(factor.toFixed(4)) }, page.index);
           break;
