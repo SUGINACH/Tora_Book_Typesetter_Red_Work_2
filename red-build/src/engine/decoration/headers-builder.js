@@ -136,10 +136,19 @@ function buildHeader(page, settings, ctx) {
   // אינו מפצל במקף אלא לפי החצי הפיזי. מקורות דינמיים אחרים (h2/מילים) אינם סותרים
   // ואינם מוספים.
   const splitTitle = settings['split-book-title'] === true;
-  const out = { side: physical, dedicated, splitTitle, slots: {} };
+  // **D-10 / X-09 (V2 סתירה): תבנית כותרות עליונות (header-preset).**
+  // two-headings — H1 בימין, H2 בשמאל, המרכז ריק (לשני הצדדים ולפתיחה —
+  // התבנית קובעת את מקורות הסלוטים; טקסט מותאם פר-סלוט נשאר בתוקפו).
+  // split-title (ברירת המחדל = ההתנהגות של היום) ו-custom — מקורות
+  // header-{side}-{pos}-source כפי שהוגדרו (split-title הוא התווית היצרנית
+  // של ברירות המחדל: חצי שם הספר בצדדים ו-H2 במרכז).
+  const presetSources = settings['header-preset'] === 'two-headings'
+    ? HEADER_PRESET_SOURCES.twoHeadings
+    : null;
+  const out = { side: physical, dedicated, splitTitle, preset: settings['header-preset'] || 'split-title', slots: {} };
   for (const pos of ['right', 'center', 'left']) {
     // מקור: מהצד החל על העמוד (opening/recto/verso אחרי ירושה); גופן/גודל/יישור/רוחב — תמיד מהצד הפיזי (D-61)
-    let source = settings[`header-${sourceSide}-${pos}-source`];
+    let source = presetSources ? presetSources[pos] : settings[`header-${sourceSide}-${pos}-source`];
     if (splitTitle && (source === 'book-name' || source === 'book-name-rest')) {
       source = 'book-name-split'; // דריסה לפי הצד הפיזי (להלן) — SRS §12.2 סעיף 2
     }
@@ -169,8 +178,14 @@ function buildHeader(page, settings, ctx) {
   return out;
 }
 
+/** **D-10 / X-09:** מקורות הסלוטים של תבנית two-headings — מקור יחיד ל-buildHeader
+ * (המנוע) ולמילוי הממשק (app-shell). H1 בימין, H2 בשמאל, המרכז ריק. */
+const HEADER_PRESET_SOURCES = Object.freeze({
+  twoHeadings: Object.freeze({ right: 'h1', center: 'none', left: 'h2' })
+});
+
 module.exports = {
   buildHeader, extractH1TitleMain, extractTitleRest, resolveSlot,
   resolveSameAs, firstLastWordsText, pageOpensWithH2H3, trimEdgePunctuation,
-  splitBookTitleHalves,
+  splitBookTitleHalves, HEADER_PRESET_SOURCES,
 };

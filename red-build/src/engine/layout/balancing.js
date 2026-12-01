@@ -205,7 +205,9 @@ function balancePage(page, maxDelta) {
  */
 function alignColumnBottoms(pages, settings, eventLog, opts = {}) {
   const maxDelta = settings['imbalance-max-delta-px'];
-  const hi = settings['aq-word-spacing-max'];
+  // **D-10 / X-07:** גבולות המתיחה דרך stageBounds בלבד — פרופיל האיזון
+  // (balance-profile) חל גם כאן, כמו ב-autoQualityPass (מקור גבולות אחד).
+  const hi = stageBounds(settings, 'word-spacing')[1];
   const skip = opts.skipPages || null;
   let aligned = 0, skipped = 0;
   for (const page of pages) {
@@ -247,7 +249,7 @@ function alignColumnBottoms(pages, settings, eventLog, opts = {}) {
     const stretchTo = (target) => rawS > 0.5 ? (target - partsS.gaps - fixedS) / rawS : 1;
     const raw = stretchTo(Math.max(h0, h1));
     if (!(raw > 1 + 1e-4)) continue;
-    const lo = settings['aq-word-spacing-min'];
+    const lo = stageBounds(settings, 'word-spacing')[0]; // **D-10 / X-07:** דרך stageBounds — הפרופיל חל גם כאן
     const tallCol = cols[1 - shortI];
     // **S72 (עומס משותף):** כשהמקדם החד-צדדי נחתך בתקרת ה-AQ, הפער
     // מתחלק בין שני הטורים — הקצר נמתח והארוך מכווץ לנקודת האמצע —
@@ -333,9 +335,23 @@ function applyChapterEndMode(page, mode, settings, eventLog) {
  */
 const AQ_STAGES = ['word-spacing', 'letter-spacing', 'heading-spacing'];
 
+/** **D-10 / X-07:** טווחי המפרט (R-04/R-05) של פרופיל spec-85-120 — מקור יחיד
+ * ל-stageBounds (המנוע) ולמילוי הממשק (app-shell) — שני הצרכנים מאותה טבלה. */
+const SPEC_BOUNDS = Object.freeze({
+  'word-spacing': [0.85, 1.20],
+  'letter-spacing': [0.98, 1.02],
+  'heading-spacing': [0.80, 1.50]
+});
+
 /** \u05d2\u05d1\u05d5\u05dc\u05d5\u05ea \u05de\u05d5\u05db\u05e8\u05d6\u05ea \u05d0\u05d7\u05e8\u05ea \u05dc\u05db\u05dc \u05e9\u05dc\u05d1 — \u05d2\u05d9\u05e9\u05d4 \u05de\u05e4\u05d5\u05e8\u05e9\u05ea (settings['aq-*'])
- * \u05db\u05da \u05e9\u05d4\u05e1\u05d5\u05e8\u05e7 \u05e8\u05d5\u05d0\u05d4 \u05e6\u05e8\u05d9\u05db\u05d4 \u05d0\u05de\u05d9\u05ea\u05d4 (\u05d1\u05e2\u05d1\u05e8 \u05d4\u05d9\u05d4 \u05d0\u05d9\u05e0\u05d3\u05d5\u05e7\u05d8\u05e8\u05d9\u05d9\u05d0\u05df \u05e9\u05d4\u05e1\u05d5\u05e8\u05e7 \u05dc\u05d0 \u05e8\u05d0\u05d4 — P0-5). */
+ * \u05db\u05da \u05e9\u05d4\u05e1\u05d5\u05e8\u05e7 \u05e8\u05d5\u05d0\u05d4 \u05e6\u05e8\u05d9\u05db\u05d4 \u05d0\u05de\u05d9\u05ea\u05d4 (\u05d1\u05e2\u05d1\u05e8 \u05d4\u05d9\u05d4 \u05d0\u05d9\u05e0\u05d3\u05d5\u05e7\u05d8\u05e8\u05d9\u05d9\u05d0\u05df \u05e9\u05d4\u05e1\u05d5\u05e8\u05e7 \u05dc\u05d0 \u05e8\u05d0\u05d4 — P0-5).
+ * **D-10 / X-07 (V2 סתירה):** \u05e4\u05e8\u05d5\u05e4\u05d9\u05dc \u05d4\u05d0\u05d9\u05d6\u05d5\u05df (balance-profile) \u05d2\u05d5\u05d1\u05e8 \u05e2\u05dc \u05d4\u05e2\u05e8\u05db\u05d9\u05dd \u05d4\u05d0\u05d9\u05e9\u05d9\u05d9\u05dd: ‏spec-85-120 =
+ * \u05d8\u05d5\u05d5\u05d7\u05d9 \u05d4\u05de\u05e4\u05e8\u05d8 (R-04/R-05: \u05de\u05d9\u05dc\u05d9\u05dd 85–120%, \u05d0\u05d5\u05ea\u05d9\u05d5\u05ea 98–102%, \u05db\u05d5\u05ea\u05e8\u05d5\u05ea 80–150%; \u05e9\u05d9\u05d8\u05ea \u05d4\u05d7\u05d9\u05e8\u05d5\u05d2 125% \u05e9\u05dc \u05d4\u05de\u05e4\u05e8\u05d8 \u05de\u05de\u05d5\u05e4\u05e4\u05ea \u05d1\u05de\u05e0\u05d2\u05e0\u05d5\u05df \u05d4\u05d4\u05db\u05dc\u05d4 \u05d4\u05e7\u05d9\u05d9\u05dd — ‏aq-overshoot-clamp-px \u05d5\u05d4\u05db\u05d9\u05d5\u05e5). current/custom = \u05de\u05e4\u05ea\u05d7\u05d5\u05ea aq-* \u05db\u05e4\u05d9 \u05e9\u05d4\u05d5\u05d2\u05d3\u05e8\u05d5 (\u05d4\u05ea\u05e0\u05d4\u05d2\u05d5\u05ea \u05d4\u05d9\u05d5\u05dd). */
 function stageBounds(settings, stage) {
+  if (settings['balance-profile'] === 'spec-85-120') {
+    const b = SPEC_BOUNDS[stage];
+    return b ? [b[0], b[1]] : [0.95, 1.05];
+  }
   switch (stage) {
     case 'word-spacing': return [settings['aq-word-spacing-min'], settings['aq-word-spacing-max']];
     case 'letter-spacing': return [settings['aq-letter-spacing-min'], settings['aq-letter-spacing-max']];
@@ -494,4 +510,5 @@ function autoQualityPass(pages, settings, eventLog) {
   return { applied };
 }
 
-module.exports = { balancePage, optimalSplit, pageImbalance, applyChapterEndMode, autoQualityPass, alignColumnBottoms, usedHeight, columnStretchParts, rawLinesOf };
+// D-10/X-07: SPEC_BOUNDS — מקור יחיד לטווחי הפרופיל (מנוע + מילוי ממשק)
+module.exports = { balancePage, optimalSplit, pageImbalance, applyChapterEndMode, autoQualityPass, alignColumnBottoms, usedHeight, columnStretchParts, rawLinesOf, SPEC_BOUNDS };

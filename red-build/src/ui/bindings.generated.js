@@ -1598,6 +1598,24 @@ const BINDINGS = [
     "note": "same_as_even + גידוע מעגליות (Orange c49b79e) — resolveSameAs עם seen-set"
   },
   {
+    "id": "header-preset",
+    "control": "sel-header-preset",
+    "panel": "כותרות עליונות",
+    "panelKey": "HEADERS",
+    "labelHe": "תבנית כותרות עליונות",
+    "type": "enum",
+    "def": "split-title",
+    "enum": [
+      "two-headings",
+      "split-title",
+      "custom"
+    ],
+    "min": null,
+    "max": null,
+    "step": null,
+    "note": "D-10 / X-09: תבנית מקורות הכותרת העליונה. split-title (ברירת המחדל) = כמו היום — חצי שם הספר בצדדים ו-H2 במרכז; two-headings = H1 בימין, H2 בשמאל והמרכז ריק (בשני הצדדים); custom = מקורות הסלוטים הפרטניים. התבנית גוברת על מקורות הסלוטים כשאינה custom; טקסט מותאם פר-סלוט נשאר"
+  },
+  {
     "id": "split-book-title",
     "control": "chk-split-title",
     "panel": "כותרות עליונות",
@@ -2773,6 +2791,24 @@ const BINDINGS = [
     "max": null,
     "step": null,
     "note": "AutoQuality מ‑Gold — שלוש שכבות יחד (REQ-BAL-06); נקרא בפועל מהpipeline (תיקון P1-1)"
+  },
+  {
+    "id": "balance-profile",
+    "control": "sel-balance-profile",
+    "panel": "איכות עימוד",
+    "panelKey": "QUALITY",
+    "labelHe": "פרופיל טווחי איזון (AQ)",
+    "type": "enum",
+    "def": "current",
+    "enum": [
+      "current",
+      "spec-85-120",
+      "custom"
+    ],
+    "min": null,
+    "max": null,
+    "step": null,
+    "note": "D-10 / X-07: פרופיל טווחי האיזון. current = מפתחות aq-* כמו היום (95–105/97–103); spec-85-120 = טווחי המפרט — מילים 85–120%, אותיות 98–102%, כותרות 80–150% (חירום 125% ממומש בהכלה הקיימת: clamp+כיווץ); custom = מפתחות aq-* כפי שהוגדרו ידנית"
   },
   {
     "id": "aq-word-spacing-min",

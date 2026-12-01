@@ -158,6 +158,10 @@ const registry = [
   K('header-verso-center-source', 'enum', 'h2', P.HEADERS, 'sel-hv-center', ['decoration/headers-builder'], 'fx:hv-center', { enum: HDR_SOURCES }),
   K('header-verso-left-source', 'enum', 'book-name-second-half', P.HEADERS, 'sel-hv-left', ['decoration/headers-builder'], 'fx:hv-left', { enum: HDR_SOURCES }),
   K('header-verso-same-as-recto', 'bool', false, P.HEADERS, 'chk-hv-same', ['decoration/headers-builder'], 'fx:hv-same', { note: 'same_as_even + גידוע מעגליות (Orange c49b79e) — resolveSameAs עם seen-set' }),
+  // **D-10 / X-09 (V2 סתירה):** תבנית כותרות עליונות — ברירת המחדל split-title
+  // = ההתנהגות של היום (חצי שם הספר בצדדים, H2 במרכז). two-headings = H1 בימין,
+  // H2 בשמאל, מרכז ריק. custom = מקורות הסלוטים header-{side}-{pos}-source כפי שהוגדרו.
+  K('header-preset', 'enum', 'split-title', P.HEADERS, 'sel-header-preset', ['decoration/headers-builder', 'ui/app-shell'], 'fx:header-preset', { enum: ['two-headings', 'split-title', 'custom'], note: 'D-10 / X-09: תבנית מקורות הכותרת העליונה. split-title (ברירת המחדל) = כמו היום — חצי שם הספר בצדדים ו-H2 במרכז; two-headings = H1 בימין, H2 בשמאל והמרכז ריק (בשני הצדדים); custom = מקורות הסלוטים הפרטניים. התבנית גוברת על מקורות הסלוטים כשאינה custom; טקסט מותאם פר-סלוט נשאר' }),
   // **S65 (SRS-12-2):** פיצול שם הספר בין העמודים — החצי הראשון בעמוד ימין (Recto),
   // השני בעמוד שמאל (Verso). כשהמתג פעיל הוא דורס אפשרויות כותרת דינמיות סותרות:
   // סלוטים שמקורם book-name/book-name-rest מציגים את החצי לפי הצד הפיזי בלבד,
@@ -255,6 +259,10 @@ const registry = [
   K('allow-terminal-residual-fallback', 'bool', true, P.QUALITY, 'chk-terminal-residual', ['layout/dp-planner'], 'fx:terminal-residual', { note: 'שוחזר מ‑Green (REQ-BAL-04)' }),
   K('imbalance-max-delta-px', 'number', 5, P.QUALITY, 'rng-imbalance-max', ['layout/balancing'], 'fx:imbalance-max'),
   K('aq-enabled', 'bool', true, P.QUALITY, 'chk-aq', ['layout/balancing', 'core/pipeline'], 'fx:aq-on', { note: 'AutoQuality מ‑Gold — שלוש שכבות יחד (REQ-BAL-06); נקרא בפועל מהpipeline (תיקון P1-1)' }),
+  // **D-10 / X-07 (V2 סתירה):** פרופיל איזון — ברירת המחדל current = מפתחות aq-*
+  // כפי שהם (הטווחים השמרניים של היום: מילים 95–105, אותיות 97–103).
+  // spec-85-120 = טווחי המפרט (R-04/R-05). נצרך ב-stageBounds (balancing) — מקור גבולות אחד.
+  K('balance-profile', 'enum', 'current', P.QUALITY, 'sel-balance-profile', ['layout/balancing', 'ui/app-shell'], 'fx:balance-profile', { enum: ['current', 'spec-85-120', 'custom'], note: 'D-10 / X-07: פרופיל טווחי האיזון. current = מפתחות aq-* כמו היום (95–105/97–103); spec-85-120 = טווחי המפרט — מילים 85–120%, אותיות 98–102%, כותרות 80–150% (חירום 125% ממומש בהכלה הקיימת: clamp+כיווץ); custom = מפתחות aq-* כפי שהוגדרו ידנית' }),
   K('aq-word-spacing-min', 'number', 0.95, P.QUALITY, 'rng-aq-ws-min', ['layout/balancing'], 'fx:aq-ws-min', { min: 0.8, max: 1 }),
   K('aq-word-spacing-max', 'number', 1.05, P.QUALITY, 'rng-aq-ws-max', ['layout/balancing'], 'fx:aq-ws-max', { min: 1, max: 1.2 }),
   K('aq-letter-spacing-min', 'number', 0.97, P.QUALITY, 'rng-aq-ls-min', ['layout/balancing'], 'fx:aq-ls-min'),

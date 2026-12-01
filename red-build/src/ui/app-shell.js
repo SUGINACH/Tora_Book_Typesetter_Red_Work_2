@@ -26,6 +26,10 @@ const { buildTestingTab } = require('./testing-tab');
 const { WorkerEngineClient, RESTART_ERROR } = require('./worker-client');
 const { classifyChange, getDebounceMs, policyTable } = require('./retypeset-policy');
 const { receivePageModel } = require('./page-model-transport'); // **שלב 8 פרוסה 2 (§4.3):** קליטת PageModel מעבר לגבול ה-Worker
+// **D-10 / X-07 + X-09:** מקורות האמת של פרופיל האיזון ותבנית הכותרות — המנוע
+// (stageBounds/buildHeader) והמילוי בלוח קוראים מאותן טבלאות (אין עותק שני).
+const { SPEC_BOUNDS } = require('../engine/layout/balancing');
+const { HEADER_PRESET_SOURCES } = require('../engine/decoration/headers-builder');
 const { buildCaretMap } = require('./caret-map');
 // **D-121 (הכרעות #4+#5 — תמונות מסמך):** נכסי התמונות שהוסיף המשתמש
 // חיים בתהליך הראשי (מקור בתים אחד) ומועברים לעימוד/ייצוא דרך ה-resolver
@@ -858,6 +862,40 @@ function createApp(doc, opts = {}) {
       return;
     }
     settings[key] = value;
+    // **D-10 / X-07 — פרופיל איזון (balance-profile):** המנוע קורא את הפרופיל
+    // עצמו (stageBounds ב-balancing); המילוי כאן הוא כנות ממשק — המחוונים
+    // מציגים את הערכים שבתוקף (spec-85-120 ממלא את טווחי המפרט; current
+    // מחזיר את ברירות המחדל; custom אינו נוגע — הערכים הידניים נשארים).
+    if (key === 'balance-profile') {
+      const stageKey = { 'word-spacing': 'ws', 'letter-spacing': 'ls', 'heading-spacing': 'hs' };
+      if (value === 'spec-85-120' || value === 'current') {
+        for (const [stage, abbrev] of Object.entries(stageKey)) {
+          const bounds = value === 'spec-85-120'
+            ? SPEC_BOUNDS[stage]
+            : [findKey(`aq-${abbrev}-min`).default, findKey(`aq-${abbrev}-max`).default];
+          settings[`aq-${abbrev}-min`] = bounds[0];
+          settings[`aq-${abbrev}-max`] = bounds[1];
+        }
+        settingsPanel.refreshValues();
+      }
+    }
+    // **D-10 / X-09 — תבנית כותרות עליונות (header-preset):** המנוע קורא את
+    // התבנית (buildHeader); המילוי מסנכרן את בוררי המקורות בלוח — two-headings
+    // לפי המפה הקנונית, split-title לברירות המחדל, custom אינו נוגע.
+    if (key === 'header-preset') {
+      if (value === 'two-headings' || value === 'split-title') {
+        const two = value === 'two-headings';
+        for (const side of ['recto', 'verso']) {
+          for (const pos of ['right', 'center', 'left']) {
+            const id = `header-${side}-${pos}-source`;
+            settings[id] = two
+              ? HEADER_PRESET_SOURCES.twoHeadings[pos]
+              : findKey(id).default;
+          }
+        }
+        settingsPanel.refreshValues();
+      }
+    }
     // **03.11 (EXT-14):** בחירת גופן מהספרייה — טעינה חיה (FontFace לתצוגה +
     // registerFont במנוע למדידת font-metrics ולייצוא PDF). כישלון טעינה אינו
     // חוסם: המערכת נופלת לגופן המערכת (מתועד בהודעה).
