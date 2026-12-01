@@ -587,7 +587,7 @@ function boot() {
   const mount = document.getElementById('app');
   if (!mount) return;
   injectPageBaseCss();
-  const ASSET_VERSION = '2026-12-02-d12'; // cache-busting: מנע גרסה מיושנת מהמטמון אחרי פריסה
+  const ASSET_VERSION = '2026-12-02-d13'; // cache-busting: מנע גרסה מיושנת מהמטמון אחרי פריסה
   // **S5.2:** התעבורה מקבלת מפעל () => new Worker(url) במקום מופע קיים —
   // cancel/קריסה (terminate) נטרלו בעבר את המנוע לצמיתות; עכשיו הפוסט הבא
   // בונה מופע חדש מאותו URL (כולל ?v=). בלי זה כל בקשה אחרי ביטול הוחברה
@@ -2715,6 +2715,34 @@ const registry = [
   K('background-image', 'string', '', P.THEMES, 'inp-bg-image', ['decoration/page-decorations', 'layout/structural-stamps'], 'fx:bg-image', { note: 'REQ-ORN-08: תמונת רקע (data-URI / הפנית imud: / URL). W-8 (29.11): עיטור page-background ב-PageModel — מוצג ב-DOM וב-HTML ומוטמע ל-PDF כרסטר JPEG (svg-raster)' }),
   K('background-texture', 'string', '', P.THEMES, 'inp-bg-texture', ['decoration/page-decorations', 'layout/structural-stamps'], 'fx:bg-texture', { note: 'REQ-ORN-08: טקסטורת רקע מעל תמונת הרקע. W-8 (29.11): עיטור page-texture ב-PageModel — אותם שלושה יעדים' }),
   K('background-inset-mm', 'number', 0, P.THEMES, 'rng-bg-inset', ['decoration/page-decorations', 'layout/structural-stamps'], 'fx:bg-inset', { min: 0, max: 30, note: 'REQ-ORN-08: שקיעת הרקע מכל שולי העמוד (מ״מ→px בתכנון). W-8 (29.11): נכנס לגיאומטריית עיטור הרקע ב-PageModel' }),
+  // **D-13 (G-4 / R-33 / פניות V20): רקע לפי 6 תפקידי עמוד × 4 מצבים (ללא/צבע/מרקם/תמונה
+  // עם שקיפות).** ברירת המחדל none בכולם = הפלט של היום. מקור השמות: cbg-<role>-* של
+  // המקור (regular/h0Open/h2Open — ממופה בייבוא); תפקידי תוכן-העניינים חדשים (V20).
+  // צרכן יחיד: stampPageBackgrounds (structural-stamps) — החלטת התפקיד ב-page-decorations.
+  K('page-bg-regular-mode', 'enum', 'none', P.THEMES, 'sel-pbg-regular-mode', ['layout/structural-stamps'], 'fx:pbg-regular-mode', { enum: ['none', 'color', 'texture', 'image'], note: 'D-13: רקע «טקסט רגיל» — מצב (ללא/צבע/מרקם/תמונה)' }),
+  K('page-bg-regular-color', 'color', '#f4f1e8', P.THEMES, 'inp-pbg-regular-color', ['layout/structural-stamps'], 'fx:pbg-regular-color', { note: 'D-13: רקע «טקסט רגיל» — צבע (במצב color)' }),
+  K('page-bg-regular-image', 'string', '', P.THEMES, 'inp-pbg-regular-image', ['layout/structural-stamps'], 'fx:pbg-regular-image', { note: 'D-13: רקע «טקסט רגיל» — נכס תמונה/מרקם (data-URI / imud: / URL)' }),
+  K('page-bg-regular-opacity', 'number', 15, P.THEMES, 'rng-pbg-regular-opacity', ['layout/structural-stamps'], 'fx:pbg-regular-opacity', { min: 0, max: 100, note: 'D-13: רקע «טקסט רגיל» — אטימות באחוזים (100=אטום; כמקור cbg)' }),
+  K('page-bg-toc-first-mode', 'enum', 'none', P.THEMES, 'sel-pbg-toc-first-mode', ['layout/structural-stamps'], 'fx:pbg-toc-first-mode', { enum: ['none', 'color', 'texture', 'image'], note: 'D-13: רקע «תוכן עניינים — עמוד ראשון» — מצב (ללא/צבע/מרקם/תמונה)' }),
+  K('page-bg-toc-first-color', 'color', '#f4f1e8', P.THEMES, 'inp-pbg-toc-first-color', ['layout/structural-stamps'], 'fx:pbg-toc-first-color', { note: 'D-13: רקע «תוכן עניינים — עמוד ראשון» — צבע (במצב color)' }),
+  K('page-bg-toc-first-image', 'string', '', P.THEMES, 'inp-pbg-toc-first-image', ['layout/structural-stamps'], 'fx:pbg-toc-first-image', { note: 'D-13: רקע «תוכן עניינים — עמוד ראשון» — נכס תמונה/מרקם (data-URI / imud: / URL)' }),
+  K('page-bg-toc-first-opacity', 'number', 15, P.THEMES, 'rng-pbg-toc-first-opacity', ['layout/structural-stamps'], 'fx:pbg-toc-first-opacity', { min: 0, max: 100, note: 'D-13: רקע «תוכן עניינים — עמוד ראשון» — אטימות באחוזים (100=אטום; כמקור cbg)' }),
+  K('page-bg-toc-last-mode', 'enum', 'none', P.THEMES, 'sel-pbg-toc-last-mode', ['layout/structural-stamps'], 'fx:pbg-toc-last-mode', { enum: ['none', 'color', 'texture', 'image'], note: 'D-13: רקע «תוכן עניינים — עמוד אחרון» — מצב (ללא/צבע/מרקם/תמונה)' }),
+  K('page-bg-toc-last-color', 'color', '#f4f1e8', P.THEMES, 'inp-pbg-toc-last-color', ['layout/structural-stamps'], 'fx:pbg-toc-last-color', { note: 'D-13: רקע «תוכן עניינים — עמוד אחרון» — צבע (במצב color)' }),
+  K('page-bg-toc-last-image', 'string', '', P.THEMES, 'inp-pbg-toc-last-image', ['layout/structural-stamps'], 'fx:pbg-toc-last-image', { note: 'D-13: רקע «תוכן עניינים — עמוד אחרון» — נכס תמונה/מרקם (data-URI / imud: / URL)' }),
+  K('page-bg-toc-last-opacity', 'number', 15, P.THEMES, 'rng-pbg-toc-last-opacity', ['layout/structural-stamps'], 'fx:pbg-toc-last-opacity', { min: 0, max: 100, note: 'D-13: רקע «תוכן עניינים — עמוד אחרון» — אטימות באחוזים (100=אטום; כמקור cbg)' }),
+  K('page-bg-toc-regular-mode', 'enum', 'none', P.THEMES, 'sel-pbg-toc-regular-mode', ['layout/structural-stamps'], 'fx:pbg-toc-regular-mode', { enum: ['none', 'color', 'texture', 'image'], note: 'D-13: רקע «תוכן עניינים — עמוד רגיל» — מצב (ללא/צבע/מרקם/תמונה)' }),
+  K('page-bg-toc-regular-color', 'color', '#f4f1e8', P.THEMES, 'inp-pbg-toc-regular-color', ['layout/structural-stamps'], 'fx:pbg-toc-regular-color', { note: 'D-13: רקע «תוכן עניינים — עמוד רגיל» — צבע (במצב color)' }),
+  K('page-bg-toc-regular-image', 'string', '', P.THEMES, 'inp-pbg-toc-regular-image', ['layout/structural-stamps'], 'fx:pbg-toc-regular-image', { note: 'D-13: רקע «תוכן עניינים — עמוד רגיל» — נכס תמונה/מרקם (data-URI / imud: / URL)' }),
+  K('page-bg-toc-regular-opacity', 'number', 15, P.THEMES, 'rng-pbg-toc-regular-opacity', ['layout/structural-stamps'], 'fx:pbg-toc-regular-opacity', { min: 0, max: 100, note: 'D-13: רקע «תוכן עניינים — עמוד רגיל» — אטימות באחוזים (100=אטום; כמקור cbg)' }),
+  K('page-bg-h0-open-mode', 'enum', 'none', P.THEMES, 'sel-pbg-h0-open-mode', ['layout/structural-stamps'], 'fx:pbg-h0-open-mode', { enum: ['none', 'color', 'texture', 'image'], note: 'D-13: רקע «פתיחת H0 (הקדמה)» — מצב (ללא/צבע/מרקם/תמונה)' }),
+  K('page-bg-h0-open-color', 'color', '#f4f1e8', P.THEMES, 'inp-pbg-h0-open-color', ['layout/structural-stamps'], 'fx:pbg-h0-open-color', { note: 'D-13: רקע «פתיחת H0 (הקדמה)» — צבע (במצב color)' }),
+  K('page-bg-h0-open-image', 'string', '', P.THEMES, 'inp-pbg-h0-open-image', ['layout/structural-stamps'], 'fx:pbg-h0-open-image', { note: 'D-13: רקע «פתיחת H0 (הקדמה)» — נכס תמונה/מרקם (data-URI / imud: / URL)' }),
+  K('page-bg-h0-open-opacity', 'number', 15, P.THEMES, 'rng-pbg-h0-open-opacity', ['layout/structural-stamps'], 'fx:pbg-h0-open-opacity', { min: 0, max: 100, note: 'D-13: רקע «פתיחת H0 (הקדמה)» — אטימות באחוזים (100=אטום; כמקור cbg)' }),
+  K('page-bg-h2-open-mode', 'enum', 'none', P.THEMES, 'sel-pbg-h2-open-mode', ['layout/structural-stamps'], 'fx:pbg-h2-open-mode', { enum: ['none', 'color', 'texture', 'image'], note: 'D-13: רקע «פתיחת H2 (סימן)» — מצב (ללא/צבע/מרקם/תמונה)' }),
+  K('page-bg-h2-open-color', 'color', '#f4f1e8', P.THEMES, 'inp-pbg-h2-open-color', ['layout/structural-stamps'], 'fx:pbg-h2-open-color', { note: 'D-13: רקע «פתיחת H2 (סימן)» — צבע (במצב color)' }),
+  K('page-bg-h2-open-image', 'string', '', P.THEMES, 'inp-pbg-h2-open-image', ['layout/structural-stamps'], 'fx:pbg-h2-open-image', { note: 'D-13: רקע «פתיחת H2 (סימן)» — נכס תמונה/מרקם (data-URI / imud: / URL)' }),
+  K('page-bg-h2-open-opacity', 'number', 15, P.THEMES, 'rng-pbg-h2-open-opacity', ['layout/structural-stamps'], 'fx:pbg-h2-open-opacity', { min: 0, max: 100, note: 'D-13: רקע «פתיחת H2 (סימן)» — אטימות באחוזים (100=אטום; כמקור cbg)' }),
 
   // ---- נכסי הפרויקט המקורי IMUD_TORANI (03.11, EXT-14 — הטמעה) ----
   // הערכים הם הפניות 'imud:<collection>:<id>' — נפתרות בזמן רינדור דרך asset-registry.
@@ -3216,6 +3244,21 @@ const DISPOSITIONS = {
   // **D-03 (Q-N9/D-124ד):** מתג עורך תיבות השער של המקור — ממופה לרישום כמו שאר
   // מתגי השער; ברירת המחדל ברישום זהה למקור (true) ⇒ שני הנתיבים זהים.
   'enable-shaar-box-editor': { kind: 'mapped', to: 'enable-shaar-box-editor', transform: (v) => v !== false && v !== 'false', reason: 'D-03: עורך תיבות השער (ממשק בלבד) — ברירת מחדל true כמקור' },
+  // **D-13 (G-4/R-33):** רקעי המקור לפי תפקיד — ממופים למפתחות page-bg-*. ברירות המחדל
+  // ברישום זהות למקור (none/#f4f1e8/15/'') ⇒ שני הנתיבים זהים; מפתח מדויק גובר על
+  // כלל המשפחה /^(cbg|data-cbg)-/ (ui-state). תפקידי תוכן-העניינים אינם במקור.
+  'cbg-regular-mode': { kind: 'mapped', to: 'page-bg-regular-mode', reason: 'D-13: רקע regular — מצב (מקור: none)' },
+  'cbg-regular-color': { kind: 'mapped', to: 'page-bg-regular-color', reason: 'D-13: רקע regular — צבע' },
+  'data-cbg-regular-img': { kind: 'mapped', to: 'page-bg-regular-image', reason: 'D-13: רקע regular — נכס' },
+  'cbg-regular-opacity': { kind: 'mapped', to: 'page-bg-regular-opacity', transform: Number, reason: 'D-13: רקע regular — אטימות %' },
+  'cbg-h0Open-mode': { kind: 'mapped', to: 'page-bg-h0-open-mode', reason: 'D-13: רקע h0-open — מצב (מקור: none)' },
+  'cbg-h0Open-color': { kind: 'mapped', to: 'page-bg-h0-open-color', reason: 'D-13: רקע h0-open — צבע' },
+  'data-cbg-h0Open-img': { kind: 'mapped', to: 'page-bg-h0-open-image', reason: 'D-13: רקע h0-open — נכס' },
+  'cbg-h0Open-opacity': { kind: 'mapped', to: 'page-bg-h0-open-opacity', transform: Number, reason: 'D-13: רקע h0-open — אטימות %' },
+  'cbg-h2Open-mode': { kind: 'mapped', to: 'page-bg-h2-open-mode', reason: 'D-13: רקע h2-open — מצב (מקור: none)' },
+  'cbg-h2Open-color': { kind: 'mapped', to: 'page-bg-h2-open-color', reason: 'D-13: רקע h2-open — צבע' },
+  'data-cbg-h2Open-img': { kind: 'mapped', to: 'page-bg-h2-open-image', reason: 'D-13: רקע h2-open — נכס' },
+  'cbg-h2Open-opacity': { kind: 'mapped', to: 'page-bg-h2-open-opacity', transform: Number, reason: 'D-13: רקע h2-open — אטימות %' },
   'f-sh-title': { kind: 'mapped', to: 'shaar-title-font', transform: resolveStack, reason: '03.11(ד): גופן כותרת השער (מקור: Lia Sgula → Bellefair המוטמע)' },
   's-sh-title': { kind: 'mapped', to: 'shaar-title-size-pt', transform: parseFloat, reason: '03.11(ד): גודל כותרת השער (מקור: 46)' },
   'f-sh-sub': { kind: 'mapped', to: 'shaar-subtitle-font', transform: resolveStack, reason: '03.11(ד): גופן כותרת־משנה בשער (מקור: Livorna → David Libre)' },
@@ -9916,6 +9959,372 @@ const BINDINGS = [
     "note": "REQ-ORN-08: שקיעת הרקע מכל שולי העמוד (מ״מ→px בתכנון). W-8 (29.11): נכנס לגיאומטריית עיטור הרקע ב-PageModel"
   },
   {
+    "id": "page-bg-regular-mode",
+    "control": "sel-pbg-regular-mode",
+    "panel": "ערכות נושא, שערים ורקעים",
+    "panelKey": "THEMES",
+    "labelHe": "רקע טקסט רגיל — מצב",
+    "type": "enum",
+    "def": "none",
+    "enum": [
+      "none",
+      "color",
+      "texture",
+      "image"
+    ],
+    "min": null,
+    "max": null,
+    "step": null,
+    "note": "D-13: רקע «טקסט רגיל» — מצב (ללא/צבע/מרקם/תמונה)"
+  },
+  {
+    "id": "page-bg-regular-color",
+    "control": "inp-pbg-regular-color",
+    "panel": "ערכות נושא, שערים ורקעים",
+    "panelKey": "THEMES",
+    "labelHe": "רקע טקסט רגיל — צבע",
+    "type": "color",
+    "def": "#f4f1e8",
+    "enum": null,
+    "min": null,
+    "max": null,
+    "step": null,
+    "note": "D-13: רקע «טקסט רגיל» — צבע (במצב color)"
+  },
+  {
+    "id": "page-bg-regular-image",
+    "control": "inp-pbg-regular-image",
+    "panel": "ערכות נושא, שערים ורקעים",
+    "panelKey": "THEMES",
+    "labelHe": "רקע טקסט רגיל — נכס (תמונה/מרקם)",
+    "type": "string",
+    "def": "",
+    "enum": null,
+    "min": null,
+    "max": null,
+    "step": null,
+    "note": "D-13: רקע «טקסט רגיל» — נכס תמונה/מרקם (data-URI / imud: / URL)"
+  },
+  {
+    "id": "page-bg-regular-opacity",
+    "control": "rng-pbg-regular-opacity",
+    "panel": "ערכות נושא, שערים ורקעים",
+    "panelKey": "THEMES",
+    "labelHe": "רקע טקסט רגיל — אטימות %",
+    "type": "number",
+    "def": 15,
+    "enum": null,
+    "min": 0,
+    "max": 100,
+    "step": null,
+    "note": "D-13: רקע «טקסט רגיל» — אטימות באחוזים (100=אטום; כמקור cbg)"
+  },
+  {
+    "id": "page-bg-toc-first-mode",
+    "control": "sel-pbg-toc-first-mode",
+    "panel": "ערכות נושא, שערים ורקעים",
+    "panelKey": "THEMES",
+    "labelHe": "רקע תוכן — ראשון — מצב",
+    "type": "enum",
+    "def": "none",
+    "enum": [
+      "none",
+      "color",
+      "texture",
+      "image"
+    ],
+    "min": null,
+    "max": null,
+    "step": null,
+    "note": "D-13: רקע «תוכן עניינים — עמוד ראשון» — מצב (ללא/צבע/מרקם/תמונה)"
+  },
+  {
+    "id": "page-bg-toc-first-color",
+    "control": "inp-pbg-toc-first-color",
+    "panel": "ערכות נושא, שערים ורקעים",
+    "panelKey": "THEMES",
+    "labelHe": "רקע תוכן — ראשון — צבע",
+    "type": "color",
+    "def": "#f4f1e8",
+    "enum": null,
+    "min": null,
+    "max": null,
+    "step": null,
+    "note": "D-13: רקע «תוכן עניינים — עמוד ראשון» — צבע (במצב color)"
+  },
+  {
+    "id": "page-bg-toc-first-image",
+    "control": "inp-pbg-toc-first-image",
+    "panel": "ערכות נושא, שערים ורקעים",
+    "panelKey": "THEMES",
+    "labelHe": "רקע תוכן — ראשון — נכס (תמונה/מרקם)",
+    "type": "string",
+    "def": "",
+    "enum": null,
+    "min": null,
+    "max": null,
+    "step": null,
+    "note": "D-13: רקע «תוכן עניינים — עמוד ראשון» — נכס תמונה/מרקם (data-URI / imud: / URL)"
+  },
+  {
+    "id": "page-bg-toc-first-opacity",
+    "control": "rng-pbg-toc-first-opacity",
+    "panel": "ערכות נושא, שערים ורקעים",
+    "panelKey": "THEMES",
+    "labelHe": "רקע תוכן — ראשון — אטימות %",
+    "type": "number",
+    "def": 15,
+    "enum": null,
+    "min": 0,
+    "max": 100,
+    "step": null,
+    "note": "D-13: רקע «תוכן עניינים — עמוד ראשון» — אטימות באחוזים (100=אטום; כמקור cbg)"
+  },
+  {
+    "id": "page-bg-toc-last-mode",
+    "control": "sel-pbg-toc-last-mode",
+    "panel": "ערכות נושא, שערים ורקעים",
+    "panelKey": "THEMES",
+    "labelHe": "רקע תוכן — אחרון — מצב",
+    "type": "enum",
+    "def": "none",
+    "enum": [
+      "none",
+      "color",
+      "texture",
+      "image"
+    ],
+    "min": null,
+    "max": null,
+    "step": null,
+    "note": "D-13: רקע «תוכן עניינים — עמוד אחרון» — מצב (ללא/צבע/מרקם/תמונה)"
+  },
+  {
+    "id": "page-bg-toc-last-color",
+    "control": "inp-pbg-toc-last-color",
+    "panel": "ערכות נושא, שערים ורקעים",
+    "panelKey": "THEMES",
+    "labelHe": "רקע תוכן — אחרון — צבע",
+    "type": "color",
+    "def": "#f4f1e8",
+    "enum": null,
+    "min": null,
+    "max": null,
+    "step": null,
+    "note": "D-13: רקע «תוכן עניינים — עמוד אחרון» — צבע (במצב color)"
+  },
+  {
+    "id": "page-bg-toc-last-image",
+    "control": "inp-pbg-toc-last-image",
+    "panel": "ערכות נושא, שערים ורקעים",
+    "panelKey": "THEMES",
+    "labelHe": "רקע תוכן — אחרון — נכס (תמונה/מרקם)",
+    "type": "string",
+    "def": "",
+    "enum": null,
+    "min": null,
+    "max": null,
+    "step": null,
+    "note": "D-13: רקע «תוכן עניינים — עמוד אחרון» — נכס תמונה/מרקם (data-URI / imud: / URL)"
+  },
+  {
+    "id": "page-bg-toc-last-opacity",
+    "control": "rng-pbg-toc-last-opacity",
+    "panel": "ערכות נושא, שערים ורקעים",
+    "panelKey": "THEMES",
+    "labelHe": "רקע תוכן — אחרון — אטימות %",
+    "type": "number",
+    "def": 15,
+    "enum": null,
+    "min": 0,
+    "max": 100,
+    "step": null,
+    "note": "D-13: רקע «תוכן עניינים — עמוד אחרון» — אטימות באחוזים (100=אטום; כמקור cbg)"
+  },
+  {
+    "id": "page-bg-toc-regular-mode",
+    "control": "sel-pbg-toc-regular-mode",
+    "panel": "ערכות נושא, שערים ורקעים",
+    "panelKey": "THEMES",
+    "labelHe": "רקע תוכן — רגיל — מצב",
+    "type": "enum",
+    "def": "none",
+    "enum": [
+      "none",
+      "color",
+      "texture",
+      "image"
+    ],
+    "min": null,
+    "max": null,
+    "step": null,
+    "note": "D-13: רקע «תוכן עניינים — עמוד רגיל» — מצב (ללא/צבע/מרקם/תמונה)"
+  },
+  {
+    "id": "page-bg-toc-regular-color",
+    "control": "inp-pbg-toc-regular-color",
+    "panel": "ערכות נושא, שערים ורקעים",
+    "panelKey": "THEMES",
+    "labelHe": "רקע תוכן — רגיל — צבע",
+    "type": "color",
+    "def": "#f4f1e8",
+    "enum": null,
+    "min": null,
+    "max": null,
+    "step": null,
+    "note": "D-13: רקע «תוכן עניינים — עמוד רגיל» — צבע (במצב color)"
+  },
+  {
+    "id": "page-bg-toc-regular-image",
+    "control": "inp-pbg-toc-regular-image",
+    "panel": "ערכות נושא, שערים ורקעים",
+    "panelKey": "THEMES",
+    "labelHe": "רקע תוכן — רגיל — נכס (תמונה/מרקם)",
+    "type": "string",
+    "def": "",
+    "enum": null,
+    "min": null,
+    "max": null,
+    "step": null,
+    "note": "D-13: רקע «תוכן עניינים — עמוד רגיל» — נכס תמונה/מרקם (data-URI / imud: / URL)"
+  },
+  {
+    "id": "page-bg-toc-regular-opacity",
+    "control": "rng-pbg-toc-regular-opacity",
+    "panel": "ערכות נושא, שערים ורקעים",
+    "panelKey": "THEMES",
+    "labelHe": "רקע תוכן — רגיל — אטימות %",
+    "type": "number",
+    "def": 15,
+    "enum": null,
+    "min": 0,
+    "max": 100,
+    "step": null,
+    "note": "D-13: רקע «תוכן עניינים — עמוד רגיל» — אטימות באחוזים (100=אטום; כמקור cbg)"
+  },
+  {
+    "id": "page-bg-h0-open-mode",
+    "control": "sel-pbg-h0-open-mode",
+    "panel": "ערכות נושא, שערים ורקעים",
+    "panelKey": "THEMES",
+    "labelHe": "רקע פתיחת H0 — מצב",
+    "type": "enum",
+    "def": "none",
+    "enum": [
+      "none",
+      "color",
+      "texture",
+      "image"
+    ],
+    "min": null,
+    "max": null,
+    "step": null,
+    "note": "D-13: רקע «פתיחת H0 (הקדמה)» — מצב (ללא/צבע/מרקם/תמונה)"
+  },
+  {
+    "id": "page-bg-h0-open-color",
+    "control": "inp-pbg-h0-open-color",
+    "panel": "ערכות נושא, שערים ורקעים",
+    "panelKey": "THEMES",
+    "labelHe": "רקע פתיחת H0 — צבע",
+    "type": "color",
+    "def": "#f4f1e8",
+    "enum": null,
+    "min": null,
+    "max": null,
+    "step": null,
+    "note": "D-13: רקע «פתיחת H0 (הקדמה)» — צבע (במצב color)"
+  },
+  {
+    "id": "page-bg-h0-open-image",
+    "control": "inp-pbg-h0-open-image",
+    "panel": "ערכות נושא, שערים ורקעים",
+    "panelKey": "THEMES",
+    "labelHe": "רקע פתיחת H0 — נכס (תמונה/מרקם)",
+    "type": "string",
+    "def": "",
+    "enum": null,
+    "min": null,
+    "max": null,
+    "step": null,
+    "note": "D-13: רקע «פתיחת H0 (הקדמה)» — נכס תמונה/מרקם (data-URI / imud: / URL)"
+  },
+  {
+    "id": "page-bg-h0-open-opacity",
+    "control": "rng-pbg-h0-open-opacity",
+    "panel": "ערכות נושא, שערים ורקעים",
+    "panelKey": "THEMES",
+    "labelHe": "רקע פתיחת H0 — אטימות %",
+    "type": "number",
+    "def": 15,
+    "enum": null,
+    "min": 0,
+    "max": 100,
+    "step": null,
+    "note": "D-13: רקע «פתיחת H0 (הקדמה)» — אטימות באחוזים (100=אטום; כמקור cbg)"
+  },
+  {
+    "id": "page-bg-h2-open-mode",
+    "control": "sel-pbg-h2-open-mode",
+    "panel": "ערכות נושא, שערים ורקעים",
+    "panelKey": "THEMES",
+    "labelHe": "רקע פתיחת H2 — מצב",
+    "type": "enum",
+    "def": "none",
+    "enum": [
+      "none",
+      "color",
+      "texture",
+      "image"
+    ],
+    "min": null,
+    "max": null,
+    "step": null,
+    "note": "D-13: רקע «פתיחת H2 (סימן)» — מצב (ללא/צבע/מרקם/תמונה)"
+  },
+  {
+    "id": "page-bg-h2-open-color",
+    "control": "inp-pbg-h2-open-color",
+    "panel": "ערכות נושא, שערים ורקעים",
+    "panelKey": "THEMES",
+    "labelHe": "רקע פתיחת H2 — צבע",
+    "type": "color",
+    "def": "#f4f1e8",
+    "enum": null,
+    "min": null,
+    "max": null,
+    "step": null,
+    "note": "D-13: רקע «פתיחת H2 (סימן)» — צבע (במצב color)"
+  },
+  {
+    "id": "page-bg-h2-open-image",
+    "control": "inp-pbg-h2-open-image",
+    "panel": "ערכות נושא, שערים ורקעים",
+    "panelKey": "THEMES",
+    "labelHe": "רקע פתיחת H2 — נכס (תמונה/מרקם)",
+    "type": "string",
+    "def": "",
+    "enum": null,
+    "min": null,
+    "max": null,
+    "step": null,
+    "note": "D-13: רקע «פתיחת H2 (סימן)» — נכס תמונה/מרקם (data-URI / imud: / URL)"
+  },
+  {
+    "id": "page-bg-h2-open-opacity",
+    "control": "rng-pbg-h2-open-opacity",
+    "panel": "ערכות נושא, שערים ורקעים",
+    "panelKey": "THEMES",
+    "labelHe": "רקע פתיחת H2 — אטימות %",
+    "type": "number",
+    "def": 15,
+    "enum": null,
+    "min": 0,
+    "max": 100,
+    "step": null,
+    "note": "D-13: רקע «פתיחת H2 (סימן)» — אטימות באחוזים (100=אטום; כמקור cbg)"
+  },
+  {
     "id": "imud-shaar-main",
     "control": "inp-imud-shaar-main",
     "panel": "ערכות נושא, שערים ורקעים",
@@ -13640,8 +14049,18 @@ function renderModelDecoration(d, doc, diags) {
     const uri = (ink.ref ? (resolveAssetRef(ink.ref) || {}).uri : null) || ink.uri || (d.image ? (resolveAssetRef(d.image) || {}).uri : null);
     if (uri) {
       el.style.backgroundImage = `url("${uri}")`;
-      el.style.backgroundSize = '100% 100%';
-      el.style.backgroundRepeat = 'no-repeat';
+      // **D-13:** התאמת רקע מהמודל — tile (מרקם: ריצוף בגודל הטבעי) כמו
+      // ההרכבה ב-PDF; ברירת המחדל הוותיקה 100% 100% (מתיחה לתיבה).
+      if (ink.fit === 'tile') {
+        el.style.backgroundSize = 'auto';
+        el.style.backgroundRepeat = 'repeat';
+        el.style.backgroundPosition = '0 0';
+      } else {
+        el.style.backgroundSize = '100% 100%';
+        el.style.backgroundRepeat = 'no-repeat';
+      }
+      // **D-13:** אטימות הרקע — שקול לערבוב מעל לבן בהרכבת הרסטר ב-PDF
+      if (ink.opacity != null) el.style.opacity = String(Math.max(0, Math.min(1, Number(ink.opacity))));
     } else {
       el.dataset.inkMissing = '1';
       diags.push({ kind: 'pmr-decoration-ink-missing', ornId: d.ornId || null, slot: d.slot || null });
@@ -27160,7 +27579,9 @@ async function imageUriToJpeg(uri, outW, outH) {
  *  (ראו rasterizeMainProcessInks): שם מרוכבות כל שכבות הרקע עם שקיפות אמיתית
  *  לפני ההטמעה (ממצא 3.1 של ביקורת 29.11 — JPEG שרוף-לבן כיסה את שכבת
  *  התמונה שמתחת לטקסטורה). ה-Worker אינו מרסטר אותם עוד. */
-const BACKGROUND_SLOTS = new Set(['page-background', 'page-texture']);
+const BACKGROUND_SLOTS = new Set(['page-background', 'page-texture',
+  // **D-13 (G-4):** רקעים לפי תפקיד עמוד — מצטרפים לאותה מחסנית הרכבה
+  'page-bg-regular', 'page-bg-toc-first', 'page-bg-toc-last', 'page-bg-toc-regular', 'page-bg-h0-open', 'page-bg-h2-open']);
 
 /** ריסטוריזציה של כל עיטורי המודל בצד ה-Worker (SVG-ink בלבד — שערים/עיטורים
  *  שהפענוח הווקטורי אינו מסוגל להם). דיו-תמונה של רקעי עמודים אינו כאן —
@@ -27288,7 +27709,10 @@ async function rasterizeSvgBackgroundInks(model, opts = {}) {
       const base = layers[0].d; // התיבה של השכבה התחתונה (כולן חולקות אותה מהחותמת)
       const W = Math.max(1, Math.round(Number(base.w) * scale));
       const H = Math.max(1, Math.round(Number(base.h) * scale));
-      const stackKey = layers.map((l) => l.d.ink.uri.length + '|' + simpleHash(l.d.ink.uri)).join('||') + '|' + W + 'x' + H;
+      const stackKey = layers.map((l) => l.d.ink.uri.length + '|' + simpleHash(l.d.ink.uri)
+        // **D-13:** אטימות/התאמה משנות את ההרכבה — חלק מהמפתח
+        + '|' + (l.d.ink.opacity != null ? l.d.ink.opacity : 1) + '|' + (l.d.ink.fit || '')
+      ).join('||') + '|' + W + 'x' + H;
       let composited = null;
       if (cache.has('#stack|' + stackKey)) {
         composited = cache.get('#stack|' + stackKey);
@@ -27311,7 +27735,22 @@ async function rasterizeSvgBackgroundInks(model, opts = {}) {
               // מתיחה לתיבת השכבה ביחס לתיבת הבסיס — כמו background-size:100% 100%
               const lx = (Number(layer.d.x) - Number(base.x)) * scale;
               const ly = (Number(layer.d.y) - Number(base.y)) * scale;
-              ctx.drawImage(img, Math.round(lx), Math.round(ly), Math.round(Number(layer.d.w) * scale), Math.round(Number(layer.d.h) * scale));
+              // **D-13:** אטימות השכבה (ערבוב מעל לבן — שקול ל-CSS opacity ב-DOM)
+              const la = (layer.d.ink.opacity != null) ? Math.max(0, Math.min(1, Number(layer.d.ink.opacity))) : 1;
+              if (la !== 1) ctx.globalAlpha = la;
+              if (layer.d.ink.fit === 'tile' && img.naturalWidth > 0 && img.naturalHeight > 0) {
+                // **D-13 (מרקם):** ריצוף בגודל הטבעי של התמונה — כמו background-repeat
+                const tw = img.naturalWidth * scale, th = img.naturalHeight * scale;
+                const lw = Number(layer.d.w) * scale, lh = Number(layer.d.h) * scale;
+                for (let ty = ly; ty < ly + lh; ty += th) {
+                  for (let tx = lx; tx < lx + lw; tx += tw) {
+                    ctx.drawImage(img, Math.round(tx), Math.round(ty), Math.round(tw), Math.round(th));
+                  }
+                }
+              } else {
+                ctx.drawImage(img, Math.round(lx), Math.round(ly), Math.round(Number(layer.d.w) * scale), Math.round(Number(layer.d.h) * scale));
+              }
+              if (la !== 1) ctx.globalAlpha = 1;
               drewAny = true;
             }
           }

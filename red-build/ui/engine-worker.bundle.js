@@ -580,6 +580,7 @@ var __paths = {
   "src/engine/layout/structural-stamps.js|../decoration/ornament-plan": "src/engine/decoration/ornament-plan.js",
   "src/engine/layout/structural-stamps.js|../decoration/page-decorations": "src/engine/decoration/page-decorations.js",
   "src/engine/layout/structural-stamps.js|../decoration/asset-registry": "src/engine/decoration/asset-registry.js",
+  "src/engine/layout/structural-stamps.js|../decoration/page-decorations": "src/engine/decoration/page-decorations.js",
   "src/engine/layout/structural-stamps.js|../decoration/gate-design": "src/engine/decoration/gate-design.js",
   "src/engine/decoration/page-decorations.js|../layout/page-templates": "src/engine/layout/page-templates.js",
   "src/engine/decoration/gate-design.js|../layout/page-templates": "src/engine/layout/page-templates.js",
@@ -3350,6 +3351,34 @@ const registry = [
   K('background-image', 'string', '', P.THEMES, 'inp-bg-image', ['decoration/page-decorations', 'layout/structural-stamps'], 'fx:bg-image', { note: 'REQ-ORN-08: תמונת רקע (data-URI / הפנית imud: / URL). W-8 (29.11): עיטור page-background ב-PageModel — מוצג ב-DOM וב-HTML ומוטמע ל-PDF כרסטר JPEG (svg-raster)' }),
   K('background-texture', 'string', '', P.THEMES, 'inp-bg-texture', ['decoration/page-decorations', 'layout/structural-stamps'], 'fx:bg-texture', { note: 'REQ-ORN-08: טקסטורת רקע מעל תמונת הרקע. W-8 (29.11): עיטור page-texture ב-PageModel — אותם שלושה יעדים' }),
   K('background-inset-mm', 'number', 0, P.THEMES, 'rng-bg-inset', ['decoration/page-decorations', 'layout/structural-stamps'], 'fx:bg-inset', { min: 0, max: 30, note: 'REQ-ORN-08: שקיעת הרקע מכל שולי העמוד (מ״מ→px בתכנון). W-8 (29.11): נכנס לגיאומטריית עיטור הרקע ב-PageModel' }),
+  // **D-13 (G-4 / R-33 / פניות V20): רקע לפי 6 תפקידי עמוד × 4 מצבים (ללא/צבע/מרקם/תמונה
+  // עם שקיפות).** ברירת המחדל none בכולם = הפלט של היום. מקור השמות: cbg-<role>-* של
+  // המקור (regular/h0Open/h2Open — ממופה בייבוא); תפקידי תוכן-העניינים חדשים (V20).
+  // צרכן יחיד: stampPageBackgrounds (structural-stamps) — החלטת התפקיד ב-page-decorations.
+  K('page-bg-regular-mode', 'enum', 'none', P.THEMES, 'sel-pbg-regular-mode', ['layout/structural-stamps'], 'fx:pbg-regular-mode', { enum: ['none', 'color', 'texture', 'image'], note: 'D-13: רקע «טקסט רגיל» — מצב (ללא/צבע/מרקם/תמונה)' }),
+  K('page-bg-regular-color', 'color', '#f4f1e8', P.THEMES, 'inp-pbg-regular-color', ['layout/structural-stamps'], 'fx:pbg-regular-color', { note: 'D-13: רקע «טקסט רגיל» — צבע (במצב color)' }),
+  K('page-bg-regular-image', 'string', '', P.THEMES, 'inp-pbg-regular-image', ['layout/structural-stamps'], 'fx:pbg-regular-image', { note: 'D-13: רקע «טקסט רגיל» — נכס תמונה/מרקם (data-URI / imud: / URL)' }),
+  K('page-bg-regular-opacity', 'number', 15, P.THEMES, 'rng-pbg-regular-opacity', ['layout/structural-stamps'], 'fx:pbg-regular-opacity', { min: 0, max: 100, note: 'D-13: רקע «טקסט רגיל» — אטימות באחוזים (100=אטום; כמקור cbg)' }),
+  K('page-bg-toc-first-mode', 'enum', 'none', P.THEMES, 'sel-pbg-toc-first-mode', ['layout/structural-stamps'], 'fx:pbg-toc-first-mode', { enum: ['none', 'color', 'texture', 'image'], note: 'D-13: רקע «תוכן עניינים — עמוד ראשון» — מצב (ללא/צבע/מרקם/תמונה)' }),
+  K('page-bg-toc-first-color', 'color', '#f4f1e8', P.THEMES, 'inp-pbg-toc-first-color', ['layout/structural-stamps'], 'fx:pbg-toc-first-color', { note: 'D-13: רקע «תוכן עניינים — עמוד ראשון» — צבע (במצב color)' }),
+  K('page-bg-toc-first-image', 'string', '', P.THEMES, 'inp-pbg-toc-first-image', ['layout/structural-stamps'], 'fx:pbg-toc-first-image', { note: 'D-13: רקע «תוכן עניינים — עמוד ראשון» — נכס תמונה/מרקם (data-URI / imud: / URL)' }),
+  K('page-bg-toc-first-opacity', 'number', 15, P.THEMES, 'rng-pbg-toc-first-opacity', ['layout/structural-stamps'], 'fx:pbg-toc-first-opacity', { min: 0, max: 100, note: 'D-13: רקע «תוכן עניינים — עמוד ראשון» — אטימות באחוזים (100=אטום; כמקור cbg)' }),
+  K('page-bg-toc-last-mode', 'enum', 'none', P.THEMES, 'sel-pbg-toc-last-mode', ['layout/structural-stamps'], 'fx:pbg-toc-last-mode', { enum: ['none', 'color', 'texture', 'image'], note: 'D-13: רקע «תוכן עניינים — עמוד אחרון» — מצב (ללא/צבע/מרקם/תמונה)' }),
+  K('page-bg-toc-last-color', 'color', '#f4f1e8', P.THEMES, 'inp-pbg-toc-last-color', ['layout/structural-stamps'], 'fx:pbg-toc-last-color', { note: 'D-13: רקע «תוכן עניינים — עמוד אחרון» — צבע (במצב color)' }),
+  K('page-bg-toc-last-image', 'string', '', P.THEMES, 'inp-pbg-toc-last-image', ['layout/structural-stamps'], 'fx:pbg-toc-last-image', { note: 'D-13: רקע «תוכן עניינים — עמוד אחרון» — נכס תמונה/מרקם (data-URI / imud: / URL)' }),
+  K('page-bg-toc-last-opacity', 'number', 15, P.THEMES, 'rng-pbg-toc-last-opacity', ['layout/structural-stamps'], 'fx:pbg-toc-last-opacity', { min: 0, max: 100, note: 'D-13: רקע «תוכן עניינים — עמוד אחרון» — אטימות באחוזים (100=אטום; כמקור cbg)' }),
+  K('page-bg-toc-regular-mode', 'enum', 'none', P.THEMES, 'sel-pbg-toc-regular-mode', ['layout/structural-stamps'], 'fx:pbg-toc-regular-mode', { enum: ['none', 'color', 'texture', 'image'], note: 'D-13: רקע «תוכן עניינים — עמוד רגיל» — מצב (ללא/צבע/מרקם/תמונה)' }),
+  K('page-bg-toc-regular-color', 'color', '#f4f1e8', P.THEMES, 'inp-pbg-toc-regular-color', ['layout/structural-stamps'], 'fx:pbg-toc-regular-color', { note: 'D-13: רקע «תוכן עניינים — עמוד רגיל» — צבע (במצב color)' }),
+  K('page-bg-toc-regular-image', 'string', '', P.THEMES, 'inp-pbg-toc-regular-image', ['layout/structural-stamps'], 'fx:pbg-toc-regular-image', { note: 'D-13: רקע «תוכן עניינים — עמוד רגיל» — נכס תמונה/מרקם (data-URI / imud: / URL)' }),
+  K('page-bg-toc-regular-opacity', 'number', 15, P.THEMES, 'rng-pbg-toc-regular-opacity', ['layout/structural-stamps'], 'fx:pbg-toc-regular-opacity', { min: 0, max: 100, note: 'D-13: רקע «תוכן עניינים — עמוד רגיל» — אטימות באחוזים (100=אטום; כמקור cbg)' }),
+  K('page-bg-h0-open-mode', 'enum', 'none', P.THEMES, 'sel-pbg-h0-open-mode', ['layout/structural-stamps'], 'fx:pbg-h0-open-mode', { enum: ['none', 'color', 'texture', 'image'], note: 'D-13: רקע «פתיחת H0 (הקדמה)» — מצב (ללא/צבע/מרקם/תמונה)' }),
+  K('page-bg-h0-open-color', 'color', '#f4f1e8', P.THEMES, 'inp-pbg-h0-open-color', ['layout/structural-stamps'], 'fx:pbg-h0-open-color', { note: 'D-13: רקע «פתיחת H0 (הקדמה)» — צבע (במצב color)' }),
+  K('page-bg-h0-open-image', 'string', '', P.THEMES, 'inp-pbg-h0-open-image', ['layout/structural-stamps'], 'fx:pbg-h0-open-image', { note: 'D-13: רקע «פתיחת H0 (הקדמה)» — נכס תמונה/מרקם (data-URI / imud: / URL)' }),
+  K('page-bg-h0-open-opacity', 'number', 15, P.THEMES, 'rng-pbg-h0-open-opacity', ['layout/structural-stamps'], 'fx:pbg-h0-open-opacity', { min: 0, max: 100, note: 'D-13: רקע «פתיחת H0 (הקדמה)» — אטימות באחוזים (100=אטום; כמקור cbg)' }),
+  K('page-bg-h2-open-mode', 'enum', 'none', P.THEMES, 'sel-pbg-h2-open-mode', ['layout/structural-stamps'], 'fx:pbg-h2-open-mode', { enum: ['none', 'color', 'texture', 'image'], note: 'D-13: רקע «פתיחת H2 (סימן)» — מצב (ללא/צבע/מרקם/תמונה)' }),
+  K('page-bg-h2-open-color', 'color', '#f4f1e8', P.THEMES, 'inp-pbg-h2-open-color', ['layout/structural-stamps'], 'fx:pbg-h2-open-color', { note: 'D-13: רקע «פתיחת H2 (סימן)» — צבע (במצב color)' }),
+  K('page-bg-h2-open-image', 'string', '', P.THEMES, 'inp-pbg-h2-open-image', ['layout/structural-stamps'], 'fx:pbg-h2-open-image', { note: 'D-13: רקע «פתיחת H2 (סימן)» — נכס תמונה/מרקם (data-URI / imud: / URL)' }),
+  K('page-bg-h2-open-opacity', 'number', 15, P.THEMES, 'rng-pbg-h2-open-opacity', ['layout/structural-stamps'], 'fx:pbg-h2-open-opacity', { min: 0, max: 100, note: 'D-13: רקע «פתיחת H2 (סימן)» — אטימות באחוזים (100=אטום; כמקור cbg)' }),
 
   // ---- נכסי הפרויקט המקורי IMUD_TORANI (03.11, EXT-14 — הטמעה) ----
   // הערכים הם הפניות 'imud:<collection>:<id>' — נפתרות בזמן רינדור דרך asset-registry.
@@ -22557,7 +22586,9 @@ function projectPage(page, settings, apiOrOpts) {
     // המידע (מוקרנים לפני כן), והמיפוי מעל תוכנית העמוד מחק אותם בכל עמוד
     // שיש לו עיטורי תוכנית (למשל כלל כותרת) — תיבת המידע נעלמה מה-PDF.
     out.decorations = [...(out.decorations || []), ...page.decorations.map((d) => {
-      const ink = d.image ? { type: 'image', uri: d.image } : ornamentInk(d.kindStyle);
+      // **D-13:** דיו מפורש מהתוכנית (d.ink — רקעי תפקידים: rect בצבע מעורבב /
+      // image עם אטימות+התאמה) גובר על הספרייה — מקור יחיד לשני המקרינים.
+      const ink = d.image ? { type: 'image', uri: d.image } : (d.ink ? d.ink : ornamentInk(d.kindStyle));
       let paint = null;
       let pdfOps = null;
       if (ink && ink.type === 'svg') {
@@ -29802,31 +29833,62 @@ const { planBackground } = require('../decoration/page-decorations');
 const { resolveAssetRef } = require('../decoration/asset-registry');
 
 function stampPageBackgrounds(pages, settings) {
-  // יציאה מוקדמת — אין אף רקע מוגדר (ברירת המחדל של שני שדות התוכן: ריק)
-  if (!(settings['background-image'] || '') && !(settings['background-texture'] || '')) return 0;
+  const { planBackground, backgroundRoleForPage, planRoleBackground } = require('../decoration/page-decorations');
   let placed = 0;
-  for (const page of pages) {
+  // **D-13:** גבולות רצף עמודי תוכן-העניינים (ראשון/אחרון) — לתפקידי הרקע
+  let firstToc = -1, lastToc = -1;
+  for (let i = 0; i < pages.length; i++) {
+    if (pages[i] && /^toc-/.test(pages[i].type || '')) { if (firstToc < 0) firstToc = i; lastToc = i; }
+  }
+  for (let i = 0; i < pages.length; i++) {
+    const page = pages[i];
     if (!page || !page.template) continue;
     if (page.type === 'shaar-main' || page.type === 'shaar-sub' || page.type === 'shaar-back') continue;
-    const bg = planBackground(page, settings); // SSOT: התאמת מחלקה + inset (מ"מ→px)
-    if (!bg) continue; // הרקע שייך למחלקת-עמוד אחרת (background-page-type)
-    const tpl = page.template;
-    const inset = Math.max(0, Math.round(bg.insetPx));
-    const w = Math.max(1, tpl.width - inset * 2);
-    const h = Math.max(1, tpl.height - inset * 2);
-    const mk = (slot, zOrder, ref) => {
-      const resolved = resolveAssetRef(ref);
-      return {
-        slot, kind: slot,
-        x: inset, y: inset, w, h,
-        image: (resolved && resolved.uri) || ref, // imud:←data-URI; ערך קיים כמו שהוא
-        zOrder, // שלילי — מתחת לכל דיו אחר (גם ב-DOM וגם: רסטרים נצבעים ראשונים ב-PDF)
-        source: 'page-background'
-      };
-    };
     const fresh = [];
-    if (bg.image) fresh.push(mk('page-background', -12, bg.image));
-    if (bg.texture) fresh.push(mk('page-texture', -11, bg.texture)); // הטקסטורה מעל התמונה
+    // (א) **הרקע הוותיק (W-8, REQ-ORN-08)** — מחלקת עמוד אחת (background-page-type);
+    // ללא שינוי התנהגות: ריק בברירות המחדל ⇒ כלום.
+    const bg = planBackground(page, settings); // SSOT: התאמת מחלקה + inset (מ"מ→px)
+    if (bg) {
+      const tpl = page.template;
+      const inset = Math.max(0, Math.round(bg.insetPx));
+      const w = Math.max(1, tpl.width - inset * 2);
+      const h = Math.max(1, tpl.height - inset * 2);
+      const mk = (slot, zOrder, ref) => {
+        const resolved = resolveAssetRef(ref);
+        return {
+          slot, kind: slot,
+          x: inset, y: inset, w, h,
+          image: (resolved && resolved.uri) || ref, // imud:←data-URI; ערך קיים כמו שהוא
+          zOrder, // שלילי — מתחת לכל דיו אחר (גם ב-DOM וגם: רסטרים נצבעים ראשונים ב-PDF)
+          source: 'page-background'
+        };
+      };
+      if (bg.image) fresh.push(mk('page-background', -12, bg.image));
+      if (bg.texture) fresh.push(mk('page-texture', -11, bg.texture)); // הטקסטורה מעל התמונה
+    }
+    // (ב) **D-13 (G-4):** רקע לפי תפקיד העמוד — 6 תפקידים × 4 מצבים. ברירת
+    // המחדל none בכולם ⇒ ללא שינוי פלט. color: דיו rect אחיד (הצבע מעורבב
+    // מעל לבן בתכנון — תצוגה=PDF מבנית); texture/image: דיו תמונה עם
+    // אטימות+התאמה (tile/fill) — ההרכבה ב-PDF וה-DOM שווי-ערך מעל לבן.
+    const role = backgroundRoleForPage(page, i, firstToc, lastToc);
+    const rbg = role ? planRoleBackground(role, settings) : null;
+    if (rbg) {
+      const W = page.template.width, H = page.template.height;
+      if (rbg.mode === 'color') {
+        fresh.push({
+          slot: `page-bg-${role}`, kind: 'page-bg-color',
+          x: 0, y: 0, w: W, h: H, zOrder: -12,
+          ink: { type: 'rect', color: rbg.color }, source: 'page-background'
+        });
+      } else {
+        fresh.push({
+          slot: `page-bg-${role}`, kind: 'page-bg-image',
+          x: 0, y: 0, w: W, h: H, image: rbg.image, zOrder: -12,
+          ink: { type: 'image', uri: rbg.image, opacity: rbg.opacity, fit: rbg.fit },
+          source: 'page-background'
+        });
+      }
+    }
     if (fresh.length) {
       page.decorations = Array.isArray(page.decorations) ? page.decorations : [];
       page.decorations.unshift(...fresh); // ראשונים במערך = סדר ציור עקבי בהקרנות
@@ -29895,6 +29957,52 @@ const SHAAR_BACK_SEGMENTS = ['frame', 'title-box', 'body-box', 'footer-ornament'
 
 /** 3 סוגי העמודים לרקעים (REQ-ORN-08). */
 const BACKGROUND_PAGE_CLASSES = ['regular', 'preface-open', 'sign-open'];
+
+/** **D-13 (G-4 / R-33 / פניות V20):** 6 תפקידי עמוד לרקעים. */
+const BACKGROUND_ROLES = ['regular', 'toc-first', 'toc-last', 'toc-regular', 'h0-open', 'h2-open'];
+
+/** **D-13:** תפקיד הרקע של עמוד — מקור יחיד: עמודי תוכן-העניינים (toc-*) לפי
+ * גבולות הרצף (ראשון/אחרון/רגיל — ראשון גובר כשהתוכן עמוד אחד); פתיחת H0
+ * ‏(preface+chapterOpening); פתיחת H2 ‏(sign-open); כל השאר — טקסט רגיל.
+ * עמודי שער נפסלים בחותמת עצמם (כמו הרקע הוותיק). */
+function backgroundRoleForPage(page, index, firstToc, lastToc) {
+  const t = (page && page.type) || '';
+  if (/^toc-/.test(t)) {
+    if (firstToc >= 0 && index === firstToc) return 'toc-first';
+    if (lastToc >= 0 && index === lastToc) return 'toc-last';
+    return 'toc-regular';
+  }
+  if (t === 'preface' && page.chapterOpening) return 'h0-open';
+  if (t === 'sign-open') return 'h2-open';
+  return 'regular';
+}
+
+/** **D-13:** תכנון רקע לפי תפקיד — 4 מצבים (none/color/texture/image).
+ * ‏color: הצבע מעורבב מעל לבן (בסיס העמוד) לפי האטימות עוד בתכנון — דיו
+ * אחיד וזהה בדיוק בתצוגה וב-PDF (אין צורך בערוץ אלפא נפרד). texture/image:
+ * הנכס עם אטימות (ערבוב בהרכבת הרסטר ב-PDF; ‏CSS opacity ב-DOM — שווי־ערך
+ * מעל לבן) והתאמה (fit): ‏tile למרקם (ריצוף בגודל הטבעי) ‏/ fill לתמונה.
+ * @returns {{mode:string,color:number[]|null,image:string|null,opacity:number,fit:string|null}|null}
+ * ‏null = אין רקע (כולל mode=none — ברירת המחדל שומרת את הפלט). */
+function planRoleBackground(role, settings) {
+  const mode = settings[`page-bg-${role}-mode`];
+  if (mode !== 'color' && mode !== 'texture' && mode !== 'image') return null;
+  const pct = Number(settings[`page-bg-${role}-opacity`]);
+  const a = Math.max(0, Math.min(1, (Number.isFinite(pct) ? pct : 15) / 100));
+  if (mode === 'color') {
+    const m = /^#?([0-9a-fA-F]{6})$/.exec(String(settings[`page-bg-${role}-color`] || '').trim());
+    if (!m) return null;
+    const n = parseInt(m[1], 16);
+    const blend = (v) => 1 - (1 - v) * a; // ערבוב מעל לבן — אותו דיו בשני המקרינים
+    return {
+      mode, color: [blend(((n >> 16) & 255) / 255), blend(((n >> 8) & 255) / 255), blend((n & 255) / 255)],
+      image: null, opacity: a, fit: null
+    };
+  }
+  const image = settings[`page-bg-${role}-image`] || '';
+  if (!image) return null;
+  return { mode, color: null, image, opacity: a, fit: mode === 'texture' ? 'tile' : 'fill' };
+}
 
 const { MM_TO_PX } = require('../layout/page-templates');
 
@@ -30001,7 +30109,8 @@ function applyDecorationSlots(rootEl, doc, slots) {
 
 module.exports = {
   planDecorations, applyDecorationSlots, planBackground, backgroundClassForPage,
-  SHAAR_BACK_SEGMENTS, BACKGROUND_PAGE_CLASSES
+  backgroundRoleForPage, planRoleBackground,
+  SHAAR_BACK_SEGMENTS, BACKGROUND_PAGE_CLASSES, BACKGROUND_ROLES
 };
 
 };
@@ -35961,8 +36070,18 @@ function renderModelDecoration(d, doc, diags) {
     const uri = (ink.ref ? (resolveAssetRef(ink.ref) || {}).uri : null) || ink.uri || (d.image ? (resolveAssetRef(d.image) || {}).uri : null);
     if (uri) {
       el.style.backgroundImage = `url("${uri}")`;
-      el.style.backgroundSize = '100% 100%';
-      el.style.backgroundRepeat = 'no-repeat';
+      // **D-13:** התאמת רקע מהמודל — tile (מרקם: ריצוף בגודל הטבעי) כמו
+      // ההרכבה ב-PDF; ברירת המחדל הוותיקה 100% 100% (מתיחה לתיבה).
+      if (ink.fit === 'tile') {
+        el.style.backgroundSize = 'auto';
+        el.style.backgroundRepeat = 'repeat';
+        el.style.backgroundPosition = '0 0';
+      } else {
+        el.style.backgroundSize = '100% 100%';
+        el.style.backgroundRepeat = 'no-repeat';
+      }
+      // **D-13:** אטימות הרקע — שקול לערבוב מעל לבן בהרכבת הרסטר ב-PDF
+      if (ink.opacity != null) el.style.opacity = String(Math.max(0, Math.min(1, Number(ink.opacity))));
     } else {
       el.dataset.inkMissing = '1';
       diags.push({ kind: 'pmr-decoration-ink-missing', ornId: d.ornId || null, slot: d.slot || null });
@@ -39084,6 +39203,21 @@ const DISPOSITIONS = {
   // **D-03 (Q-N9/D-124ד):** מתג עורך תיבות השער של המקור — ממופה לרישום כמו שאר
   // מתגי השער; ברירת המחדל ברישום זהה למקור (true) ⇒ שני הנתיבים זהים.
   'enable-shaar-box-editor': { kind: 'mapped', to: 'enable-shaar-box-editor', transform: (v) => v !== false && v !== 'false', reason: 'D-03: עורך תיבות השער (ממשק בלבד) — ברירת מחדל true כמקור' },
+  // **D-13 (G-4/R-33):** רקעי המקור לפי תפקיד — ממופים למפתחות page-bg-*. ברירות המחדל
+  // ברישום זהות למקור (none/#f4f1e8/15/'') ⇒ שני הנתיבים זהים; מפתח מדויק גובר על
+  // כלל המשפחה /^(cbg|data-cbg)-/ (ui-state). תפקידי תוכן-העניינים אינם במקור.
+  'cbg-regular-mode': { kind: 'mapped', to: 'page-bg-regular-mode', reason: 'D-13: רקע regular — מצב (מקור: none)' },
+  'cbg-regular-color': { kind: 'mapped', to: 'page-bg-regular-color', reason: 'D-13: רקע regular — צבע' },
+  'data-cbg-regular-img': { kind: 'mapped', to: 'page-bg-regular-image', reason: 'D-13: רקע regular — נכס' },
+  'cbg-regular-opacity': { kind: 'mapped', to: 'page-bg-regular-opacity', transform: Number, reason: 'D-13: רקע regular — אטימות %' },
+  'cbg-h0Open-mode': { kind: 'mapped', to: 'page-bg-h0-open-mode', reason: 'D-13: רקע h0-open — מצב (מקור: none)' },
+  'cbg-h0Open-color': { kind: 'mapped', to: 'page-bg-h0-open-color', reason: 'D-13: רקע h0-open — צבע' },
+  'data-cbg-h0Open-img': { kind: 'mapped', to: 'page-bg-h0-open-image', reason: 'D-13: רקע h0-open — נכס' },
+  'cbg-h0Open-opacity': { kind: 'mapped', to: 'page-bg-h0-open-opacity', transform: Number, reason: 'D-13: רקע h0-open — אטימות %' },
+  'cbg-h2Open-mode': { kind: 'mapped', to: 'page-bg-h2-open-mode', reason: 'D-13: רקע h2-open — מצב (מקור: none)' },
+  'cbg-h2Open-color': { kind: 'mapped', to: 'page-bg-h2-open-color', reason: 'D-13: רקע h2-open — צבע' },
+  'data-cbg-h2Open-img': { kind: 'mapped', to: 'page-bg-h2-open-image', reason: 'D-13: רקע h2-open — נכס' },
+  'cbg-h2Open-opacity': { kind: 'mapped', to: 'page-bg-h2-open-opacity', transform: Number, reason: 'D-13: רקע h2-open — אטימות %' },
   'f-sh-title': { kind: 'mapped', to: 'shaar-title-font', transform: resolveStack, reason: '03.11(ד): גופן כותרת השער (מקור: Lia Sgula → Bellefair המוטמע)' },
   's-sh-title': { kind: 'mapped', to: 'shaar-title-size-pt', transform: parseFloat, reason: '03.11(ד): גודל כותרת השער (מקור: 46)' },
   'f-sh-sub': { kind: 'mapped', to: 'shaar-subtitle-font', transform: resolveStack, reason: '03.11(ד): גופן כותרת־משנה בשער (מקור: Livorna → David Libre)' },
@@ -39668,7 +39802,9 @@ async function imageUriToJpeg(uri, outW, outH) {
  *  (ראו rasterizeMainProcessInks): שם מרוכבות כל שכבות הרקע עם שקיפות אמיתית
  *  לפני ההטמעה (ממצא 3.1 של ביקורת 29.11 — JPEG שרוף-לבן כיסה את שכבת
  *  התמונה שמתחת לטקסטורה). ה-Worker אינו מרסטר אותם עוד. */
-const BACKGROUND_SLOTS = new Set(['page-background', 'page-texture']);
+const BACKGROUND_SLOTS = new Set(['page-background', 'page-texture',
+  // **D-13 (G-4):** רקעים לפי תפקיד עמוד — מצטרפים לאותה מחסנית הרכבה
+  'page-bg-regular', 'page-bg-toc-first', 'page-bg-toc-last', 'page-bg-toc-regular', 'page-bg-h0-open', 'page-bg-h2-open']);
 
 /** ריסטוריזציה של כל עיטורי המודל בצד ה-Worker (SVG-ink בלבד — שערים/עיטורים
  *  שהפענוח הווקטורי אינו מסוגל להם). דיו-תמונה של רקעי עמודים אינו כאן —
@@ -39796,7 +39932,10 @@ async function rasterizeSvgBackgroundInks(model, opts = {}) {
       const base = layers[0].d; // התיבה של השכבה התחתונה (כולן חולקות אותה מהחותמת)
       const W = Math.max(1, Math.round(Number(base.w) * scale));
       const H = Math.max(1, Math.round(Number(base.h) * scale));
-      const stackKey = layers.map((l) => l.d.ink.uri.length + '|' + simpleHash(l.d.ink.uri)).join('||') + '|' + W + 'x' + H;
+      const stackKey = layers.map((l) => l.d.ink.uri.length + '|' + simpleHash(l.d.ink.uri)
+        // **D-13:** אטימות/התאמה משנות את ההרכבה — חלק מהמפתח
+        + '|' + (l.d.ink.opacity != null ? l.d.ink.opacity : 1) + '|' + (l.d.ink.fit || '')
+      ).join('||') + '|' + W + 'x' + H;
       let composited = null;
       if (cache.has('#stack|' + stackKey)) {
         composited = cache.get('#stack|' + stackKey);
@@ -39819,7 +39958,22 @@ async function rasterizeSvgBackgroundInks(model, opts = {}) {
               // מתיחה לתיבת השכבה ביחס לתיבת הבסיס — כמו background-size:100% 100%
               const lx = (Number(layer.d.x) - Number(base.x)) * scale;
               const ly = (Number(layer.d.y) - Number(base.y)) * scale;
-              ctx.drawImage(img, Math.round(lx), Math.round(ly), Math.round(Number(layer.d.w) * scale), Math.round(Number(layer.d.h) * scale));
+              // **D-13:** אטימות השכבה (ערבוב מעל לבן — שקול ל-CSS opacity ב-DOM)
+              const la = (layer.d.ink.opacity != null) ? Math.max(0, Math.min(1, Number(layer.d.ink.opacity))) : 1;
+              if (la !== 1) ctx.globalAlpha = la;
+              if (layer.d.ink.fit === 'tile' && img.naturalWidth > 0 && img.naturalHeight > 0) {
+                // **D-13 (מרקם):** ריצוף בגודל הטבעי של התמונה — כמו background-repeat
+                const tw = img.naturalWidth * scale, th = img.naturalHeight * scale;
+                const lw = Number(layer.d.w) * scale, lh = Number(layer.d.h) * scale;
+                for (let ty = ly; ty < ly + lh; ty += th) {
+                  for (let tx = lx; tx < lx + lw; tx += tw) {
+                    ctx.drawImage(img, Math.round(tx), Math.round(ty), Math.round(tw), Math.round(th));
+                  }
+                }
+              } else {
+                ctx.drawImage(img, Math.round(lx), Math.round(ly), Math.round(Number(layer.d.w) * scale), Math.round(Number(layer.d.h) * scale));
+              }
+              if (la !== 1) ctx.globalAlpha = 1;
               drewAny = true;
             }
           }
