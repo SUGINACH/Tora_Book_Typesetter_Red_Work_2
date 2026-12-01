@@ -266,7 +266,17 @@ const registry = [
     // **C-09 / D-131:** גודל שורת התוכן לפי רמה (s-gtoc-N / s-dtoc-N של המקור) — עד כאן מ-_imudRaw בלבד
     K(`toc-general-level-${lvl}-size-pt`, 'number', [12, 11, 10.5, 10.5, 10.5, 10.5, 8.8][lvl - 1], P.TOC, `rng-gtoc-l${lvl}-size`, ['decoration/toc-builder', 'layout/dp-planner'], `fx:gtoc-l${lvl}-size`, { min: 6, max: 24 }),
     K(`toc-detail-level-${lvl}-size-pt`, 'number', [12, 11, 10.5, 10.5, 10.5, 10.5, 8.8][lvl - 1], P.TOC, `rng-dtoc-l${lvl}-size`, ['decoration/toc-builder', 'layout/dp-planner'], `fx:dtoc-l${lvl}-size`, { min: 6, max: 24 }),
+    // **D-11 (T-5):** גופן שורת התוכן לכל רמה — הגדרה נפרדת מגופן הכותרת. ריק = ירושה
+    // מכוונת (D-119) מ-heading-N-font, כמו היום ⇒ ברירת המחדל זהה-פלט. נצרך דרך
+    // tocLevelFamily (decoration/toc-builder) — מקור יחיד לבונה ולמחתים.
+    K(`toc-general-level-${lvl}-font`, 'font', '', P.TOC, `sel-gtoc-l${lvl}-font`, ['decoration/toc-builder'], `fx:gtoc-l${lvl}-font`, { note: `D-11 / T-5: ריק = גופן הכותרת ברמה ${lvl} (heading-${lvl}-font), כמו היום` }),
+    K(`toc-detail-level-${lvl}-font`, 'font', '', P.TOC, `sel-dtoc-l${lvl}-font`, ['decoration/toc-builder'], `fx:dtoc-l${lvl}-font`, { note: `D-11 / T-5: ריק = גופן הכותרת ברמה ${lvl} (heading-${lvl}-font), כמו היום` }),
   ]),
+  // **D-11 (T-5):** סגנון כותרת עמודי התוכן («תוכן עניינים כללי/מפורט»). ברירת המחדל
+  // היא המראה של היום: גופן הגוף (ריק), 17pt (SZ_CORE.tocTitle). הדגשה — אין מפתח:
+  // מקרין ה-PDF אינו מצייר bold (BOLD-PDF-01, E-08); הדגשה נבחרת דרך משפחה מודגשת.
+  K('toc-title-font', 'font', '', P.TOC, 'sel-toc-title-font', ['decoration/toc-builder'], 'fx:toc-title-font', { note: 'D-11 / T-5: ריק = גופן הגוף, כמו היום. T-5 מציע «כמו H2» — שינוי ברירת המחדל רק בהחלטה' }),
+  K('toc-title-size-pt', 'number', 17, P.TOC, 'rng-toc-title-size', ['decoration/toc-builder'], 'fx:toc-title-size', { min: 8, max: 48, note: 'D-11 / T-5: גודל כותרת עמודי התוכן (pt); 17 = היום' }),
 
   // ---- שערים/נושאים (THEMES) ---- **S8 (D-54): ערכות נושא חיות — הפעלה מלאה (F-10 נעול)**
   K('background-color', 'color', '#ffffff', P.THEMES, 'inp-bg-color', ['output/dom-renderer'], 'fx:bg-color'),

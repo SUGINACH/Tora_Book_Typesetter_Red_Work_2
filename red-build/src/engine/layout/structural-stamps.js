@@ -23,7 +23,7 @@ const { isImudProfile } = require('./page-templates'); // **C-09 / D-131:** מק
  */
 
 const { buildShaarBlocks, shaarFontOf } = require('../output/shaar-content');
-const { streamItemText } = require('../decoration/toc-builder');
+const { streamItemText, tocLevelFamily, tocTitleStyle } = require('../decoration/toc-builder');
 const {
   GEO, TOC_FIRST_TOP, TOC_CONT_TOP, TOC_STRETCH_BOTTOM, SZ_CORE, H2_SIMAN_Y, H2_SIMAN_Y_SPAN,
   TOC_STREAM_X1, TOC_STREAM_PITCH, TOC_STREAM_BLOCK_MARGIN, TOC_STREAM_ROW_H,
@@ -89,12 +89,8 @@ function stampTocLayout(page, settings, measure, measureFor) {
     // §599 — גופן הרמה מההגדרות (heading-N-font; נפילה ל-raw f-gtoc-N, ואז
     // ל-fontFamily שהבונה קבע). הייחוס: רמה 1 ⇒ Lia Sgula, רמה 2 ⇒ AlphaBlack,
     // רמה 3+ ⇒ Alpha.
-    const familyOfLevel = (level, row) => {
-      const fromSettings = String(settings[`heading-${level}-font`] || '').split(',')[0].trim().replace(/^[\'"]|[\'"]$/g, '');
-      if (fromSettings) return fromSettings;
-      const stack = String(raw[`f-${prefix}-${level}`] || (row && row.fontFamily) || '').split(',')[0].trim();
-      return stack.replace(/^[\'"]|[\'"]$/g, '') || null;
-    };
+    // **D-11 (T-5):** מקור יחיד עם הבונה — tocLevelFamily (הגדרה נפרדת ← heading-N-font ← raw ← row).
+    const familyOfLevel = (level, row) => tocLevelFamily(settings, prefix, level, row && row.fontFamily);
     // מודד לפי משפחה — דרך רישום המדידה פר-typeset (B-02)
     const famMeasureCache = new Map();
     const measureOf = (fam) => {
@@ -301,14 +297,16 @@ function stampTocLayout(page, settings, measure, measureFor) {
 
     let title = null;
     if (first && String(page.toc.title || '').trim()) {
-      const titleSize = Number(SZ_CORE.tocTitle) || 17;
       // **Iteration-003 (legacy parity):** כותרת התוכן בגוף הטקסט (ToraBook
       // בייחוס, 17pt) — לא בגופן הרמה; ללא fontKey ⇒ /F1 בייצוא.
-      const measured = makeWords(page.toc.title, titleSize, null);
+      // **D-11 (T-5):** הסגנון מהלוח (toc-title-font/size/bold); ברירת המחדל = היום.
+      const ts = tocTitleStyle(settings, SZ_CORE.tocTitle);
+      const titleSize = ts.sizePt;
+      const measured = makeWords(page.toc.title, titleSize, ts.family);
       title = {
         x: GEO.COL_L_X, y: GEO.FLOW_TOP + 136, w: 552.3, h: 30,
         words: measured.words, spaceW: measured.spaceW, align: 'center',
-        sizePt: titleSize, fontKey: null, bold: true, kind: 'toc-title'
+        sizePt: titleSize, fontKey: measured.fontKey || null, bold: ts.bold, kind: 'toc-title'
       };
     }
     page.tocLayout = {

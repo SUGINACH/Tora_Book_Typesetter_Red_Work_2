@@ -53,6 +53,44 @@ function levelSizePt(level) {
   if (level <= 6) return 10.5;
   return 8.8; // H7 — שורות צד
 }
+/**
+ * **D-11 (T-5) — גופן שורת התוכן לרמה: מקור יחיד לבונה (מדידה/עימוד) ולמחתים (הצבה).**
+ * סדר: toc-<general|detail>-level-N-font (הגדרה נפרדת) ← heading-N-font (ירושה, כמו
+ * היום) ← f-gtoc-N / f-dtoc-N של המקור (_imudRaw) ← fallback של הקורא. ערך ריק בהגדרה
+ * החדשה = ירושה מכוונת (D-119), ולכן ברירת המחדל זהה-פלט.
+ * @param {object} settings
+ * @param {'gtoc'|'dtoc'} prefix
+ * @param {number} level
+ * @param {string} [fallback] — משפחה של השורה/הבונה כשאין אף הגדרה
+ * @returns {string|null}
+ */
+function tocLevelFamily(settings, prefix, level, fallback) {
+  const s = settings || {};
+  const first = (v) => String(v || '').split(',')[0].trim().replace(/^['"]|['"]$/g, '');
+  const own = first(s[`toc-${prefix === 'dtoc' ? 'detail' : 'general'}-level-${level}-font`]);
+  if (own) return own;
+  const fromHeading = first(s[`heading-${level}-font`]);
+  if (fromHeading) return fromHeading;
+  const raw = s._imudRaw || {};
+  return first(raw[`f-${prefix}-${level}`] || fallback) || null;
+}
+
+/**
+ * **D-11 (T-5) — סגנון כותרת עמודי התוכן.** ברירת המחדל = המראה של היום: גופן הגוף
+ * (family=null ⇒ /F1), 17pt (SZ_CORE.tocTitle), bold בתצוגה.
+ * @returns {{family: string|null, sizePt: number, bold: boolean}}
+ */
+function tocTitleStyle(settings, coreSizePt) {
+  const s = settings || {};
+  const fam = String(s['toc-title-font'] || '').split(',')[0].trim().replace(/^['"]|['"]$/g, '');
+  const size = Number(s['toc-title-size-pt']);
+  return {
+    family: fam || null,
+    sizePt: Number.isFinite(size) && size > 0 ? size : (Number(coreSizePt) || 17),
+    bold: true // כמו היום; ראו BOLD-PDF-01 — מקרין ה-PDF אינו מצייר bold
+  };
+}
+
 function levelIndentPx(level) {
   return (Math.max(1, Math.min(7, level)) - 1) * 16;
 }
@@ -220,13 +258,10 @@ function buildTocPages(model, pageType, title, settings, measure, lineHeight, io
   // **Iteration-003 (legacy parity — גופן שורות ה-TOC):** המקור (legacy-projector
   // §599) מצייר ומודד שורת TOC ב-heading-N-font של הרמה — לא ב-f-gtoc-N (מת
   // במקור). הייחוס: רמה 1 ⇒ Lia Sgula, רמה 2 ⇒ AlphaBlack, רמה 3+ ⇒ Alpha.
+  // **D-11 (T-5):** גופן הרמה — tocLevelFamily (הגדרה נפרדת ← heading-N-font ← raw).
   const familyOf = (level, imud) => {
     if (!imud) return null;
-    const stack = String(settings[`heading-${level}-font`] || '').split(',')[0].trim();
-    const fam = stack.replace(/^['"]|['"]$/g, '') || null;
-    if (fam) return fam;
-    const rawStack = String(raw[`f-${prefix}-${level}`] || '').split(',')[0].trim();
-    return rawStack.replace(/^['"]|['"]$/g, '') || null;
+    return tocLevelFamily(settings, prefix, level);
   };
   const mkPage = (isFirst) => {
     const tpl = buildPageTemplate(pageType, settings, (pages.length % 2) === 0);
@@ -602,6 +637,6 @@ function splitGeneralDetail(entries, settings = {}) {
 module.exports = {
   buildTocModel, numberRows, buildTocPages, insertTocPages, resolveTocTargets,
   buildTocEntries, splitGeneralDetail, wrapTitle, wrapStreamItems, streamItemText,
-  levelSizePt, levelIndentPx,
+  levelSizePt, levelIndentPx, tocLevelFamily, tocTitleStyle,
   TOC_MAX_ROWS, TOC_MAX_PAGES, TOC_MAX_TITLE_LINES,
 };

@@ -128,7 +128,11 @@ const L = {
   'imud-chapter-end': 'עיטור סיום פרק (IMUD)', 'imud-divider': 'מפריד מעוצב (IMUD)',
   'imud-book-title': 'כותרת הספר בשער (עקיפה)', 'imud-book-subtitle': 'כותרת־משנה בשער',
   'en-line-prefix': 'קידומת הערת סיום (ריק = ביטול)', 'fn-delim-open': 'תוחם פתיחת הערת שוליים',
-  'fn-delim-close': 'תוחם סגירת הערת שוליים'
+  'fn-delim-close': 'תוחם סגירת הערת שוליים',
+  // **C-09 / D-131:** מפתחות שנוספו מערכי raw
+  'footnote-body-size-pt': 'גודל גוף הערת שוליים (pt)', 'imud-theme-set': 'ערכת שערים בעלייה (מספר; 0 = בלי)',
+  // **D-11 (T-5):** סגנון כותרת עמודי התוכן
+  'toc-title-font': 'כותרת התוכן — גופן (ריק = גוף)', 'toc-title-size-pt': 'כותרת התוכן — גודל (pt)'
 };
 
 // משפחות שיטתיות — תוויות מיוצרות
@@ -145,6 +149,12 @@ function labelFor(id) {
     const pos = { right: 'ימין', center: 'מרכז', left: 'שמאל' }[m[2]];
     const what = { 'align': 'יישור', 'width-pct': 'רוחב (%)', 'font': 'גופן', 'size-pt': 'גודל (pt)', 'custom-text': 'טקסט מותאם', 'color': 'צבע' }[m[3]];
     return `${side} — סלוט ${pos} — ${what}`;
+  }
+  // **C-09 / D-11:** גודל וגופן שורת התוכן לכל רמה (כללי / מפורט)
+  if ((m = id.match(/^toc-(general|detail)-level-(\d)-(size-pt|font)$/))) {
+    const kind = { general: 'תוכן כללי', detail: 'תוכן מפורט' }[m[1]];
+    const what = { 'size-pt': 'גודל שורה (pt)', 'font': 'גופן שורה (ריק = גופן הכותרת)' }[m[3]];
+    return `${kind} — רמה ${m[2]} — ${what}`;
   }
   if ((m = id.match(/^toc-level-(\d)-(show|inline)$/))) {
     const what = { 'show': 'הצגה', 'inline': 'שורה משורטטת (inline)' }[m[2]];

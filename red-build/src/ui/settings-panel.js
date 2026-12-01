@@ -70,7 +70,13 @@ function buildControl(doc, b, value, onChange) {
     const entries = raw.map((f) => (typeof f === 'string' ? { value: f, label: f } : f));
     const values = entries.map((e) => e.value);
     el = doc.createElement('select');
-    const opts = values.includes(value) ? entries : [{ value: String(value), label: String(value) }, ...entries];
+    let opts = values.includes(value) ? entries : [{ value: String(value), label: String(value) }, ...entries];
+    // **D-11 (D-119):** הגדרת גופן שברירת המחדל שלה ריקה = ירושה מכוונת. האפשרות
+    // הריקה נשארת בבורר תמיד, כדי שאפשר יהיה לחזור לירושה גם אחרי בחירת גופן.
+    if (b.def === '') {
+      opts = opts.filter((e) => e.value !== '');
+      opts.unshift({ value: '', label: '— ירושה (ריק) —' });
+    }
     for (const e of opts) {
       const o = doc.createElement('option');
       o.setAttribute('value', e.value);
