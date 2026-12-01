@@ -472,13 +472,20 @@ function writePdf(opts) {
     // #0F1749, בלוקי השער האחורי) — ברירת מחדל שחור (0 0 0 rg מרומז ב-PDF).
     /** **TYP-SHAPING-01 שלב F:** ציור מילה מעוצבת מהמודל — GID-ים ומיקומים
      * סופיים בלבד (חוזה שלב F: אין ציור cmap לפר-תו ואין היפוך מקומי).
-     * סדר ציור: שמאל→ימין לפי הסדר החזותי שנקבע בשלב E (UAX#9 L2); ריצת
-     * RTL מצוירת בהיפוך פלט הריצה (HarfBuzz פולט סדר חזותי בתוך הריצה).
+     * סדר ציור: שמאל→ימין לפי הסדר החזותי שנקבע בשלב E (UAX#9 L2) ופלט
+     * HarfBuzz (שכבר פולט סדר חזותי שמאל→ימין בריצת RTL — בלי היפוך נוסף).
      * מיקום פר-גליף אבסולוטי דרך התקנות TJ/Ts — אין סחיפה של עיגולים. */
     const emitShapedWord = (sg, lnShapedFonts, xPx, yPx, color) => {
-      // ActualText: טקסט המקור הלוגי של המילה — רק כשמיפוי CID↔טקסט 1:1
-      // אינו מספיק (חוזה שלב F): cluster מרובה-גליפים/ליגטורה (sg.at)
-      const useActualText = sg.at === true;
+      // **C-01 (TXT-LAYER-01 — תיקון שורש):**
+      // 1. HarfBuzz פולט את גליפי ריצת RTL כבר בסדר חזותי (שמאל→ימין) — אסור להפוך
+      //    את seg.g (ההיפוך הכפול הפך גם את הדיו וגם את שכבת הטקסט).
+      // 2. ToUnicode של הגופן המעוצב נבנה ישירות מ-cmap של הגופן המקורי (1:1 לכל
+      //    אות וסימן ניקוד), כך שגם pdftotext (Poppler), גם Chrome (PDFium) וגם
+      //    PyMuPDF מחלצים את המילה העברית בסדר הנכון בלי פיצול TJ ובלי היפוך חוזר.
+      // 3. עטיפת מילת RTL ב-/ActualText לוגי גורמת ל-Poppler להפוך אותה שוב במעבר
+      //    ה-bidi; לכן /ActualText ברמת המילה נשמר רק לריצות LTR מרובות-גליפים.
+      const hasRtl = Array.isArray(sg.segs) && sg.segs.some((s) => s.rev === true);
+      const useActualText = sg.at === true && !hasRtl;
       if (useActualText) {
         ops.push(`/Span << /ActualText ${pdfActualTextHex(sg.t != null ? sg.t : '')} >> BDC`);
       }
@@ -498,16 +505,13 @@ function writePdf(opts) {
         if (!(totalUnits > 0) || !(seg.w > 0)) continue; // פרוסה של תווי-בקרה — אפס דיו
         const scale = seg.w / totalUnits;             // px ליחידת גופן (מהמודל)
         const sizePtOut = Math.round(scale * fnt.unitsPerEm * PX_TO_PT * 10000) / 10000;
-        const glyphsPaint = seg.rev ? seg.g.slice().reverse() : seg.g;
-        // מצב מטבע: מיקום העט בפועל (pt) אחרי הגליף האחרון שצויר; זרימת
-        // המודל (px) — מיקום היעד של כל גליף מתקדמויות ה-shaping
-        let modelFlowPx = seg.o;                       // מיקום מיקום-העט של הגליף הבא בזרימת המודל (משמאל)
-        let penPt = null;                              // מיקום העט בפועל (pt)
+        let modelFlowPx = seg.o;
+        let penPt = null;
         const tj = [];
         const flushTj = () => {
           if (tj.length) { ops.push(`[${tj.join(' ')}] TJ`); tj.length = 0; }
         };
-        for (const g of glyphsPaint) {
+        for (const g of seg.g) {
           const gid = g[0];
           const axUnits = g[2];
           const dxUnits = g[4];
@@ -520,12 +524,11 @@ function writePdf(opts) {
           }
           const targetOriginPt = (xPx + modelFlowPx + dxUnits * scale) * PX_TO_PT;
           if (penPt === null) {
-            // הגליף הראשון של הפרוסה — מיקום פותח אבסולוטי
             ops.push(`BT /${entry.name} ${sizePtOut} Tf ${round2(targetOriginPt)} ${round2(baselinePt)} Td`);
             penPt = targetOriginPt;
           }
           const needRise = dyUnits !== 0;
-          const dispPt = targetOriginPt - penPt; // העתק נדרש לפני הציור
+          const dispPt = targetOriginPt - penPt;
           const n = Math.round((-dispPt * 1000 / sizePtOut) * 100) / 100;
           const hex = cid.toString(16).padStart(4, '0');
           if (needRise) {
@@ -538,7 +541,6 @@ function writePdf(opts) {
             if (Math.abs(n) >= 0.01) tj.push(String(n));
             tj.push(`<${hex}>`);
           }
-          // התקדמות העט בפועל: רוחב תת-הגופן (W) בגודל הגופן
           const wUnits = f.widthsUnits.get(cid);
           const wv = Math.round(((wUnits != null ? wUnits : 0) / f.unitsPerEm) * 1000);
           penPt = targetOriginPt + (wv / 1000) * sizePtOut;

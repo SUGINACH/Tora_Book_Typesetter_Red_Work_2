@@ -397,6 +397,42 @@ function exportPdfFromModel(model, settingsIn, fontBytes, fontName, opts = {}) {
           if (!sub.ok) return { ok: false, error: `shaped-subset:${entry.fontId}:${sub.error}` };
           const fApi = MeasureAPI.forFontId(entry.fontId, {});
           const gidToNew = sub.gidToNew;
+          // **C-01 (תיקון שורש ToUnicode לגופנים מעוצבים):** בניית מיפוי GID→Unicode
+          // ישירות מטבלת ה-cmap של הגופן המקורי, כך שכל אות עברית וכל סימן ניקוד
+          // ממופים חד-חד-ערכית לנקודת הקוד האמיתית שלהם (ללא דריסת סימני ניקוד
+          // משותפים כגון קמץ בטקסט של אשכול ראשון, וללא הפיכת אותיות בסיס ל-ZWSP).
+          // רק גליפים חסרי cmap (ליגטורות/צורות מצג) נופלים לטקסט ה-cluster מ-entry.text.
+          const cmapByGid = new Map();
+          const c2g = resolution.record.font && resolution.record.font.charToGlyph;
+          if (c2g && typeof c2g.entries === 'function') {
+            const rankCp = (cp) => {
+              if (cp === 0x0020) return 0; // רווח רגיל עדיף על NBSP
+              if (cp >= 0x0591 && cp <= 0x05F4) return 1; // עברית, ניקוד, טעמים, גרש/גרשיים
+              if (cp >= 0x0021 && cp <= 0x007E) return 2; // ASCII / ספרות / פיסוק
+              if (cp === 0x00A0) return 5;
+              if (cp >= 0xFB1D && cp <= 0xFB4F) return 6; // צורות מצג עבריות — רק כשאין בסיס
+              return 3;
+            };
+            for (const [cp, origGid] of c2g.entries()) {
+              if (!entry.gids.has(origGid)) continue;
+              const prev = cmapByGid.get(origGid);
+              if (prev === undefined || rankCp(cp) < rankCp(prev)) {
+                cmapByGid.set(origGid, cp);
+              }
+            }
+          }
+          const toUniPairs = [];
+          for (const origGid of entry.gids) {
+            const cid = gidToNew.get(origGid);
+            if (!Number.isSafeInteger(cid) || cid <= 0) continue;
+            const cp = cmapByGid.get(origGid);
+            if (cp !== undefined) {
+              toUniPairs.push([cid, String.fromCodePoint(cp)]);
+            } else {
+              const fallbackTxt = entry.text.get(origGid);
+              if (fallbackTxt != null) toUniPairs.push([cid, fallbackTxt]);
+            }
+          }
           shapedFontsForWriter.push({
             fontId: entry.fontId,
             sourceHash: entry.sourceHash,
@@ -406,9 +442,7 @@ function exportPdfFromModel(model, settingsIn, fontBytes, fontName, opts = {}) {
             ascentEm: fApi ? fApi.ascentEm() : 0.8,
             descentEm: fApi ? fApi.descentEm() : 0.2,
             cidOf: (origGid) => { const n = gidToNew.get(origGid); return n != null ? n : 0; },
-            toUnicodeEntries: () => [...entry.text.entries()]
-              .map(([gid, text]) => [gidToNew.get(gid), text])
-              .filter(([cid]) => Number.isSafeInteger(cid) && cid > 0)
+            toUnicodeEntries: () => toUniPairs
           });
         }
       }

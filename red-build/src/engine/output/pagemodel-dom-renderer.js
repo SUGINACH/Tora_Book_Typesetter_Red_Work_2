@@ -197,7 +197,10 @@ function appendShapedWord(span, wd, ml, doc, sctx) {
     for (const g of seg.g) totalUnits += g[2];
     if (!(totalUnits > 0) || !(seg.w > 0)) continue; // פרוסת תווי-בקרה — אפס דיו (כמו ה-PDF)
     const scale = seg.w / totalUnits; // px ליחידת גופן — מהמודל בלבד
-    const glyphsPaint = seg.rev ? seg.g.slice().reverse() : seg.g;
+    // **C-01 (תיקון שורש תצוגה=ייצוא):** HarfBuzz פולט את גליפי ריצת RTL כבר בסדר
+    // חזותי (שמאל→ימין, כולל סימני ניקוד לפני האות המארחת שלהם). היפוך חוזר הפך
+    // את האותיות גם ב-SVG של התצוגה החיה וגם ב-PDF.
+    const glyphsPaint = seg.g;
     let flowPx = seg.o;
     for (const g of glyphsPaint) {
       const gid = g[0];

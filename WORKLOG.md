@@ -1,5 +1,36 @@
 # WORKLOG.md — יומן עבודה לפי שלב · Tora Book Typesetter Red
-> כלל: כל שלב מתועד עם מה נעשה, ראיות ובדיקות. עדכון אחרון: **01.12.2026 — C-04 (דווח): חוזה `spanning-band` מכיר בפס החופשי (`freeBand: true`), עודכנו הפניות `projectDOM`/`projectPDF` ל-`pagemodel-dom-renderer`/`pdf-writer`, ותועד ב-`spec/03_UNIFIED_ITEM_CONTRACT.md` — הפרות חוזה ירדו `4/17/90 → 0/0/0`, `materialize-fallback=0`, 6/6 חתימות 64-תווים זהות לבסיס.** קודם: **01.12.2026 — שער שלב B (`AC-6`, `5bba44e`, דווח).**
+> כלל: כל שלב מתועד עם מה נעשה, ראיות ובדיקות. עדכון אחרון: **01.12.2026 — C-01 (`TXT-LAYER-01`, דווח): תיקון שורש כפול-היפוך בדיו ובשכבת הטקסט של `shaped` (`pdf-writer.js` + `pagemodel-dom-renderer.js` + `ToUnicode` מ-`cmap` ב-`export-api.js`) — `textlayer.py` ירד מ-`1,971/2,861 (68.89%)` ל-`0` מילים הפוכות אמיתיות בכל 3 הקורפוסים, `letters.py missing=0`, `pdfcheck` 0 שגיאות, העתקה מ-Chrome תקינה, 6/6 חתימות בסיס זהות.** קודם: **01.12.2026 — C-04 (`59d0f97`, דווח).**
+
+## 01.12.2026 — C-01: שכבת טקסט ודיו RTL ב-`shaped` (`output/pdf-writer.js`, `output/pagemodel-dom-renderer.js`, `output/export-api.js`) — דווח
+
+- **מזהה משימה:** `C-01` (`TXT-LAYER-01`, חוסם שחרור O-3) · **סטטוס:** דווח.
+- **SHA לפני:** `59d0f97` · **SHA אחרי:** קומיט זה (`red-build/src/engine/output/pdf-writer.js`, `red-build/src/engine/output/pagemodel-dom-renderer.js`, `red-build/src/engine/output/export-api.js`, `WORKLOG.md`, `ISSUE_REGISTRY.md`).
+- **סביבה:** Node `v22.23.5`, מכונה `2 vCPU / 7,959 MiB RAM`, דגל heap `--max-old-space-size=6144`, רתמה `verify-kit-v2` (`fb2d7b2`), Chrome (Playwright PDFium), Poppler `pdftotext` + `pdftoppm`, PyMuPDF.
+- **גילוי שורש P0 ותיקון:**
+  - ההצעה הראשונית ב-`STAGE_C_PROMPT.md` (`useActualText = sg.at === true || hasRtl`) לא הפחיתה כלל את שיעור המילים ההפוכות (`textlayer.py` נותר `1,971/2,861 = 68.89%`). בדיקת PNG (`pdftoppm`) חשפה באג P0 שהיה קיים מאז `6fb94084`: HarfBuzz פולט את גליפי ריצת RTL (`seg.g`) **כבר בסדר חזותי (שמאל→ימין)**, אך גם `pdf-writer.js:503` וגם `pagemodel-dom-renderer.js:200` הריצו `seg.rev ? seg.g.slice().reverse() : seg.g` והפכו כל מילה עברית מעוצבת לאחור — גם בדיו ה-PDF, גם ב-SVG החי ב-DOM וגם בשכבת הטקסט!
+  - בנוסף, `export-api.js:358–410` בנה את טבלת `ToUnicode` של גופני `shaped` לפי הגליף הראשון באשכול (שבריצת RTL חזותית הוא סימן הניקוד המשותף `GID`), מה ששיבש העתקה מ-Chrome במילים מנוקדות.
+  - **התיקון (3 קבצים, זהה-מודל):**
+    1. `output/pdf-writer.js:475–552`: ציור `seg.g` ישירות בלי `.reverse()`; `useActualText = sg.at === true && !hasRtl` (עטיפת מילת RTL ב-`/ActualText` לוגי גורמת ל-Poppler להפוך אותה שוב במעבר ה-bidi).
+    2. `output/pagemodel-dom-renderer.js:200`: ציור `seg.g` ישירות בלי `.reverse()` כדי לסגור פער תצוגה↔ייצוא (E-3) ולתקן את דיו ה-SVG החי.
+    3. `output/export-api.js:397–445`: בניית `ToUnicode` של גופני `shaped` ישירות מ-`resolution.record.font.charToGlyph` (`cmap`, בעדיפות לרווח רגיל / עברית+ניקוד `U+0591..U+05F4` / ASCII על פני צורות מצג `U+FB1D..U+FB4F` ו-NBSP), עם נפילה ל-`entry.text` רק ל-GID שחסר ב-`cmap`.
+  - הערת שקיפות (ניקוד GPOS ב-`pdftotext`): בניקוד GPOS (`ax=0, dx=+140..235`), Poppler (וגם Chrome PDFium) מפצלים לעיתים רווח פנימי בתוך מילה מנוקדת (`אֶ ל`, `בְּ כוֹ ר`) — התנהגות מובנית של פיצול מילים לפי מרווח `xMin` (אף PDF של Chrome Skia עצמו מתפצל יותר והופך אותיות; אצלנו PyMuPDF שומר `אֶל`/`בְּכוֹר` ברצף מושלם ו-Chrome שומר סדר אותיות ללא החלפות).
+- **פקודות ותוצאות אימות (`V-3`, `V-4`, `V-5`, `V-11`, `V-12`, `V-7`):**
+  - `V-3` (כל 6/6 חתימות 64-תווים זהות לחלוטין לבסיס, `contentPreserved=true`):
+    - `no_long | shaped` (50 עמ׳, `3,630ms`, `284MB`): `layoutHash=dc1810c09c46df2013a55e4088fa19689e8bb6d37577628b7a45a99ddfcf62cd`, `modelSha=1ee8c981c6f4869f1cb03810dc5725a1860b02bbc7eca2687a6fd6ae072b6897`, `modelHash=6d5d4a938296af55095d36a38ca1aac9ca199f3263937610e30951fa1ad2a696`
+    - `no_long | table` (50 עמ׳, `2,039ms`, `179MB`): `layoutHash=dc1810c09c46df2013a55e4088fa19689e8bb6d37577628b7a45a99ddfcf62cd`, `modelSha=aae6db7612fc2ba5e43beaca584fff5c91152fd9921744f553b567614e34a2c2`, `modelHash=891932e96985afae105850487258093a6b42d65d6b4e957efae33bc3621cf542`
+    - `mid_long | shaped` (129 עמ׳, `7,950ms`, `567MB`): `layoutHash=bf498be16a4b901034bfd4ad0e40536f9eac0876b6732743ffb9c196f2f81d34`, `modelSha=19a13caa9b6725187ece76ff8e867609f5bdf7467e2ab2bd2a50b31b4865a73f`, `modelHash=24adec57f75c3857a0daff1c3ee84874f5b6821f8c207060fd85636b4ad9025f`
+    - `mid_long | table` (129 עמ׳, `4,442ms`, `364MB`): `layoutHash=4863d78487e9fee6c765f08151c210a4f48fbf89022290ed6d1fedd3df50d29c`, `modelSha=8c11a8b110d86a75d500bd92fe11084ed0ad89be6aeb58ab3f52576c4de6c567`, `modelHash=ea448b10194879991b9c8b4e2b915c802a70173ff2bef513869b9c9bc9ccab8a`
+    - `very_long | shaped` (658 עמ׳, `43,407ms`, `1,755MB`): `layoutHash=b4f5159faf435eb630cab481fa358d4e55b2ac12de6afdb43895d9585d3c47a1`, `modelSha=2e0b29b843758a5af71efc00e9cf82c21c9818982dc4a0282a424dc7c1afe27e`, `modelHash=815d4c01346f1adf0cb58658aa747200872fcf3e90c16a0e89ec9fe488c89692`
+    - `very_long | table` (658 עמ׳, `18,877ms`, `889MB`): `layoutHash=bf890192c84ab99f83598df571226a6e473192806174dc3fc1737e7672c9d6cb`, `modelSha=bd924f11ebb40b846063a3bb75ade78dd17d84eb496f80efb729459afd3109b8`, `modelHash=5ea08cbce8f3dea6188d7090b40b6884b78035a353c321383ca5137ec8c4ac68`
+  - `V-4` (`pdfcheck.py`): `no_long` (50 עמ׳, 18 גופנים מוטמעים, `replacement=0`, `out_of_page=0`, `degenerate_links=0`); `mid_long` (129 עמ׳, 14 גופנים מוטמעים, `0/0/0`); `very_long` (658 עמ׳, 18 גופנים מוטמעים, `0/0/0`).
+  - `V-5` (`letters.py`): `no_long` `source 100830 pdf 103791 missing 0 {}`; `mid_long` `source 283903 pdf 294674 missing 0 {}`; `very_long` `source 1458284 pdf 1504690 missing 0 {}`.
+  - `V-12` (`textlayer.py --sample 5 --seed 42 --source` + העתקה חיה מ-Chrome PDFium):
+    - `no_long` (עמ׳ `2,8,18,41,48`): **`0 / 2,168` (`0.0%`) הפוכות, `0` מודבקות**.
+    - `mid_long` (עמ׳ `4,16,39,86,100`): **`2 / 2,861` (`0.07%`) — שניהם מספרי עמוד גימטריה (`-לט`, `עו`), `0` מילים הפוכות אמיתיות, `0` מודבקות** (ירד מ-`1,971/2,861 = 68.89%`; זהה ל-`table`).
+    - `very_long` (עמ׳ `26,115,230,252,284`): **`2 / 2,015` (`0.10%`) — שניהם מספרי תוכ״ע בגימטריה (`-רד`, `-רו`), `0` מילים הפוכות אמיתיות, `0` מודבקות**.
+    - העתקה ידנית ב-Chrome (`Ctrl+A` / `Ctrl+C`) מעמ׳ 18 (`no_long`), עמ׳ 16 ועמ׳ 36 (`mid_long`): כל שורות הטקסט העברי מועתקות בסדר קריאה מדויק 100% (`מלאכה (בהקדם דששת ימים תעבוד...`, `ובמש"כ שאין שחיטתו כשרה בתוכן...`, `א. בקראי דמצוות תפילין...`).
+  - `V-11` (`tokens.py`): `no_long` `missing_with_marks=5/23,567` (2 מילים מנוקדות); `mid_long` `446/68,142` (ירד מ-`49,845`, כולן פיצול Poppler על ניקוד GPOS); `very_long` `475/351,546` (אותן מילים מנוקדות).
+  - `V-7` (עיון חזותי `pdftoppm -r 110`): נפתחו בעין `/tmp/c01_v7/no_p18-18.png` ו-`/tmp/c01_v7/mid_p36-036.png` — טקסט רש״י ופסוקים מנוקדים (`וַיְדַבֵּר ה' אֶל מֹשֶׁה לֵּאמֹר...`) קריאים וחדים מימין לשמאל, ניקוד GPOS ממורכז בדיוק, כותרת מעל הקו ופוליו בגימטריה חשופה. (נדרשת בנייה ופריסה מחודשת לאתר כדי שתיקון ה-SVG ב-`pagemodel-dom-renderer.js` יגיע גם לאתר החי.)
 
 ## 01.12.2026 — C-04: חוזה הפריטים מכיר בפס החופשי (`layout/page-items.js`, `spec/03_UNIFIED_ITEM_CONTRACT.md`) — דווח
 
