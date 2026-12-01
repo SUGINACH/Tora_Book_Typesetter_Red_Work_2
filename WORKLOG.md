@@ -1,5 +1,54 @@
 # WORKLOG.md — יומן עבודה לפי שלב · Tora Book Typesetter Red
-> כלל: כל שלב מתועד עם מה נעשה, ראיות ובדיקות. עדכון אחרון: **01.12.2026 — מסמכי V3 ופרומפטים לשלבים A–G הועלו ל-`docs/production-v3/` (D-129, D-130); סדר הסמכות עודכן.** קודם: **01.12.2026 — ‏T6.1 ‏שלב-ב (קומיט 5ce48d7, ‏D-128): ‏ShapedRun ‏v2 ‏SoA — ‏very_long ‏shaped ‏67.7→34.2 שנ׳ (×2.0), ‏פלט ‏זהה-ביטים (29f0f3cd/6e996084), ‏99 ‏בדיקות ‏יחידה; ‏יעד ‏≤20 ‏שנ׳ ‏טרם ‏נפגש ‏במכונת ‏2 ‏ליבות — ‏הצומת ‏ב-PERF-Q3-SHAPED-DEFAULT.** קודם: עדכון אחרון: **01.12.2026 — ‏T6.1 ‏שלב-א (dd6bb30): ‏אופטימיזציות shaped ‏זהות-פלט — 69.5→66.1 שנ׳, ‏RSS ‏3.21→2.95GB; ‏יעד ‏≤20 שנ׳ הוכח בלתי-ניתן בארכיטקטורה הנוכחית — הצומת ב-PERF-Q3-SHAPED-DEFAULT.** קודם: **01.12.2026 — ‏פריסה ‏b03 ‏חיה ‏(BUNDLE_BYTES_VERIFIED; ‏gh-pages ‏4842115): ‏T-04/Q-2 ‏shaped ‏ברירת מחדל; ‏D-125 ‏מומש; ‏S-00 ‏נסגר; ‏T73-F1/F3 ‏תוקנו.**
+> כלל: כל שלב מתועד עם מה נעשה, ראיות ובדיקות. עדכון אחרון: **01.12.2026 — שלב A בתהליך: A-04 (`e745bb3`), A-02 (`f6ea585`), A-05 (ערכת אימות v2 מחוץ לריפו); קוד המנוע ללא שינוי מ-`6fb94084`.** קודם: **01.12.2026 — מסמכי V3 ופרומפטים לשלבים A–G הועלו ל-`docs/production-v3/` (D-129, D-130); סדר הסמכות עודכן.** קודם: **01.12.2026 — ‏T6.1 ‏שלב-ב (קומיט 5ce48d7, ‏D-128): ‏ShapedRun ‏v2 ‏SoA — ‏very_long ‏shaped ‏67.7→34.2 שנ׳ (×2.0), ‏פלט ‏זהה-ביטים (29f0f3cd/6e996084), ‏99 ‏בדיקות ‏יחידה; ‏יעד ‏≤20 ‏שנ׳ ‏טרם ‏נפגש ‏במכונת ‏2 ‏ליבות — ‏הצומת ‏ב-PERF-Q3-SHAPED-DEFAULT.** קודם: עדכון אחרון: **01.12.2026 — ‏T6.1 ‏שלב-א (dd6bb30): ‏אופטימיזציות shaped ‏זהות-פלט — 69.5→66.1 שנ׳, ‏RSS ‏3.21→2.95GB; ‏יעד ‏≤20 שנ׳ הוכח בלתי-ניתן בארכיטקטורה הנוכחית — הצומת ב-PERF-Q3-SHAPED-DEFAULT.** קודם: **01.12.2026 — ‏פריסה ‏b03 ‏חיה ‏(BUNDLE_BYTES_VERIFIED; ‏gh-pages ‏4842115): ‏T-04/Q-2 ‏shaped ‏ברירת מחדל; ‏D-125 ‏מומש; ‏S-00 ‏נסגר; ‏T73-F1/F3 ‏תוקנו.**
+
+## 01.12.2026 — A-05: ערכת אימות v2 (מחוץ לריפו) — דווח
+
+- **מזהה משימה:** `A-05` · **סטטוס:** דווח (ממתין לשאלת Q-KIT ב-A-06 לגבי מקום שמירת ה-zip).
+- **SHA לפני:** `f6ea585` · **SHA אחרי:** קומיט זה (`WORKLOG.md` בלבד; קוד המנוע זהה ל-`6fb94084`).
+- **סביבה:** Node `v22.23.5`, Python `3.12.16` (`PyMuPDF 2.2`, `poppler-utils 24.02.0`), מכונה `2 vCPU / 7.8 GiB RAM` (`mem_mb=7959`), רתמה `verify-kit-v2`.
+- **מיקום הערכה (מחוץ לריפו):** `/home/antigravity/imud-verify-v2/` · ארכיון zip: `/home/antigravity/imud-verify-v2.zip` (`sha256: 8196d6e1c222db3b60ae32f923e5912c4b62e8efdabeb81f47b67afa0d3d1f9a`, 41,129 בתים, 7 קבצים: `run.js`, `rss-hook.js`, `pdfcheck.py`, `letters.py`, `tokens.py`, `textlayer.py`, `perf.sh`).
+- **תוספות ב-v2 (על בסיס v1 מענף התכניות `53893ea8:verify-scripts.zip`):**
+  - `run.js`: דגלים `--no-rec` (`env.noRecommendations=true`), `--rec` (`env.wantRecommendations=true`), `--pages a-b` (עימוד מלא + ייצוא PDF ו-PNG ב-110dpi לטווח העמודים בלבד, כולל סינון/מיפוי מחדש של `outline`/`tocLinks` לטווח), והדפסת שלוש החתימות המלאות (64 תווים: `layoutHash`, `modelSha`, `modelHash`), `pages`, `contentPreserved`, `ms`, `impl`, `nodeVersion` ו-`maxRssMb`.
+  - `tokens.py` (V-11): בדיקת מולטיסט מילים (כולל ניקוד וטעמים) + בדיקת סדר קריאה ביישור LIS-3gram מול `pdftotext -raw` תוך טיפול בהמרות המוצהרות (`##…##`, תמונות, תגי גופן, מטא-דאטה בפתיח, קידומות כותרות, H7 כזרם צד, הערות `[…]`).
+  - `textlayer.py` (V-12): דגימת `--sample 5` עמודים אקראיים עם `seed` מודפס; ספירת מילים עבריות הפוכות (לפי אוצר מילים/מקור ומיקום אותיות סופיות `ךםןףץ`) ומילים דבוקות.
+  - `perf.sh` + `rss-hook.js` (V-13): `n` ריצות לכל קורפוס×מימוש, בדיקת דטרמיניזם, חציון `ms`, חציון ושיא `MAXRSS_MB` (`process.resourceUsage().maxRSS / 1024`), גרסת Node, מעבדים וזיכרון.
+- **פקודות ופלט אימות שער A-05 (על `audits/no_long_test_text.txt`):**
+  - `node run.js "$REPO/red-build" "$REPO/audits/no_long_test_text.txt" out/nl_shaped --no-rec --pdf --geo`:
+    - `pages=50`, `contentPreserved=true`, `impl=shaped`, `ms=10558`, `maxRssMb=396`, `pdf ok true (1,877,119B)`, `empty-column pages 1 [[21,3,0]]`
+    - `layoutHash = dc1810c09c46df2013a55e4088fa19689e8bb6d37577628b7a45a99ddfcf62cd`
+    - `modelSha   = 1ee8c981c6f4869f1cb03810dc5725a1860b02bbc7eca2687a6fd6ae072b6897`
+    - `modelHash  = 6d5d4a938296af55095d36a38ca1aac9ca199f3263937610e30951fa1ad2a696`
+  - `node run.js "$REPO/red-build" "$REPO/audits/no_long_test_text.txt" out/nl_table table.json --no-rec --pdf --geo`:
+    - `pages=50`, `contentPreserved=true`, `impl=table`, `ms=4214`, `maxRssMb=231`, `pdf ok true (1,570,560B)`, `empty-column pages 1 [[21,3,0]]`
+    - `layoutHash = dc1810c09c46df2013a55e4088fa19689e8bb6d37577628b7a45a99ddfcf62cd`
+    - `modelSha   = aae6db7612fc2ba5e43beaca584fff5c91152fd9921744f553b567614e34a2c2`
+    - `modelHash  = 891932e96985afae105850487258093a6b42d65d6b4e957efae33bc3621cf542`
+  - `node run.js "$REPO/red-build" "$REPO/audits/no_long_test_text.txt" out/nl_p10_11 --no-rec --pages 10-11`:
+    - עימוד מלא `pages=50`, חתימות זהות ל-`nl_shaped`; `out.pdf` בן 2 עמודים (`pdfinfo`: `Pages: 2`, `145,675B`) + `pngs 2 ["page-0010.png","page-0011.png"]`.
+  - V-4 (`pdfcheck.py out/nl_table/out.pdf`): `pages=50, words=28749, not_embedded=[], replacement_chars=0, empty_pages=[], out_of_page=[], links=137, degenerate_links=0`.
+  - V-5 (`letters.py no_long out/nl_table/out.pdf`): `source 100830 pdf 103791 missing 0 {}`.
+  - V-11 (`tokens.py no_long out/nl_table/out.pdf`): `missing_with_marks=0`, `missing_without_marks=0`, `niqqud 14/14`, `taamim 0/0`, `footnotes_order: 528/530 in_order (0 out_of_order)`, `body_order: 20,765 in_order + 364 dropcap (17,887 anchors)`. ב-`nl_shaped/out.pdf`: `missing_with_marks=20,437` (מזהה את `TXT-LAYER-01`).
+  - V-12 (`textlayer.py --sample 5 --seed 42`, עמודים `[2,8,18,41,48]`, 2,168 מילים עבריות):
+    - `nl_table/out.pdf`: `reversed_count=0 (0.0%)`, `glued_count=0` (גם ב-`builtin+finals` וגם עם `--source`).
+    - `nl_shaped/out.pdf`: `reversed_count=731 (33.72%)` ב-`builtin+finals`, ו-`reversed_count=1894 (87.4%)` עם `--source` (מזהה את `TXT-LAYER-01`).
+  - V-13 (`./perf.sh "$REPO" 1 --no-rec --corpora no_long`): `no_long shaped 50p med_ms=7837 maxrss=404MB det=OK`; `no_long table 50p med_ms=3761 maxrss=228MB det=OK` (שלוש החתימות המלאות מודפסות וזהות).
+
+## 01.12.2026 — A-02: ניקוי `ISSUE_REGISTRY.md` ופתיחת ממצאי V3 — דווח
+
+- **מזהה משימה:** `A-02` · **סטטוס:** דווח.
+- **SHA לפני:** `e745bb3` · **SHA אחרי:** `f6ea585` (קוד המנוע לא השתנה — זהה ל-`6fb94084`).
+- **סביבה:** Node `v22.23.5`, `2 vCPU / 7.8 GiB RAM`.
+- **מה נעשה (בדיקת מקור מול קוד היום לפני כל סגירה):**
+  - **נפתחו 8 ממצאי V3 בסטטוס «פתוח»** (ללא `LIC-FONTS-01`, מחוץ להיקף לפי D-130): `TXT-LAYER-01` (C-01), `REC-AUTO-01` (B-01/E-03), `MEASUREAPI-01` (B-02), `DEF-LAYER-01` (C-09/Q-DEF), `META-PH-01` (C-03), `CONTRACT-BAND-01` (C-04), `RES-CHAPTER-01` (C-05), `INLINE-TABLE-01` (C-02) — כל מיקומי השורות אומתו בקוד של `6fb94084`/`e0dc2a4`.
+  - **נסגרו/עודכנו שורות מיושנות שסתרו את הקוד (עם SHA והסבר):** `S1-ARCH1`, `S8-DL3`, `S8-DL1`, `P-1` (שארית מורשת), `P-6` ו-`P-9` (טבלת S5.1 — `legacy-imud-flow.js` נמחק ב-`2ae45b9`), `LAYOUT-F7-FRAGMENT-GAP-01` (`2ae45b9` + `9584cc0`), `MEASURE-IMPL-DEFAULT` (הוחלף ב-D-124א / `c247b09`), `S1-ARCH2`, `S1-ARCH3` (הוחלף ב-`INLINE-TABLE-01`), `F-BL1` (כפולה), `F-BL4` (תיעוד), `F-J1`, `F-J2`, `F-J3`, `F-J4`, `F-J5` (הוחלף ב-`DEF-LAYER-01`), `P-4`, `S5-2`, `SRS-12-2`, `S5-B8`, `S6-D`, ושורות הביניים `F-BL1/F-BL2`; עודכנו `SETTINGS-QN9-OPEN-01` (`D-124ד`/`3a6dca4` → D-03) ו-`TYP-SHAPING-01` (`22520d3`, `c247b09`).
+- **אימות שער A-02:** סריקה מלאה של כל 1,132 השורות ב-`ISSUE_REGISTRY.md` — 0 שורות «פתוח» הסותרות את הקוד; 0 שורות פתוחות המפנות ל-`legacy-imud-flow`.
+
+## 01.12.2026 — A-04: העברת מסמכי התכנון הקודמים ל-`archive/plans/` — דווח
+
+- **מזהה משימה:** `A-04` · **סטטוס:** דווח.
+- **SHA לפני:** `e0dc2a4` · **SHA אחרי:** `e745bb3` (קוד המנוע לא השתנה — זהה ל-`6fb94084`).
+- **פקודות ופלט:** שליפת 6 קבצים בודדים מ-`origin/docs/unified-final-goal-and-plan-20261129` (`53893ea8`) אל `archive/plans/` בלי `git merge` (`UNIFIED_FINAL_GOAL_2026-11-30.md`, `UNIFIED_PRODUCTION_PLAN_2026-11-30.md`, `PRODUCTION_FINAL_GOAL_2026-11-29.md`, `PRODUCTION_COMPLETION_PLAN_2026-11-29.md`, `FINAL_GOAL_V2_2026-11-30.md`, `CHECKLIST_TO_PRODUCTION_2026-11-30.md`). בראש כל 6 הקבצים אומתה שורת «הוחלף ב-V3 (01.12.2026, D-129)». אומתה ההפניה ב-`README.md:1` למסמכי V3.
+- **אימות שער A-04 (`git diff --cached --stat`):** `6 files changed, 1296 insertions(+)` — הוספות תחת `archive/plans/` בלבד; 0 מחיקות או שינויים תחת `audits/`.
 
 ## 01.12.2026 — מסמכי V3 מחייבים ופרומפטים לשלבים (D-129, D-130)
 
