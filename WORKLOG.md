@@ -1,5 +1,26 @@
 # WORKLOG.md — יומן עבודה לפי שלב · Tora Book Typesetter Red
-> כלל: כל שלב מתועד עם מה נעשה, ראיות ובדיקות. עדכון אחרון: **01.12.2026 — שער שלב B (`AC-6`) עבר (דווח) — `B-09` בדפדפן חי (`https://suginach.github.io/Tora_Book_Typesetter_Red_Work_2/`, `ASSET_VERSION=2026-12-01-b04`, `gh-pages` `ba815ca`, קוד `8c69259`, באנדל `c59420e`): V-1 מאומת-בתים 5/5; `mid_long` 129 עמ׳ ב-`11.55ש׳` ו-`very_long` 658 עמ׳ ב-`50.85ש׳` בלי קריסה; 0 שגיאות Console; `modelHash` בדפדפן = Node ביט-לביט ב-64 תווים בשניהם; ביטול `B-01` (`128–165ms`) ושומר >200 עמ׳ אומתו חי.** קודם: **01.12.2026 — B-06 / D-143+D-144 (`8c69259`, דווח).**
+> כלל: כל שלב מתועד עם מה נעשה, ראיות ובדיקות. עדכון אחרון: **01.12.2026 — C-04 (דווח): חוזה `spanning-band` מכיר בפס החופשי (`freeBand: true`), עודכנו הפניות `projectDOM`/`projectPDF` ל-`pagemodel-dom-renderer`/`pdf-writer`, ותועד ב-`spec/03_UNIFIED_ITEM_CONTRACT.md` — הפרות חוזה ירדו `4/17/90 → 0/0/0`, `materialize-fallback=0`, 6/6 חתימות 64-תווים זהות לבסיס.** קודם: **01.12.2026 — שער שלב B (`AC-6`, `5bba44e`, דווח).**
+
+## 01.12.2026 — C-04: חוזה הפריטים מכיר בפס החופשי (`layout/page-items.js`, `spec/03_UNIFIED_ITEM_CONTRACT.md`) — דווח
+
+- **מזהה משימה:** `C-04` (`CONTRACT-BAND-01`, תנאי עצירה #5 / E-4) · **סטטוס:** דווח.
+- **SHA לפני:** `5bba44e` · **SHA אחרי:** קומיט זה (`red-build/src/engine/layout/page-items.js`, `spec/03_UNIFIED_ITEM_CONTRACT.md`, `WORKLOG.md`, `ISSUE_REGISTRY.md`).
+- **סביבה:** Node `v22.23.5`, מכונה `2 vCPU / 7,959 MiB RAM`, דגל heap `--max-old-space-size=6144`, רתמה `verify-kit-v2` (`fb2d7b2`).
+- **מה נעשה:**
+  - `layout/page-items.js:136`: עדכון `validate` של `spanning-band` ל-`Boolean(b && Array.isArray(b.lines) && (b.freeBand === true || (b.heightPx || 0) > 0))` ועדכון `schema` לכלול `freeBand: 'boolean?'` — מאפשר את הפס החופשי (`H0`/`H2` בשטח השמור של תבנית IMUD) ומוסיף לדחות פס לא-חופשי עם `heightPx <= 0`.
+  - `layout/page-items.js:119–319`: עדכון כל 12 הפניות `projectDOM` / `projectPDF` מהקבצים הישנים (`dom-renderer` / `geometry-projector`) אל המקרינים הפעילים (`pagemodel-dom-renderer` / `pdf-writer` דרך `PageModel`).
+  - `spec/03_UNIFIED_ITEM_CONTRACT.md` §7: תיעוד הפס החופשי (`freeBand: true, heightPx: 0`) והפניות המקרינים העדכניות.
+- **אימות חוזה לפני ↔ אחרי (סקריפט Node מחוץ לריפו, 3 קורפוסים × `shaped`/`table`):**
+  - בדיקת קצה (`pageItemDescriptorOf('spanning-band').validate`): `freeBandValid=true`, `zeroHeightNonFreeValid=false`, `posHeightValid=true`.
+  - לפני (`5bba44e`): `no_long` `4` הפרות (`p7,p8,p21,…`), `mid_long` `17` הפרות (`p11,p28,p35,…`), `very_long` `90` הפרות (`p38,p39,p52,…`), `materialize-fallback-*=0`.
+  - אחרי (קומיט זה): **`0` הפרות `page-item-contract` ו-`0` אירועי `materialize-fallback-*` בכל 6 הצירופים** (`contentPreserved=true`):
+    - `no_long | shaped` (50 עמ׳): `violations=0`, `fb=0` · `layoutHash=dc1810c09c46df2013a55e4088fa19689e8bb6d37577628b7a45a99ddfcf62cd`, `modelSha=1ee8c981c6f4869f1cb03810dc5725a1860b02bbc7eca2687a6fd6ae072b6897`, `modelHash=6d5d4a938296af55095d36a38ca1aac9ca199f3263937610e30951fa1ad2a696`
+    - `no_long | table` (50 עמ׳): `violations=0`, `fb=0` · `layoutHash=dc1810c09c46df2013a55e4088fa19689e8bb6d37577628b7a45a99ddfcf62cd`, `modelSha=aae6db7612fc2ba5e43beaca584fff5c91152fd9921744f553b567614e34a2c2`, `modelHash=891932e96985afae105850487258093a6b42d65d6b4e957efae33bc3621cf542`
+    - `mid_long | shaped` (129 עמ׳): `violations=0`, `fb=0` · `layoutHash=bf498be16a4b901034bfd4ad0e40536f9eac0876b6732743ffb9c196f2f81d34`, `modelSha=19a13caa9b6725187ece76ff8e867609f5bdf7467e2ab2bd2a50b31b4865a73f`, `modelHash=24adec57f75c3857a0daff1c3ee84874f5b6821f8c207060fd85636b4ad9025f`
+    - `mid_long | table` (129 עמ׳): `violations=0`, `fb=0` · `layoutHash=4863d78487e9fee6c765f08151c210a4f48fbf89022290ed6d1fedd3df50d29c`, `modelSha=8c11a8b110d86a75d500bd92fe11084ed0ad89be6aeb58ab3f52576c4de6c567`, `modelHash=ea448b10194879991b9c8b4e2b915c802a70173ff2bef513869b9c9bc9ccab8a`
+    - `very_long | shaped` (658 עמ׳): `violations=0`, `fb=0` · `layoutHash=b4f5159faf435eb630cab481fa358d4e55b2ac12de6afdb43895d9585d3c47a1`, `modelSha=2e0b29b843758a5af71efc00e9cf82c21c9818982dc4a0282a424dc7c1afe27e`, `modelHash=815d4c01346f1adf0cb58658aa747200872fcf3e90c16a0e89ec9fe488c89692`
+    - `very_long | table` (658 עמ׳): `violations=0`, `fb=0` · `layoutHash=bf890192c84ab99f83598df571226a6e473192806174dc3fc1737e7672c9d6cb`, `modelSha=bd924f11ebb40b846063a3bb75ade78dd17d84eb496f80efb729459afd3109b8`, `modelHash=5ea08cbce8f3dea6188d7090b40b6884b78035a353c321383ca5137ec8c4ac68`
+- **V-7:** לא נדרש (זהה-פלט; 6/6 חתימות זהות לבסיס).
 
 ## 01.12.2026 — B-09 וסיכום שער שלב B (`AC-6`): פריסה ואימות חי ב-Chrome (`mid_long` + `very_long` + `B-01`) — דווח
 

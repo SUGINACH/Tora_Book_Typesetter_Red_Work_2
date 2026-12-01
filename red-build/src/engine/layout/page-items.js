@@ -125,22 +125,24 @@ registerPageItem('body-block', {
   placement: 'dp-planner.planPages (המתכנן היחיד, שלב 5)',
   diagnostics: ['line-engine', 'page-plan-invalid'],
   authority: 'line/pipeline-bridge + layout/dp-planner',
-  projectDOM: 'dom-renderer.renderLine',
-  projectPDF: 'geometry-projector.projectLine'
+  projectDOM: 'pagemodel-dom-renderer.renderModelLine',
+  projectPDF: 'pdf-writer (PageModel columns via core/materialize.projectLine)'
 });
 
 registerPageItem('spanning-band', {
   participation: PAGE_ITEM_PARTICIPATION.BLOCK,
   slot: 'band',
-  schema: { lines: 'LineModel[]', heightPx: 'number' },
-  validate: (b) => Boolean(b && Array.isArray(b.lines) && (b.heightPx || 0) > 0),
+  schema: { lines: 'LineModel[]', heightPx: 'number', freeBand: 'boolean?' },
+  // **C-04 (E-4):** פס חופשי (freeBand: true, heightPx: 0 — כותרות H0/H2 בפרופיל IMUD)
+  // חי בשטח השמור של התבנית ואינו מקצץ את קיבולת הטורים; פס חוסם רגיל נושא heightPx > 0.
+  validate: (b) => Boolean(b && Array.isArray(b.lines) && (b.freeBand === true || (b.heightPx || 0) > 0)),
   measurement: 'נמדד ברוחב מלא בזמן השבירה (layoutModelBlock)',
-  placement: 'dp-planner — הפס מקצר את כל הטורים (colCapacityOf)',
-  reservation: { px: (page) => (page && page.spanning ? page.spanning.heightPx : 0), scope: 'all-columns', reason: 'cross-column band (FWD-1)' },
+  placement: 'dp-planner — הפס מקצר את כל הטורים (colCapacityOf) או יושב בשטח השמור (freeBand)',
+  reservation: { px: (page) => (page && page.spanning ? page.spanning.heightPx : 0), scope: 'all-columns', reason: 'cross-column band (FWD-1; freeBand=0 בשטח השמור)' },
   diagnostics: ['containment'],
   authority: 'layout/dp-planner + layout/column-flow',
-  projectDOM: 'dom-renderer.renderSpanningBand',
-  projectPDF: 'geometry-projector (band lines)'
+  projectDOM: 'pagemodel-dom-renderer.renderModelPage (spanning band via renderModelLine)',
+  projectPDF: 'pdf-writer (PageModel spanning via core/materialize)'
 });
 
 registerPageItem('running-header', {
@@ -152,8 +154,8 @@ registerPageItem('running-header', {
   placement: 'furniture-geometry.headerGeometry — מקור יחיד ל-DOM ול-PDF (שלב 6)',
   diagnostics: [],
   authority: 'decoration/headers-builder + layout/furniture-geometry',
-  projectDOM: 'dom-renderer.renderHeader',
-  projectPDF: 'geometry-projector (header slots)'
+  projectDOM: 'pagemodel-dom-renderer.renderModelPage (header slots)',
+  projectPDF: 'pdf-writer (PageModel header slots)'
 });
 
 registerPageItem('folio', {
@@ -165,8 +167,8 @@ registerPageItem('folio', {
   placement: 'furniture-geometry.folioGeometry — מקור יחיד ל-DOM ול-PDF (שלב 6)',
   diagnostics: ['pn-overflow'],
   authority: 'decoration/folio + layout/furniture-geometry',
-  projectDOM: 'dom-renderer.renderFolio',
-  projectPDF: 'geometry-projector (folio)'
+  projectDOM: 'pagemodel-dom-renderer.renderModelPage (folio)',
+  projectPDF: 'pdf-writer (PageModel folio + frame ink D-126)'
 });
 
 registerPageItem('column-divider', {
@@ -179,8 +181,8 @@ registerPageItem('column-divider', {
   placement: 'גובה Math.min(טורים)−8 (ornament-fit.columnDividerHeightPx — F-09)',
   diagnostics: [],
   authority: 'decoration/ornament-fit',
-  projectDOM: 'dom-renderer.renderColumnDivider',
-  projectPDF: 'geometry-projector.projectColumnDivider'
+  projectDOM: 'pagemodel-dom-renderer.renderModelPage (column divider)',
+  projectPDF: 'pdf-writer (PageModel columnDivider)'
 });
 
 registerPageItem('footnote-gutter', {
@@ -193,8 +195,8 @@ registerPageItem('footnote-gutter', {
   placement: 'dp-planner.reserveNotes — תקציב בהכרעת ההצבה (FX-3)',
   diagnostics: ['fn-split', 'fn-moved-whole', 'fn-tail-overflow', 'fn-degenerate'],
   authority: 'layout/footnote-budget + dp-planner',
-  projectDOM: 'dom-renderer.renderFootnoteArea',
-  projectPDF: 'geometry-projector.projectFootnoteGutter'
+  projectDOM: 'pagemodel-dom-renderer.renderModelPage (footnoteGutter)',
+  projectPDF: 'pdf-writer (PageModel footnoteGutter via core/materialize)'
 });
 
 registerPageItem('side-note', {
@@ -206,8 +208,8 @@ registerPageItem('side-note', {
   placement: 'side-notes.placeSideNotes — **המקצה האנכי המשותף** (פרוסה 2, §8): כל פריטי העוגן של העמוד בחישוב אחד; cascade + מרווח + מיכל + trace',
   diagnostics: ['side-note-overflow', 'no-room', 'note-stamp-missing'],
   authority: 'layout/side-notes + layout/notes-model',
-  projectDOM: 'dom-renderer (aside — שורות מהחותמת, line-height מפורש)',
-  projectPDF: 'geometry-projector.projectStampedRows (projectSideNotes)'
+  projectDOM: 'pagemodel-dom-renderer.renderModelPage (sideNotes — שורות מהחותמת)',
+  projectPDF: 'pdf-writer (PageModel sideNotes via core/materialize)'
 });
 
 // **שלב 6 פרוסה 2 (§11 — הוכחת הרחבה אמיתית):** פריט מותאם חדש שאינו מ-11 הסוגים
@@ -230,8 +232,8 @@ registerPageItem('info-box', {
   placement: 'side-notes.placeSideNotes — אותו מקצה אנכי משותף (עוגן, cascade, מיכל)',
   diagnostics: ['side-note-overflow', 'no-room', 'note-stamp-missing'],
   authority: 'extensions/style-schema (parse/validate) + layout/notes-model + layout/side-notes',
-  projectDOM: 'dom-renderer (aside.info-box — רקע/מסגרת/ריפוד מהחוזה + שורות מהחותמת)',
-  projectPDF: 'geometry-projector.projectSideNotes (תיבה כעיטור + projectStampedRows)'
+  projectDOM: 'pagemodel-dom-renderer.renderModelPage (aside.info-box — רקע/מסגרת/ריפוד מהמודל)',
+  projectPDF: 'pdf-writer (PageModel sideNotes info-box + decorations via core/materialize)'
 });
 
 // **השלמת חוזה העיטורים (שלב 6 — §6.1-6/§6.1-10):** העיטור מצהיר דרך החוזה על
@@ -274,8 +276,8 @@ registerPageItem('ornament', {
   placement: 'ornament-plan — פאס עיטורים ניטרלי-גיאומטריה (T1 מוכח); ההצהרה (anchor/clip/zOrder/reservation/constraints) מתעדת את האילוצים',
   diagnostics: ['ornament-overflow', 'ornament-overlap', 'ornament-asymmetry', 'ornament-ink-missing'],
   authority: 'decoration/ornament-plan + ornament-fit + ornament-ink',
-  projectDOM: 'dom-renderer.renderDecorations (מההצהרה: rect+ink+cssClass)',
-  projectPDF: 'geometry-projector (decorations pdfOps — מההצהרה)'
+  projectDOM: 'pagemodel-dom-renderer.renderModelDecoration (מהמודל: rect+ink+cssClass)',
+  projectPDF: 'pdf-writer (PageModel decorations pdfOps)'
 });
 
 registerPageItem('shaar-gate', {
@@ -287,8 +289,8 @@ registerPageItem('shaar-gate', {
   placement: 'shaar-pages.insertShaarPages — עמודים מבניים מוכנסים; **עיצובי השערים המקוריים פעילים אוטומטית (נעול ברגרסיה)**',
   diagnostics: ['settings-verification'],
   authority: 'decoration/shaar-pages + theme-sets',
-  projectDOM: 'dom-renderer.renderPageBackgroundAndShaar',
-  projectPDF: 'geometry-projector (shaar boxes)'
+  projectDOM: 'pagemodel-dom-renderer.renderModelPage (shaar boxes & background)',
+  projectPDF: 'pdf-writer (PageModel shaar boxes & raster background)'
 });
 
 registerPageItem('toc-page', {
@@ -300,8 +302,8 @@ registerPageItem('toc-page', {
   placement: 'toc-builder.buildTocPages + insertTocPages — עמודים מבניים',
   diagnostics: ['toc-hanging'],
   authority: 'decoration/toc-builder',
-  projectDOM: 'dom-renderer.renderTocPageContent',
-  projectPDF: 'geometry-projector (toc rows)'
+  projectDOM: 'pagemodel-dom-renderer.renderModelPage (toc lines & link boxes)',
+  projectPDF: 'pdf-writer (PageModel toc lines & GoTo link annotations)'
 });
 
 registerPageItem('endnote-page', {
@@ -313,8 +315,8 @@ registerPageItem('endnote-page', {
   placement: 'endnote-pages.buildEndnotePages',
   diagnostics: ['fn-page-overflow', 'note-stamp-missing'],
   authority: 'layout/endnote-pages + layout/notes-model',
-  projectDOM: 'dom-renderer (עמודי הערות — שורות מהחותמת)',
-  projectPDF: 'geometry-projector.projectEndnotePage (projectStampedRows)'
+  projectDOM: 'pagemodel-dom-renderer.renderModelPage (endnote lines — שורות מהחותמת)',
+  projectPDF: 'pdf-writer (PageModel endnote lines via core/materialize)'
 });
 
 /**
