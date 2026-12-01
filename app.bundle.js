@@ -1,6 +1,6 @@
 // ui/app.bundle.js — **נוצר אוטומטית** ע"י tools/build-worker-bundle.js (אין לערוך ידנית)
 // חבילת מעטפת ה־UI (המנוע רץ ב־Worker הנפרד)
-// מודולים: 78 · בלי חותמות זמן (דטרמיניזם)
+// מודולים: 79 · בלי חותמות זמן (דטרמיניזם)
 'use strict';
 
 var __crypto = (function () {
@@ -375,6 +375,7 @@ var __paths = {
   "src/ui/app-shell.js|./page-model-transport": "src/ui/page-model-transport.js",
   "src/ui/app-shell.js|../engine/layout/balancing": "src/engine/layout/balancing.js",
   "src/ui/app-shell.js|../engine/decoration/headers-builder": "src/engine/decoration/headers-builder.js",
+  "src/ui/app-shell.js|./local-fonts": "src/ui/local-fonts.js",
   "src/ui/app-shell.js|./caret-map": "src/ui/caret-map.js",
   "src/ui/app-shell.js|../engine/assets/asset-resolver": "src/engine/assets/asset-resolver.js",
   "src/ui/app-shell.js|../engine/core/settings-registry": "src/engine/core/settings-registry.js",
@@ -581,7 +582,7 @@ function boot() {
   const mount = document.getElementById('app');
   if (!mount) return;
   injectPageBaseCss();
-  const ASSET_VERSION = '2026-12-01-d8b'; // cache-busting: מנע גרסה מיושנת מהמטמון אחרי פריסה
+  const ASSET_VERSION = '2026-12-01-d9'; // cache-busting: מנע גרסה מיושנת מהמטמון אחרי פריסה
   // **S5.2:** התעבורה מקבלת מפעל () => new Worker(url) במקום מופע קיים —
   // cancel/קריסה (terminate) נטרלו בעבר את המנוע לצמיתות; עכשיו הפוסט הבא
   // בונה מופע חדש מאותו URL (כולל ?v=). בלי זה כל בקשה אחרי ביטול הוחברה
@@ -777,6 +778,8 @@ const { receivePageModel } = require('./page-model-transport'); // **שלב 8 פ
 // (stageBounds/buildHeader) והמילוי בלוח קוראים מאותן טבלאות (אין עותק שני).
 const { SPEC_BOUNDS } = require('../engine/layout/balancing');
 const { HEADER_PRESET_SOURCES } = require('../engine/decoration/headers-builder');
+// **D-05 (U-9):** גופנים מקומיים — קבצים/מערכת ← IndexedDB ← רישום דו-צדדי; ללא רשת.
+const { createLocalFonts } = require('./local-fonts');
 const { buildCaretMap } = require('./caret-map');
 // **D-121 (הכרעות #4+#5 — תמונות מסמך):** נכסי התמונות שהוסיף המשתמש
 // חיים בתהליך הראשי (מקור בתים אחד) ומועברים לעימוד/ייצוא דרך ה-resolver
@@ -1077,6 +1080,17 @@ function createApp(doc, opts = {}) {
     branchProfile,
     branchBuildInfo
   });
+  // **D-05 (U-9 / D-124ד) — גופנים מקומיים:** קובץ/גופן-מערכת ← IndexedDB ← רישום
+  // דו-צדדי (מדידה אמיתית לפני העימוד — D-119 — והטמעה בייצוא PDF; ‏FontFace לתצוגה).
+  // הקובץ לעולם לא עולה לרשת ולא נשמר בפרויקט (הפניה בשם המשפחה בלבד).
+  const localFonts = createLocalFonts({
+    engine,
+    onNotice: (msg) => status.setNotice(msg),
+    isFamilyTaken: (family) => !!(opts.imudLibrary && typeof opts.imudLibrary.fontStatus === 'function'
+      && opts.imudLibrary.fontStatus(family) === 'embedded')
+  });
+  // רשימת המשפחות המוטמעות (מתעדכנת ב-refreshFontCatalog) — למיזוג עם המקומיות בבוררים
+  let catalogFontFamilies = [];
   // **ענף preview:** הצ'יפ מוצג מיד בעליה — מחוור חייבת לראות את הפרופיל בענף הניסיון.
   if (branchProfile) {
     status.setBranchProfile(branchProfile, branchBuildInfo);
@@ -1113,6 +1127,15 @@ function createApp(doc, opts = {}) {
     onSaveTemplate: () => opts.onSaveTemplate && opts.onSaveTemplate(saveTemplateJson()),
     onLoadTemplate: () => opts.onLoadTemplate && opts.onLoadTemplate(),
     onOpenBuilder: () => opts.onOpenBuilder && opts.onOpenBuilder(),
+    // **D-05:** ממשק הגופנים המקומיים לחלק הניהול בלוח (קליטה/רשימה/הסרה)
+    localFonts: {
+      list: () => localFonts.list(),
+      addFromFile: (file) => localFonts.addFromFile(file),
+      querySystemFonts: () => localFonts.querySystemFonts(),
+      addSystemFont: (fd) => localFonts.addSystemFont(fd),
+      remove: (family) => localFonts.remove(family),
+      canQuerySystem: typeof window !== 'undefined' && typeof window.queryLocalFonts === 'function'
+    },
     onOpenImports: () => opts.onOpenImports && opts.onOpenImports(),
     // **03.11 (EXT-14):** ספריית IMUD — בוררי עיצובים + ברירות המקור + הודעות
     imudLibrary: opts.imudLibrary || null,
@@ -1609,6 +1632,12 @@ function createApp(doc, opts = {}) {
       return;
     }
     settings[key] = value;
+    // **D-05 — גופן מקומי:** הגדרת גופן שמשפחתה מקומית נטענת מ-IndexedDB
+    // (רישום דו-צדדי מיד — מדידה אמיתית לפני העימוד, D-119); אין פנייה לספרייה.
+    const isLocalFontValue = /-(font)$/.test(key) && value && localFonts.has(value);
+    if (isLocalFontValue) {
+      localFonts.ensureRegistered(value).catch(() => { /* נדווח בהודעה */ });
+    }
     // **D-10 / X-07 — פרופיל איזון (balance-profile):** המנוע קורא את הפרופיל
     // עצמו (stageBounds ב-balancing); המילוי כאן הוא כנות ממשק — המחוונים
     // מציגים את הערכים שבתוקף (spec-85-120 ממלא את טווחי המפרט; current
@@ -1647,7 +1676,7 @@ function createApp(doc, opts = {}) {
     // חוסם: המערכת נופלת לגופן המערכת (מתועד בהודעה).
     // **EXT-14 (05.11):** הודעה מדויקת לפי סיווג האמת — משפחה מהקטלוג המורחב
     // (קובץ WOFF2 במקור, לא מוטמע) מדווחת בשמה הנכון; לא כל "מחוץ לספרייה".
-    if (/-(font)$/.test(key) && value && opts.imudLibrary) {
+    if (/-(font)$/.test(key) && value && opts.imudLibrary && !isLocalFontValue) {
       const fontSt = typeof opts.imudLibrary.fontStatus === 'function' ? opts.imudLibrary.fontStatus(value) : null;
       opts.imudLibrary.loadFont(value).then((buf) => {
         if (!buf) {
@@ -2255,6 +2284,18 @@ function createApp(doc, opts = {}) {
     };
   }
 
+  // ================= **D-05:** שחזור גופנים מקומיים בעלייה + מיזוג לבוררים =================
+  // הרשימה המקומית נטענת מ-IndexedDB ונרשמת ב-Worker/FontFace (0 בקשות רשת);
+  // כל שינוי (קליטה/הסרה) מרענן את בוררי הגופנים בלוח.
+  localFonts.onChange(() => {
+    settingsPanel.refreshFontCatalog && settingsPanel.refreshFontCatalog(catalogFontFamilies.concat(localFonts.entries()));
+  });
+  localFonts.restore().then((r) => {
+    if (r && r.count > 0) {
+      settingsPanel.refreshFontCatalog && settingsPanel.refreshFontCatalog(catalogFontFamilies.concat(localFonts.entries()));
+    }
+  }).catch(() => { /* כבר דווח בהודעה — המשך בלי גופנים מקומיים */ });
+
   // ================= מצב התחלתי =================
   status.setOffline(settings['offline-guard'] !== false);
   status.setFonts(opts.fontStatus || 'ready');
@@ -2273,7 +2314,11 @@ function createApp(doc, opts = {}) {
     importDocxFile, applyRecommendation, // **S11:** ייבוא DOCX + החלת המלצות
     openProjectZipFile, // **29.11 (§7.4.1):** פתיחת פרויקט ZIP (מסמך+הגדרות+הרחבות+תמונות)
     exportRequest: onExportRequest, // **S12:** ייצוא (html/pdf/zip) — קריאה בלבד
-    refreshFontCatalog: (families) => settingsPanel.refreshFontCatalog && settingsPanel.refreshFontCatalog(families), // **03.11**
+    refreshFontCatalog: (families) => { // **03.11 + ‏D-05:** הבוררים מקבלים את הספרייה המוטמעת + הגופנים המקומיים
+      catalogFontFamilies = Array.isArray(families) ? families.slice() : [];
+      settingsPanel.refreshFontCatalog && settingsPanel.refreshFontCatalog(catalogFontFamilies.concat(localFonts.entries()));
+    },
+    localFonts, // **D-05:** לבדיקות/אבחון ולשחזור בעלייה
     imudLibrary: opts.imudLibrary || null, // **03.11:** ספריית IMUD לניפוי/הרחבות
     applyLegacyDefaults, // **03.11(ד):** נתיב יחיד להחלת ברירות המקור (פאנל + אתחול)
     getState: () => ({ lightDirty, heavyDirty, lastLightRefreshMs, hasResult: !!result, pages: canonicalPages().length, layoutHash: result ? result.layoutHash : null, gen: typesetGen }),
@@ -5277,6 +5322,118 @@ function buildSettingsTab(doc, opts) {
   bar.appendChild(search); bar.appendChild(saveBtn); bar.appendChild(loadBtn);
   root.appendChild(bar);
 
+  // ---- **D-05 (U-9): גופנים מקומיים** — קובץ מהדיסק / גופני מערכת (queryLocalFonts),
+  // שמירה ב-IndexedDB בלבד (לעולם לא לרשת), רישום דו-צדדי (מדידה D-119 + FontFace).
+  if (opts.localFonts) {
+    const lf = doc.createElement('details');
+    lf.className = 'acc-panel local-fonts-panel';
+    lf.setAttribute('dir', 'rtl');
+    const lfHead = doc.createElement('summary');
+    lfHead.className = 'acc-header';
+    lfHead.textContent = '📁 גופנים מקומיים (דיסק / מערכת — נשמרים בדפדפן, לא עולים לרשת)';
+    lf.appendChild(lfHead);
+    const lfBody = doc.createElement('div');
+    lfBody.className = 'acc-body local-fonts-body';
+
+    // פעולות
+    const actions = doc.createElement('div');
+    actions.className = 'local-fonts-actions';
+    const fileInput = doc.createElement('input');
+    fileInput.setAttribute('type', 'file');
+    fileInput.setAttribute('accept', '.ttf,.otf');
+    fileInput.style.display = 'none';
+    const fileBtn = doc.createElement('button');
+    fileBtn.type = 'button'; fileBtn.className = 'btn btn--ghost';
+    fileBtn.textContent = '📁 בחר קובץ גופן (TTF)…';
+    fileBtn.addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', async () => {
+      const f = fileInput.files && fileInput.files[0];
+      fileInput.value = '';
+      if (f) { await opts.localFonts.addFromFile(f); renderList(); }
+    });
+    actions.appendChild(fileBtn); actions.appendChild(fileInput);
+
+    // גופני מערכת — Local Font Access API (בהרשאת המשתמש)
+    let systemFontData = new Map(); // family → FontData
+    const sysBtn = doc.createElement('button');
+    sysBtn.type = 'button'; sysBtn.className = 'btn btn--ghost';
+    sysBtn.textContent = '🖥 גופני מערכת…';
+    const sysSelect = doc.createElement('select');
+    sysSelect.className = 'ctl';
+    sysSelect.style.display = 'none';
+    const sysAdd = doc.createElement('button');
+    sysAdd.type = 'button'; sysAdd.className = 'btn btn--ghost';
+    sysAdd.textContent = 'הוסף את הנבחר';
+    sysAdd.style.display = 'none';
+    sysBtn.addEventListener('click', async () => {
+      sysBtn.disabled = true; sysBtn.textContent = '🖥 מאתר גופני מערכת…';
+      const r = await opts.localFonts.querySystemFonts();
+      sysBtn.disabled = false; sysBtn.textContent = '🖥 גופני מערכת…';
+      if (!r || !r.ok) {
+        const note = doc.createElement('div');
+        note.className = 'field-note';
+        note.textContent = (r && r.message) || 'איתור גופני המערכת נכשל.';
+        lfBody.querySelector('.local-fonts-note').textContent = note.textContent;
+        return;
+      }
+      systemFontData = new Map(r.fonts.map(fd => [fd.family, fd]));
+      sysSelect.innerHTML = '';
+      for (const fd of r.fonts) {
+        const o = doc.createElement('option');
+        o.setAttribute('value', fd.family);
+        o.textContent = fd.family + (fd.style ? ' (' + fd.style + ')' : '');
+        sysSelect.appendChild(o);
+      }
+      sysSelect.style.display = ''; sysAdd.style.display = '';
+    });
+    sysAdd.addEventListener('click', async () => {
+      const fam = sysSelect.value;
+      const fd = systemFontData.get(fam);
+      if (fd) { await opts.localFonts.addSystemFont(fd); renderList(); }
+    });
+    if (opts.localFonts.canQuerySystem) {
+      actions.appendChild(sysBtn); actions.appendChild(sysSelect); actions.appendChild(sysAdd);
+    }
+
+    // רשימת הגופנים המקומיים
+    const listBox = doc.createElement('div');
+    listBox.className = 'local-fonts-list';
+    function renderList() {
+      listBox.innerHTML = '';
+      const items = opts.localFonts.list();
+      if (!items.length) {
+        listBox.appendChild(Object.assign(doc.createElement('div'), {
+          className: 'field-note',
+          textContent: 'אין גופנים מקומיים. גופן שייקלט יופיע בכל בוררי הגופנים (בסימון «מקומי»), יימדד במדידת אמת ויוטמע בייצוא ה-PDF.'
+        }));
+        return;
+      }
+      for (const it of items) {
+        const row = doc.createElement('div');
+        row.className = 'local-font-row';
+        const name = doc.createElement('span');
+        name.textContent = `${it.family}${it.subfamily ? ' ' + it.subfamily : ''} (${(it.sizeBytes / 1024).toFixed(0)} ק״ב, fsType ${it.fsType})`;
+        const del = doc.createElement('button');
+        del.type = 'button'; del.className = 'btn btn--icon';
+        del.textContent = '✕';
+        del.title = 'הסר את «' + it.family + '» מהרשימה המקומית';
+        del.addEventListener('click', async () => { await opts.localFonts.remove(it.family); renderList(); });
+        row.appendChild(name); row.appendChild(del);
+        listBox.appendChild(row);
+      }
+    }
+    renderList();
+
+    const lfNote = doc.createElement('div');
+    lfNote.className = 'field-note local-fonts-note';
+    lfNote.textContent = 'הגופנים נשמרים ב-IndexedDB של הדפדפן בלבד, שורדים רענון, ולעולם לא נשלחים לרשת. פרויקט ZIP שומר הפניה בשם המשפחה בלבד (לא את הקובץ); ייצוא HTML עצמאי אינו מטמיע גופן מקומי (מגבלה מתועדת).';
+    lfBody.appendChild(actions);
+    lfBody.appendChild(listBox);
+    lfBody.appendChild(lfNote);
+    lf.appendChild(lfBody);
+    root.appendChild(lf);
+  }
+
   // ---- אקורדיון הפאנלים (מ-PANELS; לא מספר קבוע — S0) ----
   const accordion = doc.createElement('div');
   accordion.className = 'accordion';
@@ -5475,8 +5632,8 @@ function buildSettingsTab(doc, opts) {
   const LIMITATIONS = [
     ['גופני CFF/OTF (sfnt OTTO)', 'המדידה והעיצוב (shaping) עובדים; ציור הקווים בתצוגה/HTML והטמעה ב-PDF אינם נתמכים — נפילה מאובחנת גלויה (לא ציור שקוי).'],
     ['גופני WOFF2', 'תצוגה בלבד (FontFace של הדפדפן); המדידה נופלת בשקיפות לטבלה המכוילת.'],
-    ['גופני מערכת (queryLocalFonts)', 'לא זמינים בגרסה זו; הספרייה המוטמעת (1,315 משפחות) נטענת לפי בקשה.'],
-    ['סמן הערה ככתב-עילי + סוג/גודל מספר', 'לא מומש בגרסה זו (מספור ההערות נתמך במלואו).'],
+    ['גופנים מקומיים בפרויקט/ב-HTML (D-05)', 'גופן מקומי (TTF, fsType מתיר) נמדד ומוטמע ב-PDF; אך פרויקט ZIP שומר הפניה בשם המשפחה בלבד (לא את הקובץ), וייצוא HTML עצמאי אינו מטמיע אותו. גופן מוגבל (fsType) נדחה בקליטה בהודעה גלויה.'],
+    ['סמן הערה ככתב-עילי + סוג/גודל מספר', 'לא מומש בגרסה זו (מספור ההערות נפרד נתמך במלואו — D-02).'],
     ['גרירת תיבות שער בעכבר', 'לא מומשה בגרסה זו; הגיאומטריה נקבעת מערכת הנושא/ההגדרות.'],
     ['תצוגה דו-עמודית (spread)', 'לא מומשה בגרסה זו; התצוגה חד-עמודית עם התאמה לרוחב (A4 מדויק).'],
     ['גלישה דו-צדדית (.bNN) חוצת עמודים', 'שורות ה-band שומרות את תיבותיהן גם בהמשך עמוד; דחיקת ה-band השלם לעמוד הבא — עתידית.'],
@@ -25088,6 +25245,290 @@ module.exports = {
   resolveSameAs, firstLastWordsText, pageOpensWithH2H3, trimEdgePunctuation,
   splitBookTitleHalves, HEADER_PRESET_SOURCES,
 };
+
+};
+__modules["src/ui/local-fonts.js"] = function (require, module, exports) {
+// src/ui/local-fonts.js — גופני מערכת/קבצים מקומיים (D-05 / U-9 / D-124ד)
+'use strict';
+
+/**
+ * **D-05 — גופני מערכת ובחירת קובץ, ללא רשת:**
+ *  - מקורות: (א) בחירת קובץ גופן מהדיסק (‏<input type=file>); ‏(ב) Local Font Access
+ *    API ‏(‏window.queryLocalFonts — Chrome; בהרשאת המשתמש) — פענוח ה-blob מקומית.
+ *  - אחסון: ‏IndexedDB בלבד (‏imud-local-fonts) — הקובץ לעולם לא עולה לרשת ולא
+ *    נשמר בפרויקט ZIP (הפרויקט שומר הפניה בשם המשפחה בלבד).
+ *  - רישום דו-צדדי כמו שאר הגופנים: ‏engine.registerFont ל-Worker (מדידה אמיתית
+ *    לפני העימוד — D-119 — והטמעה בייצוא PDF) ‏+ FontFace לתצוגה.
+ *  - **בדיקת fsType (‏C-08, בטעינה):** גופן שהטמעתו אסורה (Restricted/Preview-Print/
+ *    Bitmap-only) נדחה **לפני המדידה** בהודעה עברית מפורשת; ‏Installable (‏0) ‏ו-Editable
+ *    (‏8) מתקבלים; ‏No-subsetting (‏0x0100) מתקבל באזהרה. מדיניות רישוי מלאה במנוע —
+ *    מחוץ להיקף (‏D-130); כאן שער הקליטה של גופן המשתמש.
+ *  - מגבלות מתועדות: ‏CFF/OTF (OTTO) ‏ו-WOFF/WOFF2 אינם מתקבלים (ציור/הטמעה
+ *    או פענוח אינם נתמכים במנוע — רשימת המגבלות); ‏HTML עצמאי אינו מטמיע גופן מקומי.
+ */
+
+const DB_NAME = 'imud-local-fonts';
+const DB_VERSION = 1;
+const STORE = 'fonts';
+
+/** פרסור sfnt מינימלי — משפחה (name ID 1/2) ‏+ fsType (‏OS/2+8). אין תלות במנוע. */
+function readSfntMeta(u8) {
+  if (!(u8 && u8.length > 12)) return { ok: false, code: 'empty', message: 'קובץ ריק או קצר מדי' };
+  const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+  const tag = dv.getUint32(0);
+  if (tag === 0x774F4632) return { ok: false, code: 'woff2', message: 'WOFF2 אינו נתמך לגופן מקומי (מדידה/הטמעה — מגבלה מתועדת); ניתן להמיר ל-TTF' };
+  if (tag === 0x774F4646) return { ok: false, code: 'woff', message: 'WOFF אינו נתמך לגופן מקומי; ניתן להמיר ל-TTF' };
+  if (tag === 0x4F54544F) return { ok: false, code: 'cff', message: 'גופן CFF/OTF אינו נתמך להטמעה ב-PDF (מגבלה מתועדת); ניתן להמיר ל-TTF (glyf)' };
+  if (tag !== 0x00010000 && tag !== 0x74727565) return { ok: false, code: 'not-sfnt', message: 'פורמט גופן לא מזוהה (sfnt/TrueType בלבד)' };
+  const numTables = dv.getUint16(4);
+  let nameOff = 0, os2Off = 0;
+  for (let i = 0; i < numTables; i++) {
+    const p = 12 + i * 16;
+    if (p + 16 > u8.length) break;
+    const t = dv.getUint32(p);
+    if (t === 0x6E616D65) nameOff = dv.getUint32(p + 8); // 'name'
+    else if (t === 0x4F532F32) os2Off = dv.getUint32(p + 8); // 'OS/2'
+  }
+  // שם משפחה — מועדף Windows Unicode (פלטפורמה 3), נפילה ל-Mac (פלטפורמה 1)
+  let family = null, subfamily = null, familyMac = null, subfamilyMac = null;
+  if (nameOff && nameOff + 6 < u8.length) {
+    const count = dv.getUint16(nameOff + 2);
+    const strOff = nameOff + dv.getUint16(nameOff + 4);
+    for (let i = 0; i < count; i++) {
+      const rec = nameOff + 6 + i * 12;
+      if (rec + 12 > u8.length) break;
+      const platform = dv.getUint16(rec);
+      const nameId = dv.getUint16(rec + 6);
+      const len = dv.getUint16(rec + 8);
+      const off = dv.getUint16(rec + 10);
+      if (nameId !== 1 && nameId !== 2) continue;
+      const from = strOff + off;
+      if (from + len > u8.length) continue;
+      let txt = '';
+      if (platform === 3) { // UTF-16BE
+        for (let j = 0; j + 1 < len; j += 2) txt += String.fromCharCode(dv.getUint16(from + j));
+      } else if (platform === 1) { // Mac Roman — בתים בודדים (קירוב לטיני)
+        for (let j = 0; j < len; j++) txt += String.fromCharCode(u8[from + j]);
+      } else continue;
+      txt = txt.replace(/\0/g, '').trim();
+      if (!txt) continue;
+      if (platform === 3) {
+        if (nameId === 1 && !family) family = txt;
+        if (nameId === 2 && !subfamily) subfamily = txt;
+      } else {
+        if (nameId === 1 && !familyMac) familyMac = txt;
+        if (nameId === 2 && !subfamilyMac) subfamilyMac = txt;
+      }
+    }
+  }
+  family = family || familyMac;
+  subfamily = subfamily || subfamilyMac || '';
+  if (!family) return { ok: false, code: 'no-family-name', message: 'לא נמצא שם משפחה בטבלת השמות של הגופן' };
+  const fsType = os2Off && os2Off + 10 <= u8.length ? dv.getUint16(os2Off + 8) : 0;
+  return { ok: true, family, subfamily, fsType: fsType & 0x0F0F, noSubsetting: !!(fsType & 0x0100) };
+}
+
+/** מדיניות fsType (‏C-08 בשער הקליטה): 0=מותקן, ‏8=ניתן לעריכה ⇒ מותר. */
+function fsTypeVerdict(meta) {
+  const t = meta.fsType;
+  if (t & 0x02) return { allowed: false, message: `הגופן «${meta.family}» מוגבל (fsType: Restricted License) — הטמעה אסורה; הגופן לא נקלט.` };
+  if (t & 0x04) return { allowed: false, message: `הגופן «${meta.family}» מוגבל (fsType: Preview & Print) — הטמעה לצורך עריכה אסורה; הגופן לא נקלט.` };
+  if (t & 0x0200) return { allowed: false, message: `הגופן «${meta.family}» מוגבל (fsType: Bitmap embedding only) — אין הטמעת קווים; הגופן לא נקלט.` };
+  if (t !== 0 && !(t & 0x08)) return { allowed: false, message: `הגופן «${meta.family}» מסמן fsType לא מוכר (${t}) — מתוך זהירות הוא לא נקלט.` };
+  return { allowed: true, warn: meta.noSubsetting ? `הערה: הגופן «${meta.family}» מסמן No-subsetting — הייצוא יטמיע את הגופן המלא (ללא צמצום).` : null };
+}
+
+/** פתיחת IndexedDB (‏promise) — יצירה עצלה של המחסן. */
+function openDb() {
+  return new Promise((resolve, reject) => {
+    if (typeof indexedDB === 'undefined') { reject(new Error('IndexedDB אינו זמין בסביבה זו')); return; }
+    const req = indexedDB.open(DB_NAME, DB_VERSION);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE, { keyPath: 'family' });
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error || new Error('פתיחת IndexedDB נכשלה'));
+  });
+}
+
+function idbAll(db) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE, 'readonly');
+    const req = tx.objectStore(STORE).getAll();
+    req.onsuccess = () => resolve(req.result || []);
+    req.onerror = () => reject(req.error);
+  });
+}
+function idbPut(db, rec) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE, 'readwrite');
+    tx.objectStore(STORE).put(rec);
+    tx.oncomplete = () => resolve(true);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+function idbDelete(db, family) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE, 'readwrite');
+    tx.objectStore(STORE).delete(family);
+    tx.oncomplete = () => resolve(true);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+/**
+ * יצירת מנהל הגופנים המקומיים.
+ * @param {object} opts — { engine, onNotice(msg), isFamilyTaken(family) → bool }
+ *   engine — לקוח ה-Worker (‏registerFont); ‏onNotice — הודעות למשתמש;
+ *   isFamilyTaken — בדיקת התנגשות מול הספרייה המוטמעת.
+ */
+function createLocalFonts(opts = {}) {
+  const engine = opts.engine;
+  const onNotice = typeof opts.onNotice === 'function' ? opts.onNotice : (() => {});
+  const listeners = new Set();
+  const state = {
+    db: null,
+    fonts: new Map(),       // family → { family, subfamily, fsType, sizeBytes, addedAt, bytes }
+    registered: new Set(),  // family ⇒ נרשם ב-Worker + FontFace במופע הנוכחי
+    faces: new Set()
+  };
+
+  function onChange(cb) { listeners.add(cb); return () => listeners.delete(cb); }
+  function emitChange() { for (const cb of listeners) { try { cb(); } catch (e) { /* מאזין לא חוסם */ } } }
+
+  /** רישום דו-צדדי: ‏Worker (מדידה D-119 + הטמעה ב-PDF) ‏+ FontFace לתצוגה. */
+  async function registerOne(family) {
+    const rec = state.fonts.get(family);
+    if (!rec || !engine) return false;
+    if (!state.registered.has(family)) {
+      const res = await engine.registerFont({ name: family, bytes: rec.bytes.slice(0) });
+      if (!res || res.ok === false) {
+        onNotice(`רישום הגופן «${family}» במנוע נכשל${res && res.message ? ': ' + res.message : ''} — המדידה תיפול לטבלה.`);
+      } else {
+        state.registered.add(family);
+      }
+    }
+    if (!state.faces.has(family) && typeof FontFace !== 'undefined') {
+      try {
+        const face = new FontFace(family, rec.bytes);
+        await face.load();
+        document.fonts.add(face);
+        state.faces.add(family);
+      } catch (e) { /* תצוגה נכשלה — המדידה/הייצוג עדיין תקינים */ }
+    }
+    return true;
+  }
+
+  /** קליטת בתים: פרסור → fsType → בדיקת התנגשות → IndexedDB → רישום. */
+  async function addBytes(buf, sourceLabel) {
+    try {
+      const u8 = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
+      const meta = readSfntMeta(u8);
+      if (!meta.ok) { onNotice(`הגופן לא נקלט: ${meta.message}${sourceLabel ? ' (' + sourceLabel + ')' : ''}`); return { ok: false, code: meta.code }; }
+      if (state.fonts.has(meta.family)) {
+        onNotice(`הגופן «${meta.family}» כבר קיים ברשימה המקומית — כדי להחליפו יש להסירו קודם.`);
+        return { ok: false, code: 'duplicate', family: meta.family };
+      }
+      if (typeof opts.isFamilyTaken === 'function' && opts.isFamilyTaken(meta.family)) {
+        onNotice(`המשפחה «${meta.family}» קיימת כבר בספרייה המוטמעת — לא ניתן להוסיפה כגופן מקומי.`);
+        return { ok: false, code: 'taken', family: meta.family };
+      }
+      const verdict = fsTypeVerdict(meta);
+      if (!verdict.allowed) { onNotice(verdict.message); return { ok: false, code: 'fstype', family: meta.family }; }
+      const bytes = u8.slice().buffer; // העתק בעלות מקומית
+      const rec = { family: meta.family, subfamily: meta.subfamily, fsType: meta.fsType, sizeBytes: bytes.byteLength, addedAt: Date.now(), bytes };
+      state.fonts.set(rec.family, rec);
+      if (state.db) { try { await idbPut(state.db, rec); } catch (e) { onNotice(`שמירת הגופן «${rec.family}» ב-IndexedDB נכשלה — הוא יישמר להפעלה זו בלבד.`); } }
+      await registerOne(rec.family);
+      onNotice(`הגופן «${rec.family}» נקלט ונרשם (מדידה, תצוגה וייצוא)${verdict.warn ? '. ' + verdict.warn : '.'}`);
+      emitChange();
+      return { ok: true, family: rec.family };
+    } catch (e) {
+      onNotice(`קליטת הגופן נכשלה: ${e && e.message ? e.message : e}`);
+      return { ok: false, code: 'error' };
+    }
+  }
+
+  /** בחירת קובץ (‏<input type=file>) — קריאה מקומית בלבד. */
+  async function addFromFile(file) {
+    if (!file) return { ok: false, code: 'no-file' };
+    const buf = await file.arrayBuffer();
+    return addBytes(buf, file.name);
+  }
+
+  /** ‏Local Font Access API — רשימת גופני המערכת (בהרשאת המשתמש). */
+  async function querySystemFonts() {
+    if (typeof window === 'undefined' || typeof window.queryLocalFonts !== 'function') return { ok: false, code: 'unavailable', message: '‏Local Font Access אינו זמין בדפדפן זה (‏Chrome, בהרשאה).' };
+    try {
+      const fonts = await window.queryLocalFonts();
+      const seen = new Map();
+      for (const fd of fonts || []) {
+        const key = String(fd.family || '');
+        if (!key || seen.has(key)) continue;
+        seen.set(key, { family: key, style: fd.style || '', fullName: fd.fullName || key });
+      }
+      return { ok: true, fonts: Array.from(seen.values()) };
+    } catch (e) {
+      return { ok: false, code: 'denied', message: 'הגישה לגופני המערכת נדחתה או נכשלה: ' + (e && e.message ? e.message : e) };
+    }
+  }
+
+  /** קליטת גופן מערכת לפי פריט מהרשימה (‏FontData.blob ⇒ בתים מקומיים). */
+  async function addSystemFont(fontData) {
+    if (!fontData || typeof fontData.blob !== 'function') return { ok: false, code: 'bad-fontdata' };
+    const blob = await fontData.blob();
+    return addBytes(await blob.arrayBuffer(), fontData.fullName || fontData.family);
+  }
+
+  /** הסרה: מחיקה מ-IndexedDB (הרישום ב-Worker נשאר עד רענון — ללא השפעה). */
+  async function remove(family) {
+    state.fonts.delete(family);
+    if (state.db) { try { await idbDelete(state.db, family); } catch (e) { /* כבר דווח */ } }
+    onNotice(`הגופן «${family}» הוסר מהרשימה המקומית.`);
+    emitChange();
+    return true;
+  }
+
+  /** שחזור בעלייה — כל הגופנים השמורים נרשמים מחדש (‏0 בקשות רשת). */
+  async function restore() {
+    try {
+      state.db = await openDb();
+      const all = await idbAll(state.db);
+      for (const rec of all) {
+        if (!rec || !rec.family || !rec.bytes) continue;
+        state.fonts.set(rec.family, rec);
+      }
+      let okCount = 0;
+      for (const family of state.fonts.keys()) {
+        try { await registerOne(family); okCount++; } catch (e) { /* רישום בודד נכשל — ממשיכים */ }
+      }
+      if (okCount > 0) emitChange();
+      return { ok: true, count: okCount };
+    } catch (e) {
+      return { ok: false, count: 0, message: e && e.message ? e.message : String(e) };
+    }
+  }
+
+  function has(family) { return state.fonts.has(String(family || '').trim()); }
+  function list() {
+    return Array.from(state.fonts.values()).map(r => ({ family: r.family, subfamily: r.subfamily, fsType: r.fsType, sizeBytes: r.sizeBytes, addedAt: r.addedAt }));
+  }
+  function entries() {
+    return list().map(r => ({ value: r.family, label: `${r.family} (מקומי)`, local: true }));
+  }
+  /** הבטחת רישום לפני שימוש בהגדרה (עמיד לרענון Worker). */
+  async function ensureRegistered(family) {
+    const f = String(family || '').trim();
+    if (!state.fonts.has(f)) return null;
+    await registerOne(f);
+    return state.fonts.get(f).bytes;
+  }
+
+  return { addFromFile, addBytes, querySystemFonts, addSystemFont, remove, restore, has, list, entries, ensureRegistered, onChange, registerOne };
+}
+
+module.exports = { createLocalFonts, readSfntMeta, fsTypeVerdict };
 
 };
 __modules["src/ui/caret-map.js"] = function (require, module, exports) {
