@@ -287,7 +287,12 @@ const CHECKS = {
     const hasContent = page.columns.some(c => c.length);
     if (!hasContent) return [];
     const maxUsed = Math.max(...page.columns.map(c => usedHeight(c)));
-    if (maxUsed < cap * 0.4) {
+    // **D-10 / X-06:** סף העמוד הדליל — מפתח רשום (underfill-threshold, ברירת
+    // מחדל 40% = הקבוע ההיסטורי cap×0.4); 0 = כבוי. אבחון בלבד (ledger) —
+    // אינו משנה עימוד, ולכן החתימות וה-PDF אינם מושפעים.
+    const thrPct = Number(settings['underfill-threshold']);
+    const thr = Number.isFinite(thrPct) && thrPct > 0 ? thrPct / 100 : 0;
+    if (thr > 0 && maxUsed < cap * thr) {
       return [{
         kind: 'page-underfill', target: `page#${page.index}`, page: page.index,
         evidence: { used: Math.round(maxUsed), cap, pct: Math.round((maxUsed / cap) * 100) },

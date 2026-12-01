@@ -228,6 +228,12 @@ function boot() {
       app.status.setNotice(`הוחלו ${restored.restored} הגדרות שמורות מהסשן הקודם.`);
     }
   }).then(() => {
+    // **D-10 / X-20:** פתיחת העורך — empty (ברירת המחדל, כמו היום) או sample:
+    // מסמך הבדיקה הקבוע נטען ומתעמד מיד בעלייה (פעולת מסמך מפורשת — נתיב F-06).
+    if (String(app.getSettings()['editor-startup']) === 'sample' && !(app.getText() || '').trim()) {
+      app.onGenerateTestDocument('fixed');
+      return;
+    }
     // עימוד מפורש רק אם כבר יש טקסט בעורך (עלייה עם מסמך שמור)
     if (app.getText && app.getText().trim()) retypesetWhenIdle();
   }).catch(() => { /* נכסים לא זמינים — ברירות RED, מתועד */ });

@@ -227,6 +227,23 @@ function buildSettingsTab(doc, opts) {
     accordion.appendChild(section);
   }
   root.appendChild(accordion);
+  let panelsDefaultLast = null;
+  function applyPanelsDefault() {
+    const v = String(getSettings()['ui-panels-default'] || 'collapsed');
+    if (v === panelsDefaultLast) return; // לא השתנה — לא נוגעים במצב הידני של המשתמש
+    panelsDefaultLast = v;
+    const open = v === 'open';
+    for (const sec of accordion.querySelectorAll('.acc-panel')) {
+      sec.classList.toggle('open', open);
+      const h = sec.querySelector('.acc-header');
+      if (h) h.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+  }
+
+  // **D-10 / X-19:** מצב הפאנלים בעלייה — collapsed (ברירת המחדל, כמו היום:
+  // .acc-body{display:none}) או open. מופעל בעלייה וכשהערך משתנה בלבד —
+  // ריענון שגרת שינוי הגדרה אינו סוגר פאנלים שהמשתמש פתח בעצמו.
+  applyPanelsDefault();
 
   // ---- חיפוש: לפי תווית עברית / מזהה / פקד; פותח את הפאנלים הרלוונטיים ----
   let searchHits = 0;
@@ -256,6 +273,7 @@ function buildSettingsTab(doc, opts) {
   /** ריענון ערכי הבקרות אחרי שינוי חיצוני (טעינת תבנית/איפוס). */
   function refreshValues() {
     const settings = getSettings();
+    applyPanelsDefault(); // **D-10 / X-19:** ערך חדש (למשל שוחזר מהסשן) — יושם פעם אחת
     for (const fr of fieldRows) {
       const ctl = fr.row.querySelector('.ctl');
       if (!ctl) continue;

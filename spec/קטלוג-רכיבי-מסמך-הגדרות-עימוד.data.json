@@ -219,7 +219,7 @@
   "c09": "C-09/D-131: שכבת ברירות מחדל אחת — 52 ברירות מחדל עודכנו לערכי האתר, נוספו מפתחות לערכים שנקראו רק מ-_imudRaw"
  },
  "counts": {
-  "settings": 314,
+  "settings": 318,
   "auditRows": 253,
   "legacyDefaults": 265,
   "dispositionEntries": 185,
@@ -9668,6 +9668,128 @@
    "importEvidence": "",
    "nonDefault": false,
    "consumers": "output/export-api",
+   "readBy": "",
+   "affects": "YES"
+  },
+  {
+   "id": "underfill-threshold",
+   "control": "rng-underfill-threshold",
+   "panel": "איכות עימוד",
+   "panelKey": "QUALITY",
+   "label": "סף עמוד דליל (%) — 0 = כבוי",
+   "type": "number",
+   "default": 40,
+   "options": [],
+   "min": 0,
+   "max": 100,
+   "step": 1,
+   "note": "D-10 / X-06: אחוז המילוי המינימלי שמתחתיו נרשם ממצא page-underfill (אבחון בלבד — אינו משנה עימוד); 0 = כבוי. ברירת המחדל 40% כמו הקוד עד כאן (cap×0.4). V2 הציע 24/12/כבוי — הסתירה תועדה והוגשה למשתמש",
+   "element": {
+    "code": "ADVANCED",
+    "name": "מתקדם/מנוע",
+    "description": "הגדרות רכיב."
+   },
+   "description": "סף עמוד דליל (%) — 0 = כבוי: D-10 / X-06: אחוז המילוי המינימלי שמתחתיו נרשם ממצא page-underfill (אבחון בלבד — אינו משנה עימוד); 0 = כבוי. ברירת המחדל 40% כמו הקוד עד כאן (cap×0.4). V2 הציע 24/12/כבוי — הסתירה תועדה והוגשה למשתמש",
+   "history": "D-10 (01.12.2026): סף עמוד דליל כמפתח (אבחון בלבד; ברירת מחדל 40% כמו הקוד הקיים; V2 הציע 24/12 — סתירה תועדה)",
+   "legacyKeys": [],
+   "importedValue": "",
+   "importEvidence": "",
+   "nonDefault": false,
+   "consumers": "layout/protections-matrix",
+   "readBy": "",
+   "affects": "YES"
+  },
+  {
+   "id": "apply-mode",
+   "control": "sel-apply-mode",
+   "panel": "מתקדם/מנוע",
+   "panelKey": "ADVANCED",
+   "label": "אופן החלת שינויים (עימוד חי)",
+   "type": "enum",
+   "default": "manual",
+   "options": [
+    "manual",
+    "live-light",
+    "live-all"
+   ],
+   "min": null,
+   "max": null,
+   "step": null,
+   "note": "D-10 / X-18: manual (ברירת המחדל — כמו היום, D-64/F-06): שינוי כבד דורש ⚡, שינוי קל מרונדר אוטומטית; live-light — שערים/רקעים/עיטורים מתעמדים חי (מרוכז); live-all — כל שינוי מתעמד חי (מרוכז). V2 תיאר את היום כ-live-light — הוכח בקוד שהיום manual",
+   "element": {
+    "code": "ADVANCED",
+    "name": "מתקדם/מנוע",
+    "description": "הגדרות רכיב."
+   },
+   "description": "אופן החלת שינויים (עימוד חי): D-10 / X-18: manual (ברירת המחדל — כמו היום, D-64/F-06): שינוי כבד דורש ⚡, שינוי קל מרונדר אוטומטית; live-light — שערים/רקעים/עיטורים מתעמדים חי (מרוכז); live-all — כל שינוי מתעמד חי (מרוכז). V2 תיאר את היום כ-live-light — הוכח בקוד שהיום manual",
+   "history": "D-10 (01.12.2026): אופן החלת שינויים; ברירת מחדל manual כמו היום (D-64/F-06); V2 תיאר את היום כ-live-light — הוכח בקוד שהיום manual",
+   "legacyKeys": [],
+   "importedValue": "",
+   "importEvidence": "",
+   "nonDefault": false,
+   "consumers": "ui/app-shell",
+   "readBy": "",
+   "affects": "YES"
+  },
+  {
+   "id": "ui-panels-default",
+   "control": "sel-panels-default",
+   "panel": "מתקדם/מנוע",
+   "panelKey": "ADVANCED",
+   "label": "פאנלים בעלייה (מקופלים / פתוחים)",
+   "type": "enum",
+   "default": "collapsed",
+   "options": [
+    "collapsed",
+    "open"
+   ],
+   "min": null,
+   "max": null,
+   "step": null,
+   "note": "D-10 / X-19: מצב הפאנלים בעלייה; collapsed = כמו היום (ברירת המחדל). V2 הציע open — הסתירה תועדה והוגשה למשתמש",
+   "element": {
+    "code": "ADVANCED",
+    "name": "מתקדם/מנוע",
+    "description": "הגדרות רכיב."
+   },
+   "description": "פאנלים בעלייה (מקופלים / פתוחים): D-10 / X-19: מצב הפאנלים בעלייה; collapsed = כמו היום (ברירת המחדל). V2 הציע open — הסתירה תועדה והוגשה למשתמש",
+   "history": "D-10 (01.12.2026): אופן החלת שינויים; ברירת מחדל manual כמו היום (D-64/F-06); V2 תיאר את היום כ-live-light — הוכח בקוד שהיום manual",
+   "legacyKeys": [],
+   "importedValue": "",
+   "importEvidence": "",
+   "nonDefault": false,
+   "consumers": "ui/settings-panel",
+   "readBy": "",
+   "affects": "YES"
+  },
+  {
+   "id": "editor-startup",
+   "control": "sel-editor-startup",
+   "panel": "מתקדם/מנוע",
+   "panelKey": "ADVANCED",
+   "label": "פתיחת העורך (ריק / מסמך לדוגמה)",
+   "type": "enum",
+   "default": "empty",
+   "options": [
+    "empty",
+    "sample"
+   ],
+   "min": null,
+   "max": null,
+   "step": null,
+   "note": "D-10 / X-20: empty (ברירת המחדל — העורך נפתח ריק, כמו היום); sample — מסמך הבדיקה הקבוע נטען ומתעמד בעלייה. V2 תיאר את היום כטוען מסמך מיד — הוכח בקוד שהיום ריק",
+   "element": {
+    "code": "ADVANCED",
+    "name": "מתקדם/מנוע",
+    "description": "הגדרות רכיב."
+   },
+   "description": "פתיחת העורך (ריק / מסמך לדוגמה): D-10 / X-20: empty (ברירת המחדל — העורך נפתח ריק, כמו היום); sample — מסמך הבדיקה הקבוע נטען ומתעמד בעלייה. V2 תיאר את היום כטוען מסמך מיד — הוכח בקוד שהיום ריק",
+   "history": "D-10 (01.12.2026): אופן החלת שינויים; ברירת מחדל manual כמו היום (D-64/F-06); V2 תיאר את היום כ-live-light — הוכח בקוד שהיום manual",
+   "legacyKeys": [],
+   "importedValue": "",
+   "importEvidence": "",
+   "nonDefault": false,
+   "consumers": "ui/browser-entry",
    "readBy": "",
    "affects": "YES"
   }

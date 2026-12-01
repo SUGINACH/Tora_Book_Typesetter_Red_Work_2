@@ -11,7 +11,7 @@
  * קלים ⇒ רינדור־מחדש מרוכז (בלי מנוע); כבדים ⇒ סימון המתנה + ⚡ מהבהב.
  */
 
-const { getDefaultSettings, findKey } = require('../engine/core/settings-registry');
+const { getDefaultSettings, findKey, getSettingDefs, PANELS: REG_PANELS } = require('../engine/core/settings-registry');
 const { migrate, mergeWithDefaults } = require('../engine/output/project-io');
 const { buildStatusStrip } = require('./status-strip');
 const { generateTestDocument } = require('./test-doc-generator'); // **פער 1 (S6.1):** מסמכי בדיקה קבוע/רנדומלי — נושא 16 + SRS §16.1/§20.1
@@ -875,8 +875,28 @@ function createApp(doc, opts = {}) {
       }).catch(() => { /* כבר דווח בהודעה */ });
     }
     if (classifyChange(key) === 'light') scheduleLightRefresh();
-    else markHeavyDirty();
+    else { markHeavyDirty(); scheduleApplyRefresh(key); }
     schedulePersistSettings(); // **פער 2 (S6.1):** כל שינוי הגדרה נשמר (SRS §17.1)
+  }
+
+  /** **D-10 / X-18 — אופן החלה (apply-mode):** manual (ברירת המחדל, כמו היום —
+   * ‏D-64/F-06): שינוי כבד ממתין ל-⚡. live-light — שערים/רקעים/עיטורים
+   * (פאנלים THEMES/ORNAMMENTS + background-*) מתעמדים חי; live-all — כל
+   * שינוי כבד מתעמד חי. העימוד מרוכז (אותו debounce של השינויים הקלים). */
+  const APPLY_PANEL_KEYS = new Set([REG_PANELS.THEMES, REG_PANELS.ORNAMENTS]);
+  const DEFS_BY_ID = new Map(getSettingDefs().map((d) => [d.id, d]));
+  let applyTimer = null;
+  function isVisualChromeKey(key) {
+    if (/^background-/.test(key)) return true;
+    const def = DEFS_BY_ID.get(key);
+    return !!(def && APPLY_PANEL_KEYS.has(def.panel));
+  }
+  function scheduleApplyRefresh(key) {
+    const mode = settings['apply-mode'];
+    if (mode !== 'live-light' && mode !== 'live-all') return;
+    if (mode === 'live-light' && !isVisualChromeKey(key)) return;
+    if (applyTimer != null) clearTimeout(applyTimer);
+    applyTimer = setTimeout(() => { applyTimer = null; onExplicitRetypeset(); }, getDebounceMs(settings));
   }
 
   /** רינדור־מחדש קל: מרוכז לפי debounce-light-change-ms (D-44) — בלי מנוע. */

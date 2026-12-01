@@ -402,6 +402,12 @@ const registry = [
   // **S10 — סגירת הבטחת D-44:** debounce-light-change-ms חוזר עם צרכן אמיתי —
   // ui/retypeset-policy קורא אותו בפועל (רענון קל מרוכז; בדיקת אפקט fx:debounce ב־s10).
   K('debounce-light-change-ms', 'number', 350, P.ADVANCED, 'rng-debounce-ms', ['ui/retypeset-policy'], 'fx:debounce', { min: 50, max: 2000, step: 50, note: 'REQ-UI-02: ריכוז שינויים קלים (רקע/נושא/שער) לפני רינדור מחדש — 350–400ms לפי Spec §5.3' }),
+  // **D-10 — הגדרות סתירות V2 שהופכות להגדרה (X-06, X-18, X-19, X-20):**
+  // הכלל (STAGE_D_PROMPT §4 / D-10): ברירת המחדל של כל מפתח = ההתנהגות של היום.
+  K('underfill-threshold', 'number', 40, P.QUALITY, 'rng-underfill-threshold', ['layout/protections-matrix'], 'fx:underfill', { min: 0, max: 100, step: 1, note: 'D-10 / X-06: אחוז המילוי המינימלי שמתחתיו נרשם ממצא page-underfill (אבחון בלבד — אינו משנה עימוד); 0 = כבוי. ברירת המחדל 40% כמו הקוד עד כאן (cap×0.4). V2 הציע 24/12/כבוי — הסתירה תועדה והוגשה למשתמש' }),
+  K('apply-mode', 'enum', 'manual', P.ADVANCED, 'sel-apply-mode', ['ui/app-shell'], 'fx:apply-mode', { enum: ['manual', 'live-light', 'live-all'], note: 'D-10 / X-18: manual (ברירת המחדל — כמו היום, D-64/F-06): שינוי כבד דורש ⚡, שינוי קל מרונדר אוטומטית; live-light — שערים/רקעים/עיטורים מתעמדים חי (מרוכז); live-all — כל שינוי מתעמד חי (מרוכז). V2 תיאר את היום כ-live-light — הוכח בקוד שהיום manual' }),
+  K('ui-panels-default', 'enum', 'collapsed', P.ADVANCED, 'sel-panels-default', ['ui/settings-panel'], 'fx:panels-default', { enum: ['collapsed', 'open'], note: 'D-10 / X-19: מצב הפאנלים בעלייה; collapsed = כמו היום (ברירת המחדל). V2 הציע open — הסתירה תועדה והוגשה למשתמש' }),
+  K('editor-startup', 'enum', 'empty', P.ADVANCED, 'sel-editor-startup', ['ui/browser-entry'], 'fx:editor-startup', { enum: ['empty', 'sample'], note: 'D-10 / X-20: empty (ברירת המחדל — העורך נפתח ריק, כמו היום); sample — מסמך הבדיקה הקבוע נטען ומתעמד בעלייה. V2 תיאר את היום כטוען מסמך מיד — הוכח בקוד שהיום ריק' }),
 
   // ---- ייצוא ומדידה (EXPORT — S12; REQ-EXP-01..04, REQ-LB-01 impl B, D-18) ----
   // **D-124א (Q-2, הכרעת משתמש 01.12): shaped הופך לברירת המחדל.** כל שערי T-04

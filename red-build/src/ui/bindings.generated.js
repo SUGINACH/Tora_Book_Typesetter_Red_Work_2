@@ -4709,6 +4709,72 @@ const BINDINGS = [
     "note": "REQ-UI-02: ריכוז שינויים קלים (רקע/נושא/שער) לפני רינדור מחדש — 350–400ms לפי Spec §5.3"
   },
   {
+    "id": "underfill-threshold",
+    "control": "rng-underfill-threshold",
+    "panel": "איכות עימוד",
+    "panelKey": "QUALITY",
+    "labelHe": "סף עמוד דליל (%) — 0 = כבוי",
+    "type": "number",
+    "def": 40,
+    "enum": null,
+    "min": 0,
+    "max": 100,
+    "step": 1,
+    "note": "D-10 / X-06: אחוז המילוי המינימלי שמתחתיו נרשם ממצא page-underfill (אבחון בלבד — אינו משנה עימוד); 0 = כבוי. ברירת המחדל 40% כמו הקוד עד כאן (cap×0.4). V2 הציע 24/12/כבוי — הסתירה תועדה והוגשה למשתמש"
+  },
+  {
+    "id": "apply-mode",
+    "control": "sel-apply-mode",
+    "panel": "מתקדם/מנוע",
+    "panelKey": "ADVANCED",
+    "labelHe": "אופן החלת שינויים (עימוד חי)",
+    "type": "enum",
+    "def": "manual",
+    "enum": [
+      "manual",
+      "live-light",
+      "live-all"
+    ],
+    "min": null,
+    "max": null,
+    "step": null,
+    "note": "D-10 / X-18: manual (ברירת המחדל — כמו היום, D-64/F-06): שינוי כבד דורש ⚡, שינוי קל מרונדר אוטומטית; live-light — שערים/רקעים/עיטורים מתעמדים חי (מרוכז); live-all — כל שינוי מתעמד חי (מרוכז). V2 תיאר את היום כ-live-light — הוכח בקוד שהיום manual"
+  },
+  {
+    "id": "ui-panels-default",
+    "control": "sel-panels-default",
+    "panel": "מתקדם/מנוע",
+    "panelKey": "ADVANCED",
+    "labelHe": "פאנלים בעלייה (מקופלים / פתוחים)",
+    "type": "enum",
+    "def": "collapsed",
+    "enum": [
+      "collapsed",
+      "open"
+    ],
+    "min": null,
+    "max": null,
+    "step": null,
+    "note": "D-10 / X-19: מצב הפאנלים בעלייה; collapsed = כמו היום (ברירת המחדל). V2 הציע open — הסתירה תועדה והוגשה למשתמש"
+  },
+  {
+    "id": "editor-startup",
+    "control": "sel-editor-startup",
+    "panel": "מתקדם/מנוע",
+    "panelKey": "ADVANCED",
+    "labelHe": "פתיחת העורך (ריק / מסמך לדוגמה)",
+    "type": "enum",
+    "def": "empty",
+    "enum": [
+      "empty",
+      "sample"
+    ],
+    "min": null,
+    "max": null,
+    "step": null,
+    "note": "D-10 / X-20: empty (ברירת המחדל — העורך נפתח ריק, כמו היום); sample — מסמך הבדיקה הקבוע נטען ומתעמד בעלייה. V2 תיאר את היום כטוען מסמך מיד — הוכח בקוד שהיום ריק"
+  },
+  {
     "id": "measure-impl",
     "control": "sel-measure-impl",
     "panel": "מתקדם/מנוע",
