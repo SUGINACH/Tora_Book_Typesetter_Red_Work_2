@@ -454,8 +454,11 @@ var __paths = {
   "src/engine/line/line-items.js|../typography/font-resolver": "src/engine/typography/font-resolver.js",
   "src/engine/line/line-items.js|./breaks": "src/engine/line/breaks.js",
   "src/engine/line/line-items.js|../core/h3-contract": "src/engine/core/h3-contract.js",
+  "src/engine/line/line-model.js|../layout/page-templates": "src/engine/layout/page-templates.js",
   "src/engine/line/line-model.js|../typography/kp-linebreak": "src/engine/typography/kp-linebreak.js",
   "src/engine/line/line-model.js|../typography/line-shaping": "src/engine/typography/line-shaping.js",
+  "src/engine/layout/page-templates.js|../core/imud-geometry": "src/engine/core/imud-geometry.js",
+  "src/engine/layout/page-templates.js|./furniture-geometry": "src/engine/layout/furniture-geometry.js",
   "src/engine/typography/line-shaping.js|./run-glyph-index": "src/engine/typography/run-glyph-index.js",
   "src/engine/notes/markers.js|../core/gematria": "src/engine/core/gematria.js",
   "src/engine/extensions/apply-styles.js|../notes/markers": "src/engine/notes/markers.js",
@@ -479,12 +482,11 @@ var __paths = {
   "src/engine/layout/dp-planner.js|./decision-trace": "src/engine/layout/decision-trace.js",
   "src/engine/layout/dp-planner.js|../core/settings-registry": "src/engine/core/settings-registry.js",
   "src/engine/layout/dp-planner.js|../typography/kp-linebreak": "src/engine/typography/kp-linebreak.js",
-  "src/engine/layout/page-templates.js|../core/imud-geometry": "src/engine/core/imud-geometry.js",
-  "src/engine/layout/page-templates.js|./furniture-geometry": "src/engine/layout/furniture-geometry.js",
   "src/engine/layout/protections-matrix.js|./balancing": "src/engine/layout/balancing.js",
   "src/engine/layout/protections-matrix.js|./column-flow": "src/engine/layout/column-flow.js",
   "src/engine/layout/protections-matrix.js|../notes/markers": "src/engine/notes/markers.js",
   "src/engine/layout/protections-matrix.js|./constraint-matrix": "src/engine/layout/constraint-matrix.js",
+  "src/engine/layout/balancing.js|./page-templates": "src/engine/layout/page-templates.js",
   "src/engine/layout/balancing.js|./column-flow": "src/engine/layout/column-flow.js",
   "src/engine/layout/balancing.js|./constraint-matrix": "src/engine/layout/constraint-matrix.js",
   "src/engine/layout/column-flow.js|./page-templates": "src/engine/layout/page-templates.js",
@@ -494,10 +496,12 @@ var __paths = {
   "src/engine/layout/ordering.js|./column-flow": "src/engine/layout/column-flow.js",
   "src/engine/layout/footnote-budget.js|./footnote-lanes": "src/engine/layout/footnote-lanes.js",
   "src/engine/layout/footnote-budget.js|./notes-model": "src/engine/layout/notes-model.js",
+  "src/engine/layout/notes-model.js|./page-templates": "src/engine/layout/page-templates.js",
   "src/engine/layout/notes-model.js|../core/imud-geometry": "src/engine/core/imud-geometry.js",
   "src/engine/layout/notes-model.js|../parser/inline-content": "src/engine/parser/inline-content.js",
   "src/engine/layout/plan-model.js|./column-flow": "src/engine/layout/column-flow.js",
   "src/engine/layout/plan-model.js|./constraint-matrix": "src/engine/layout/constraint-matrix.js",
+  "src/engine/decoration/folio.js|../layout/page-templates": "src/engine/layout/page-templates.js",
   "src/engine/audit/editing-recommendations.js|../core/pipeline": "src/engine/core/pipeline.js",
   "src/engine/audit/editing-recommendations.js|../parser/dfa-lexer": "src/engine/parser/dfa-lexer.js",
   "src/engine/audit/editing-recommendations.js|../parser/block-tokenizer": "src/engine/parser/block-tokenizer.js",
@@ -506,6 +510,7 @@ var __paths = {
   "src/engine/core/page-model.js|./materialize": "src/engine/core/materialize.js",
   "src/engine/core/page-model.js|./measure-registry": "src/engine/core/measure-registry.js",
   "src/engine/core/page-model.js|../layout/notes-model": "src/engine/layout/notes-model.js",
+  "src/engine/core/materialize.js|../layout/page-templates": "src/engine/layout/page-templates.js",
   "src/engine/core/materialize.js|./pua-text": "src/engine/core/pua-text.js",
   "src/engine/core/materialize.js|../typography/measure-api": "src/engine/typography/measure-api.js",
   "src/engine/core/materialize.js|../typography/font-keys": "src/engine/typography/font-keys.js",
@@ -527,17 +532,21 @@ var __paths = {
   "src/engine/core/materialize.js|../extensions/style-schema": "src/engine/extensions/style-schema.js",
   "src/engine/core/materialize.js|../extensions/apply-styles": "src/engine/extensions/apply-styles.js",
   "src/engine/typography/font-keys.js|./measure-api": "src/engine/typography/measure-api.js",
+  "src/engine/output/shaar-content.js|../layout/page-templates": "src/engine/layout/page-templates.js",
   "src/engine/decoration/ornament-ink.js|./asset-registry": "src/engine/decoration/asset-registry.js",
   "src/engine/decoration/asset-registry.js|./svg-sanitize": "src/engine/decoration/svg-sanitize.js",
   "src/engine/core/measure-registry.js|../typography/measure-api": "src/engine/typography/measure-api.js",
   "src/engine/typography/font-resolution.js|../core/settings-registry": "src/engine/core/settings-registry.js",
   "src/engine/typography/font-resolution.js|./measure-api": "src/engine/typography/measure-api.js",
   "src/engine/decoration/shaar-pages.js|../layout/page-templates": "src/engine/layout/page-templates.js",
+  "src/engine/decoration/shaar-pages.js|../layout/page-templates": "src/engine/layout/page-templates.js",
   "src/engine/decoration/shaar-pages.js|./custom-pages": "src/engine/decoration/custom-pages.js",
   "src/engine/decoration/shaar-pages.js|./theme-sets": "src/engine/decoration/theme-sets.js",
   "src/engine/decoration/custom-pages.js|../layout/page-templates": "src/engine/layout/page-templates.js",
   "src/engine/decoration/toc-builder.js|../layout/page-templates": "src/engine/layout/page-templates.js",
+  "src/engine/decoration/toc-builder.js|../layout/page-templates": "src/engine/layout/page-templates.js",
   "src/engine/decoration/toc-builder.js|../core/imud-geometry": "src/engine/core/imud-geometry.js",
+  "src/engine/layout/side-notes.js|./page-templates": "src/engine/layout/page-templates.js",
   "src/engine/layout/side-notes.js|./notes-model": "src/engine/layout/notes-model.js",
   "src/engine/layout/side-notes.js|../core/imud-geometry": "src/engine/core/imud-geometry.js",
   "src/engine/layout/side-notes.js|./notes-model": "src/engine/layout/notes-model.js",
@@ -550,6 +559,7 @@ var __paths = {
   "src/engine/layout/endnote-pages.js|../notes/markers": "src/engine/notes/markers.js",
   "src/engine/layout/endnote-pages.js|./notes-model": "src/engine/layout/notes-model.js",
   "src/engine/layout/page-items.js|./notes-model": "src/engine/layout/notes-model.js",
+  "src/engine/layout/structural-stamps.js|./page-templates": "src/engine/layout/page-templates.js",
   "src/engine/layout/structural-stamps.js|../output/shaar-content": "src/engine/output/shaar-content.js",
   "src/engine/layout/structural-stamps.js|../decoration/toc-builder": "src/engine/decoration/toc-builder.js",
   "src/engine/layout/structural-stamps.js|../core/imud-geometry": "src/engine/core/imud-geometry.js",
@@ -566,6 +576,7 @@ var __paths = {
   "src/engine/layout/structural-stamps.js|../decoration/asset-registry": "src/engine/decoration/asset-registry.js",
   "src/engine/layout/structural-stamps.js|../decoration/gate-design": "src/engine/decoration/gate-design.js",
   "src/engine/decoration/page-decorations.js|../layout/page-templates": "src/engine/layout/page-templates.js",
+  "src/engine/decoration/gate-design.js|../layout/page-templates": "src/engine/layout/page-templates.js",
   "src/engine/decoration/gate-design.js|../core/imud-geometry": "src/engine/core/imud-geometry.js",
   "src/ui/worker-protocol.js|../audit/report-schema": "src/audit/report-schema.js",
   "src/audit/report-schema.js|../engine/layout/dp-planner": "src/engine/layout/dp-planner.js",
@@ -1570,7 +1581,7 @@ function _typesetCore(rawText, settingsIn, env = {}) {
   // **Iteration-003 (legacy parity):** בפרופיל IMUD טור השוליים המכויל —
   // GEO.MARGIN_W (50.5px, margin-col של המקור). עד כאן ~101px — חרג מהשטח
   // הזמין ודרס את שולי העמוד (נמדד: אזור 76pt מול 37pt בייחוס).
-  if (settings['_layout-profile'] === 'imud' || settings._imudRaw) {
+  if (isImudProfile(settings)) {
     settings._sideNoteColWidthPx = GEO.MARGIN_W; // **G4/RC-4c:** מדויק (50.5) — כמו wrapText של המקור; עיגול ל-51 שינה נקודות שבירה
   } else {
     settings._sideNoteColWidthPx = Math.max(24, Math.min(
@@ -1640,7 +1651,7 @@ function _typesetCore(rawText, settingsIn, env = {}) {
       // דו-שורתיים; המנוע המאוחד מדד ברוחב מלא ⇒ פסים ארוכים נשארו שורה
       // אחת (דוח v4/F1: «ד. בשם הוצאה…» — שתי שורות בישן, אחת בחדש) ⇒
       // גובה פס שגוי והסחת עימוד. אותו רוחב תיבה כמו H2 — מקור יחיד.
-      const h23TitleW = (settings['_layout-profile'] === 'imud' || settings._imudRaw) && (t.level === 2 || t.level === 3)
+      const h23TitleW = isImudProfile(settings) && (t.level === 2 || t.level === 3)
         ? H23_TITLE_W
         : null;
       const wLimit = h23TitleW != null ? h23TitleW
@@ -1915,7 +1926,7 @@ function _typesetCore(rawText, settingsIn, env = {}) {
     // לא מתחילה בסוגריים, המילה הראשונה בלי סמן הערה (S4.13/S6.0/F1).
     // **היקף:** IMUD בלבד — ב-DP מנגנון ה-drop הגיאומטרי-ניטרלי של RED
     // (applyDropWord) נשאר כפי שננעל.
-    const imudWin = !!(settings['_layout-profile'] === 'imud' || settings._imudRaw)
+    const imudWin = isImudProfile(settings)
       && String(settings['first-word-mode'] || '') === 'drop';
     let winSpec = null;
     if (imudWin) {
@@ -2193,14 +2204,14 @@ function _typesetCore(rawText, settingsIn, env = {}) {
     // לא מספרי שורות. נצרך ב-legacy-settings-map ל-count-toc-pages).
     if (settings['toc-general-enabled'] !== false) {
       const model = buildTocModel(headingsAll.filter(h => h.level >= 1 && h.level <= 6), settings);
-      const imudTocProf = !!(settings['_layout-profile'] === 'imud' || settings._imudRaw);
+      const imudTocProf = isImudProfile(settings);
       numberRows(model.rows, imudTocProf ? (settings['toc-count-row-numbers'] === true) : (settings['general-toc-count-numbering'] !== false));
       const built = buildTocPages(model, 'toc-general', imudTocProf ? 'תוכן עניינים כללי' : 'תוכן העניינים', settings, measureToc, lineHToc, { ledger, eventLog, measureOfFamily: measureOfFamilyToc });
       tocPagesAll = tocPagesAll.concat(built.pages);
     }
     if (settings['toc-detail-enabled'] !== false) {
       const model = buildTocModel(headingsAll.filter(h => h.level >= 2 && h.level <= 6), settings);
-      const imudTocProf2 = !!(settings['_layout-profile'] === 'imud' || settings._imudRaw);
+      const imudTocProf2 = isImudProfile(settings);
       numberRows(model.rows, imudTocProf2 ? (settings['toc-count-row-numbers'] === true) : (settings['detailed-toc-count-numbering'] !== false));
       const built = buildTocPages(model, 'toc-detail', imudTocProf2 ? 'תוכן עניינים מפורט' : 'תוכן העניינים המפורט', settings, measureToc, lineHToc, { ledger, eventLog, measureOfFamily: measureOfFamilyToc });
       tocPagesAll = tocPagesAll.concat(built.pages);
@@ -2482,7 +2493,7 @@ function _typesetCore(rawText, settingsIn, env = {}) {
       // בצד המקור (כמו F11 במורשת §3561) כדי שהשוואת הרב-קבוצה תהיה הוגנת.
       // **היקף (Iteration-003):** טרנספורמציית הפיצול רלוונטית רק כשה-h1 נצרך
       // לשער (פרופיל IMUD); ב-DP הכותרת זורמת כמות שהיא ושני הצדדים זהים.
-      const imudSrc = !!(settings && (settings['_layout-profile'] === 'imud' || settings._imudRaw));
+      const imudSrc = isImudProfile(settings);
       if (imudSrc && t.type === 'heading' && Number(t.level) === 1) {
         const parts = String(t.text || '').split(/[-–—]/).map(x => x.trim()).filter(Boolean);
         if (parts.length >= 2) return wordSeq(parts[0] + ' ' + parts.slice(1).join(' - '));
@@ -3024,7 +3035,7 @@ const registry = [
   K('margin-top-px', 'number', 20, P.GRID, 'rng-margin-top', ['layout/page-templates'], 'fx:margin-top'),
   K('margin-bottom-px', 'number', 20, P.GRID, 'rng-margin-bottom', ['layout/page-templates'], 'fx:margin-bottom'),
   K('binding-offset-px', 'number', 0, P.GRID, 'rng-binding-offset', ['layout/page-templates'], 'fx:binding', { note: 'שולי תפירה א־סימטריים recto/verso' }),
-  K('h2-top-offset', 'number', 33, P.GRID, 'rng-h2-top-offset', ['layout/page-templates'], 'fx:h2-top-offset', { note: 'PT-05: מרחק עליון נפרד H2' }),
+  K('h2-top-offset', 'number', 229, P.GRID, 'rng-h2-top-offset', ['layout/page-templates'], 'fx:h2-top-offset', { note: 'PT-05: מרחק עליון נפרד H2' }),
   K('column-divider-style', 'enum', 'none', P.GRID, 'sel-col-divider', ['decoration/dividers'], 'fx:col-divider', { enum: ['none', 'thin', 'dashed', 'double'], note: 'גובה = Math.min(שני הטורים) − 8px' }),
   K('page-num-format', 'enum', 'hebrew', P.GRID, 'sel-page-num-format', ['decoration/folio'], 'fx:folio-format', { enum: ['hebrew', 'decimal', 'daf-hebrew', 'gematria'], note: 'F-J2 (30.11, T4.2): גימטריא נוספה ל-enum — ערך קנוני עובד של ערכות IMUD שפעל עד כה דרך ענף ברירת המחדל ב-folio.js (D-108); כעת מוצהר ומאומת בייבוא/ברישום' }),
   // **D-118 (30.11 — הכרעת משתמש #1: "מיספור עמודים\הערות עם\ללא גרשיים, אלו
@@ -3064,23 +3075,23 @@ const registry = [
   K('count-endnote-pages', 'bool', false, P.GRID, 'chk-count-endnotes', ['decoration/folio', 'core/pipeline'], 'fx:count-endnotes', { note: 'S7.1.1: אם true — עמודי הערות נספרים במספור ומקבלים גיליון' }),
 
   // ---- טיפוגרפיה (TYPO) ----
-  K('body-font', 'font', 'Frank Ruhl Libre', P.TYPO, 'sel-body-font', ['typography/measure-api'], 'fx:body-font', { note: 'font-picker preserve-missing-value (IMUD port)' }),
+  K('body-font', 'font', 'Guttman Rashi', P.TYPO, 'sel-body-font', ['typography/measure-api'], 'fx:body-font', { note: 'font-picker preserve-missing-value (IMUD port)' }),
   // **S73 (בקשת משתמש — "לכל גופן הניתן לבחירה יש להוסיף גם בחירת צבע"):**
   // צבע פר-גופן; ברירת המחדל של כולם — ללא יוצא מן הכלל — שחורה (#000000).
   // נצרכים במקרנים (מילים מצוירות ב-PDF) וב-dom-renderer (תצוגה חיה).
   K('body-color', 'color', '#000000', P.TYPO, 'inp-body-color', ['core/materialize', 'output/pagemodel-dom-renderer', 'output/dom-renderer'], 'fx:body-color', { note: 'S73: צבע גוף הטקסט — שחור כברירת מחדל' }),
-  K('body-font-size-pt', 'number', 14, P.TYPO, 'rng-body-size', ['typography/measure-api'], 'fx:body-size', { min: 9, max: 24 }),
-  K('body-line-height', 'number', 1.4, P.TYPO, 'rng-body-lh', ['typography/kp-linebreak'], 'fx:body-lh', { min: 1.2, max: 1.6, note: 'פלפול 1.25 / קריאה 1.45' }),
+  K('body-font-size-pt', 'number', 12, P.TYPO, 'rng-body-size', ['typography/measure-api'], 'fx:body-size', { min: 9, max: 24 }),
+  K('body-line-height', 'number', 1.34, P.TYPO, 'rng-body-lh', ['typography/kp-linebreak'], 'fx:body-lh', { min: 1.2, max: 1.6, note: 'פלפול 1.25 / קריאה 1.45' }),
   // D-42 (P1-2): קדם־פאס סוגריים לפני מדידה — REQ-PAR-ST-02. סקאלה 1.0 = כבוי (ברירת מחדל, לא משנה hash).
-  K('paren-style-scale', 'number', 1, P.TYPO, 'rng-paren-scale', ['core/pipeline', 'output/dom-renderer'], 'fx:paren-scale', { min: 0.8, max: 1, step: 0.01, note: 'מילים בתוך (...) נמדדות בסקאלה זו לפני שבירת שורות ומרונדרות במחלקת w--paren; 1.0 = כבוי' }),
+  K('paren-style-scale', 'number', 5 / 6, P.TYPO, 'rng-paren-scale', ['core/pipeline', 'output/dom-renderer'], 'fx:paren-scale', { min: 0.8, max: 1, step: 0.01, note: 'מילים בתוך (...) נמדדות בסקאלה זו לפני שבירת שורות ומרונדרות במחלקת w--paren; 1.0 = כבוי' }),
   K('first-word-mode', 'enum', 'drop', P.TYPO, 'sel-first-word-mode', ['typography/dropword'], 'fx:fw-mode', { enum: ['drop', 'inline', 'bold', 'none'] }),
   K('first-word-length', 'number', 1, P.TYPO, 'sel-first-word-len', ['typography/dropword'], 'fx:fw-len', { enum: [1, 2] }),
-  K('first-word-threshold-lines', 'number', 3, P.TYPO, 'rng-fw-threshold', ['typography/dropword'], 'fx:fw-threshold', { min: 2, max: 6 }),
+  K('first-word-threshold-lines', 'number', 2, P.TYPO, 'rng-fw-threshold', ['typography/dropword'], 'fx:fw-threshold', { min: 2, max: 6 }),
   K('first-word-align-cap-top', 'bool', true, P.TYPO, 'chk-fw-cap-align', ['typography/dropword'], 'fx:fw-cap', { note: 'REQ-LB-05: קצה עליון לקו בסיס גוף — לא baseline' }),
-  K('first-word-size-em', 'number', 2, P.TYPO, 'rng-fw-size-em', ['typography/dropword'], 'fx:fw-size-em', { min: 1, max: 4, step: 0.1, note: 'S4.5: גודל המילה הראשונה ב-em (המקור: size-first-word=1.5; בעבר היה כפול 2 מוקשה)' }),
-  K('first-word-font', 'font', '', P.TYPO, 'sel-fw-font', ['typography/dropword'], 'fx:fw-font', { note: 'S4.5: גופן נפרד למילה הראשונה (המקור: font-first-word=FrankReal); ריק = גופן הגוף' }),
+  K('first-word-size-em', 'number', 1.5, P.TYPO, 'rng-fw-size-em', ['typography/dropword'], 'fx:fw-size-em', { min: 1, max: 4, step: 0.1, note: 'S4.5: גודל המילה הראשונה ב-em (המקור: size-first-word=1.5; בעבר היה כפול 2 מוקשה)' }),
+  K('first-word-font', 'font', 'FrankReal', P.TYPO, 'sel-fw-font', ['typography/dropword'], 'fx:fw-font', { note: 'S4.5: גופן נפרד למילה הראשונה (המקור: font-first-word=FrankReal); ריק = גופן הגוף' }),
   K('first-word-color', 'color', '#000000', P.TYPO, 'inp-fw-color', ['core/materialize'], 'fx:fw-color', { note: 'S73: צבע המילה הראשונה/מילת-החלון — שחור כברירת מחדל' }),
-  K('dh-auto-detect', 'bool', true, P.TYPO, 'chk-dh-detect', ['parser/block-tokenizer'], 'fx:dh-detect', { note: 'דיבור המתחיל עד נקודה/מקף' }),
+  K('dh-auto-detect', 'bool', false, P.TYPO, 'chk-dh-detect', ['parser/block-tokenizer'], 'fx:dh-detect', { note: 'דיבור המתחיל עד נקודה/מקף' }),
   K('dh-font', 'font', 'David HB', P.TYPO, 'sel-dh-font', ['typography/measure-api'], 'fx:dh-font'),
   K('dh-color', 'color', '#000000', P.TYPO, 'inp-dh-color', ['core/pipeline'], 'fx:dh-color', { note: 'S73: צבע דיבור-המתחיל — שחור כברירת מחדל (מוצמד למודל כמו dh-font)' }),
   // **S6.3 (חיבור הגדרות):** גוף ההקדמה (f-h0-body במקור — Frank Ruhl
@@ -3096,12 +3107,12 @@ const registry = [
   // הצד והמפרידים), h7=side_note ⇒ side-note. בעבר כולן full-width — ואז כותרת
   // שנמדדה ב-674px הוצבה בטור 270px (גלישה/חפיפה — דיווח משתמש 3).
   ...[0, 1, 2, 3, 4, 5, 6, 7].flatMap(h => [
-    K(`heading-${h}-mode`, 'enum', h === 7 ? 'side-note' : h >= 4 ? 'regular' : 'full-width', P.HEADINGS, `sel-h${h}-mode`, ['layout/headings-escort'], `fx:h${h}-mode`, { enum: ['full-width', 'regular', 'side-note', 'new-page'] }),
-    K(`heading-${h}-font`, 'font', 'David HB', P.HEADINGS, `sel-h${h}-font`, ['typography/measure-api'], `fx:h${h}-font`),
+    K(`heading-${h}-mode`, 'enum', h === 7 ? 'side-note' : h >= 4 ? 'regular' : h === 3 ? 'full-width' : 'new-page', P.HEADINGS, `sel-h${h}-mode`, ['layout/headings-escort'], `fx:h${h}-mode`, { enum: ['full-width', 'regular', 'side-note', 'new-page'] }),
+    K(`heading-${h}-font`, 'font', ['AlphaBlack', 'Lia Sgula', 'AlphaBlack', 'Alpha', 'Alpha', 'AlphaLight', 'Noto Serif Hebrew', 'Hadassah Friedlaender'][h], P.HEADINGS, `sel-h${h}-font`, ['typography/measure-api'], `fx:h${h}-font`),
     // **S73 (צבע פר-גופן):** צבע כל רמת כותרת — ברירת מחדל שחורה ללא יוצא
     // מן הכלל (בקשת משתמש). נצרך בשני המקרנים וב-dom-renderer (תצוגה=ייצוא).
     K(`heading-${h}-color`, 'color', '#000000', P.HEADINGS, `inp-h${h}-color`, ['core/materialize', 'output/dom-renderer'], `fx:h${h}-color`),
-    K(`heading-${h}-size-pt`, 'number', [20, 18, 16, 15, 14, 14, 13, 12][h], P.HEADINGS, `rng-h${h}-size`, ['typography/measure-api'], `fx:h${h}-size`, { min: 8, max: 48 }),
+    K(`heading-${h}-size-pt`, 'number', [26, 50, 17, 13.5, 12.5, 11.5, 10.5, 6][h], P.HEADINGS, `rng-h${h}-size`, ['typography/measure-api'], `fx:h${h}-size`, { min: 5, max: 72 }),
   ]),
   // D-45→D-54: h2-orn-scope חזר בסעיף העיטורים להלן עם מנגנום חי (S8).
   K('hdr-h1-title-mode', 'enum', 'main', P.HEADERS, 'sel-hdr-h1-mode', ['decoration/headers-builder'], 'fx:hdr-h1-mode', { enum: ['main', 'full'], note: 'K-8: main כברירת מחדל + toggle' }),
@@ -3110,12 +3121,12 @@ const registry = [
   // **S9 (D-61):** עצמאות מלאה 3×2 (REQ-HDR-01) — לכל סלוט: מקור/יישור/גופן/גודל/רוחב%/טקסט־מותאם.
   // תיקון bc7892f (IMUD) נעול: לסלוט המרכזי בו־ורסו יש גופן/גודל/טקסט משלו — לא יורש מה־recto.
   K('header-enabled', 'bool', true, P.HEADERS, 'chk-header-enabled', ['decoration/headers-builder'], 'fx:header-on'),
-  K('header-recto-right-source', 'enum', 'book-name', P.HEADERS, 'sel-hr-right', ['decoration/headers-builder'], 'fx:hr-right', { enum: HDR_SOURCES }),
+  K('header-recto-right-source', 'enum', 'book-name-first-half', P.HEADERS, 'sel-hr-right', ['decoration/headers-builder'], 'fx:hr-right', { enum: HDR_SOURCES }),
   K('header-recto-center-source', 'enum', 'h2', P.HEADERS, 'sel-hr-center', ['decoration/headers-builder'], 'fx:hr-center', { enum: HDR_SOURCES }),
-  K('header-recto-left-source', 'enum', 'h1', P.HEADERS, 'sel-hr-left', ['decoration/headers-builder'], 'fx:hr-left', { enum: HDR_SOURCES }),
-  K('header-verso-right-source', 'enum', 'h1', P.HEADERS, 'sel-hv-right', ['decoration/headers-builder'], 'fx:hv-right', { enum: HDR_SOURCES }),
+  K('header-recto-left-source', 'enum', 'book-name-second-half', P.HEADERS, 'sel-hr-left', ['decoration/headers-builder'], 'fx:hr-left', { enum: HDR_SOURCES }),
+  K('header-verso-right-source', 'enum', 'book-name-first-half', P.HEADERS, 'sel-hv-right', ['decoration/headers-builder'], 'fx:hv-right', { enum: HDR_SOURCES }),
   K('header-verso-center-source', 'enum', 'h2', P.HEADERS, 'sel-hv-center', ['decoration/headers-builder'], 'fx:hv-center', { enum: HDR_SOURCES }),
-  K('header-verso-left-source', 'enum', 'book-name', P.HEADERS, 'sel-hv-left', ['decoration/headers-builder'], 'fx:hv-left', { enum: HDR_SOURCES }),
+  K('header-verso-left-source', 'enum', 'book-name-second-half', P.HEADERS, 'sel-hv-left', ['decoration/headers-builder'], 'fx:hv-left', { enum: HDR_SOURCES }),
   K('header-verso-same-as-recto', 'bool', false, P.HEADERS, 'chk-hv-same', ['decoration/headers-builder'], 'fx:hv-same', { note: 'same_as_even + גידוע מעגליות (Orange c49b79e) — resolveSameAs עם seen-set' }),
   // **S65 (SRS-12-2):** פיצול שם הספר בין העמודים — החצי הראשון בעמוד ימין (Recto),
   // השני בעמוד שמאל (Verso). כשהמתג פעיל הוא דורס אפשרויות כותרת דינמיות סותרות:
@@ -3143,10 +3154,10 @@ const registry = [
     K(`header-${side}-${pos}-align`, 'enum', 'center', P.HEADERS, `sel-h${side[0]}${pos}-align`, ['decoration/headers-builder', 'layout/structural-stamps', 'core/materialize', 'output/pagemodel-dom-renderer'], `fx:${side}-${pos}-align`, { enum: ['right', 'center', 'left', 'mirror'], note: 'D-120: יישור הטקסט בתוך תיבת הסלוט; mirror = ימין⇒שמאל, שמאל⇒ימין (לפי צד הסלוט); ברירת מחדל center' }),
     K(`header-${side}-${pos}-width-pct`, 'number', 33, P.HEADERS, `rng-h${side[0]}${pos}-width`, ['decoration/headers-builder'], `fx:${side}-${pos}-width`, { min: 5, max: 90 }),
     // **S9 (D-61):** גופן/גודל/טקסט מותאם לכל סלוט — עצמאות מלאה (bc7892f locked forever)
-    K(`header-${side}-${pos}-font`, 'font', 'David HB', P.HEADERS, `sel-h${side[0]}${pos}-font`, ['decoration/headers-builder'], `fx:${side}-${pos}-font`),
+    K(`header-${side}-${pos}-font`, 'font', 'Livorna', P.HEADERS, `sel-h${side[0]}${pos}-font`, ['decoration/headers-builder'], `fx:${side}-${pos}-font`),
     // **S73 (צבע פר-סלוט):** ברירת מחדל שחורה — בקשת משתמש מפורשת
     K(`header-${side}-${pos}-color`, 'color', '#000000', P.HEADERS, `inp-h${side[0]}${pos}-color`, ['decoration/headers-builder', 'output/dom-renderer'], `fx:${side}-${pos}-color`),
-    K(`header-${side}-${pos}-size-pt`, 'number', 11, P.HEADERS, `rng-h${side[0]}${pos}-size`, ['decoration/headers-builder'], `fx:${side}-${pos}-size`, { min: 6, max: 28 }),
+    K(`header-${side}-${pos}-size-pt`, 'number', pos === 'center' ? 11 : 15, P.HEADERS, `rng-h${side[0]}${pos}-size`, ['decoration/headers-builder'], `fx:${side}-${pos}-size`, { min: 6, max: 28 }),
     K(`header-${side}-${pos}-custom-text`, 'string', '', P.HEADERS, `inp-h${side[0]}${pos}-custom`, ['decoration/headers-builder'], `fx:${side}-${pos}-custom`),
   ])),
 
@@ -3156,7 +3167,8 @@ const registry = [
   K('footnote-marker-style', 'enum', 'hebrew', P.NOTES, 'sel-fn-marker', ['notes/markers'], 'fx:fn-marker', { enum: ['hebrew', 'hebrew-geresh', 'parenthesis', 'asterisk', 'decimal'], note: "Iteration-003: 'hebrew' = גימטריה+מפריד (כמו המקור — markerWord); 'hebrew-geresh' = מוסכמת הגיליון (בחירה מפורשת)" }),
   K('footnote-reset-policy', 'enum', 'section', P.NOTES, 'sel-fn-reset', ['notes/markers'], 'fx:fn-reset', { enum: ['continuous', 'page', 'section', 'part'], note: 'S4.26 (דיווח משתמש 05.11): ברירת המחדל איפוס פר-פרק (section/siman) — לא פר-עמוד' }),
   K('footnote-columns', 'number', 1, P.NOTES, 'sel-fn-cols', ['layout/footnote-budget'], 'fx:fn-cols', { enum: [1, 2] }),
-  K('footnote-separator-rule', 'enum', 'regular', P.NOTES, 'sel-fn-rule', ['core/materialize', 'core/page-model', 'output/pagemodel-dom-renderer', 'output/export-api'], 'fx:fn-rule', { enum: ['none', 'regular', 'circles', 'sparkle', 'star', 'diamond'], note: 'Unified: יוצר fn-rule decoration ו-pdfOps בתוך PageModel; שינוי מחייב עימוד מחדש' }),
+  K('footnote-body-size-pt', 'number', 9, P.NOTES, 'rng-fn-body-size', ['core/materialize', 'layout/dp-planner'], 'fx:fn-body-size', { min: 6, max: 14, note: 'C-09/D-131: גודל גוף הערת השוליים (s-note-body של המקור = 9). עד כאן נקרא מ-_imudRaw בלבד; עכשיו ברישום — שכבת ברירת מחדל אחת' }),
+  K('footnote-separator-rule', 'enum', 'none', P.NOTES, 'sel-fn-rule', ['core/materialize', 'core/page-model', 'output/pagemodel-dom-renderer', 'output/export-api'], 'fx:fn-rule', { enum: ['none', 'regular', 'circles', 'sparkle', 'star', 'diamond'], note: 'Unified: יוצר fn-rule decoration ו-pdfOps בתוך PageModel; שינוי מחייב עימוד מחדש' }),
   K('fn-layout-mode', 'enum', 'continuous', P.NOTES, 'sel-fn-layout', ['layout/dp-planner', 'output/dom-renderer'], 'fx:fn-layout', { enum: ['block', 'continuous'], note: 'S4.26 (דיווח משתמש 05.11): ברירת המחדל זרימה רציפה — הערה הבאה פותחת באותה שורה שבה הסתיימה קודמתה; block=כל הערה בלוק משלה' }),
   // **S75 (בקשה 1 — 12.11, הכרעת משתמש) · פורט המנוע המאוחד הושלם (29.11):**
   // body-first (ברירת המחדל, כהכרעת S75) — הגוף ממלא את אזור
@@ -3171,7 +3183,7 @@ const registry = [
   // ההגדרה היא **ערך פנימי של המנוע בלבד** — נגזרת תמיד מ-note-placement-mode
   // (derivePlacementFlags, D-39), כפי שקרה בפועל ממילא. אין שינוי עימוד.
   K('endnotes-enabled', 'bool', false, P.NOTES, null, ['layout/endnote-pages'], null, { internal: true, note: 'D-127 (T73-F1): ערך פנימי של המנוע בלבד — אין פקד UI. נגזר תמיד מ‑note-placement-mode (endnotes⇒true; אחרת⇒false — derivePlacementFlags, D-39); קלט ישן true ממופה ל‑mode=endnotes בהגירה (project-io)' }),
-  K('endnote-title-text', 'string', 'הערות', P.NOTES, 'inp-endnote-title', ['layout/endnote-pages'], 'fx:endnote-title'),
+  K('endnote-title-text', 'string', '', P.NOTES, 'inp-endnote-title', ['layout/endnote-pages'], 'fx:endnote-title'),
   K('endnote-columns', 'number', 1, P.NOTES, 'sel-en-cols', ['layout/endnote-pages'], 'fx:en-cols', { enum: [1, 2], note: 'S7.1.1: טור אחד או שניים בעמודי הערות' }),
   K('f-note-body-font', 'font', 'אסיסטנט קל מאוד', P.NOTES, 'sel-fnote-body-font', ['layout/footnote-budget', 'layout/dp-planner', 'layout/notes-model', 'line/line-items', 'output/export-api'], 'fx:fnote-body-font', { note: 'S74 (בעיה 5): ברירת המחדל של הרינדור בפועל של הגרסה הישנה — Assistant ExtraLight 8.5pt (נמדד בייחוס עמ׳ 31/37: כל שורות גוף ההערה; הסמן בלבד FRL 8pt). הגדרת f-note-body הישנה (FRL) לא חוברה לרינדור בפועל במקור' }),
   K('s-note-body-font', 'font', 'Frank Ruhl Libre', P.NOTES, 'sel-snote-body-font', ['layout/side-notes'], 'fx:snote-body-font'),
@@ -3195,11 +3207,11 @@ const registry = [
   K('prevent-orphans-top', 'bool', true, P.QUALITY, 'chk-orphan-top', ['layout/protections-matrix'], 'fx:orphan-top'),
   K('prevent-orphans-bottom', 'bool', true, P.QUALITY, 'chk-orphan-bottom', ['layout/protections-matrix'], 'fx:orphan-bottom'),
   K('widow-strictness', 'enum', 'normal', P.QUALITY, 'sel-widow-strict', ['layout/protections-matrix'], 'fx:widow-strict', { enum: ['relaxed', 'normal', 'strict'] }),
-  K('runt-min-width-pct', 'number', 50, P.QUALITY, 'rng-runt-min', ['typography/protectors'], 'fx:runt-min', { min: 20, max: 80 }),
+  K('runt-min-width-pct', 'number', 20, P.QUALITY, 'rng-runt-min', ['typography/protectors'], 'fx:runt-min', { min: 20, max: 80 }),
   K('balance-chapter-end', 'enum', 'balance', P.QUALITY, 'sel-balance-chapter', ['layout/balancing', 'core/pipeline'], 'fx:balance-chapter', { enum: ['balance', 'stretch', 'natural'], note: 'REQUIRE: מנגנון מלא (שוחזר מ‑Green, REQ-BAL-03); נצרך בפועל ב‑pipeline בסוף כל חלק' }),
   K('allow-terminal-residual-fallback', 'bool', true, P.QUALITY, 'chk-terminal-residual', ['layout/dp-planner'], 'fx:terminal-residual', { note: 'שוחזר מ‑Green (REQ-BAL-04)' }),
   K('imbalance-max-delta-px', 'number', 5, P.QUALITY, 'rng-imbalance-max', ['layout/balancing'], 'fx:imbalance-max'),
-  K('aq-enabled', 'bool', false, P.QUALITY, 'chk-aq', ['layout/balancing', 'core/pipeline'], 'fx:aq-on', { note: 'AutoQuality מ‑Gold — שלוש שכבות יחד (REQ-BAL-06); נקרא בפועל מהpipeline (תיקון P1-1)' }),
+  K('aq-enabled', 'bool', true, P.QUALITY, 'chk-aq', ['layout/balancing', 'core/pipeline'], 'fx:aq-on', { note: 'AutoQuality מ‑Gold — שלוש שכבות יחד (REQ-BAL-06); נקרא בפועל מהpipeline (תיקון P1-1)' }),
   K('aq-word-spacing-min', 'number', 0.95, P.QUALITY, 'rng-aq-ws-min', ['layout/balancing'], 'fx:aq-ws-min', { min: 0.8, max: 1 }),
   K('aq-word-spacing-max', 'number', 1.05, P.QUALITY, 'rng-aq-ws-max', ['layout/balancing'], 'fx:aq-ws-max', { min: 1, max: 1.2 }),
   K('aq-letter-spacing-min', 'number', 0.97, P.QUALITY, 'rng-aq-ls-min', ['layout/balancing'], 'fx:aq-ls-min'),
@@ -3217,7 +3229,7 @@ const registry = [
   K('h2-orn-top', 'enum', 'none', P.ORNAMENTS, 'sel-h2-orn-top', ['decoration/ornament-fit'], 'fx:h2-orn-top', { enum: ['none', 'pyramid', 'lance', 'shoshanta', 'scroll', 'image'], note: 'עיטור עליון לסימן (V4: מצבים עצמאיים). עיטורים מעוצבים מהמקור (302 עיצובים) — בפאנל "ספריית העיצובים של המקור"' }),
   K('h2-orn-bottom', 'enum', 'none', P.ORNAMENTS, 'sel-h2-orn-bottom', ['decoration/ornament-fit'], 'fx:h2-orn-bottom', { enum: ['none', 'pyramid', 'lance', 'shoshanta', 'scroll', 'image'], note: 'עיטור תחתון לסימן. עיטורים מעוצבים מהמקור — בפאנל "ספריית העיצובים של המקור"' }),
   K('h2-orn-side', 'enum', 'none', P.ORNAMENTS, 'sel-h2-orn-side', ['decoration/ornament-fit'], 'fx:h2-orn-side', { enum: ['none', 'pyramid', 'lance', 'shoshanta', 'scroll', 'image'], note: 'עיטור צדדי לכותרת (V4)' }),
-  K('h2-orn-fit-to-text', 'bool', true, P.ORNAMENTS, 'chk-h2-orn-fit', ['decoration/ornament-fit'], 'fx:h2-orn-fit', { note: 'REQ-ORN-01: התאמת רוחב לטקסט במדידת JS — CSS fit-content נכשל (V3/V4); המידות נקבעות בהזמנת הפריסה (F-08)' }),
+  K('h2-orn-fit-to-text', 'bool', false, P.ORNAMENTS, 'chk-h2-orn-fit', ['decoration/ornament-fit'], 'fx:h2-orn-fit', { note: 'REQ-ORN-01: התאמת רוחב לטקסט במדידת JS — CSS fit-content נכשל (V3/V4); המידות נקבעות בהזמנת הפריסה (F-08)' }),
   K('h3-side-orn', 'enum', 'none', P.ORNAMENTS, 'sel-h3-side-orn', ['decoration/ornament-plan'], 'fx:h3-side-orn', { enum: ['none', 'pyramid', 'lance', 'shoshanta', 'scroll'], note: 'REQ-ORN-01: עיטורי צד H3 — התאמת גובה לשורה' }),
   K('h3-side-orn-height-em', 'number', 1, P.ORNAMENTS, 'rng-h3-side-orn-h', ['decoration/ornament-plan'], 'fx:h3-side-orn-h', { min: 0.5, max: 2, step: 0.1, note: 'גובה ב־em; מקור שליטה יחיד — אין !important מול inline (F-09)' }),
   K('chapter-end-ornament', 'enum', 'none', P.ORNAMENTS, 'sel-chapter-end-orn', ['decoration/ornament-plan'], 'fx:chapter-end-orn', { enum: ['none', 'pyramid', 'lance', 'shoshanta', 'scroll', 'image'], note: 'REQ-ORN-03: פירמידת וילנא/רומח/שושנתא/סלסול/תמונה — התאמה לתקציב הפנוי; לעולם לא דוחף תוכן. עיטורי סיום מעוצבים מהמקור — בפאנל "ספריית העיצובים של המקור"' }),
@@ -3245,13 +3257,17 @@ const registry = [
   ...[1, 2, 3, 4, 5, 6, 7].flatMap(lvl => [
     K(`toc-level-${lvl}-show`, 'bool', lvl <= 6, P.TOC, `chk-toc-l${lvl}`, ['decoration/toc-builder'], `fx:toc-l${lvl}`),
     K(`toc-level-${lvl}-inline`, 'bool', lvl >= 3 && lvl <= 6, P.TOC, `chk-toc-l${lvl}-inline`, ['decoration/toc-builder'], `fx:toc-l${lvl}-inline`),
+    // **C-09 / D-131:** גודל שורת התוכן לפי רמה (s-gtoc-N / s-dtoc-N של המקור) — עד כאן מ-_imudRaw בלבד
+    K(`toc-general-level-${lvl}-size-pt`, 'number', [12, 11, 10.5, 10.5, 10.5, 10.5, 8.8][lvl - 1], P.TOC, `rng-gtoc-l${lvl}-size`, ['decoration/toc-builder', 'layout/dp-planner'], `fx:gtoc-l${lvl}-size`, { min: 6, max: 24 }),
+    K(`toc-detail-level-${lvl}-size-pt`, 'number', [12, 11, 10.5, 10.5, 10.5, 10.5, 8.8][lvl - 1], P.TOC, `rng-dtoc-l${lvl}-size`, ['decoration/toc-builder', 'layout/dp-planner'], `fx:dtoc-l${lvl}-size`, { min: 6, max: 24 }),
   ]),
 
   // ---- שערים/נושאים (THEMES) ---- **S8 (D-54): ערכות נושא חיות — הפעלה מלאה (F-10 נעול)**
   K('background-color', 'color', '#ffffff', P.THEMES, 'inp-bg-color', ['output/dom-renderer'], 'fx:bg-color'),
   K('background-opacity', 'number', 1, P.THEMES, 'rng-bg-opacity', ['output/dom-renderer'], 'fx:bg-opacity', { min: 0, max: 1, step: 0.05, note: 'נצרך בפועל: rgba() על background-color (תיקון P0-5 — בעבר נכתב לתכונת CSS בלתי קיימת)' }),
   K('theme-set-id', 'string', 'default', P.THEMES, 'sel-theme-set', ['decoration/page-decorations', 'decoration/shaar-pages'], 'fx:theme-set', { note: 'REQ-ORN-06: הפעלת ערכה מפעילה את שלושת השערים (F-10) דרך theme-sets.activateThemeSet' }),
-  K('show-shaar-sub', 'bool', false, P.THEMES, 'chk-show-shaar-sub', ['decoration/shaar-pages', 'decoration/theme-sets'], 'fx:show-shaar-sub', { note: 'U-C2: "הצג שער משנה" — עמודי שער־משנה לפני כל פתיחת חלק' }),
+  K('imud-theme-set', 'number', 40, P.THEMES, 'rng-imud-theme-set', ['ui/browser-entry'], 'fx:imud-theme-set', { min: 0, max: 99, note: 'C-09/D-131: מספר ערכת השערים שנטענת בעלייה (active-theme-select של המקור = json_theme_40). 0 = בלי ערכה. עד כאן נקרא מ-_imudRaw בייבוא שבכל עלייה' }),
+  K('show-shaar-sub', 'bool', true, P.THEMES, 'chk-show-shaar-sub', ['decoration/shaar-pages', 'decoration/theme-sets'], 'fx:show-shaar-sub', { note: 'U-C2: "הצג שער משנה" — עמודי שער־משנה לפני כל פתיחת חלק' }),
   K('shaar-main-image', 'string', '', P.THEMES, 'inp-shaar-main-img', ['decoration/page-decorations', 'decoration/shaar-pages'], 'fx:shaar-main-img'),
   K('shaar-sub-image', 'string', '', P.THEMES, 'inp-shaar-sub-img', ['decoration/page-decorations'], 'fx:shaar-sub-img'),
   K('shaar-back-enabled', 'bool', true, P.THEMES, 'chk-shaar-back', ['decoration/page-decorations', 'decoration/shaar-pages'], 'fx:shaar-back', { note: 'PT-03: 4 מקטעים עצמאיים; כיבוי ראשי מבטל את כולם' }),
@@ -3272,7 +3288,7 @@ const registry = [
   K('imud-orn-bottom', 'string', '', P.ORNAMENTS, 'inp-imud-orn-bottom', ['decoration/ornament-plan'], 'fx:imud-orn-bottom', { note: 'עיטור תחתון לסימן H2 — עיצוב IMUD; דורש h2-orn-bottom=image' }),
   K('imud-orn-side', 'string', '', P.ORNAMENTS, 'inp-imud-orn-side', ['decoration/ornament-plan'], 'fx:imud-orn-side', { note: 'עיטור צדדי (H2/H3) — עיצורי IMUD; דורש h2-orn-side/h3-side-orn=image' }),
   K('imud-chapter-end', 'string', '', P.ORNAMENTS, 'inp-imud-chapter-end', ['decoration/ornament-plan'], 'fx:imud-chapter-end', { note: 'עיטור סיום־פרק — עיצוב IMUD; דורש chapter-end-ornament=image' }),
-  K('imud-divider', 'string', '', P.ORNAMENTS, 'inp-imud-divider', ['decoration/ornament-plan'], 'fx:imud-divider', { note: 'מפריד סעיפים מעוצב (323 עיצובים) — משמש מפרידי שער/כותרות במצב תמונה' }),
+  K('imud-divider', 'string', 'spear', P.ORNAMENTS, 'inp-imud-divider', ['decoration/ornament-plan'], 'fx:imud-divider', { note: 'מפריד סעיפים מעוצב (323 עיצובים) — משמש מפרידי שער/כותרות במצב תמונה' }),
   K('imud-book-title', 'string', '', P.THEMES, 'inp-imud-book-title', ['output/dom-renderer'], 'fx:imud-book-title', { note: 'כותרת הספר בשער (עקיפת מטא-נתוני המסמך אם הוגדר)' }),
   K('imud-book-subtitle', 'string', '', P.THEMES, 'inp-imud-book-subtitle', ['output/dom-renderer'], 'fx:imud-book-subtitle', { note: 'כותרת־משנה בשער' }),
   // **9b.5 (D-107 + F-9a-8):** ארבעת מקטעי השער האחורי — שדות בעלי משמעות עם
@@ -3292,13 +3308,13 @@ const registry = [
   // של המקור): גופנים/גדלים לכל רכיב. ברירות המחדל = ערכי המקור אחרי הסרת המשפחות
   // (F-J4: Lia Sgula כבר כן בספרייה; Livorna/Alpha* אינן — המקור נפל ל-Bellefair/
   // David Libre/Frank Ruhl Libre דרך ה-fallbacks, ואלה מוטמעים כעת בנכסים).
-  K('shaar-title-font', 'font', 'Bellefair', P.THEMES, 'sel-shaar-title-font', ['output/shaar-content', 'output/dom-renderer'], 'fx:shaar-title-font', { note: "מקור: f-sh-title=\"'Lia Sgula', 'Bellefair', serif\" — **F-J4 (W-5, 27.11): Lia Sgula מוטמעת כעת בספרייה (Sgula-Regular.ttf; imud-fonts.json)** — resolveStack בוחר אותה כשהקטלוג נטען; ברירת המחדל נשארת Bellefair מטעמי מדידה-עקבית" }),
+  K('shaar-title-font', 'font', 'Lia Sgula', P.THEMES, 'sel-shaar-title-font', ['output/shaar-content', 'output/dom-renderer'], 'fx:shaar-title-font', { note: "מקור: f-sh-title=\"'Lia Sgula', 'Bellefair', serif\" — **F-J4 (W-5, 27.11): Lia Sgula מוטמעת כעת בספרייה (Sgula-Regular.ttf; imud-fonts.json)** — resolveStack בוחר אותה כשהקטלוג נטען; ברירת המחדל נשארת Bellefair מטעמי מדידה-עקבית" }),
   K('shaar-title-color', 'color', '#000000', P.THEMES, 'inp-shaar-title-color', ['layout/structural-stamps', 'core/materialize', 'output/dom-renderer'], 'fx:shaar-title-color', { note: 'S73: צבע כותרת הספר בשער — שחור כברירת מחדל' }),
   K('shaar-title-size-pt', 'number', 46, P.THEMES, 'rng-shaar-title-size', ['output/shaar-content', 'output/dom-renderer'], 'fx:shaar-title-size', { min: 20, max: 90, note: 'מקור: s-sh-title=46' }),
-  K('shaar-subtitle-font', 'font', 'David Libre', P.THEMES, 'sel-shaar-subtitle-font', ['output/shaar-content', 'output/dom-renderer'], 'fx:shaar-subtitle-font', { note: "מקור: f-sh-sub=\"'Livorna', 'David Libre', serif\"" }),
+  K('shaar-subtitle-font', 'font', 'Livorna', P.THEMES, 'sel-shaar-subtitle-font', ['output/shaar-content', 'output/dom-renderer'], 'fx:shaar-subtitle-font', { note: "מקור: f-sh-sub=\"'Livorna', 'David Libre', serif\"" }),
   K('shaar-subtitle-color', 'color', '#000000', P.THEMES, 'inp-shaar-subtitle-color', ['layout/structural-stamps', 'core/materialize', 'output/dom-renderer'], 'fx:shaar-subtitle-color', { note: 'S73: צבע כותרת-המשנה בשער — שחור כברירת מחדל' }),
   K('shaar-subtitle-size-pt', 'number', 21, P.THEMES, 'rng-shaar-subtitle-size', ['output/shaar-content', 'output/dom-renderer'], 'fx:shaar-subtitle-size', { min: 10, max: 40, note: 'מקור: s-sh-sub=21' }),
-  K('shaar-desc-font', 'font', 'Frank Ruhl Libre', P.THEMES, 'sel-shaar-desc-font', ['output/shaar-content', 'output/dom-renderer'], 'fx:shaar-desc-font', { note: "מקור: f-sh-desc=\"'Livorna', 'Frank Ruhl Libre', serif\"" }),
+  K('shaar-desc-font', 'font', 'Livorna', P.THEMES, 'sel-shaar-desc-font', ['output/shaar-content', 'output/dom-renderer'], 'fx:shaar-desc-font', { note: "מקור: f-sh-desc=\"'Livorna', 'Frank Ruhl Libre', serif\"" }),
   K('shaar-desc-color', 'color', '#000000', P.THEMES, 'inp-shaar-desc-color', ['layout/structural-stamps', 'core/materialize', 'output/dom-renderer'], 'fx:shaar-desc-color', { note: 'S73: צבע התיאור בשער — שחור כברירת מחדל' }),
   K('shaar-desc-size-pt', 'number', 12, P.THEMES, 'rng-shaar-desc-size', ['output/shaar-content', 'output/dom-renderer'], 'fx:shaar-desc-size', { min: 8, max: 20, note: 'מקור: s-sh-desc=12' }),
   K('shaar-sections-font', 'font', 'David Libre', P.THEMES, 'sel-shaar-sections-font', ['output/shaar-content', 'output/dom-renderer'], 'fx:shaar-sections-font', { note: "מקור: f-sh-sec=\"'David Libre', serif\"" }),
@@ -11450,6 +11466,7 @@ module.exports = {
 __modules["src/engine/line/line-model.js"] = function (require, module, exports) {
 // src/engine/line/line-model.js — LineModel קנוני: הרכבה, justify חד-פעמי, שחזור (שלב 4)
 'use strict';
+const { isImudProfile } = require('../layout/page-templates'); // **C-09 / D-131:** מקור יחיד לפרופיל (במקום בדיקת _layout-profile/_imudRaw)
 
 /**
  * **חוזה:** spec/00 §4.1-10 — "לשמור לכל שורה: ordered fragments, source mapping,
@@ -11493,7 +11510,7 @@ const LINE_MODEL_VERSION = 'line-model-v2(floats+justify-policy+gap-chars)';
  *  לכל מסמך, מאותו מקור הגדרות — לא ענף לפי עמוד/טקסט. */
 function breakPolicyOf(settings) {
   const s = settings || {};
-  const isImud = s['_layout-profile'] === 'imud' || s._imudRaw != null;
+  const isImud = isImudProfile(s);
   return isImud ? 'greedy' : 'optimal';
 }
 
@@ -12202,6 +12219,389 @@ function reconstructTextOfLines(lines) {
 function round3(x) { return Math.round((Number(x) || 0) * 1000) / 1000; }
 
 module.exports = { layoutSequence, reconstructTextOfLines, justifyPolicyOf, LINE_MODEL_VERSION };
+
+};
+__modules["src/engine/layout/page-templates.js"] = function (require, module, exports) {
+// src/engine/layout/page-templates.js — PT-01..PT-10 page type contracts (Part B2) + geometry model
+'use strict';
+
+/**
+ * מודל תבניות עמוד: לכל סוג חוזה גיאומטריה (מרזבים, מספור, running head, טורים).
+ */
+const PAGE_TYPES = {
+  SHAAR_MAIN: 'shaar-main',      // PT-01
+  SHAAR_SUB: 'shaar-sub',        // PT-02
+  SHAAR_BACK: 'shaar-back',      // PT-03
+  PREFACE: 'preface',            // PT-04 (H0 — טור רחיד)
+  SIGN_OPEN: 'sign-open',        // PT-05 (H2 — עמוד חדש תמיד)
+  H3_SPREAD: 'h3-spread',        // PT-06 (כותרת 3 חוצת טורים + איזון לפני)
+  ENDNOTES: 'endnotes',          // PT-07
+  TOC_GENERAL: 'toc-general',    // PT-08
+  TOC_DETAIL: 'toc-detail',      // PT-08
+  CUSTOM: 'custom',              // PT-09
+  FILLER: 'filler',              // PT-10 — לא נספר, לא underfill
+  REGULAR: 'regular'             // PT default
+};
+
+const MM_TO_PX = 96 / 25.4;
+const PAGE_SIZES = {
+  // **S5.2 (O14 — A4 מדויק):** 210×297מ״מ @96dpi = 793.70×1122.52px — הערכים
+  // המעוגלים (794×1123) הזיזו את גוף ה-DP ב-0.3px ויצרו MediaBox שאינו זהה
+  // לגיאומטריית החוזה המכויל (793.7×1122.5). כעת זהה ל-GEO של החוזה המשותף.
+  // **S6.0:** הערכים בפועל ללא עיגול — 793.70×1122.52 (הערת O14 טענה
+  // זהות ל-GEO אך הקוד עיגל ל-794×1123 — ההערה לא יושמה מעולם).
+  A4: { w: 210 * MM_TO_PX, h: 297 * MM_TO_PX },
+  A5: { w: Math.round(148 * MM_TO_PX), h: Math.round(210 * MM_TO_PX) },
+  '16x16': { w: Math.round(165 * MM_TO_PX), h: Math.round(165 * MM_TO_PX) }
+};
+
+/**
+ * חישוב תבנית עמוד לפי סוג + הגדרות. מחזיר rectPx לשימוש DP.
+ * @param {string} type
+ * @param {object} settings
+ * @param {boolean} isRecto
+ */
+// **שלב ההעברה למנוע המאוחד — מקטע 1 (גאומטריית עמוד וטורים):**
+// הגריד נבנה **מהחוזה המכויל מהייחוס** (core/imud-geometry.js) ולא מהאחוזים
+// הגנריים. הפער שתוקן (דוח חקירת האתר החי 19.11, ג.10): האחוזים הגנריים
+// (grid-col-width-pct=40% מהתוכן) ייצרו חור מרכזי של 134.9px בין הטורים,
+// מול מרזב 13.48px במקור; שוליים של 7.5% מול 120.72px (15.2%) במקור.
+// לא ערכי קסם: המקור הוא החוזה המשותף.
+const {
+  GEO, FLOW_BOTTOM, SINGLE_W, H0_AREA_H, H2_AREA_H, H2_SPAN_AREA_H, H2_TITLE_LINE_PITCH_PX, TOC_FIRST_TOP, TOC_CONT_TOP, TOC_STRETCH_BOTTOM
+} = require('../core/imud-geometry');
+const { RUNNING_HEAD_TOP_INSET_PX } = require('./furniture-geometry');
+
+/** תבנית עמוד מהחוזה המכויל — אותה גאומטריה שהמנוע המאוחד מייצר. */
+function buildImudPageTemplate(type, settings, isRecto, opts = {}) {
+  const twoCol = !( [PAGE_TYPES.PREFACE, PAGE_TYPES.SHAAR_MAIN, PAGE_TYPES.SHAAR_SUB,
+    PAGE_TYPES.SHAAR_BACK, PAGE_TYPES.TOC_GENERAL, PAGE_TYPES.TOC_DETAIL,
+    PAGE_TYPES.CUSTOM, PAGE_TYPES.FILLER].includes(type) );
+  const binding = Number(settings['binding-offset-px']) || 0;
+  const columns = twoCol
+    ? [
+        { x: GEO.COL_R_X + (isRecto ? binding : -binding), w: GEO.COL_W }, // ימין קודם (RTL)
+        { x: GEO.COL_L_X + (isRecto ? binding : -binding), w: GEO.COL_W }
+      ]
+    : [ { x: GEO.COL_L_X, w: SINGLE_W } ]; // טור רחב — 2×269.41+13.48 (grid)
+  const gutter = GEO.COL_R_X - (GEO.COL_L_X + GEO.COL_W); // 13.48
+  // תחתית הזרימה קבועה מהחוזה; הפוליו מתחתיה (baseline 1054.5 — מקטע 3)
+  // **Iteration-003 (legacy parity — שטח הכותרות המכויל):** עמוד פתיחת-סימן
+  // שומר את אזור ה-h2 המלא (H2_AREA_H — flowSection של המורשת: הסימן והכותרת
+  // חיים בתוכו, הטורים מתחילים מתחתיו); עמוד הקדמה שומר את אזור ה-h0.
+  // עד כאן 180px בלבד — הגוף עלה גבוה מדי והכותרת נדחקה לטור.
+  // **G3/RC-3 (i004):** פתיחה עם h3-span ⇒ האזור המוקצץ של המורשת (S4.19: 261.3 מעמ' 11 ביחוס;
+  // 284.25 בפתיחה רגילה — עמ' 24/38) — הטורים מתחילים 22.95px גבוה יותר
+  // ושורת-תוכן נוספת נכנסת בעמודים אלה.
+  const h2Area = (opts && opts.h2SpanExempt) ? H2_SPAN_AREA_H : H2_AREA_H;
+  // **Iteration-006 (G3/RC-C1 — שורות כותרת-h2 עטופות דוחפות את ראש הזרימה):**
+  // כל שורה עטופה מעבר לראשונה מורידה את textTop בפס שלה (H2_TITLE_LINE_PITCH_PX)
+  // — הרווח התחתון המוגדר של האזור נשמר, כמו flowSection של המורשת
+  // (top = FLOW_TOP + areaH + (h2Lines−1)×30; הוכחת ייחוס p278 — ראו שם).
+  // ברירת המחדל 0 — כותרת חד-שורתית אינה מושפעת (rc3 נשאר תקף).
+  const h2ExtraLines = type === PAGE_TYPES.SIGN_OPEN ? Math.max(0, Math.floor((opts && opts.h2ExtraLines) || 0)) : 0;
+  const h2ExtraPx = h2ExtraLines * H2_TITLE_LINE_PITCH_PX;
+  const textTop = type === PAGE_TYPES.SIGN_OPEN
+    ? GEO.FLOW_TOP + h2Area + h2ExtraPx
+    : (type === PAGE_TYPES.PREFACE ? GEO.FLOW_TOP + H0_AREA_H : GEO.FLOW_TOP);
+  return {
+    type, isRecto, imud: true,
+    width: GEO.PAGE_W, height: GEO.PAGE_H,
+    margins: { top: GEO.FLOW_TOP, bottom: GEO.PAGE_H - FLOW_BOTTOM, side: GEO.COL_L_X, outer: GEO.PAGE_W - (GEO.COL_R_X + GEO.COL_W) },
+    columns, gutter,
+    headerHeight: GEO.HEADER_BASELINE,   // פס הכותרת: גליפים 42.56–57.56pt (גאומטריית הפס; התוכן — מקטע 3)
+    headerTop: GEO.FLOW_TOP - RUNNING_HEAD_TOP_INSET_PX,
+    folioHeight: GEO.PAGE_H - GEO.FOLIO_BASELINE,
+    h2TopOffset: type === PAGE_TYPES.SIGN_OPEN ? h2Area + h2ExtraPx : (type === PAGE_TYPES.PREFACE ? H0_AREA_H : 0),
+    h2SpanExempt: type === PAGE_TYPES.SIGN_OPEN ? !!(opts && opts.h2SpanExempt) : false,
+    h2ExtraLines,
+    contentBox: { top: textTop, bottom: FLOW_BOTTOM, height: FLOW_BOTTOM - textTop },
+    numbered: true,
+    counts: true,
+    hasRunningHead: [PAGE_TYPES.REGULAR, PAGE_TYPES.SIGN_OPEN, PAGE_TYPES.H3_SPREAD,
+      PAGE_TYPES.PREFACE, PAGE_TYPES.TOC_GENERAL, PAGE_TYPES.TOC_DETAIL].includes(type)
+  };
+}
+
+function buildPageTemplate(type, settings, isRecto = true, opts = {}) {
+  // **מקטע 1:** החוזה המכויל (לא הגריד הגנרי).
+  // **G3/RC-3 (i004):** opts מועבר הלאה — h2SpanExempt של פתיחות-סימן.
+  return buildImudPageTemplate(type, settings, isRecto, opts);
+  const size = PAGE_SIZES[settings['page-size']] || PAGE_SIZES.A4;
+  const marginSide = size.w * settings['grid-margin-side-pct'] / 100;
+  const binding = settings['binding-offset-px'] || 0;
+  const marginTop = settings['margin-top-px'];
+  const marginBottom = Math.max(settings['margin-bottom-px'], marginTop); // תחתון רחב מהעליון (BRZ B1)
+  const outerMargin = marginSide + (isRecto ? binding : -binding);
+
+  const contentW = size.w - 2 * marginSide - (isRecto ? binding : -binding);
+  const singleCol = [PAGE_TYPES.PREFACE, PAGE_TYPES.SHAAR_MAIN, PAGE_TYPES.SHAAR_SUB, PAGE_TYPES.SHAAR_BACK, PAGE_TYPES.TOC_GENERAL, PAGE_TYPES.TOC_DETAIL, PAGE_TYPES.CUSTOM, PAGE_TYPES.FILLER].includes(type);
+  const gutter = size.w * settings['grid-gutter-pct'] / 100;
+
+  let colWidths;
+  if (singleCol) colWidths = [contentW];
+  else {
+    const cw = contentW * settings['grid-col-width-pct'] / 100;
+    colWidths = [cw, cw]; // ימני+שמאלי; המרזב במרכז
+  }
+
+  const headerH = (type === PAGE_TYPES.REGULAR || type === PAGE_TYPES.SIGN_OPEN || type === PAGE_TYPES.H3_SPREAD) && settings['header-enabled'] ? Math.round(settings['body-font-size-pt'] * 1.6 * 96 / 72) : 0;
+  const folioH = settings['page-num-position'] !== 'none' && !singleCol ? Math.round(settings['body-font-size-pt'] * 1.4 * 96 / 72) : 0;
+
+  const textTop = marginTop + headerH + (type === PAGE_TYPES.SIGN_OPEN ? settings['h2-top-offset'] : 0);
+  const textBottom = size.h - marginBottom - folioH;
+  // ריהוט העמוד מקבל עוגן עצמאי; h2-top-offset מזיז את הגוף בלבד.
+  const headerTop = marginTop + headerH - RUNNING_HEAD_TOP_INSET_PX;
+
+  return {
+    type, isRecto,
+    width: size.w, height: size.h,
+    margins: { top: marginTop, bottom: marginBottom, side: marginSide, outer: outerMargin },
+    columns: singleCol ? [{ x: marginSide, w: contentW }] : [
+      { x: marginSide + contentW - colWidths[0], w: colWidths[0] }, // ימין קודם (RTL)
+      { x: marginSide, w: colWidths[1] }
+    ],
+    gutter,
+    headerHeight: headerH,
+    headerTop,
+    folioHeight: folioH,
+    // **S8:** אזור העיטורים שמעל תיבת התוכן (אזור h2-top-offset) — מסומן במפורש
+    // כך שאודיט עיטורים יודע מה חוקי (עיטור H2 עליון חי באזור זה — לא גלישה).
+    h2TopOffset: type === PAGE_TYPES.SIGN_OPEN ? settings['h2-top-offset'] : 0,
+    contentBox: { top: textTop, bottom: textBottom, height: Math.max(0, textBottom - textTop) },
+    numbered: ![PAGE_TYPES.SHAAR_MAIN, PAGE_TYPES.SHAAR_SUB, PAGE_TYPES.SHAAR_BACK, PAGE_TYPES.TOC_GENERAL, PAGE_TYPES.TOC_DETAIL, PAGE_TYPES.FILLER].includes(type)
+      // **D-125 (Q-11):** בקרת מנייה פר-סוג — שער אחורי נפרד מהראשי
+      ? true : (type === PAGE_TYPES.SHAAR_MAIN ? settings['count-shaar-pages']
+        : type === PAGE_TYPES.SHAAR_BACK ? settings['count-shaar-back-pages']
+        : type === PAGE_TYPES.SHAAR_SUB ? settings['count-shaar-sub-pages']
+        : settings['count-toc-pages']),
+    counts: ![PAGE_TYPES.FILLER].includes(type),
+    // **03.11(ד):** עמודי תוכן־העניינים מציגים כותרת עליונה כמו המקור
+    // (renderPaginatedTOC של המקור מרנדר top-header-grid בכל עמודי התוכן).
+    hasRunningHead: [PAGE_TYPES.REGULAR, PAGE_TYPES.SIGN_OPEN, PAGE_TYPES.H3_SPREAD, PAGE_TYPES.PREFACE, PAGE_TYPES.TOC_GENERAL, PAGE_TYPES.TOC_DETAIL].includes(type),
+  };
+}
+
+/**
+ * Since the legacy engine is removed, we always use IMUD geometry.
+ * This function is kept for backward compatibility with code that checks it.
+ */
+function isImudProfile(settings) {
+  return true;
+}
+
+module.exports = { PAGE_TYPES, PAGE_SIZES, buildPageTemplate, buildImudPageTemplate, isImudProfile, MM_TO_PX };
+
+};
+__modules["src/engine/core/imud-geometry.js"] = function (require, module, exports) {
+// src/engine/core/imud-geometry.js — חוזה גאומטריית IMUD המכוילת (מקור אמת יחיד)
+'use strict';
+
+/**
+ * **שלב ההעברה למנוע המאוחד — מקטע 1 (גאומטריית עמוד וטורים).**
+ *
+ * עד כאן חיו הקבועים הללו רק בתוך מנוע המורשת — והמנוע
+ * המאוחד בנה גריד גנרי מאחוזים (grid-col-width-pct וכו') שאין לו מיפוי
+ * מפתחות IMUD. התוצאה הנמדדת: חור מרכזי של 134.9px בין הטורים מול מרזב
+ * 13.48px במקור (דוח חקירת האתר החי, 19.11, ג.10).
+ *
+ * כעת הגאומטריה המכוילת מהייחוס היא **מודול חוזה משותף** — בדיוק כמו
+ * `core/h3-contract.js`. הצרכן היחיד:
+ *   `layout/page-templates.js` — תבנית העמוד נבנית מהחוזה
+ *      הזה ולא מהאחוזים הגנריים.
+ *
+ * החוזה המלא (מיקומים, גדלים, פורמטים): audits/ENGINE_CONTRACT_9C3.md.
+ * יחידות: px @96dpi; PDF = px×0.75.
+ */
+
+// ---------- גיאומטריית עמוד (מכויל מהייחוס המסומן) ----------
+const GEO = {
+  PAGE_W: 793.7, PAGE_H: 1122.5,               // A4
+  COL_W: 269.41,                                // רוחב טור (col:right 269 בתגיות המקור)
+  COL_R_X: 403.61, COL_L_X: 120.72,             // שפות טורים (ימני/שמאלי)
+  MARGIN_R_X: 686.3, MARGIN_L_X: 56.7, MARGIN_W: 50.5, // טורי שוליים (margin-col)
+  FLOW_TOP: 107.2,                              // ראשית זרימת הגוף בעמוד רגיל
+  FLOW_H: 915,
+  LINE_H: 21.44,
+  H2_SPACER: 180,                               // h2-spacer לפני סימן+כותרת
+  HEADER_BASELINE: 71.9,                        // פס כותרת: גליפים 42.56–57.56pt
+  FOLIO_BASELINE: 1054.5,                       // עמודון: y0=783.82pt (גליף ~1045px), ממורכז
+  FN_AREA_TOP: 969.5,                           // תחילת מרזב ההערות (y0=727.1pt בייחוס)
+  FN_PITCH: 16.7,                               // פס שורות הערה (8.5pt × 1.5 × 4/3)
+  TOC_NUM_X: 66.1,                              // מספרי תוכן-עניינים בשמאל (x0≈49.6pt)
+  TOC_TITLE_X1: 727.4,                          // שפה ימנית של כותרות תוכן-עניינים (545.6pt)
+  TOC_STAIR: 8,                                 // מדרגת כניסה לפי רמה (padding-right 8px)
+  MN_PITCH: 9.6                                  // פס שורות הערת-צד (8px × 1.2)
+};
+
+// ---------- קבועים אנכיים נגזרים ----------
+const FLOW_BOTTOM = GEO.FLOW_TOP + GEO.FLOW_H; // 1022.2px — תחתית הזרימה האמיתית
+const H2_AREA_H = 284.25;   // אזור h2: מרווח-עליון 22% + סימן + כותרת + שוליים (S4.19)
+// **G3/RC-3 (i004 — S4.19 הכיול הכפול של המורשת, מקור יחיד לשני המנועים החיים):**
+// עמוד פתיחת-סימן שהמקטע שלו נפתח בכותרת-רוחבית (h3-span — HEADING_MODES[3]=
+// span_1col) משתמש באזור מוקצק ובעוגנים מורמים: נמדדו מהייחוס (עמ' 11 מול
+// 24/38). כל הקבועים ב-px מקור.
+const H2_SPAN_AREA_H = 261.3; // אזור h2 בפתיחה עם span — הטורים מתחילים ב-368.5px
+const H2_SIMAN_Y = 307.88;    // עוגן פס הסימן (פתיחה רגילה)
+const H2_SIMAN_Y_SPAN = 284.9; // עוגן פס הסימן (פתיחה עם span — מורם ב-22.98px)
+const H2_TITLE_Y = 344.05;    // עוגן כותרת ה-h2 (פתיחה רגילה)
+const H2_TITLE_Y_SPAN = 321.1; // עוגן כותרת ה-h2 (פתיחה עם span)
+// **Iteration-006 (G3/RC-C1 — מסלול שורות כותרת-h2 עטופות):** כל שורה עטופה
+// של כותרת ה-h2 מעבר לראשונה דוחפת את ראש הזרימה בפס שלה — הרווח התחתון
+// המוגדר של האזור נשמר (מורשת flowSection: top = FLOW_TOP + areaH +
+// (h2Lines−1)×30; פסי הכותרת y = עוגן + li×30, h=30). נמדד בייחוס p278
+// «בגדר פסול דלמעלה מעשרים אמה / בנר חנוכה»: ה-H3 שאחרי כותרת דו-שורתית
+// ב-315.8pt = 421.45px = FLOW_TOP+284.25+30 במדויק — בלי הדחיפה ה-H3 עולה
+// ל-391.45px (נמדד במאוחד לפני התיקון) ונוגע בשורת-הכותרת השנייה
+// (374.05–404.05px). מקור יחיד לשני המנועים.
+const H2_TITLE_LINE_PITCH_PX = 30;
+// **Iteration-006 (G6/RC-F1 — עוגני סלוטי-הצד בכותרת העליונה):** נמדד בייחוס
+// (old-engine.pdf, כל 678 עמודי התוכן — יציב ±0.1pt): מרכזי גליפי המילים —
+// «מקום» (ימין, 15pt) ב-566.8px = מרכז-העמוד+169.95; «בינה» (שמאל, 15pt)
+// ב-226.35px = מרכז−170.5. שלוש תיבות 33.33% על פס [141.5..652.2]px
+// (מרכז = מרכז העמוד, רוחב 510.7px) עם המילים ממורכזות בתיבות
+// (hdr-*-align=center בברירות המחדל של המקור) משחזרות את שני העוגנים
+// בדיוק ±0.3px. סלוט המרכז ממורכז במרכז העמוד — וכותרת-מרכז ארוכה נשארת
+// שורה אחת שחופפת בכוונה את מילות-הצד (בייחוס p647-653 — חפיפת bbox של
+// 1.6pt; חוזה המקור, לא כשל). עד כאן המאוחד הציב את הסלוטים הצדדיים
+// בקצוות העמוד (tpl.width−60−w / 60) — פער 116..153px מהייחוס.
+const HDR_SIDE_SLOT_CENTER_OFFSET_PX = 170.2; // ± ממרכז העמוד
+const H0_AREA_H = 249.2;    // זרימת ההקדמה מתחילה ב-356.4px (S4.19)
+const SINGLE_W = 552.3;     // .single-wide-col = 2×269.41+13.48 (grid)
+const TITLE_W_PCT = 0.6;    // תיבת כותרת 2/3 — 60% מרוחב הפס (S74)
+const H23_TITLE_W = SINGLE_W * TITLE_W_PCT; // 331.38px
+const H0_LINE_H = 20.55;    // פס שורת ההקדמה (11.5pt×1.34×4/3 — S4.13)
+const H0_TITLE_Y = 309.0;   // מיקום כותרת ההקדמה (S4.24)
+const TOC_TITLE_BLOCK_H = 213;
+// גיאומטריית עמודי תוכן-העניינים — אבסולוטית ונפרדת מזרימת הגוף (S4.14)
+const TOC_FIRST_TOP = 370.7;
+const TOC_CONT_TOP = 113.7;
+const TOC_STRETCH_BOTTOM = 1005.7;
+// **D-117 (29.11 — זרם האינליין של ה-TOC, מכויל מ"דוגמא לתוכן עניינים.pdf"):**
+// תתי-הכותרות (H3+) זורמות כפסקה אחת מתחת לכותרת ההורה — «כותרת – עמוד»
+// מופרדות במקצוע («|», 9pt). הגיאומטריה נמדדה מהייחוס: שפת הזרם הימנית
+// 523.05pt ⇒ 697.4px (TOC_TITLE_X1−30); פס שורות הזרם 15.75pt ⇒ 21px; תיבת
+// שורת ההורה (H1=70 / H2=60) כוללת את המרווח עד שורת הזרם הראשונה; אחרי
+// שורת הזרם האחרונה של הבלוק נוסף מרווח-בלוק של 49px (נמדד: מרווחי הבלוקים
+// 70.1–71.3px = 21+49). פריסה טבעית ללא מתיחה — משחזר את הייחוס ב±2px.
+const TOC_STREAM_X1 = GEO.TOC_TITLE_X1 - 30; // 697.4px — שפת זרם האינליין
+const TOC_STREAM_PITCH = 21;                 // פס שורות הזרם (15.75pt)
+const TOC_STREAM_BLOCK_MARGIN = 49;          // מרווח אחרי הזרם האחרון בבלוק
+const TOC_STREAM_ROW_H = { 1: 70, 2: 60 };   // תיבת שורת ההורה (כולל המרווח לזרם)
+const TOC_STREAM_TITLE_PITCH = 26;            // שורת כותרת-הורה עטופה נוספת
+const TOC_STREAM_PIPE_PT = 9;                // גודל המקצוע («|») בזרם — כמקור
+
+// ---------- מתיחת סוף-עמוד + משיכת זנב-יתום (העתק נאמן מ-v21-glm, S4.17) ----------
+const PAGE_STRETCH_MAX = 48;      // v21: תקרת מתיחת הבלוק האחרון בעמוד (px)
+const JUSTIFY_MAX_GAP = 9;        // v21: תקרת ריווח (padding) שמתווסף אחרי פסקה
+const JUSTIFY_MAX_LH_EXTRA = 3;   // v21: תקרת תוספת גובה-שורה במתיחת עמוד (px)
+const ORPHAN_RECLAIM_BUFFER = 12; // v21: באפר "חירום" בתחתית העמוד למשיכת יתום
+const RECLAIM_BELOW_BASE = 2;     // v21: היתר כיווץ מתחת לבסיס לשורה (px)
+
+// ---------- גדלי גופן (pt — כמו הגדרות המקור; פיקסלים = pt×4/3) ----------
+// ליבה סטטית בלבד: המנוע המאוחד קורא את ערכי ברירת המחדל מכאן.
+const SZ_CORE = {
+  body: 12, h0Title: 17, h0Body: 11.5, h2: 17, siman: 20, h3: 13.5,
+  h4: 12.5, h5: 11.5, h6: 10.5, parenDelta: -2,
+  fnBody: 8.5, fnMarker: 8, marginNote: 6, folio: 10.5,
+  hdrR: 15, hdrC: 11, hdrL: 15, divider: 6.75,
+  tocNum: 10.5, tocTitle: 17,
+  tocLevel: { 1: 12, 2: 11, 3: 10.5, 4: 10, 5: 9.5, 6: 9, 7: 8.8 }
+};
+
+module.exports = {
+  GEO,
+  FLOW_BOTTOM, H2_AREA_H, H0_AREA_H, SINGLE_W, TITLE_W_PCT, H23_TITLE_W,
+  H2_SPAN_AREA_H, H2_SIMAN_Y, H2_SIMAN_Y_SPAN, H2_TITLE_Y, H2_TITLE_Y_SPAN,
+  H2_TITLE_LINE_PITCH_PX,
+  HDR_SIDE_SLOT_CENTER_OFFSET_PX,
+  H0_LINE_H, H0_TITLE_Y,
+  TOC_TITLE_BLOCK_H, TOC_FIRST_TOP, TOC_CONT_TOP, TOC_STRETCH_BOTTOM,
+  TOC_STREAM_X1, TOC_STREAM_PITCH, TOC_STREAM_BLOCK_MARGIN, TOC_STREAM_ROW_H, TOC_STREAM_TITLE_PITCH, TOC_STREAM_PIPE_PT,
+  PAGE_STRETCH_MAX, JUSTIFY_MAX_GAP, JUSTIFY_MAX_LH_EXTRA, ORPHAN_RECLAIM_BUFFER, RECLAIM_BELOW_BASE,
+  SZ_CORE
+};
+
+};
+__modules["src/engine/layout/furniture-geometry.js"] = function (require, module, exports) {
+// src/engine/layout/furniture-geometry.js — גיאומטריית ריהוט עמוד ממקור יחיד (שלב 6 פרוסה 1)
+'use strict';
+
+/**
+ * **מעמד (הוראת שלב 6 §8):** "כותרות עליונות, תחתונות ומספרי עמוד יהיו Page
+ * Items בעלי placement model אחיד; **אין לחשב את מיקומם בנפרד ב-DOM וב-PDF**."
+ *
+ * עד כאן המקרן ל-PDF חישב את תיבת הגיליון והבסיס במתמטיקה מפורשת
+ * (FOLIO_BOTTOM_PX=25, half-leading, ascent) בעוד ה-DOM הסתמך על CSS חי
+ * (.folio{bottom:25px} וכו') שכויל להתאים בעבר (S69/S5.1) — שני מקורות
+ * של אותה גיאומטריה שכל אחד מהם יכול לסטות בשקט. מעתה שני המקרינים
+ * קוראים מכאן: המקרן מציב את המספרים כמות שהם; ה-DOM מציב אותם כסגנון
+ * מפורש (top/lineHeight) לצד ה-class הקיים שנשאר אחראי לעור (מסגרת/צבע).
+ */
+
+/** תחתית תיבת הגיליון מה-CSS החי (styles.css: .folio{bottom:25px}) — קבוע המקור. */
+const FOLIO_BOTTOM_PX = 25;
+/** ראש תיבת גיליון במצב top (styles.css: .folio--top{top:4px}). */
+const FOLIO_TOP_PX = 4;
+/** ראש תיבת גיליון בתוך הכותרת העליונה (styles.css: .folio--in-header{top:6px}). */
+const FOLIO_IN_HEADER_PX = 6;
+/** מרחק תיבת הכותרת העליונה מעל ראשית זרימת התוכן — קבוע משותף לתבניות. */
+const RUNNING_HEAD_TOP_INSET_PX = 18;
+
+/**
+ * גיאומטריית הגיליון — מחושבת פעם אחת מאותם קלטים ששני המקרינים צורכים.
+ * @param {object} page — עמוד (index, folioDisplay, template)
+ * @param {object} settings
+ * @param {{measureTextWidth:(t:string,pt:number)=>number, ascentEm:()=>number, descentEm:()=>number}} folioMeasure
+ *   מדידת הגיליון (גופן הגיליון כשרשום — אותו מופע שהמקרן בונה)
+ * @returns {null|{y, baselineY, x, w, sizePt, text, lineHeightPx, position}}
+ */
+function folioGeometry(page, settings, folioMeasure) {
+  const pos = String((settings && settings['page-num-position']) || 'bottom-center');
+  if (pos === 'none' || !page || !page.folioDisplay) return null;
+  const tpl = page.template;
+  const text = String(page.folioDisplay);
+  const folioSz = Number(settings['page-num-size-pt']) > 0 ? Number(settings['page-num-size-pt']) : 10;
+  const fw = Math.max(1, Math.round(folioMeasure.measureTextWidth(text, folioSz)));
+  const folioPx = folioSz * (96 / 72);
+  // line-height: normal ≈ 1.2 (חסר הגדרה מפורשת ב-CSS לגיליון) — הנוסחה ההיסטורית
+  const folioLineH = Math.round(folioPx * 1.2);
+  const ascEm = folioMeasure.ascentEm(), descEm = folioMeasure.descentEm();
+  const halfLead = Math.max(0, (folioLineH - (ascEm + descEm) * folioPx) / 2);
+  const recto = (page.index % 2 === 0);
+  let fx = Math.round((tpl.width - fw) / 2);
+  let boxTop = tpl.height - FOLIO_BOTTOM_PX - folioLineH;
+  let baselineY = boxTop + halfLead + ascEm * folioPx;
+  if (pos === 'outer-left' || (pos === 'outer' && recto)) fx = 8;
+  else if (pos === 'outer-right' || (pos === 'outer' && !recto)) fx = Math.max(8, Math.round(tpl.width - fw - 8));
+  else if (pos === 'top') { boxTop = FOLIO_TOP_PX; baselineY = boxTop + halfLead + ascEm * folioPx; }
+  else if (pos === 'in-header') { boxTop = FOLIO_IN_HEADER_PX; baselineY = boxTop + halfLead + ascEm * folioPx; }
+  return {
+    y: boxTop, baselineY, x: fx, w: fw, sizePt: folioSz, text,
+    lineHeightPx: folioLineH, position: pos
+  };
+}
+
+/**
+ * מיקום תיבת הכותרת העליונה — נקבע ב-PageTemplate בנפרד מ-contentBox.
+ * היסטים של גוף התוכן (למשל h2-top-offset בעמוד sign-open) אינם מזיזים ריהוט.
+ */
+function headerGeometry(page) {
+  const tpl = page && page.template;
+  if (!tpl || !Number.isFinite(tpl.headerTop)) {
+    const pageId = page && page.index != null ? String(page.index) : 'unknown';
+    const pageType = page && page.type ? String(page.type) : 'unknown';
+    const templateKeys = tpl ? Object.keys(tpl).sort().join(',') : '<missing-template>';
+    const value = tpl ? String(tpl.headerTop) : '<missing>';
+    throw new TypeError(`PageTemplate.headerTop must be finite; page=${pageType}#${pageId}; headerTop=${value}; templateKeys=${templateKeys}`);
+  }
+  return { y: Math.max(0, tpl.headerTop) };
+}
+
+module.exports = {
+  FOLIO_BOTTOM_PX, FOLIO_TOP_PX, FOLIO_IN_HEADER_PX, RUNNING_HEAD_TOP_INSET_PX,
+  folioGeometry, headerGeometry
+};
 
 };
 __modules["src/engine/typography/line-shaping.js"] = function (require, module, exports) {
@@ -13612,7 +14012,8 @@ function readConfig(imudRaw, settings) {
     'f-note-title': 'f-note-title',
     's-note-title': 's-note-title',
     'f-note-body': 'f-note-body-font',
-    's-note-body': 'f-note-body-size-pt',
+    's-note-body': 'footnote-body-size-pt', // **C-09 / D-131:** מפתח רשום
+    'show-back-shaar': 'shaar-back-enabled', // **C-09 / D-131:** מפתח רשום (במקום raw)
     'note-numbering-style': 'footnote-marker-style',
     'note-marker-type': null, // ui-state
     'note-marker-size': 'note-marker-size',
@@ -13625,14 +14026,14 @@ function readConfig(imudRaw, settings) {
     'hdr-title-split': 'split-book-title',
     // TOC
     'enable-general-toc': 'enable-general-toc', 'enable-detailed-toc': 'enable-detailed-toc',
-    'f-gtoc-1': 'f-gtoc-1', 's-gtoc-1': 's-gtoc-1', 'f-gtoc-2': 'f-gtoc-2', 's-gtoc-2': 's-gtoc-2',
-    'f-gtoc-3': 'f-gtoc-3', 's-gtoc-3': 's-gtoc-3', 'f-gtoc-4': 'f-gtoc-4', 's-gtoc-4': 's-gtoc-4',
-    'f-gtoc-5': 'f-gtoc-5', 's-gtoc-5': 's-gtoc-5', 'f-gtoc-6': 'f-gtoc-6', 's-gtoc-6': 's-gtoc-6',
-    'f-gtoc-7': 'f-gtoc-7', 's-gtoc-7': 's-gtoc-7',
-    'f-dtoc-1': 'f-dtoc-1', 's-dtoc-1': 's-dtoc-1', 'f-dtoc-2': 'f-dtoc-2', 's-dtoc-2': 's-dtoc-2',
-    'f-dtoc-3': 'f-dtoc-3', 's-dtoc-3': 's-dtoc-3', 'f-dtoc-4': 'f-dtoc-4', 's-dtoc-4': 's-dtoc-4',
-    'f-dtoc-5': 'f-dtoc-5', 's-dtoc-5': 's-dtoc-5', 'f-dtoc-6': 'f-dtoc-6', 's-dtoc-6': 's-dtoc-6',
-    'f-dtoc-7': 'f-dtoc-7', 's-dtoc-7': 's-dtoc-7',
+    'f-gtoc-1': 'f-gtoc-1', 's-gtoc-1': 'toc-general-level-1-size-pt', 'f-gtoc-2': 'f-gtoc-2', 's-gtoc-2': 'toc-general-level-2-size-pt',
+    'f-gtoc-3': 'f-gtoc-3', 's-gtoc-3': 'toc-general-level-3-size-pt', 'f-gtoc-4': 'f-gtoc-4', 's-gtoc-4': 'toc-general-level-4-size-pt',
+    'f-gtoc-5': 'f-gtoc-5', 's-gtoc-5': 'toc-general-level-5-size-pt', 'f-gtoc-6': 'f-gtoc-6', 's-gtoc-6': 'toc-general-level-6-size-pt',
+    'f-gtoc-7': 'f-gtoc-7', 's-gtoc-7': 'toc-general-level-7-size-pt',
+    'f-dtoc-1': 'f-dtoc-1', 's-dtoc-1': 'toc-detail-level-1-size-pt', 'f-dtoc-2': 'f-dtoc-2', 's-dtoc-2': 'toc-detail-level-2-size-pt',
+    'f-dtoc-3': 'f-dtoc-3', 's-dtoc-3': 'toc-detail-level-3-size-pt', 'f-dtoc-4': 'f-dtoc-4', 's-dtoc-4': 'toc-detail-level-4-size-pt',
+    'f-dtoc-5': 'f-dtoc-5', 's-dtoc-5': 'toc-detail-level-5-size-pt', 'f-dtoc-6': 'f-dtoc-6', 's-dtoc-6': 'toc-detail-level-6-size-pt',
+    'f-dtoc-7': 'f-dtoc-7', 's-dtoc-7': 'toc-detail-level-7-size-pt',
     // Shaar
     'show-main-shaar': 'show-main-shaar', 'show-back-shaar': 'show-back-shaar', 'show-sub-shaar': 'show-sub-shaar',
     'count-shaar-pages': 'count-shaar-pages', 'count-toc-pages': 'count-toc-pages',
@@ -15589,389 +15990,6 @@ function findSplit(blk, cur, colCapacity, usedHeight, lineH, ledger, eventLog, s
 module.exports = { planPages, layoutHash, bodyGeometryHash, lineTokenId, moveLineForward, balancePageSafe, readConfig, LineBreaker, GEO, FLOW_BOTTOM, SINGLE_W, SZ: SZ_CORE, headingItemH, wrapText };
 
 };
-__modules["src/engine/layout/page-templates.js"] = function (require, module, exports) {
-// src/engine/layout/page-templates.js — PT-01..PT-10 page type contracts (Part B2) + geometry model
-'use strict';
-
-/**
- * מודל תבניות עמוד: לכל סוג חוזה גיאומטריה (מרזבים, מספור, running head, טורים).
- */
-const PAGE_TYPES = {
-  SHAAR_MAIN: 'shaar-main',      // PT-01
-  SHAAR_SUB: 'shaar-sub',        // PT-02
-  SHAAR_BACK: 'shaar-back',      // PT-03
-  PREFACE: 'preface',            // PT-04 (H0 — טור רחיד)
-  SIGN_OPEN: 'sign-open',        // PT-05 (H2 — עמוד חדש תמיד)
-  H3_SPREAD: 'h3-spread',        // PT-06 (כותרת 3 חוצת טורים + איזון לפני)
-  ENDNOTES: 'endnotes',          // PT-07
-  TOC_GENERAL: 'toc-general',    // PT-08
-  TOC_DETAIL: 'toc-detail',      // PT-08
-  CUSTOM: 'custom',              // PT-09
-  FILLER: 'filler',              // PT-10 — לא נספר, לא underfill
-  REGULAR: 'regular'             // PT default
-};
-
-const MM_TO_PX = 96 / 25.4;
-const PAGE_SIZES = {
-  // **S5.2 (O14 — A4 מדויק):** 210×297מ״מ @96dpi = 793.70×1122.52px — הערכים
-  // המעוגלים (794×1123) הזיזו את גוף ה-DP ב-0.3px ויצרו MediaBox שאינו זהה
-  // לגיאומטריית החוזה המכויל (793.7×1122.5). כעת זהה ל-GEO של החוזה המשותף.
-  // **S6.0:** הערכים בפועל ללא עיגול — 793.70×1122.52 (הערת O14 טענה
-  // זהות ל-GEO אך הקוד עיגל ל-794×1123 — ההערה לא יושמה מעולם).
-  A4: { w: 210 * MM_TO_PX, h: 297 * MM_TO_PX },
-  A5: { w: Math.round(148 * MM_TO_PX), h: Math.round(210 * MM_TO_PX) },
-  '16x16': { w: Math.round(165 * MM_TO_PX), h: Math.round(165 * MM_TO_PX) }
-};
-
-/**
- * חישוב תבנית עמוד לפי סוג + הגדרות. מחזיר rectPx לשימוש DP.
- * @param {string} type
- * @param {object} settings
- * @param {boolean} isRecto
- */
-// **שלב ההעברה למנוע המאוחד — מקטע 1 (גאומטריית עמוד וטורים):**
-// הגריד נבנה **מהחוזה המכויל מהייחוס** (core/imud-geometry.js) ולא מהאחוזים
-// הגנריים. הפער שתוקן (דוח חקירת האתר החי 19.11, ג.10): האחוזים הגנריים
-// (grid-col-width-pct=40% מהתוכן) ייצרו חור מרכזי של 134.9px בין הטורים,
-// מול מרזב 13.48px במקור; שוליים של 7.5% מול 120.72px (15.2%) במקור.
-// לא ערכי קסם: המקור הוא החוזה המשותף.
-const {
-  GEO, FLOW_BOTTOM, SINGLE_W, H0_AREA_H, H2_AREA_H, H2_SPAN_AREA_H, H2_TITLE_LINE_PITCH_PX, TOC_FIRST_TOP, TOC_CONT_TOP, TOC_STRETCH_BOTTOM
-} = require('../core/imud-geometry');
-const { RUNNING_HEAD_TOP_INSET_PX } = require('./furniture-geometry');
-
-/** תבנית עמוד מהחוזה המכויל — אותה גאומטריה שהמנוע המאוחד מייצר. */
-function buildImudPageTemplate(type, settings, isRecto, opts = {}) {
-  const twoCol = !( [PAGE_TYPES.PREFACE, PAGE_TYPES.SHAAR_MAIN, PAGE_TYPES.SHAAR_SUB,
-    PAGE_TYPES.SHAAR_BACK, PAGE_TYPES.TOC_GENERAL, PAGE_TYPES.TOC_DETAIL,
-    PAGE_TYPES.CUSTOM, PAGE_TYPES.FILLER].includes(type) );
-  const binding = Number(settings['binding-offset-px']) || 0;
-  const columns = twoCol
-    ? [
-        { x: GEO.COL_R_X + (isRecto ? binding : -binding), w: GEO.COL_W }, // ימין קודם (RTL)
-        { x: GEO.COL_L_X + (isRecto ? binding : -binding), w: GEO.COL_W }
-      ]
-    : [ { x: GEO.COL_L_X, w: SINGLE_W } ]; // טור רחב — 2×269.41+13.48 (grid)
-  const gutter = GEO.COL_R_X - (GEO.COL_L_X + GEO.COL_W); // 13.48
-  // תחתית הזרימה קבועה מהחוזה; הפוליו מתחתיה (baseline 1054.5 — מקטע 3)
-  // **Iteration-003 (legacy parity — שטח הכותרות המכויל):** עמוד פתיחת-סימן
-  // שומר את אזור ה-h2 המלא (H2_AREA_H — flowSection של המורשת: הסימן והכותרת
-  // חיים בתוכו, הטורים מתחילים מתחתיו); עמוד הקדמה שומר את אזור ה-h0.
-  // עד כאן 180px בלבד — הגוף עלה גבוה מדי והכותרת נדחקה לטור.
-  // **G3/RC-3 (i004):** פתיחה עם h3-span ⇒ האזור המוקצץ של המורשת (S4.19: 261.3 מעמ' 11 ביחוס;
-  // 284.25 בפתיחה רגילה — עמ' 24/38) — הטורים מתחילים 22.95px גבוה יותר
-  // ושורת-תוכן נוספת נכנסת בעמודים אלה.
-  const h2Area = (opts && opts.h2SpanExempt) ? H2_SPAN_AREA_H : H2_AREA_H;
-  // **Iteration-006 (G3/RC-C1 — שורות כותרת-h2 עטופות דוחפות את ראש הזרימה):**
-  // כל שורה עטופה מעבר לראשונה מורידה את textTop בפס שלה (H2_TITLE_LINE_PITCH_PX)
-  // — הרווח התחתון המוגדר של האזור נשמר, כמו flowSection של המורשת
-  // (top = FLOW_TOP + areaH + (h2Lines−1)×30; הוכחת ייחוס p278 — ראו שם).
-  // ברירת המחדל 0 — כותרת חד-שורתית אינה מושפעת (rc3 נשאר תקף).
-  const h2ExtraLines = type === PAGE_TYPES.SIGN_OPEN ? Math.max(0, Math.floor((opts && opts.h2ExtraLines) || 0)) : 0;
-  const h2ExtraPx = h2ExtraLines * H2_TITLE_LINE_PITCH_PX;
-  const textTop = type === PAGE_TYPES.SIGN_OPEN
-    ? GEO.FLOW_TOP + h2Area + h2ExtraPx
-    : (type === PAGE_TYPES.PREFACE ? GEO.FLOW_TOP + H0_AREA_H : GEO.FLOW_TOP);
-  return {
-    type, isRecto, imud: true,
-    width: GEO.PAGE_W, height: GEO.PAGE_H,
-    margins: { top: GEO.FLOW_TOP, bottom: GEO.PAGE_H - FLOW_BOTTOM, side: GEO.COL_L_X, outer: GEO.PAGE_W - (GEO.COL_R_X + GEO.COL_W) },
-    columns, gutter,
-    headerHeight: GEO.HEADER_BASELINE,   // פס הכותרת: גליפים 42.56–57.56pt (גאומטריית הפס; התוכן — מקטע 3)
-    headerTop: GEO.FLOW_TOP - RUNNING_HEAD_TOP_INSET_PX,
-    folioHeight: GEO.PAGE_H - GEO.FOLIO_BASELINE,
-    h2TopOffset: type === PAGE_TYPES.SIGN_OPEN ? h2Area + h2ExtraPx : (type === PAGE_TYPES.PREFACE ? H0_AREA_H : 0),
-    h2SpanExempt: type === PAGE_TYPES.SIGN_OPEN ? !!(opts && opts.h2SpanExempt) : false,
-    h2ExtraLines,
-    contentBox: { top: textTop, bottom: FLOW_BOTTOM, height: FLOW_BOTTOM - textTop },
-    numbered: true,
-    counts: true,
-    hasRunningHead: [PAGE_TYPES.REGULAR, PAGE_TYPES.SIGN_OPEN, PAGE_TYPES.H3_SPREAD,
-      PAGE_TYPES.PREFACE, PAGE_TYPES.TOC_GENERAL, PAGE_TYPES.TOC_DETAIL].includes(type)
-  };
-}
-
-function buildPageTemplate(type, settings, isRecto = true, opts = {}) {
-  // **מקטע 1:** החוזה המכויל (לא הגריד הגנרי).
-  // **G3/RC-3 (i004):** opts מועבר הלאה — h2SpanExempt של פתיחות-סימן.
-  return buildImudPageTemplate(type, settings, isRecto, opts);
-  const size = PAGE_SIZES[settings['page-size']] || PAGE_SIZES.A4;
-  const marginSide = size.w * settings['grid-margin-side-pct'] / 100;
-  const binding = settings['binding-offset-px'] || 0;
-  const marginTop = settings['margin-top-px'];
-  const marginBottom = Math.max(settings['margin-bottom-px'], marginTop); // תחתון רחב מהעליון (BRZ B1)
-  const outerMargin = marginSide + (isRecto ? binding : -binding);
-
-  const contentW = size.w - 2 * marginSide - (isRecto ? binding : -binding);
-  const singleCol = [PAGE_TYPES.PREFACE, PAGE_TYPES.SHAAR_MAIN, PAGE_TYPES.SHAAR_SUB, PAGE_TYPES.SHAAR_BACK, PAGE_TYPES.TOC_GENERAL, PAGE_TYPES.TOC_DETAIL, PAGE_TYPES.CUSTOM, PAGE_TYPES.FILLER].includes(type);
-  const gutter = size.w * settings['grid-gutter-pct'] / 100;
-
-  let colWidths;
-  if (singleCol) colWidths = [contentW];
-  else {
-    const cw = contentW * settings['grid-col-width-pct'] / 100;
-    colWidths = [cw, cw]; // ימני+שמאלי; המרזב במרכז
-  }
-
-  const headerH = (type === PAGE_TYPES.REGULAR || type === PAGE_TYPES.SIGN_OPEN || type === PAGE_TYPES.H3_SPREAD) && settings['header-enabled'] ? Math.round(settings['body-font-size-pt'] * 1.6 * 96 / 72) : 0;
-  const folioH = settings['page-num-position'] !== 'none' && !singleCol ? Math.round(settings['body-font-size-pt'] * 1.4 * 96 / 72) : 0;
-
-  const textTop = marginTop + headerH + (type === PAGE_TYPES.SIGN_OPEN ? settings['h2-top-offset'] : 0);
-  const textBottom = size.h - marginBottom - folioH;
-  // ריהוט העמוד מקבל עוגן עצמאי; h2-top-offset מזיז את הגוף בלבד.
-  const headerTop = marginTop + headerH - RUNNING_HEAD_TOP_INSET_PX;
-
-  return {
-    type, isRecto,
-    width: size.w, height: size.h,
-    margins: { top: marginTop, bottom: marginBottom, side: marginSide, outer: outerMargin },
-    columns: singleCol ? [{ x: marginSide, w: contentW }] : [
-      { x: marginSide + contentW - colWidths[0], w: colWidths[0] }, // ימין קודם (RTL)
-      { x: marginSide, w: colWidths[1] }
-    ],
-    gutter,
-    headerHeight: headerH,
-    headerTop,
-    folioHeight: folioH,
-    // **S8:** אזור העיטורים שמעל תיבת התוכן (אזור h2-top-offset) — מסומן במפורש
-    // כך שאודיט עיטורים יודע מה חוקי (עיטור H2 עליון חי באזור זה — לא גלישה).
-    h2TopOffset: type === PAGE_TYPES.SIGN_OPEN ? settings['h2-top-offset'] : 0,
-    contentBox: { top: textTop, bottom: textBottom, height: Math.max(0, textBottom - textTop) },
-    numbered: ![PAGE_TYPES.SHAAR_MAIN, PAGE_TYPES.SHAAR_SUB, PAGE_TYPES.SHAAR_BACK, PAGE_TYPES.TOC_GENERAL, PAGE_TYPES.TOC_DETAIL, PAGE_TYPES.FILLER].includes(type)
-      // **D-125 (Q-11):** בקרת מנייה פר-סוג — שער אחורי נפרד מהראשי
-      ? true : (type === PAGE_TYPES.SHAAR_MAIN ? settings['count-shaar-pages']
-        : type === PAGE_TYPES.SHAAR_BACK ? settings['count-shaar-back-pages']
-        : type === PAGE_TYPES.SHAAR_SUB ? settings['count-shaar-sub-pages']
-        : settings['count-toc-pages']),
-    counts: ![PAGE_TYPES.FILLER].includes(type),
-    // **03.11(ד):** עמודי תוכן־העניינים מציגים כותרת עליונה כמו המקור
-    // (renderPaginatedTOC של המקור מרנדר top-header-grid בכל עמודי התוכן).
-    hasRunningHead: [PAGE_TYPES.REGULAR, PAGE_TYPES.SIGN_OPEN, PAGE_TYPES.H3_SPREAD, PAGE_TYPES.PREFACE, PAGE_TYPES.TOC_GENERAL, PAGE_TYPES.TOC_DETAIL].includes(type),
-  };
-}
-
-/**
- * Since the legacy engine is removed, we always use IMUD geometry.
- * This function is kept for backward compatibility with code that checks it.
- */
-function isImudProfile(settings) {
-  return true;
-}
-
-module.exports = { PAGE_TYPES, PAGE_SIZES, buildPageTemplate, buildImudPageTemplate, isImudProfile, MM_TO_PX };
-
-};
-__modules["src/engine/core/imud-geometry.js"] = function (require, module, exports) {
-// src/engine/core/imud-geometry.js — חוזה גאומטריית IMUD המכוילת (מקור אמת יחיד)
-'use strict';
-
-/**
- * **שלב ההעברה למנוע המאוחד — מקטע 1 (גאומטריית עמוד וטורים).**
- *
- * עד כאן חיו הקבועים הללו רק בתוך מנוע המורשת — והמנוע
- * המאוחד בנה גריד גנרי מאחוזים (grid-col-width-pct וכו') שאין לו מיפוי
- * מפתחות IMUD. התוצאה הנמדדת: חור מרכזי של 134.9px בין הטורים מול מרזב
- * 13.48px במקור (דוח חקירת האתר החי, 19.11, ג.10).
- *
- * כעת הגאומטריה המכוילת מהייחוס היא **מודול חוזה משותף** — בדיוק כמו
- * `core/h3-contract.js`. הצרכן היחיד:
- *   `layout/page-templates.js` — תבנית העמוד נבנית מהחוזה
- *      הזה ולא מהאחוזים הגנריים.
- *
- * החוזה המלא (מיקומים, גדלים, פורמטים): audits/ENGINE_CONTRACT_9C3.md.
- * יחידות: px @96dpi; PDF = px×0.75.
- */
-
-// ---------- גיאומטריית עמוד (מכויל מהייחוס המסומן) ----------
-const GEO = {
-  PAGE_W: 793.7, PAGE_H: 1122.5,               // A4
-  COL_W: 269.41,                                // רוחב טור (col:right 269 בתגיות המקור)
-  COL_R_X: 403.61, COL_L_X: 120.72,             // שפות טורים (ימני/שמאלי)
-  MARGIN_R_X: 686.3, MARGIN_L_X: 56.7, MARGIN_W: 50.5, // טורי שוליים (margin-col)
-  FLOW_TOP: 107.2,                              // ראשית זרימת הגוף בעמוד רגיל
-  FLOW_H: 915,
-  LINE_H: 21.44,
-  H2_SPACER: 180,                               // h2-spacer לפני סימן+כותרת
-  HEADER_BASELINE: 71.9,                        // פס כותרת: גליפים 42.56–57.56pt
-  FOLIO_BASELINE: 1054.5,                       // עמודון: y0=783.82pt (גליף ~1045px), ממורכז
-  FN_AREA_TOP: 969.5,                           // תחילת מרזב ההערות (y0=727.1pt בייחוס)
-  FN_PITCH: 16.7,                               // פס שורות הערה (8.5pt × 1.5 × 4/3)
-  TOC_NUM_X: 66.1,                              // מספרי תוכן-עניינים בשמאל (x0≈49.6pt)
-  TOC_TITLE_X1: 727.4,                          // שפה ימנית של כותרות תוכן-עניינים (545.6pt)
-  TOC_STAIR: 8,                                 // מדרגת כניסה לפי רמה (padding-right 8px)
-  MN_PITCH: 9.6                                  // פס שורות הערת-צד (8px × 1.2)
-};
-
-// ---------- קבועים אנכיים נגזרים ----------
-const FLOW_BOTTOM = GEO.FLOW_TOP + GEO.FLOW_H; // 1022.2px — תחתית הזרימה האמיתית
-const H2_AREA_H = 284.25;   // אזור h2: מרווח-עליון 22% + סימן + כותרת + שוליים (S4.19)
-// **G3/RC-3 (i004 — S4.19 הכיול הכפול של המורשת, מקור יחיד לשני המנועים החיים):**
-// עמוד פתיחת-סימן שהמקטע שלו נפתח בכותרת-רוחבית (h3-span — HEADING_MODES[3]=
-// span_1col) משתמש באזור מוקצק ובעוגנים מורמים: נמדדו מהייחוס (עמ' 11 מול
-// 24/38). כל הקבועים ב-px מקור.
-const H2_SPAN_AREA_H = 261.3; // אזור h2 בפתיחה עם span — הטורים מתחילים ב-368.5px
-const H2_SIMAN_Y = 307.88;    // עוגן פס הסימן (פתיחה רגילה)
-const H2_SIMAN_Y_SPAN = 284.9; // עוגן פס הסימן (פתיחה עם span — מורם ב-22.98px)
-const H2_TITLE_Y = 344.05;    // עוגן כותרת ה-h2 (פתיחה רגילה)
-const H2_TITLE_Y_SPAN = 321.1; // עוגן כותרת ה-h2 (פתיחה עם span)
-// **Iteration-006 (G3/RC-C1 — מסלול שורות כותרת-h2 עטופות):** כל שורה עטופה
-// של כותרת ה-h2 מעבר לראשונה דוחפת את ראש הזרימה בפס שלה — הרווח התחתון
-// המוגדר של האזור נשמר (מורשת flowSection: top = FLOW_TOP + areaH +
-// (h2Lines−1)×30; פסי הכותרת y = עוגן + li×30, h=30). נמדד בייחוס p278
-// «בגדר פסול דלמעלה מעשרים אמה / בנר חנוכה»: ה-H3 שאחרי כותרת דו-שורתית
-// ב-315.8pt = 421.45px = FLOW_TOP+284.25+30 במדויק — בלי הדחיפה ה-H3 עולה
-// ל-391.45px (נמדד במאוחד לפני התיקון) ונוגע בשורת-הכותרת השנייה
-// (374.05–404.05px). מקור יחיד לשני המנועים.
-const H2_TITLE_LINE_PITCH_PX = 30;
-// **Iteration-006 (G6/RC-F1 — עוגני סלוטי-הצד בכותרת העליונה):** נמדד בייחוס
-// (old-engine.pdf, כל 678 עמודי התוכן — יציב ±0.1pt): מרכזי גליפי המילים —
-// «מקום» (ימין, 15pt) ב-566.8px = מרכז-העמוד+169.95; «בינה» (שמאל, 15pt)
-// ב-226.35px = מרכז−170.5. שלוש תיבות 33.33% על פס [141.5..652.2]px
-// (מרכז = מרכז העמוד, רוחב 510.7px) עם המילים ממורכזות בתיבות
-// (hdr-*-align=center בברירות המחדל של המקור) משחזרות את שני העוגנים
-// בדיוק ±0.3px. סלוט המרכז ממורכז במרכז העמוד — וכותרת-מרכז ארוכה נשארת
-// שורה אחת שחופפת בכוונה את מילות-הצד (בייחוס p647-653 — חפיפת bbox של
-// 1.6pt; חוזה המקור, לא כשל). עד כאן המאוחד הציב את הסלוטים הצדדיים
-// בקצוות העמוד (tpl.width−60−w / 60) — פער 116..153px מהייחוס.
-const HDR_SIDE_SLOT_CENTER_OFFSET_PX = 170.2; // ± ממרכז העמוד
-const H0_AREA_H = 249.2;    // זרימת ההקדמה מתחילה ב-356.4px (S4.19)
-const SINGLE_W = 552.3;     // .single-wide-col = 2×269.41+13.48 (grid)
-const TITLE_W_PCT = 0.6;    // תיבת כותרת 2/3 — 60% מרוחב הפס (S74)
-const H23_TITLE_W = SINGLE_W * TITLE_W_PCT; // 331.38px
-const H0_LINE_H = 20.55;    // פס שורת ההקדמה (11.5pt×1.34×4/3 — S4.13)
-const H0_TITLE_Y = 309.0;   // מיקום כותרת ההקדמה (S4.24)
-const TOC_TITLE_BLOCK_H = 213;
-// גיאומטריית עמודי תוכן-העניינים — אבסולוטית ונפרדת מזרימת הגוף (S4.14)
-const TOC_FIRST_TOP = 370.7;
-const TOC_CONT_TOP = 113.7;
-const TOC_STRETCH_BOTTOM = 1005.7;
-// **D-117 (29.11 — זרם האינליין של ה-TOC, מכויל מ"דוגמא לתוכן עניינים.pdf"):**
-// תתי-הכותרות (H3+) זורמות כפסקה אחת מתחת לכותרת ההורה — «כותרת – עמוד»
-// מופרדות במקצוע («|», 9pt). הגיאומטריה נמדדה מהייחוס: שפת הזרם הימנית
-// 523.05pt ⇒ 697.4px (TOC_TITLE_X1−30); פס שורות הזרם 15.75pt ⇒ 21px; תיבת
-// שורת ההורה (H1=70 / H2=60) כוללת את המרווח עד שורת הזרם הראשונה; אחרי
-// שורת הזרם האחרונה של הבלוק נוסף מרווח-בלוק של 49px (נמדד: מרווחי הבלוקים
-// 70.1–71.3px = 21+49). פריסה טבעית ללא מתיחה — משחזר את הייחוס ב±2px.
-const TOC_STREAM_X1 = GEO.TOC_TITLE_X1 - 30; // 697.4px — שפת זרם האינליין
-const TOC_STREAM_PITCH = 21;                 // פס שורות הזרם (15.75pt)
-const TOC_STREAM_BLOCK_MARGIN = 49;          // מרווח אחרי הזרם האחרון בבלוק
-const TOC_STREAM_ROW_H = { 1: 70, 2: 60 };   // תיבת שורת ההורה (כולל המרווח לזרם)
-const TOC_STREAM_TITLE_PITCH = 26;            // שורת כותרת-הורה עטופה נוספת
-const TOC_STREAM_PIPE_PT = 9;                // גודל המקצוע («|») בזרם — כמקור
-
-// ---------- מתיחת סוף-עמוד + משיכת זנב-יתום (העתק נאמן מ-v21-glm, S4.17) ----------
-const PAGE_STRETCH_MAX = 48;      // v21: תקרת מתיחת הבלוק האחרון בעמוד (px)
-const JUSTIFY_MAX_GAP = 9;        // v21: תקרת ריווח (padding) שמתווסף אחרי פסקה
-const JUSTIFY_MAX_LH_EXTRA = 3;   // v21: תקרת תוספת גובה-שורה במתיחת עמוד (px)
-const ORPHAN_RECLAIM_BUFFER = 12; // v21: באפר "חירום" בתחתית העמוד למשיכת יתום
-const RECLAIM_BELOW_BASE = 2;     // v21: היתר כיווץ מתחת לבסיס לשורה (px)
-
-// ---------- גדלי גופן (pt — כמו הגדרות המקור; פיקסלים = pt×4/3) ----------
-// ליבה סטטית בלבד: המנוע המאוחד קורא את ערכי ברירת המחדל מכאן.
-const SZ_CORE = {
-  body: 12, h0Title: 17, h0Body: 11.5, h2: 17, siman: 20, h3: 13.5,
-  h4: 12.5, h5: 11.5, h6: 10.5, parenDelta: -2,
-  fnBody: 8.5, fnMarker: 8, marginNote: 6, folio: 10.5,
-  hdrR: 15, hdrC: 11, hdrL: 15, divider: 6.75,
-  tocNum: 10.5, tocTitle: 17,
-  tocLevel: { 1: 12, 2: 11, 3: 10.5, 4: 10, 5: 9.5, 6: 9, 7: 8.8 }
-};
-
-module.exports = {
-  GEO,
-  FLOW_BOTTOM, H2_AREA_H, H0_AREA_H, SINGLE_W, TITLE_W_PCT, H23_TITLE_W,
-  H2_SPAN_AREA_H, H2_SIMAN_Y, H2_SIMAN_Y_SPAN, H2_TITLE_Y, H2_TITLE_Y_SPAN,
-  H2_TITLE_LINE_PITCH_PX,
-  HDR_SIDE_SLOT_CENTER_OFFSET_PX,
-  H0_LINE_H, H0_TITLE_Y,
-  TOC_TITLE_BLOCK_H, TOC_FIRST_TOP, TOC_CONT_TOP, TOC_STRETCH_BOTTOM,
-  TOC_STREAM_X1, TOC_STREAM_PITCH, TOC_STREAM_BLOCK_MARGIN, TOC_STREAM_ROW_H, TOC_STREAM_TITLE_PITCH, TOC_STREAM_PIPE_PT,
-  PAGE_STRETCH_MAX, JUSTIFY_MAX_GAP, JUSTIFY_MAX_LH_EXTRA, ORPHAN_RECLAIM_BUFFER, RECLAIM_BELOW_BASE,
-  SZ_CORE
-};
-
-};
-__modules["src/engine/layout/furniture-geometry.js"] = function (require, module, exports) {
-// src/engine/layout/furniture-geometry.js — גיאומטריית ריהוט עמוד ממקור יחיד (שלב 6 פרוסה 1)
-'use strict';
-
-/**
- * **מעמד (הוראת שלב 6 §8):** "כותרות עליונות, תחתונות ומספרי עמוד יהיו Page
- * Items בעלי placement model אחיד; **אין לחשב את מיקומם בנפרד ב-DOM וב-PDF**."
- *
- * עד כאן המקרן ל-PDF חישב את תיבת הגיליון והבסיס במתמטיקה מפורשת
- * (FOLIO_BOTTOM_PX=25, half-leading, ascent) בעוד ה-DOM הסתמך על CSS חי
- * (.folio{bottom:25px} וכו') שכויל להתאים בעבר (S69/S5.1) — שני מקורות
- * של אותה גיאומטריה שכל אחד מהם יכול לסטות בשקט. מעתה שני המקרינים
- * קוראים מכאן: המקרן מציב את המספרים כמות שהם; ה-DOM מציב אותם כסגנון
- * מפורש (top/lineHeight) לצד ה-class הקיים שנשאר אחראי לעור (מסגרת/צבע).
- */
-
-/** תחתית תיבת הגיליון מה-CSS החי (styles.css: .folio{bottom:25px}) — קבוע המקור. */
-const FOLIO_BOTTOM_PX = 25;
-/** ראש תיבת גיליון במצב top (styles.css: .folio--top{top:4px}). */
-const FOLIO_TOP_PX = 4;
-/** ראש תיבת גיליון בתוך הכותרת העליונה (styles.css: .folio--in-header{top:6px}). */
-const FOLIO_IN_HEADER_PX = 6;
-/** מרחק תיבת הכותרת העליונה מעל ראשית זרימת התוכן — קבוע משותף לתבניות. */
-const RUNNING_HEAD_TOP_INSET_PX = 18;
-
-/**
- * גיאומטריית הגיליון — מחושבת פעם אחת מאותם קלטים ששני המקרינים צורכים.
- * @param {object} page — עמוד (index, folioDisplay, template)
- * @param {object} settings
- * @param {{measureTextWidth:(t:string,pt:number)=>number, ascentEm:()=>number, descentEm:()=>number}} folioMeasure
- *   מדידת הגיליון (גופן הגיליון כשרשום — אותו מופע שהמקרן בונה)
- * @returns {null|{y, baselineY, x, w, sizePt, text, lineHeightPx, position}}
- */
-function folioGeometry(page, settings, folioMeasure) {
-  const pos = String((settings && settings['page-num-position']) || 'bottom-center');
-  if (pos === 'none' || !page || !page.folioDisplay) return null;
-  const tpl = page.template;
-  const text = String(page.folioDisplay);
-  const folioSz = Number(settings['page-num-size-pt']) > 0 ? Number(settings['page-num-size-pt']) : 10;
-  const fw = Math.max(1, Math.round(folioMeasure.measureTextWidth(text, folioSz)));
-  const folioPx = folioSz * (96 / 72);
-  // line-height: normal ≈ 1.2 (חסר הגדרה מפורשת ב-CSS לגיליון) — הנוסחה ההיסטורית
-  const folioLineH = Math.round(folioPx * 1.2);
-  const ascEm = folioMeasure.ascentEm(), descEm = folioMeasure.descentEm();
-  const halfLead = Math.max(0, (folioLineH - (ascEm + descEm) * folioPx) / 2);
-  const recto = (page.index % 2 === 0);
-  let fx = Math.round((tpl.width - fw) / 2);
-  let boxTop = tpl.height - FOLIO_BOTTOM_PX - folioLineH;
-  let baselineY = boxTop + halfLead + ascEm * folioPx;
-  if (pos === 'outer-left' || (pos === 'outer' && recto)) fx = 8;
-  else if (pos === 'outer-right' || (pos === 'outer' && !recto)) fx = Math.max(8, Math.round(tpl.width - fw - 8));
-  else if (pos === 'top') { boxTop = FOLIO_TOP_PX; baselineY = boxTop + halfLead + ascEm * folioPx; }
-  else if (pos === 'in-header') { boxTop = FOLIO_IN_HEADER_PX; baselineY = boxTop + halfLead + ascEm * folioPx; }
-  return {
-    y: boxTop, baselineY, x: fx, w: fw, sizePt: folioSz, text,
-    lineHeightPx: folioLineH, position: pos
-  };
-}
-
-/**
- * מיקום תיבת הכותרת העליונה — נקבע ב-PageTemplate בנפרד מ-contentBox.
- * היסטים של גוף התוכן (למשל h2-top-offset בעמוד sign-open) אינם מזיזים ריהוט.
- */
-function headerGeometry(page) {
-  const tpl = page && page.template;
-  if (!tpl || !Number.isFinite(tpl.headerTop)) {
-    const pageId = page && page.index != null ? String(page.index) : 'unknown';
-    const pageType = page && page.type ? String(page.type) : 'unknown';
-    const templateKeys = tpl ? Object.keys(tpl).sort().join(',') : '<missing-template>';
-    const value = tpl ? String(tpl.headerTop) : '<missing>';
-    throw new TypeError(`PageTemplate.headerTop must be finite; page=${pageType}#${pageId}; headerTop=${value}; templateKeys=${templateKeys}`);
-  }
-  return { y: Math.max(0, tpl.headerTop) };
-}
-
-module.exports = {
-  FOLIO_BOTTOM_PX, FOLIO_TOP_PX, FOLIO_IN_HEADER_PX, RUNNING_HEAD_TOP_INSET_PX,
-  folioGeometry, headerGeometry
-};
-
-};
 __modules["src/engine/core/ledger.js"] = function (require, module, exports) {
 // src/engine/core/ledger.js — Decision ledger + issue lifecycle (REQ-GOV-01, D-15)
 'use strict';
@@ -16389,6 +16407,7 @@ module.exports = { runProtections, CHECKS, isNoteMarkerWord };
 __modules["src/engine/layout/balancing.js"] = function (require, module, exports) {
 // src/engine/layout/balancing.js — AutoQuality (Gold port, שלוש שכבות) + איזון גלובלי אופטימלי (EXT-8) + chapter-end modes
 'use strict';
+const { isImudProfile } = require('./page-templates'); // **C-09 / D-131:** מקור יחיד לפרופיל (במקום בדיקת _layout-profile/_imudRaw)
 
 /**
  * AQ: stretchBy{Word,Letter,Heading}Spacing עם caps מוצהרים;
@@ -16757,7 +16776,7 @@ function autoQualityPass(pages, settings, eventLog) {
       // הטור עד +5% — ה"שורות הדלילות" שדווחו (נמדד: פיץ' דומיננטי 17.0pt
       // מול 16.08 הקבוע בייחוס; היסטוגרמת הייחוס: 16.0 דומיננטי, המתיחה
       // מרוכזת בזנב). ב-DP — מנגנון ה-AQ המלא נשאר כפי שננעל בקורפוסים.
-      const imudProf = !!(settings && (settings['_layout-profile'] === 'imud' || settings._imudRaw));
+      const imudProf = isImudProfile(settings);
       if (imudProf) {
         if (deficit > 4 && deficit <= 48 && mayStretch) {
           // זנב הבלוק האחרון — רצף שורות מהסוף באותו tokenId (לא פס קבוע)
@@ -17982,6 +18001,7 @@ module.exports = { assignFootnoteLanes };
 __modules["src/engine/layout/notes-model.js"] = function (require, module, exports) {
 // src/engine/layout/notes-model.js — שלב 6 פרוסה 2: מודל הערות מאוחד (חוזה מקור/עוגן + מדידה קנונית)
 'use strict';
+const { isImudProfile } = require('./page-templates'); // **C-09 / D-131:** מקור יחיד לפרופיל (במקום בדיקת _layout-profile/_imudRaw)
 
 /**
  * **חוזה ההערות האחיד (הוראת שלב 6 §§7-10):** כל סוגי ההערות — שוליים (מרזב),
@@ -18068,7 +18088,7 @@ function measureContextFor(kind, settings, opts = {}, measure = null) {
     // **Iteration-003 (legacy parity):** בפרופיל IMUD הערת-הצד ב-6pt המכויל
     // (SZ_CORE.marginNote — נמדד בייחוס: ToraMargin 6pt; s-note-body=9 של
     // המקור אינו נצרך שם, כמו f-gtoc).
-    const imudProf = !!(settings && (settings['_layout-profile'] === 'imud' || settings._imudRaw));
+    const imudProf = isImudProfile(settings);
     const sizePt = Number(opts.sizePt) > 0 ? Number(opts.sizePt)
       : (imudProf ? (Number(SZ_CORE.marginNote) || 6) : bodyPt * 0.75);
     // **תיקון H7/side-heading (29.11, פריסת-על P1 — ריווח מילים בכותרות הצד):**
@@ -18777,6 +18797,7 @@ module.exports = {
 __modules["src/engine/decoration/folio.js"] = function (require, module, exports) {
 // src/engine/decoration/folio.js — Page numbering: Hebrew letters, frames, positions, initial value (REQ-HDR-03/04, S9)
 'use strict';
+const { isImudProfile } = require('../layout/page-templates'); // **C-09 / D-131:** מקור יחיד לפרופיל (במקום בדיקת _layout-profile/_imudRaw)
 
 const UNITS = ['', 'א', 'ב', 'ג', 'ד', 'ה', 'ו', 'ז', 'ח', 'ט'];
 const TENS = ['', 'י', 'כ', 'ל', 'מ', 'נ', 'ס', 'ע', 'פ', 'צ'];
@@ -18950,7 +18971,7 @@ function assignNumbers(pages, settings) {
     // כל 88 פתיחות הייחוס עם פוליו; נמדדו גם בפורט המורשת). D-91: התנהגות
     // המקור היא המפרס — הכותרות העליונות של הפתיחות הושבו כבר ב-03.11(ד)
     // מאותו שורש; הפוליו מושב כאן. DP נשאר על D-36 (נעול ב-NC-04/s9).
-    const imud = !!(settings && (settings['_layout-profile'] === 'imud' || settings._imudRaw));
+    const imud = isImudProfile(settings);
     const suppressDisplay = p.chapterOpening === true && !imud;
     // D-62: show-numbering של עמודי תוכן־העניינים (מוחל רק כשנספרים)
     // **D-125 (Q-11, 01.12) — בחירה (2) אילו עמודים (הנספרים) מציגים את המספר:**
@@ -21466,6 +21487,7 @@ module.exports = {
 __modules["src/engine/core/materialize.js"] = function (require, module, exports) {
 // src/engine/core/materialize.js — **שלב 8 (§4.1): materialization חד-פעמי של הגאומטריה**
 'use strict';
+const { isImudProfile } = require('../layout/page-templates'); // **C-09 / D-131:** מקור יחיד לפרופיל (במקום בדיקת _layout-profile/_imudRaw)
 
 /**
  * **מקור גיאומטריה יחיד:** הרנדרר החי (DOM) ממקם שורות בזרימת CSS; הפרויקטור
@@ -21887,7 +21909,7 @@ function projectPage(page, settings, apiOrOpts) {
   // (tpl.width−60−w / 60; פער 116..153px). סלוט המרכז נשאר ממורכז-עמוד —
   // תואם את הייחוס גם כך. ה-x הוא שפת המילה (שמאל) — הסלוט נצייר כמילה
   // אחת ב-PDF וה-DOM ממורכז בתיבת רוחב-הטקסט.
-  const imudHdr = !!(settings && (settings['_layout-profile'] === 'imud' || settings._imudRaw));
+  const imudHdr = isImudProfile(settings);
   if (page.header && page.header.slots) {
     if (page.headerSlotGeo && page.headerSlotGeo.slots) {
       out.header = {
@@ -22058,9 +22080,10 @@ function colWidthOf(tpl) {
 function fnNoteSizePt(settings) {
   // **Iteration-003 (legacy parity):** בפרופיל IMUD גודל גוף ההערה מהמקור
   // (s-note-body=9 — SZ.fnBody של המורשת); מחוץ ל-IMUD — 0.8× הגוף כמקודם.
-  if (settings && (settings['_layout-profile'] === 'imud' || settings._imudRaw)) {
-    const rawFn = Number(settings._imudRaw && settings._imudRaw['s-note-body']);
-    if (Number.isFinite(rawFn) && rawFn > 0) return rawFn;
+  if (isImudProfile(settings)) {
+    // **C-09 / D-131:** מהרישום (footnote-body-size-pt = 9, מיובא מ-s-note-body) — לא מ-_imudRaw
+    const fnSize = Number(settings['footnote-body-size-pt']);
+    if (Number.isFinite(fnSize) && fnSize > 0) return fnSize;
   }
   return settings['body-font-size-pt'] * 0.8;
 }
@@ -23443,6 +23466,7 @@ module.exports = { lineFontSizePt, lineFontFamily, ptToPx, hexColorToRgb, PT_CLA
 __modules["src/engine/output/shaar-content.js"] = function (require, module, exports) {
 // src/engine/output/shaar-content.js — מודל תוכן עמודי השער (03.11(ד))
 'use strict';
+const { isImudProfile } = require('../layout/page-templates'); // **C-09 / D-131:** מקור יחיד לפרופיל (במקום בדיקת _layout-profile/_imudRaw)
 
 /**
  * **מקור יחיד (F-09) לתוכן המובנה של עמודי השער** — פורט renderMainShaar/
@@ -23473,7 +23497,7 @@ const PT = (v) => v * (96 / 72); // "mm-ish" units of the legacy calibration →
 
 /** תיבת השער לפי הסוג — מיקומי המקור (מ"מ → פיקסלים). */
 function shaarBoxOf(type, settings) {
-  const imudProf = !!(settings && (settings['_layout-profile'] === 'imud' || settings._imudRaw));
+  const imudProf = isImudProfile(settings);
   const mode = imudProf ? 'fixed' : null;
   const mm = (v) => Math.round(v * MM_TO_PX);
   if (type === 'shaar-main') {
@@ -23523,7 +23547,7 @@ function buildShaarBlocks(page, settings, metadata) {
     // **Iteration-003 (legacy parity):** בס״ד/שורת-שנה — תכונת פרופיל DP בלבד.
     // שער ה-IMUD של המקור אינו מציג אף אחד מהם (נמדד בייחוס עמ' 1: חמש
     // שורות בלבד — כותרת/נושא/תיאור/מהדורה/מחבר).
-    const imudProf = !!(settings && (settings['_layout-profile'] === 'imud' || settings._imudRaw));
+    const imudProf = isImudProfile(settings);
     if (!imudProf) {
       B.push({ cls: 'bsd-header', text: 'בס״ד', sizePt: num(settings['shaar-year-size-pt']), bold: true, letterSpacingPx: 5 });
     }
@@ -23550,7 +23574,7 @@ function buildShaarBlocks(page, settings, metadata) {
     }
   } else if (page.type === 'shaar-sub') {
     const { titleMain, titleSub } = splitPartTitle(page.shaarInfo && page.shaarInfo.title);
-    const imudProf = !!(settings && (settings['_layout-profile'] === 'imud' || settings._imudRaw));
+    const imudProf = isImudProfile(settings);
     if (imudProf) {
       // **Iteration-003:** גודל הכותרת מההגדרות (s-h1 ⇒ heading-1-size-pt; 50 במקור)
       const h1Size = num(settings['heading-1-size-pt']);
@@ -23577,7 +23601,7 @@ function buildShaarBlocks(page, settings, metadata) {
     const publisher = settings['imud-book-back-publishing'] || meta['פרטי הוצאה לאור'] || '';
     const contact = settings['imud-book-back-contact'] || meta['פרטי קשר'] || '';
     const extra = settings['imud-book-back-extra'] || meta['פרטים נוספים'] || '';
-    const imudProf = !!(settings && (settings['_layout-profile'] === 'imud' || settings._imudRaw));
+    const imudProf = isImudProfile(settings);
     const pushSection = (value, sizePt, yTop) => {
       String(value).split('\n').map(l => l.trim()).filter(Boolean)
         .forEach(l => B.push({ cls: 'back-shaar-text-line', text: l, sizePt, ...(imudProf && yTop != null ? { yTop } : {}) }));
@@ -25267,6 +25291,7 @@ module.exports = {
 __modules["src/engine/decoration/shaar-pages.js"] = function (require, module, exports) {
 // src/engine/decoration/shaar-pages.js — Structural shaar page insertion: PT-01/02/03 (S8)
 'use strict';
+const { isImudProfile } = require('../layout/page-templates'); // **C-09 / D-131:** מקור יחיד לפרופיל (במקום בדיקת _layout-profile/_imudRaw)
 
 /**
  * הכנסת עמודי שער לרצף העמודים — החלטה מבנית (L4), לא עיטורית:
@@ -25403,7 +25428,7 @@ function insertShaarPages(pages, blocks, settings, customDefs) {
         // מוצג בשער (shaarInfo → shaarLayout). עמוד שהתרוקן כליל מוסר.
         // **היקף:** פרופיל IMUD בלבד — חוזה המקור. בפרופיל DP הכותרת זורמת
         // בעמוד הפתיחה כפי שננעל בקורפוסים.
-        const imudProf = !!(settings && (settings['_layout-profile'] === 'imud' || settings._imudRaw));
+        const imudProf = isImudProfile(settings);
         const h1Lines = [];
         if (imudProf) {
           for (const col of pg.columns) {
@@ -25769,6 +25794,7 @@ module.exports = {
 __modules["src/engine/decoration/toc-builder.js"] = function (require, module, exports) {
 // src/engine/decoration/toc-builder.js — TOC general/detail pages, streams, dots, anchors (REQ-HDR-05, S9)
 'use strict';
+const { isImudProfile } = require('../layout/page-templates'); // **C-09 / D-131:** מקור יחיד לפרופיל (במקום בדיקת _layout-profile/_imudRaw)
 
 /**
  * **S9 (D-62) — עמודי תוכן־העניינים אמיתיים.** עד S8 נבנו רשומות בלבד (r.toc) בלי
@@ -25976,10 +26002,12 @@ function buildTocPages(model, pageType, title, settings, measure, lineHeight, io
   }
 
   const prefix = pageType === 'toc-detail' ? 'dtoc' : 'gtoc';
-  const raw = settings && settings._imudRaw ? settings._imudRaw : {};
+  // **C-09 / D-131:** גודל שורת התוכן מהרישום (toc-general/detail-level-N-size-pt;
+  // מיובא מ-s-gtoc-N / s-dtoc-N של המקור) — לא מ-_imudRaw.
+  const sizeKey = (level) => `toc-${prefix === 'dtoc' ? 'detail' : 'general'}-level-${level}-size-pt`;
   const sizeOf = (level, imud) => {
-    const rawSize = Number(raw[`s-${prefix}-${level}`]);
-    if (imud && Number.isFinite(rawSize) && rawSize > 0) return rawSize;
+    const regSize = Number(settings && settings[sizeKey(level)]);
+    if (imud && Number.isFinite(regSize) && regSize > 0) return regSize;
     const coreSize = SZ_CORE.tocLevel[level];
     return imud && Number.isFinite(coreSize) ? coreSize : levelSizePt(level);
   };
@@ -26238,7 +26266,7 @@ function insertTocPages(pages, tocPages, settings, io = {}) {
   // **Iteration-003 (legacy parity — סדר ההרכבה של המקור, §3343):**
   // שערים (ראשי+אחורי) → תוכן כללי → גוף עד שער-המשנה הראשון (כולל) →
   // תוכן מפורט → שאר הגוף.
-  const imudAssembly = !!(settings && (settings['_layout-profile'] === 'imud' || settings._imudRaw));
+  const imudAssembly = isImudProfile(settings);
   const gtoc = tocPages.filter(p => p.type === 'toc-general');
   const dtoc = tocPages.filter(p => p.type === 'toc-detail');
   let at = 0;
@@ -26377,6 +26405,7 @@ __modules["src/engine/layout/side-notes.js"] = function (require, module, export
 // src/engine/layout/side-notes.js — H7 side-notes / marginalia full contract (REQ-FN-05/06, S7.1.2)
 // **שלב 6 פרוסה 2 (§8 בהוראה): הקצאה אנכית משותפת מהחותמות + trace דטרמיניסטי.**
 'use strict';
+const { isImudProfile } = require('./page-templates'); // **C-09 / D-131:** מקור יחיד לפרופיל (במקום בדיקת _layout-profile/_imudRaw)
 
 /**
  * הערות צד (H7) ופריטי עוגן מורחבים (תיבות מידע — דרך registry):
@@ -26472,7 +26501,7 @@ function placeSideNotes(pages, settings, measureFn, hooks = {}) {
   // מהייחוס בהמרה הנכונה (MediaBox כולל 3מ״מ bleed: pt→px דרך (pt−8.5)/0.75):
   // מרכזי כל 11,840 השורות = 711.55/81.95px — מרכזי העמודות בדיוק (סטייה 0.00;
   // הערכת הביניים של "היסס פנימי 8.85px" נבעה מהמרת סקאלה שגויה ונסוגה).
-  const imudProf = !!(settings && (settings['_layout-profile'] === 'imud' || settings._imudRaw));
+  const imudProf = isImudProfile(settings);
   const marginNoteX = (page, side, colW) => {
     if (imudProf) return side === 'right' ? GEO.MARGIN_R_X : GEO.MARGIN_L_X;
     // recto: שוליים חיצוניים בצד שמאל (RTL); verso: בצד ימין
@@ -28173,6 +28202,7 @@ module.exports = {
 __modules["src/engine/layout/structural-stamps.js"] = function (require, module, exports) {
 // src/engine/layout/structural-stamps.js — הטבעת גיאומטריית התוכן המבני בזמן התכנון (שלב 8, §4.1)
 'use strict';
+const { isImudProfile } = require('./page-templates'); // **C-09 / D-131:** מקור יחיד לפרופיל (במקום בדיקת _layout-profile/_imudRaw)
 
 /**
  * **מדידה אחת לתוכן המבני — לפני ההחלטות הסופיות ולא בהקרנה.**
@@ -28249,12 +28279,12 @@ function stampTocLayout(page, settings, measure, measureFor) {
     const top = first ? TOC_FIRST_TOP : TOC_CONT_TOP;
     const bottom = TOC_STRETCH_BOTTOM;
     const prefix = page.type === 'toc-detail' ? 'dtoc' : 'gtoc';
-    const raw = settings && settings._imudRaw ? settings._imudRaw : {};
     const levelOf = row => row.kind === 'group' ? Math.max(...row.items.map(it => it.level))
       : (row.level != null ? row.level : 3);
+    // **C-09 / D-131:** גודל השורה מהרישום (toc-general/detail-level-N-size-pt) — לא מ-_imudRaw.
     const sizeOfLevel = level => {
-      const rawSize = Number(raw[`s-${prefix}-${level}`]);
-      if (Number.isFinite(rawSize) && rawSize > 0) return rawSize;
+      const regSize = Number(settings[`toc-${prefix === 'dtoc' ? 'detail' : 'general'}-level-${level}-size-pt`]);
+      if (Number.isFinite(regSize) && regSize > 0) return regSize;
       return Number(SZ_CORE.tocLevel[level]) || 10.5;
     };
     // **Iteration-003 (legacy parity — גופן שורות ה-TOC):** כמו legacy-projector
@@ -28551,7 +28581,7 @@ function stampShaarLayout(page, settings, measure, measureFor) {
   // המילולית כמפתח גופן — הייחוס מציג מהדורה/מחבר/המשך-כותרת-משנה ב-David
   // Libre רגיל (לא Bold). המדידה כבר מילולית (measureOfFamily) — כעת גם
   // הרינדר: תצוגה=ייצוא. ב-DP נשמרת המנהרה התפקידית (עיצוב RED המקורי).
-  const imudProf = !!(settings && (settings['_layout-profile'] === 'imud' || settings._imudRaw));
+  const imudProf = isImudProfile(settings);
   const shaarKeyOf = (fam) => (imudProf ? literalFamilyKeyOf(fam) : familyFontKeyOf(fam));
   const b = model.box;
   const tpl = page.template;
@@ -28635,7 +28665,7 @@ function stampHeaderSlots(page, settings, measure, measureFor) {
   const geo = headerGeometry(page);
   // **RC-HDR2-20261127:** עוגן הבסיס בפרופיל IMUD — GEO.HEADER_BASELINE (71.9px),
   // מעל קו המפריד (82.67px) כמו בייחוס. משוחזר לאחר ש-RC-HDR הקודם הסירו בטעות.
-  const imudHdr = !!(settings && (settings['_layout-profile'] === 'imud' || settings._imudRaw));
+  const imudHdr = isImudProfile(settings);
   let hdrAnchor = null;
   if (imudHdr) {
     const { GEO } = require('../core/imud-geometry');
@@ -28702,7 +28732,7 @@ function stampFolioGeometry(page, settings, measure, measureFor) {
   // y=818.8 מול 791.2). העוגן המכויל = GEO.FOLIO_BASELINE (1054.5px —
   // «עמודון: y0=783.82pt בייחוס»; עם 11pt גיליון: glyph-top=791.2pt במדויק) —
   // כמו HEADER_BASELINE לכותרת העליונה. ההיסט מוחל על y ו-baselineY כאחד.
-  const imudFolio = !!(settings && (settings['_layout-profile'] === 'imud' || settings._imudRaw));
+  const imudFolio = isImudProfile(settings);
   if (imudFolio && geo.baselineY != null) {
     const { GEO } = require('../core/imud-geometry');
     const dy = GEO.FOLIO_BASELINE - geo.baselineY;
@@ -28770,7 +28800,7 @@ function stampEndnoteHeading(page, settings, measure, measureFor) {
 function stampSimanBands(pages, settings, measure, stamped, measureFor) {
   // **היקף:** פרופיל IMUD בלבד — פס הסימן הוא חוזה המקור (h2-auto-siman);
   // ב-DP אין פסי סימן והחותמת אינה רצה.
-  const imudProf = !!(settings && (settings['_layout-profile'] === 'imud' || settings._imudRaw));
+  const imudProf = isImudProfile(settings);
   if (!imudProf) return 0;
   const raw = (settings && settings._imudRaw) || {};
   const autoSiman = raw['h2-auto-siman'] !== false && raw['h2-auto-siman'] !== 'false';
@@ -29029,6 +29059,7 @@ module.exports = {
 __modules["src/engine/decoration/gate-design.js"] = function (require, module, exports) {
 // src/engine/decoration/gate-design.js — עיצוב שערים מכויל + כלל כותרת עליונה
 'use strict';
+const { isImudProfile } = require('../layout/page-templates'); // **C-09 / D-131:** מקור יחיד לפרופיל (במקום בדיקת _layout-profile/_imudRaw)
 
 /**
  * **Iteration-003 (legacy parity — D-89 "אין שערים"):** פורט ברירות-המחדל
@@ -29054,7 +29085,7 @@ const { GEO } = require('../core/imud-geometry');
  * בפרופיל DP אין עיצוב שערים ואין כלל כותרת (כפי שננעל בקורפוסים). */
 function planGateDesign(page, settings) {
   if (!page || !page.type) return [];
-  if (!(settings && (settings['_layout-profile'] === 'imud' || settings._imudRaw))) return [];
+  if (!isImudProfile(settings)) return [];
   const out = [];
   const dec = (o) => out.push(o);
   const raw = (settings && settings._imudRaw) || {};
@@ -29074,9 +29105,11 @@ function planGateDesign(page, settings) {
     const subBlock = page.shaarLayout
       && page.shaarLayout.blocks.find(b => String(b.cls || '').includes('book-subtitle'));
     if (subBlock) {
-      const style = raw['shaar-sub-divider'] && raw['shaar-sub-divider'] !== 'none'
-        ? (String(raw['shaar-sub-divider']).startsWith('ext_') || String(raw['shaar-sub-divider']).endsWith('.svg')
-          ? 'imud:divider:' + raw['shaar-sub-divider'] : raw['shaar-sub-divider'])
+      // **C-09 / D-131:** המפתח הרשום shaar-sub-divider (מיובא מאותו שם) — לא מ-_imudRaw
+      const subDiv = settings['shaar-sub-divider'];
+      const style = subDiv && subDiv !== 'none'
+        ? (String(subDiv).startsWith('ext_') || String(subDiv).endsWith('.svg')
+          ? 'imud:divider:' + subDiv : subDiv)
         : 'shaar-wave';
       dec({ x: 175.7, y: subBlock.yTop - 40.8, w: 140, h: 25, kind: 'shaar-divider', kindStyle: style });
     }
@@ -38036,7 +38069,7 @@ const DISPOSITIONS = {
 
   // ============ שערים/ערכות נושא (בוררי האפליקציה הישנה) ============
   'style-set-select': { kind: 'ui-state', reason: 'בורר סגנון כללי בפאנל הישן; ב-RED: תבניות/ערכות נושא' },
-  'active-theme-select': { kind: 'ui-state', reason: 'ערכת נושא פעילה — ב-RED: theme-set-id / imud-shaar-*' },
+  'active-theme-select': { kind: 'mapped', to: 'imud-theme-set', transform: (v) => { const m = String(v || '').match(/json_theme_(\d+)/); return m ? Number(m[1]) : 0; }, reason: 'C-09/D-131: ערכת השערים בעלייה — מספר הערכה (json_theme_40 ⇒ 40); ב-RED גם theme-set-id / imud-shaar-*' },
 
   // ============ **S6.3 (חיבור הגדרות — "וכמויות של הגדרות שלא מחוברות")** ============
   // מפתחות שהיו נופלים לכללי המשפחה (^aq-, ^inp-…) ואינם ממופים למפתח
@@ -38059,7 +38092,21 @@ const DISPOSITIONS = {
   'inp-book-back-publishing': { kind: 'mapped', to: 'imud-book-back-publishing', reason: '9b.5: פרטי הוצאה לאור בשער האחורי (D-107)' },
   'inp-book-back-contact': { kind: 'mapped', to: 'imud-book-back-contact', reason: '9b.5: פרטי קשר בשער האחורי (D-107)' },
   'inp-book-back-extra': { kind: 'mapped', to: 'imud-book-back-extra', reason: '9b.5: פרטים נוספים בשער האחורי (D-107)' },
-  's-note-body': { kind: 'ui-state', reason: 'S6.3: גודל גוף ההערה — נקרא מה-raw (readConfig ⇒ SZ.fnBody; ברירת המחדל של המקור 9)' },
+  's-note-body': { kind: 'mapped', to: 'footnote-body-size-pt', transform: parseFloat, reason: 'C-09/D-131: גודל גוף ההערה (ברירת המחדל של המקור 9) — מפתח רשום; עד כאן נקרא מה-raw' },
+  's-gtoc-1': { kind: 'mapped', to: 'toc-general-level-1-size-pt', transform: parseFloat, reason: 'C-09/D-131: גודל שורת תוכן כללי רמה 1' },
+  's-dtoc-1': { kind: 'mapped', to: 'toc-detail-level-1-size-pt', transform: parseFloat, reason: 'C-09/D-131: גודל שורת תוכן מפורט רמה 1' },
+  's-gtoc-2': { kind: 'mapped', to: 'toc-general-level-2-size-pt', transform: parseFloat, reason: 'C-09/D-131: גודל שורת תוכן כללי רמה 2' },
+  's-dtoc-2': { kind: 'mapped', to: 'toc-detail-level-2-size-pt', transform: parseFloat, reason: 'C-09/D-131: גודל שורת תוכן מפורט רמה 2' },
+  's-gtoc-3': { kind: 'mapped', to: 'toc-general-level-3-size-pt', transform: parseFloat, reason: 'C-09/D-131: גודל שורת תוכן כללי רמה 3' },
+  's-dtoc-3': { kind: 'mapped', to: 'toc-detail-level-3-size-pt', transform: parseFloat, reason: 'C-09/D-131: גודל שורת תוכן מפורט רמה 3' },
+  's-gtoc-4': { kind: 'mapped', to: 'toc-general-level-4-size-pt', transform: parseFloat, reason: 'C-09/D-131: גודל שורת תוכן כללי רמה 4' },
+  's-dtoc-4': { kind: 'mapped', to: 'toc-detail-level-4-size-pt', transform: parseFloat, reason: 'C-09/D-131: גודל שורת תוכן מפורט רמה 4' },
+  's-gtoc-5': { kind: 'mapped', to: 'toc-general-level-5-size-pt', transform: parseFloat, reason: 'C-09/D-131: גודל שורת תוכן כללי רמה 5' },
+  's-dtoc-5': { kind: 'mapped', to: 'toc-detail-level-5-size-pt', transform: parseFloat, reason: 'C-09/D-131: גודל שורת תוכן מפורט רמה 5' },
+  's-gtoc-6': { kind: 'mapped', to: 'toc-general-level-6-size-pt', transform: parseFloat, reason: 'C-09/D-131: גודל שורת תוכן כללי רמה 6' },
+  's-dtoc-6': { kind: 'mapped', to: 'toc-detail-level-6-size-pt', transform: parseFloat, reason: 'C-09/D-131: גודל שורת תוכן מפורט רמה 6' },
+  's-gtoc-7': { kind: 'mapped', to: 'toc-general-level-7-size-pt', transform: parseFloat, reason: 'C-09/D-131: גודל שורת תוכן כללי רמה 7' },
+  's-dtoc-7': { kind: 'mapped', to: 'toc-detail-level-7-size-pt', transform: parseFloat, reason: 'C-09/D-131: גודל שורת תוכן מפורט רמה 7' },
   // **F-J3 (W-5, 27.11):** ערכים כפולים הוסרו — הגדרה יחידה סמכותית לכל מפתח (s-h0/s-h1/s-sh-*; העתקות S6.3 היו זהות מילולית במיפוי — דריסה שקטה של אותה רשומה).
   'f-note-title': { kind: 'mapped', to: 'endnote-title-font', transform: resolveStack, reason: 'S6.3: גופן כותרת ההערות' },
   'f-h0-body': { kind: 'mapped', to: 'heading-0-body-font', transform: resolveStack, reason: 'S6.3: גופן גוף ההקדמה (Frank Ruhl Libre במקור)' },

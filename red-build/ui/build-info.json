@@ -1,8 +1,8 @@
 {
  "profile": "unified",
  "branch": "fix/pdf-header-baseline-20261127",
- "commit": "3f6e05b",
- "builtAt": "2026-12-01T10:03:29Z",
+ "commit": "83af42d",
+ "builtAt": "2026-12-01T10:25:13Z",
  "mode": "manual-gh-pages-deploy-no-workflows",
- "note": "01.12 deploy (ASSET_VERSION 2026-12-01-c05b, D-146): C-05 plan-contract compliance (gap floor 50%, effective-height capacity). Code commit 3f6e05b."
+ "note": "01.12 deploy (ASSET_VERSION 2026-12-01-c09, D-146): C-09 single default layer (D-131): registry defaults = site values, boot without IMUD import. Code commit 83af42d."
 }
