@@ -640,7 +640,22 @@ function writePdf(opts) {
         // נכתבת כטקסט — הדיו הוא XObject התמונה ממלאי העמוד (כמו ה-DOM).
         for (const w of ln.words) {
           if (w.img) continue;
-          emitWord(w.text, w.x, w.baselineY != null ? w.baselineY : baselineY, w.sizePt || ln.sizePt, w.fontKey, w.color, w.sg, ln.shapedFonts);
+          const wy = w.baselineY != null ? w.baselineY : baselineY;
+          const ws = w.sizePt || ln.sizePt;
+          if (!w.sg && Array.isArray(w.parts) && w.parts.length) {
+            // **C-02 (INLINE-TABLE-01 / S1-ARCH3):** ציור קטעי גופן מעורבים במילה אחת
+            // באותו סדר וקואורדינטות כמו pagemodel-dom-renderer (V-10 תצוגה=ייצוא).
+            const hasRtl = /[\u0590-\u05ff\u0600-\u06ff\ufb1d-\ufdff\ufe70-\ufeff]/.test(String(w.text || ''));
+            let offPx = hasRtl ? (Number(w.w) || 0) : 0;
+            for (const pt of w.parts) {
+              const pw = Number(pt.w) || 0;
+              const px = hasRtl ? (w.x + offPx - pw) : (w.x + offPx);
+              offPx = hasRtl ? (offPx - pw) : (offPx + pw);
+              emitWord(pt.text, px, wy, ws, pt.fontKey != null ? pt.fontKey : w.fontKey, w.color, null, null);
+            }
+            continue;
+          }
+          emitWord(w.text, w.x, wy, ws, w.fontKey, w.color, w.sg, ln.shapedFonts);
         }
       }
     };

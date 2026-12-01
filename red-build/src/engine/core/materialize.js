@@ -15,7 +15,7 @@
 
 const { scrubPUAText } = require('./pua-text'); // **ביקורת §3.1:** מודול ניטרלי — הליבה אינה מייבאת מהרנדרר עוד
 const { MeasureAPI } = require('../typography/measure-api'); // פרופיל גופן (ascent/descent) — לא מדידת טקסט ב-production
-const { familyFontKeyOf } = require('../typography/font-keys'); // **ביקורת §3.1:** מקור יחיד למיפוי משפחה→מפתח (היה כפול בין כאן ל-structural-stamps)
+const { familyFontKeyOf, literalFamilyKeyOf } = require('../typography/font-keys'); // **ביקורת §3.1 + C-02:** מקור יחיד למיפוי משפחה→מפתח (כולל משפחה מילולית לטווחי inline)
 const { folioGeometry: folioGeoOf, headerGeometry: headerGeoOf } = require('../layout/furniture-geometry'); // **שלב 6:** גיאומטריית ריהוט — מקור יחיד ל-DOM ול-PDF
 const NM = require('../layout/notes-model'); // **שלב 6 פרוסה 2 (§9):** חותמות ההערות — המקרינים צורכים ואינם מודדים
 const { markerForSettings } = require('../notes/markers');
@@ -1124,7 +1124,13 @@ function lineWidthsFromModel(ln) {
     if (curFrags === null) curFrags = [];
     // **TYP-SHAPING-01 שלב E:** זהות התיבה נישאת להקרנה — לקשירת רשומות
     // ה-glyph המעוצבות (ln.lineModel.shaped) למילות ה-PageModel.
-    curFrags.push({ kind: f.kind || 'text', advance: adv, itemId: f.itemId });
+    // **C-02 (INLINE-TABLE-01):** העברת חלקי גופן inline (כשהם קיימים) להקרנה בנתיבי table/font-metrics.
+    const inlineParts = Array.isArray(f.inlineParts) && f.inlineParts.length
+      ? f.inlineParts
+      : (Array.isArray(f.fragments) && f.fragments.some((sf) => sf && sf.fontFamily)
+          ? f.fragments.map((sf) => ({ text: sf.text, fontFamily: sf.fontFamily || null, w: sf.advancePx || 0 }))
+          : null);
+    curFrags.push({ kind: f.kind || 'text', advance: adv, itemId: f.itemId, ...(inlineParts ? { inlineParts } : {}) });
     curW = curW === null ? adv : curW + adv;
   }
   flushWord();
@@ -1386,6 +1392,49 @@ function projectLine(ln, colX, y, colW, settings, measure, align, production, re
     }
     return { v: 1, segs: out, w: Math.round(off * 1000) / 1000, t: logicalText, at: needsActualText };
   };
+  // **C-02 (INLINE-TABLE-01 / E-3, S1-ARCH3):** הקרנת גופן inline (טווח <Family>...</>)
+  // ומילה רב-גופנית (parts: [{ text, fontKey, w }]) בנתיבי table/font-metrics
+  // כשאין sg (ב-shaped ה-sg כבר נושא shapedFonts פר-קטע ⇒ 0 שינוי ב-shaped).
+  const bodyFontFam = String((settings && settings['body-font']) || '').trim();
+  const inlineFontExtraOf = (fragsList, sgObj) => {
+    if (sgObj || isHeadingLine || !Array.isArray(fragsList) || !fragsList.length) return null;
+    const rawParts = [];
+    let anyInline = false;
+    for (const f of fragsList) {
+      if (!f || (f.kind && f.kind !== 'text')) continue;
+      if (Array.isArray(f.inlineParts) && f.inlineParts.length) {
+        for (const sf of f.inlineParts) {
+          const fam = sf && sf.fontFamily ? String(sf.fontFamily).trim() : null;
+          const fk = fam && fam !== bodyFontFam ? (literalFamilyKeyOf(fam) || fam) : null;
+          if (fk) anyInline = true;
+          rawParts.push({ text: scrubPUAText(String(sf.text || '')), fontKey: fk, w: Number(sf.w) || 0 });
+        }
+      }
+    }
+    if (!anyInline || !rawParts.length) return null;
+    const merged = [];
+    for (const p of rawParts) {
+      if (!p.text) continue;
+      const prev = merged.length ? merged[merged.length - 1] : null;
+      if (prev && prev.fontKey === p.fontKey) {
+        prev.text += p.text;
+        prev.w += p.w;
+      } else {
+        merged.push({ text: p.text, fontKey: p.fontKey, w: p.w });
+      }
+    }
+    if (!merged.length) return null;
+    if (merged.length === 1) {
+      return merged[0].fontKey ? { fontKey: merged[0].fontKey } : null;
+    }
+    return {
+      parts: merged.map((p) => ({
+        text: p.text,
+        ...(p.fontKey != null ? { fontKey: p.fontKey } : {}),
+        w: Math.round(p.w * 100) / 100
+      }))
+    };
+  };
   const emitWord = (text, w, eff, extra) => {
     wordPos.push({
       text, x: cursor, w,
@@ -1434,7 +1483,8 @@ function projectLine(ln, colX, y, colW, settings, measure, align, production, re
           if (f.kind === 'noteMarker' && f.advance > 0) {
             emitWord(pieces[j], f.advance, fnSizePt, sgPiece ? { mk: true, sg: sgPiece } : { mk: true });
           } else {
-            emitWord(pieces[j], f.advance, eff, sgPiece ? { sg: sgPiece } : null);
+            const inlEx = inlineFontExtraOf([f], sgPiece);
+            emitWord(pieces[j], f.advance, eff, sgPiece ? { sg: sgPiece } : inlEx);
           }
         }
         handled = true;
@@ -1451,18 +1501,23 @@ function projectLine(ln, colX, y, colW, settings, measure, align, production, re
         const mkTxt = sp >= 0 ? raw.slice(sp + 1) : raw;
         const txtTxt = sp >= 0 ? raw.slice(0, sp) : raw;
         cursor -= txtW;
-        const sgSplit = shapedOfBoxes(frags.slice(0, -1).map((f2) => f2.itemId));
-        emitWord(txtTxt, txtW, eff, sgSplit ? { sg: sgSplit } : null);
+        const textFrags = frags.slice(0, -1);
+        const sgSplit = shapedOfBoxes(textFrags.map((f2) => f2.itemId));
+        const inlSplit = inlineFontExtraOf(textFrags, sgSplit);
+        emitWord(txtTxt, txtW, eff, sgSplit ? { sg: sgSplit } : inlSplit);
         cursor -= mkW;
         emitWord(mkTxt, mkW, fnSizePt, { mk: true });
       } else {
         cursor -= widths[i];
         // **S68:** סמן גודל פר-מילה רק כשהוא שונה מגודל השורה — שורות רגילות
         // (ברירת מחדל, בלי סוגריים/סגנון) נשארות בדיוק כפי שהיו (נייטרליות).
-        const sgWhole = shapedOfBoxes((frags || []).filter((f2) => (f2.kind || 'text') === 'text').map((f2) => f2.itemId));
+        const textFrags = (frags || []).filter((f2) => (f2.kind || 'text') === 'text');
+        const sgWhole = shapedOfBoxes(textFrags.map((f2) => f2.itemId));
+        const inlWhole = inlineFontExtraOf(textFrags, sgWhole);
         // **P1 (D-107ג):** מילת-תמונה — מסומנת img; לא מצוירת (הדיו = התמונה)
         emitWord(words[i], widths[i], eff, {
           ...(sgWhole ? { sg: sgWhole } : {}),
+          ...(inlWhole || {}),
           ...(imgWordTexts.has(words[i]) ? { img: true } : {})
         });
       }

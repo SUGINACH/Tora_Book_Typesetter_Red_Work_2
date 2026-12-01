@@ -1,5 +1,35 @@
 # WORKLOG.md — יומן עבודה לפי שלב · Tora Book Typesetter Red
-> כלל: כל שלב מתועד עם מה נעשה, ראיות ובדיקות. עדכון אחרון: **01.12.2026 — C-03 (`META-PH-01` / `D-139`, דווח): ניקוי כל 10 ערכי המטא-דאטה המדומים ב-`default_settings.json` ו-`shaar-content.js` (ריקים לגמרי לפי D-139), קבלת `:` ב-`dfa-lexer.js`, ורישום ממצא בינוני `metadata-missing` ב-`pipeline.js`/`report-schema.js` — `no_long` ו-`very_long` 4/4 חתימות בסיס זהות, `mid_long` 129=129 עמ׳ (שינוי מכוון בשערים וכותרות בלבד; V-7 6 עמ׳ צורפו לאישור).** קודם: **01.12.2026 — C-01 (`b49b80d`, דווח).**
+> כלל: כל שלב מתועד עם מה נעשה, ראיות ובדיקות. עדכון אחרון: **01.12.2026 — C-02 (`INLINE-TABLE-01`, דווח): העברת `fontKey` ומערך `parts: [{ text, fontKey, w }]` למילים רב-גופניות בנתיבי `table`/`font-metrics` (`pipeline-bridge`, `materialize`, `page-model`, `pagemodel-dom-renderer`, `pdf-writer`, `export-api`) + ביקורת כל קוראי `'font-metrics'` הקבועים — התאמת V-10 עד `0.02pt` בין `shaped`/`table`/`font-metrics` ו-DOM↔PDF, 6/6 חתימות זהות.** קודם: **01.12.2026 — C-03 (`f3e8c72`, דווח).**
+
+## 01.12.2026 — C-02: מדידה = דיו בכל הנתיבים — טווחי גופן ומילים רב-גופניות (`line/pipeline-bridge.js`, `core/materialize.js`, `core/page-model.js`, `output/pagemodel-dom-renderer.js`, `output/pdf-writer.js`, `output/export-api.js`) — דווח
+
+- **מזהה משימה:** `C-02` (`INLINE-TABLE-01`, תנאי עצירה #3 / E-3, F-5, S1-ARCH3) · **סטטוס:** דווח.
+- **SHA לפני:** `f3e8c72` · **SHA אחרי:** קומיט זה.
+- **סביבה:** Node `v22.23.5`, מכונה `2 vCPU / 7,959 MiB RAM`, דגל heap `--max-old-space-size=6144`, רתמה `verify-kit-v2` (`fb2d7b2`), PyMuPDF, `pdftoppm`.
+- **מה נעשה:**
+  - `line/pipeline-bridge.js:345–370`: שמירת `inlineParts` קומפקטי על פרגמנטים ב-`compactLineModelsForPipeline` רק כשלמילה יש `fontFamily` פנימי (0 עלות ו-0 שינוי במילות גוף רגילות).
+  - `core/materialize.js:18, 1124–1135, 1395–1478`: העברת `inlineParts` ב-`lineWidthsFromModel` ובניית `inlineFontExtraOf` ב-`projectLine` (כשאין `sg` ואינה כותרת): מילה אחידה בגופן inline מקבלת `fontKey` (מילולי דרך `literalFamilyKeyOf`, בלי לדחוף ל-`.w--window`), ומילה רב-גופנית (S1-ARCH3) מקבלת `parts: [{ text, fontKey, w }]`.
+  - `core/page-model.js:626–634`: שמירת `wd.parts` במודל העמוד (רק כשהשדה קיים — 0 שינוי ב-`shaped` ובמילים רגילות).
+  - `output/pagemodel-dom-renderer.js:308–328` ו-`output/pdf-writer.js:643–658`: הקרנת `parts[]` כשאין `sg` באותו סדר ובאותן קואורדינטות `x` מדויקות (RTL/LTR) מ-`pt.w`.
+  - `output/export-api.js:239–247`: איסוף `pt.fontKey` מתוך `w.parts` ל-`wordsByRole` כדי שכל גופן inline בתוך מילה מעורבת יוטמע ב-PDF (`extraFonts`).
+  - **ביקורת קוראי `'font-metrics'` הקבועים:** נבדקו כל 4 המוקדים (`core/pipeline.js:355,1013` הערות ותוכ״ע; `layout/structural-stamps.js:42,44` חותמות שערים/כותרות/פוליו/תוכ״ע; `core/materialize.js:228,403,491` נתיבי compat) — כולם מוקרנים ללא `sg` (ציור לא-מעוצב), ולכן מדידת `'font-metrics'` שלהם תואמת 100% להקרנה ב-DOM וב-PDF.
+- **אימות קלט טווחי גופן (`/tmp/c02_verify/inline_test.txt` — `<FrankReal>הלכה פסוקה וברורה</>` + חצאי מילים `ב<FrankReal>דברי</>הם`, `<FrankReal>שח</>יטה`, `מש<FrankReal>מעות</>ית`) בשלושת הנתיבים (`shaped`, `table`, `font-metrics`):**
+  - `pdfcheck.py` (3/3): 5 עמ׳, 0 שגיאות (`not_embedded=[]`, `replacement_chars=0`, `out_of_page=[]`, `degenerate_links=0`).
+  - הצלבת גופן וקואורדינטות ב-PDF (PyMuPDF):
+    - `הלכה`: `shaped` (`ToraShp3`) `[460.83, 482.13]` ↔ `table` (`ToraEx4`) `[460.83, 482.14]` ↔ `font-metrics` (`ToraEx4`) `[460.83, 482.14]` (`Δ=0.01pt`).
+    - `פסוקה`: `shaped` `[429.81, 455.84]` ↔ `table`/`fm` `[429.81, 455.85]` (`Δ=0.01pt`).
+    - `דברי` מתוך `בדבריהם`: `shaped` `[247.04, 265.64]` ↔ `table`/`fm` `[247.04, 265.65]` (`Δ=0.01pt`).
+    - `שח` מתוך `שחיטה`: `shaped` `[199.11, 212.37]` ↔ `table`/`fm` `[199.11, 212.37]` (`Δ=0.00pt`).
+    - `מעות` מתוך `משמעותית`: `shaped` `[126.32, 147.55]` ↔ `table`/`fm` `[126.33, 147.57]` (`Δ=0.02pt`).
+  - `V-10` DOM (`pagemodel-dom-renderer`): כל המילים והחלקים `wp` מוצגים בגופן `'FrankReal'` באותן קואורדינטות מדויקות (סטייה ≤ `0.02pt` << `0.5px`).
+  - `V-7`: נפתחו בעין `/tmp/c02_verify/v7_shaped-5.png` ו-`/tmp/c02_verify/v7_table-5.png` — זהים חזותית, אפס חפיפה בחצאי המילים.
+- **אימות V-3 על 3 הקורפוסים × `shaped`/`table` (6/6 חתימות 64-תווים זהות ל-`f3e8c72`, ו-4/4 `no_long`/`very_long` זהות לבסיס `6fb94084`, `contentPreserved=true`):**
+  - `no_long | shaped` (50 עמ׳, `3,779ms`, `289MB`): `layoutHash=dc1810c09c46df2013a55e4088fa19689e8bb6d37577628b7a45a99ddfcf62cd`, `modelSha=1ee8c981c6f4869f1cb03810dc5725a1860b02bbc7eca2687a6fd6ae072b6897`, `modelHash=6d5d4a938296af55095d36a38ca1aac9ca199f3263937610e30951fa1ad2a696`
+  - `no_long | table` (50 עמ׳, `2,121ms`, `188MB`): `layoutHash=dc1810c09c46df2013a55e4088fa19689e8bb6d37577628b7a45a99ddfcf62cd`, `modelSha=aae6db7612fc2ba5e43beaca584fff5c91152fd9921744f553b567614e34a2c2`, `modelHash=891932e96985afae105850487258093a6b42d65d6b4e957efae33bc3621cf542`
+  - `mid_long | shaped` (129 עמ׳, `8,007ms`, `544MB`): `layoutHash=bf498be16a4b901034bfd4ad0e40536f9eac0876b6732743ffb9c196f2f81d34`, `modelSha=500b1fe0bc4217a4fdc17ec5a94c39d50e36068f75f9cd1b50af367083d7c23d`, `modelHash=6d46cd1b43fdd8c536b0cff9daa959eb80c7d0f139f8660bda00affdd5a9c7fc`
+  - `mid_long | table` (129 עמ׳, `4,305ms`, `275MB`): `layoutHash=4863d78487e9fee6c765f08151c210a4f48fbf89022290ed6d1fedd3df50d29c`, `modelSha=8eb542db7a606203faa2a386afe405aaaec9227e24ece9a62c1ca9dceb66ef9c`, `modelHash=c1793666a7af4108a54732af46b1c159a9560d3c9d40cf73288324d9825b5402`
+  - `very_long | shaped` (658 עמ׳, `43,132ms`, `1,805MB`): `layoutHash=b4f5159faf435eb630cab481fa358d4e55b2ac12de6afdb43895d9585d3c47a1`, `modelSha=2e0b29b843758a5af71efc00e9cf82c21c9818982dc4a0282a424dc7c1afe27e`, `modelHash=815d4c01346f1adf0cb58658aa747200872fcf3e90c16a0e89ec9fe488c89692`
+  - `very_long | table` (658 עמ׳, `19,115ms`, `908MB`): `layoutHash=bf890192c84ab99f83598df571226a6e473192806174dc3fc1737e7672c9d6cb`, `modelSha=bd924f11ebb40b846063a3bb75ade78dd17d84eb496f80efb729459afd3109b8`, `modelHash=5ea08cbce8f3dea6188d7090b40b6884b78035a353c321383ca5137ec8c4ac68`
 
 ## 01.12.2026 — C-03: מטא-דאטה, קבלת נקודתיים ואזהרת `metadata-missing` לפי D-139 (`parser/dfa-lexer.js`, `default_settings.json`, `output/shaar-content.js`, `core/pipeline.js`, `audit/report-schema.js`) — דווח
 

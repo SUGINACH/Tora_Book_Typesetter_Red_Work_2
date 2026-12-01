@@ -345,9 +345,26 @@ function compactLineModelsForPipeline(lines) {
       const out = new Array(frs.length);
       for (let i = 0; i < frs.length; i++) {
         const f = frs[i];
-        out[i] = f.sourceText != null
+        // **C-02 (INLINE-TABLE-01):** שמירת חלקי גופן inline קומפקטיים רק כשיש
+        // במילה משפחת גופן פנימית (0 עלות ל-100% ממילות הגוף הרגילות).
+        let inlineParts = null;
+        if (Array.isArray(f.fragments) && f.fragments.length) {
+          for (let k = 0; k < f.fragments.length; k++) {
+            if (f.fragments[k] && f.fragments[k].fontFamily) {
+              inlineParts = f.fragments.map((sf) => ({
+                text: sf.text,
+                fontFamily: sf.fontFamily || null,
+                w: sf.advancePx || 0
+              }));
+              break;
+            }
+          }
+        }
+        const entry = f.sourceText != null
           ? { itemId: f.itemId, kind: f.kind, measuredAdvance: f.measuredAdvance, sourceText: f.sourceText }
           : { itemId: f.itemId, kind: f.kind, measuredAdvance: f.measuredAdvance };
+        if (inlineParts) entry.inlineParts = inlineParts;
+        out[i] = entry;
       }
       lm.fragments = out;
     }

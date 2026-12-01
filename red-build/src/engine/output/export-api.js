@@ -236,6 +236,15 @@ function exportPdfFromModel(model, settingsIn, fontBytes, fontName, opts = {}) {
     const allLines = [];
     for (const pg of pages) { allLines.push(...(pg.spanning ? pg.spanning.lines : []), ...pg.lines); }
     for (const ln of allLines) for (const w of ln.words) {
+      if (Array.isArray(w.parts) && w.parts.length) {
+        for (const pt of w.parts) {
+          const pk = pt && pt.fontKey != null ? pt.fontKey : w.fontKey;
+          if (pk == null) continue;
+          if (!wordsByRole.has(pk)) wordsByRole.set(pk, []);
+          wordsByRole.get(pk).push(pt.text);
+        }
+        continue;
+      }
       if (w.fontKey == null) continue;
       if (!wordsByRole.has(w.fontKey)) wordsByRole.set(w.fontKey, []);
       wordsByRole.get(w.fontKey).push(w.text);

@@ -623,6 +623,15 @@ function placeLine(pl, srcLine, where) {
       // HTML) מדלגים על ציור הטקסט; הדיו הוא התמונה עצמה. המילה נשמרת
       // לגיאומטריה (page-model אוכל את x/w לתיבת התמונה) ולחשבונאות.
       ...(wd.img ? { img: true } : {}),
+      // **C-02 (INLINE-TABLE-01 / S1-ARCH3):** קטעי גופן מעורבים במילה אחת
+      // (בנתיבי table/font-metrics כשאין sg; אפס שינוי ב-shaped ובמילים רגילות).
+      ...(Array.isArray(wd.parts) && wd.parts.length ? {
+        parts: wd.parts.map(pt => ({
+          text: pt.text,
+          ...(pt.fontKey != null ? { fontKey: pt.fontKey } : {}),
+          w: r2(pt.w)
+        }))
+      } : {}),
       // **TYP-SHAPING-01 שלב E:** רשומת ה-glyph המעוצבת של המילה (אופט-אין —
       // נוכחת רק תחת measure-impl='shaped'; נצרכת ע"י כותב ה-PDF, שלב F)
       ...(wd.sg ? { sg: wd.sg } : {})

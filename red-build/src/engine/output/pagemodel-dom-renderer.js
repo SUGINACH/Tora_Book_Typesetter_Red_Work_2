@@ -305,6 +305,27 @@ function renderModelLine(ml, doc, relX, relY, sctx) {
         span.dataset.shapedInk = 'fallback';
         span.textContent = scrubPUAText(wd.text);
       }
+    } else if (Array.isArray(wd.parts) && wd.parts.length) {
+      // **C-02 (INLINE-TABLE-01 / S1-ARCH3):** מילה עם כמה משפחות גופן בנתיבי
+      // table/font-metrics — כל קטע מוצב בקואורדינטה המדודה שלו (תצוגה=ייצוא).
+      const hasRtl = /[\u0590-\u05ff\u0600-\u06ff\ufb1d-\ufdff\ufe70-\ufeff]/.test(String(wd.text || ''));
+      span.style.width = `${px2(wd.w)}px`;
+      let offPx = hasRtl ? (Number(wd.w) || 0) : 0;
+      for (const pt of wd.parts) {
+        const pw = Number(pt.w) || 0;
+        const leftPx = hasRtl ? (offPx - pw) : offPx;
+        offPx = hasRtl ? leftPx : (offPx + pw);
+        const sub = doc.createElement('span');
+        sub.className = 'wp';
+        sub.style.position = 'absolute';
+        sub.style.left = `${px2(leftPx)}px`;
+        sub.style.top = '0';
+        sub.style.whiteSpace = 'pre';
+        const pFam = familyOf(pt.fontKey != null ? pt.fontKey : wd.fontKey);
+        if (pFam) sub.style.fontFamily = pFam;
+        sub.textContent = scrubPUAText(pt.text);
+        span.appendChild(sub);
+      }
     } else {
       span.textContent = scrubPUAText(wd.text);
     }
