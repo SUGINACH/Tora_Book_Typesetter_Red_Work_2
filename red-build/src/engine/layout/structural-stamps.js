@@ -34,10 +34,12 @@ const { assignFootnoteLanes } = require('../layout/footnote-lanes');
 // כאן וב-materialize); ה-scrub — מהמודול הניטרלי core/pua-text.
 const { familyFontKeyOf, literalFamilyKeyOf } = require('../typography/font-keys');
 const { scrubPUAText } = require('../core/pua-text');
+const { createMeasureRegistry } = require('../core/measure-registry');
 
 /** מדידה בגופן משפחה רשומה (אחרת המדידה הרגילה) — להטבעת שערים/גיליון/כותרות. */
-function measureOfFamily(baseMeasure, fam, settings) {
+function measureOfFamily(baseMeasure, fam, settings, measureFor) {
   if (fam && familyFontKeyOf(fam)) {
+    if (typeof measureFor === 'function') return measureFor(fam, 'font-metrics') || baseMeasure;
     const { MeasureAPI } = require('../typography/measure-api');
     return new MeasureAPI({ ...settings, 'body-font': fam }, 'font-metrics');
   }
@@ -61,7 +63,7 @@ function colorOfSetting(hex) {
  * פריסה אנכית טבעית: תיבת ההורה (H1=70/H2=60, כולל המרווח עד הזרם) + שורות
  * זרם (21px) + מרווח בלוק (49px) — משחזר את הייחוס ללא מתיחה. נשמר ב-page.tocLayout.
  */
-function stampTocLayout(page, settings, measure) {
+function stampTocLayout(page, settings, measure, measureFor) {
   if (page.type !== 'toc-general' && page.type !== 'toc-detail') return false;
   const rows = (page.toc && page.toc.rows) || [];
   if (!rows.length) return false;
@@ -92,11 +94,11 @@ function stampTocLayout(page, settings, measure) {
       const stack = String(raw[`f-${prefix}-${level}`] || (row && row.fontFamily) || '').split(',')[0].trim();
       return stack.replace(/^[\'"]|[\'"]$/g, '') || null;
     };
-    // מודד לפי משפחה — מטמון (ההטבעה קוראת הרבה; MeasureAPI כבד)
+    // מודד לפי משפחה — דרך רישום המדידה פר-typeset (B-02)
     const famMeasureCache = new Map();
     const measureOf = (fam) => {
       if (!fam) return measure;
-      if (!famMeasureCache.has(fam)) famMeasureCache.set(fam, measureOfFamily(measure, fam, settings));
+      if (!famMeasureCache.has(fam)) famMeasureCache.set(fam, measureOfFamily(measure, fam, settings, measureFor));
       return famMeasureCache.get(fam);
     };
 
@@ -365,7 +367,7 @@ function stampTocLayout(page, settings, measure) {
  * ('between' — פיזור שווה; 'center' — מחסנית ממורכזת), גופן וצבע פר-בלוק.
  * אותה גיאומטריה שהייתה נבנית בהקרנה — כעת פעם אחת בהטבעה. נשמר ב-page.shaarLayout.
  */
-function stampShaarLayout(page, settings, measure) {
+function stampShaarLayout(page, settings, measure, measureFor) {
   if (!/^shaar-/.test(page.type)) return false;
   const model = buildShaarBlocks(page, settings, page._metadata);
   // **9b.5:** שער אחורי ללא מקטעים (אין ערכים — אין המצאה) הוא מצב לגיטימי
@@ -404,7 +406,7 @@ function stampShaarLayout(page, settings, measure) {
     const blFam = (bl.fontFamily != null && String(bl.fontFamily) !== '')
       ? String(bl.fontFamily)
       : (shaarFontOf(bl.cls, settings) || null);
-    const blMeasure = measureOfFamily(measure, blFam, settings);
+    const blMeasure = measureOfFamily(measure, blFam, settings, measureFor);
     const words = String(bl.text || '').split(/\s+/).filter(Boolean);
     const spaceW = blMeasure.measureTextWidth(' ', bl.sizePt, 0);
     const lines = [];
@@ -451,7 +453,7 @@ function stampShaarLayout(page, settings, measure) {
  * הטבעת רוחבי סלוטי הכותרת העליונה — מדידה אחת ב-9pt בגופן הסלוט; ה-x נגזר
  * מה-pos (טהור). נשמר ב-page.headerSlotGeo.
  */
-function stampHeaderSlots(page, settings, measure) {
+function stampHeaderSlots(page, settings, measure, measureFor) {
   if (!page.header || !page.header.slots) return false;
   const slots = ['right', 'center', 'left']
     .map(pos => ({ pos, ...page.header.slots[pos] }))
@@ -470,7 +472,7 @@ function stampHeaderSlots(page, settings, measure) {
     const t = scrubPUAText(String(s.text || ''));
     const sKey = familyFontKeyOf(s.font);
     const sMeasure = (sKey && sKey !== 'heading' && sKey !== 'fnbody' && sKey !== 'margin' && sKey !== 'window')
-      ? measureOfFamily(measure, s.font, settings) : measure;
+      ? measureOfFamily(measure, s.font, settings, measureFor) : measure;
     // **Iteration-003 (legacy parity):** מדידה ורישום בגודל האמיתי של הסלוט
     // מההגדרות (15pt צדדים / 11pt מרכז — כמו הייחוס) — עד כאן 9pt קבוע
     // גם לרינדור, והכותרת הודפסה זעירה.
@@ -516,10 +518,10 @@ function stampHeaderSlots(page, settings, measure) {
  * הטבעת גיאומטריית הגיליון — folioGeometry (מקור יחיד) נקרא פעם אחת בגופן
  * הגיליון מההגדרות. נשמר ב-page.folioGeo.
  */
-function stampFolioGeometry(page, settings, measure) {
+function stampFolioGeometry(page, settings, measure, measureFor) {
   if (!page.folioDisplay) return false;
   const fam = settings['page-num-font'] || '';
-  const folioMeasure = (fam && familyFontKeyOf(fam)) ? measureOfFamily(measure, fam, settings) : measure;
+  const folioMeasure = (fam && familyFontKeyOf(fam)) ? measureOfFamily(measure, fam, settings, measureFor) : measure;
   const geo = folioGeometry(page, settings, folioMeasure);
   if (!geo) return false;
   // **Iteration-006 (F5/RC-F5a — עוגן העמודון בפרופיל IMUD):** הנוסחה הגנרית
@@ -558,13 +560,13 @@ function stampFootnoteLanes(page) {
  * נמדדת פעם אחת בהטבעה: מילים {text,w} + רוחב רווח + גודל/מפתח גופן/צבע.
  * נשמר ב-page.endnoteTitleGeo.
  */
-function stampEndnoteHeading(page, settings, measure) {
+function stampEndnoteHeading(page, settings, measure, measureFor) {
   if (page.type !== 'endnotes' || !page.heading) return false;
   const tpl = page.template;
   const bodyPt = settings['body-font-size-pt'];
   const sizePt = bodyPt * 1.2; // כמו projectEndnotePage (h2, 1.2× הגוף)
   const fam = settings['endnote-title-font'] || '';
-  const m = (fam && familyFontKeyOf(fam)) ? measureOfFamily(measure, fam, settings) : measure;
+  const m = (fam && familyFontKeyOf(fam)) ? measureOfFamily(measure, fam, settings, measureFor) : measure;
   const t = scrubPUAText(String(page.heading));
   const words = t.split(/\s+/).filter(Boolean).map(w => ({ text: w, w: m.measureTextWidth(w, sizePt, 0) }));
   const spaceW = m.measureTextWidth(' ', sizePt, 0);
@@ -592,7 +594,7 @@ function stampEndnoteHeading(page, settings, measure) {
  * ה-H2 (עוגן מכויל 307.88px, 20pt, גופן f-siman). המונה מתאפס בכל חלק
  * (h2-reset-siman של המקור, ברירת מחדל true). המילים נמדדות כאן פעם אחת.
  */
-function stampSimanBands(pages, settings, measure, stamped) {
+function stampSimanBands(pages, settings, measure, stamped, measureFor) {
   // **היקף:** פרופיל IMUD בלבד — פס הסימן הוא חוזה המקור (h2-auto-siman);
   // ב-DP אין פסי סימן והחותמת אינה רצה.
   const imudProf = !!(settings && (settings['_layout-profile'] === 'imud' || settings._imudRaw));
@@ -605,7 +607,7 @@ function stampSimanBands(pages, settings, measure, stamped) {
   const simanSize = Number(raw['s-siman']) > 0 ? Number(raw['s-siman']) : (Number(SZ_CORE.siman) || 20);
   const stack = String(raw['f-siman'] || '').split(',')[0].trim().replace(/^['"]|['"]$/g, '');
   const fam = stack || 'AlphaBlack';
-  const famMeasure = measureOfFamily(measure, fam, settings);
+  const famMeasure = measureOfFamily(measure, fam, settings, measureFor);
   const fontKey = familyFontKeyOf(fam);
   let simanCounter = 0;
   let placed = 0;
@@ -682,17 +684,20 @@ function stampPageBackgrounds(pages, settings) {
   return placed;
 }
 
-function stampStructuralGeometry(pages, settings, measure) {
+function stampStructuralGeometry(pages, settings, measure, opts) {
   const stamped = { toc: 0, shaar: 0, header: 0, folio: 0, lanes: 0, endnoteTitle: 0, gateDesign: 0, siman: 0, pageBackground: 0 };
+  const measureFor = (opts && typeof opts.measureFor === 'function')
+    ? opts.measureFor
+    : createMeasureRegistry(settings);
   const { planGateDesign } = require('../decoration/gate-design');
   // **W-8:** רקעי העמודים מוטבעים ראשונים — לפני כל עיטור אחר — כך שהם גם
   // ראשונים ברשימת העיטורים של כל עמוד (סדר ההמערך = סדר הציור בהקרנות;
   // ה-zOrder השלילי מבטיח את השכבה גם מול עיטורים ללא zOrder).
   stamped.pageBackground = stampPageBackgrounds(pages, settings);
-  stampSimanBands(pages, settings, measure, stamped);
+  stampSimanBands(pages, settings, measure, stamped, measureFor);
   for (const page of pages) {
-    if (stampTocLayout(page, settings, measure)) stamped.toc++;
-    if (stampShaarLayout(page, settings, measure)) stamped.shaar++;
+    if (stampTocLayout(page, settings, measure, measureFor)) stamped.toc++;
+    if (stampShaarLayout(page, settings, measure, measureFor)) stamped.shaar++;
     // **Iteration-003 (legacy parity):** עיצוב השערים המכויל + כלל הכותרת —
     // אחרי חותמת השער (עוגן הגל נקרא ממנה) ואחרי buildHeader של ה-pipeline
     // (הכלל מתנה בקיום סלוטים). overlay גיאומטרי נייטרלי בלבד.
@@ -702,10 +707,10 @@ function stampStructuralGeometry(pages, settings, measure) {
       page.decorations.push(...gateDeco);
       stamped.gateDesign += gateDeco.length;
     }
-    if (stampHeaderSlots(page, settings, measure)) stamped.header++;
-    if (stampFolioGeometry(page, settings, measure)) stamped.folio++;
+    if (stampHeaderSlots(page, settings, measure, measureFor)) stamped.header++;
+    if (stampFolioGeometry(page, settings, measure, measureFor)) stamped.folio++;
     if (stampFootnoteLanes(page)) stamped.lanes++;
-    if (stampEndnoteHeading(page, settings, measure)) stamped.endnoteTitle++;
+    if (stampEndnoteHeading(page, settings, measure, measureFor)) stamped.endnoteTitle++;
   }
   return { stamped, pagesStamped: pages.length };
 }

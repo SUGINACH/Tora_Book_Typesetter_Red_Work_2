@@ -26,6 +26,7 @@ const { lineFontSizePt, hexColorToRgb } = require('../output/line-font'); // **0
 const { buildShaarBlocks, shaarFontOf } = require('../output/shaar-content');
 const { ornamentInk, parseSvgPaint, svgToPdfOps, svgInkBBox } = require('../decoration/ornament-ink'); // **EXT-4:** הדיו — מקור יחיד לכל הנתיבים // **03.11(ד):** תוכן השערים — אותו מודל כמו ה-DOM
 const { assignFootnoteLanes } = require('../layout/footnote-lanes'); // **שלב 5:** מקור-אמת יחיד לחלוקת נתיבי המרזב
+const { createMeasureRegistry } = require('./measure-registry');
 
 /** מונה נפילות materialization — מאופס בכל הרצה; לעולם לא שקט (diagnostics בפלט). */
 let materializeFallbacks = null;
@@ -36,13 +37,17 @@ function colorOfSetting(hex) {
   return hex ? hexColorToRgb(hex) : null;
 }
 
-/** פענוח ארגומנט שלישי: API ישירות (compat) או אובייקט אפשרויות {measure, mode}. */
+/** פענוח ארגומנט שלישי: API ישירות (compat) או אובייקט אפשרויות {measure, measureFor, mode}. */
 function resolveRunOpts(apiOrOpts) {
   if (apiOrOpts && typeof apiOrOpts.measureTextWidth === 'function') {
-    return { measure: apiOrOpts, production: false };
+    return { measure: apiOrOpts, measureFor: null, production: false };
   }
   const o = (apiOrOpts && typeof apiOrOpts === 'object') ? apiOrOpts : {};
-  return { measure: o.measure || null, production: o.mode === 'production' };
+  return {
+    measure: o.measure || null,
+    measureFor: typeof o.measureFor === 'function' ? o.measureFor : null,
+    production: o.mode === 'production'
+  };
 }
 
 /**
@@ -58,6 +63,7 @@ function projectPage(page, settings, apiOrOpts) {
   // פרופיל גופן לבסיסים בלבד (ascent/descent/cap — נתוני טבלה סטטיים); מדידת
   // טקסט אסורה ב-production — מוכח בבדיקת s8b (patch ל-prototype שזורק).
   const measure = runOpts.measure || new MeasureAPI(settings, 'table');
+  const measureFor = runOpts.measureFor || createMeasureRegistry(settings);
   const tpl = page.template;
   const spanOffset = page.spanning ? page.spanning.heightPx : 0;
 
@@ -216,7 +222,7 @@ function projectPage(page, settings, apiOrOpts) {
       const shaarMeasureOf = (fam) => {
         const { registeredFonts: rf } = require('../typography/measure-api');
         return (fam && rf.has(fam))
-          ? new MeasureAPI({ ...settings, 'body-font': fam }, 'font-metrics')
+          ? (measureFor(fam, 'font-metrics') || measure)
           : measure;
       };
       const blocks = model.blocks.map(bl => {
@@ -391,7 +397,7 @@ function projectPage(page, settings, apiOrOpts) {
       if (!production) { // **§3.1:** compat בלבד; בייצור הגיליון נשאר ריק + diagnostic
       const folioFam = settings['page-num-font'] || '';
       const folioMeasure = (folioFam && familyFontKeyOf(folioFam))
-        ? new MeasureAPI({ ...settings, 'body-font': folioFam }, 'font-metrics') : measure;
+        ? (measureFor(folioFam, 'font-metrics') || measure) : measure;
       out.folio = folioGeoOf(page, settings, folioMeasure);
       if (out.folio) {
         const folioKey = (folioFam && familyFontKeyOf(folioFam)) || null;
@@ -479,7 +485,7 @@ function projectPage(page, settings, apiOrOpts) {
             const t = scrubPUAText(String(s.text || ''));
             const sKey = familyFontKeyOf(s.font);
             const sMeasure = sKey && sKey !== 'heading' && sKey !== 'fnbody' && sKey !== 'margin' && sKey !== 'window'
-              ? new MeasureAPI({ ...settings, 'body-font': s.font }, 'font-metrics') : measure;
+              ? (measureFor(s.font, 'font-metrics') || measure) : measure;
             const w = Math.max(1, Math.round(sMeasure.measureTextWidth(t, 9)));
             const x = s.pos === 'right' ? tpl.width - 60 - w : s.pos === 'center' ? Math.round((tpl.width - w) / 2) : 60;
             return { pos: s.pos, align: s.align, text: t, x, w, sizePt: 9, ...(sKey ? { fontKey: sKey } : {}), ...(s.color ? { color: s.color } : {}) };
@@ -1599,7 +1605,8 @@ function projectDocument(result, settings, apiOrOpts) {
   // בכל הרצה ומוחזר בפלט (חשבונאות גלויה: 0 במסלול המוצר — ה-pipeline מטביע
   // חותמות; >0 רק בקלטים סינתטיים/ישנים, תמיד עם diagnostic לכל נפילה).
   materializeFallbacks = [];
-  const pages = result.pages.map(p => projectPage(p, settings, { measure: runOpts.measure, ...(production ? { mode: 'production' } : {}) }));
+  const measureFor = runOpts.measureFor || createMeasureRegistry(settings);
+  const pages = result.pages.map(p => projectPage(p, settings, { measure: runOpts.measure, measureFor, ...(production ? { mode: 'production' } : {}) }));
   const fallbacks = materializeFallbacks;
   materializeFallbacks = null;
   const profile = runOpts.measure || new MeasureAPI(settings, 'table'); // פרופיל בסיסים בלבד

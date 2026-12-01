@@ -259,9 +259,11 @@ function typeset(rawText, settingsIn, env = {}) {
   // **S12 (REQ-LB-01 impl B):** measure-impl = table (ברירת מחדל — רציפות S1–S11) | font-metrics
   // (טבלאות אמת מגופן רשום — hmtx/cmap/kern/GPOS; registerFont מפורש, אין רשת).
   const api = new MeasureAPI(settings, resolveMeasureImpl(settings));
-  // **תיקון H7 (29.11):** מטמון מודדים פר-משפחה לחותמות ההערות + תמונת
-  // המשפחות הרשומות בפועל (Map family→font; .has לצרכני החותמות).
-  const _famMeasureCache = new Map();
+  // **B-02 (MEASUREAPI-01):** רישום מדידה אחד לכל typeset (מופע MeasureAPI אחד
+  // לכל זוג משפחה+מימוש — מחליף יצירה חוזרת ב-measureWithImpl, בתוכן העניינים,
+  // בחותמות המבניות וב-materialize בלי מטמון גלובלי בין עימודים).
+  const { createMeasureRegistry } = require('./measure-registry');
+  const measureFor = createMeasureRegistry(settings);
   const _registeredFamilies = require('../typography/measure-api').registeredFonts;
   // **S70 (R7-M4):** עטיפת מדידה משותפת עם סימון המימוש. פקטורי הגופן
   // (NOTE_FONT_FACTORS וכו') הם תיקון לטבלה של impl A ('table'); ב-impl B
@@ -291,20 +293,12 @@ function typeset(rawText, settingsIn, env = {}) {
     });
   }
   const measureWithImpl = (t, s, fam) => {
-    // **תיקון H7/side-heading (29.11, פריסת-על P1 — מדידה=דיו):** מדידה
-    // פר-משפחה לחותמות ההערות (דפוס ה-TOC): משפחה רשומה שאינה הגוף ⇒
-    // MeasureAPI נפרדת במימוש font-metrics (hmtx אמת של אותו גופן) —
-    // כך נמדדות הערות-הצד בגופן שמצייר אותן (Hadassah/margin), לא בגוף
-    // המסמך. משפחה לא-רשומה/ריקה ⇒ המודד הכללי (התנהגות קודמת, A/B
-    // בסביבת table זהה-ביטים). מופעים נשמרים במטמון לכל הריצה.
+    // **תיקון H7/side-heading (29.11, פריסת-על P1 — מדידה=דיו) + B-02:** מדידה
+    // פר-משפחה לחותמות ההערות דרך רישום המדידה (measureFor).
     if (fam && String(fam).trim() && String(fam).trim() !== String(settings['body-font'] || '')) {
       const f = String(fam).trim();
       if (_registeredFamilies.has(f)) {
-        let m = _famMeasureCache.get(f);
-        if (!m) {
-          m = new MeasureAPI({ ...settings, 'body-font': f }, 'font-metrics');
-          _famMeasureCache.set(f, m);
-        }
+        const m = measureFor(f, 'font-metrics');
         return m.measureTextWidth(t, s);
       }
     }
@@ -934,17 +928,19 @@ function typeset(rawText, settingsIn, env = {}) {
 
     const measureToc = (t, sz) => api.measureTextWidth(t, sz);
     const lineHToc = (sz) => api.lineHeightPx(sz);
-    // **Iteration-003 (מדידה=רינדור):** מודד לפי משפחה רשומה — שורות ה-TOC
-    // נמדדות בגופן הרמה (כמו rApi במורשת); נפילה שקופה למדידת הגוף.
-    const { MeasureAPI: MeasureAPIToc } = require('../typography/measure-api');
+    // **Iteration-003 (מדידה=רינדור) + B-02 (MEASUREAPI-01):** מודד לפי משפחה רשומה
+    // דרך רישום המדידה פר-typeset — מופע MeasureAPI אחד למשפחה (במקום יצירה לכל מדידה).
     const { registeredFonts: registeredFontsToc } = require('../typography/measure-api');
     const famMeasureCache = new Map();
     const measureOfFamilyToc = (fam) => {
       if (!fam || !registeredFontsToc.has(fam)) return null;
-      if (!famMeasureCache.has(fam)) {
-        famMeasureCache.set(fam, (t, sz) => new MeasureAPIToc({ ...settings, 'body-font': fam }, 'font-metrics').measureTextWidth(t, sz));
+      let fn = famMeasureCache.get(fam);
+      if (!fn) {
+        const m = measureFor(fam, 'font-metrics');
+        fn = (t, sz) => m.measureTextWidth(t, sz);
+        famMeasureCache.set(fam, fn);
       }
-      return famMeasureCache.get(fam);
+      return fn;
     };
     // **D-107 (9b.2):** תוכן כללי — רמות 1–6; תוכן מפורט — רמות 2–6; רמה 7 מוסתרת
     // בשניהם; שניהם פעילים בברירת המחדל. הסינון הקודם (כללי ≤2, מפורט = הכול)
@@ -1607,7 +1603,7 @@ function typeset(rawText, settingsIn, env = {}) {
   // ההחלטות (הצבות, איזונים, פיוס הערות, עיטורים ומספור) ולפני בניית
   // ה-PageModel: ה-materialization צורך חותמות ואינו מודד (מונה הנפילות 0).
   const { stampStructuralGeometry } = require('../layout/structural-stamps');
-  const structuralStamps = stampStructuralGeometry(pages, settings, api);
+  const structuralStamps = stampStructuralGeometry(pages, settings, api, { measureFor });
   eventLog.emit('page-model', 'structural-stamps', { ...structuralStamps.stamped, pages: structuralStamps.pagesStamped });
 
   // ---- **שלב 7 (§§18–22): PageModel יחיד, סופי ו-immutable** ----
@@ -1625,6 +1621,7 @@ function typeset(rawText, settingsIn, env = {}) {
     pages, tokens, settings, contentHashIn: hashIn
   }, {
     measure: api,
+    measureFor,
     ...(resolvedAssetIds && resolvedAssetIds.size ? { assets: { ids: resolvedAssetIds } } : {})
   });
   for (const v of pageModelResult.validation.violations) {

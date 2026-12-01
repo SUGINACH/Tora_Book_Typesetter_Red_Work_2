@@ -92,6 +92,7 @@ function buildPageModel(result, opts = {}) {
   const settings = result.settings;
   const pages = result.pages;
   const measure = opts.measure || null;
+  const measureFor = typeof opts.measureFor === 'function' ? opts.measureFor : null;
   const assetIds = opts.assets && opts.assets.ids instanceof Set ? opts.assets.ids : null;
   const diagnostics = [];
 
@@ -99,7 +100,7 @@ function buildPageModel(result, opts = {}) {
   // ההקרנה צורכת חותמות/LineModel בלבד; אסורה מדידת טקסט — כל חוסר נתון
   // מדווח ב-materializeFallbacks (מנוהל להלן כ-diagnostic + violation), ולא
   // מושחזר/מחושב מחדש במקרין. מוכח בבדיקת s8b (prototype-patch שזורק).
-  const projected = materializeDocument(result, settings, { measure, mode: 'production' });
+  const projected = materializeDocument(result, settings, { measure, measureFor, mode: 'production' });
   // **ביקורת §3.1-6:** חשבונאות גלויה — כל נפילת materialization במסלול הייצור
   // נכנסת ל-diagnostics של המודל ול-violations של האימות (לא רק מונה שקט).
   const materializeFallbacks = projected.materializeFallbacks || [];

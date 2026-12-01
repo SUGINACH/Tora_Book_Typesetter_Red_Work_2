@@ -1,5 +1,23 @@
 # WORKLOG.md — יומן עבודה לפי שלב · Tora Book Typesetter Red
-> כלל: כל שלב מתועד עם מה נעשה, ראיות ובדיקות. עדכון אחרון: **01.12.2026 — B-01 (דווח): המלצות עריכה רק לפי בקשה (opt-in) + ביטול שיתופי ב-Worker + כפתורים ורקע לפי D-134; 6/6 חתימות זהות לבסיס; `no_long shaped` ברירת מחדל 56.7→7.68ש׳ (×7.4).** קודם: **01.12.2026 — שער שלב A עבר (דווח, נבדק על `f8f9bf9`).**
+> כלל: כל שלב מתועד עם מה נעשה, ראיות ובדיקות. עדכון אחרון: **01.12.2026 — B-02 (דווח): רישום מדידה פר-typeset (`core/measure-registry.js`); בניית `MeasureAPI` ירדה מ-~4.5% ל-0.07% מהפרופיל (<0.5%); 6/6 חתימות זהות לבסיס.** קודם: **01.12.2026 — B-01 (`8e22db3`, דווח).**
+
+## 01.12.2026 — B-02: רישום מדידה לכל typeset (`core/measure-registry.js` / MEASUREAPI-01) — דווח
+
+- **מזהה משימה:** `B-02` · **סטטוס:** דווח.
+- **SHA לפני:** `8e22db3` · **SHA אחרי:** קומיט זה (`core/measure-registry.js` חדש, `core/pipeline.js`, `layout/structural-stamps.js`, `core/page-model.js`, `core/materialize.js`, `ISSUE_REGISTRY.md`, `WORKLOG.md`).
+- **סביבה:** Node `v22.23.5`, מכונה `2 vCPU / 7,959 MiB RAM`, דגל heap `--max-old-space-size=6144`, רתמה `verify-kit-v2`.
+- **מה נעשה:** יצירת `createMeasureRegistry(settings)` ב-`core/measure-registry.js` (מופע `MeasureAPI` אחד לכל `(family, impl)` בתוך `typeset` בודד, בלי מטמון גלובלי בין עימודים) והעברת `measureFor` לכל אתרי היצירה החוזרת (`pipeline.js:305, 945`, `structural-stamps.js:39–44` וכל 6 פונקציות החותמת, `page-model.js:94`, `materialize.js:219, 394, 482`).
+- **פרופיל CPU לפני ואחרי (`node --cpu-prof`, `mid_long shaped`):**
+  - לפני (`8e22db3`, `19.01s`): `pipeline.js:945` `3.73%` (`709.8ms`) + `measureOfFamily @ structural-stamps.js:39` `0.75%` (`141.8ms`) = **`4.48%` (`851.6ms`)** (`stampStructuralGeometry` `0.95%` / `180.7ms`).
+  - אחרי (קומיט זה, `18.42s`): `pipeline.js:945` **`0.00%`**, `measureFor @ measure-registry.js:14` **`0.07%` (`12.6ms`)** (< 0.5% שער!), `stampStructuralGeometry` `0.14%` (`25.8ms`, ×7 מהיר יותר).
+- **V-3 (שלושת הקורפוסים × shaped/table) — 6/6 זהות מלאה (64 תווים) לטבלת הבסיס, `contentPreserved=true`:**
+  - `no_long | shaped` (50 עמ׳): `7,435ms`, `353MB` · `layoutHash=dc1810c0…`, `modelSha=1ee8c981…`, `modelHash=6d5d4a93…` (64/64 זהה)
+  - `no_long | table` (50 עמ׳): `3,356ms`, `225MB` · `layoutHash=dc1810c0…`, `modelSha=aae6db76…`, `modelHash=891932e9…` (64/64 זהה)
+  - `mid_long | shaped` (129 עמ׳): `15,113ms` (לפני `16,395ms`), `793MB` · `layoutHash=bf498be1…`, `modelSha=19a13caa…`, `modelHash=24adec57…` (64/64 זהה)
+  - `mid_long | table` (129 עמ׳): `6,463ms` (לפני `7,292ms`), `418MB` · `layoutHash=4863d784…`, `modelSha=8c11a8b1…`, `modelHash=ea448b10…` (64/64 זהה)
+  - `very_long | shaped` (658 עמ׳): `97,734ms` (לפני `99,924ms`), `2,410MB` · `layoutHash=b4f5159f…`, `modelSha=2e0b29b8…`, `modelHash=815d4c01…` (64/64 זהה)
+  - `very_long | table` (658 עמ׳): `36,640ms` (לפני `40,871ms`), `1,418MB` · `layoutHash=bf890192…`, `modelSha=bd924f11…`, `modelHash=5ea08cbc…` (64/64 זהה)
+- **V-7:** לא נדרש (זהה-פלט; 6/6 חתימות זהות).
 
 ## 01.12.2026 — B-01: המלצות עריכה רק לפי בקשה (opt-in) + Worker + ביטול שיתופי (D-134 / REC-AUTO-01) — דווח
 
