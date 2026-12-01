@@ -195,12 +195,14 @@ function handleImportProjectZip(msg, post) {
     const u8 = msg.bytes instanceof ArrayBuffer ? new Uint8Array(msg.bytes) : (msg.bytes && msg.bytes.byteLength != null
       ? new Uint8Array(msg.bytes.buffer, msg.bytes.byteOffset, msg.bytes.length) : null);
     if (!u8 || !u8.length) {
-      post({ type: 'import-project-zip-result', jobId: msg.jobId, ok: false, error: 'no-bytes' });
+      post({ type: 'import-project-zip-result', jobId: msg.jobId, ok: false, error: 'no-bytes', message: 'פתיחת הפרויקט נכשלה: הקובץ ריק.' });
       return;
     }
     const res = importProjectZip(u8);
     if (!res || res.ok !== true) {
-      post({ type: 'import-project-zip-result', jobId: msg.jobId, ok: false, error: res && res.error ? res.error : 'unknown' });
+      // **F-04:** הקוד הטכני (error) לאבחון + המשפט העברי (message) למשתמש
+      post({ type: 'import-project-zip-result', jobId: msg.jobId, ok: false, error: res && res.error ? res.error : 'unknown',
+        message: res && res.message ? res.message : 'פתיחת הפרויקט נכשלה: החבילה אינה קריאה.' });
       return;
     }
     // docAssets: מערך {path,bytes} — הבתים מועתקים ל-Uint8Array טהור לפני
@@ -208,7 +210,8 @@ function handleImportProjectZip(msg, post) {
     const docAssets = (res.docAssets || []).map(a => ({ path: String(a.path), bytes: new Uint8Array(a.bytes) }));
     post({ type: 'import-project-zip-result', jobId: msg.jobId, ok: true, text: res.text, settings: res.settings, extensions: res.extensions || null, theme: res.theme || null, docAssets, ...(res.assetIssues && res.assetIssues.length ? { assetIssues: res.assetIssues } : {}), unknownKeys: res.unknownKeys || [], issues: res.issues || [] });
   } catch (e) {
-    post({ type: 'import-project-zip-result', jobId: msg.jobId, ok: false, error: e && e.message ? e.message : String(e) });
+    post({ type: 'import-project-zip-result', jobId: msg.jobId, ok: false, error: e && e.message ? e.message : String(e),
+      message: 'פתיחת הפרויקט נכשלה: שגיאה פנימית בפענוח החבילה.' });
   }
 }
 

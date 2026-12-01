@@ -39,6 +39,7 @@ const { buildCaretMap } = require('./caret-map');
 // חיים בתהליך הראשי (מקור בתים אחד) ומועברים לעימוד/ייצוא דרך ה-resolver
 // הקנוני (transport מאומת זהות-תוכן; זהה נכס = אותו assetId במודל וב-PDF).
 const { AssetResolver } = require('../engine/assets/asset-resolver');
+const { admitDocumentImage } = require('../engine/assets/document-image-admission'); // **F-04:** שער קבלה אחד לתמונות המסמך
 
 const TABS = [
   { id: 'editor', label: '✍️ עורך' },
@@ -93,19 +94,41 @@ function createApp(doc, opts = {}) {
   // והתצוגה/ייצוא ה-HTML פותרים אותם ל-data:URI מאותו מקור — מקור בתים אחד.
   const docAssetBytes = new Map(); // resourcePath → Uint8Array
   let docAssetResolver = new AssetResolver();
+  // **F-04:** מטמון data:URI לפי זהות מערך הבתים — בעבר כל הקרנת עמוד קידדה
+  // מחדש את התמונה ל-base64 (תמונה של 30MB ⇒ מחרוזת 40MB בכל ציור). WeakMap:
+  // בתים שהוחלפו/נמחקו משתחררים יחד עם ה-URI שלהם.
+  const docAssetUriCache = new WeakMap();
+  /** סוג MIME לפי חתימת התוכן (לא לפי הסיומת) — אותו מקור כמו המדידה. */
+  function imageMimeOf(u8, ref) {
+    if (u8.length >= 4 && u8[0] === 0x89 && u8[1] === 0x50 && u8[2] === 0x4E && u8[3] === 0x47) return 'image/png';
+    if (u8.length >= 3 && u8[0] === 0xFF && u8[1] === 0xD8 && u8[2] === 0xFF) return 'image/jpeg';
+    if (u8.length >= 4 && u8[0] === 0x47 && u8[1] === 0x49 && u8[2] === 0x46) return 'image/gif';
+    if (u8.length >= 2 && u8[0] === 0x42 && u8[1] === 0x4D) return 'image/bmp';
+    if (u8.length >= 12 && u8[8] === 0x57 && u8[9] === 0x45 && u8[10] === 0x42 && u8[11] === 0x50) return 'image/webp';
+    const m = /\.([a-z0-9]+)$/i.exec(String(ref));
+    const ext = m ? m[1].toLowerCase() : '';
+    return ext === 'png' ? 'image/png' : (ext === 'jpg' || ext === 'jpeg') ? 'image/jpeg' : 'application/octet-stream';
+  }
   function resolveDocumentAssetUri(ref) {
     try {
       const b = docAssetBytes.get(String(ref));
       if (!b || !b.length) return null;
-      const m = /\.([a-z0-9]+)$/i.exec(String(ref));
-      const ext = m ? m[1].toLowerCase() : '';
-      const mime = ext === 'png' ? 'image/png' : (ext === 'jpg' || ext === 'jpeg') ? 'image/jpeg' : 'application/octet-stream';
-      let bin = '';
       const u8 = b instanceof Uint8Array ? b : new Uint8Array(b);
+      const cached = docAssetUriCache.get(b);
+      if (cached) return cached;
+      let bin = '';
       const CH = 0x8000;
       for (let i = 0; i < u8.length; i += CH) bin += String.fromCharCode.apply(null, u8.subarray(i, i + CH));
-      return `data:${mime};base64,${btoa(bin)}`;
+      const uri = `data:${imageMimeOf(u8, ref)};base64,${btoa(bin)}`;
+      docAssetUriCache.set(b, uri);
+      return uri;
     } catch (e) { return null; }
+  }
+  /** **F-04:** סך הבתים של תמונות המסמך הרשומות (לתקרת ההעברה ל-Worker). */
+  function documentAssetBytesTotal() {
+    let n = 0;
+    for (const b of docAssetBytes.values()) n += (b && b.length) || 0;
+    return n;
   }
   /** שם בטוח וייחודי תחת images/ (שימור שם המשתמש; מניעת התנגשות ודריסה). */
   function uniqueImageResourcePath(fileName) {
@@ -138,6 +161,9 @@ function createApp(doc, opts = {}) {
       const bytes = new Uint8Array(await file.arrayBuffer());
       if (!bytes.length) { status.setNotice('הוספת תמונה נכשלה: הקובץ ריק'); return; }
       const resourcePath = uniqueImageResourcePath(name);
+      // **F-04:** שער הקבלה (פורמט לפי תוכן, ממדים, סך הבתים) — לפני הרישום
+      const adm = admitDocumentImage(resourcePath, bytes, documentAssetBytesTotal());
+      if (!adm.ok) { status.setNotice(`הוספת תמונה נכשלה: ${adm.reason}.`); return; }
       const added = docAssetResolver.addBytes(resourcePath, bytes);
       if (!added || added.ok === false) {
         status.setNotice('הוספת תמונה נכשלה: ' + (added && added.message ? added.message : 'נכס לא חוקי'));
@@ -162,7 +188,9 @@ function createApp(doc, opts = {}) {
    */
   function setDocumentAssets(assets) {
     const skipped = [];
+    const rejected = []; // **F-04:** {path, code, message} — נדחו בשער הקבלה (מוצהר למשתמש)
     let registered = 0;
+    let usedBytes = 0;
     try { docAssetBytes.clear(); docAssetResolver = new AssetResolver(); } catch (e) { /* best-effort */ }
     for (const a of (Array.isArray(assets) ? assets : [])) {
       try {
@@ -170,13 +198,21 @@ function createApp(doc, opts = {}) {
         const b = a && a.bytes;
         const u8 = b instanceof Uint8Array ? b : (b && b.byteLength != null ? new Uint8Array(b) : null);
         if (!p || !u8 || !u8.length || !/^images\/[A-Za-z0-9א-ת._-]+$/.test(p)) { skipped.push(p || '(ריק)'); continue; }
+        const adm = admitDocumentImage(p, u8, usedBytes);
+        if (!adm.ok) { skipped.push(p); rejected.push({ path: p, code: adm.code, message: adm.message }); continue; }
         const added = docAssetResolver.addBytes(p, u8);
         if (!added || added.ok === false) { skipped.push(p); continue; }
         docAssetBytes.set(p, u8);
+        usedBytes += u8.length;
         registered++;
       } catch (e) { skipped.push(String(a && a.path || '(שגיאה)')); }
     }
-    return { registered, skipped };
+    return { registered, skipped, rejected };
+  }
+  /** **F-04:** תקציר עברי לתמונות שנדחו — ההודעה המלאה של הראשונה + מספר השאר. */
+  function rejectedImagesNote(rejected) {
+    if (!rejected || !rejected.length) return '';
+    return ` · ${rejected[0].message}${rejected.length > 1 ? ` (ועוד ${rejected.length - 1} תמונות לא נטענו)` : ''}`;
   }
 
   /**
@@ -197,7 +233,7 @@ function createApp(doc, opts = {}) {
       const res = await engine.requestImportProject({ bytes });
       if (!res || res.ok !== true) {
         status.setEngineState('idle');
-        status.setNotice('פתיחת הפרויקט נכשלה: ' + (res && res.error ? res.error : 'חבילה לא מוכרת'));
+        status.setNotice(`${(res && res.message) || 'פתיחת הפרויקט נכשלה: החבילה אינה מוכרת.'} המסמך הנוכחי לא שונה.`);
         return false;
       }
       // נכסי התמונה קודם — העימוד שאחרי ההחלה צריך אותם ב-resolver
@@ -220,12 +256,25 @@ function createApp(doc, opts = {}) {
         ? ` · תמונות: ${assetsRes.registered} נטענו${assetsRes.skipped.length ? `, ${assetsRes.skipped.length} דולגו` : ''}`
         : (assetsRes.skipped.length ? ` · תמונות: ${assetsRes.skipped.length} דולגו` : '');
       const issueNote = (res.assetIssues && res.assetIssues.length) ? ` · אזהרות נכסים: ${res.assetIssues.length}` : '';
-      status.setNotice(`הפרויקט נפתח${fileName ? ` («${fileName}»)` : ''}${assetNote}${issueNote} — מעומד כעת.`);
+      // **F-04/F-07:** הרחבות פגומות וערכי הגדרות שהוחזרו לברירת מחדל — מוצהרים, לא שקטים
+      const extErr = res.extensions && res.extensions.ok === false
+        ? ` · ההרחבות שבחבילה לא נטענו${res.extensions.errors && res.extensions.errors[0] && res.extensions.errors[0].message ? ` (${res.extensions.errors[0].message})` : ''}`
+        : '';
+      const reverted = Array.isArray(res.issues) ? res.issues.filter(i => i && i.action === 'reverted-to-default') : [];
+      const setIssues = reverted.length
+        ? ` · ${reverted.length} ערכי הגדרות לא חוקיים הוחזרו לברירת המחדל (${reverted.slice(0, 3).map(i => i.key).join(', ')}${reverted.length > 3 ? '…' : ''})`
+        : '';
+      status.setNotice(`הפרויקט נפתח${fileName ? ` («${fileName}»)` : ''}${assetNote}${issueNote}${rejectedImagesNote(assetsRes.rejected)}${extErr}${setIssues} — מעומד כעת.`);
       onExplicitRetypeset(); // הצג מיידית
       return true;
     } catch (e) {
       status.setEngineState('idle');
-      status.setNotice('פתיחת הפרויקט נכשלה: ' + (e && e.message ? e.message : String(e)));
+      // **F-04:** כשל מהעובד מגיע כדחייה עם ההודעה העברית (userMessage) — היא
+      // נאמרת לפני כל החלה, ולכן המסמך הנוכחי לא שונה. כשל אחר — הודעה עברית
+      // והקוד הטכני בסוגריים (לאבחון).
+      status.setNotice(e && e.userMessage
+        ? `${e.userMessage} המסמך הנוכחי לא שונה.`
+        : `פתיחת הפרויקט נכשלה: שגיאה פנימית (${e && e.message ? e.message : String(e)}).`);
       return false;
     }
   }
@@ -1034,16 +1083,23 @@ function createApp(doc, opts = {}) {
    * העימוד המיידי של 'open' רואה אותם. פתיחת ייבוא חדשה מחליפה את נכסי המסמך
    * (אין השארות מהמסמך הקודם) — אותו דפוס כמו openProjectZipFile. */
   function importDocxFile(bytes, fileName) {
-    const res = importDocx(bytes, fileName);
+    // **F-04:** קלט עוין שגרם לחריגה לא צפויה — הודעה עברית, והמסמך הנוכחי נשאר
+    // (הפענוח קודם לכל החלה).
+    let res;
+    try { res = importDocx(bytes, fileName); } catch (e) {
+      status.setNotice(`ייבוא הקובץ נכשל: שגיאה פנימית (${e && e.message ? e.message : String(e)}). המסמך הנוכחי לא שונה.`);
+      return false;
+    }
     if (res.ok) {
+      let rejNote = '';
       if (Array.isArray(res.assets) && res.assets.length) {
-        setDocumentAssets(res.assets);
+        rejNote = rejectedImagesNote(setDocumentAssets(res.assets).rejected); // **F-04:** תמונות שנדחו — מוצהרות
       } else {
         // ייבוא ללא תמונות — ניקוי נכסי המסמך הקודם (המסמך מוחלף כולו)
         try { docAssetBytes.clear(); docAssetResolver = new AssetResolver(); } catch (e) { /* best-effort */ }
       }
       onDocumentAction('open', res.text); // נתיב מיידי (progress מוצג)
-      status.setNotice(res.message);
+      status.setNotice(res.message + rejNote);
     } else {
       status.setNotice(res.message); // «פורמט לא נתמך» — לא נטען, לא קורס
     }

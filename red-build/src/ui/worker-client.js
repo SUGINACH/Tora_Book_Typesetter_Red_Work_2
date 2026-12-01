@@ -118,7 +118,14 @@ class WorkerEngineClient {
       // **S6.0 (R8-L1):** כשל של עבודת צד (register-font-result וכו') נדחה
       // כעת — בעבר נפתר בהצלחה עם {ok:false} ואיש לא בדק (רישום גופן
       // שנכשל נחשב "הצלחה" ⇒ מדידה בפולבק בלי דיווח).
-      else if (m.ok === false) p.reject(new Error(`side-job: ${m.error || m.message || 'failed'}`));
+      else if (m.ok === false) {
+        // **F-04:** ההודעה העברית של העובד (message) מוצמדת לשגיאה — הצרכן מציג
+        // אותה במקום הקוד הטכני; הקוד נשאר ב-message/code לאבחון (תאימות).
+        const err = new Error(`side-job: ${m.error || m.message || 'failed'}`);
+        if (m.message) err.userMessage = String(m.message);
+        if (m.error) err.code = String(m.error);
+        p.reject(err);
+      }
       else p.resolve(m);
       return;
     }
