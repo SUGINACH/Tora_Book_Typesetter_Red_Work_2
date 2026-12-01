@@ -1,5 +1,6 @@
 // src/engine/core/materialize.js — **שלב 8 (§4.1): materialization חד-פעמי של הגאומטריה**
 'use strict';
+const { fnMarkerBodySizePt, fnMarkerRisePx } = require('../typography/note-marker-style'); // D-02 (N-6)
 const { isImudProfile } = require('../layout/page-templates'); // **C-09 / D-131:** מקור יחיד לפרופיל (במקום בדיקת _layout-profile/_imudRaw)
 
 /**
@@ -566,10 +567,14 @@ function projectPage(page, settings, apiOrOpts) {
   // **Iteration-003 (מילת-חלון):** בסיס מילת החלון — 2px מתחת לבסיס שורת
   // הטקסט (כמו winBase=baseY+2 במקרן המורשת; נמדע בייחוס: חלון 155.25
   // מול שורה 153.75). נקבע כאן — אחרי שבסיסי השורות חושבו.
+  // **D-02 (N-6):** סמן בכתב עילי — בסיס המילה מוגבה מעל בסיס השורה (שני המקרנים
+  // קוראים baselineY של המילה). הדגל הזמני נמחק — אינו חלק מהמודל.
+  const supRisePx = fnMarkerRisePx(settings);
   for (const ln of (out.lines || [])) {
     if (!ln.words) continue;
     for (const w of ln.words) {
       if (w.__window && ln.baselineY != null) w.baselineY = ln.baselineY + 2;
+      if (w.__sup) { if (ln.baselineY != null && supRisePx > 0) w.baselineY = Math.round((ln.baselineY - supRisePx) * 1000) / 1000; delete w.__sup; }
     }
   }
 
@@ -635,7 +640,7 @@ function projectStampedRows(n, x, w, yTop, opts) {
   const prefix = [];
   if (isCont && Number(n.contMarkW) > 0) prefix.push({ text: NM.CONTINUATION_MARK, w: glyph(n.contMarkW) });
   const mkTxt = noteMarkerOf(n, { 'footnote-marker-style': null });
-  if (mkTxt && Number(n.markerW) > 0) prefix.push({ text: scrubPUAText(mkTxt), w: glyph(n.markerW), mk: true });
+  if (mkTxt && Number(n.markerW) > 0) prefix.push({ text: scrubPUAText(mkTxt), w: glyph(n.markerW), mk: true, ...(Number(n.markerSizePt) > 0 ? { sizePt: Number(n.markerSizePt) } : {}) });
   if (!isCont && n.counterMark != null && String(n.counterMark) !== '' && Number(n.counterMarkW) > 0) {
     prefix.push({ text: scrubPUAText(String(n.counterMark)), w: glyph(n.counterMarkW) });
   }
@@ -712,7 +717,7 @@ function projectStampedRows(n, x, w, yTop, opts) {
     else cursor = gx + gw; // 'right' — היסטורי (מרזב תחתון)
     for (const t of live) {
       cursor -= t.w;
-      const wd = { text: t.text, x: cursor, w: t.w, sizePt, baselineY, fontKey: opts.fontKey,
+      const wd = { text: t.text, x: cursor, w: t.w, sizePt: t.sizePt || sizePt, baselineY, fontKey: opts.fontKey,
         ...(t.mk ? { mk: true } : {}), ...(opts.color ? { color: opts.color } : {}) };
       wds.push(wd);
       flat.push(wd);
@@ -1333,7 +1338,9 @@ function projectLine(ln, colX, y, colW, settings, measure, align, production, re
   // הסמן הוצג גדול מכפי שנמדד וגלש מהטור (נמדד +8px; ברינדור הזרימה הישן
   // נבלע בשבירת-שורה שקטה בתוך תיבת השורה). כאן היא מפוצלת לפי מבנה
   // הפרגמנטים: חלק הטקסט בגודל השורה, הסמן בגודל הרישום — כפי שנמדד.
-  const fnSizePt = Number(settings['f-note-body-size-pt']) || 8;
+  const fnSizePt = fnMarkerBodySizePt(settings); // D-02 (N-6): גודל הסמן בגוף — מקור יחיד
+  const fnRisePx = fnMarkerRisePx(settings); // D-02: כתב עילי (0 בברירת המחדל)
+  const mkExtra = fnRisePx > 0 ? { mk: true, __sup: true } : { mk: true };
   // **TYP-SHAPING-01 שלב E (אופט-אין):** רשומות ה-glyph המעוצבות של השורה
   // (מנוע השורות, שלב D) נקשרות למילות ה-PageModel — המקרינים צורכים
   // מהמודל בלבד (חוזה שלב E/F). ללא measure-impl='shaped' — אפס שינוי.
@@ -1483,7 +1490,7 @@ function projectLine(ln, colX, y, colW, settings, measure, align, production, re
           // מעוצבים — נמדדים כאטום; רק תיבות טקסט נושאות רשומה)
           const sgPiece = f.kind === 'text' ? shapedOfBoxes([f.itemId]) : null;
           if (f.kind === 'noteMarker' && f.advance > 0) {
-            emitWord(pieces[j], f.advance, fnSizePt, sgPiece ? { mk: true, sg: sgPiece } : { mk: true });
+            emitWord(pieces[j], f.advance, fnSizePt, sgPiece ? { ...mkExtra, sg: sgPiece } : mkExtra);
           } else {
             const inlEx = inlineFontExtraOf([f], sgPiece);
             emitWord(pieces[j], f.advance, eff, sgPiece ? { sg: sgPiece } : inlEx);
@@ -1508,7 +1515,7 @@ function projectLine(ln, colX, y, colW, settings, measure, align, production, re
         const inlSplit = inlineFontExtraOf(textFrags, sgSplit);
         emitWord(txtTxt, txtW, eff, sgSplit ? { sg: sgSplit } : inlSplit);
         cursor -= mkW;
-        emitWord(mkTxt, mkW, fnSizePt, { mk: true });
+        emitWord(mkTxt, mkW, fnSizePt, mkExtra);
       } else {
         cursor -= widths[i];
         // **S68:** סמן גודל פר-מילה רק כשהוא שונה מגודל השורה — שורות רגילות

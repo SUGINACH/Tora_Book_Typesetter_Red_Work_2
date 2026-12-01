@@ -270,8 +270,10 @@ const DISPOSITIONS = {
   // ניצל רק בזכות ה-default-branch של markerFor). כעת ui-state — נשמר
   // להצגה, לא מזהם את ה-enum.
   'note-marker-type': { kind: 'ui-state', reason: 'סוג הסמן (super) — עניין העלאת-בסיס ברינדור, לא סגנון מספור; הסגנון מגיע מ-note-numbering-style' },
-  'note-marker-size': { kind: 'ui-state', reason: 'גודל מילת-הסמן בגוף (ברירת מחדל 8) — מיושם בפרויקטור ה-legacy (S4.20/EXT-17)', issue: 'EXT-17' },
-  'note-listing-num-size': { kind: 'ui-state', reason: 'גודל סמן הרישום ברשימת ההערות — מיושם בפרויקטור ה-legacy — S4.20/EXT-17' },
+  // **D-02 (N-6):** גודל הסמן בגוף — מפתח רשום. גודל הסמן ברשימה נשאר נתון: האתר מציג
+  // אותו בגודל גוף ההערה (ברירת המחדל 0 = כמו גוף ההערה, C-09/D-131 — ערכי האתר גוברים).
+  'note-marker-size': { kind: 'mapped', to: 'footnote-marker-body-size-pt', transform: parseFloat, reason: 'D-02: גודל מילת-הסמן בגוף (ברירת מחדל 8) — מפתח רשום' },
+  'note-listing-num-size': { kind: 'ui-state', reason: 'D-02: גודל הסמן ברשימת ההערות — במקור 8; באתר (ברירת המחדל) כמו גוף ההערה. הבחירה בלוח: footnote-marker-list-size-pt' },
   'note-num-separator': { kind: 'ui-state', reason: 'המפריד אחרי מספר ההערה (ברירת מחדל .) — מיושם ב-markerWord — S4.20/EXT-17; Iteration-003: נצרך גם ב-markerFor(hebrew) של המאוחד' },
   // **Iteration-003 (legacy parity — נמדד בייחוס):** המנוע הישן אינו מצייר חוט
   // מפריד מעל מרזב ההערות (עמודי ההערות ב-PDF הייחוס נפתחים ישירות בסמן,

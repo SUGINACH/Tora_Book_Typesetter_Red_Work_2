@@ -2314,6 +2314,48 @@ const BINDINGS = [
     "note": "Iteration-003: 'hebrew' = גימטריה+מפריד (כמו המקור — markerWord); 'hebrew-geresh' = מוסכמת הגיליון (בחירה מפורשת)"
   },
   {
+    "id": "footnote-marker-superscript",
+    "control": "chk-fn-marker-sup",
+    "panel": "הערות שוליים וסיום",
+    "panelKey": "NOTES",
+    "labelHe": "סמן הערה בגוף — כתב עילי",
+    "type": "bool",
+    "def": false,
+    "enum": null,
+    "min": null,
+    "max": null,
+    "step": null,
+    "note": "D-02 / N-6: סמן ההערה בגוף בכתב עילי — מוגבה ב-0.35em של גודל הגוף, בתצוגה וב-PDF; כבוי = על קו הבסיס, כמו היום"
+  },
+  {
+    "id": "footnote-marker-body-size-pt",
+    "control": "rng-fn-marker-body-size",
+    "panel": "הערות שוליים וסיום",
+    "panelKey": "NOTES",
+    "labelHe": "גודל סמן ההערה בגוף (pt)",
+    "type": "number",
+    "def": 8,
+    "enum": null,
+    "min": 5,
+    "max": 16,
+    "step": 0.5,
+    "note": "D-02 / N-6: גודל הסמן בגוף הטקסט (pt) — note-marker-size של המקור (8); נמדד לפני השבירה. עד D-02 — f-note-body-size-pt שלא היה ברישום (נפילה ל-8)"
+  },
+  {
+    "id": "footnote-marker-list-size-pt",
+    "control": "rng-fn-marker-list-size",
+    "panel": "הערות שוליים וסיום",
+    "panelKey": "NOTES",
+    "labelHe": "גודל סמן ההערה ברשימה (pt; 0 = כמו גוף ההערה)",
+    "type": "number",
+    "def": 0,
+    "enum": null,
+    "min": 0,
+    "max": 16,
+    "step": 0.5,
+    "note": "D-02 / N-6: גודל הסמן ברשימת ההערות (pt); 0 = כמו גוף ההערה, כמו היום. הסמן וגוף ההערה באותה שורה"
+  },
+  {
     "id": "footnote-reset-policy",
     "control": "sel-fn-reset",
     "panel": "הערות שוליים וסיום",

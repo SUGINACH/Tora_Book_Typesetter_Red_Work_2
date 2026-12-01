@@ -290,6 +290,9 @@ function renderModelLine(ml, doc, relX, relY, sctx) {
     span.style.position = 'absolute';
     span.style.left = `${px2(wd.x - ml.x)}px`;
     span.style.top = '0';
+    // **D-02 (N-6):** סמן בכתב עילי — אותה הגבהה כמו ב-PDF (בסיס המילה מעל בסיס השורה).
+    // נתיב הגליפים (wd.sg) כבר קורא את baselineY של המילה.
+    if (wd.mk && !wd.sg && wd.baselineY != null && ml.baselineY != null) span.style.top = `${px2(wd.baselineY - ml.baselineY)}px`;
     span.style.whiteSpace = 'pre';
     if (wd.sizePt != null) span.style.fontSize = `${px2(wd.sizePt * PT_TO_PX)}px`;
     const fam = familyOf(wd.fontKey);

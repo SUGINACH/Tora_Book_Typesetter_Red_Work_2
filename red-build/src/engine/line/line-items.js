@@ -1,5 +1,6 @@
 // src/engine/line/line-items.js — LineItem contract קנוני + בנאי הרצף (שלב 4, §4.1-1..3)
 'use strict';
+const { fnMarkerBodySizePt } = require('../typography/note-marker-style'); // D-02 (N-6)
 
 /**
  * **חוזה:** spec/00 §4.1-1 — "Line Item contract אחיד: box/glue/penalty או ייצוג
@@ -85,7 +86,7 @@ function baseStyleOf(settings, kind, level) {
     lineHeight: (kind === 'heading' && level === 3)
       ? H3_CONTRACT_LINE_HEIGHT
       : headingPitch,
-    fnSize: Number.isFinite(s['f-note-body-size-pt']) ? s['f-note-body-size-pt'] : 8,
+    fnSize: fnMarkerBodySizePt(s), // D-02 (N-6)
     family,
     defaultFamily: s['body-font'] || null,
     ...(prof ? { familyFactor: prof.factor, familyUnknownFloor: prof.floor } : {})
@@ -127,7 +128,7 @@ function buildLineSequences(model, ctx = {}) {
   const base = {
     bodySize: Number.isFinite(settings['body-font-size-pt']) ? settings['body-font-size-pt'] : 12,
     lineHeight: Number.isFinite(settings['body-line-height']) ? settings['body-line-height'] : 1.34,
-    fnSize: Number.isFinite(settings['f-note-body-size-pt']) ? settings['f-note-body-size-pt'] : 8,
+    fnSize: fnMarkerBodySizePt(settings), // D-02 (N-6)
     defaultFamily: settings['body-font'] || null
   };
   const sequences = [];
@@ -158,7 +159,7 @@ function buildLineSequences(model, ctx = {}) {
   const fnBase = {
     bodySize: Number.isFinite(settings['f-note-body-size-pt']) ? settings['f-note-body-size-pt'] : 8,
     lineHeight: 1.2,
-    fnSize: Number.isFinite(settings['f-note-body-size-pt']) ? settings['f-note-body-size-pt'] : 8,
+    fnSize: fnMarkerBodySizePt(settings), // D-02 (N-6)
     defaultFamily: settings['f-note-body-font'] || settings['body-font'] || null
   };
   for (const note of (model.notes || [])) {
@@ -200,7 +201,7 @@ function buildContainerSequence(cont, ctx = {}, opts = {}) {
   const base = opts.base || {
     bodySize: Number.isFinite(settings['body-font-size-pt']) ? settings['body-font-size-pt'] : 12,
     lineHeight: Number.isFinite(settings['body-line-height']) ? settings['body-line-height'] : 1.34,
-    fnSize: Number.isFinite(settings['f-note-body-size-pt']) ? settings['f-note-body-size-pt'] : 8,
+    fnSize: fnMarkerBodySizePt(settings), // D-02 (N-6)
     defaultFamily: settings['body-font'] || null
   };
   const blockId = cont.id;

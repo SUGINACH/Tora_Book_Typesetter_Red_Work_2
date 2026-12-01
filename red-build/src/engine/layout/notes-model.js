@@ -1,5 +1,6 @@
 // src/engine/layout/notes-model.js — שלב 6 פרוסה 2: מודל הערות מאוחד (חוזה מקור/עוגן + מדידה קנונית)
 'use strict';
+const { fnMarkerListSizePt } = require('../typography/note-marker-style'); // D-02 (N-6)
 const { isImudProfile } = require('./page-templates'); // **C-09 / D-131:** מקור יחיד לפרופיל (במקום בדיקת _layout-profile/_imudRaw)
 
 /**
@@ -261,7 +262,11 @@ function stampNote(note, settings, measure, kind, opts = {}) {
   const mFam = (t, s) => (fam ? measure(t, s, fam) : measure(t, s));
   const spaceW = mFam(' ', mCtx.sizePt) * mCtx.factor;
   const mkTxt = note.marker != null && String(note.marker) !== '' ? String(note.marker) : '';
-  const mkGlyphW = mkTxt ? mFam(mkTxt, mCtx.sizePt) * mCtx.factor : 0;
+  // **D-02 (N-6):** גודל הסמן ברשימת ההערות (הערות שוליים וסיום) — נפרד מגוף ההערה;
+  // 0 = כמו גוף ההערה (כמו היום). הסמן וגוף ההערה נשארים באותה שורה (קידומת שורה 0).
+  const listKind = kind === NOTE_KINDS.FOOTNOTE || kind === NOTE_KINDS.ENDNOTE;
+  const mkSizePt = listKind ? fnMarkerListSizePt(settings, mCtx.sizePt) : mCtx.sizePt;
+  const mkGlyphW = mkTxt ? mFam(mkTxt, mkSizePt) * mCtx.factor : 0;
   const markerW = mkTxt ? mkGlyphW + spaceW : 0;
   const isCont = note.isContinuation === true || note.mode === 'split-rest';
   const contMarkW = isCont ? mFam(CONTINUATION_MARK, mCtx.sizePt) * mCtx.factor + spaceW : 0;
@@ -289,6 +294,7 @@ function stampNote(note, settings, measure, kind, opts = {}) {
     note.imageCount = imageUnits.size;
   }
   note.markerW = markerW ? Math.round(markerW * 1000) / 1000 : 0;
+  if (mkSizePt !== mCtx.sizePt) note.markerSizePt = mkSizePt; else delete note.markerSizePt; // D-02
   note.markerGlyphW = mkGlyphW ? Math.round(mkGlyphW * 1000) / 1000 : 0;
   note.contMarkW = contMarkW ? Math.round(contMarkW * 1000) / 1000 : 0;
   note.counterMarkW = counterMarkW ? Math.round(counterMarkW * 1000) / 1000 : 0;
