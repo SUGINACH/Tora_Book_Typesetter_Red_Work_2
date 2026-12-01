@@ -1,5 +1,31 @@
 # WORKLOG.md — יומן עבודה לפי שלב · Tora Book Typesetter Red
-> כלל: כל שלב מתועד עם מה נעשה, ראיות ובדיקות. עדכון אחרון: **01.12.2026 — B-03 (דווח): מפתחות מטמון זולים ב-`measure-api.js` (`_itemCacheKey` ירד מ-10.43% ל-4.12% מהפרופיל; `very_long shaped` 97.7→88.2ש׳, `table` 36.6→31.0ש׳); 6/6 חתימות זהות לבסיס.** קודם: **01.12.2026 — B-02 (`44aeb41`, דווח).**
+> כלל: כל שלב מתועד עם מה נעשה, ראיות ובדיקות. עדכון אחרון: **01.12.2026 — B-04 (דווח): הקפאה עמוקה רק במצב אימות (`env.verifyImmutability`); GC ירד מ-`3,690ms` (21.78%) ל-`3,176ms` (20.19%), `*Freeze*` מ-4.51% ל-2.33%; `very_long shaped` 88.2→83.0ש׳; הרצת `verifyImmutability=true` עברה בלי חריגות; 6/6 חתימות זהות לבסיס.** קודם: **01.12.2026 — B-03 (`2041117`, דווח).**
+
+## 01.12.2026 — B-04: הקפאה עמוקה רק במצב אימות (`verifyImmutability`) — דווח
+
+- **מזהה משימה:** `B-04` · **סטטוס:** דווח.
+- **SHA לפני:** `2041117` · **SHA אחרי:** קומיט זה (`typography/measure-api.js`, `typography/shaped-run.js`, `typography/harfbuzz-shaper.js`, `core/pipeline.js`, `WORKLOG.md`).
+- **סביבה:** Node `v22.23.5`, מכונה `2 vCPU / 7,959 MiB RAM`, דגל heap `--max-old-space-size=6144`, רתמה `verify-kit-v2`.
+- **מה נעשה:**
+  - `typography/measure-api.js`: הוספת `setVerifyImmutability`/`getVerifyImmutability` (ברירת מחדל `false`); `_deepFreeze` מבצע `Object.freeze` לרמה העליונה בלבד כברירת מחדל, והקפאה עמוקה רקורסיבית מלאה רק כש-`verifyImmutability === true`.
+  - `typography/shaped-run.js`: הוספת `setVerifyImmutability`/`getVerifyImmutability`, התניית `deepFreeze` בדגל האימות, והתאמת `isShapedRun` לבדיקת `isDeepFrozen` במצב אימות מול `Object.isFrozen` בברירת מחדל.
+  - `typography/harfbuzz-shaper.js`: התניית `deepFreeze` של `ShapedTextItem` ב-`getVerifyImmutability()`.
+  - `core/pipeline.js`: עטיפת `typeset` סביב `_typesetCore` להפעלת `env.verifyImmutability === true` על שני המודולים ושחזור דטרמיניסטי ב-`finally`.
+- **אימות מצב `verifyImmutability` (מחוץ לריפו):**
+  - בדיקת הקפאה שטוחה מול עמוקה ב-`measureItem`: בברירת מחדל `topFrozen=true, inkBoundsFrozen=false`; במצב אימות `topFrozen=true, inkBoundsFrozen=true`.
+  - הרצה מלאה עם `env.verifyImmutability = true` (מאמת גם את בטיחות המטמון של B-03): `no_long shaped` (`7,012ms`), `no_long table` (`2,208ms`), `mid_long shaped` (`13,243ms`), `mid_long table` (`7,438ms`) — **0 חריגות מוטציה**, כל החתימות (64 תווים) זהות לבסיס, ושחזור הדגל ל-`false` ב-`finally` מאומת.
+- **זמן GC ו-Freeze לפני ואחרי (`node --cpu-prof` + `--trace-gc`, `mid_long shaped`):**
+  - לפני (`2041117`, סה״כ פרופיל `16,943.3ms`): **GC = `3,690.0ms` (`21.78%`)**, `*Freeze*` = `764.9ms` (`4.51%`, כולל `_deepFreeze @ measure-api.js` `305.9ms` / `1.81%`).
+  - אחרי (קומיט זה, סה״כ פרופיל `15,733.0ms`): **GC = `3,175.8ms` (`20.19%`, −`514.2ms`)**, `*Freeze*` = `366.2ms` (`2.33%`, −`398.7ms`; `_deepFreeze @ measure-api.js` ירד ל-`0%` ונותר רק `page-model.js:65` הציבורי).
+  - `--trace-gc` אחרי B-04 (`mid_long shaped`): `351` אירועי GC, סך השהיות `2,734.63ms` (`Scavenge`: 348 / `2,488.76ms`; `Mark-Compact`: 3 / `245.87ms`).
+- **V-3 (`/home/antigravity/imud-verify-v2/perf.sh "$PWD" 1`) — 6/6 זהות מלאה (64 תווים) לטבלת הבסיס, `contentPreserved=true`:**
+  - `no_long | shaped` (50 עמ׳): `6,122ms` (לפני `7,270ms`), `413MB` · `layoutHash=dc1810c09c46df2013a55e4088fa19689e8bb6d37577628b7a45a99ddfcf62cd`, `modelSha=1ee8c981c6f4869f1cb03810dc5725a1860b02bbc7eca2687a6fd6ae072b6897`, `modelHash=6d5d4a938296af55095d36a38ca1aac9ca199f3263937610e30951fa1ad2a696`
+  - `no_long | table` (50 עמ׳): `2,956ms` (לפני `3,078ms`), `239MB` · `layoutHash=dc1810c09c46df2013a55e4088fa19689e8bb6d37577628b7a45a99ddfcf62cd`, `modelSha=aae6db7612fc2ba5e43beaca584fff5c91152fd9921744f553b567614e34a2c2`, `modelHash=891932e96985afae105850487258093a6b42d65d6b4e957efae33bc3621cf542`
+  - `mid_long | shaped` (129 עמ׳): `13,249ms` (לפני `16,095ms`), `684MB` (לפני `821MB`) · `layoutHash=bf498be16a4b901034bfd4ad0e40536f9eac0876b6732743ffb9c196f2f81d34`, `modelSha=19a13caa9b6725187ece76ff8e867609f5bdf7467e2ab2bd2a50b31b4865a73f`, `modelHash=24adec57f75c3857a0daff1c3ee84874f5b6821f8c207060fd85636b4ad9025f`
+  - `mid_long | table` (129 עמ׳): `5,824ms` (לפני `6,233ms`), `442MB` · `layoutHash=4863d78487e9fee6c765f08151c210a4f48fbf89022290ed6d1fedd3df50d29c`, `modelSha=8c11a8b110d86a75d500bd92fe11084ed0ad89be6aeb58ab3f52576c4de6c567`, `modelHash=ea448b10194879991b9c8b4e2b915c802a70173ff2bef513869b9c9bc9ccab8a`
+  - `very_long | shaped` (658 עמ׳): **`83,018ms`** (לפני `88,237ms`, **−5.2ש׳**), `2,426MB` · `layoutHash=b4f5159faf435eb630cab481fa358d4e55b2ac12de6afdb43895d9585d3c47a1`, `modelSha=2e0b29b843758a5af71efc00e9cf82c21c9818982dc4a0282a424dc7c1afe27e`, `modelHash=815d4c01346f1adf0cb58658aa747200872fcf3e90c16a0e89ec9fe488c89692`
+  - `very_long | table` (658 עמ׳): **`28,485ms`** (לפני `31,014ms`, **−2.5ש׳**), `1,463MB` · `layoutHash=bf890192c84ab99f83598df571226a6e473192806174dc3fc1737e7672c9d6cb`, `modelSha=bd924f11ebb40b846063a3bb75ade78dd17d84eb496f80efb729459afd3109b8`, `modelHash=5ea08cbce8f3dea6188d7090b40b6884b78035a353c321383ca5137ec8c4ac68`
+- **V-7:** לא נדרש (זהה-פלט; 6/6 חתימות זהות).
 
 ## 01.12.2026 — B-03: מפתחות מטמון זולים (`typography/measure-api.js`, `line/line-items.js`) — דווח
 

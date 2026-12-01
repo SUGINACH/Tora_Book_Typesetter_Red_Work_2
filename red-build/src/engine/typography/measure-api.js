@@ -754,12 +754,17 @@ function _itemCacheKey(item, style, ctx) {
   return { k: 'ik4:' + _fastKeyHash(sItem + '\u0000' + _envRouteHash(env)), sItem, env };
 }
 
-/** **תיקון ביקורת PR #22 (immutability אמיתי):** הקפאה עמוקה — כל המבנים
- * הפנימיים: inkBounds, segments וכל אובייקט segment, breakOpportunities וכל
- * הזדמנות, diagnostics, natural, fit, placement. ידידותי למחזורים (seen)
- * ודלג מוקדם על אובייקטים שכבר הוקפאו. */
+/** **B-04:** הקפאה עמוקה רק במצב אימות (`env.verifyImmutability === true`).
+ * בברירת מחדל (`false`): `Object.freeze` לרמה העליונה בלבד — חוסך מעבר רקורסיבי
+ * והקצאות Set על כל תוצאת measureItem; הרצה אחת עם `verifyImmutability: true`
+ * בכל שער מוודאת שאף צרכן אינו משנה תוצאה. */
+let _verifyImmutability = false;
+function setVerifyImmutability(flag) { _verifyImmutability = flag === true; }
+function getVerifyImmutability() { return _verifyImmutability; }
+
 function _deepFreeze(value, seen) {
   if (!value || typeof value !== 'object' || Object.isFrozen(value)) return value;
+  if (!_verifyImmutability) return Object.freeze(value);
   if (seen === undefined) seen = new Set();
   else if (seen.has(value)) return value;
   seen.add(value);
@@ -1191,5 +1196,6 @@ module.exports = {
   charWidthEm, registeredFonts, resolveMeasureImpl,
   measureItem, environmentFingerprint, MEASURE_ENGINE_VERSION, itemCacheStats, clearItemMeasureCache, stringCacheStats,
   FONT_WIDTH_PROFILES, familyWidthProfileOf,
-  deepFreeze: _deepFreeze, canonicalStringify: _canonicalStringify
+  deepFreeze: _deepFreeze, canonicalStringify: _canonicalStringify,
+  setVerifyImmutability, getVerifyImmutability
 };

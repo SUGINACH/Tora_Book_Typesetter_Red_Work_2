@@ -4,7 +4,7 @@
 'use strict';
 
 const { sha256Hex } = require('../assets/hash256');
-const { createShapedRun, createShapedRunFromTyped, SHAPED_RUN_CONTRACT_VERSION } = require('./shaped-run');
+const { createShapedRun, createShapedRunFromTyped, SHAPED_RUN_CONTRACT_VERSION, getVerifyImmutability } = require('./shaped-run');
 
 const SHAPED_TEXT_ITEM_VERSION = 'shaped-text-item-v1';
 const MAX_HARFBUZZ_CLUSTER = 0xFFFFFFFF;
@@ -57,14 +57,14 @@ function requireInteger(value, min, code, label) {
   return value;
 }
 
-/** **T6.1 (01.12, Q-3/D-124):** Set משותף + דילוג על תת-עצים קפואים (ראה
- * shaped-run.js) — ה-ShapedTextItem עוטף shapedRuns שכבר הוקפאו במלואם
- * ב-createShapedRun; המעבר החוזר עליהם (נמדד ~2 שנ׳ לספר) מיותר. */
+/** **T6.1 (01.12, Q-3/D-124) + B-04:** הקפאה עמוקה רק במצב אימות (`verifyImmutability`);
+ * אחרת `Object.freeze` לרמה העליונה בלבד. */
 const _shaperFreezeSeen = new Set();
 function deepFreeze(value, seen) {
-  if (!seen) { _shaperFreezeSeen.clear(); seen = _shaperFreezeSeen; }
   if (!value || typeof value !== 'object') return value;
   if (Object.isFrozen(value)) return value;
+  if (!getVerifyImmutability()) return Object.freeze(value);
+  if (!seen) { _shaperFreezeSeen.clear(); seen = _shaperFreezeSeen; }
   if (seen.has(value)) return value;
   seen.add(value);
   for (const key of Object.keys(value)) deepFreeze(value[key], seen);

@@ -104,6 +104,22 @@ function offsetInSpans(at, spans) {
  *   אסור לו לגעת בפריסה — no-op proof נאכף בבדיקה (hash זהה עם ובלי המזליף).
  */
 function typeset(rawText, settingsIn, env = {}) {
+  const { setVerifyImmutability: setMeasureVerifyImm, getVerifyImmutability: getMeasureVerifyImm } = require('../typography/measure-api');
+  const { setVerifyImmutability: setShapedVerifyImm, getVerifyImmutability: getShapedVerifyImm } = require('../typography/shaped-run');
+  const prevMeasureImm = getMeasureVerifyImm();
+  const prevShapedImm = getShapedVerifyImm();
+  const nextImm = !!(env && env.verifyImmutability === true);
+  setMeasureVerifyImm(nextImm);
+  setShapedVerifyImm(nextImm);
+  try {
+    return _typesetCore(rawText, settingsIn, env);
+  } finally {
+    setMeasureVerifyImm(prevMeasureImm);
+    setShapedVerifyImm(prevShapedImm);
+  }
+}
+
+function _typesetCore(rawText, settingsIn, env = {}) {
   // **S4.9 (פרופיל העימוד המקורי — הוסר):** המנוע היחיד כעת הוא המנוע המאוחד.
   // נתיב המורשת (legacy-imud-flow / legacy-projector / legacy-ornaments) ודגלי
   // הכניסה הכפולה RED_UNIFIED_IMUD ו-_engine-force-unified — הוסרו מהקוד.

@@ -548,14 +548,19 @@ function installV1Facade(run) {
   });
 }
 
-// ─── deepFreeze (kept for the v1 facade path + ShapedTextItem wrapper) ────
-/** **T6.1 (01.12):** Set משותף להקפאות ברמת-על — הקצאת Set חדש לכל
- * createShapedRun נמדדה כעלות GC טהורה. ה-Set מתנקה בכל קריאת-על. */
+// ─── deepFreeze (B-04: deep only when verifyImmutability === true) ────────
+/** **T6.1 (01.12) + B-04:** הקפאה עמוקה רק במצב אימות (`env.verifyImmutability === true`);
+ * אחרת `Object.freeze` לרמה העליונה בלבד. */
+let _verifyImmutability = false;
+function setVerifyImmutability(flag) { _verifyImmutability = flag === true; }
+function getVerifyImmutability() { return _verifyImmutability; }
+
 const _deepFreezeSeen = new Set();
 function deepFreeze(value, seen) {
-  if (!seen) { _deepFreezeSeen.clear(); seen = _deepFreezeSeen; }
   if (!value || typeof value !== 'object') return value;
   if (Object.isFrozen(value)) return value;
+  if (!_verifyImmutability) return Object.freeze(value);
+  if (!seen) { _deepFreezeSeen.clear(); seen = _deepFreezeSeen; }
   if (seen.has(value)) return value;
   seen.add(value);
   for (const key of Object.keys(value)) deepFreeze(value[key], seen);
@@ -855,7 +860,7 @@ function isDeepFrozen(value, seen = new Set()) {
 function isShapedRun(value) {
   return !!(value && value.kind === 'ShapedRun' &&
     value.contractVersion === SHAPED_RUN_CONTRACT_VERSION &&
-    isDeepFrozen(value) &&
+    (_verifyImmutability ? isDeepFrozen(value) : Object.isFrozen(value)) &&
     Array.isArray(value.glyphs) &&
     Array.isArray(value.clusters));
 }
@@ -875,5 +880,7 @@ module.exports = {
   createShapedRunFromTyped,
   sliceShapedRun,
   isShapedRun,
-  isShapedClusterBoundary
+  isShapedClusterBoundary,
+  setVerifyImmutability,
+  getVerifyImmutability
 };
