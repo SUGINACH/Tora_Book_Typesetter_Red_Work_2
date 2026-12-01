@@ -513,6 +513,25 @@ function createApp(doc, opts = {}) {
    * @param {{source?:string, retypeset?:boolean}} [opts2] - panel: כן עימוד; boot: עימוד רק אם יש טקסט
    */
   async function applyLegacyDefaults(imported, opts2 = {}) {
+    // **F-07 (AC-X8 — «השינוי מוצהר לפני שהוא קורה»):** החלפת ערכת סגנון / ברירות
+    // המקור מהלוח דורסת עד ~250 הגדרות. הגדרות שהמשתמש שינה בעצמו (שונות מבסיס
+    // האתחול) ושהערכה תחליף — נמנות לפני ההחלה, ונדרש אישור (opts.confirmAction;
+    // בדפדפן window.confirm). ביטול ⇒ שום הגדרה לא משתנה. בעלייה אין שאלה.
+    if (opts2.source !== 'boot' && settingsBaseline && typeof opts.confirmAction === 'function') {
+      const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+      const own = Object.keys(imported || {}).filter(k => !k.startsWith('_')
+        && !same(settings[k], settingsBaseline[k]) && !same(imported[k], settings[k]));
+      if (own.length) {
+        const { BINDINGS } = require('./bindings.generated');
+        const labelOf = (k) => { const b = BINDINGS.find(x => x.id === k); return b && b.labelHe ? b.labelHe : k; };
+        const names = own.slice(0, 6).map(labelOf).join(', ') + (own.length > 6 ? ` ועוד ${own.length - 6}` : '');
+        const ok = opts.confirmAction(`החלת הערכה תחליף ${own.length === 1 ? 'הגדרה אחת ששינית' : `${own.length} הגדרות ששינית`} בעצמך: ${names}.\nלהמשיך?`);
+        if (!ok) {
+          status.setNotice('החלת הערכה בוטלה — ההגדרות לא שונו.');
+          return { applied: false };
+        }
+      }
+    }
     Object.assign(settings, imported);
     settingsPanel.refreshValues();
     await loadFontsForCurrentSettings();
@@ -527,6 +546,7 @@ function createApp(doc, opts = {}) {
     // "preset toggles"; בלי debounce — המשתמש לחץ והלך).
     if (opts2.source === 'boot') { if (settingsBaseline == null) captureSettingsBaseline(); }
     else persistSettingsNow();
+    return { applied: true };
   }
 
   // **S11:** סקציית הרחבות מסמך — בתחתית לשונית ההגדרות (מנותק מ־12 פאנלי הרישום).

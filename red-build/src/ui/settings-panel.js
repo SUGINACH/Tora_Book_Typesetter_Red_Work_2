@@ -534,7 +534,9 @@ function buildImudPicker(doc, opts) {
     if (!name) return; // ברירת המחדל המלאה — דרך הכפתור הייעודי למעלה
     try {
       const { settings, report } = await opts.imudLibrary.loadSettingSet(name);
-      if (opts.onApplyLegacyDefaults) opts.onApplyLegacyDefaults(settings);
+      // **F-07:** ההחלה עשויה להיבטל באישור (הגדרות של המשתמש שיוחלפו) — ההודעה רק אם הוחלה
+      const r = opts.onApplyLegacyDefaults ? await opts.onApplyLegacyDefaults(settings) : null;
+      if (r && r.applied === false) { setsSel.value = ''; return; }
       if (opts.onNotice) opts.onNotice(`ערכת «${name}» הוחלה — ${report.mapped} הגדרות מופו, ${report.uiState} ערכי UI נשמרו.`);
     } catch (e) {
       setsSel.value = '';
@@ -552,7 +554,8 @@ function buildImudPicker(doc, opts) {
   defaultsBtn.addEventListener('click', async () => {
     try {
       const { settings, report } = await opts.imudLibrary.loadLegacyDefaults();
-      if (opts.onApplyLegacyDefaults) opts.onApplyLegacyDefaults(settings);
+      const r = opts.onApplyLegacyDefaults ? await opts.onApplyLegacyDefaults(settings) : null; // **F-07**
+      if (r && r.applied === false) return;
       if (opts.onNotice) opts.onNotice(`ברירות המקור הוחלו — ${report.mapped} הגדרות מופו, ${report.merged} אוחדו, ${report.removed} במעקב מתועד.`);
     } catch (e) {
       if (opts.onNotice) opts.onNotice('טעינת ברירות המקור נכשלה: ' + (e && e.message ? e.message : e));
