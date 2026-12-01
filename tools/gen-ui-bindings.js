@@ -38,7 +38,7 @@ const L = {
   'show-folio-shaar-sub': 'שער משנה — הצגת מספר העמוד (כשנספר)', 'show-folio-blank': 'עמודים ריקים — הצגת מספר העמוד (כשנספרים)',
   // TYPO
   'body-font': 'גופן גוף הטקסט', 'body-font-size-pt': 'גודל גוף הטקסט (pt)',
-  'body-line-height': 'גובה שורה (יחס)', 'paren-style-scale': 'סקאלת סוגריים',
+  'body-line-height': 'גובה שורה (יחס)', 'paren-style-scale': 'סקאלת סוגריים', 'paren-font': 'גופן הטקסט בסוגריים (ריק = גוף)',
   'first-word-mode': 'אופן מילה ראשונה', 'first-word-length': 'אורך מילה ראשונה (מילים)',
   'first-word-font': 'גופן מילה ראשונה',
   'first-word-threshold-lines': 'סף שורות למילה ראשונה', 'first-word-align-cap-top': 'יישור מילה ראשונה לקו בסיס גוף',

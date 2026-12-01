@@ -177,6 +177,57 @@ function wordOverlayFactory(blk, settings, customStyles, opts) {
   return { wordStyleOf, flat, diagnostics };
 }
 
+/**
+ * **D-08 (F-4, R-01) — משפחת גופן לטקסט בסוגריים, לפני המדידה (D-119):** מחזיר עותק של
+ * הבלוק שבו כל מילה שנוגעת בסוגריים (אותו כלל anyParen של סקאלת הסוגריים — מילה
+ * שחופפת טווח בעומק>0, כולל פיסוק עוקב) מקבלת `fontFamily = paren-font` בריצות שלה —
+ * רק בריצות בלי משפחה מפורשת (סימון גופן בתוך הטקסט גובר). הטווחים מחושבים על כל
+ * הפסקה, ולכן מצב «בתוך סוגריים» רציף בין שורות ועמודים. הבלוק המקורי אינו משתנה
+ * (מודל המסמך עשוי להיות משותף בין עימודים). ריק (ברירת המחדל) ⇒ אותו אובייקט ⇒ זהה-ביטים.
+ */
+function withParenFamily(blk, settings) {
+  const fam = String((settings && settings['paren-font']) || '').split(',')[0].trim().replace(/^['"]|['"]$/g, '');
+  if (!fam || !blk || !Array.isArray(blk.items)) return blk;
+  const { flat, segs } = flatTextOf(blk);
+  const spans = parenSpansOfFlat(flat);
+  if (!spans.length) return blk;
+  const mark = new Uint8Array(flat.length);
+  const re = /\S+/g;
+  let m;
+  while ((m = re.exec(flat))) {
+    const ws = m.index, we = ws + m[0].length;
+    for (const sp of spans) { if (ws <= sp.to && we > sp.from) { mark.fill(1, ws, we); break; } }
+  }
+  let segIdx = 0;
+  let changed = false;
+  const items = blk.items.map((it) => {
+    const isText = it.kind === 'text' && it.payload && Array.isArray(it.payload.runs) && it.payload.runs.length;
+    if (!isText) {
+      if ((it.kind === 'image' || (it.kind && it.kind.startsWith('custom:'))) && it.sourceText != null) segIdx++;
+      return it;
+    }
+    const runs = [];
+    for (const r of it.payload.runs) {
+      const seg = segs[segIdx++];
+      const text = String(r.text == null ? '' : r.text);
+      if (!seg || r.fontFamily || !text.length) { runs.push(r); continue; }
+      let k = 0;
+      while (k < text.length) {
+        const flag = mark[seg.flatStart + k];
+        let e = k + 1;
+        while (e < text.length && mark[seg.flatStart + e] === flag) e++;
+        const piece = { ...r, text: text.slice(k, e), fontFamily: flag ? fam : (r.fontFamily || null) };
+        if (Number.isFinite(r.sourceStart)) { piece.sourceStart = r.sourceStart + k; piece.sourceEnd = r.sourceStart + e; }
+        if (flag) changed = true;
+        runs.push(piece);
+        k = e;
+      }
+    }
+    return { ...it, payload: { ...it.payload, runs } };
+  });
+  return changed ? { ...blk, items } : blk;
+}
+
 function ovFlatFrom(ov, segs) { return docToFlat(segs, ov.docFrom); }
 function ovFlatTo(ov, segs) { return docToFlat(segs, ov.docTo); }
 
@@ -506,5 +557,6 @@ function imageWordOf(fragment) {
 }
 
 module.exports = {
+  withParenFamily,
   layoutModelBlock, legacyViewOfLines, displayItemsOf, flatTextOf, wordOverlayFactory
 };

@@ -42,7 +42,7 @@ const { applyDropWord } = require('../typography/dropword');
 // (DocumentModel → LineItems → מדידה יחידה → LineModel → תצוגה נגזרת). ארבע
 // נקודות השבירה של ה-pipeline (כותרות/הערות-סיום בגוף/פסקאות-הערה מוסגנות/
 // פסקאות) עוברות כולן דרכו; אין עוד words[] שמחליט שבירה במסלול ה-DP.
-const { layoutModelBlock, flatTextOf } = require('../line/pipeline-bridge');
+const { layoutModelBlock, flatTextOf, withParenFamily } = require('../line/pipeline-bridge');
 const { baseStyleOf } = require('../line/line-items');
 const { planPages, layoutHash, bodyGeometryHash } = require('../layout/dp-planner');
 const { buildPageTemplate, PAGE_TYPES, isImudProfile } = require('../layout/page-templates');
@@ -777,7 +777,8 @@ function _typesetCore(rawText, settingsIn, env = {}) {
         if (wW < colW * 0.5) winSpec = { widthPx: wW };
       }
     }
-    const built = layoutModelBlock(mBlk, {
+    // **D-08 (F-4):** משפחת הסוגריים מפוצלת לריצות לפני המדידה (עותק; ריק ⇒ אותו בלוק).
+    const built = layoutModelBlock(withParenFamily(mBlk, settings), {
       settings, kind: 'paragraph', widthPx: colW,
       lineHeightPx: paraLineHeightPx,
       ...(h0BaseStyle ? { baseStyle: h0BaseStyle, parenContextSizePt: h0BodySizePt } : {}),

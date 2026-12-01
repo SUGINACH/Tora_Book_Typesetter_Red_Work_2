@@ -573,6 +573,20 @@ const BINDINGS = [
     "note": "מילים בתוך (...) נמדדות בסקאלה זו לפני שבירת שורות ומרונדרות במחלקת w--paren; 1.0 = כבוי"
   },
   {
+    "id": "paren-font",
+    "control": "sel-paren-font",
+    "panel": "טיפוגרפיה וגוף הטקסט",
+    "panelKey": "TYPO",
+    "labelHe": "גופן הטקסט בסוגריים (ריק = גוף)",
+    "type": "font",
+    "def": "",
+    "enum": null,
+    "min": null,
+    "max": null,
+    "step": null,
+    "note": "D-08 (F-4): ריק = גופן הגוף, כמו היום; מילה שנוגעת בסוגריים (כמו סקאלת הסוגריים) נמדדת ומצוירת במשפחה זו; סימון גופן בתוך הטקסט גובר"
+  },
+  {
     "id": "first-word-mode",
     "control": "sel-first-word-mode",
     "panel": "טיפוגרפיה וגוף הטקסט",

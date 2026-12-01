@@ -219,7 +219,7 @@
   "c09": "C-09/D-131: שכבת ברירות מחדל אחת — 52 ברירות מחדל עודכנו לערכי האתר, נוספו מפתחות לערכים שנקראו רק מ-_imudRaw"
  },
  "counts": {
-  "settings": 309,
+  "settings": 310,
   "auditRows": 253,
   "legacyDefaults": 265,
   "dispositionEntries": 185,
@@ -9526,6 +9526,34 @@
    "importEvidence": "",
    "nonDefault": false,
    "consumers": "layout/structural-stamps, layout/dp-planner, layout/page-templates",
+   "readBy": "",
+   "affects": "YES"
+  },
+  {
+   "id": "paren-font",
+   "control": "sel-paren-font",
+   "panel": "טיפוגרפיה וגוף הטקסט",
+   "panelKey": "TYPO",
+   "label": "גופן הטקסט בסוגריים (ריק = גוף)",
+   "type": "font",
+   "default": "",
+   "options": [],
+   "min": null,
+   "max": null,
+   "step": null,
+   "note": "D-08 (F-4): ריק = גופן הגוף, כמו היום; מילה שנוגעת בסוגריים (כמו סקאלת הסוגריים) נמדדת ומצוירת במשפחה זו; סימון גופן בתוך הטקסט גובר",
+   "element": {
+    "code": "body-typography",
+    "name": "גוף הטקסט וטיפוגרפיה",
+    "description": "גופן, גודל, צבע, גובה שורה ומקטעים מיוחדים."
+   },
+   "description": "גופן הטקסט בסוגריים (ריק = גוף): D-08 (F-4): ריק = גופן הגוף, כמו היום; מילה שנוגעת בסוגריים (כמו סקאלת הסוגריים) נמדדת ומצוירת במשפחה זו; סימון גופן בתוך הטקסט גובר",
+   "history": "D-08 (01.12.2026): נוסף לקטלוג — משפחת גופן לטקסט בסוגריים (F-4); ברירת מחדל ריקה = גוף",
+   "legacyKeys": [],
+   "importedValue": "",
+   "importEvidence": "",
+   "nonDefault": false,
+   "consumers": "line/pipeline-bridge, core/pipeline",
    "readBy": "",
    "affects": "YES"
   }
