@@ -219,14 +219,14 @@
   "c09": "C-09/D-131: שכבת ברירות מחדל אחת — 52 ברירות מחדל עודכנו לערכי האתר, נוספו מפתחות לערכים שנקראו רק מ-_imudRaw"
  },
  "counts": {
-  "settings": 299,
+  "settings": 303,
   "auditRows": 253,
   "legacyDefaults": 265,
-  "dispositionEntries": 183,
+  "dispositionEntries": 185,
   "nonDefaultAudit": 67,
   "pageItems": 12,
   "hardcoded": 127,
-  "dispositionUnique": 161,
+  "dispositionUnique": 177,
   "familyRules": 15,
   "legacyOldState": 126,
   "legacySettingSets": 3,
@@ -9230,6 +9230,118 @@
    "consumers": "decoration/toc-builder",
    "readBy": "",
    "affects": "YES"
+  },
+  {
+   "id": "siman-enabled",
+   "control": "chk-siman-enabled",
+   "panel": "כותרות 0–7",
+   "panelKey": "HEADINGS",
+   "label": "«סימן» אוטומטי מעל כל H2",
+   "type": "bool",
+   "default": true,
+   "options": [],
+   "min": null,
+   "max": null,
+   "step": null,
+   "note": "D-09 / H-2: «סימן» אוטומטי בגימטריה מעל כל H2; כבוי = בלי פס סימן (h2-auto-siman של המקור)",
+   "element": {
+    "code": "heading-2",
+    "name": "כותרת 2",
+    "description": "רכיב כותרת ברמה 2 במסמך."
+   },
+   "description": "«סימן» אוטומטי מעל כל H2: D-09 / H-2: «סימן» אוטומטי בגימטריה מעל כל H2; כבוי = בלי פס סימן (h2-auto-siman של המקור)",
+   "history": "D-09 (01.12.2026): נוסף לקטלוג — «סימן»: הפעלה, איפוס, גופן וגודל נפרדים (H-2); ברירת מחדל = ערכי המקור",
+   "legacyKeys": [],
+   "importedValue": "",
+   "importEvidence": "",
+   "nonDefault": false,
+   "consumers": "layout/structural-stamps",
+   "readBy": "",
+   "affects": "YES"
+  },
+  {
+   "id": "siman-reset-on-part",
+   "control": "chk-siman-reset",
+   "panel": "כותרות 0–7",
+   "panelKey": "HEADINGS",
+   "label": "«סימן» — איפוס המונה בכל חלק",
+   "type": "bool",
+   "default": true,
+   "options": [],
+   "min": null,
+   "max": null,
+   "step": null,
+   "note": "D-09 / H-2: מונה הסימנים מתאפס בכל שער משנה של חלק (h2-reset-siman של המקור)",
+   "element": {
+    "code": "heading-2",
+    "name": "כותרת 2",
+    "description": "רכיב כותרת ברמה 2 במסמך."
+   },
+   "description": "«סימן» — איפוס המונה בכל חלק: D-09 / H-2: מונה הסימנים מתאפס בכל שער משנה של חלק (h2-reset-siman של המקור)",
+   "history": "D-09 (01.12.2026): נוסף לקטלוג — «סימן»: הפעלה, איפוס, גופן וגודל נפרדים (H-2); ברירת מחדל = ערכי המקור",
+   "legacyKeys": [],
+   "importedValue": "",
+   "importEvidence": "",
+   "nonDefault": false,
+   "consumers": "layout/structural-stamps",
+   "readBy": "",
+   "affects": "YES"
+  },
+  {
+   "id": "siman-font",
+   "control": "sel-siman-font",
+   "panel": "כותרות 0–7",
+   "panelKey": "HEADINGS",
+   "label": "«סימן» — גופן",
+   "type": "font",
+   "default": "AlphaBlack",
+   "options": [],
+   "min": null,
+   "max": null,
+   "step": null,
+   "note": "D-09 / H-2: גופן נפרד ל«סימן» — f-siman של המקור ('AlphaBlack', 'David Libre', serif)",
+   "element": {
+    "code": "heading-2",
+    "name": "כותרת 2",
+    "description": "רכיב כותרת ברמה 2 במסמך."
+   },
+   "description": "«סימן» — גופן: D-09 / H-2: גופן נפרד ל«סימן» — f-siman של המקור ('AlphaBlack', 'David Libre', serif)",
+   "history": "D-09 (01.12.2026): נוסף לקטלוג — «סימן»: הפעלה, איפוס, גופן וגודל נפרדים (H-2); ברירת מחדל = ערכי המקור",
+   "legacyKeys": [],
+   "importedValue": "",
+   "importEvidence": "",
+   "nonDefault": false,
+   "consumers": "layout/structural-stamps",
+   "readBy": "",
+   "affects": "YES"
+  },
+  {
+   "id": "siman-size-pt",
+   "control": "rng-siman-size",
+   "panel": "כותרות 0–7",
+   "panelKey": "HEADINGS",
+   "label": "«סימן» — גודל (pt)",
+   "type": "number",
+   "default": 20,
+   "options": [],
+   "min": 8,
+   "max": 40,
+   "step": null,
+   "note": "D-09 / H-2: גודל «סימן» (pt) — s-siman של המקור; הפס בגובה קבוע 36px",
+   "element": {
+    "code": "heading-2",
+    "name": "כותרת 2",
+    "description": "רכיב כותרת ברמה 2 במסמך."
+   },
+   "description": "«סימן» — גודל (pt): D-09 / H-2: גודל «סימן» (pt) — s-siman של המקור; הפס בגובה קבוע 36px",
+   "history": "D-09 (01.12.2026): נוסף לקטלוג — «סימן»: הפעלה, איפוס, גופן וגודל נפרדים (H-2); ברירת מחדל = ערכי המקור",
+   "legacyKeys": [],
+   "importedValue": "",
+   "importEvidence": "",
+   "nonDefault": false,
+   "consumers": "layout/structural-stamps",
+   "readBy": "",
+   "affects": "YES"
   }
  ],
  "dispositions": [
@@ -9389,16 +9501,16 @@
   },
   {
    "key": "h2-auto-siman",
-   "kind": "ui-state",
-   "target": "",
-   "reason": "מספור סימן אוטומטי (א-ב-ג) — מיושם ב-legacy-imud-flow (autoSimanH2) — S4.20/EXT-16",
+   "kind": "mapped",
+   "target": "siman-enabled",
+   "reason": "D-09: «סימן» אוטומטי (א-ב-ג) — מפתח רשום",
    "issue": ""
   },
   {
    "key": "h2-reset-siman",
-   "kind": "ui-state",
-   "target": "",
-   "reason": "איפוס מונה סימנים לכל פרק — מיושם ב-legacy-imud-flow (resetSimanOnH1) — S4.20/EXT-16",
+   "kind": "mapped",
+   "target": "siman-reset-on-part",
+   "reason": "D-09: איפוס מונה הסימנים בכל חלק — מפתח רשום",
    "issue": ""
   },
   {
@@ -10512,6 +10624,20 @@
    "kind": "mapped",
    "target": "toc-detail-level-7-size-pt",
    "reason": "C-09/D-131",
+   "issue": ""
+  },
+  {
+   "key": "f-siman",
+   "kind": "mapped",
+   "target": "siman-font",
+   "reason": "D-09: גופן נפרד ל«סימן» — מפתח רשום (מחסנית המקור נפתרת מול הספרייה)",
+   "issue": ""
+  },
+  {
+   "key": "s-siman",
+   "kind": "mapped",
+   "target": "siman-size-pt",
+   "reason": "D-09: גודל «סימן» — מפתח רשום",
    "issue": ""
   }
  ],

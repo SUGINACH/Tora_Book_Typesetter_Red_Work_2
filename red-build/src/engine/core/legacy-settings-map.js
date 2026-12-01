@@ -152,8 +152,11 @@ const DISPOSITIONS = {
   'odd-h0': { kind: 'ui-state', reason: 'פתיחת H0 בעמוד אי-זוגי — ensureOddPageStart של המקור, מיושם בהרכבת ה-legacy (עמוד ריק לפני פתיחת מקטע בגב) — S4.20', issue: 'EXT-15' },
   'odd-h1': { kind: 'ui-state', reason: 'פתיחת H1 בעמוד אי-זוגי — כמו odd-h0 (החליף את המקרה הפרטי של שער-המשנה) — S4.20', issue: 'EXT-15' },
   'odd-h2': { kind: 'ui-state', reason: 'פתיחת H2 בעמוד אי-זוגי — ברירת המחדל של המקור כבויה — S4.20', issue: 'EXT-15' },
-  'h2-auto-siman': { kind: 'ui-state', reason: 'מספור סימן אוטומטי (א-ב-ג) — מיושם ב-legacy-imud-flow (autoSimanH2) — S4.20/EXT-16' },
-  'h2-reset-siman': { kind: 'ui-state', reason: 'איפוס מונה סימנים לכל פרק — מיושם ב-legacy-imud-flow (resetSimanOnH1) — S4.20/EXT-16' },
+  // **D-09 (H-2):** «סימן» — מפתחות רשומים; עד כאן נקראו מ-_imudRaw בלבד.
+  'h2-auto-siman': { kind: 'mapped', to: 'siman-enabled', transform: (v) => v !== false && v !== 'false', reason: 'D-09: «סימן» אוטומטי (א-ב-ג) — מפתח רשום' },
+  'h2-reset-siman': { kind: 'mapped', to: 'siman-reset-on-part', transform: (v) => v !== false && v !== 'false', reason: 'D-09: איפוס מונה הסימנים בכל חלק — מפתח רשום' },
+  'f-siman': { kind: 'mapped', to: 'siman-font', transform: resolveStack, reason: 'D-09: גופן נפרד ל«סימן» — מפתח רשום (מחסנית המקור נפתרת מול הספרייה)' },
+  's-siman': { kind: 'mapped', to: 'siman-size-pt', transform: parseFloat, reason: 'D-09: גודל «סימן» — מפתח רשום' },
   'h2-top-distance': { kind: 'mapped', to: 'h2-top-offset', transform: pctToPx, reason: '22% מגובה תיבת התוכן (1040px ב-A4 של RED) ⇒ פיקסלים' },
 
   // ============ מזהי הערות (S4.5-ג — הוטמעו זה עתה) ============

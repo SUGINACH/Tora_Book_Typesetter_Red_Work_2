@@ -598,13 +598,14 @@ function stampSimanBands(pages, settings, measure, stamped, measureFor) {
   // ב-DP אין פסי סימן והחותמת אינה רצה.
   const imudProf = isImudProfile(settings);
   if (!imudProf) return 0;
-  const raw = (settings && settings._imudRaw) || {};
-  const autoSiman = raw['h2-auto-siman'] !== false && raw['h2-auto-siman'] !== 'false';
-  const resetSiman = raw['h2-reset-siman'] !== false && raw['h2-reset-siman'] !== 'false';
+  // **D-09 (H-2):** מפתחות רשומים (siman-*) — לא _imudRaw. ברירות המחדל = ערכי המקור.
+  const s = settings || {};
+  const autoSiman = s['siman-enabled'] !== false && s['siman-enabled'] !== 'false';
+  const resetSiman = s['siman-reset-on-part'] !== false && s['siman-reset-on-part'] !== 'false';
   if (!autoSiman) return 0;
   const { toBareGematria } = require('../decoration/folio');
-  const simanSize = Number(raw['s-siman']) > 0 ? Number(raw['s-siman']) : (Number(SZ_CORE.siman) || 20);
-  const stack = String(raw['f-siman'] || '').split(',')[0].trim().replace(/^['"]|['"]$/g, '');
+  const simanSize = Number(s['siman-size-pt']) > 0 ? Number(s['siman-size-pt']) : (Number(SZ_CORE.siman) || 20);
+  const stack = String(s['siman-font'] || '').split(',')[0].trim().replace(/^['"]|['"]$/g, '');
   const fam = stack || 'AlphaBlack';
   const famMeasure = measureOfFamily(measure, fam, settings, measureFor);
   const fontKey = familyFontKeyOf(fam);

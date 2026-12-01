@@ -308,7 +308,7 @@ function readConfig(imudRaw, settings) {
     'mode-h7': 'heading-7-mode',
     // Odd page starts (ui-state)
     'odd-h0': null, 'odd-h1': null, 'odd-h2': null,
-    'h2-auto-siman': null, 'h2-reset-siman': null,
+    'h2-auto-siman': 'siman-enabled', 'h2-reset-siman': 'siman-reset-on-part',
     'h2-top-distance': 'h2-top-offset',
     // Notes
     'en-line-prefix': 'en-line-prefix',
