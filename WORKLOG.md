@@ -14,6 +14,7 @@
 - **בדיקות:** ‏gate — violations 0, fallback 0, ‏cp=true; ‏seqcheck — 0 שבירות סדר קריאה; ‏escort — 0 כותרות בלי ליווי; ‏segs2 — 0 פלחים עם טור ריק (D-162 נשמר); ‏letters — missing 0. ‏ledger ב-mid_long: ‏column-imbalance 37→52, ‏rollback-compromise 18→28 (רישומי אבחון; הטורים מתמלאים ב-AQ), ‏page-plan-invalid 11→5.
 - **V-3 (`sig6.sh … d161`):** הטבלה ב-OPERATIONS («אחרי D-161 שלב 1»). ‏V-7: ‏`work/v7/d161/`.
 - **ISSUE_REGISTRY:** ‏WIDOW-ORPHAN-01 — שלב 1 «דווח», שלב 2 «פתוח».
+- **פריסה `2026-12-01-d16` (D-146) ואימות חי — כולל D-161, ‏D-162 שלב 1, ‏D-163:** קוד `d8c3f4e`, בנייה `5d985e1`, ‏gh-pages `1c1facf` (בנייה דטרמיניסטית ✓). V-1 חי: ‏`index.html` ‏`57fea9fe…`, ‏`app.bundle.js` ‏`365ddd48…`, ‏`engine-worker.bundle.js` ‏`feb1d88f…`, ‏`build-info.json` ‏`d80a1e2d…`, ‏`styles.css` ‏`d303327e…` — 5/5 זהים; הבאנדל נטען עם `?v=2026-12-01-d16`. V-8 חי: ‏no_long ‏51 עמ׳, ‏layoutHash `c02969c73a61…` ו-modelHash `d7f5e619` = Node; 0 שגיאות Console.
 
 ## 01.12.2026 (ערב) — D-163: שורה חתוכה של הערה שממשיכה לעמוד הבא — יישור לשני הצדדים — דווח
 
