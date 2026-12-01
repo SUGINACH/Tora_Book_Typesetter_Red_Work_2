@@ -1709,14 +1709,16 @@ function _typesetCore(rawText, settingsIn, env = {}) {
     const rec = ledger.create('page-model-invalid', `${v.code}:${(v.detail || '').slice(0, 40)}`, null, v, 'page-model');
     ledger.transition(rec.issue_id, 'persists', 'page-model', `PageModel invariant violated: ${v.code}`);
   }
-  // **C-06 (L-5 — זיהוי בלבד, בלי שינוי עימוד):** שורה באמצע פסקה שהרווח בין
-  // מילותיה גדול מ-150% מחציון הרווחים בעמוד — ממצא `sparse-line` (בינוני).
+  // **C-06 (L-5 — זיהוי, בלי שינוי עימוד):** שורה באמצע פסקה שהרווח בין
+  // מילותיה גדול מ-150% מחציון הרווחים בעמוד — ממצא `sparse-line`.
   // נקרא מה-PageModel הסופי (מדידה = דיו) ואינו משנה אותו (E-2).
+  // **D-148:** אחרי הפיזור בתוך הפסקה (D-147) השארית מוסברת — מידע בלבד
+  // (`severity:'info'`, `explained:'D-148'`): אין כיווץ רווחים ואין שורה נוספת.
   const { detectSparseLines } = require('../audit/sparse-lines');
   const sparseLines = detectSparseLines(pageModelResult.model.pages);
   for (const f of sparseLines.findings) {
-    const rec = ledger.create('sparse-line', `line:${f.lineId}`, f.page, { severity: 'medium', ...f }, 'page-model');
-    ledger.transition(rec.issue_id, 'persists', 'page-model', `שורה דלילה: רווח ${f.lineGapPx}px מול חציון ${f.pageMedianPx}px בעמוד (×${f.ratio})`);
+    const rec = ledger.create('sparse-line', `line:${f.lineId}`, f.page, { severity: 'info', explained: 'D-148', ...f }, 'page-model');
+    ledger.transition(rec.issue_id, 'persists', 'page-model', `שורה דלילה (מידע — שארית מוסברת, D-148): רווח ${f.lineGapPx}px מול חציון ${f.pageMedianPx}px בעמוד (×${f.ratio})`);
   }
   eventLog.emit('page-model', 'sparse-lines-detected', { checked: sparseLines.checked, found: sparseLines.findings.length, ratio: sparseLines.ratio });
   eventLog.emit('page-model', 'page-model-built', {
