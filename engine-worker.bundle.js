@@ -1,6 +1,6 @@
 // ui/engine-worker.bundle.js — **נוצר אוטומטית** ע"י tools/build-worker-bundle.js (אין לערוך ידנית)
 // חבילת ה־Worker (המנוע המלא — אין לטעון בחוט ה־UI)
-// מודולים: 109 · בלי חותמות זמן (דטרמיניזם)
+// מודולים: 110 · בלי חותמות זמן (דטרמיניזם)
 'use strict';
 
 var __crypto = (function () {
@@ -416,6 +416,7 @@ var __paths = {
   "src/engine/core/pipeline.js|../layout/page-items": "src/engine/layout/page-items.js",
   "src/engine/core/pipeline.js|../layout/structural-stamps": "src/engine/layout/structural-stamps.js",
   "src/engine/core/pipeline.js|./page-model": "src/engine/core/page-model.js",
+  "src/engine/core/pipeline.js|../audit/sparse-lines": "src/engine/audit/sparse-lines.js",
   "src/engine/parser/block-tokenizer.js|../core/canonical-hash": "src/engine/core/canonical-hash.js",
   "src/engine/parser/block-tokenizer.js|./dfa-lexer": "src/engine/parser/dfa-lexer.js",
   "src/engine/parser/block-tokenizer.js|./bracket-scanner": "src/engine/parser/bracket-scanner.js",
@@ -1424,6 +1425,32 @@ function _typesetCore(rawText, settingsIn, env = {}) {
   const modelFlatByToken = new Map();
   for (const b of documentModel.blocks) modelFlatByToken.set(b.id, flatTextOf(b).flat);
   const metadata = lexResult.metadata;
+  // **C-03 (META-PH-01 / D-139):** כשאין שורות מטא-דאטה בפתיח המסמך — רישום ממצא
+  // `metadata-missing` (חומרה בינונית) עם רשימת השדות החסרים בלשונית הבדיקה.
+  if (!lexResult.metadataLines || lexResult.metadataLines.length === 0) {
+    const metaFieldChecks = [
+      ['שם הספר', 'imud-book-title'],
+      ['נושא', 'imud-book-subtitle'],
+      ['נושא מפורט', 'imud-book-desc'],
+      ['פרטי מהדורא', 'imud-book-sections'],
+      ['שם המחבר', 'imud-book-author'],
+      ['מקום ושנת הוצאה', 'imud-book-year'],
+      ['שמירת זכויות', 'imud-book-back-copyright'],
+      ['פרטי הוצאה לאור', 'imud-book-back-publishing'],
+      ['פרטי קשר', 'imud-book-back-contact'],
+      ['פרטים נוספים', 'imud-book-back-extra']
+    ];
+    const missingFields = metaFieldChecks
+      .filter(([, sk]) => !String(settings[sk] || '').trim())
+      .map(([label]) => label);
+    if (missingFields.length > 0) {
+      const rec = ledger.create('metadata-missing', 'preamble', null, {
+        severity: 'medium',
+        missing: missingFields
+      }, 'parse');
+      ledger.transition(rec.issue_id, 'persists', 'parse', `חסר מטא-דאטה בפתיח: ${missingFields.join(', ')}`);
+    }
+  }
   // **D-144 (B-06 RSS):** שחרור מבני הפענוח הביניים מיד לאחר חילוץ tokens/blockById/metadata.
   lexResult = null;
   detail = null;
@@ -2849,6 +2876,16 @@ function _typesetCore(rawText, settingsIn, env = {}) {
     const rec = ledger.create('page-model-invalid', `${v.code}:${(v.detail || '').slice(0, 40)}`, null, v, 'page-model');
     ledger.transition(rec.issue_id, 'persists', 'page-model', `PageModel invariant violated: ${v.code}`);
   }
+  // **C-06 (L-5 — זיהוי בלבד, בלי שינוי עימוד):** שורה באמצע פסקה שהרווח בין
+  // מילותיה גדול מ-150% מחציון הרווחים בעמוד — ממצא `sparse-line` (בינוני).
+  // נקרא מה-PageModel הסופי (מדידה = דיו) ואינו משנה אותו (E-2).
+  const { detectSparseLines } = require('../audit/sparse-lines');
+  const sparseLines = detectSparseLines(pageModelResult.model.pages);
+  for (const f of sparseLines.findings) {
+    const rec = ledger.create('sparse-line', `line:${f.lineId}`, f.page, { severity: 'medium', ...f }, 'page-model');
+    ledger.transition(rec.issue_id, 'persists', 'page-model', `שורה דלילה: רווח ${f.lineGapPx}px מול חציון ${f.pageMedianPx}px בעמוד (×${f.ratio})`);
+  }
+  eventLog.emit('page-model', 'sparse-lines-detected', { checked: sparseLines.checked, found: sparseLines.findings.length, ratio: sparseLines.ratio });
   eventLog.emit('page-model', 'page-model-built', {
     schema: pageModelResult.model.schema,
     pages: pageModelResult.model.pages.length,
@@ -3508,10 +3545,15 @@ function lexDocument(rawText, opts = {}) {
         if (bodyLineStart < 0) bodyLineStart = i;
         body.push(line); continue;
       }
-      const m = trimmed.split(/\s+[-–—]\s+/);
-      if (m.length >= 2 && METADATA_KEYS.includes(m[0].toLowerCase())) {
-        metadata[m[0]] = m.slice(1).join(' - ');
-        metadataLines.push({ lineIndex: i, key: m[0], value: m.slice(1).join(' - '), raw: line });
+      // **C-03 (META-PH-01 / D-139):** קבלת נקודתיים (:/：) לצד מקף מוקף רווחים
+      // בשורות המטא-דאטה בפתיח, תוך שמירת נרמול המקפים בערך (קלט קיים ⇒ פלט זהה).
+      const META_RE = /^([^:：\-–—]+?)\s*(?:[:：]\s*|\s[-–—]\s+)(.+)$/;
+      const mm = META_RE.exec(trimmed);
+      const key = mm ? mm[1].trim() : null;
+      if (mm && METADATA_KEYS.includes(key.toLowerCase())) {
+        const value = mm[2].trim().split(/\s+[-–—]\s+/).join(' - ');
+        metadata[key] = value;
+        metadataLines.push({ lineIndex: i, key, value, raw: line });
         continue;
       }
       // שורה שאינה metadata → גם היא סוגרת את הפתיח
@@ -10373,9 +10415,26 @@ function compactLineModelsForPipeline(lines) {
       const out = new Array(frs.length);
       for (let i = 0; i < frs.length; i++) {
         const f = frs[i];
-        out[i] = f.sourceText != null
+        // **C-02 (INLINE-TABLE-01):** שמירת חלקי גופן inline קומפקטיים רק כשיש
+        // במילה משפחת גופן פנימית (0 עלות ל-100% ממילות הגוף הרגילות).
+        let inlineParts = null;
+        if (Array.isArray(f.fragments) && f.fragments.length) {
+          for (let k = 0; k < f.fragments.length; k++) {
+            if (f.fragments[k] && f.fragments[k].fontFamily) {
+              inlineParts = f.fragments.map((sf) => ({
+                text: sf.text,
+                fontFamily: sf.fontFamily || null,
+                w: sf.advancePx || 0
+              }));
+              break;
+            }
+          }
+        }
+        const entry = f.sourceText != null
           ? { itemId: f.itemId, kind: f.kind, measuredAdvance: f.measuredAdvance, sourceText: f.sourceText }
           : { itemId: f.itemId, kind: f.kind, measuredAdvance: f.measuredAdvance };
+        if (inlineParts) entry.inlineParts = inlineParts;
+        out[i] = entry;
       }
       lm.fragments = out;
     }
@@ -20780,6 +20839,15 @@ function placeLine(pl, srcLine, where) {
       // HTML) מדלגים על ציור הטקסט; הדיו הוא התמונה עצמה. המילה נשמרת
       // לגיאומטריה (page-model אוכל את x/w לתיבת התמונה) ולחשבונאות.
       ...(wd.img ? { img: true } : {}),
+      // **C-02 (INLINE-TABLE-01 / S1-ARCH3):** קטעי גופן מעורבים במילה אחת
+      // (בנתיבי table/font-metrics כשאין sg; אפס שינוי ב-shaped ובמילים רגילות).
+      ...(Array.isArray(wd.parts) && wd.parts.length ? {
+        parts: wd.parts.map(pt => ({
+          text: pt.text,
+          ...(pt.fontKey != null ? { fontKey: pt.fontKey } : {}),
+          w: r2(pt.w)
+        }))
+      } : {}),
       // **TYP-SHAPING-01 שלב E:** רשומת ה-glyph המעוצבת של המילה (אופט-אין —
       // נוכחת רק תחת measure-impl='shaped'; נצרכת ע"י כותב ה-PDF, שלב F)
       ...(wd.sg ? { sg: wd.sg } : {})
@@ -21078,7 +21146,7 @@ __modules["src/engine/core/materialize.js"] = function (require, module, exports
 
 const { scrubPUAText } = require('./pua-text'); // **ביקורת §3.1:** מודול ניטרלי — הליבה אינה מייבאת מהרנדרר עוד
 const { MeasureAPI } = require('../typography/measure-api'); // פרופיל גופן (ascent/descent) — לא מדידת טקסט ב-production
-const { familyFontKeyOf } = require('../typography/font-keys'); // **ביקורת §3.1:** מקור יחיד למיפוי משפחה→מפתח (היה כפול בין כאן ל-structural-stamps)
+const { familyFontKeyOf, literalFamilyKeyOf } = require('../typography/font-keys'); // **ביקורת §3.1 + C-02:** מקור יחיד למיפוי משפחה→מפתח (כולל משפחה מילולית לטווחי inline)
 const { folioGeometry: folioGeoOf, headerGeometry: headerGeoOf } = require('../layout/furniture-geometry'); // **שלב 6:** גיאומטריית ריהוט — מקור יחיד ל-DOM ול-PDF
 const NM = require('../layout/notes-model'); // **שלב 6 פרוסה 2 (§9):** חותמות ההערות — המקרינים צורכים ואינם מודדים
 const { markerForSettings } = require('../notes/markers');
@@ -22187,7 +22255,13 @@ function lineWidthsFromModel(ln) {
     if (curFrags === null) curFrags = [];
     // **TYP-SHAPING-01 שלב E:** זהות התיבה נישאת להקרנה — לקשירת רשומות
     // ה-glyph המעוצבות (ln.lineModel.shaped) למילות ה-PageModel.
-    curFrags.push({ kind: f.kind || 'text', advance: adv, itemId: f.itemId });
+    // **C-02 (INLINE-TABLE-01):** העברת חלקי גופן inline (כשהם קיימים) להקרנה בנתיבי table/font-metrics.
+    const inlineParts = Array.isArray(f.inlineParts) && f.inlineParts.length
+      ? f.inlineParts
+      : (Array.isArray(f.fragments) && f.fragments.some((sf) => sf && sf.fontFamily)
+          ? f.fragments.map((sf) => ({ text: sf.text, fontFamily: sf.fontFamily || null, w: sf.advancePx || 0 }))
+          : null);
+    curFrags.push({ kind: f.kind || 'text', advance: adv, itemId: f.itemId, ...(inlineParts ? { inlineParts } : {}) });
     curW = curW === null ? adv : curW + adv;
   }
   flushWord();
@@ -22449,6 +22523,49 @@ function projectLine(ln, colX, y, colW, settings, measure, align, production, re
     }
     return { v: 1, segs: out, w: Math.round(off * 1000) / 1000, t: logicalText, at: needsActualText };
   };
+  // **C-02 (INLINE-TABLE-01 / E-3, S1-ARCH3):** הקרנת גופן inline (טווח <Family>...</>)
+  // ומילה רב-גופנית (parts: [{ text, fontKey, w }]) בנתיבי table/font-metrics
+  // כשאין sg (ב-shaped ה-sg כבר נושא shapedFonts פר-קטע ⇒ 0 שינוי ב-shaped).
+  const bodyFontFam = String((settings && settings['body-font']) || '').trim();
+  const inlineFontExtraOf = (fragsList, sgObj) => {
+    if (sgObj || isHeadingLine || !Array.isArray(fragsList) || !fragsList.length) return null;
+    const rawParts = [];
+    let anyInline = false;
+    for (const f of fragsList) {
+      if (!f || (f.kind && f.kind !== 'text')) continue;
+      if (Array.isArray(f.inlineParts) && f.inlineParts.length) {
+        for (const sf of f.inlineParts) {
+          const fam = sf && sf.fontFamily ? String(sf.fontFamily).trim() : null;
+          const fk = fam && fam !== bodyFontFam ? (literalFamilyKeyOf(fam) || fam) : null;
+          if (fk) anyInline = true;
+          rawParts.push({ text: scrubPUAText(String(sf.text || '')), fontKey: fk, w: Number(sf.w) || 0 });
+        }
+      }
+    }
+    if (!anyInline || !rawParts.length) return null;
+    const merged = [];
+    for (const p of rawParts) {
+      if (!p.text) continue;
+      const prev = merged.length ? merged[merged.length - 1] : null;
+      if (prev && prev.fontKey === p.fontKey) {
+        prev.text += p.text;
+        prev.w += p.w;
+      } else {
+        merged.push({ text: p.text, fontKey: p.fontKey, w: p.w });
+      }
+    }
+    if (!merged.length) return null;
+    if (merged.length === 1) {
+      return merged[0].fontKey ? { fontKey: merged[0].fontKey } : null;
+    }
+    return {
+      parts: merged.map((p) => ({
+        text: p.text,
+        ...(p.fontKey != null ? { fontKey: p.fontKey } : {}),
+        w: Math.round(p.w * 100) / 100
+      }))
+    };
+  };
   const emitWord = (text, w, eff, extra) => {
     wordPos.push({
       text, x: cursor, w,
@@ -22497,7 +22614,8 @@ function projectLine(ln, colX, y, colW, settings, measure, align, production, re
           if (f.kind === 'noteMarker' && f.advance > 0) {
             emitWord(pieces[j], f.advance, fnSizePt, sgPiece ? { mk: true, sg: sgPiece } : { mk: true });
           } else {
-            emitWord(pieces[j], f.advance, eff, sgPiece ? { sg: sgPiece } : null);
+            const inlEx = inlineFontExtraOf([f], sgPiece);
+            emitWord(pieces[j], f.advance, eff, sgPiece ? { sg: sgPiece } : inlEx);
           }
         }
         handled = true;
@@ -22514,18 +22632,23 @@ function projectLine(ln, colX, y, colW, settings, measure, align, production, re
         const mkTxt = sp >= 0 ? raw.slice(sp + 1) : raw;
         const txtTxt = sp >= 0 ? raw.slice(0, sp) : raw;
         cursor -= txtW;
-        const sgSplit = shapedOfBoxes(frags.slice(0, -1).map((f2) => f2.itemId));
-        emitWord(txtTxt, txtW, eff, sgSplit ? { sg: sgSplit } : null);
+        const textFrags = frags.slice(0, -1);
+        const sgSplit = shapedOfBoxes(textFrags.map((f2) => f2.itemId));
+        const inlSplit = inlineFontExtraOf(textFrags, sgSplit);
+        emitWord(txtTxt, txtW, eff, sgSplit ? { sg: sgSplit } : inlSplit);
         cursor -= mkW;
         emitWord(mkTxt, mkW, fnSizePt, { mk: true });
       } else {
         cursor -= widths[i];
         // **S68:** סמן גודל פר-מילה רק כשהוא שונה מגודל השורה — שורות רגילות
         // (ברירת מחדל, בלי סוגריים/סגנון) נשארות בדיוק כפי שהיו (נייטרליות).
-        const sgWhole = shapedOfBoxes((frags || []).filter((f2) => (f2.kind || 'text') === 'text').map((f2) => f2.itemId));
+        const textFrags = (frags || []).filter((f2) => (f2.kind || 'text') === 'text');
+        const sgWhole = shapedOfBoxes(textFrags.map((f2) => f2.itemId));
+        const inlWhole = inlineFontExtraOf(textFrags, sgWhole);
         // **P1 (D-107ג):** מילת-תמונה — מסומנת img; לא מצוירת (הדיו = התמונה)
         emitWord(words[i], widths[i], eff, {
           ...(sgWhole ? { sg: sgWhole } : {}),
+          ...(inlWhole || {}),
           ...(imgWordTexts.has(words[i]) ? { img: true } : {})
         });
       }
@@ -23055,8 +23178,9 @@ function buildShaarBlocks(page, settings, metadata) {
   const B = [];
 
   if (page.type === 'shaar-main') {
-    // **Iteration-003:** מקור התוכן = המטא של המסמך (כמו המורשת); ההגדרות גיבוי.
-    const bookTitle = meta['שם הספר'] || meta['ספר'] || meta['title'] || settings['imud-book-title'] || 'שם הספר';
+    // **Iteration-003 / C-03 (D-139):** מקור התוכן = המטא של המסמך; ההגדרות גיבוי;
+    // בלי מטא-דאטה ובלי הגדרה — ריק (ללא מציין מקום «שם הספר», לפי הכרעת D-139).
+    const bookTitle = meta['שם הספר'] || meta['ספר'] || meta['title'] || settings['imud-book-title'] || '';
     const subtitle = meta['נושא'] || settings['imud-book-subtitle'] || '';
     const desc = meta['נושא מפורט'] || settings['imud-book-desc'] || '';
     const sections = meta['פרטי מהדורא'] || settings['imud-book-sections'] || '';
@@ -27446,22 +27570,24 @@ registerPageItem('body-block', {
   placement: 'dp-planner.planPages (המתכנן היחיד, שלב 5)',
   diagnostics: ['line-engine', 'page-plan-invalid'],
   authority: 'line/pipeline-bridge + layout/dp-planner',
-  projectDOM: 'dom-renderer.renderLine',
-  projectPDF: 'geometry-projector.projectLine'
+  projectDOM: 'pagemodel-dom-renderer.renderModelLine',
+  projectPDF: 'pdf-writer (PageModel columns via core/materialize.projectLine)'
 });
 
 registerPageItem('spanning-band', {
   participation: PAGE_ITEM_PARTICIPATION.BLOCK,
   slot: 'band',
-  schema: { lines: 'LineModel[]', heightPx: 'number' },
-  validate: (b) => Boolean(b && Array.isArray(b.lines) && (b.heightPx || 0) > 0),
+  schema: { lines: 'LineModel[]', heightPx: 'number', freeBand: 'boolean?' },
+  // **C-04 (E-4):** פס חופשי (freeBand: true, heightPx: 0 — כותרות H0/H2 בפרופיל IMUD)
+  // חי בשטח השמור של התבנית ואינו מקצץ את קיבולת הטורים; פס חוסם רגיל נושא heightPx > 0.
+  validate: (b) => Boolean(b && Array.isArray(b.lines) && (b.freeBand === true || (b.heightPx || 0) > 0)),
   measurement: 'נמדד ברוחב מלא בזמן השבירה (layoutModelBlock)',
-  placement: 'dp-planner — הפס מקצר את כל הטורים (colCapacityOf)',
-  reservation: { px: (page) => (page && page.spanning ? page.spanning.heightPx : 0), scope: 'all-columns', reason: 'cross-column band (FWD-1)' },
+  placement: 'dp-planner — הפס מקצר את כל הטורים (colCapacityOf) או יושב בשטח השמור (freeBand)',
+  reservation: { px: (page) => (page && page.spanning ? page.spanning.heightPx : 0), scope: 'all-columns', reason: 'cross-column band (FWD-1; freeBand=0 בשטח השמור)' },
   diagnostics: ['containment'],
   authority: 'layout/dp-planner + layout/column-flow',
-  projectDOM: 'dom-renderer.renderSpanningBand',
-  projectPDF: 'geometry-projector (band lines)'
+  projectDOM: 'pagemodel-dom-renderer.renderModelPage (spanning band via renderModelLine)',
+  projectPDF: 'pdf-writer (PageModel spanning via core/materialize)'
 });
 
 registerPageItem('running-header', {
@@ -27473,8 +27599,8 @@ registerPageItem('running-header', {
   placement: 'furniture-geometry.headerGeometry — מקור יחיד ל-DOM ול-PDF (שלב 6)',
   diagnostics: [],
   authority: 'decoration/headers-builder + layout/furniture-geometry',
-  projectDOM: 'dom-renderer.renderHeader',
-  projectPDF: 'geometry-projector (header slots)'
+  projectDOM: 'pagemodel-dom-renderer.renderModelPage (header slots)',
+  projectPDF: 'pdf-writer (PageModel header slots)'
 });
 
 registerPageItem('folio', {
@@ -27486,8 +27612,8 @@ registerPageItem('folio', {
   placement: 'furniture-geometry.folioGeometry — מקור יחיד ל-DOM ול-PDF (שלב 6)',
   diagnostics: ['pn-overflow'],
   authority: 'decoration/folio + layout/furniture-geometry',
-  projectDOM: 'dom-renderer.renderFolio',
-  projectPDF: 'geometry-projector (folio)'
+  projectDOM: 'pagemodel-dom-renderer.renderModelPage (folio)',
+  projectPDF: 'pdf-writer (PageModel folio + frame ink D-126)'
 });
 
 registerPageItem('column-divider', {
@@ -27500,8 +27626,8 @@ registerPageItem('column-divider', {
   placement: 'גובה Math.min(טורים)−8 (ornament-fit.columnDividerHeightPx — F-09)',
   diagnostics: [],
   authority: 'decoration/ornament-fit',
-  projectDOM: 'dom-renderer.renderColumnDivider',
-  projectPDF: 'geometry-projector.projectColumnDivider'
+  projectDOM: 'pagemodel-dom-renderer.renderModelPage (column divider)',
+  projectPDF: 'pdf-writer (PageModel columnDivider)'
 });
 
 registerPageItem('footnote-gutter', {
@@ -27514,8 +27640,8 @@ registerPageItem('footnote-gutter', {
   placement: 'dp-planner.reserveNotes — תקציב בהכרעת ההצבה (FX-3)',
   diagnostics: ['fn-split', 'fn-moved-whole', 'fn-tail-overflow', 'fn-degenerate'],
   authority: 'layout/footnote-budget + dp-planner',
-  projectDOM: 'dom-renderer.renderFootnoteArea',
-  projectPDF: 'geometry-projector.projectFootnoteGutter'
+  projectDOM: 'pagemodel-dom-renderer.renderModelPage (footnoteGutter)',
+  projectPDF: 'pdf-writer (PageModel footnoteGutter via core/materialize)'
 });
 
 registerPageItem('side-note', {
@@ -27527,8 +27653,8 @@ registerPageItem('side-note', {
   placement: 'side-notes.placeSideNotes — **המקצה האנכי המשותף** (פרוסה 2, §8): כל פריטי העוגן של העמוד בחישוב אחד; cascade + מרווח + מיכל + trace',
   diagnostics: ['side-note-overflow', 'no-room', 'note-stamp-missing'],
   authority: 'layout/side-notes + layout/notes-model',
-  projectDOM: 'dom-renderer (aside — שורות מהחותמת, line-height מפורש)',
-  projectPDF: 'geometry-projector.projectStampedRows (projectSideNotes)'
+  projectDOM: 'pagemodel-dom-renderer.renderModelPage (sideNotes — שורות מהחותמת)',
+  projectPDF: 'pdf-writer (PageModel sideNotes via core/materialize)'
 });
 
 // **שלב 6 פרוסה 2 (§11 — הוכחת הרחבה אמיתית):** פריט מותאם חדש שאינו מ-11 הסוגים
@@ -27551,8 +27677,8 @@ registerPageItem('info-box', {
   placement: 'side-notes.placeSideNotes — אותו מקצה אנכי משותף (עוגן, cascade, מיכל)',
   diagnostics: ['side-note-overflow', 'no-room', 'note-stamp-missing'],
   authority: 'extensions/style-schema (parse/validate) + layout/notes-model + layout/side-notes',
-  projectDOM: 'dom-renderer (aside.info-box — רקע/מסגרת/ריפוד מהחוזה + שורות מהחותמת)',
-  projectPDF: 'geometry-projector.projectSideNotes (תיבה כעיטור + projectStampedRows)'
+  projectDOM: 'pagemodel-dom-renderer.renderModelPage (aside.info-box — רקע/מסגרת/ריפוד מהמודל)',
+  projectPDF: 'pdf-writer (PageModel sideNotes info-box + decorations via core/materialize)'
 });
 
 // **השלמת חוזה העיטורים (שלב 6 — §6.1-6/§6.1-10):** העיטור מצהיר דרך החוזה על
@@ -27595,8 +27721,8 @@ registerPageItem('ornament', {
   placement: 'ornament-plan — פאס עיטורים ניטרלי-גיאומטריה (T1 מוכח); ההצהרה (anchor/clip/zOrder/reservation/constraints) מתעדת את האילוצים',
   diagnostics: ['ornament-overflow', 'ornament-overlap', 'ornament-asymmetry', 'ornament-ink-missing'],
   authority: 'decoration/ornament-plan + ornament-fit + ornament-ink',
-  projectDOM: 'dom-renderer.renderDecorations (מההצהרה: rect+ink+cssClass)',
-  projectPDF: 'geometry-projector (decorations pdfOps — מההצהרה)'
+  projectDOM: 'pagemodel-dom-renderer.renderModelDecoration (מהמודל: rect+ink+cssClass)',
+  projectPDF: 'pdf-writer (PageModel decorations pdfOps)'
 });
 
 registerPageItem('shaar-gate', {
@@ -27608,8 +27734,8 @@ registerPageItem('shaar-gate', {
   placement: 'shaar-pages.insertShaarPages — עמודים מבניים מוכנסים; **עיצובי השערים המקוריים פעילים אוטומטית (נעול ברגרסיה)**',
   diagnostics: ['settings-verification'],
   authority: 'decoration/shaar-pages + theme-sets',
-  projectDOM: 'dom-renderer.renderPageBackgroundAndShaar',
-  projectPDF: 'geometry-projector (shaar boxes)'
+  projectDOM: 'pagemodel-dom-renderer.renderModelPage (shaar boxes & background)',
+  projectPDF: 'pdf-writer (PageModel shaar boxes & raster background)'
 });
 
 registerPageItem('toc-page', {
@@ -27621,8 +27747,8 @@ registerPageItem('toc-page', {
   placement: 'toc-builder.buildTocPages + insertTocPages — עמודים מבניים',
   diagnostics: ['toc-hanging'],
   authority: 'decoration/toc-builder',
-  projectDOM: 'dom-renderer.renderTocPageContent',
-  projectPDF: 'geometry-projector (toc rows)'
+  projectDOM: 'pagemodel-dom-renderer.renderModelPage (toc lines & link boxes)',
+  projectPDF: 'pdf-writer (PageModel toc lines & GoTo link annotations)'
 });
 
 registerPageItem('endnote-page', {
@@ -27634,8 +27760,8 @@ registerPageItem('endnote-page', {
   placement: 'endnote-pages.buildEndnotePages',
   diagnostics: ['fn-page-overflow', 'note-stamp-missing'],
   authority: 'layout/endnote-pages + layout/notes-model',
-  projectDOM: 'dom-renderer (עמודי הערות — שורות מהחותמת)',
-  projectPDF: 'geometry-projector.projectEndnotePage (projectStampedRows)'
+  projectDOM: 'pagemodel-dom-renderer.renderModelPage (endnote lines — שורות מהחותמת)',
+  projectPDF: 'pdf-writer (PageModel endnote lines via core/materialize)'
 });
 
 /**
@@ -28650,6 +28776,99 @@ function planGateDesign(page, settings) {
 module.exports = { planGateDesign };
 
 };
+__modules["src/engine/audit/sparse-lines.js"] = function (require, module, exports) {
+// src/engine/audit/sparse-lines.js — C-06 / L-5: זיהוי שורות דלילות (בלי שינוי עימוד)
+'use strict';
+
+/**
+ * **L-5 (FINAL_GOAL_V3 §6.2; משימה C-06 — שלב הזיהוי):** שורה דלילה היא שורה
+ * באמצע פסקה שבה הרווח בין המילים גדול מ-150% מחציון הרווחים בעמוד. הבדיקה
+ * היא לפי רווחים, לא לפי רוחב השורה. שורת סוף פסקה (p-end, `isLast`) אינה
+ * דלילה (L-4).
+ *
+ * המעבר קורא את ה-PageModel הסופי בלבד — אותן תיבות דיו שהמקרינים מציירים
+ * (מדידה = דיו, E-3) — ואינו משנה דבר (E-2: אין תיקון אחרי הפריסה). כל ממצא
+ * נרשם ב-ledger (`sparse-line`, חומרה בינונית) ומוצג בלשונית הבדיקה (E-7).
+ *
+ * - **מועמדות:** שורות גוף (`kind:'paragraph'`, `area:'column'`), מיושרות לשני
+ *   הצדדים (`align:'justify'` — רק בהן הרווח נמתח), שאינן שורת סוף פסקה,
+ *   ושיש בהן לפחות שתי מילים. שורה שנחתכה בסוף טור או עמוד (p-cut) נבדקת.
+ * - **רווח בין מילים:** המרחק האופקי בין תיבות דיו סמוכות (`x`, `w`) בסדר החזותי.
+ * - **רווח השורה:** חציון הרווחים שבה (עמיד לצמידות בודדת, כמו סמן הערה).
+ * - **חציון העמוד:** חציון כל הרווחים בשורות הגוף של העמוד, כולל שורות סוף
+ *   פסקה — «חציון הרווחים בעמוד» כלשון L-5.
+ *
+ * **היקף:** שורות הגוף שבטורים. שורות הערות השוליים, הערות הצד והשורות
+ * המבניות (תוכן עניינים, שערים) אינן בהיקף הזיהוי הזה.
+ */
+
+/** סף L-5: רווח השורה גדול מ-150% מחציון הרווחים בעמוד. */
+const SPARSE_GAP_RATIO = 1.5;
+
+function median(values) {
+  if (!values.length) return null;
+  const s = values.slice().sort((a, b) => a - b);
+  const m = s.length >> 1;
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+}
+
+/**
+ * רווחים בין תיבות דיו סמוכות של מילים גלויות, בסדר חזותי (משמאל לימין).
+ * **D-147 (אין זיהוי כוזב):** בשורה שיש בה חלון של מילה ראשונה (`window`) —
+ * המילה הפותחת המוגדלת בשורה הראשונה, או השטח הריק שמתחתיה בשורה השנייה —
+ * הרווח הצמוד לקצה הפותח (הימני) אינו רווח בין מילים ואינו נספר.
+ */
+function wordGaps(line) {
+  const words = (line && Array.isArray(line.words) ? line.words : [])
+    .filter((w) => w && w.w > 0 && Number.isFinite(w.x) && String(w.text != null ? w.text : '').trim() !== '')
+    .sort((a, b) => a.x - b.x);
+  const gaps = [];
+  for (let i = 1; i < words.length; i++) gaps.push(words[i].x - (words[i - 1].x + words[i - 1].w));
+  if (line && line.window === true && gaps.length) gaps.pop();
+  return gaps;
+}
+
+const round2 = (v) => Math.round(v * 100) / 100;
+
+/**
+ * @param {Array<object>} pages — עמודי ה-PageModel הסופי (קריאה בלבד)
+ * @returns {{ratio:number, checked:number, findings:Array<{page:number, lineId:string, col:(number|null), words:number, lineGapPx:number, pageMedianPx:number, ratio:number}>}}
+ */
+function detectSparseLines(pages) {
+  const findings = [];
+  let checked = 0;
+  (Array.isArray(pages) ? pages : []).forEach((page, pIdx) => {
+    const body = ((page && page.lines) || []).filter((l) => l && l.kind === 'paragraph' && l.area === 'column');
+    if (!body.length) return;
+    const gapsByLine = body.map(wordGaps);
+    const pageMedian = median([].concat(...gapsByLine));
+    if (!(pageMedian > 0)) return;
+    const pageIndex = page.index != null ? page.index : pIdx;
+    body.forEach((line, i) => {
+      if (line.isLast === true || line.align !== 'justify') return;
+      const gaps = gapsByLine[i];
+      if (!gaps.length) return;
+      checked++;
+      const lineGap = median(gaps);
+      if (lineGap > SPARSE_GAP_RATIO * pageMedian) {
+        findings.push({
+          page: pageIndex,
+          lineId: line.id != null ? String(line.id) : `p${pageIndex}.l${i}`,
+          col: line.col != null ? line.col : null,
+          words: gaps.length + 1,
+          lineGapPx: round2(lineGap),
+          pageMedianPx: round2(pageMedian),
+          ratio: round2(lineGap / pageMedian)
+        });
+      }
+    });
+  });
+  return { ratio: SPARSE_GAP_RATIO, checked, findings };
+}
+
+module.exports = { detectSparseLines, SPARSE_GAP_RATIO };
+
+};
 __modules["src/ui/worker-protocol.js"] = function (require, module, exports) {
 // src/ui/worker-protocol.js — פרוטוקול Worker↔UI (REQ-UI-03, D-65)
 'use strict';
@@ -28947,6 +29166,7 @@ const GEOM_KIND_NAMES = {
   'ornament-asymmetry': 'עיטור לא סימטרי',
   'divider-height': 'גובה מפריד שגוי',
   'shaar-not-shown': 'שער לא הוצג (F-10)',
+  'metadata-missing': 'חסר מטא-דאטה לספר (שערים וכותרות)',
   // ייצוא/סביבה
   'offline-request': 'בקשה חיצונית (exit 7)',
   'export-pagebreak-marker': 'סימן ⏎ בייצוא (F-01)',
@@ -28982,8 +29202,10 @@ function buildReport(result, opts = {}) {
   const snapCtx = result.stageSnapshots && result.stageSnapshots.findingsContext ? result.stageSnapshots.findingsContext : null;
   for (const rec of result.ledger.issues.values()) {
     if (NON_FINDINGS.has(rec.kind)) continue;
+    const sev = rec.predicate_before && rec.predicate_before.severity ? rec.predicate_before.severity : undefined;
     const f = {
       id: rec.issue_id, kind: rec.kind, kindHe: GEOM_KIND_NAMES[rec.kind] || rec.kind,
+      ...(sev ? { severity: sev } : {}),
       target: rec.target, page: rec.page, status: rec.status,
       predicate_before: rec.predicate_before, predicate_after: rec.predicate_after,
       capacity_before: rec.capacity_before, capacity_after: rec.capacity_after,
@@ -33306,6 +33528,15 @@ function exportPdfFromModel(model, settingsIn, fontBytes, fontName, opts = {}) {
     const allLines = [];
     for (const pg of pages) { allLines.push(...(pg.spanning ? pg.spanning.lines : []), ...pg.lines); }
     for (const ln of allLines) for (const w of ln.words) {
+      if (Array.isArray(w.parts) && w.parts.length) {
+        for (const pt of w.parts) {
+          const pk = pt && pt.fontKey != null ? pt.fontKey : w.fontKey;
+          if (pk == null) continue;
+          if (!wordsByRole.has(pk)) wordsByRole.set(pk, []);
+          wordsByRole.get(pk).push(pt.text);
+        }
+        continue;
+      }
       if (w.fontKey == null) continue;
       if (!wordsByRole.has(w.fontKey)) wordsByRole.set(w.fontKey, []);
       wordsByRole.get(w.fontKey).push(w.text);
@@ -33467,6 +33698,42 @@ function exportPdfFromModel(model, settingsIn, fontBytes, fontName, opts = {}) {
           if (!sub.ok) return { ok: false, error: `shaped-subset:${entry.fontId}:${sub.error}` };
           const fApi = MeasureAPI.forFontId(entry.fontId, {});
           const gidToNew = sub.gidToNew;
+          // **C-01 (תיקון שורש ToUnicode לגופנים מעוצבים):** בניית מיפוי GID→Unicode
+          // ישירות מטבלת ה-cmap של הגופן המקורי, כך שכל אות עברית וכל סימן ניקוד
+          // ממופים חד-חד-ערכית לנקודת הקוד האמיתית שלהם (ללא דריסת סימני ניקוד
+          // משותפים כגון קמץ בטקסט של אשכול ראשון, וללא הפיכת אותיות בסיס ל-ZWSP).
+          // רק גליפים חסרי cmap (ליגטורות/צורות מצג) נופלים לטקסט ה-cluster מ-entry.text.
+          const cmapByGid = new Map();
+          const c2g = resolution.record.font && resolution.record.font.charToGlyph;
+          if (c2g && typeof c2g.entries === 'function') {
+            const rankCp = (cp) => {
+              if (cp === 0x0020) return 0; // רווח רגיל עדיף על NBSP
+              if (cp >= 0x0591 && cp <= 0x05F4) return 1; // עברית, ניקוד, טעמים, גרש/גרשיים
+              if (cp >= 0x0021 && cp <= 0x007E) return 2; // ASCII / ספרות / פיסוק
+              if (cp === 0x00A0) return 5;
+              if (cp >= 0xFB1D && cp <= 0xFB4F) return 6; // צורות מצג עבריות — רק כשאין בסיס
+              return 3;
+            };
+            for (const [cp, origGid] of c2g.entries()) {
+              if (!entry.gids.has(origGid)) continue;
+              const prev = cmapByGid.get(origGid);
+              if (prev === undefined || rankCp(cp) < rankCp(prev)) {
+                cmapByGid.set(origGid, cp);
+              }
+            }
+          }
+          const toUniPairs = [];
+          for (const origGid of entry.gids) {
+            const cid = gidToNew.get(origGid);
+            if (!Number.isSafeInteger(cid) || cid <= 0) continue;
+            const cp = cmapByGid.get(origGid);
+            if (cp !== undefined) {
+              toUniPairs.push([cid, String.fromCodePoint(cp)]);
+            } else {
+              const fallbackTxt = entry.text.get(origGid);
+              if (fallbackTxt != null) toUniPairs.push([cid, fallbackTxt]);
+            }
+          }
           shapedFontsForWriter.push({
             fontId: entry.fontId,
             sourceHash: entry.sourceHash,
@@ -33476,9 +33743,7 @@ function exportPdfFromModel(model, settingsIn, fontBytes, fontName, opts = {}) {
             ascentEm: fApi ? fApi.ascentEm() : 0.8,
             descentEm: fApi ? fApi.descentEm() : 0.2,
             cidOf: (origGid) => { const n = gidToNew.get(origGid); return n != null ? n : 0; },
-            toUnicodeEntries: () => [...entry.text.entries()]
-              .map(([gid, text]) => [gidToNew.get(gid), text])
-              .filter(([cid]) => Number.isSafeInteger(cid) && cid > 0)
+            toUnicodeEntries: () => toUniPairs
           });
         }
       }
@@ -34093,7 +34358,10 @@ function appendShapedWord(span, wd, ml, doc, sctx) {
     for (const g of seg.g) totalUnits += g[2];
     if (!(totalUnits > 0) || !(seg.w > 0)) continue; // פרוסת תווי-בקרה — אפס דיו (כמו ה-PDF)
     const scale = seg.w / totalUnits; // px ליחידת גופן — מהמודל בלבד
-    const glyphsPaint = seg.rev ? seg.g.slice().reverse() : seg.g;
+    // **C-01 (תיקון שורש תצוגה=ייצוא):** HarfBuzz פולט את גליפי ריצת RTL כבר בסדר
+    // חזותי (שמאל→ימין, כולל סימני ניקוד לפני האות המארחת שלהם). היפוך חוזר הפך
+    // את האותיות גם ב-SVG של התצוגה החיה וגם ב-PDF.
+    const glyphsPaint = seg.g;
     let flowPx = seg.o;
     for (const g of glyphsPaint) {
       const gid = g[0];
@@ -34197,6 +34465,27 @@ function renderModelLine(ml, doc, relX, relY, sctx) {
       if (!shapedOk) {
         span.dataset.shapedInk = 'fallback';
         span.textContent = scrubPUAText(wd.text);
+      }
+    } else if (Array.isArray(wd.parts) && wd.parts.length) {
+      // **C-02 (INLINE-TABLE-01 / S1-ARCH3):** מילה עם כמה משפחות גופן בנתיבי
+      // table/font-metrics — כל קטע מוצב בקואורדינטה המדודה שלו (תצוגה=ייצוא).
+      const hasRtl = /[\u0590-\u05ff\u0600-\u06ff\ufb1d-\ufdff\ufe70-\ufeff]/.test(String(wd.text || ''));
+      span.style.width = `${px2(wd.w)}px`;
+      let offPx = hasRtl ? (Number(wd.w) || 0) : 0;
+      for (const pt of wd.parts) {
+        const pw = Number(pt.w) || 0;
+        const leftPx = hasRtl ? (offPx - pw) : offPx;
+        offPx = hasRtl ? leftPx : (offPx + pw);
+        const sub = doc.createElement('span');
+        sub.className = 'wp';
+        sub.style.position = 'absolute';
+        sub.style.left = `${px2(leftPx)}px`;
+        sub.style.top = '0';
+        sub.style.whiteSpace = 'pre';
+        const pFam = familyOf(pt.fontKey != null ? pt.fontKey : wd.fontKey);
+        if (pFam) sub.style.fontFamily = pFam;
+        sub.textContent = scrubPUAText(pt.text);
+        span.appendChild(sub);
       }
     } else {
       span.textContent = scrubPUAText(wd.text);
@@ -36151,13 +36440,20 @@ function writePdf(opts) {
     // #0F1749, בלוקי השער האחורי) — ברירת מחדל שחור (0 0 0 rg מרומז ב-PDF).
     /** **TYP-SHAPING-01 שלב F:** ציור מילה מעוצבת מהמודל — GID-ים ומיקומים
      * סופיים בלבד (חוזה שלב F: אין ציור cmap לפר-תו ואין היפוך מקומי).
-     * סדר ציור: שמאל→ימין לפי הסדר החזותי שנקבע בשלב E (UAX#9 L2); ריצת
-     * RTL מצוירת בהיפוך פלט הריצה (HarfBuzz פולט סדר חזותי בתוך הריצה).
+     * סדר ציור: שמאל→ימין לפי הסדר החזותי שנקבע בשלב E (UAX#9 L2) ופלט
+     * HarfBuzz (שכבר פולט סדר חזותי שמאל→ימין בריצת RTL — בלי היפוך נוסף).
      * מיקום פר-גליף אבסולוטי דרך התקנות TJ/Ts — אין סחיפה של עיגולים. */
     const emitShapedWord = (sg, lnShapedFonts, xPx, yPx, color) => {
-      // ActualText: טקסט המקור הלוגי של המילה — רק כשמיפוי CID↔טקסט 1:1
-      // אינו מספיק (חוזה שלב F): cluster מרובה-גליפים/ליגטורה (sg.at)
-      const useActualText = sg.at === true;
+      // **C-01 (TXT-LAYER-01 — תיקון שורש):**
+      // 1. HarfBuzz פולט את גליפי ריצת RTL כבר בסדר חזותי (שמאל→ימין) — אסור להפוך
+      //    את seg.g (ההיפוך הכפול הפך גם את הדיו וגם את שכבת הטקסט).
+      // 2. ToUnicode של הגופן המעוצב נבנה ישירות מ-cmap של הגופן המקורי (1:1 לכל
+      //    אות וסימן ניקוד), כך שגם pdftotext (Poppler), גם Chrome (PDFium) וגם
+      //    PyMuPDF מחלצים את המילה העברית בסדר הנכון בלי פיצול TJ ובלי היפוך חוזר.
+      // 3. עטיפת מילת RTL ב-/ActualText לוגי גורמת ל-Poppler להפוך אותה שוב במעבר
+      //    ה-bidi; לכן /ActualText ברמת המילה נשמר רק לריצות LTR מרובות-גליפים.
+      const hasRtl = Array.isArray(sg.segs) && sg.segs.some((s) => s.rev === true);
+      const useActualText = sg.at === true && !hasRtl;
       if (useActualText) {
         ops.push(`/Span << /ActualText ${pdfActualTextHex(sg.t != null ? sg.t : '')} >> BDC`);
       }
@@ -36177,16 +36473,13 @@ function writePdf(opts) {
         if (!(totalUnits > 0) || !(seg.w > 0)) continue; // פרוסה של תווי-בקרה — אפס דיו
         const scale = seg.w / totalUnits;             // px ליחידת גופן (מהמודל)
         const sizePtOut = Math.round(scale * fnt.unitsPerEm * PX_TO_PT * 10000) / 10000;
-        const glyphsPaint = seg.rev ? seg.g.slice().reverse() : seg.g;
-        // מצב מטבע: מיקום העט בפועל (pt) אחרי הגליף האחרון שצויר; זרימת
-        // המודל (px) — מיקום היעד של כל גליף מתקדמויות ה-shaping
-        let modelFlowPx = seg.o;                       // מיקום מיקום-העט של הגליף הבא בזרימת המודל (משמאל)
-        let penPt = null;                              // מיקום העט בפועל (pt)
+        let modelFlowPx = seg.o;
+        let penPt = null;
         const tj = [];
         const flushTj = () => {
           if (tj.length) { ops.push(`[${tj.join(' ')}] TJ`); tj.length = 0; }
         };
-        for (const g of glyphsPaint) {
+        for (const g of seg.g) {
           const gid = g[0];
           const axUnits = g[2];
           const dxUnits = g[4];
@@ -36199,12 +36492,11 @@ function writePdf(opts) {
           }
           const targetOriginPt = (xPx + modelFlowPx + dxUnits * scale) * PX_TO_PT;
           if (penPt === null) {
-            // הגליף הראשון של הפרוסה — מיקום פותח אבסולוטי
             ops.push(`BT /${entry.name} ${sizePtOut} Tf ${round2(targetOriginPt)} ${round2(baselinePt)} Td`);
             penPt = targetOriginPt;
           }
           const needRise = dyUnits !== 0;
-          const dispPt = targetOriginPt - penPt; // העתק נדרש לפני הציור
+          const dispPt = targetOriginPt - penPt;
           const n = Math.round((-dispPt * 1000 / sizePtOut) * 100) / 100;
           const hex = cid.toString(16).padStart(4, '0');
           if (needRise) {
@@ -36217,7 +36509,6 @@ function writePdf(opts) {
             if (Math.abs(n) >= 0.01) tj.push(String(n));
             tj.push(`<${hex}>`);
           }
-          // התקדמות העט בפועל: רוחב תת-הגופן (W) בגודל הגופן
           const wUnits = f.widthsUnits.get(cid);
           const wv = Math.round(((wUnits != null ? wUnits : 0) / f.unitsPerEm) * 1000);
           penPt = targetOriginPt + (wv / 1000) * sizePtOut;
@@ -36317,7 +36608,22 @@ function writePdf(opts) {
         // נכתבת כטקסט — הדיו הוא XObject התמונה ממלאי העמוד (כמו ה-DOM).
         for (const w of ln.words) {
           if (w.img) continue;
-          emitWord(w.text, w.x, w.baselineY != null ? w.baselineY : baselineY, w.sizePt || ln.sizePt, w.fontKey, w.color, w.sg, ln.shapedFonts);
+          const wy = w.baselineY != null ? w.baselineY : baselineY;
+          const ws = w.sizePt || ln.sizePt;
+          if (!w.sg && Array.isArray(w.parts) && w.parts.length) {
+            // **C-02 (INLINE-TABLE-01 / S1-ARCH3):** ציור קטעי גופן מעורבים במילה אחת
+            // באותו סדר וקואורדינטות כמו pagemodel-dom-renderer (V-10 תצוגה=ייצוא).
+            const hasRtl = /[\u0590-\u05ff\u0600-\u06ff\ufb1d-\ufdff\ufe70-\ufeff]/.test(String(w.text || ''));
+            let offPx = hasRtl ? (Number(w.w) || 0) : 0;
+            for (const pt of w.parts) {
+              const pw = Number(pt.w) || 0;
+              const px = hasRtl ? (w.x + offPx - pw) : (w.x + offPx);
+              offPx = hasRtl ? (offPx - pw) : (offPx + pw);
+              emitWord(pt.text, px, wy, ws, pt.fontKey != null ? pt.fontKey : w.fontKey, w.color, null, null);
+            }
+            continue;
+          }
+          emitWord(w.text, w.x, wy, ws, w.fontKey, w.color, w.sg, ln.shapedFonts);
         }
       }
     };

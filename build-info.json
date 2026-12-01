@@ -1,8 +1,8 @@
 {
  "profile": "unified",
  "branch": "fix/pdf-header-baseline-20261127",
- "commit": "8c69259",
- "builtAt": "2026-12-01T06:13:20Z",
+ "commit": "2d30818",
+ "builtAt": "2026-12-01T09:10:48Z",
  "mode": "manual-gh-pages-deploy-no-workflows",
- "note": "01.12 Stage B deploy (ASSET_VERSION 2026-12-01-b04): B-01 opt-in recommendations + worker cancel/bg (D-134); B-02 measure-registry; B-03 cheap cache key; B-04 conditional deepFreeze; B-05 word-level shape-memo + equivalence cert; B-07 single-pass modelSha/modelHash + streaming O(1) SHA256_SHIM; B-06/D-143+D-144 single-thread shaping/bidi speedup (x2.42) & transient release + LineModel compaction (RSS < 2GB). Code commit 8c69259."
+ "note": "01.12 Stage C deploy (ASSET_VERSION 2026-12-01-c06, D-146): C-01 shaped RTL ink/text-layer fix (no double reversal) + cmap ToUnicode; C-02 inline fontKey/parts[] in table/font-metrics; C-03 empty metadata defaults (D-139) + colon in lexer + metadata-missing; C-04 freeBand item contract; C-06 sparse-line detection (L-5, D-147). Code commit 2d30818."
 }
