@@ -1204,6 +1204,10 @@ function _typesetCore(rawText, settingsIn, env = {}) {
         if (lvl <= 1) { runningH1 = full; }
         else if (lvl === 0 || lvl === 2) { runningH2 = stripSimanPrefix(full); }
       }
+      // **D-07:** כותרת H2 שנצרכה לשער משנה (sub-shaar) — ההקשר הרץ מתעדכן מהשער.
+      if (pg.type === 'shaar-sub' && pg._gateLevel === 2 && pg.shaarInfo && pg.shaarInfo.title) {
+        runningH2 = stripSimanPrefix(pg.shaarInfo.title);
+      }
       h1 = runningH1; h2 = runningH2;
       pg.headerCtx = { bookName, h1, h2 };
     }
@@ -1315,8 +1319,16 @@ function _typesetCore(rawText, settingsIn, env = {}) {
       // בצד המקור (כמו F11 במורשת §3561) כדי שהשוואת הרב-קבוצה תהיה הוגנת.
       // **היקף (Iteration-003):** טרנספורמציית הפיצול רלוונטית רק כשה-h1 נצרך
       // לשער (פרופיל IMUD); ב-DP הכותרת זורמת כמות שהיא ושני הצדדים זהים.
+      // **D-07:** אותה טרנספורמציה לכל כותרת שנצרכת לשער משנה — H1 כשהשער מוצג, וכל
+      // רמה במצב sub-shaar. H1 שאינו נצרך (שער כבוי) זורם עם המקף — בלי פיצול (עד כאן
+      // פוצל תמיד, ולכן כיבוי שער המשנה דיווח בטעות על אובדן תוכן).
       const imudSrc = isImudProfile(settings);
-      if (imudSrc && t.type === 'heading' && Number(t.level) === 1) {
+      const lvlSrc = Number(t.level);
+      const { subShaarActive } = require('../decoration/shaar-pages');
+      const consumedToGate = imudSrc && t.type === 'heading' && (lvlSrc === 1
+        ? (subShaarActive(settings) || settings['heading-1-mode'] === 'sub-shaar')
+        : settings[`heading-${lvlSrc}-mode`] === 'sub-shaar');
+      if (consumedToGate) {
         const parts = String(t.text || '').split(/[-–—]/).map(x => x.trim()).filter(Boolean);
         if (parts.length >= 2) return wordSeq(parts[0] + ' ' + parts.slice(1).join(' - '));
       }

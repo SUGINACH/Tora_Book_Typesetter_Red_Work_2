@@ -792,12 +792,13 @@ const BINDINGS = [
       "full-width",
       "regular",
       "side-note",
-      "new-page"
+      "new-page",
+      "sub-shaar"
     ],
     "min": null,
     "max": null,
     "step": null,
-    "note": null
+    "note": "D-07 (X-14): sub-shaar = «שער משנה נפרד» — עמוד שער לפני הכותרת, והכותרת עצמה אינה זורמת לגוף (כמו שער החלק של H1)"
   },
   {
     "id": "heading-0-font",
@@ -853,12 +854,13 @@ const BINDINGS = [
       "full-width",
       "regular",
       "side-note",
-      "new-page"
+      "new-page",
+      "sub-shaar"
     ],
     "min": null,
     "max": null,
     "step": null,
-    "note": null
+    "note": "D-07 (X-14): sub-shaar = «שער משנה נפרד» — עמוד שער לפני הכותרת, והכותרת עצמה אינה זורמת לגוף (כמו שער החלק של H1)"
   },
   {
     "id": "heading-1-font",
@@ -914,12 +916,13 @@ const BINDINGS = [
       "full-width",
       "regular",
       "side-note",
-      "new-page"
+      "new-page",
+      "sub-shaar"
     ],
     "min": null,
     "max": null,
     "step": null,
-    "note": null
+    "note": "D-07 (X-14): sub-shaar = «שער משנה נפרד» — עמוד שער לפני הכותרת, והכותרת עצמה אינה זורמת לגוף (כמו שער החלק של H1)"
   },
   {
     "id": "heading-2-font",
@@ -975,12 +978,13 @@ const BINDINGS = [
       "full-width",
       "regular",
       "side-note",
-      "new-page"
+      "new-page",
+      "sub-shaar"
     ],
     "min": null,
     "max": null,
     "step": null,
-    "note": null
+    "note": "D-07 (X-14): sub-shaar = «שער משנה נפרד» — עמוד שער לפני הכותרת, והכותרת עצמה אינה זורמת לגוף (כמו שער החלק של H1)"
   },
   {
     "id": "heading-3-font",
@@ -1036,12 +1040,13 @@ const BINDINGS = [
       "full-width",
       "regular",
       "side-note",
-      "new-page"
+      "new-page",
+      "sub-shaar"
     ],
     "min": null,
     "max": null,
     "step": null,
-    "note": null
+    "note": "D-07 (X-14): sub-shaar = «שער משנה נפרד» — עמוד שער לפני הכותרת, והכותרת עצמה אינה זורמת לגוף (כמו שער החלק של H1)"
   },
   {
     "id": "heading-4-font",
@@ -1097,12 +1102,13 @@ const BINDINGS = [
       "full-width",
       "regular",
       "side-note",
-      "new-page"
+      "new-page",
+      "sub-shaar"
     ],
     "min": null,
     "max": null,
     "step": null,
-    "note": null
+    "note": "D-07 (X-14): sub-shaar = «שער משנה נפרד» — עמוד שער לפני הכותרת, והכותרת עצמה אינה זורמת לגוף (כמו שער החלק של H1)"
   },
   {
     "id": "heading-5-font",
@@ -1158,12 +1164,13 @@ const BINDINGS = [
       "full-width",
       "regular",
       "side-note",
-      "new-page"
+      "new-page",
+      "sub-shaar"
     ],
     "min": null,
     "max": null,
     "step": null,
-    "note": null
+    "note": "D-07 (X-14): sub-shaar = «שער משנה נפרד» — עמוד שער לפני הכותרת, והכותרת עצמה אינה זורמת לגוף (כמו שער החלק של H1)"
   },
   {
     "id": "heading-6-font",
@@ -1219,12 +1226,13 @@ const BINDINGS = [
       "full-width",
       "regular",
       "side-note",
-      "new-page"
+      "new-page",
+      "sub-shaar"
     ],
     "min": null,
     "max": null,
     "step": null,
-    "note": null
+    "note": "D-07 (X-14): sub-shaar = «שער משנה נפרד» — עמוד שער לפני הכותרת, והכותרת עצמה אינה זורמת לגוף (כמו שער החלק של H1)"
   },
   {
     "id": "heading-7-font",

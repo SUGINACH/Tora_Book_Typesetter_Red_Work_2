@@ -615,7 +615,8 @@ function stampSimanBands(pages, settings, measure, stamped, measureFor) {
   let simanCounter = 0;
   let placed = 0;
   for (const page of pages) {
-    if (page.type === 'shaar-sub') { if (resetSiman) simanCounter = 0; continue; }
+    // איפוס רק בשער של חלק (H1); שער משנה של רמה אחרת (D-07, _gateLevel≥2) אינו מאפס.
+    if (page.type === 'shaar-sub') { if (resetSiman && !(page._gateLevel >= 2)) simanCounter = 0; continue; }
     if (page.type !== 'sign-open') continue;
     if (!page.spanning || !page.spanning.lines || !page.spanning.lines.length) continue;
     const hasH2 = page.spanning.lines.some(ln => ln.kind === 'heading' && ln.level === 2);

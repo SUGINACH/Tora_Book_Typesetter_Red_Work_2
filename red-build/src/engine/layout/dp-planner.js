@@ -1508,6 +1508,19 @@ function planPages(blocks, settings, eventLog, ledger = new Ledger(), env = {}) 
       flushPage(); cur = newPage(PAGE_TYPES.REGULAR);
       eventLog.emit('page-plan', 'heading-new-page-mode', { token: blk.tokenId }, cur.index);
     }
+    // **D-07 (X-14 / H-1) — «שער משנה נפרד» לרמה (לא H1 — לו נתיב שער החלק הקיים):**
+    // הכותרת אינה זורמת לגוף. העמוד הבא נפתח נקי (גם פס פתיחה בלי טורים נסגר),
+    // ונרשמת בקשת שער; insertShaarPages מוסיף לפניו עמוד שער-משנה עם הכותרת
+    // (_consumedH1Tokens — העוגן של תוכן העניינים ושל שימור התוכן).
+    if (blk.kind === 'heading' && blk.subShaar && blk.level !== 1 && isImudProfile(settings)) {
+      if (cur.columns.some(c => c.length) || (cur.spanning && cur.spanning.lines && cur.spanning.lines.length)) {
+        flushPage(); cur = newPage(PAGE_TYPES.REGULAR);
+      }
+      const gateTitle = (blk.lines || []).map(l => (l.words || []).map(w => (typeof w === 'string' ? w : (w && w.text) || '')).join(' ')).join(' ').replace(/\s+/g, ' ').trim();
+      (cur._gateRequests || (cur._gateRequests = [])).push({ level: blk.level, tokenId: blk.tokenId, part: blk.part, title: gateTitle });
+      eventLog.emit('page-plan', 'heading-sub-shaar', { token: blk.tokenId, level: blk.level }, cur.index);
+      continue;
+    }
     // פתיחת חלק (H1) / פתיחת ספר (H0 — PT-04 טור רחיד): עמוד חדש + סימון chapterOpening (D-36)
     // **תיקון S8 (באג חבוי):** המרת סוג עמוד חייבת ליישר גם את מערך הטורים לתבנית
     // החדשה — בעבר נשאר מערך שני־טורי מעל תבנית חד־טורית ⇒ טור פנטום בלי תבנית.

@@ -79,7 +79,8 @@ function insertShaarPages(pages, blocks, settings, customDefs) {
   const out = [];
   const inserted = [];
   const active = mainShaarActive(settings);
-  const showSub = subShaarActive(settings);
+  // **D-07:** heading-1-mode=sub-shaar מפעיל את שער החלק גם בלי show-shaar-sub.
+  const showSub = subShaarActive(settings) || settings['heading-1-mode'] === 'sub-shaar';
   const showBack = backShaarActive(settings);
   const partsCount = new Set(blocks.filter(b => b.kind === 'heading' && b.level === 1).map(b => b.part)).size;
 
@@ -109,6 +110,15 @@ function insertShaarPages(pages, blocks, settings, customDefs) {
   let lastPart = 0;
   const consumedPages = [];
   for (const pg of pages) {
+    // **D-07 (X-14):** בקשות שער מהמתכנן (כותרת ברמה במצב sub-shaar שלא זרמה לגוף) —
+    // עמוד שער-משנה לכל בקשה, לפני העמוד, עם כותרת הרמה; _gateLevel לאי-זוגי (D-01),
+    // לאיפוס «סימן» ולכותרות העליונות.
+    for (const req of (pg._gateRequests || [])) {
+      const gp = makeShaarPage(PAGE_TYPES.SHAAR_SUB, settings, out.length, { part: req.part != null ? req.part : null, title: req.title, level: req.level });
+      gp._gateLevel = req.level;
+      if (req.tokenId != null) gp._consumedH1Tokens = [req.tokenId];
+      push(gp, `shaar-sub:h${req.level}`);
+    }
     let openingPart = null;
     if (pg.chapterOpening && pg.type === 'preface') {
       // פתיחת חלק: מזהים את מספר החלק מהכותרת (docPart במטא — מקור יחיד מהבלוק)

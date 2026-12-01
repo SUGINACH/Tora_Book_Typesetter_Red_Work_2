@@ -1459,18 +1459,19 @@
     "full-width",
     "regular",
     "side-note",
-    "new-page"
+    "new-page",
+    "sub-shaar"
    ],
    "min": null,
    "max": null,
    "step": null,
-   "note": "",
+   "note": "D-07 (X-14): sub-shaar = «שער משנה נפרד» — עמוד שער לפני הכותרת, והכותרת עצמה אינה זורמת לגוף (כמו שער החלק של H1)",
    "element": {
     "code": "heading-0",
     "name": "כותרת 0",
     "description": "רכיב כותרת ברמה 0 במסמך."
    },
-   "description": "כותרת אפס — אופן: רכיב כותרת ברמה 0 במסמך.",
+   "description": "כותרת אפס — אופן: D-07 (X-14): sub-shaar = «שער משנה נפרד» — עמוד שער לפני הכותרת, והכותרת עצמה אינה זורמת לגוף (כמו שער החלק של H1)",
    "history": "mode-h0:  C-09/D-131 (01.12.2026): ברירת המחדל ברישום עודכנה מ-\"full-width\" ל-\"new-page\" (ערך האתר; שכבה אחת).",
    "legacyKeys": [
     "mode-h0"
@@ -1582,18 +1583,19 @@
     "full-width",
     "regular",
     "side-note",
-    "new-page"
+    "new-page",
+    "sub-shaar"
    ],
    "min": null,
    "max": null,
    "step": null,
-   "note": "",
+   "note": "D-07 (X-14): sub-shaar = «שער משנה נפרד» — עמוד שער לפני הכותרת, והכותרת עצמה אינה זורמת לגוף (כמו שער החלק של H1)",
    "element": {
     "code": "heading-1",
     "name": "כותרת 1",
     "description": "רכיב כותרת ברמה 1 במסמך."
    },
-   "description": "כותרת 1 — אופן: רכיב כותרת ברמה 1 במסמך.",
+   "description": "כותרת 1 — אופן: D-07 (X-14): sub-shaar = «שער משנה נפרד» — עמוד שער לפני הכותרת, והכותרת עצמה אינה זורמת לגוף (כמו שער החלק של H1)",
    "history": "mode-h1: sub_shaar ⇒ new-page + show-shaar-sub=true (השער המשנה מובנה ב-S8) C-09/D-131 (01.12.2026): ברירת המחדל ברישום עודכנה מ-\"full-width\" ל-\"new-page\" (ערך האתר; שכבה אחת).",
    "legacyKeys": [
     "mode-h1"
@@ -1705,18 +1707,19 @@
     "full-width",
     "regular",
     "side-note",
-    "new-page"
+    "new-page",
+    "sub-shaar"
    ],
    "min": null,
    "max": null,
    "step": null,
-   "note": "",
+   "note": "D-07 (X-14): sub-shaar = «שער משנה נפרד» — עמוד שער לפני הכותרת, והכותרת עצמה אינה זורמת לגוף (כמו שער החלק של H1)",
    "element": {
     "code": "heading-2",
     "name": "כותרת 2",
     "description": "רכיב כותרת ברמה 2 במסמך."
    },
-   "description": "כותרת 2 — אופן: רכיב כותרת ברמה 2 במסמך.",
+   "description": "כותרת 2 — אופן: D-07 (X-14): sub-shaar = «שער משנה נפרד» — עמוד שער לפני הכותרת, והכותרת עצמה אינה זורמת לגוף (כמו שער החלק של H1)",
    "history": "mode-h2:  C-09/D-131 (01.12.2026): ברירת המחדל ברישום עודכנה מ-\"full-width\" ל-\"new-page\" (ערך האתר; שכבה אחת).",
    "legacyKeys": [
     "mode-h2"
@@ -1828,18 +1831,19 @@
     "full-width",
     "regular",
     "side-note",
-    "new-page"
+    "new-page",
+    "sub-shaar"
    ],
    "min": null,
    "max": null,
    "step": null,
-   "note": "",
+   "note": "D-07 (X-14): sub-shaar = «שער משנה נפרד» — עמוד שער לפני הכותרת, והכותרת עצמה אינה זורמת לגוף (כמו שער החלק של H1)",
    "element": {
     "code": "heading-3",
     "name": "כותרת 3",
     "description": "רכיב כותרת ברמה 3 במסמך."
    },
-   "description": "כותרת 3 — אופן: רכיב כותרת ברמה 3 במסמך.",
+   "description": "כותרת 3 — אופן: D-07 (X-14): sub-shaar = «שער משנה נפרד» — עמוד שער לפני הכותרת, והכותרת עצמה אינה זורמת לגוף (כמו שער החלק של H1)",
    "history": "mode-h3: ",
    "legacyKeys": [
     "mode-h3"
@@ -1951,18 +1955,19 @@
     "full-width",
     "regular",
     "side-note",
-    "new-page"
+    "new-page",
+    "sub-shaar"
    ],
    "min": null,
    "max": null,
    "step": null,
-   "note": "",
+   "note": "D-07 (X-14): sub-shaar = «שער משנה נפרד» — עמוד שער לפני הכותרת, והכותרת עצמה אינה זורמת לגוף (כמו שער החלק של H1)",
    "element": {
     "code": "heading-4",
     "name": "כותרת 4",
     "description": "רכיב כותרת ברמה 4 במסמך."
    },
-   "description": "כותרת 4 — אופן: רכיב כותרת ברמה 4 במסמך.",
+   "description": "כותרת 4 — אופן: D-07 (X-14): sub-shaar = «שער משנה נפרד» — עמוד שער לפני הכותרת, והכותרת עצמה אינה זורמת לגוף (כמו שער החלק של H1)",
    "history": "mode-h4: ",
    "legacyKeys": [
     "mode-h4"
@@ -2074,18 +2079,19 @@
     "full-width",
     "regular",
     "side-note",
-    "new-page"
+    "new-page",
+    "sub-shaar"
    ],
    "min": null,
    "max": null,
    "step": null,
-   "note": "",
+   "note": "D-07 (X-14): sub-shaar = «שער משנה נפרד» — עמוד שער לפני הכותרת, והכותרת עצמה אינה זורמת לגוף (כמו שער החלק של H1)",
    "element": {
     "code": "heading-5",
     "name": "כותרת 5",
     "description": "רכיב כותרת ברמה 5 במסמך."
    },
-   "description": "כותרת 5 — אופן: רכיב כותרת ברמה 5 במסמך.",
+   "description": "כותרת 5 — אופן: D-07 (X-14): sub-shaar = «שער משנה נפרד» — עמוד שער לפני הכותרת, והכותרת עצמה אינה זורמת לגוף (כמו שער החלק של H1)",
    "history": "mode-h5: ",
    "legacyKeys": [
     "mode-h5"
@@ -2197,18 +2203,19 @@
     "full-width",
     "regular",
     "side-note",
-    "new-page"
+    "new-page",
+    "sub-shaar"
    ],
    "min": null,
    "max": null,
    "step": null,
-   "note": "",
+   "note": "D-07 (X-14): sub-shaar = «שער משנה נפרד» — עמוד שער לפני הכותרת, והכותרת עצמה אינה זורמת לגוף (כמו שער החלק של H1)",
    "element": {
     "code": "heading-6",
     "name": "כותרת 6",
     "description": "רכיב כותרת ברמה 6 במסמך."
    },
-   "description": "כותרת 6 — אופן: רכיב כותרת ברמה 6 במסמך.",
+   "description": "כותרת 6 — אופן: D-07 (X-14): sub-shaar = «שער משנה נפרד» — עמוד שער לפני הכותרת, והכותרת עצמה אינה זורמת לגוף (כמו שער החלק של H1)",
    "history": "mode-h6: ",
    "legacyKeys": [
     "mode-h6"
@@ -2320,18 +2327,19 @@
     "full-width",
     "regular",
     "side-note",
-    "new-page"
+    "new-page",
+    "sub-shaar"
    ],
    "min": null,
    "max": null,
    "step": null,
-   "note": "",
+   "note": "D-07 (X-14): sub-shaar = «שער משנה נפרד» — עמוד שער לפני הכותרת, והכותרת עצמה אינה זורמת לגוף (כמו שער החלק של H1)",
    "element": {
     "code": "heading-7",
     "name": "כותרת 7",
     "description": "רכיב כותרת ברמה 7 במסמך."
    },
-   "description": "כותרת 7 — אופן: רכיב כותרת ברמה 7 במסמך.",
+   "description": "כותרת 7 — אופן: D-07 (X-14): sub-shaar = «שער משנה נפרד» — עמוד שער לפני הכותרת, והכותרת עצמה אינה זורמת לגוף (כמו שער החלק של H1)",
    "history": "mode-h7: ",
    "legacyKeys": [
     "mode-h7"
