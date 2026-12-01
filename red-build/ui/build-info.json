@@ -1,8 +1,8 @@
 {
  "profile": "unified",
  "branch": "fix/pdf-header-baseline-20261127",
- "commit": "5d0d2b4",
- "builtAt": "2026-12-01T09:57:50Z",
+ "commit": "3f6e05b",
+ "builtAt": "2026-12-01T10:03:29Z",
  "mode": "manual-gh-pages-deploy-no-workflows",
- "note": "01.12 deploy (ASSET_VERSION 2026-12-01-c05, D-146): C-05 chapter-end residual (D-133): pull-back 95% / push-forward 2+2 105% / finding. Code commit 5d0d2b4."
+ "note": "01.12 deploy (ASSET_VERSION 2026-12-01-c05b, D-146): C-05 plan-contract compliance (gap floor 50%, effective-height capacity). Code commit 3f6e05b."
 }

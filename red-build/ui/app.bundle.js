@@ -573,7 +573,7 @@ function boot() {
   const mount = document.getElementById('app');
   if (!mount) return;
   injectPageBaseCss();
-  const ASSET_VERSION = '2026-12-01-c05'; // cache-busting: מנע גרסה מיושנת מהמטמון אחרי פריסה
+  const ASSET_VERSION = '2026-12-01-c05b'; // cache-busting: מנע גרסה מיושנת מהמטמון אחרי פריסה
   // **S5.2:** התעבורה מקבלת מפעל () => new Worker(url) במקום מופע קיים —
   // cancel/קריסה (terminate) נטרלו בעבר את המנוע לצמיתות; עכשיו הפוסט הבא
   // בונה מופע חדש מאותו URL (כולל ?v=). בלי זה כל בקשה אחרי ביטול הוחברה
@@ -17905,6 +17905,9 @@ function planPages(blocks, settings, eventLog, ledger = new Ledger(), env = {}) 
    */
   const CHAPTER_END_TIGHTEN_MIN = 0.95;
   const CHAPTER_END_SPREAD_MAX = 1.05;
+  // ריווח הפסקאות מתהדק ראשון, אך לא מתחת ל-50% (הפרדת הפסקאות נשמרת, וחותמת
+  // הפער בפתיחת בלוק — חוזה ה-PagePlan — אינה נעלמת); היתרה מריווח השורות.
+  const CHAPTER_END_GAP_MIN_SCALE_COMPLEMENT = 0.5;
   const hasNoteAnchor = (ln) => Boolean(ln && (ln.words || []).some(w => String(w).includes(MARK_TAG)));
   function chapterEndPullBack(prev, body) {
     const s0 = tailStartOf(prev.columns[0]), s1 = tailStartOf(prev.columns[1]);
@@ -17924,7 +17927,7 @@ function planPages(blocks, settings, eventLog, ledger = new Ledger(), env = {}) 
       const need = nat - capT;
       if (need <= CM.CAPACITY_EPS) return { lines, gapScale: 1, factor: 1, need: 0 };
       if (need > nat * (1 - CHAPTER_END_TIGHTEN_MIN) + 1e-6) return null;
-      const gapTake = Math.min(need, G);
+      const gapTake = Math.min(need, G * CHAPTER_END_GAP_MIN_SCALE_COMPLEMENT);
       const factor = R > 0 ? (R - (need - gapTake)) / R : 1;
       if (factor < CHAPTER_END_TIGHTEN_MIN - 1e-9) return null;
       return { lines, gapScale: G > 0 ? (G - gapTake) / G : 1, factor, need };
