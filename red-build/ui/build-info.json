@@ -1,8 +1,8 @@
 {
  "profile": "unified",
  "branch": "fix/pdf-header-baseline-20261127",
- "commit": "fc3f45e",
- "builtAt": "2026-12-01T17:40:36Z",
+ "commit": "7eff06b",
+ "builtAt": "2026-12-01T18:03:00Z",
  "mode": "manual-gh-pages-deploy-no-workflows",
- "note": "deploy (ASSET_VERSION 2026-12-02-d13, D-146): Stage D batch 13: D-13 per-role page backgrounds (6 roles x none/color/texture/image with opacity; cbg-* mapped). Defaults identical (6/6). Code commit fc3f45e."
+ "note": "deploy (ASSET_VERSION 2026-12-02-d14, D-146): Stage D batch 14: D-14 additions editor completion — custom pages now in PDF (boxes measured+chrome+images; display=export), box color/frame/sizePt, style sizeDeltaPt, position-string parsing fix. Defaults identical (6/6). Code commit 7eff06b."
 }
