@@ -110,6 +110,10 @@ function boot() {
     ? createSettingsPersistence(window.localStorage)
     : null;
   const buildInfoPromise = fetchBuildInfo();
+  // **D-05 (השלמת השער — תצוגה = PDF):** גישה מאוחרת למנהל הגופנים המקומיים
+  // (נקשר אחרי יצירת האפליקציה — המנהל חוזר ב-API שלה). דרוש לייצוא PDF:
+  // גופן גוף מקומי חייב להיות מוטמע בבתים שלו ולא ליפול לברירת המחדל.
+  let localFontsApi = null;
   const app = createApp(document, {
     engineClient: engine,
     engineVersion: ASSET_VERSION,
@@ -125,6 +129,14 @@ function boot() {
       else if (kind === 'zip') downloadBytes(name || 'book-project.zip', data, 'application/zip');
     },
     getExportFont: async (family) => {
+      // **D-05 (השלמת השער):** גופן מקומי (IndexedDB) — הבתים מהמנהל המקומי
+      // ולא מהספרייה המוטמעת; המדידה (Worker) וההטמעה בייצוא באותה משפחה —
+      // תצוגה = PDF. בלי זה גוף הטקסט בגופן מקומי נמדד במנוע נכון אך ה-PDF
+      // מוטמע בגופן ברירת המחדל (נמצא בבדיקה החיה של d9).
+      if (localFontsApi && typeof localFontsApi.has === 'function' && localFontsApi.has(family)) {
+        const bytes = await localFontsApi.ensureRegistered(family);
+        if (bytes && bytes.byteLength) return { name: family, bytes };
+      }
       // **03.11(ג):** הגוף המבוקש לא בספרייה (למשל שם אנגלי כשהקטלוג בעברית) —
       // נפילה מפורשת לגופן יציב מהסט המוטמע (ברירות מחדל בעברית של IMUD),
       // כך שייצוא PDF עובד מהקופסה גם בלי בחירת גופן מהספרייה. ההודעה מדווחת.
@@ -167,6 +179,7 @@ function boot() {
     onDebugDownload: (json, pageIndex) => downloadJson(`page-debug-${pageIndex + 1}.json`, JSON.stringify(json, null, 2)),
     onOpenBuilder: () => { /* הבורר חי בפאנל ההגדרות (settings-panel) מאז 03.11 */ }
   });
+  localFontsApi = app.localFonts || null; // **D-05:** לייצוא PDF בגופן גוף מקומי
   mount.appendChild(app.root);
   // **S5.2:** נתיב כשל טעינה של ה-Worker — בעבר לא היה כלל: הסטטוס היה תקוע
   // ב"עמל…" לנצח בלי הודעה. הלקוח כבר דחה את ההבטחות שבטיסה (reject in-flight);
