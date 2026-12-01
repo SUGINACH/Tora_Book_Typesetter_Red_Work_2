@@ -1747,6 +1747,15 @@ function planPages(blocks, settings, eventLog, ledger = new Ledger(), env = {}) 
       const bandH3 = blk.lines.reduce((s, ln) => s + (ln.heightPx || 0), 0);
       const bandTotal = h3BandHeightPx(bandH3);
       const roomNeeded = h3BandRoomThresholdPx(bandTotal);
+      // **D-162 (שלב 1) — טור ריק מעל כותרת באמצע עמוד:** כשבראש העמוד, מעל הפס,
+      // נשארו רק 1–3 שורות (זנב פסקה מהעמוד הקודם), חלוקתן לשני טורים הייתה
+      // משאירה שורה בודדת — ולכן הן נשארות בטור אחד והטור השני ריק מעל הפס.
+      // אותו סולם כמו סוף פרק (C-05/D-133): הידוק — משיכה לעמוד הקודם עד 95%
+      // (העמוד מתרוקן והפס עולה לראשו); אחרת הרחבה — העברת שורות מסוף העמוד
+      // הקודם עד 2+2, וריווח העמוד הקודם עד 105%; אחרת ממצא. שורה עם סמן הערה
+      // אינה עוברת (D-162). התנאים (עמוד רגיל, בלי פס/הערות-צד/כותרות קודמים
+      // בעמוד) — כמו resolveChapterEndResidual; עמוד עם 4+ שורות — ללא שינוי.
+      if (cur.columns.length === 2 && !cur.spanning && cur.columns.some(c => c.length)) resolveChapterEndResidual('h' + blk.level + '-band');
       const pageHasContent = cur.spanning || cur.columns.some(c => c.length);
       let placedMidPage = false;
       if (pageHasContent && cur.template.columns.length >= 2) {
