@@ -80,6 +80,7 @@ function layoutSequence(sequence, opts = {}) {
   let windowDone = false;
   let windowMark = null;
   let windowPreLines = 0; // כמות שורות החלון שהורכבו מראש (גרידי)
+  let windowViaWrapSeg = false; // C-06: שורות החלון נשברות באילוץ windowWrap במקטע הנוכחי
 
   // ── מדיניות יישור (§3.7): מפורש מ-opts.justify, או מופק מהגדרות המסמך,
   //    או ברירת המחדל האפקטיבית של המוצר. לעולם לא הנחת ragged שקטה.
@@ -157,6 +158,12 @@ function layoutSequence(sequence, opts = {}) {
       // בלי glue-stretch; נמדד: 'גם' בודדת בשורה 0) — ואז fixDropWordInColumns
       // מזג אותה קדימה והשמיט את שורת החלון כולה. הגרידי של המקור ממלא עד
       // גבול הרוחב — שורות 0–1 מלאות תמיד (אותה אריתמטיקה של limitOf).
+      // **C-06 / D-147:** בפסקה מיושרת עם פיזור — שורות החלון אינן ממולאות כאן
+      // בנפרד: השבירה הגרידית עם אילוץ החלון (windowWrap — 0–1 ברוחב המוקטן,
+      // אותו חוק חיתוך) והפיזור בתוך הפסקה חלים על כל שורות הפסקה יחד.
+      if (opts.redistribute === true && policy.body === 'stretch' && breakPolicyOf(opts.settings) === 'greedy') {
+        windowViaWrapSeg = true;
+      } else {
       const narrowW = Math.max(40, maxWidthPx - opts.window.widthPx);
       const winWrap = { widthAt: (li) => (li < 2 ? narrowW : maxWidthPx) };
       let fillFrom = 0;
@@ -189,6 +196,7 @@ function layoutSequence(sequence, opts = {}) {
         continue;
       }
       ex.kept.splice(0, fillFrom);
+      }
     }
     // **Iteration-003:** אילוץ החלון משולב במנגנון האילוץ הפר-שורה של הצפות
     // (מינימום פר-שורה) — מקור אחד לאילוץ רוחב בשבירה ובהרכבה.
@@ -198,6 +206,8 @@ function layoutSequence(sequence, opts = {}) {
     const windowWrap = opts.window && !windowPreLines ? {
       widthAt: (li) => (li < 2 ? Math.max(40, maxWidthPx - opts.window.widthPx) : maxWidthPx)
     } : null;
+    // שורות החלון שנשברו כאן (C-06) — רק במקטע הראשון של הפסקה
+    if (windowViaWrapSeg) { windowViaWrapSeg = false; windowPreLines = 2; }
     const wrap = floatWrap && windowWrap
       // **P1 (D-107ג — תיקון המשך):** האילוץ המשולב נושא גם את רשומת הצף
       // (float/linesSpanned) — בעבר האובייקט המשולב היה חסר אותן, והגישה
@@ -234,7 +244,9 @@ const res = breakItemSequence(ex.kept, maxWidthPx, {
       runts: opts.runts,
       raggedEnd: opts.raggedEnd,
       lineWidthAt: wrap ? (li) => wrap.widthAt(li) : null,
-      policy: breakPolicyOf(opts.settings) // **RC-A2:** גרידי לפרופיל המקור (IMUD), KP לברירת המחדל
+      policy: breakPolicyOf(opts.settings), // **RC-A2:** גרידי לפרופיל המקור (IMUD), KP לברירת המחדל
+      // **C-06 / D-147:** פיזור בתוך פסקה מיושרת (מספר שורות קבוע) — רק כשהבלוק ביקש
+      redistribute: opts.redistribute === true && policy.body === 'stretch'
     });
     for (const d of res.diagnostics) diagnostics.push(d);
     if (wrap && wrap.band && wrap.degenerate) {
@@ -263,7 +275,8 @@ const res = breakItemSequence(ex.kept, maxWidthPx, {
           runts: opts.runts,
           raggedEnd: opts.raggedEnd,
           lineWidthAt: wrap ? (li) => wrap.widthAt(li) : null,
-          policy: breakPolicyOf(opts.settings)
+          policy: breakPolicyOf(opts.settings),
+          redistribute: opts.redistribute === true && policy.body === 'stretch'
         });
         for (const d of res2.diagnostics) diagnostics.push(d);
         const keptWindow = segLines.slice(0, windowPreCountSeg);

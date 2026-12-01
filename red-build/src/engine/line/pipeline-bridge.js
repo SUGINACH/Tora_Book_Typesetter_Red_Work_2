@@ -285,6 +285,9 @@ function layoutModelBlock(blk, spec) {
     settings,
     runts: spec.runts,
     lineHeightPx: spec.lineHeightPx,
+    // **C-06 / D-147:** פסקאות (גוף, הערות, הערות סיום) — פיזור המילים בתוך
+    // הפסקה במספר שורות קבוע; כותרות ושורות מבניות — ללא שינוי.
+    redistribute: spec.kind === 'paragraph',
     // **Iteration-003 (מילת-חלון):** רוחב החלון מה-pipeline (פרופיל IMUD)
     // — השורות 0–1 נשברות ברוחב מוקטן והמילה מסומנת על שורה 0.
     ...(spec.window ? { window: spec.window } : {}),
