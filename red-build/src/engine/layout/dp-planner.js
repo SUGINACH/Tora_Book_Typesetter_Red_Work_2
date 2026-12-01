@@ -1193,6 +1193,32 @@ function planPages(blocks, settings, eventLog, ledger = new Ledger(), env = {}) 
   // שארית בסוף התכנון = ממצא מפורש.
   const pendingSideByHost = new Map(); // hostTokenId(String) → [rec, …]
   const hostByH7 = new Map(); // 9b.3: ownToken(H7) → hostTokenId הצפוי — לאימות העוגן
+  /**
+   * **D-161 — איסור שורה בודדת בתפר:** כמה שורות להעביר מסוף `col` (הטור/העמוד
+   * הקודם) אל הטור/העמוד הבא, כדי שלא תישאר שורה בודדת של הפסקה `tok`:
+   *  - יתומה: בסוף `col` נשארה רק שורת הפתיחה של הפסקה (לפניה פסקה אחרת) ⇒ 1;
+   *  - אלמנה: השורה הנכנסת `ln` היא השורה האחרונה של הפסקה ותעמוד לבדה בראש
+   *    הטור הבא ⇒ שורה נוספת (או שתיים, אם בסוף `col` יש בדיוק 2 — כדי לא ליצור יתומה).
+   * לא מעבירים כותרת, פס, שורה עם סמן הערה (D-162), ולא משאירים כותרת בתחתית
+   * `col` בלי ליווי; המתגים הקיימים (prevent-orphans-bottom / prevent-widows-top) קובעים.
+   * @returns {number} מספר השורות להעברה (0 = בלי תיקון)
+   */
+  function seamMoveCount(col, tok, ln) {
+    if (tok == null || !col || !col.length) return 0;
+    let run = 0;
+    for (let k = col.length - 1; k >= 0 && col[k].meta && col[k].meta.tokenId === tok; k--) run++;
+    if (!run) return 0;
+    let move = 0;
+    if (run === 1 && col.length > 1 && settings['prevent-orphans-bottom'] !== false) move = 1;
+    else if (ln && ln.isLast === true && run >= 2 && settings['prevent-widows-top'] !== false) move = run >= 3 ? 1 : 2;
+    if (!move) return 0;
+    const moved = col.slice(col.length - move);
+    if (moved.some(m => isBandRec(m) || m.kind === 'heading' || hasNoteAnchor(m))) return 0;
+    const before = col[col.length - move - 1];
+    if (before && (before.kind === 'heading' || isBandRec(before))) return 0; // ליווי הכותרת קודם
+    return move;
+  }
+
   function pushLines(lines, meta = {}, opts = {}) {
     // **FX-6 (פרוסה 2 — הפער כגיאומטריה מתוכננת):** פתיחת בלוק מתחת לתוכן
     // קיים בטור נושאת חותמת `gapBeforePx` על שורת הפתיחה — מקור יחיד שממנו
@@ -1232,7 +1258,28 @@ function planPages(blocks, settings, eventLog, ledger = new Ledger(), env = {}) 
         const gapHere = firstOfCall && gap > 0 && cur.columns[c].length > 0 && !afterBandRec ? gap : 0;
         const needPx = ln.heightPx + gapHere - CM.CAPACITY_EPS;
         if (colCapacity(cur.template, cur) - usedHeight(cur.columns[c], cur) >= needPx) {
-          cur.columns[c].push({ ...ln, meta, seq: seqCounter++, ...(gapHere > 0 ? { gapBeforePx: gapHere } : {}) });
+          // **D-161 — תפר טורים בתוך העמוד:** הפסקה עוברת עכשיו מטור c−1 לטור c
+          // הריק — לא משאירים שורה בודדת שלה בתחתית c−1 או בראש c.
+          const tailEmpty = (arr) => !arr.length || isBandRec(arr[arr.length - 1]); // ריק, או רק פס מעל (פלח-זנב ריק)
+          if (c > 0 && tailEmpty(cur.columns[c]) && c > Math.max(startCol, 0) && meta.tokenId != null) {
+            const prevArr = cur.columns[c - 1];
+            const mv = seamMoveCount(prevArr, meta.tokenId, ln);
+            if (mv > 0) {
+              const moved = prevArr.slice(prevArr.length - mv);
+              const needMv = moved.reduce((s, m) => s + (m.heightPx || 0), 0) + ln.heightPx;
+              if (colCapacity(cur.template, cur) - usedHeight(cur.columns[c], cur) >= needMv - CM.CAPACITY_EPS) {
+                cur.columns[c - 1] = prevArr.slice(0, prevArr.length - mv);
+                moved.forEach((m, mi) => {
+                  const copy = { ...m };
+                  if (mi === 0 && copy.gapBeforePx) delete copy.gapBeforePx; // ראש טור/פלח — בלי פער (GAP_HEAD_POLICY)
+                  cur.columns[c].push(copy);
+                });
+                eventLog.emit('page-plan', 'seam-widow-orphan-fix', { token: meta.tokenId, moved: mv, at: 'column', page: cur.index }, cur.index);
+                trace.emit(cur.index, 'seam-fix-column', { token: meta.tokenId, moved: mv, col: c });
+              }
+            }
+          }
+          cur.columns[c].push({ ...ln, meta, seq: seqCounter++, ...(gapHere > 0 && cur.columns[c].length ? { gapBeforePx: gapHere } : {}) });
           firstOfCall = false;
           placed = true;
           flowCol = Math.max(flowCol, c); // מונוטוניות הזרימה
@@ -1248,9 +1295,31 @@ function planPages(blocks, settings, eventLog, ledger = new Ledger(), env = {}) 
       }
       if (!placed) {
         trace.emit(cur.index, 'block-overflow-newpage', { token: meta.tokenId, lineH: ln.heightPx });
+        // **D-161 — מעבר עמוד בתוך הצבה:** גם כאן לא משאירים שורה בודדת של הפסקה
+        // בתחתית העמוד או בראש העמוד הבא — השורות עוברות איתה (בלי סמן הערה,
+        // בלי הערת-צד מעוגנת בעמוד הזה; העמוד מתמלא אחר כך בריווח — AQ).
+        let carry = [];
+        if (meta.tokenId != null && cur.columns.length) {
+          let lc = cur.columns.length - 1;
+          while (lc > 0 && !cur.columns[lc].length) lc--;
+          const colArr = cur.columns[lc];
+          const mv = seamMoveCount(colArr, meta.tokenId, ln);
+          const anchoredHere = (cur.sideNotes || []).some(sn => sn && sn.anchorId != null && String(sn.anchorId) === String(meta.tokenId));
+          if (mv > 0 && !anchoredHere) {
+            carry = colArr.slice(colArr.length - mv);
+            cur.columns[lc] = colArr.slice(0, colArr.length - mv);
+            eventLog.emit('page-plan', 'seam-widow-orphan-fix', { token: meta.tokenId, moved: mv, at: 'page', page: cur.index }, cur.index);
+            trace.emit(cur.index, 'seam-fix-page', { token: meta.tokenId, moved: mv });
+          }
+        }
         flushPage();
         cur = newPage(meta.forceType || PAGE_TYPES.REGULAR);
         cur.openedBy = meta.tokenId != null ? meta.tokenId : null; // מעבר עמוד — מי פתח
+        carry.forEach((m, mi) => {
+          const copy = { ...m };
+          if (mi === 0 && copy.gapBeforePx) delete copy.gapBeforePx; // ראש עמוד — בלי פער
+          cur.columns[0].push(copy);
+        });
         cur.columns[0].push({ ...ln, meta, seq: seqCounter++ }); // טור חדש/עמוד חדש → ללא gap (ראש טור)
         firstOfCall = false;
         flushPendingSideFor(); // 9b.3: גם בפתיחת עמוד חדש — העוגן כאן
@@ -2407,7 +2476,14 @@ function findSplit(blk, cur, colCapacity, usedHeight, lineH, ledger, eventLog, s
   // הוא שורה אחת לכל צד (זרימה גרידית כמו המורשת — זנבות 1-2 שורות בראש
   // העמוד הבא קיימים בייחוס, 43 עמודים; S4.18). המינימום 2-לכל-צד נשאר
   // לפיצולים הפנימיים בין טורים. null ⇒ אין פיצול חוקי → הזזה מלאה.
-  const win = CM.legalSplitWindow(blk.lines.length, maxFit, { minPerSide: 1 });
+  // **D-161:** בגבול העמוד — לפחות 2 שורות בכל צד כברירת מחדל (בוטל ההיתר של
+  // שורה אחת, RC-5b). המתגים הקיימים קובעים: prevent-orphans-bottom ⇒ 2 שורות
+  // נשארות בתחתית; prevent-widows-top ⇒ 2 שורות עוברות לראש העמוד הבא.
+  const splitMins = {
+    minFirst: settings['prevent-orphans-bottom'] === false ? 1 : 2,
+    minLast: settings['prevent-widows-top'] === false ? 1 : 2
+  };
+  const win = CM.legalSplitWindow(blk.lines.length, maxFit, splitMins);
   if (!win) {
     if (trace) trace.emit(cur.index, 'split-none', { token: blk.tokenId, lines: blk.lines.length, maxFit, free: Math.round(free) });
     return 0; // אין פיצול חוקי → הזזה מלאה
@@ -2418,7 +2494,7 @@ function findSplit(blk, cur, colCapacity, usedHeight, lineH, ledger, eventLog, s
     // היעד (cap−used) — לא את הקיבולת המלאה. הניקוד ממזער את השארית
     // בטור הנוכחי (מילוי גרידי כמו המורשת); עם הקיבולת המלאה הוא
     // התנהג כאילו הטור ריק ואיזן את גובה שני חלקי הבלוק (חצי-חצי).
-    const cands = candidatesFn(blk, maxFit, free, settings, ledger, { minPerSide: 1 });
+    const cands = candidatesFn(blk, maxFit, free, settings, ledger, splitMins); // D-161
     if (cands.length) {
       eventLog.emit('protections', 'candidate-split', { token: blk.tokenId, at: cands[0].cut, score: cands[0].score });
       if (trace) trace.emit(cur.index, 'split-candidate', {

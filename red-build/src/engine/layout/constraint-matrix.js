@@ -81,11 +81,18 @@ function legalSplitWindow(linesCount, maxFit, opts = {}) {
   // הימני, כולל 'ודיקא נמי' חד-שורתי בעמ' 93/14 — S4.18). מינימום 2-לכל-צד
   // נשאר כברירת המחדל לפיצולים פנימיים (כמו balanceBlock במורשת —
   // getSplitRules minFirst=minLast=2); גבול העמוד מעביר minPerSide=1.
+  // **D-161:** מינימום נפרד לכל צד — minFirst (שורות שנשארות בתחתית, «יתומה»)
+  // ו-minLast (שורות בראש הטור/העמוד הבא, «אלמנה»); minPerSide = שניהם.
   const minSide = (opts && Number(opts.minPerSide) >= 1) ? Number(opts.minPerSide) : MIN_LINES_PER_SIDE;
-  if (maxFit < minSide) return null;
-  if (linesCount - maxFit < minSide) return null;
-  const lo = minSide;
-  const hi = Math.min(linesCount - minSide, maxFit);
+  const minFirst = (opts && Number(opts.minFirst) >= 1) ? Number(opts.minFirst) : minSide;
+  const minLast = (opts && Number(opts.minLast) >= 1) ? Number(opts.minLast) : minSide;
+  if (maxFit < minFirst) return null;
+  // **D-161 (תיקון באג חבוי):** עד כאן `linesCount − maxFit < minSide ⇒ null` —
+  // כשרק שורה אחת לא נכנסה, לא היה פיצול חוקי והבלוק כולו עבר לעמוד הבא
+  // (עד ~10 שורות ריקות). עם מינימום 1 התנאי לא התקיים מעולם; עם מינימום 2
+  // החיתוך הנכון הוא linesCount − minLast (שתי שורות עוברות) — hi מטפל בזה.
+  const lo = minFirst;
+  const hi = Math.min(linesCount - minLast, maxFit);
   return hi >= lo ? { lo, hi } : null;
 }
 

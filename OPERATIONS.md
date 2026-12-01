@@ -47,7 +47,20 @@
 | `very_long` | `shaped` (ברירת מחדל) | 658 | `b4f5159faf435eb630cab481fa358d4e55b2ac12de6afdb43895d9585d3c47a1` | `2e0b29b843758a5af71efc00e9cf82c21c9818982dc4a0282a424dc7c1afe27e` | `815d4c01346f1adf0cb58658aa747200872fcf3e90c16a0e89ec9fe488c89692` |
 | `very_long` | `table` | 658 | `bf890192c84ab99f83598df571226a6e473192806174dc3fc1737e7672c9d6cb` | `bd924f11ebb40b846063a3bb75ade78dd17d84eb496f80efb729459afd3109b8` | `5ea08cbce8f3dea6188d7090b40b6884b78035a353c321383ca5137ec8c4ac68` |
 
-### טבלת בסיס נוכחית — אחרי D-163 (01.12.2026; הבסיס להשוואת V-3 מכאן והלאה)
+### טבלת בסיס נוכחית — אחרי D-161 שלב 1 (01.12.2026; הבסיס להשוואת V-3 מכאן והלאה)
+
+שינוי מכוון: D-161 — אין שורה בודדת של פסקה בתחילת/סוף טור (מעבר עמוד: 2 שורות לפחות בכל צד, לפי המתגים prevent-orphans-bottom / prevent-widows-top; תפר טורים בתוך העמוד ומעבר עמוד בתוך ההצבה — העברת השורה/השורות לטור/לעמוד הבא). **no_long: 51 עמודים (+1)**; mid_long ו-very_long — מספר העמודים ללא שינוי; ‏cp=true. שורות בודדות (ספירה עצמאית): no_long 13→0, ‏mid_long 20→3, ‏very_long 101→10. **ממתין לאישור V-7** (`work/v7/d161/`).
+
+| קורפוס | מדידה | עמודים | `layoutHash` | `modelSha` | `modelHash` |
+| --- | --- | --- | --- | --- | --- |
+| no_long | shaped | 51 | `c02969c73a61acd13df7280845527eb1189b82e7802365a2fb463f3951af7048` | `50bb6255dbf077484dad79d9a41ff4b86813d4a261b205bb931c7552b8437bbc` | `d7f5e619316dd7f92b3a040f29a830cc346969d3a3edf6946f51a710d433d98b` |
+| no_long | table | 51 | `f8f87a14c14980c57cbe504f4fa7f1906383f17d467bafb07a38cd72fbf3d624` | `45c9bf55c43dfedd7562f27ef7ed4e1e1480af9e9df3cfbf9e4ed7246e5540dc` | `a0e1020fb23bf5f0decf9c47453288bc21a69fd69196f4119278972748fb1d7b` |
+| mid_long | shaped | 129 | `1be1a4eeb434a3071f8ca18bd576e5002f8b1287fab05e7bc018cd593873dec3` | `fe598af725803ef1917902f374f0a6fc7cee205f7ce597290b02ca585b69fb91` | `72efb6e73ff22cd038af3f4daaceb5bf1408a614935e317ffecc796655d41774` |
+| mid_long | table | 129 | `f4e86b01bfda270117df086823e28bf57757c9c28f8a468a11402c247013a8d9` | `3b1cdcc92798dc25531e5f83201028374ffebeaf48c255e669514a0e882da494` | `5c86f032cdfafbbafcc0627aa795b9083d881136b34e07feeb321476396662cb` |
+| very_long | shaped | 658 | `d841a63d0ea712a98441af20c7f91c9bcc327c26be6ceb6bd742fd68f8807efc` | `7e998cc09ac87678edbf295f7180b04bc2533d2b43b7ca3154ce8214742ca8e3` | `08ad29aeb3f3e00304af90223fa7d33ba3f30c002254d305c9b73d53ab2f6400` |
+| very_long | table | 658 | `3db670b1d6af9107a708f850d3570f42345a3bf3a95091851e435cc053db5fe7` | `ce033c50557a5ffcccf8ef1821c909f4a5893dd40b3cad7a84e1118af0508c05` | `44152d4ba7ef8f133ddefeea9b85225fe6fabe3954d30038c35423da2a6eb517` |
+
+### טבלת בסיס קודמת — אחרי D-163 (01.12.2026; הבסיס להשוואת V-3 מכאן והלאה)
 
 שינוי מכוון: D-163 — שורה חתוכה של הערה שממשיכה לעמוד הבא מיושרת לשני הצדדים. layoutHash ומספר העמודים זהים לטבלת D-162; modelSha/modelHash משתנים (מיקומי מילים בהערות). **ממתין לאישור V-7** (`work/v7/d163/`).
 
