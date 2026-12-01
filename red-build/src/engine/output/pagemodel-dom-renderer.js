@@ -728,6 +728,13 @@ function renderModelPage(mp, settings, doc, opts = {}) {
     const area = doc.createElement('div');
     area.className = `footnotes footnotes--${settings['fn-layout-mode']}`;
     area.style.position = 'absolute';
+    // **D-12 (תיקון תצוגה=PDF, V-10 חי ל-d4):** נטרול כללי BASE_CSS של הייצוא
+    // העצמאי (.footnotes{left:12px;right:12px;border-top:...}) — כאן האזור ממוקם
+    // בקואורדינטות המודל: right:12px גובר ב-RTL על left (אילוץ-יתר) ומזיז את כל
+    // המרזב ב-~109px, ומסגרת 1px מורידה את הילדים בפיקסל.
+    area.style.right = 'auto';
+    area.style.borderTop = 'none';
+    area.style.margin = '0';
     if (xs.length && ys.length) {
       const minX = Math.min(...xs), minY = Math.min(...ys);
       const maxX = Math.max(...fnNotes.map(n => (n.x != null && n.w != null ? n.x + n.w : null)).filter(v => v != null)
@@ -737,7 +744,24 @@ function renderModelPage(mp, settings, doc, opts = {}) {
       if (maxX != null) area.style.width = `${px2(maxX - minX)}px`;
       area.style.bottom = 'auto';
     }
-    for (const r of fnRules) area.appendChild(renderModelDecoration(r, doc, diags));
+    // **D-12 (תיקון תצוגה=PDF, V-10 חי ל-d4):** המפריד מוצב במסגרת האזור — כמו
+    // הרשומות. בעבר הוצב בקואורדינטות עמוד אבסולוטיות בתוך האזור (שעצמו ממוקם
+    // ב-minX/minY), ולכן נדחק בהיסט כפול מחוץ לעמוד — התצוגה אינה תואמת את ה-PDF.
+    const shiftX = xs.length ? Math.min(...xs) : 0;
+    const shiftY = ys.length ? Math.min(...ys) : 0;
+    for (const r of fnRules) {
+      const rel = { ...r, x: r.x - shiftX, y: r.y - shiftY };
+      if (Array.isArray(r.vector)) {
+        rel.vector = r.vector.map((v) => {
+          const s = { ...v };
+          if (s.x1 != null && s.y1 != null) { s.x1 -= shiftX; s.y1 -= shiftY; }
+          if (s.x2 != null && s.y2 != null) { s.x2 -= shiftX; s.y2 -= shiftY; }
+          if (s.cx != null && s.cy != null) { s.cx -= shiftX; s.cy -= shiftY; }
+          return s;
+        });
+      }
+      area.appendChild(renderModelDecoration(rel, doc, diags));
+    }
     for (const n of fnNotes) {
       const el = doc.createElement('div');
       el.className = 'footnote';
@@ -746,6 +770,7 @@ function renderModelPage(mp, settings, doc, opts = {}) {
       if (n.continuationOf != null) el.dataset.continuationOf = String(n.continuationOf);
       el.setAttribute('dir', 'rtl');
       el.style.position = 'absolute';
+      el.style.margin = '0'; // **D-12:** BASE_CSS מציב margin:1px ל-.footnote — מזיז את הרשומה מול המודל
       if (n.x != null) el.style.left = `${px2(n.x - (xs.length ? Math.min(...xs) : 0))}px`;
       if (n.y != null) el.style.top = `${px2(n.y - (ys.length ? Math.min(...ys) : 0))}px`;
       if (n.w) el.style.width = `${px2(n.w)}px`;
