@@ -11,6 +11,52 @@
 | `audits/no_long_test_text.txt` | `9ceb50b4d55682dd7cb8b1f5daa1f8b8` | 233,739 |
 | `audits/long_test_text.txt` | `161d0e4ce43da31ec2b494d5aba84135` | 2,718,900 |
 
+## חתימות, רתמת ייחוס וטבלת בסיס מלאה (A-03, 01.12.2026)
+
+### שלוש החתימות המחייבות (כל ערך מדווח תמיד בשם החתימה שלו)
+
+| שם החתימה | הגדרה ומקור בקוד | מה היא מכסה |
+|---|---|---|
+| **`layoutHash`** | `r.layoutHash` (`red-build/src/engine/layout/dp-planner.js:531–546`, SHA-256, 64 תווי hex) | חלוקת המילים לטורים ומספר ההערות (`index`, `type`, `columns` words, `footnotes.length`, `sideNotes.length`). אינה מכסה מיקומי `x/y`, גדלים, גופנים, פוליו, כותרות או קישורים. |
+| **`modelSha`** | חתימת הרתמה `run.js` — SHA-256 מצטבר על `JSON.stringify(p)` של כל עמוד ב-`r.pageModel.pages`, ברצף (64 תווי hex ב-`verify-kit-v2`; v1 הדפיסה 16 תווים) | כל עמודי ה-`PageModel` כולל גאומטריה, מיקומים, גופנים, כותרות עליונות ופוליו. אינה מכסה את `pageModel.document`. |
+| **`modelHash`** | `r.modelHash` (`red-build/src/engine/core/pipeline.js:1671–1679`, SHA-256, 64 תווי hex; מוצג בסטטוס החי `🧬`) | כל עמודי `pageModel.pages` ואחריהם `JSON.stringify(pageModel.document)` (תיבות קישורי תוכן עניינים וסימניות). החתימה המקיפה ביותר להשוואת Node ↔ דפדפן (D-113). |
+
+### רתמת הייחוס (`verify-kit-v2`, D-142)
+
+- **מקור:** `verify-scripts-v2.zip` בשורש ענף התכניות `origin/docs/unified-final-goal-and-plan-20261129` (קומיט `48abf05`, sha256 `8196d6e1c222db3b60ae32f923e5912c4b62e8efdabeb81f47b67afa0d3d1f9a`). **אין למזג ענף זה לענף הביצוע** (מיזוגו מוחק את `audits/*`).
+- **שימוש (מחוץ לריפו בלבד):**
+  ```bash
+  REPO=$(git rev-parse --show-toplevel)
+  mkdir -p ~/imud-verify-v2 && cd ~/imud-verify-v2
+  git -C "$REPO" show origin/docs/unified-final-goal-and-plan-20261129:verify-scripts-v2.zip > verify-scripts-v2.zip
+  unzip -o verify-scripts-v2.zip
+  ./perf.sh "$REPO" 2 --no-rec
+  ```
+- **כלים בערכה:** `run.js` (`--no-rec`, `--rec`, `--pages a-b`, `--pdf`, `--png`, `--geo`, שלוש החתימות ב-64 תווים), `rss-hook.js`, `pdfcheck.py` (V-4), `letters.py` (V-5), `tokens.py` (V-11), `textlayer.py` (V-12), `perf.sh` (V-13).
+
+### טבלת הבסיס המלאה (64 תווים; בסיס מנוע `6fb94084`, V-2 ×2 מאומת)
+
+- **תנאי מדידה:** קוד מנוע `6fb94084` (ללא שינוי ב-`red-build/src/**`), Node `v22.23.5`, מכונה `2 vCPU / 7,959 MiB RAM`, דגל heap `--max-old-space-size=6144`, רתמה `verify-kit-v2` (`--no-rec`; אומת ש-`no_long shaped` זהה-ביטים גם בלי `--no-rec`), `contentPreserved=true` ודטרמיניזם ×2 (`OK`) בכל 6 הצירופים.
+
+| קורפוס (`audits/*_test_text.txt`) | מדידה | עמודים | `layoutHash` (64 תווים) | `modelSha` (64 תווים) | `modelHash` (64 תווים) |
+|---|---|---:|---|---|---|
+| `no_long` | `shaped` (ברירת מחדל) | 50 | `dc1810c09c46df2013a55e4088fa19689e8bb6d37577628b7a45a99ddfcf62cd` | `1ee8c981c6f4869f1cb03810dc5725a1860b02bbc7eca2687a6fd6ae072b6897` | `6d5d4a938296af55095d36a38ca1aac9ca199f3263937610e30951fa1ad2a696` |
+| `no_long` | `table` | 50 | `dc1810c09c46df2013a55e4088fa19689e8bb6d37577628b7a45a99ddfcf62cd` | `aae6db7612fc2ba5e43beaca584fff5c91152fd9921744f553b567614e34a2c2` | `891932e96985afae105850487258093a6b42d65d6b4e957efae33bc3621cf542` |
+| `mid_long` | `shaped` (ברירת מחדל) | 129 | `bf498be16a4b901034bfd4ad0e40536f9eac0876b6732743ffb9c196f2f81d34` | `19a13caa9b6725187ece76ff8e867609f5bdf7467e2ab2bd2a50b31b4865a73f` | `24adec57f75c3857a0daff1c3ee84874f5b6821f8c207060fd85636b4ad9025f` |
+| `mid_long` | `table` | 129 | `4863d78487e9fee6c765f08151c210a4f48fbf89022290ed6d1fedd3df50d29c` | `8c11a8b110d86a75d500bd92fe11084ed0ad89be6aeb58ab3f52576c4de6c567` | `ea448b10194879991b9c8b4e2b915c802a70173ff2bef513869b9c9bc9ccab8a` |
+| `very_long` | `shaped` (ברירת מחדל) | 658 | `b4f5159faf435eb630cab481fa358d4e55b2ac12de6afdb43895d9585d3c47a1` | `2e0b29b843758a5af71efc00e9cf82c21c9818982dc4a0282a424dc7c1afe27e` | `815d4c01346f1adf0cb58658aa747200872fcf3e90c16a0e89ec9fe488c89692` |
+| `very_long` | `table` | 658 | `bf890192c84ab99f83598df571226a6e473192806174dc3fc1737e7672c9d6cb` | `bd924f11ebb40b846063a3bb75ade78dd17d84eb496f80efb729459afd3109b8` | `5ea08cbce8f3dea6188d7090b40b6884b78035a353c321383ca5137ec8c4ac68` |
+
+### יישוב פער החתימות מול רישומי T6.1 (`dd6bb30` / `5ce48d7`) — הוכח מלא
+
+הפער בין חתימות T6.1 לבין טבלת הבסיס **אינו** אי-דטרמיניזם ואינו פער Node 24/22 — הוא נגרם מ**קובצי קלט שונים**: סוכן T6.1 הריץ עותקים היסטוריים מ-`red-build/tests/fixtures/real/` (כיום ב-`archive/tests-historical/fixtures/real/`) במקום הקורפוסים הקנוניים שב-`audits/*_test_text.txt` (בניגוד לכלל B-03 לעיל):
+
+- **`no_long`:** העותק `fixtures/real/no_long_test_text.txt` (`233,006B`, md5 `fd6a23fa04d636abf2b72f3bb0565f31`) שונה מ-`audits/no_long_test_text.txt` (`233,739B`, md5 `9ceb50b4…`). הרצת `verify-kit-v2` עליו ב-Node 22 משחזרת ביט-לביט את תוצאת T6.1: **49 עמ׳**, `layoutHash=d369180aea08c84a…`.
+- **`mid_long`:** העותק `fixtures/real/mid_long_test_text.txt` זהה-בתים ל-`audits/mid_long_test_text.txt` (`667,220B`, md5 `44c3ec5a…`), ולכן התאים בשני המקורות (`129` עמ׳, `bf498be16a4b…` / `19a13caa9b672518`).
+- **`very_long`:** העותק `fixtures/real/orange_very_long_test_text.txt` (`3,386,061B`, md5 `d961a8cad4e31df592d80828b36a490d`) שונה מ-`audits/very_long_test_text.txt` (`3,403,990B`, md5 `1d944dcf…`). הרצת `verify-kit-v2` עליו ב-Node 22 משחזרת ביט-לביט את תוצאות T6.1 (`658` עמ׳; `table`: `layoutHash=b63a7d0e97625210…` ו-`modelSha=3916e53e300f0d90…`; `shaped`: `layoutHash=29f0f3cd28e67012…` ו-`modelSha=6e996084f13ca953…`).
+
+**כלל מחייב:** כל אימות עתידי רץ אך ורק על `audits/{no_long,mid_long,very_long}_test_text.txt` עם `verify-kit-v2` מול הטבלה לעיל.
+
 ## הרצה מקומית (אופליין מלא)
 
 ```bash

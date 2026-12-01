@@ -1,5 +1,67 @@
 # WORKLOG.md — יומן עבודה לפי שלב · Tora Book Typesetter Red
-> כלל: כל שלב מתועד עם מה נעשה, ראיות ובדיקות. עדכון אחרון: **01.12.2026 — שלב A בתהליך: A-04 (`e745bb3`), A-02 (`f6ea585`), A-05 (ערכת אימות v2 מחוץ לריפו); קוד המנוע ללא שינוי מ-`6fb94084`.** קודם: **01.12.2026 — מסמכי V3 ופרומפטים לשלבים A–G הועלו ל-`docs/production-v3/` (D-129, D-130); סדר הסמכות עודכן.** קודם: **01.12.2026 — ‏T6.1 ‏שלב-ב (קומיט 5ce48d7, ‏D-128): ‏ShapedRun ‏v2 ‏SoA — ‏very_long ‏shaped ‏67.7→34.2 שנ׳ (×2.0), ‏פלט ‏זהה-ביטים (29f0f3cd/6e996084), ‏99 ‏בדיקות ‏יחידה; ‏יעד ‏≤20 ‏שנ׳ ‏טרם ‏נפגש ‏במכונת ‏2 ‏ליבות — ‏הצומת ‏ב-PERF-Q3-SHAPED-DEFAULT.** קודם: עדכון אחרון: **01.12.2026 — ‏T6.1 ‏שלב-א (dd6bb30): ‏אופטימיזציות shaped ‏זהות-פלט — 69.5→66.1 שנ׳, ‏RSS ‏3.21→2.95GB; ‏יעד ‏≤20 שנ׳ הוכח בלתי-ניתן בארכיטקטורה הנוכחית — הצומת ב-PERF-Q3-SHAPED-DEFAULT.** קודם: **01.12.2026 — ‏פריסה ‏b03 ‏חיה ‏(BUNDLE_BYTES_VERIFIED; ‏gh-pages ‏4842115): ‏T-04/Q-2 ‏shaped ‏ברירת מחדל; ‏D-125 ‏מומש; ‏S-00 ‏נסגר; ‏T73-F1/F3 ‏תוקנו.**
+> כלל: כל שלב מתועד עם מה נעשה, ראיות ובדיקות. עדכון אחרון: **01.12.2026 — שלב A הושלם (A-01 עד A-07): D-131..D-142 נרשמו, `OPERATIONS.md` כולל 3 חתימות וטבלת בסיס 64 תווים מלאה, פער T6.1 הוכח ויושב 100%, `CLAUDE.md` עודכן, `verify-scripts-v2.zip` הועלה לענף התכניות (`48abf05`), בדיקות ו-workflows הועברו לארכיון (Q-FRZ); קוד המנוע ללא שינוי מ-`6fb94084`.** קודם: **01.12.2026 — מסמכי V3 ופרומפטים לשלבים A–G הועלו ל-`docs/production-v3/` (D-129, D-130); סדר הסמכות עודכן.** קודם: **01.12.2026 — ‏T6.1 ‏שלב-ב (קומיט 5ce48d7, ‏D-128): ‏ShapedRun ‏v2 ‏SoA — ‏very_long ‏shaped ‏67.7→34.2 שנ׳ (×2.0), ‏פלט ‏זהה-ביטים (29f0f3cd/6e996084), ‏99 ‏בדיקות ‏יחידה; ‏יעד ‏≤20 ‏שנ׳ ‏טרם ‏נפגש ‏במכונת ‏2 ‏ליבות — ‏הצומת ‏ב-PERF-Q3-SHAPED-DEFAULT.** קודם: עדכון אחרון: **01.12.2026 — ‏T6.1 ‏שלב-א (dd6bb30): ‏אופטימיזציות shaped ‏זהות-פלט — 69.5→66.1 שנ׳, ‏RSS ‏3.21→2.95GB; ‏יעד ‏≤20 שנ׳ הוכח בלתי-ניתן בארכיטקטורה הנוכחית — הצומת ב-PERF-Q3-SHAPED-DEFAULT.** קודם: **01.12.2026 — ‏פריסה ‏b03 ‏חיה ‏(BUNDLE_BYTES_VERIFIED; ‏gh-pages ‏4842115): ‏T-04/Q-2 ‏shaped ‏ברירת מחדל; ‏D-125 ‏מומש; ‏S-00 ‏נסגר; ‏T73-F1/F3 ‏תוקנו.**
+
+## 01.12.2026 — A-03: `OPERATIONS.md` — שלוש חתימות, טבלת בסיס מלאה (64 תווים) ויישוב פער T6.1 — דווח
+
+- **מזהה משימה:** `A-03` · **סטטוס:** דווח.
+- **SHA לפני:** `45f2cc1` · **SHA אחרי:** קומיט זה (`OPERATIONS.md`, `ISSUE_REGISTRY.md`, `WORKLOG.md`; קוד המנוע ללא שינוי מ-`6fb94084`).
+- **סביבה:** Node `v22.23.5`, מכונה `2 vCPU / 7,959 MiB RAM`, דגל heap `--max-old-space-size=6144`, רתמת ייחוס `verify-kit-v2` (`verify-scripts-v2.zip` בענף `docs/unified-final-goal-and-plan-20261129` @ `48abf05`, sha256 `8196d6e1c222db3b60ae32f923e5912c4b62e8efdabeb81f47b67afa0d3d1f9a`).
+- **פקודת V-2 (×2 לכל קורפוס × shaped/table):** `/home/antigravity/imud-verify-v2/perf.sh "$REPO" 2 --no-rec` (על בסיס `f6ea585`, קוד מנוע זהה ל-`6fb94084`):
+  - `no_long | shaped`: 50 עמ׳, `runs_ms=[7871,7340]` (med `7606ms`), `maxRSS=[401,351]MB`, `det=OK`, `contentPreserved=true`
+    - `layoutHash = dc1810c09c46df2013a55e4088fa19689e8bb6d37577628b7a45a99ddfcf62cd`
+    - `modelSha   = 1ee8c981c6f4869f1cb03810dc5725a1860b02bbc7eca2687a6fd6ae072b6897`
+    - `modelHash  = 6d5d4a938296af55095d36a38ca1aac9ca199f3263937610e30951fa1ad2a696`
+    - אימות בלי `--no-rec` (`run.js` ברירת מחדל): `56,734ms`, `1,295MB` — **כל 3 החתימות זהות-ביטים**.
+  - `no_long | table`: 50 עמ׳, `runs_ms=[3626,3323]` (med `3474ms`), `maxRSS=[219,226]MB`, `det=OK`, `contentPreserved=true`
+    - `layoutHash = dc1810c09c46df2013a55e4088fa19689e8bb6d37577628b7a45a99ddfcf62cd`
+    - `modelSha   = aae6db7612fc2ba5e43beaca584fff5c91152fd9921744f553b567614e34a2c2`
+    - `modelHash  = 891932e96985afae105850487258093a6b42d65d6b4e957efae33bc3621cf542`
+  - `mid_long | shaped`: 129 עמ׳, `runs_ms=[18950,18281]` (med `18616ms`), `maxRSS=[794,873]MB`, `det=OK`, `contentPreserved=true`
+    - `layoutHash = bf498be16a4b901034bfd4ad0e40536f9eac0876b6732743ffb9c196f2f81d34`
+    - `modelSha   = 19a13caa9b6725187ece76ff8e867609f5bdf7467e2ab2bd2a50b31b4865a73f`
+    - `modelHash  = 24adec57f75c3857a0daff1c3ee84874f5b6821f8c207060fd85636b4ad9025f`
+  - `mid_long | table`: 129 עמ׳, `runs_ms=[7665,7810]` (med `7738ms`), `maxRSS=[447,444]MB`, `det=OK`, `contentPreserved=true`
+    - `layoutHash = 4863d78487e9fee6c765f08151c210a4f48fbf89022290ed6d1fedd3df50d29c`
+    - `modelSha   = 8c11a8b110d86a75d500bd92fe11084ed0ad89be6aeb58ab3f52576c4de6c567`
+    - `modelHash  = ea448b10194879991b9c8b4e2b915c802a70173ff2bef513869b9c9bc9ccab8a`
+  - `very_long | shaped`: 658 עמ׳, `runs_ms=[110179,108085]` (med `109132ms`), `maxRSS=[2531,2474]MB`, `det=OK`, `contentPreserved=true`
+    - `layoutHash = b4f5159faf435eb630cab481fa358d4e55b2ac12de6afdb43895d9585d3c47a1`
+    - `modelSha   = 2e0b29b843758a5af71efc00e9cf82c21c9818982dc4a0282a424dc7c1afe27e`
+    - `modelHash  = 815d4c01346f1adf0cb58658aa747200872fcf3e90c16a0e89ec9fe488c89692`
+  - `very_long | table`: 658 עמ׳, `runs_ms=[50062,48677]` (med `49370ms`), `maxRSS=[1356,1365]MB`, `det=OK`, `contentPreserved=true`
+    - `layoutHash = bf890192c84ab99f83598df571226a6e473192806174dc3fc1737e7672c9d6cb`
+    - `modelSha   = bd924f11ebb40b846063a3bb75ade78dd17d84eb496f80efb729459afd3109b8`
+    - `modelHash  = 5ea08cbce8f3dea6188d7090b40b6884b78035a353c321383ca5137ec8c4ac68`
+- **יישוב פער חתימות T6.1 (`dd6bb30` / `5ce48d7`) — שוחזר והוכח 100% ב-Node 22 עם `verify-kit-v2`:**
+  - `fixtures/real/no_long_test_text.txt` (md5 `fd6a23fa…`, `233,006B`) ⇒ **49 עמ׳**, `layoutHash=d369180aea08c84a12d3e704fff803df30e668a48a09d4e7638822951eb1eb42` (תואם במדויק ל-`d369180aea08…`, 49 עמ׳ ב-T6.1).
+  - `fixtures/real/mid_long_test_text.txt` זהה-בתים ל-`audits/mid_long_test_text.txt` (md5 `44c3ec5a…`) ⇒ תאם בשני המקורות (`bf498be16a4b…` / `19a13caa9b672518`).
+  - `fixtures/real/orange_very_long_test_text.txt` (md5 `d961a8ca…`, `3,386,061B`) ⇒ **658 עמ׳**:
+    - `table`: `layoutHash=b63a7d0e97625210b8b15c5b1046e99cfbe4160e08c36188a5c68e0b21ff7f18`, `modelSha=3916e53e300f0d90fb65170ced8f2e8547b650343955a4db25a3f9955f5407b4` (תואם 16/16 ל-T6.1!).
+    - `shaped`: `layoutHash=29f0f3cd28e67012f39745c695f546d5741f4b5b18cbbdddfa3035ce143c9686`, `modelSha=6e996084f13ca95305d78184d7afb3debfd6159773108faff5028016302f3137` (תואם 16/16 ל-T6.1!).
+  - **מסקנה:** אפס אי-דטרמיניזם ואפס פער Node 24/22; הפער נבע אך ורק מהרצת עותקי `fixtures/real/` במקום הקורפוסים הקנוניים `audits/*_test_text.txt`. `ISSUE_REGISTRY.md` (`PERF-Q3-SHAPED-DEFAULT`) ו-`OPERATIONS.md` עודכנו.
+
+## 01.12.2026 — A-07: ארכוב בדיקות וכיבוי workflows לפי Q-FRZ (D-138) — דווח
+
+- **מזהה משימה:** `A-07` · **סטטוס:** דווח (מאושר ע"י המשתמש ב-D-138).
+- **SHA לפני:** `80c9120` · **SHA אחרי:** `45f2cc1` (קוד המנוע ללא שינוי מ-`6fb94084`).
+- **מה נעשה:**
+  - `git mv red-build/tests archive/tests-historical` — כל 184 קובצי הבדיקות, העזרים והפיקסטשורים הועברו לארכיון ללא מחיקה (אומת קודם: 0 הפניות ל-`tests/` מתוך `red-build/src/`).
+  - `git mv` של כל 8 אוטומציות הבדיקה והביקורת (`bidi-runtime-poc.yml`, `ci.yml`, `font-catalog-audit.yml`, `full-math-audit.yml`, `gh-pages-audit.yml`, `layout-parity.yml`, `preview-engine-parity.yml`, `shaping-runtime-poc.yml`) מתוך `.github/workflows/` אל `archive/workflows-historical/`. ב-`.github/workflows/` נותר **`deploy-pages.yml` בלבד**.
+- **אימות:** `git diff --cached --diff-filter=D` = 0 מחיקות; `192` העברות (100% rename); 0 שינויים ב-`red-build/src/` או `audits/`.
+- **הערה כנה על אימות הפריסה (GitHub Actions):** מכיוון ששלב A אינו משנה קוד או באנדלים לא בוצעה פריסת `gh-pages` בשלב זה; בנוסף, ב-GitHub Actions טריגרי `workflow_run` (`gh-pages-audit.yml`) ו-`schedule` (`full-math-audit.yml`) נקראים מענף ברירת המחדל `main` עד מיזוג G-06 (או כיבוי בלשונית Actions ב-GitHub). בענף `gh-pages` עצמו כבר קיים רק `.github/workflows/deploy-pages.yml`, וכך גם מעתה בענף הביצוע.
+
+## 01.12.2026 — A-01: `CLAUDE.md` — הפניה למסמכים ולכלים קיימים בלבד — דווח
+
+- **מזהה משימה:** `A-01` · **סטטוס:** דווח.
+- **SHA לפני:** `6f324a5` · **SHA אחרי:** `80c9120` (קוד המנוע ללא שינוי מ-`6fb94084`).
+- **מה נעשה:** §0 אומת ותואם סדר הסמכות של D-129 + עודכן עם חריגת D-140 (הרצה ידנית של בדיקות יחידה קיימות בשינויי ליבה פנימיים בלבד) ו-D-142 (`verify-scripts-v2.zip` בענף התכניות); §1 שמר על כללי המשמעת והוסיף שורת הגיבוי לפי D-141 («אם ה-skills אינם זמינים בסשן — מיישמים את העקרונות הכתובים בסעיף זה»); §2 נוסח מחדש מ-`deep-typesetting-inspector`/`--fixture` אל בדיקה ממוקדת V-7 (`run.js --pages a-b` מ-`verify-kit-v2`) וביקורת ספר מלא V-4 (`pdfcheck.py`) ו-V-6 (`run.js --geo`).
+- **אימות:** כל 13 הנתיבים המוזכרים ב-`CLAUDE.md` נבדקו ב-`test -e` ונמצאו `OK`, וכל הפקודות/דגלים קיימים ב-`verify-scripts-v2.zip`.
+
+## 01.12.2026 — A-06: `DECISIONS.md` — רישום D-131 עד D-142 (12 הכרעות המשתמש) + העלאת v2 לפי D-142 — דווח
+
+- **מזהה משימה:** `A-06` (והשלמת `Q-KIT` של `A-05`) · **סטטוס:** דווח (12 הכרעות מפורשות של המשתמש, 0 זמניות).
+- **SHA לפני:** `a43979b` · **SHA אחרי:** `6f324a5` בענף הביצוע (`DECISIONS.md`, `ISSUE_REGISTRY.md`); ו-`48abf05` בענף `docs/unified-final-goal-and-plan-20261129` (`verify-scripts-v2.zip` בלבד, דרך worktree מבודד, ללא מיזוג).
+- **ההכרעות שנרשמו:** `D-131` (`Q-DEF`: שכבה אחת בערכי האתר הצפופים 12pt/1.34), `D-132` (`Q-PERF`: להמשיך עם `shaped` + שלב B), `D-133` (`Q-RES`: אלגוריתם מעמד אנושי 95%←105%←ממצא), `D-134` (`Q-REC`: הצגה מיד + חישוב ברקע עם ביטול + כפתור), `D-135` (`Q-N10`: GPL-3.0 + גרסה 1.0.0), `D-136` (`Q-N11`: להכניס זיהוי «שם» ומנוע ביבליוגרפי לגרסה 1 — נרשם `BIBLIO-SHAM-01` לשלב D), `D-137` (`Q-N12`: 3 קנוניים + ספר אמיתי + הרצה ידנית של היסטוריים), `D-138` (`Q-FRZ`: ארכוב בדיקות + כיבוי workflows פרט ל-`deploy-pages`), `D-139` (`Q-PH`: שדות ריקים לגמרי ללא «שם הספר» + אזהרה + קבלת `:`), `D-140` (`Q-UT`: היתר צר לבדיקות יחידה קיימות בשינויי ליבה פנימיים בלבד), `D-141` (`Q-SK`: הוספת שורת גיבוי ב-`CLAUDE.md` §1), `D-142` (`Q-KIT`: שמירת `verify-scripts-v2.zip` בשורש ענף התכניות). טבלת מרחבי המספור בסוף `DECISIONS.md` עודכנה.
 
 ## 01.12.2026 — A-05: ערכת אימות v2 (מחוץ לריפו) — דווח
 
