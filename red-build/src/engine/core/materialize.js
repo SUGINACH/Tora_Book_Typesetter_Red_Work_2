@@ -621,14 +621,21 @@ function pushStampDiagnostic(out, area, page, n) {
  * (סמן/(המשך)/מונה בפינה הימנית של השורה הראשונה, יישור מלא לשורות שאינן
  * אחרונות, בסיס פר-שורה לפי מודל תיבת השורה) — אך הרוחבים מהחותמת שנמדדה
  * פעם אחת, ולא מדידה חוזרת של המקרין.
+ * **D-12ג / D-156(4):** opts.rowsOverride — שורות מאריסת ה-run-on
+ * (repackNoteLane): כל שורה נושאת dy (יחסי לראש ההערה) ושורה 0 עשויה
+ * offsetPx (היסק מימין — ההערה נפתחת בשורה שבה הסתיימה קודמתה). היישור
+ * ועוגן הפתיחה מחושבים ברוחב האפקטיבי (רוחב הנתיב פחות ההיסק).
  * @param {object} n — הערה עם חותמת (noteRows/noteWords/markerW/contMarkW/
  *   counterMarkW/spaceW/lineH מ-notes-model.stampNote)
- * @param {object} opts — { sizePt, fontKey, color, measure, counterMark?, padPx? }
+ * @param {object} opts — { sizePt, fontKey, color, measure, counterMark?, padPx?, rowsOverride? }
  * @returns {{lines:Array, words:Array, lineCount:number, firstTop:number, firstBaseline:number, h:number}|null}
  */
 function projectStampedRows(n, x, w, yTop, opts) {
   if (!NM.stampIsValid(n)) return null; // חותמה חסרה/פגומה — הקריאה מדווחת, לא מודדת
-  const rows = n.noteRows;
+  // **D-12ג:** שורות האריסה (עם dy/offsetPx) גוברות על שורות החותמת; בלי אריסה —
+  // שורות החותמת כמו שהן (התנהגות היסטורית מילולית).
+  const override = opts && Array.isArray(opts.rowsOverride) && opts.rowsOverride.length ? opts.rowsOverride : null;
+  const rows = override || n.noteRows;
   const words = n.noteWords;
   const lineH = n.lineH;
   const spaceW = Number(n.spaceW) || 0;
@@ -656,20 +663,29 @@ function projectStampedRows(n, x, w, yTop, opts) {
   const rimg = (v) => Math.round(v * 1000) / 1000;
   const images = [];
   const rowYs = [];
-  let acc = 0;
-  let seenImage = false;
-  for (let li = 0; li < rows.length; li++) {
-    if (!seenImage) {
-      rowYs.push(yTop + pad + li * lineH);
-    } else {
-      acc += rowHOf(rows[li - 1]);
-      rowYs.push(yTop + pad + acc);
+  if (override) {
+    // **D-12ג:** מיקומי השורות מהאריסה — dy יחסי לראש ההערה (שורה 0 עשויה לשבת
+    // בשורה מחוברת של הקודמת); הגובה = תחתית השורה האחרונה — כמו בתקציב.
+    for (let li = 0; li < rows.length; li++) rowYs.push(yTop + pad + (Number(rows[li].dy) || 0));
+  } else {
+    let acc = 0;
+    let seenImage = false;
+    for (let li = 0; li < rows.length; li++) {
+      if (!seenImage) {
+        rowYs.push(yTop + pad + li * lineH);
+      } else {
+        acc += rowHOf(rows[li - 1]);
+        rowYs.push(yTop + pad + acc);
+      }
+      if (rows[li].image) seenImage = true;
     }
-    if (rows[li].image) seenImage = true;
   }
-  const totalH = seenImage
-    ? rowYs.length ? (rowYs[rowYs.length - 1] - (yTop + pad) + rowHOf(rows[rows.length - 1])) : 0
-    : rows.length * lineH;
+  const lastRowRef = rows.length ? rows[rows.length - 1] : null;
+  const totalH = override
+    ? (lastRowRef ? (Number(lastRowRef.dy) || 0) + rowHOf(lastRowRef) : 0)
+    : (rows.some(r => r.image)
+      ? rowYs.length ? (rowYs[rowYs.length - 1] - (yTop + pad) + rowHOf(lastRowRef)) : 0
+      : rows.length * lineH);
   const lineRecs = rows.map((row, li) => {
     const rowH = rowHOf(row);
     const y = rowYs[li];
@@ -703,8 +719,12 @@ function projectStampedRows(n, x, w, yTop, opts) {
     // כרגיל באותה מתמטיקת יישור-מלא; השורה האחרונה בשפה השמאלית.
     const centerAlign = opts.align === 'center';
     const leftAlign = opts.align === 'left';
+    // **D-12ג:** היסק run-on — עוגן הפתיחה ותקציב היישור זזים שמאלה ב-offsetPx
+    // (ההערה נפתחת אחרי סוף הטבעי של קודמתה + רווח כפול). רק בנתיב המרזב ('right').
+    const offPx = row.offsetPx != null ? Math.max(0, Number(row.offsetPx) || 0) : 0;
+    const effW = gw - offPx;
     let gapW = spaceW;
-    if (!centerAlign && !isLast && gaps > 0 && sumW + gaps * spaceW < gw) gapW = (gw - sumW) / gaps;
+    if (!centerAlign && !isLast && gaps > 0 && sumW + gaps * spaceW < effW) gapW = (effW - sumW) / gaps;
     const baselineY = y + half + ascent * sizePx;
     const wds = [];
     // RTL — מימין לשמאל; מרוכז: רוחבי החותמת כוללים רווח עוקב לכל מילה — הרווח
@@ -714,7 +734,7 @@ function projectStampedRows(n, x, w, yTop, opts) {
     let cursor;
     if (centerAlign) cursor = gx + (gw + sumW + gaps * gapW) / 2 - gapW / 2;
     else if (leftAlign) cursor = isLast ? gx + sumW + gaps * gapW : gx + gw; // אחרונה: שפה שמאלית; מלאה: דיו על כל הרוחב
-    else cursor = gx + gw; // 'right' — היסטורי (מרזב תחתון)
+    else cursor = gx + gw - offPx; // 'right' — היסטורי (מרזב תחתון); D-12ג: פחות היסק החיבור
     for (const t of live) {
       cursor -= t.w;
       const wd = { text: t.text, x: cursor, w: t.w, sizePt: t.sizePt || sizePt, baselineY, fontKey: opts.fontKey,
@@ -781,13 +801,62 @@ function projectFootnoteGutter(page, settings, measure, out, production) {
       for (const li of [0, 1]) lanes[li] = idxLanes[li].map(i => notes[i]);
     }
   }
+  // **D-12ג / D-156(4):** run-on — אריסת הנתיב מ-repackNoteLane (אותה פונקציה
+  // שקבעה את התקציב): ההערה הבאה נפתחת בשורה שבה הסתיימה קודמתה, בהיסק
+  // מרוחב שורתה האחרונה הטבעי + רווח כפול. גובה = דיו — שני הצרכנים מאותה אריסה.
+  const runOn = settings['footnote-run-on'] === true;
   const reserved = page.fnReservedHeightPx > 0
     ? page.fnReservedHeightPx
-    : notes.reduce((s, n) => s + (n.heightPx || 0), 0);
+    : (runOn
+      ? NM.repackNoteLane(notes, laneW, { gapSpaces: 2 }).totalHeightPx
+      : notes.reduce((s, n) => s + (n.heightPx || 0), 0));
   const gutterTop = tpl.contentBox.bottom - reserved;
   const laneX = twoLanes ? [fullX + laneW + (tpl.gutter || 0), fullX] : [fullX, fullX]; // RTL: הנתיב הראשון מימין
   let inkTop = Infinity;
   lanes.forEach((laneNotes, li) => {
+    if (runOn) {
+      const rep = NM.repackNoteLane(laneNotes, laneW, { gapSpaces: 2 });
+      for (const it of rep.items) {
+        const n = it.note;
+        const y = gutterTop + it.yTop;
+        if (!it.rows) {
+          // §9.8 — חותמה חסרה/פגומה: diagnostic מפורש; ההתקדמות לפי התקציב שמור
+          pushStampDiagnostic(out, 'footnote-gutter', page, n);
+          out.footnotes.push({
+            y, x: laneX[li], w: laneW,
+            marker: scrubPUAText(String((n && n.marker) || '')),
+            text: scrubPUAText(String((n && n.text) || '').replace(/\uE000/g, ' ')),
+            words: [], baselineY: y, h: (n && n.heightPx) || 0, stampMissing: true
+          });
+          continue;
+        }
+        const rec = projectStampedRows(n, laneX[li], laneW, y, {
+          sizePt: fnSize, fontKey: 'fnbody',
+          color: colorOfSetting(settings['f-note-body-color']), measure,
+          rowsOverride: it.rows
+        });
+        if (!rec) {
+          pushStampDiagnostic(out, 'footnote-gutter', page, n);
+          out.footnotes.push({
+            y, x: laneX[li], w: laneW,
+            marker: scrubPUAText(String(n.marker || '')),
+            text: scrubPUAText(String(n.text || '').replace(/\uE000/g, ' ')),
+            words: [], baselineY: y, h: n.heightPx || 0, stampMissing: true
+          });
+          continue;
+        }
+        out.footnotes.push({
+          y: rec.firstTop, x: laneX[li], w: laneW,
+          marker: scrubPUAText(String(n.marker || '')),
+          text: scrubPUAText(String(n.text || '').replace(/\uE000/g, ' ')),
+          words: rec.words, baselineY: rec.firstBaseline, h: rec.h,
+          runOnJoined: it.joined === true,
+          ...(rec.images && rec.images.length ? { images: rec.images } : {})
+        });
+        inkTop = Math.min(inkTop, rec.firstTop);
+      }
+      return;
+    }
     let y = gutterTop;
     for (const n of laneNotes) {
       const pitch = n.lineH || Math.round(fnSize * (96 / 72) * 1.25);

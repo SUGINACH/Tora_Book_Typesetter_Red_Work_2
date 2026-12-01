@@ -17,8 +17,8 @@ const { fixDropWordInColumns } = require('../typography/protectors');
 const { MARK_TAG } = require('../notes/markers'); // markerFragmentOf אינו נדרש כאן — הזיהוי לפי MARK_TAG ישירות (תבנית D-53)
 const { moveLineForward } = require('./ordering');
 const { optimalSplit } = require('./balancing'); // **EXT-8:** חלוקה גלובלית אופטימלית
-const { getFootnotesReservedHeight, noteHeight, noteMetrics, stampNoteMetrics, bodyFirstCaps, bodyFirstBudgetPx } = require('./footnote-budget'); // **שלב 5:** noteMetrics — מקור יחיד למדדי ההערה (חילוץ מ-#16); **פרוסה 2:** stampNoteMetrics — מדידה אחת ביצירה; **S75-פורט (29.11):** bodyFirstCaps/bodyFirstBudgetPx — SSOT תקרת/תקציב body-first
-const { stampNote, makeNoteRecord, NOTE_KINDS } = require('./notes-model'); // **שלב 6 פרוסה 2:** מודל ההערות המאוחד — זהות/עוגן + חותמת הערות-צד ביצירה
+const { getFootnotesReservedHeight, noteHeight, noteMetrics, stampNoteMetrics, bodyFirstCaps, bodyFirstBudgetPx, laneWidth } = require('./footnote-budget'); // **שלב 5:** noteMetrics — מקור יחיד למדדי ההערה (חילוץ מ-#16); **פרוסה 2:** stampNoteMetrics — מדידה אחת ביצירה; **S75-פורט (29.11):** bodyFirstCaps/bodyFirstBudgetPx — SSOT תקרת/תקציב body-first; **D-12ג:** laneWidth — רוחב נתיב המרזב לאריסת run-on
+const { stampNote, makeNoteRecord, NOTE_KINDS, repackNoteLane } = require('./notes-model'); // **שלב 6 פרוסה 2:** מודל ההערות המאוחד — זהות/עוגן + חותמת הערות-צד ביצירה; **D-12ג:** repackNoteLane — אריסת run-on (אותו מקור לתקציב ולהקרנה)
 const CM = require('./constraint-matrix'); // **שלב 5:** מטריצת האילוצים המאוחדת (חילוץ שורש מ-#16/#17)
 const { createTraceRecorder } = require('./decision-trace'); // **פרוסה 2 (§2.7):** תיעוד החלטות דטרמיניסטי קומפקטי
 const { getDefaultSettings, findKey } = require('../core/settings-registry');
@@ -1054,8 +1054,44 @@ function planPages(blocks, settings, eventLog, ledger = new Ledger(), env = {}) 
     const placed = [];
     let usedPx = 0;
     let splitCount = 0, deferredCount = 0;
+    // **D-12ג / D-156(4):** run-on — התאמת ההצבה נמדדת על אריסת ה-run-on של
+    // הרשימה המצטברת (מודל חד-נתיבי שמרני, כמו הסכום ההיסטורי): כל חיבור
+    // חוסך פיץ' אחד, ולכן הערה שלא נכנסה כבלוק יכולה להיכנס מחוברת. החיתוך
+    // — בגבול מילה מהשורות שאריסת ה-run-on קבעה להערה זו (splitNoteAtWordIdx).
+    const runOn = settings['footnote-run-on'] === true;
+    const runOnLaneW = runOn ? laneWidth(settings) : 0;
     for (const n of page.footnotes) {
       const h = n.heightPx != null ? n.heightPx : noteHeight(n, settings, measureFn);
+      if (runOn) {
+        const rep = repackNoteLane(placed.concat([n]), runOnLaneW, { gapSpaces: 2 });
+        if (rep.totalHeightPx <= avail + 0.01) { placed.push(n); usedPx = rep.totalHeightPx; continue; }
+        // חיתוך בגיאומטריית האריסה: כמה שורות של n נכנסות (השורות של n הן
+        // האחרונות באריסה — העטיפה קדם-יציבה, חיתוך הזנב אינו מזיז קודמות)
+        const it = rep.items[rep.items.length - 1];
+        const rows = (it && it.rows) || [];
+        let k = 0;
+        for (let r = 1; r <= rows.length; r++) {
+          const row = rows[r - 1];
+          const bottom = it.yTop + (Number(row.dy) || 0) + (row.h != null ? row.h : caps.lineH);
+          if (bottom <= avail + 0.01) k = r; else break;
+        }
+        if (k >= 1) {
+          const split = splitNoteAtWordIdx(n, rows[k - 1].wTo, rows.slice(0, k));
+          if (split) {
+            placed.push(split.first);
+            usedPx = repackNoteLane(placed, runOnLaneW, { gapSpaces: 2 }).totalHeightPx;
+            pendingBarNotes.push(stampNoteMetrics(split.rest, settings, measureFn));
+            splitCount++;
+            eventLog.emit('notes-budget', 'fn-split', { token: n.tokenId, marker: n.marker, at: 'body-first-finalize-runon', firstWords: split.first.noteWords.length, firstRows: split.first.linesCount }, page.index);
+            continue;
+          }
+        }
+        // אין חדר אפילו לשורה אחת / אין חיתוך חוקי — ההערה עוברת בשלמותה לראש העמוד הבא
+        const isCont = n.isContinuation === true || n.mode === 'split-rest';
+        pendingBarNotes.push({ ...n, deferredToNextPage: true, mode: isCont ? n.mode : 'deferred' });
+        deferredCount++;
+        continue;
+      }
       if (usedPx + h <= avail + 0.01) { placed.push(n); usedPx += h; continue; }
       const rowsFit = Math.floor((avail - usedPx + 0.01) / caps.lineH);
       const split = rowsFit >= 1 ? splitNoteAtRow(n, Math.min(rowsFit, (n.noteRows || []).length)) : null;
@@ -1254,6 +1290,56 @@ function planPages(blocks, settings, eventLog, ledger = new Ledger(), env = {}) 
       ...n, text: firstText, heightPx: cutRow * fnLH, lineH: fnLH, linesCount: cutRow,
       noteRows: rows.slice(0, cutRow), noteWords: wordsArr.slice(0, cutIdx),
       mode: 'split-first', linesShown: cutRow,
+      wordRange: { from: baseFrom, to: baseFrom + cutIdx }
+    };
+    const rest = makeNoteRecord(
+      { text: restText, marker: n.marker, tokenId: n.tokenId, noteIndex: n.noteIndex, part: n.part },
+      {
+        kind: NOTE_KINDS.FOOTNOTE,
+        numberingScope: settings['footnote-reset-policy'],
+        splitPolicy: 'split', continuationPolicy: 'split',
+        continuationOf: srcNoteId,
+        fragmentIndex: (n.fragmentSeq != null ? n.fragmentSeq : 0) + 1,
+        wordRange: { from: baseFrom + cutIdx, to: baseFrom + wordsArr.length }
+      }
+    );
+    rest.isContinuation = true;
+    rest.mode = 'split-rest';
+    rest.fragmentSeq = (n.fragmentSeq != null ? n.fragmentSeq : 0) + 1;
+    return { first, rest };
+  }
+
+  /** **D-12ג / D-156(4) — splitNoteAtWordIdx:** פיצול בגבול **מילה** שנגזר
+   * מאריסת ה-run-on (השורה הראשונה של ההערה צרה — ההיסק של החיבור — ולכן
+   * גבולות השורות שלה שונים משורות החותמת המקוריות). הזהות, ההמשך והחוזה
+   * — מילולית כמו splitNoteAtRow; שורות החלק הראשון נחתכות לטווח המילים
+   * (רוחבי המילים בחותמת אינם תלויי העטיפה — האריסה בהקרנה זהה); גובהו
+   * מסכום גבהי השורות שנכנסו (כולל שורות-תמונה). */
+  function splitNoteAtWordIdx(n, cutIdx, firstRows) {
+    const fnLH = n.lineH || noteMetrics(settings).lineHeightPx;
+    const rows = n.noteRows || [];
+    const wordsArr = n.noteWords || String(n.text).replace(/\uE000/g, ' ').split(/\s+/).filter(Boolean);
+    if (!rows.length || !Number.isFinite(cutIdx) || cutIdx <= 0 || cutIdx >= wordsArr.length) return null;
+    // שורות החלק הראשון — חיתוך שורות החותמת לטווח [0..cutIdx)
+    const firstNoteRows = [];
+    for (const row of rows) {
+      if (row.wFrom >= cutIdx) break;
+      const wTo = Math.min(row.wTo, cutIdx);
+      firstNoteRows.push(wTo === row.wTo ? row : {
+        ...row, wTo,
+        wordW: row.wordW.slice(0, wTo - row.wFrom)
+      });
+    }
+    if (!firstNoteRows.length) return null;
+    const firstText = wordsArr.slice(0, cutIdx).join(' ');
+    const restText = wordsArr.slice(cutIdx).join(' ');
+    const srcNoteId = n.noteId || makeNoteRecord(n, { kind: NOTE_KINDS.FOOTNOTE, numberingScope: settings['footnote-reset-policy'], splitPolicy: 'split' }).noteId;
+    const baseFrom = n.wordRange ? n.wordRange.from : 0;
+    const firstH = Math.round((firstRows || firstNoteRows).reduce((s, r) => s + (r && r.h != null ? r.h : fnLH), 0) * 1000) / 1000;
+    const first = {
+      ...n, text: firstText, heightPx: firstH, lineH: fnLH, linesCount: firstNoteRows.length,
+      noteRows: firstNoteRows, noteWords: wordsArr.slice(0, cutIdx),
+      mode: 'split-first', linesShown: firstNoteRows.length,
       wordRange: { from: baseFrom, to: baseFrom + cutIdx }
     };
     const rest = makeNoteRecord(

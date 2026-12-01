@@ -207,7 +207,12 @@ const registry = [
   // **D-12 (N-5): קישורים הלוך-חזור ב-PDF בין הסמן בגוף להערה ברשימה.**
   // מחושב בייצוא מה-PageModel בלבד — המודל והחתימות (V-3) אינם משתנים; רק ה-PDF.
   K('pdf-note-links', 'bool', true, P.NOTES, 'chk-pdf-note-links', ['output/export-api'], 'fx:pdf-note-links', { note: 'D-12 / N-5: קישורים לחיצים הלוך-חזור ב-PDF בין סמן ההערה בגוף לסמן ההערה ברשימה (בעמודי הערות-שוליים); מחושב בייצוא מה-PageModel — העימוד והחתימות אינם משתנים' }),
-  K('fn-layout-mode', 'enum', 'continuous', P.NOTES, 'sel-fn-layout', ['layout/dp-planner', 'output/dom-renderer'], 'fx:fn-layout', { enum: ['block', 'continuous'], note: 'S4.26 (דיווח משתמש 05.11): ברירת המחדל זרימה רציפה — הערה הבאה פותחת באותה שורה שבה הסתיימה קודמתה; block=כל הערה בלוק משלה' }),
+  K('fn-layout-mode', 'enum', 'continuous', P.NOTES, 'sel-fn-layout', ['layout/dp-planner', 'output/dom-renderer'], 'fx:fn-layout', { enum: ['block', 'continuous'], note: 'D-34 / D-156(4) — תיקון תווית מטעילה: continuous (ברירת המחדל) = המרזב זורם כסרגל אחד עד קיבולת העמוד — תקרת fn-bar-max-height-px אינה נאכפת; block = התקרה נאכפת על גובה ההערות. אין כאן חיבור שורות בין הערות — לכך נועד footnote-run-on' }),
+  // **D-12ג (N-3) / D-156(4): הערות רציפות (run-on) — ההערה הבאה נפתחת בשורה
+  // שבה הסתיימה קודמתה, בהיסק מרוחב שורתה האחרונה הטבעי + רווח כפול (2×spaceW).
+  // מקור אמת אחד — repackNoteLane (notes-model) — לתקציב הגובה ולהקרנה כאחד.
+  // ברירת המחדל false שומרת את ההיום: כל הערה פותחת שורה משלה.
+  K('footnote-run-on', 'bool', false, P.NOTES, 'chk-fn-run-on', ['layout/notes-model', 'layout/footnote-budget', 'layout/dp-planner', 'core/materialize'], 'fx:fn-run-on', { note: 'D-12ג / N-3 / D-156(4): הערות רציפות — ההערה הבאה נפתחת בשורה שבה הסתיימה קודמתה (היסק = רוחב השורה האחרונה הטבעי + רווח כפול); המשכי פיצול פותחים שורה משלהם; חיבור לא חוצה עמוד. כבוי = כל הערה פותחת שורה משלה, כמו היום' }),
   // **S75 (בקשה 1 — 12.11, הכרעת משתמש) · פורט המנוע המאוחד הושלם (29.11):**
   // body-first (ברירת המחדל, כהכרעת S75) — הגוף ממלא את אזור
   // הטקסט תמיד (פסקה נושאת-הערות אינה נדחקת לעמוד הבא

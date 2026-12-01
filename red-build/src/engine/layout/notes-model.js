@@ -316,6 +316,177 @@ function stampIsValid(note) {
   return true;
 }
 
+// ─── D-12ג / D-156(4): אריזת run-on של נתיב הערות — מקור אמת אחד ───
+
+/** ריפוד שורת-תמונה (px) — זהה ל-wrapNoteWords (P1/D-107ג). */
+const RUNON_IMG_ROW_PAD = 2;
+
+/**
+ * עטיפה מחדש של מילי הערה מרוחבי החותמת בלבד — אותה אריתמטיקה חמדנית
+ * כמו wrapNoteWords, אך שורה 0 נפתחת בתקציב צר (budget0 = רוחב הנתיב
+ * פחות ההיסק של החיבור) והשאר ברוחב הנתיב המלא. אין מדידה חוזרת.
+ */
+function rewrapStampedRows(flatW, imgAt, prefixW, budget0, widthPx, spaceW) {
+  const r3 = (v) => Math.round(v * 1000) / 1000;
+  const rows = [];
+  let rowW = Math.min(prefixW, budget0); // קידומת בפינת השורה הראשונה (כמו wrapNoteWords)
+  let wFrom = 0;
+  let rowWordW = [];
+  let rowIdx = 0;
+  const flush = (wTo) => {
+    rows.push({ wFrom, wTo, widthPx: r3(rowW), wordW: rowWordW });
+    rowW = 0; rowWordW = []; rowIdx++;
+  };
+  for (let i = 0; i < flatW.length; i++) {
+    const unit = imgAt ? imgAt.get(i) : null;
+    if (unit) {
+      if (rowW > 0 || rowWordW.length) flush(i);
+      rows.push({
+        wFrom: i, wTo: i + 1, widthPx: r3(unit.w), wordW: [0],
+        h: r3(unit.h + 2 * RUNON_IMG_ROW_PAD),
+        image: { resourcePath: unit.resourcePath, assetId: unit.assetId, w: r3(unit.w), h: r3(unit.h) }
+      });
+      rowIdx++;
+      wFrom = i + 1; rowW = 0; rowWordW = [];
+      continue;
+    }
+    const cap = rowIdx === 0 ? budget0 : widthPx;
+    const ww = flatW[i];
+    const addW = (rowW > 0 ? spaceW : 0) + ww;
+    if (rowW + addW > cap && rowW > 0) {
+      flush(i);
+      wFrom = i; rowW = ww; rowWordW = [ww];
+    } else {
+      rowW += addW;
+      rowWordW.push(ww);
+    }
+  }
+  if (rowW > 0 || rowWordW.length || wFrom < flatW.length) {
+    rows.push({ wFrom, wTo: flatW.length, widthPx: r3(rowW), wordW: rowWordW });
+  }
+  return rows;
+}
+
+/**
+ * **D-12ג / D-156(4) — אריזת run-on של נתיב ההערות (מקור אמת אחד):**
+ * בהינתן רשימת ההערות של עמוד/נתיב (כולן חתומות באותו הקשר יעד), ההערה
+ * הבאה נפתחת בשורה שבה הסתיימה קודמתה: ההיסק = רוחב השורה האחרונה
+ * **הטבעי** של הקודמת + רווח מוגדל (gapSpaces×spaceW — ברירת מחדל 2,
+ * רווח כפול, כהכרעת D-156). האריזה עובדת מרוחבי החותמת בלבד
+ * (wordW/markerW/contMarkW/counterMarkW/spaceW/lineH) — בלי מדידה חוזרת —
+ * ולכן היא טהורה ודטרמיניסטית. אותה פונקציה משרתת את שני הצרכנים —
+ * תקציב הגובה (footnote-budget/dp-planner) וההקרנה (materialize) — כך
+ * הגובה והדיו זהים תמיד.
+ *
+ * חוקי החיבור:
+ *  - המשך פיצול (isContinuation / mode='split-rest' / continuationOf) פותח
+ *    שורה משלו — חוקי הפיצול הקיימים נשמרים; הערה טרייה שאחריו רשאית
+ *    להיצמד לשורתו האחרונה.
+ *  - שורת-תמונה אטומה (P1/D-107ג): אין חיבור אל שורת-תמונה ואין חיבור
+ *    ממנה (הערה שמילתה הראשונה תמונה נפתחת בשורה משלה).
+ *  - חיבור לא חוצה עמוד ולא נתיב — הפונקציה נקראת פר-נתיב.
+ *  - אין מקום לקידומת+מילה ראשונה בשורה הפתוחה ⇒ פתיחה בשורה חדשה.
+ *  - הערה ללא חותמה תקפה היא מחסום (אין חיבור סביבה); ההתקדמות שלה
+ *    לפי heightPx שמור — הצרכן מדווח על החותמה החסרה כרגיל.
+ *
+ * @param {Array<object>} notes — הערות הנתיב בסדר מסמך
+ * @param {number} widthPx — רוחב הנתיב
+ * @param {object} [opts] — { gapSpaces=2 }
+ * @returns {{items:Array<object>, totalHeightPx:number}}
+ *   items[i] = { note, rows|null, joined, yTop, heightPx, offsetPx } —
+ *   rows (כשיש חותמת) נושאים dy (יחסי לראש ההערה), offsetPx על שורה 0
+ *   (היסק מימין; 0 = פתיחה בשפה), ו- heightPx = סכום גבהי שורות ההערה.
+ *   yTop יחסי לראש הנתיב. totalHeightPx = תחתית השורה האחרונה.
+ */
+function repackNoteLane(notes, widthPx, opts = {}) {
+  const gapSpaces = Number(opts.gapSpaces) > 0 ? Number(opts.gapSpaces) : 2;
+  const r3 = (v) => Math.round(v * 1000) / 1000;
+  const items = [];
+  let penY = 0;        // ראש השורה החדשה הבאה (יחסי לראש הנתיב)
+  let openLine = null; // { y, extent } — שורת טקסט פתוחה לחיבור; extent = הרוחב
+  // התפוס מהשפה הימנית עד סוף הדיו של ההערה האחרונה בשורה (מצטבר — כך הערה
+  // שלישית באותה שורה אינה חופפת את השנייה)
+  for (const n of (notes || [])) {
+    if (!n || !stampIsValid(n)) {
+      const h = n && Number(n.heightPx) > 0 ? Number(n.heightPx) : 0;
+      items.push({ note: n || null, rows: null, joined: false, yTop: r3(penY), heightPx: h, offsetPx: 0 });
+      penY += h; openLine = null;
+      continue;
+    }
+    const lineH = Number(n.lineH);
+    const spaceW = Number(n.spaceW) || 0;
+    const isCont = n.isContinuation === true || n.mode === 'split-rest' || n.continuationOf != null;
+    // שיטוח מהחותמת: רוחב מילה פר-מילה + יחידות תמונה (מדידה אפס — רוחבים כבר נמדדו)
+    const flatW = [];
+    const imgAt = new Map();
+    for (const row of n.noteRows) {
+      for (let i = row.wFrom; i < row.wTo; i++) {
+        flatW[i] = row.wordW[i - row.wFrom] != null ? row.wordW[i - row.wFrom] : 0;
+        if (row.image && i === row.wFrom) {
+          imgAt.set(i, {
+            w: row.image.w != null ? row.image.w : row.widthPx,
+            h: row.image.h != null ? row.image.h : Math.max(0, Number(row.h) - 2 * RUNON_IMG_ROW_PAD),
+            resourcePath: row.image.resourcePath, assetId: row.image.assetId
+          });
+        }
+      }
+    }
+    const nWords = flatW.length;
+    // הקידומות של שורה 0 — אותה נוסחה כמו stampNote (המשך/סמן/מונה)
+    const prefixW = (isCont ? Number(n.contMarkW) || 0 : 0)
+      + (Number(n.markerW) || 0)
+      + (!isCont && n.counterMark != null && String(n.counterMark) !== '' ? Number(n.counterMarkW) || 0 : 0);
+    // ניסיון חיבור לשורה הפתוחה של הקודמת — ההיסק הוא מיקום אבסולוטי מצטבר:
+    // סוף הדיו של כל ההערות שכבר בשורה + רווח כפול (אין חפיפה בין חיבורים)
+    let joined = false;
+    let offset = 0;
+    let rows = null;
+    if (openLine && !isCont && nWords > 0 && !imgAt.has(0)) {
+      const off = openLine.extent + gapSpaces * spaceW;
+      const remain = widthPx - off;
+      if (remain > 0) {
+        const firstFit = prefixW + (prefixW > 0 ? spaceW : 0) + flatW[0];
+        if (firstFit <= remain) {
+          const cand = rewrapStampedRows(flatW, imgAt, prefixW, remain, widthPx, spaceW);
+          // חיבור רק אם שורה 0 נושאת לפחות מילה אחת (לא קידומת בלבד)
+          if (cand.length && cand[0].wTo > cand[0].wFrom) {
+            rows = cand; offset = r3(off); joined = true;
+          }
+        }
+      }
+    }
+    if (!joined) rows = n.noteRows; // שורות החותמת כמו שהן — עטיפת היום
+    const startY = joined ? openLine.y : penY;
+    // dy פר-שורה (יחסי לראש ההערה) + גובה ההערה עצמה
+    let acc = 0;
+    const rowsOut = new Array(rows.length);
+    for (let li = 0; li < rows.length; li++) {
+      const row = rows[li];
+      const h = row.h != null ? row.h : lineH;
+      rowsOut[li] = {
+        wFrom: row.wFrom, wTo: row.wTo, widthPx: row.widthPx, wordW: row.wordW,
+        ...(row.h != null ? { h: row.h } : {}),
+        ...(row.image ? { image: row.image } : {}),
+        dy: r3(acc),
+        ...(li === 0 && joined ? { offsetPx: offset } : {})
+      };
+      acc += h;
+    }
+    const lastRow = rowsOut[rowsOut.length - 1];
+    const lastBottom = startY + lastRow.dy + (lastRow.h != null ? lastRow.h : lineH);
+    penY = lastBottom;
+    // שורת-טקסט אחרונה פתוחה לחיבור הבא — הרוחב התפוס מצטבר (ההיסק של ההערה
+    // + רוחב שורתה האחרונה); שורת-תמונה סוגרת את השורה
+    openLine = lastRow.image ? null : {
+      y: r3(startY + lastRow.dy),
+      extent: r3((joined ? offset : 0) + lastRow.widthPx)
+    };
+    items.push({ note: n, rows: rowsOut, joined, yTop: r3(startY), heightPx: r3(acc), offsetPx: offset });
+  }
+  return { items, totalHeightPx: r3(penY) };
+}
+
+
 // ─── חוזה הרשומה: זהות, עוגן, מדיניות (§7) ───
 
 /**
@@ -391,6 +562,7 @@ module.exports = {
   wrapNoteWords,
   stampNote,
   stampIsValid,
+  repackNoteLane, // D-12ג / D-156(4): אריזת run-on — מקור אמת לתקציב ולהקרנה
   makeNoteRecord,
   validateNoteRecord,
   anchorLinksOf,

@@ -3,6 +3,7 @@
 
 const { assignFootnoteLanes } = require('./footnote-lanes'); // **שלב 5 (חילוץ שורש מ-PR #16):** מקור-אמת יחיד לחלוקת נתיבי המרזב
 const NM = require('./notes-model'); // **שלב 6 פרוסה 2:** ליבת השבירה/החותמת האחידה + SSOT פקטורי הגופן
+// **D-12ג / D-156(4):** אריסת run-on — אותה פונקציה לתקציב ולהקרנה (גובה = דיו)
 
 /**
  * **מקור־הסמכות היחיד לתקציב המרזב** (תיקון P1-1): הן probe הן reservation
@@ -125,6 +126,8 @@ function bodyFirstCaps(settings, usableHeightPx, bodyLinePx) {
  * טרייה מתחילה בעמוד שבו הסמן שלה הוצב". הרצפה חתוכה בהמשך לקיבולת ולצורך
  * (legacy: fnBodyFirstLines → starts, במודל הבלוקים המאוחד — סכום מונוטוני
  * על סדר התור; שמרני גם במרזב דו-טורי: שמורה במודל חד-טורי).
+ * **D-12ג / D-156(4):** כש-footnote-run-on פעיל — הרצפה מאריסת ה-run-on
+ * (ההערה הטרייה יכולה להיפתח באמצע שורה מחוברת; תחתית שורת הפתיחה שלה).
  */
 function bodyFirstStartsFloorPx(pageNotes, settings, measure) {
   if (!pageNotes || !pageNotes.length) return 0;
@@ -136,6 +139,16 @@ function bodyFirstStartsFloorPx(pageNotes, settings, measure) {
     if (!isCont) lastFresh = i;
   }
   if (lastFresh < 0) return 0;
+  if (settings['footnote-run-on'] === true) {
+    // מודל חד-נתיבי שמרני — כמו החישוב ההיסטורי (הרצפה חלה גם במרזב דו-טורי)
+    const rep = NM.repackNoteLane(pageNotes, laneWidth(settings));
+    const it = rep.items[lastFresh];
+    if (it && it.rows && it.rows.length) {
+      const r0 = it.rows[0];
+      return it.yTop + (r0.h != null ? r0.h : lineH);
+    }
+    // חותמה חסרה להערה האחרונה — נפילה לחישוב ההיסטורי השמרני שלהלן
+  }
   let before = 0;
   for (let i = 0; i < lastFresh; i++) {
     before += pageNotes[i] && pageNotes[i].heightPx != null ? pageNotes[i].heightPx : noteHeight(pageNotes[i], settings, measure);
@@ -171,11 +184,28 @@ function bodyFirstBudgetPx(pageNotes, settings, measure, usableHeightPx, bodyLin
 /**
  * getFootnotesReservedHeight — הזהה ל‑probe (BRZ: no divergence):
  * @param {Array} pageNotes - [{text, marker}]
+ * **D-12ג / D-156(4):** כש-footnote-run-on פעיל — הגובה מאריסת ה-run-on
+ * (חלוקת הנתיבים נשארת כמו היום — לפי גבהים אישיים — והאריסה בתוך כל נתיב);
+ * חיסכון של פיץ' אחד לכל חיבור. אותה פונקציית אריסה משמשת את ההקרנה — הגובה
+ * והדיו זהים תמיד.
  */
 function getFootnotesReservedHeight(pageNotes, settings, measure) {
   if (!settings['footnotes-enabled']) return 0;
   if (!pageNotes || !pageNotes.length) return 0;
   const cols = settings['footnote-columns'];
+  if (settings['footnote-run-on'] === true) {
+    const laneW = laneWidth(settings);
+    if (cols === 1) return NM.repackNoteLane(pageNotes, laneW).totalHeightPx;
+    const heights = pageNotes.map(n => n.heightPx != null ? n.heightPx : noteHeight(n, settings, measure));
+    const { lanes } = assignFootnoteLanes(pageNotes, (n, i) => heights[i]);
+    let maxH = 0;
+    for (const lane of lanes) {
+      if (!lane.length) continue;
+      const rep = NM.repackNoteLane(lane.map(i => pageNotes[i]).filter(Boolean), laneW);
+      if (rep.totalHeightPx > maxH) maxH = rep.totalHeightPx;
+    }
+    return maxH;
+  }
   const heights = pageNotes.map(n => n.heightPx != null ? n.heightPx : noteHeight(n, settings, measure));
   if (cols === 1) return heights.reduce((a, b) => a + b, 0);
   // 2 טורים: חלוקה שווה־גובה — **שלב 5 (חילוץ שורש מ-PR #16):** מקור יחיד
