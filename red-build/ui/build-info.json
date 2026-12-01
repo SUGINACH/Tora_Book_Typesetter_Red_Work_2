@@ -1,8 +1,8 @@
 {
  "profile": "unified",
  "branch": "fix/pdf-header-baseline-20261127",
- "commit": "463f498",
- "builtAt": "2026-12-01T09:24:16Z",
+ "commit": "ae472d9",
+ "builtAt": "2026-12-01T09:30:59Z",
  "mode": "manual-gh-pages-deploy-no-workflows",
- "note": "01.12 Stage C deploy (ASSET_VERSION 2026-12-01-c06b, D-146): C-06 fix — in-paragraph redistribution with fixed line count (D-147), window lines included; plus C-01..C-04 and C-06 detection. Code commit 463f498."
+ "note": "01.12 deploy (ASSET_VERSION 2026-12-01-c06c, D-146): C-06 closed (D-148: sparse-line residual as info). Code commit ae472d9."
 }
