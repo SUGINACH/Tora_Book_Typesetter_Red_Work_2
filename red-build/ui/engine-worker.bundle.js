@@ -3028,7 +3028,9 @@ const HDR_SOURCES = ['none', 'book-name', 'book-name-rest', 'book-name-split', '
 
 const registry = [
   // ---- רשת העמוד ומספור (GRID) ----
-  K('page-size', 'enum', 'A4', P.GRID, 'sel-page-size', ['layout/page-templates'], 'fx:page-size', { enum: ['A4', 'A5', '16x16', 'custom'] }),
+  // **D-06 / D-151:** '17x24' = הקטנה אחידה של עמוד A4 כולו (כולל הגופן) אל 170×240 מ״מ
+  // בייצוא — העימוד זהה ל-A4. (A5 / 16x16 / custom — ללא השפעה בפרופיל IMUD; E-05.)
+  K('page-size', 'enum', 'A4', P.GRID, 'sel-page-size', ['layout/page-templates', 'output/export-api'], 'fx:page-size', { enum: ['A4', 'A5', '16x16', 'custom', '17x24'], note: 'D-06 / D-151: 17x24 = עמוד A4 מוקטן באופן אחיד (כולל הגופן) לעמוד 170×240 מ״מ; TrimBox = 170×240. A5 / 16x16 / custom אינם משפיעים בפרופיל IMUD (ממצא קודם, E-05)' }),
   K('grid-col-width-pct', 'number', 40, P.GRID, 'rng-col-width', ['layout/column-flow'], 'fx:col-width', { min: 20, max: 60 }),
   K('grid-margin-side-pct', 'number', 7.5, P.GRID, 'rng-margin-side', ['layout/page-templates'], 'fx:margin-side', { min: 2, max: 20 }),
   K('grid-gutter-pct', 'number', 2, P.GRID, 'rng-gutter', ['layout/column-flow'], 'fx:gutter', { min: 0.5, max: 8 }),
@@ -3286,11 +3288,11 @@ const registry = [
     K(`toc-general-level-${lvl}-font`, 'font', '', P.TOC, `sel-gtoc-l${lvl}-font`, ['decoration/toc-builder'], `fx:gtoc-l${lvl}-font`, { note: `D-11 / T-5: ריק = גופן הכותרת ברמה ${lvl} (heading-${lvl}-font), כמו היום` }),
     K(`toc-detail-level-${lvl}-font`, 'font', '', P.TOC, `sel-dtoc-l${lvl}-font`, ['decoration/toc-builder'], `fx:dtoc-l${lvl}-font`, { note: `D-11 / T-5: ריק = גופן הכותרת ברמה ${lvl} (heading-${lvl}-font), כמו היום` }),
   ]),
-  // **D-11 (T-5):** סגנון כותרת עמודי התוכן («תוכן עניינים כללי/מפורט»). ברירת המחדל
-  // היא המראה של היום: גופן הגוף (ריק), 17pt (SZ_CORE.tocTitle). הדגשה — אין מפתח:
-  // מקרין ה-PDF אינו מצייר bold (BOLD-PDF-01, E-08); הדגשה נבחרת דרך משפחה מודגשת.
-  K('toc-title-font', 'font', '', P.TOC, 'sel-toc-title-font', ['decoration/toc-builder'], 'fx:toc-title-font', { note: 'D-11 / T-5: ריק = גופן הגוף, כמו היום. T-5 מציע «כמו H2» — שינוי ברירת המחדל רק בהחלטה' }),
-  K('toc-title-size-pt', 'number', 17, P.TOC, 'rng-toc-title-size', ['decoration/toc-builder'], 'fx:toc-title-size', { min: 8, max: 48, note: 'D-11 / T-5: גודל כותרת עמודי התוכן (pt); 17 = היום' }),
+  // **D-11 (T-5) + D-154:** סגנון כותרת עמודי התוכן («תוכן עניינים כללי/מפורט») — «כמו H2»
+  // כברירת מחדל: גופן ריק = גופן ה-H2, ‏17pt. הדגשה — אין מפתח: מקרין ה-PDF אינו מצייר
+  // bold (BOLD-PDF-01, E-08); הדגשה נבחרת דרך משפחה מודגשת.
+  K('toc-title-font', 'font', '', P.TOC, 'sel-toc-title-font', ['decoration/toc-builder'], 'fx:toc-title-font', { note: 'D-11 / D-154: ריק = כמו H2 (heading-2-font). עד D-154 — גופן הגוף' }),
+  K('toc-title-size-pt', 'number', 17, P.TOC, 'rng-toc-title-size', ['decoration/toc-builder'], 'fx:toc-title-size', { min: 8, max: 48, note: 'D-11 / D-154: גודל כותרת עמודי התוכן (pt); 17 = גודל ה-H2' }),
 
   // ---- שערים/נושאים (THEMES) ---- **S8 (D-54): ערכות נושא חיות — הפעלה מלאה (F-10 נעול)**
   K('background-color', 'color', '#ffffff', P.THEMES, 'inp-bg-color', ['output/dom-renderer'], 'fx:bg-color'),
@@ -25928,18 +25930,20 @@ function tocLevelFamily(settings, prefix, level, fallback) {
 }
 
 /**
- * **D-11 (T-5) — סגנון כותרת עמודי התוכן.** ברירת המחדל = המראה של היום: גופן הגוף
- * (family=null ⇒ /F1), 17pt (SZ_CORE.tocTitle), bold בתצוגה.
+ * **D-11 (T-5) + D-154 — סגנון כותרת עמודי התוכן: «כמו H2».** גופן: toc-title-font, וריק
+ * = גופן ה-H2 (heading-2-font); גודל: toc-title-size-pt (17 = גודל ה-H2). בלי דגל bold —
+ * כמו שורת H2 (גם מבטל את פער התצוגה/PDF של BOLD-PDF-01 בכותרת הזו).
  * @returns {{family: string|null, sizePt: number, bold: boolean}}
  */
 function tocTitleStyle(settings, coreSizePt) {
   const s = settings || {};
-  const fam = String(s['toc-title-font'] || '').split(',')[0].trim().replace(/^['"]|['"]$/g, '');
+  const first = (v) => String(v || '').split(',')[0].trim().replace(/^['"]|['"]$/g, '');
+  const fam = first(s['toc-title-font']) || first(s['heading-2-font']);
   const size = Number(s['toc-title-size-pt']);
   return {
     family: fam || null,
     sizePt: Number.isFinite(size) && size > 0 ? size : (Number(coreSizePt) || 17),
-    bold: true // כמו היום; ראו BOLD-PDF-01 — מקרין ה-PDF אינו מצייר bold
+    bold: false
   };
 }
 
@@ -26380,9 +26384,9 @@ function insertTocPages(pages, tocPages, settings, io = {}) {
   const openerOf = (p, prevOut) => {
     if (p._secStartLevel != null) return p._secStartLevel;
     if (p.type === 'shaar-sub') return p._gateLevel != null ? p._gateLevel : 1;
-    // H0: כמו עד כאן — זיהוי בטורים בלבד (ODD-H0-01: H0 שבפס הרוחבי אינו מזוהה,
-    // וההקדמה נוחתת בעמוד זוגי למרות odd-h0; התיקון משנה עימוד וממתין לאישור).
-    if (p.type === 'preface' && (p.columns || []).some(c => c.some(ln => ln.kind === 'heading' && ln.level === 0))) return 0;
+    // **D-153 (ODD-H0-01):** H0 מזוהה גם בפס הרוחבי (שם הוא חי בפרופיל IMUD). עד כאן
+    // נבדקו רק הטורים, ולכן odd-h0 לא פעל מעולם וההקדמה נחתה גם בעמוד זוגי.
+    if (p.type === 'preface' && hasHeading(p, 0)) return 0;
     if (p.type === 'preface' && p.chapterOpening && hasHeading(p, 1)) return (prevOut && prevOut.type === 'shaar-sub') ? null : 1;
     if (p.type === 'sign-open') return 2;
     if ((p.type === 'toc-general' || p.type === 'toc-detail') && !(prevOut && prevOut.type === p.type)) return 'toc';
@@ -34264,8 +34268,11 @@ function exportPdfFromModel(model, settingsIn, fontBytes, fontName, opts = {}) {
     const pageSizeMm = (modelGeo && Number(modelGeo.width) > 0 && Number(modelGeo.height) > 0)
       ? { w: modelGeo.width / MM_TO_PX, h: modelGeo.height / MM_TO_PX }
       : pageMmOf(settings);
+    // **D-06 / D-151:** 17×24 — העמוד כולו (כולל הגופן) מוקטן באופן אחיד אל 170×240 מ״מ;
+    // העימוד עצמו (המודל) אינו משתנה. מקור יחיד: pageOutputScale.
+    const outputScale = pageOutputScale(settings, pageSizeMm);
     const bytes = writePdf({
-      pages, pageSizeMm,
+      pages, pageSizeMm, outputScale,
       font: fontForWriter, font2: fontForWriter2, font3: fontForWriter3,
       font4: fontForWriter4, font5: fontForWriter5, font6: fontForWriter6,
       extraFonts, settings, outline, tocLinks,
@@ -34426,6 +34433,15 @@ function importProjectZip(bytes) {
 }
 
 // ============ עזרים ============
+
+/** **D-06 / D-151:** גודל פלט שאינו גודל הפריסה — הקטנה אחידה וממורכזת של עמוד
+ *  הפריסה כולו. היום: '17x24' (170×240 מ״מ). ברירת המחדל (A4) ⇒ null ⇒ זהה-ביטים. */
+const OUTPUT_SCALED_SIZES_MM = { '17x24': { w: 170, h: 240 } };
+function pageOutputScale(settings, layoutMm) {
+  const out = OUTPUT_SCALED_SIZES_MM[settings && settings['page-size']];
+  if (!out || !layoutMm || !(layoutMm.w > 0) || !(layoutMm.h > 0)) return null;
+  return { s: Math.min(out.w / layoutMm.w, out.h / layoutMm.h), outWmm: out.w, outHmm: out.h };
+}
 
 function pageMmOf(settings) {
   const px = PAGE_SIZES[settings['page-size']] || PAGE_SIZES.A4;
@@ -36733,6 +36749,16 @@ function writePdf(opts) {
 
   const wPt = pageSizeMm.w * MM_TO_PT;
   const hPt = pageSizeMm.h * MM_TO_PT;
+  // **D-06 / D-151 (17×24 = הקטנה אחידה של עמוד הפריסה כולו, כולל הגופן):** התוכן
+  // נכתב בקואורדינטות עמוד הפריסה (wPt×hPt) ועטוף ב-cm אחיד; תיבות העמוד (Trim/
+  // Media/Bleed), סימני החיתוך ומלבני הקישורים — בגודל עמוד הפלט. בלי outputScale
+  // (ברירת המחדל) ⇒ זהה-ביטים.
+  const outScale = (opts && opts.outputScale && Number(opts.outputScale.s) > 0) ? opts.outputScale : null;
+  const boxWPt = outScale ? outScale.outWmm * MM_TO_PT : wPt;
+  const boxHPt = outScale ? outScale.outHmm * MM_TO_PT : hPt;
+  const scS = outScale ? Number(outScale.s) : 1;
+  const scDx = outScale ? (boxWPt - wPt * scS) / 2 : 0;
+  const scDy = outScale ? (boxHPt - hPt * scS) / 2 : 0;
   const bleedPt = (Number(settings['export-bleed-mm']) || 0) * MM_TO_PT;
   const cropMarks = settings['pdf-crop-marks'] === true;
   const pageCount = pages.length;
@@ -36901,6 +36927,7 @@ function writePdf(opts) {
   // ---- תוכן לכל עמוד (content streams) ----
   const contents = pages.map((pg) => {
     const ops = [];
+    if (outScale) ops.push(`q ${scS.toFixed(6)} 0 0 ${scS.toFixed(6)} ${round2(scDx)} ${round2(scDy)} cm`);
     // **עיצובי שערים מרוסטרים — רקע לפני כל דיו אחר:** התמונה מצוירת ראשונה
     // (מתחת לטקסט ולעיטורים) בתיבת העיטור בדיוק (px→pt, היפוך y) — אותה
     // גיאומטריה כמו ה-DOM (תיבת העיטור המוחלטת).
@@ -37296,19 +37323,21 @@ function writePdf(opts) {
     // סימני חיתוך (**S6.0 R5-M6** — בחוץ ל-TrimBox, כמו המסמך; בעבר צוירו
     // בפנים על העמוד החתוך עצמו): זוג קווים בכל פינה, מוסטים 0.5מ״מ משפת
     // החיתוך, באורך 5מ״מ — בתוך טבעת הבליד/ההרחבה של ה-MediaBox.
+    if (outScale) ops.push('Q'); // D-151: סוף ההקטנה — סימני החיתוך בגודל עמוד הפלט
     if (cropMarks) {
       const g = 0.5 * MM_TO_PT, L = 5 * MM_TO_PT;
-      const xl0 = -(g + L), xl1 = -g, xr0 = wPt + g, xr1 = wPt + g + L;
-      const yb0 = -(g + L), yb1 = -g, yt0 = hPt + g, yt1 = hPt + g + L;
+      const W = boxWPt, H = boxHPt;
+      const xl0 = -(g + L), xl1 = -g, xr0 = W + g, xr1 = W + g + L;
+      const yb0 = -(g + L), yb1 = -g, yt0 = H + g, yt1 = H + g + L;
       ops.push('0.6 w 0 G');
       ops.push(`${round2(xl0)} 0 m ${round2(xl1)} 0 l S`);
       ops.push(`0 ${round2(yb0)} m 0 ${round2(yb1)} l S`);
       ops.push(`${round2(xr0)} 0 m ${round2(xr1)} 0 l S`);
-      ops.push(`${round2(wPt)} ${round2(yb0)} m ${round2(wPt)} ${round2(yb1)} l S`);
-      ops.push(`${round2(xl0)} ${round2(hPt)} m ${round2(xl1)} ${round2(hPt)} l S`);
+      ops.push(`${round2(W)} ${round2(yb0)} m ${round2(W)} ${round2(yb1)} l S`);
+      ops.push(`${round2(xl0)} ${round2(H)} m ${round2(xl1)} ${round2(H)} l S`);
       ops.push(`0 ${round2(yt0)} m 0 ${round2(yt1)} l S`);
-      ops.push(`${round2(xr0)} ${round2(hPt)} m ${round2(xr1)} ${round2(hPt)} l S`);
-      ops.push(`${round2(wPt)} ${round2(yt0)} m ${round2(wPt)} ${round2(yt1)} l S`);
+      ops.push(`${round2(xr0)} ${round2(H)} m ${round2(xr1)} ${round2(H)} l S`);
+      ops.push(`${round2(W)} ${round2(yt0)} m ${round2(W)} ${round2(yt1)} l S`);
     }
     return Buffer.from(ops.join('\n'), 'latin1');
   });
@@ -37551,12 +37580,12 @@ function writePdf(opts) {
   // (הן יחסיות לראשית ה-Trim שנותרת 0,0).
   const markExtPt = cropMarks ? (0.5 + 5) * MM_TO_PT : 0;
   const extPt = Math.max(bleedPt, markExtPt);
-  const trimbox = `[0 0 ${round2(wPt)} ${round2(hPt)}]`;
+  const trimbox = `[0 0 ${round2(boxWPt)} ${round2(boxHPt)}]`;
   const mediabox = extPt > 0.01
-    ? `[${round2(-extPt)} ${round2(-extPt)} ${round2(wPt + extPt)} ${round2(hPt + extPt)}]`
+    ? `[${round2(-extPt)} ${round2(-extPt)} ${round2(boxWPt + extPt)} ${round2(boxHPt + extPt)}]`
     : trimbox;
   const bleedbox = bleedPt > 0.01
-    ? `[${round2(-bleedPt)} ${round2(-bleedPt)} ${round2(wPt + bleedPt)} ${round2(hPt + bleedPt)}]`
+    ? `[${round2(-bleedPt)} ${round2(-bleedPt)} ${round2(boxWPt + bleedPt)} ${round2(boxHPt + bleedPt)}]`
     : trimbox;
   pages.forEach((pg, i) => {
     const annots = linkIds.get(i) || [];
@@ -37612,8 +37641,9 @@ function writePdf(opts) {
     for (const [pgIdx, links] of perPage) {
       const ids = linkIds.get(pgIdx);
       links.forEach((link, j) => {
-        const x1 = link.x * PX_TO_PT, y1 = hPt - (link.y + link.h) * PX_TO_PT;
-        const x2 = (link.x + link.w) * PX_TO_PT, y2 = hPt - link.y * PX_TO_PT;
+        // D-151: מלבן הקישור עובר את אותה הקטנה כמו התוכן (s·p + d); בלי הקטנה — זהה.
+        const x1 = link.x * PX_TO_PT * scS + scDx, y1 = (hPt - (link.y + link.h) * PX_TO_PT) * scS + scDy;
+        const x2 = (link.x + link.w) * PX_TO_PT * scS + scDx, y2 = (hPt - link.y * PX_TO_PT) * scS + scDy;
         pdf.put(ids[j], `<< /Type /Annot /Subtype /Link /Rect [${round2(x1)} ${round2(y1)} ${round2(x2)} ${round2(y2)}] /Border [0 0 0] /Dest [${pageIds[link.targetPage]} 0 R /XYZ null null null] >>`);
       });
     }

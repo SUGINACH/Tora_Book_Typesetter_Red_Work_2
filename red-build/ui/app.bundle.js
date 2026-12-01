@@ -578,7 +578,7 @@ function boot() {
   const mount = document.getElementById('app');
   if (!mount) return;
   injectPageBaseCss();
-  const ASSET_VERSION = '2026-12-01-d1'; // cache-busting: מנע גרסה מיושנת מהמטמון אחרי פריסה
+  const ASSET_VERSION = '2026-12-01-d2'; // cache-busting: מנע גרסה מיושנת מהמטמון אחרי פריסה
   // **S5.2:** התעבורה מקבלת מפעל () => new Worker(url) במקום מופע קיים —
   // cancel/קריסה (terminate) נטרלו בעבר את המנוע לצמיתות; עכשיו הפוסט הבא
   // בונה מופע חדש מאותו URL (כולל ?v=). בלי זה כל בקשה אחרי ביטול הוחברה
@@ -2260,7 +2260,9 @@ const HDR_SOURCES = ['none', 'book-name', 'book-name-rest', 'book-name-split', '
 
 const registry = [
   // ---- רשת העמוד ומספור (GRID) ----
-  K('page-size', 'enum', 'A4', P.GRID, 'sel-page-size', ['layout/page-templates'], 'fx:page-size', { enum: ['A4', 'A5', '16x16', 'custom'] }),
+  // **D-06 / D-151:** '17x24' = הקטנה אחידה של עמוד A4 כולו (כולל הגופן) אל 170×240 מ״מ
+  // בייצוא — העימוד זהה ל-A4. (A5 / 16x16 / custom — ללא השפעה בפרופיל IMUD; E-05.)
+  K('page-size', 'enum', 'A4', P.GRID, 'sel-page-size', ['layout/page-templates', 'output/export-api'], 'fx:page-size', { enum: ['A4', 'A5', '16x16', 'custom', '17x24'], note: 'D-06 / D-151: 17x24 = עמוד A4 מוקטן באופן אחיד (כולל הגופן) לעמוד 170×240 מ״מ; TrimBox = 170×240. A5 / 16x16 / custom אינם משפיעים בפרופיל IMUD (ממצא קודם, E-05)' }),
   K('grid-col-width-pct', 'number', 40, P.GRID, 'rng-col-width', ['layout/column-flow'], 'fx:col-width', { min: 20, max: 60 }),
   K('grid-margin-side-pct', 'number', 7.5, P.GRID, 'rng-margin-side', ['layout/page-templates'], 'fx:margin-side', { min: 2, max: 20 }),
   K('grid-gutter-pct', 'number', 2, P.GRID, 'rng-gutter', ['layout/column-flow'], 'fx:gutter', { min: 0.5, max: 8 }),
@@ -2518,11 +2520,11 @@ const registry = [
     K(`toc-general-level-${lvl}-font`, 'font', '', P.TOC, `sel-gtoc-l${lvl}-font`, ['decoration/toc-builder'], `fx:gtoc-l${lvl}-font`, { note: `D-11 / T-5: ריק = גופן הכותרת ברמה ${lvl} (heading-${lvl}-font), כמו היום` }),
     K(`toc-detail-level-${lvl}-font`, 'font', '', P.TOC, `sel-dtoc-l${lvl}-font`, ['decoration/toc-builder'], `fx:dtoc-l${lvl}-font`, { note: `D-11 / T-5: ריק = גופן הכותרת ברמה ${lvl} (heading-${lvl}-font), כמו היום` }),
   ]),
-  // **D-11 (T-5):** סגנון כותרת עמודי התוכן («תוכן עניינים כללי/מפורט»). ברירת המחדל
-  // היא המראה של היום: גופן הגוף (ריק), 17pt (SZ_CORE.tocTitle). הדגשה — אין מפתח:
-  // מקרין ה-PDF אינו מצייר bold (BOLD-PDF-01, E-08); הדגשה נבחרת דרך משפחה מודגשת.
-  K('toc-title-font', 'font', '', P.TOC, 'sel-toc-title-font', ['decoration/toc-builder'], 'fx:toc-title-font', { note: 'D-11 / T-5: ריק = גופן הגוף, כמו היום. T-5 מציע «כמו H2» — שינוי ברירת המחדל רק בהחלטה' }),
-  K('toc-title-size-pt', 'number', 17, P.TOC, 'rng-toc-title-size', ['decoration/toc-builder'], 'fx:toc-title-size', { min: 8, max: 48, note: 'D-11 / T-5: גודל כותרת עמודי התוכן (pt); 17 = היום' }),
+  // **D-11 (T-5) + D-154:** סגנון כותרת עמודי התוכן («תוכן עניינים כללי/מפורט») — «כמו H2»
+  // כברירת מחדל: גופן ריק = גופן ה-H2, ‏17pt. הדגשה — אין מפתח: מקרין ה-PDF אינו מצייר
+  // bold (BOLD-PDF-01, E-08); הדגשה נבחרת דרך משפחה מודגשת.
+  K('toc-title-font', 'font', '', P.TOC, 'sel-toc-title-font', ['decoration/toc-builder'], 'fx:toc-title-font', { note: 'D-11 / D-154: ריק = כמו H2 (heading-2-font). עד D-154 — גופן הגוף' }),
+  K('toc-title-size-pt', 'number', 17, P.TOC, 'rng-toc-title-size', ['decoration/toc-builder'], 'fx:toc-title-size', { min: 8, max: 48, note: 'D-11 / D-154: גודל כותרת עמודי התוכן (pt); 17 = גודל ה-H2' }),
 
   // ---- שערים/נושאים (THEMES) ---- **S8 (D-54): ערכות נושא חיות — הפעלה מלאה (F-10 נעול)**
   K('background-color', 'color', '#ffffff', P.THEMES, 'inp-bg-color', ['output/dom-renderer'], 'fx:bg-color'),
@@ -5539,12 +5541,13 @@ const BINDINGS = [
       "A4",
       "A5",
       "16x16",
-      "custom"
+      "custom",
+      "17x24"
     ],
     "min": null,
     "max": null,
     "step": null,
-    "note": null
+    "note": "D-06 / D-151: 17x24 = עמוד A4 מוקטן באופן אחיד (כולל הגופן) לעמוד 170×240 מ״מ; TrimBox = 170×240. A5 / 16x16 / custom אינם משפיעים בפרופיל IMUD (ממצא קודם, E-05)"
   },
   {
     "id": "grid-col-width-pct",
@@ -9263,14 +9266,14 @@ const BINDINGS = [
     "control": "sel-toc-title-font",
     "panel": "תוכן העניינים",
     "panelKey": "TOC",
-    "labelHe": "כותרת התוכן — גופן (ריק = גוף)",
+    "labelHe": "כותרת התוכן — גופן (ריק = כמו H2)",
     "type": "font",
     "def": "",
     "enum": null,
     "min": null,
     "max": null,
     "step": null,
-    "note": "D-11 / T-5: ריק = גופן הגוף, כמו היום. T-5 מציע «כמו H2» — שינוי ברירת המחדל רק בהחלטה"
+    "note": "D-11 / D-154: ריק = כמו H2 (heading-2-font). עד D-154 — גופן הגוף"
   },
   {
     "id": "toc-title-size-pt",
@@ -9284,7 +9287,7 @@ const BINDINGS = [
     "min": 8,
     "max": 48,
     "step": null,
-    "note": "D-11 / T-5: גודל כותרת עמודי התוכן (pt); 17 = היום"
+    "note": "D-11 / D-154: גודל כותרת עמודי התוכן (pt); 17 = גודל ה-H2"
   },
   {
     "id": "background-color",
@@ -25775,8 +25778,11 @@ function exportPdfFromModel(model, settingsIn, fontBytes, fontName, opts = {}) {
     const pageSizeMm = (modelGeo && Number(modelGeo.width) > 0 && Number(modelGeo.height) > 0)
       ? { w: modelGeo.width / MM_TO_PX, h: modelGeo.height / MM_TO_PX }
       : pageMmOf(settings);
+    // **D-06 / D-151:** 17×24 — העמוד כולו (כולל הגופן) מוקטן באופן אחיד אל 170×240 מ״מ;
+    // העימוד עצמו (המודל) אינו משתנה. מקור יחיד: pageOutputScale.
+    const outputScale = pageOutputScale(settings, pageSizeMm);
     const bytes = writePdf({
-      pages, pageSizeMm,
+      pages, pageSizeMm, outputScale,
       font: fontForWriter, font2: fontForWriter2, font3: fontForWriter3,
       font4: fontForWriter4, font5: fontForWriter5, font6: fontForWriter6,
       extraFonts, settings, outline, tocLinks,
@@ -25937,6 +25943,15 @@ function importProjectZip(bytes) {
 }
 
 // ============ עזרים ============
+
+/** **D-06 / D-151:** גודל פלט שאינו גודל הפריסה — הקטנה אחידה וממורכזת של עמוד
+ *  הפריסה כולו. היום: '17x24' (170×240 מ״מ). ברירת המחדל (A4) ⇒ null ⇒ זהה-ביטים. */
+const OUTPUT_SCALED_SIZES_MM = { '17x24': { w: 170, h: 240 } };
+function pageOutputScale(settings, layoutMm) {
+  const out = OUTPUT_SCALED_SIZES_MM[settings && settings['page-size']];
+  if (!out || !layoutMm || !(layoutMm.w > 0) || !(layoutMm.h > 0)) return null;
+  return { s: Math.min(out.w / layoutMm.w, out.h / layoutMm.h), outWmm: out.w, outHmm: out.h };
+}
 
 function pageMmOf(settings) {
   const px = PAGE_SIZES[settings['page-size']] || PAGE_SIZES.A4;
