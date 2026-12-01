@@ -297,3 +297,11 @@ html, body { margin: 0; height: 100%; background: var(--bg-2); color: var(--ink)
   border-radius:50%;border:1px solid #b98a2f;background:#fdf6e3;color:#7a4a1e;cursor:pointer;
   font-size:14px;line-height:1;display:flex;align-items:center;justify-content:center;padding:0}
 .shaar-box-reset:hover{background:#fbeed3}
+
+/* ===== D-04: תצוגת כפולה — כריכה עברית (D-158: אי-זוגיים משמאל) ===== */
+/* מודל הספר הפיזי: שורה ראשונה [1|—] (גב הכריכה), ואז הצמדים הפונים [3|2], [5|4]…
+   המקומות נקבעים ב-JS לפי מספר העמוד (--spread-row/--spread-col) וחלים רק כאן. */
+.preview-canvas.canvas--spread{display:grid;direction:ltr;grid-template-columns:repeat(2,max-content);
+  justify-content:center;align-items:start;column-gap:10px;row-gap:25px}
+.preview-canvas.canvas--spread>*{grid-row:var(--spread-row,auto);grid-column:var(--spread-col,auto)}
+.preview-canvas.canvas--spread .preview-page{direction:rtl} /* הכפולה מסדרת שמאל→ימין; תוכן העמוד נשאר RTL */
