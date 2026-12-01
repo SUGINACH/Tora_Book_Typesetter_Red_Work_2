@@ -3219,7 +3219,12 @@ const registry = [
   // **D-12 (N-5): קישורים הלוך-חזור ב-PDF בין הסמן בגוף להערה ברשימה.**
   // מחושב בייצוא מה-PageModel בלבד — המודל והחתימות (V-3) אינם משתנים; רק ה-PDF.
   K('pdf-note-links', 'bool', true, P.NOTES, 'chk-pdf-note-links', ['output/export-api'], 'fx:pdf-note-links', { note: 'D-12 / N-5: קישורים לחיצים הלוך-חזור ב-PDF בין סמן ההערה בגוף לסמן ההערה ברשימה (בעמודי הערות-שוליים); מחושב בייצוא מה-PageModel — העימוד והחתימות אינם משתנים' }),
-  K('fn-layout-mode', 'enum', 'continuous', P.NOTES, 'sel-fn-layout', ['layout/dp-planner', 'output/dom-renderer'], 'fx:fn-layout', { enum: ['block', 'continuous'], note: 'S4.26 (דיווח משתמש 05.11): ברירת המחדל זרימה רציפה — הערה הבאה פותחת באותה שורה שבה הסתיימה קודמתה; block=כל הערה בלוק משלה' }),
+  K('fn-layout-mode', 'enum', 'continuous', P.NOTES, 'sel-fn-layout', ['layout/dp-planner', 'output/dom-renderer'], 'fx:fn-layout', { enum: ['block', 'continuous'], note: 'D-34 / D-156(4) — תיקון תווית מטעילה: continuous (ברירת המחדל) = המרזב זורם כסרגל אחד עד קיבולת העמוד — תקרת fn-bar-max-height-px אינה נאכפת; block = התקרה נאכפת על גובה ההערות. אין כאן חיבור שורות בין הערות — לכך נועד footnote-run-on' }),
+  // **D-12ג (N-3) / D-156(4): הערות רציפות (run-on) — ההערה הבאה נפתחת בשורה
+  // שבה הסתיימה קודמתה, בהיסק מרוחב שורתה האחרונה הטבעי + רווח כפול (2×spaceW).
+  // מקור אמת אחד — repackNoteLane (notes-model) — לתקציב הגובה ולהקרנה כאחד.
+  // ברירת המחדל false שומרת את ההיום: כל הערה פותחת שורה משלה.
+  K('footnote-run-on', 'bool', false, P.NOTES, 'chk-fn-run-on', ['layout/notes-model', 'layout/footnote-budget', 'layout/dp-planner', 'core/materialize'], 'fx:fn-run-on', { note: 'D-12ג / N-3 / D-156(4): הערות רציפות — ההערה הבאה נפתחת בשורה שבה הסתיימה קודמתה (היסק = רוחב השורה האחרונה הטבעי + רווח כפול); המשכי פיצול פותחים שורה משלהם; חיבור לא חוצה עמוד. כבוי = כל הערה פותחת שורה משלה, כמו היום' }),
   // **S75 (בקשה 1 — 12.11, הכרעת משתמש) · פורט המנוע המאוחד הושלם (29.11):**
   // body-first (ברירת המחדל, כהכרעת S75) — הגוף ממלא את אזור
   // הטקסט תמיד (פסקה נושאת-הערות אינה נדחקת לעמוד הבא
@@ -13863,8 +13868,8 @@ const { fixDropWordInColumns } = require('../typography/protectors');
 const { MARK_TAG } = require('../notes/markers'); // markerFragmentOf אינו נדרש כאן — הזיהוי לפי MARK_TAG ישירות (תבנית D-53)
 const { moveLineForward } = require('./ordering');
 const { optimalSplit } = require('./balancing'); // **EXT-8:** חלוקה גלובלית אופטימלית
-const { getFootnotesReservedHeight, noteHeight, noteMetrics, stampNoteMetrics, bodyFirstCaps, bodyFirstBudgetPx } = require('./footnote-budget'); // **שלב 5:** noteMetrics — מקור יחיד למדדי ההערה (חילוץ מ-#16); **פרוסה 2:** stampNoteMetrics — מדידה אחת ביצירה; **S75-פורט (29.11):** bodyFirstCaps/bodyFirstBudgetPx — SSOT תקרת/תקציב body-first
-const { stampNote, makeNoteRecord, NOTE_KINDS } = require('./notes-model'); // **שלב 6 פרוסה 2:** מודל ההערות המאוחד — זהות/עוגן + חותמת הערות-צד ביצירה
+const { getFootnotesReservedHeight, noteHeight, noteMetrics, stampNoteMetrics, bodyFirstCaps, bodyFirstBudgetPx, laneWidth } = require('./footnote-budget'); // **שלב 5:** noteMetrics — מקור יחיד למדדי ההערה (חילוץ מ-#16); **פרוסה 2:** stampNoteMetrics — מדידה אחת ביצירה; **S75-פורט (29.11):** bodyFirstCaps/bodyFirstBudgetPx — SSOT תקרת/תקציב body-first; **D-12ג:** laneWidth — רוחב נתיב המרזב לאריסת run-on
+const { stampNote, makeNoteRecord, NOTE_KINDS, repackNoteLane } = require('./notes-model'); // **שלב 6 פרוסה 2:** מודל ההערות המאוחד — זהות/עוגן + חותמת הערות-צד ביצירה; **D-12ג:** repackNoteLane — אריסת run-on (אותו מקור לתקציב ולהקרנה)
 const CM = require('./constraint-matrix'); // **שלב 5:** מטריצת האילוצים המאוחדת (חילוץ שורש מ-#16/#17)
 const { createTraceRecorder } = require('./decision-trace'); // **פרוסה 2 (§2.7):** תיעוד החלטות דטרמיניסטי קומפקטי
 const { getDefaultSettings, findKey } = require('../core/settings-registry');
@@ -14900,8 +14905,44 @@ function planPages(blocks, settings, eventLog, ledger = new Ledger(), env = {}) 
     const placed = [];
     let usedPx = 0;
     let splitCount = 0, deferredCount = 0;
+    // **D-12ג / D-156(4):** run-on — התאמת ההצבה נמדדת על אריסת ה-run-on של
+    // הרשימה המצטברת (מודל חד-נתיבי שמרני, כמו הסכום ההיסטורי): כל חיבור
+    // חוסך פיץ' אחד, ולכן הערה שלא נכנסה כבלוק יכולה להיכנס מחוברת. החיתוך
+    // — בגבול מילה מהשורות שאריסת ה-run-on קבעה להערה זו (splitNoteAtWordIdx).
+    const runOn = settings['footnote-run-on'] === true;
+    const runOnLaneW = runOn ? laneWidth(settings) : 0;
     for (const n of page.footnotes) {
       const h = n.heightPx != null ? n.heightPx : noteHeight(n, settings, measureFn);
+      if (runOn) {
+        const rep = repackNoteLane(placed.concat([n]), runOnLaneW, { gapSpaces: 2 });
+        if (rep.totalHeightPx <= avail + 0.01) { placed.push(n); usedPx = rep.totalHeightPx; continue; }
+        // חיתוך בגיאומטריית האריסה: כמה שורות של n נכנסות (השורות של n הן
+        // האחרונות באריסה — העטיפה קדם-יציבה, חיתוך הזנב אינו מזיז קודמות)
+        const it = rep.items[rep.items.length - 1];
+        const rows = (it && it.rows) || [];
+        let k = 0;
+        for (let r = 1; r <= rows.length; r++) {
+          const row = rows[r - 1];
+          const bottom = it.yTop + (Number(row.dy) || 0) + (row.h != null ? row.h : caps.lineH);
+          if (bottom <= avail + 0.01) k = r; else break;
+        }
+        if (k >= 1) {
+          const split = splitNoteAtWordIdx(n, rows[k - 1].wTo, rows.slice(0, k));
+          if (split) {
+            placed.push(split.first);
+            usedPx = repackNoteLane(placed, runOnLaneW, { gapSpaces: 2 }).totalHeightPx;
+            pendingBarNotes.push(stampNoteMetrics(split.rest, settings, measureFn));
+            splitCount++;
+            eventLog.emit('notes-budget', 'fn-split', { token: n.tokenId, marker: n.marker, at: 'body-first-finalize-runon', firstWords: split.first.noteWords.length, firstRows: split.first.linesCount }, page.index);
+            continue;
+          }
+        }
+        // אין חדר אפילו לשורה אחת / אין חיתוך חוקי — ההערה עוברת בשלמותה לראש העמוד הבא
+        const isCont = n.isContinuation === true || n.mode === 'split-rest';
+        pendingBarNotes.push({ ...n, deferredToNextPage: true, mode: isCont ? n.mode : 'deferred' });
+        deferredCount++;
+        continue;
+      }
       if (usedPx + h <= avail + 0.01) { placed.push(n); usedPx += h; continue; }
       const rowsFit = Math.floor((avail - usedPx + 0.01) / caps.lineH);
       const split = rowsFit >= 1 ? splitNoteAtRow(n, Math.min(rowsFit, (n.noteRows || []).length)) : null;
@@ -15100,6 +15141,56 @@ function planPages(blocks, settings, eventLog, ledger = new Ledger(), env = {}) 
       ...n, text: firstText, heightPx: cutRow * fnLH, lineH: fnLH, linesCount: cutRow,
       noteRows: rows.slice(0, cutRow), noteWords: wordsArr.slice(0, cutIdx),
       mode: 'split-first', linesShown: cutRow,
+      wordRange: { from: baseFrom, to: baseFrom + cutIdx }
+    };
+    const rest = makeNoteRecord(
+      { text: restText, marker: n.marker, tokenId: n.tokenId, noteIndex: n.noteIndex, part: n.part },
+      {
+        kind: NOTE_KINDS.FOOTNOTE,
+        numberingScope: settings['footnote-reset-policy'],
+        splitPolicy: 'split', continuationPolicy: 'split',
+        continuationOf: srcNoteId,
+        fragmentIndex: (n.fragmentSeq != null ? n.fragmentSeq : 0) + 1,
+        wordRange: { from: baseFrom + cutIdx, to: baseFrom + wordsArr.length }
+      }
+    );
+    rest.isContinuation = true;
+    rest.mode = 'split-rest';
+    rest.fragmentSeq = (n.fragmentSeq != null ? n.fragmentSeq : 0) + 1;
+    return { first, rest };
+  }
+
+  /** **D-12ג / D-156(4) — splitNoteAtWordIdx:** פיצול בגבול **מילה** שנגזר
+   * מאריסת ה-run-on (השורה הראשונה של ההערה צרה — ההיסק של החיבור — ולכן
+   * גבולות השורות שלה שונים משורות החותמת המקוריות). הזהות, ההמשך והחוזה
+   * — מילולית כמו splitNoteAtRow; שורות החלק הראשון נחתכות לטווח המילים
+   * (רוחבי המילים בחותמת אינם תלויי העטיפה — האריסה בהקרנה זהה); גובהו
+   * מסכום גבהי השורות שנכנסו (כולל שורות-תמונה). */
+  function splitNoteAtWordIdx(n, cutIdx, firstRows) {
+    const fnLH = n.lineH || noteMetrics(settings).lineHeightPx;
+    const rows = n.noteRows || [];
+    const wordsArr = n.noteWords || String(n.text).replace(/\uE000/g, ' ').split(/\s+/).filter(Boolean);
+    if (!rows.length || !Number.isFinite(cutIdx) || cutIdx <= 0 || cutIdx >= wordsArr.length) return null;
+    // שורות החלק הראשון — חיתוך שורות החותמת לטווח [0..cutIdx)
+    const firstNoteRows = [];
+    for (const row of rows) {
+      if (row.wFrom >= cutIdx) break;
+      const wTo = Math.min(row.wTo, cutIdx);
+      firstNoteRows.push(wTo === row.wTo ? row : {
+        ...row, wTo,
+        wordW: row.wordW.slice(0, wTo - row.wFrom)
+      });
+    }
+    if (!firstNoteRows.length) return null;
+    const firstText = wordsArr.slice(0, cutIdx).join(' ');
+    const restText = wordsArr.slice(cutIdx).join(' ');
+    const srcNoteId = n.noteId || makeNoteRecord(n, { kind: NOTE_KINDS.FOOTNOTE, numberingScope: settings['footnote-reset-policy'], splitPolicy: 'split' }).noteId;
+    const baseFrom = n.wordRange ? n.wordRange.from : 0;
+    const firstH = Math.round((firstRows || firstNoteRows).reduce((s, r) => s + (r && r.h != null ? r.h : fnLH), 0) * 1000) / 1000;
+    const first = {
+      ...n, text: firstText, heightPx: firstH, lineH: fnLH, linesCount: firstNoteRows.length,
+      noteRows: firstNoteRows, noteWords: wordsArr.slice(0, cutIdx),
+      mode: 'split-first', linesShown: firstNoteRows.length,
       wordRange: { from: baseFrom, to: baseFrom + cutIdx }
     };
     const rest = makeNoteRecord(
@@ -17966,6 +18057,7 @@ __modules["src/engine/layout/footnote-budget.js"] = function (require, module, e
 
 const { assignFootnoteLanes } = require('./footnote-lanes'); // **שלב 5 (חילוץ שורש מ-PR #16):** מקור-אמת יחיד לחלוקת נתיבי המרזב
 const NM = require('./notes-model'); // **שלב 6 פרוסה 2:** ליבת השבירה/החותמת האחידה + SSOT פקטורי הגופן
+// **D-12ג / D-156(4):** אריסת run-on — אותה פונקציה לתקציב ולהקרנה (גובה = דיו)
 
 /**
  * **מקור־הסמכות היחיד לתקציב המרזב** (תיקון P1-1): הן probe הן reservation
@@ -18088,6 +18180,8 @@ function bodyFirstCaps(settings, usableHeightPx, bodyLinePx) {
  * טרייה מתחילה בעמוד שבו הסמן שלה הוצב". הרצפה חתוכה בהמשך לקיבולת ולצורך
  * (legacy: fnBodyFirstLines → starts, במודל הבלוקים המאוחד — סכום מונוטוני
  * על סדר התור; שמרני גם במרזב דו-טורי: שמורה במודל חד-טורי).
+ * **D-12ג / D-156(4):** כש-footnote-run-on פעיל — הרצפה מאריסת ה-run-on
+ * (ההערה הטרייה יכולה להיפתח באמצע שורה מחוברת; תחתית שורת הפתיחה שלה).
  */
 function bodyFirstStartsFloorPx(pageNotes, settings, measure) {
   if (!pageNotes || !pageNotes.length) return 0;
@@ -18099,6 +18193,16 @@ function bodyFirstStartsFloorPx(pageNotes, settings, measure) {
     if (!isCont) lastFresh = i;
   }
   if (lastFresh < 0) return 0;
+  if (settings['footnote-run-on'] === true) {
+    // מודל חד-נתיבי שמרני — כמו החישוב ההיסטורי (הרצפה חלה גם במרזב דו-טורי)
+    const rep = NM.repackNoteLane(pageNotes, laneWidth(settings));
+    const it = rep.items[lastFresh];
+    if (it && it.rows && it.rows.length) {
+      const r0 = it.rows[0];
+      return it.yTop + (r0.h != null ? r0.h : lineH);
+    }
+    // חותמה חסרה להערה האחרונה — נפילה לחישוב ההיסטורי השמרני שלהלן
+  }
   let before = 0;
   for (let i = 0; i < lastFresh; i++) {
     before += pageNotes[i] && pageNotes[i].heightPx != null ? pageNotes[i].heightPx : noteHeight(pageNotes[i], settings, measure);
@@ -18134,11 +18238,28 @@ function bodyFirstBudgetPx(pageNotes, settings, measure, usableHeightPx, bodyLin
 /**
  * getFootnotesReservedHeight — הזהה ל‑probe (BRZ: no divergence):
  * @param {Array} pageNotes - [{text, marker}]
+ * **D-12ג / D-156(4):** כש-footnote-run-on פעיל — הגובה מאריסת ה-run-on
+ * (חלוקת הנתיבים נשארת כמו היום — לפי גבהים אישיים — והאריסה בתוך כל נתיב);
+ * חיסכון של פיץ' אחד לכל חיבור. אותה פונקציית אריסה משמשת את ההקרנה — הגובה
+ * והדיו זהים תמיד.
  */
 function getFootnotesReservedHeight(pageNotes, settings, measure) {
   if (!settings['footnotes-enabled']) return 0;
   if (!pageNotes || !pageNotes.length) return 0;
   const cols = settings['footnote-columns'];
+  if (settings['footnote-run-on'] === true) {
+    const laneW = laneWidth(settings);
+    if (cols === 1) return NM.repackNoteLane(pageNotes, laneW).totalHeightPx;
+    const heights = pageNotes.map(n => n.heightPx != null ? n.heightPx : noteHeight(n, settings, measure));
+    const { lanes } = assignFootnoteLanes(pageNotes, (n, i) => heights[i]);
+    let maxH = 0;
+    for (const lane of lanes) {
+      if (!lane.length) continue;
+      const rep = NM.repackNoteLane(lane.map(i => pageNotes[i]).filter(Boolean), laneW);
+      if (rep.totalHeightPx > maxH) maxH = rep.totalHeightPx;
+    }
+    return maxH;
+  }
   const heights = pageNotes.map(n => n.heightPx != null ? n.heightPx : noteHeight(n, settings, measure));
   if (cols === 1) return heights.reduce((a, b) => a + b, 0);
   // 2 טורים: חלוקה שווה־גובה — **שלב 5 (חילוץ שורש מ-PR #16):** מקור יחיד
@@ -18521,6 +18642,177 @@ function stampIsValid(note) {
   return true;
 }
 
+// ─── D-12ג / D-156(4): אריזת run-on של נתיב הערות — מקור אמת אחד ───
+
+/** ריפוד שורת-תמונה (px) — זהה ל-wrapNoteWords (P1/D-107ג). */
+const RUNON_IMG_ROW_PAD = 2;
+
+/**
+ * עטיפה מחדש של מילי הערה מרוחבי החותמת בלבד — אותה אריתמטיקה חמדנית
+ * כמו wrapNoteWords, אך שורה 0 נפתחת בתקציב צר (budget0 = רוחב הנתיב
+ * פחות ההיסק של החיבור) והשאר ברוחב הנתיב המלא. אין מדידה חוזרת.
+ */
+function rewrapStampedRows(flatW, imgAt, prefixW, budget0, widthPx, spaceW) {
+  const r3 = (v) => Math.round(v * 1000) / 1000;
+  const rows = [];
+  let rowW = Math.min(prefixW, budget0); // קידומת בפינת השורה הראשונה (כמו wrapNoteWords)
+  let wFrom = 0;
+  let rowWordW = [];
+  let rowIdx = 0;
+  const flush = (wTo) => {
+    rows.push({ wFrom, wTo, widthPx: r3(rowW), wordW: rowWordW });
+    rowW = 0; rowWordW = []; rowIdx++;
+  };
+  for (let i = 0; i < flatW.length; i++) {
+    const unit = imgAt ? imgAt.get(i) : null;
+    if (unit) {
+      if (rowW > 0 || rowWordW.length) flush(i);
+      rows.push({
+        wFrom: i, wTo: i + 1, widthPx: r3(unit.w), wordW: [0],
+        h: r3(unit.h + 2 * RUNON_IMG_ROW_PAD),
+        image: { resourcePath: unit.resourcePath, assetId: unit.assetId, w: r3(unit.w), h: r3(unit.h) }
+      });
+      rowIdx++;
+      wFrom = i + 1; rowW = 0; rowWordW = [];
+      continue;
+    }
+    const cap = rowIdx === 0 ? budget0 : widthPx;
+    const ww = flatW[i];
+    const addW = (rowW > 0 ? spaceW : 0) + ww;
+    if (rowW + addW > cap && rowW > 0) {
+      flush(i);
+      wFrom = i; rowW = ww; rowWordW = [ww];
+    } else {
+      rowW += addW;
+      rowWordW.push(ww);
+    }
+  }
+  if (rowW > 0 || rowWordW.length || wFrom < flatW.length) {
+    rows.push({ wFrom, wTo: flatW.length, widthPx: r3(rowW), wordW: rowWordW });
+  }
+  return rows;
+}
+
+/**
+ * **D-12ג / D-156(4) — אריזת run-on של נתיב ההערות (מקור אמת אחד):**
+ * בהינתן רשימת ההערות של עמוד/נתיב (כולן חתומות באותו הקשר יעד), ההערה
+ * הבאה נפתחת בשורה שבה הסתיימה קודמתה: ההיסק = רוחב השורה האחרונה
+ * **הטבעי** של הקודמת + רווח מוגדל (gapSpaces×spaceW — ברירת מחדל 2,
+ * רווח כפול, כהכרעת D-156). האריזה עובדת מרוחבי החותמת בלבד
+ * (wordW/markerW/contMarkW/counterMarkW/spaceW/lineH) — בלי מדידה חוזרת —
+ * ולכן היא טהורה ודטרמיניסטית. אותה פונקציה משרתת את שני הצרכנים —
+ * תקציב הגובה (footnote-budget/dp-planner) וההקרנה (materialize) — כך
+ * הגובה והדיו זהים תמיד.
+ *
+ * חוקי החיבור:
+ *  - המשך פיצול (isContinuation / mode='split-rest' / continuationOf) פותח
+ *    שורה משלו — חוקי הפיצול הקיימים נשמרים; הערה טרייה שאחריו רשאית
+ *    להיצמד לשורתו האחרונה.
+ *  - שורת-תמונה אטומה (P1/D-107ג): אין חיבור אל שורת-תמונה ואין חיבור
+ *    ממנה (הערה שמילתה הראשונה תמונה נפתחת בשורה משלה).
+ *  - חיבור לא חוצה עמוד ולא נתיב — הפונקציה נקראת פר-נתיב.
+ *  - אין מקום לקידומת+מילה ראשונה בשורה הפתוחה ⇒ פתיחה בשורה חדשה.
+ *  - הערה ללא חותמה תקפה היא מחסום (אין חיבור סביבה); ההתקדמות שלה
+ *    לפי heightPx שמור — הצרכן מדווח על החותמה החסרה כרגיל.
+ *
+ * @param {Array<object>} notes — הערות הנתיב בסדר מסמך
+ * @param {number} widthPx — רוחב הנתיב
+ * @param {object} [opts] — { gapSpaces=2 }
+ * @returns {{items:Array<object>, totalHeightPx:number}}
+ *   items[i] = { note, rows|null, joined, yTop, heightPx, offsetPx } —
+ *   rows (כשיש חותמת) נושאים dy (יחסי לראש ההערה), offsetPx על שורה 0
+ *   (היסק מימין; 0 = פתיחה בשפה), ו- heightPx = סכום גבהי שורות ההערה.
+ *   yTop יחסי לראש הנתיב. totalHeightPx = תחתית השורה האחרונה.
+ */
+function repackNoteLane(notes, widthPx, opts = {}) {
+  const gapSpaces = Number(opts.gapSpaces) > 0 ? Number(opts.gapSpaces) : 2;
+  const r3 = (v) => Math.round(v * 1000) / 1000;
+  const items = [];
+  let penY = 0;        // ראש השורה החדשה הבאה (יחסי לראש הנתיב)
+  let openLine = null; // { y, extent } — שורת טקסט פתוחה לחיבור; extent = הרוחב
+  // התפוס מהשפה הימנית עד סוף הדיו של ההערה האחרונה בשורה (מצטבר — כך הערה
+  // שלישית באותה שורה אינה חופפת את השנייה)
+  for (const n of (notes || [])) {
+    if (!n || !stampIsValid(n)) {
+      const h = n && Number(n.heightPx) > 0 ? Number(n.heightPx) : 0;
+      items.push({ note: n || null, rows: null, joined: false, yTop: r3(penY), heightPx: h, offsetPx: 0 });
+      penY += h; openLine = null;
+      continue;
+    }
+    const lineH = Number(n.lineH);
+    const spaceW = Number(n.spaceW) || 0;
+    const isCont = n.isContinuation === true || n.mode === 'split-rest' || n.continuationOf != null;
+    // שיטוח מהחותמת: רוחב מילה פר-מילה + יחידות תמונה (מדידה אפס — רוחבים כבר נמדדו)
+    const flatW = [];
+    const imgAt = new Map();
+    for (const row of n.noteRows) {
+      for (let i = row.wFrom; i < row.wTo; i++) {
+        flatW[i] = row.wordW[i - row.wFrom] != null ? row.wordW[i - row.wFrom] : 0;
+        if (row.image && i === row.wFrom) {
+          imgAt.set(i, {
+            w: row.image.w != null ? row.image.w : row.widthPx,
+            h: row.image.h != null ? row.image.h : Math.max(0, Number(row.h) - 2 * RUNON_IMG_ROW_PAD),
+            resourcePath: row.image.resourcePath, assetId: row.image.assetId
+          });
+        }
+      }
+    }
+    const nWords = flatW.length;
+    // הקידומות של שורה 0 — אותה נוסחה כמו stampNote (המשך/סמן/מונה)
+    const prefixW = (isCont ? Number(n.contMarkW) || 0 : 0)
+      + (Number(n.markerW) || 0)
+      + (!isCont && n.counterMark != null && String(n.counterMark) !== '' ? Number(n.counterMarkW) || 0 : 0);
+    // ניסיון חיבור לשורה הפתוחה של הקודמת — ההיסק הוא מיקום אבסולוטי מצטבר:
+    // סוף הדיו של כל ההערות שכבר בשורה + רווח כפול (אין חפיפה בין חיבורים)
+    let joined = false;
+    let offset = 0;
+    let rows = null;
+    if (openLine && !isCont && nWords > 0 && !imgAt.has(0)) {
+      const off = openLine.extent + gapSpaces * spaceW;
+      const remain = widthPx - off;
+      if (remain > 0) {
+        const firstFit = prefixW + (prefixW > 0 ? spaceW : 0) + flatW[0];
+        if (firstFit <= remain) {
+          const cand = rewrapStampedRows(flatW, imgAt, prefixW, remain, widthPx, spaceW);
+          // חיבור רק אם שורה 0 נושאת לפחות מילה אחת (לא קידומת בלבד)
+          if (cand.length && cand[0].wTo > cand[0].wFrom) {
+            rows = cand; offset = r3(off); joined = true;
+          }
+        }
+      }
+    }
+    if (!joined) rows = n.noteRows; // שורות החותמת כמו שהן — עטיפת היום
+    const startY = joined ? openLine.y : penY;
+    // dy פר-שורה (יחסי לראש ההערה) + גובה ההערה עצמה
+    let acc = 0;
+    const rowsOut = new Array(rows.length);
+    for (let li = 0; li < rows.length; li++) {
+      const row = rows[li];
+      const h = row.h != null ? row.h : lineH;
+      rowsOut[li] = {
+        wFrom: row.wFrom, wTo: row.wTo, widthPx: row.widthPx, wordW: row.wordW,
+        ...(row.h != null ? { h: row.h } : {}),
+        ...(row.image ? { image: row.image } : {}),
+        dy: r3(acc),
+        ...(li === 0 && joined ? { offsetPx: offset } : {})
+      };
+      acc += h;
+    }
+    const lastRow = rowsOut[rowsOut.length - 1];
+    const lastBottom = startY + lastRow.dy + (lastRow.h != null ? lastRow.h : lineH);
+    penY = lastBottom;
+    // שורת-טקסט אחרונה פתוחה לחיבור הבא — הרוחב התפוס מצטבר (ההיסק של ההערה
+    // + רוחב שורתה האחרונה); שורת-תמונה סוגרת את השורה
+    openLine = lastRow.image ? null : {
+      y: r3(startY + lastRow.dy),
+      extent: r3((joined ? offset : 0) + lastRow.widthPx)
+    };
+    items.push({ note: n, rows: rowsOut, joined, yTop: r3(startY), heightPx: r3(acc), offsetPx: offset });
+  }
+  return { items, totalHeightPx: r3(penY) };
+}
+
+
 // ─── חוזה הרשומה: זהות, עוגן, מדיניות (§7) ───
 
 /**
@@ -18596,6 +18888,7 @@ module.exports = {
   wrapNoteWords,
   stampNote,
   stampIsValid,
+  repackNoteLane, // D-12ג / D-156(4): אריזת run-on — מקור אמת לתקציב ולהקרנה
   makeNoteRecord,
   validateNoteRecord,
   anchorLinksOf,
@@ -22323,14 +22616,21 @@ function pushStampDiagnostic(out, area, page, n) {
  * (סמן/(המשך)/מונה בפינה הימנית של השורה הראשונה, יישור מלא לשורות שאינן
  * אחרונות, בסיס פר-שורה לפי מודל תיבת השורה) — אך הרוחבים מהחותמת שנמדדה
  * פעם אחת, ולא מדידה חוזרת של המקרין.
+ * **D-12ג / D-156(4):** opts.rowsOverride — שורות מאריסת ה-run-on
+ * (repackNoteLane): כל שורה נושאת dy (יחסי לראש ההערה) ושורה 0 עשויה
+ * offsetPx (היסק מימין — ההערה נפתחת בשורה שבה הסתיימה קודמתה). היישור
+ * ועוגן הפתיחה מחושבים ברוחב האפקטיבי (רוחב הנתיב פחות ההיסק).
  * @param {object} n — הערה עם חותמת (noteRows/noteWords/markerW/contMarkW/
  *   counterMarkW/spaceW/lineH מ-notes-model.stampNote)
- * @param {object} opts — { sizePt, fontKey, color, measure, counterMark?, padPx? }
+ * @param {object} opts — { sizePt, fontKey, color, measure, counterMark?, padPx?, rowsOverride? }
  * @returns {{lines:Array, words:Array, lineCount:number, firstTop:number, firstBaseline:number, h:number}|null}
  */
 function projectStampedRows(n, x, w, yTop, opts) {
   if (!NM.stampIsValid(n)) return null; // חותמה חסרה/פגומה — הקריאה מדווחת, לא מודדת
-  const rows = n.noteRows;
+  // **D-12ג:** שורות האריסה (עם dy/offsetPx) גוברות על שורות החותמת; בלי אריסה —
+  // שורות החותמת כמו שהן (התנהגות היסטורית מילולית).
+  const override = opts && Array.isArray(opts.rowsOverride) && opts.rowsOverride.length ? opts.rowsOverride : null;
+  const rows = override || n.noteRows;
   const words = n.noteWords;
   const lineH = n.lineH;
   const spaceW = Number(n.spaceW) || 0;
@@ -22358,20 +22658,29 @@ function projectStampedRows(n, x, w, yTop, opts) {
   const rimg = (v) => Math.round(v * 1000) / 1000;
   const images = [];
   const rowYs = [];
-  let acc = 0;
-  let seenImage = false;
-  for (let li = 0; li < rows.length; li++) {
-    if (!seenImage) {
-      rowYs.push(yTop + pad + li * lineH);
-    } else {
-      acc += rowHOf(rows[li - 1]);
-      rowYs.push(yTop + pad + acc);
+  if (override) {
+    // **D-12ג:** מיקומי השורות מהאריסה — dy יחסי לראש ההערה (שורה 0 עשויה לשבת
+    // בשורה מחוברת של הקודמת); הגובה = תחתית השורה האחרונה — כמו בתקציב.
+    for (let li = 0; li < rows.length; li++) rowYs.push(yTop + pad + (Number(rows[li].dy) || 0));
+  } else {
+    let acc = 0;
+    let seenImage = false;
+    for (let li = 0; li < rows.length; li++) {
+      if (!seenImage) {
+        rowYs.push(yTop + pad + li * lineH);
+      } else {
+        acc += rowHOf(rows[li - 1]);
+        rowYs.push(yTop + pad + acc);
+      }
+      if (rows[li].image) seenImage = true;
     }
-    if (rows[li].image) seenImage = true;
   }
-  const totalH = seenImage
-    ? rowYs.length ? (rowYs[rowYs.length - 1] - (yTop + pad) + rowHOf(rows[rows.length - 1])) : 0
-    : rows.length * lineH;
+  const lastRowRef = rows.length ? rows[rows.length - 1] : null;
+  const totalH = override
+    ? (lastRowRef ? (Number(lastRowRef.dy) || 0) + rowHOf(lastRowRef) : 0)
+    : (rows.some(r => r.image)
+      ? rowYs.length ? (rowYs[rowYs.length - 1] - (yTop + pad) + rowHOf(lastRowRef)) : 0
+      : rows.length * lineH);
   const lineRecs = rows.map((row, li) => {
     const rowH = rowHOf(row);
     const y = rowYs[li];
@@ -22405,8 +22714,12 @@ function projectStampedRows(n, x, w, yTop, opts) {
     // כרגיל באותה מתמטיקת יישור-מלא; השורה האחרונה בשפה השמאלית.
     const centerAlign = opts.align === 'center';
     const leftAlign = opts.align === 'left';
+    // **D-12ג:** היסק run-on — עוגן הפתיחה ותקציב היישור זזים שמאלה ב-offsetPx
+    // (ההערה נפתחת אחרי סוף הטבעי של קודמתה + רווח כפול). רק בנתיב המרזב ('right').
+    const offPx = row.offsetPx != null ? Math.max(0, Number(row.offsetPx) || 0) : 0;
+    const effW = gw - offPx;
     let gapW = spaceW;
-    if (!centerAlign && !isLast && gaps > 0 && sumW + gaps * spaceW < gw) gapW = (gw - sumW) / gaps;
+    if (!centerAlign && !isLast && gaps > 0 && sumW + gaps * spaceW < effW) gapW = (effW - sumW) / gaps;
     const baselineY = y + half + ascent * sizePx;
     const wds = [];
     // RTL — מימין לשמאל; מרוכז: רוחבי החותמת כוללים רווח עוקב לכל מילה — הרווח
@@ -22416,7 +22729,7 @@ function projectStampedRows(n, x, w, yTop, opts) {
     let cursor;
     if (centerAlign) cursor = gx + (gw + sumW + gaps * gapW) / 2 - gapW / 2;
     else if (leftAlign) cursor = isLast ? gx + sumW + gaps * gapW : gx + gw; // אחרונה: שפה שמאלית; מלאה: דיו על כל הרוחב
-    else cursor = gx + gw; // 'right' — היסטורי (מרזב תחתון)
+    else cursor = gx + gw - offPx; // 'right' — היסטורי (מרזב תחתון); D-12ג: פחות היסק החיבור
     for (const t of live) {
       cursor -= t.w;
       const wd = { text: t.text, x: cursor, w: t.w, sizePt: t.sizePt || sizePt, baselineY, fontKey: opts.fontKey,
@@ -22483,13 +22796,62 @@ function projectFootnoteGutter(page, settings, measure, out, production) {
       for (const li of [0, 1]) lanes[li] = idxLanes[li].map(i => notes[i]);
     }
   }
+  // **D-12ג / D-156(4):** run-on — אריסת הנתיב מ-repackNoteLane (אותה פונקציה
+  // שקבעה את התקציב): ההערה הבאה נפתחת בשורה שבה הסתיימה קודמתה, בהיסק
+  // מרוחב שורתה האחרונה הטבעי + רווח כפול. גובה = דיו — שני הצרכנים מאותה אריסה.
+  const runOn = settings['footnote-run-on'] === true;
   const reserved = page.fnReservedHeightPx > 0
     ? page.fnReservedHeightPx
-    : notes.reduce((s, n) => s + (n.heightPx || 0), 0);
+    : (runOn
+      ? NM.repackNoteLane(notes, laneW, { gapSpaces: 2 }).totalHeightPx
+      : notes.reduce((s, n) => s + (n.heightPx || 0), 0));
   const gutterTop = tpl.contentBox.bottom - reserved;
   const laneX = twoLanes ? [fullX + laneW + (tpl.gutter || 0), fullX] : [fullX, fullX]; // RTL: הנתיב הראשון מימין
   let inkTop = Infinity;
   lanes.forEach((laneNotes, li) => {
+    if (runOn) {
+      const rep = NM.repackNoteLane(laneNotes, laneW, { gapSpaces: 2 });
+      for (const it of rep.items) {
+        const n = it.note;
+        const y = gutterTop + it.yTop;
+        if (!it.rows) {
+          // §9.8 — חותמה חסרה/פגומה: diagnostic מפורש; ההתקדמות לפי התקציב שמור
+          pushStampDiagnostic(out, 'footnote-gutter', page, n);
+          out.footnotes.push({
+            y, x: laneX[li], w: laneW,
+            marker: scrubPUAText(String((n && n.marker) || '')),
+            text: scrubPUAText(String((n && n.text) || '').replace(/\uE000/g, ' ')),
+            words: [], baselineY: y, h: (n && n.heightPx) || 0, stampMissing: true
+          });
+          continue;
+        }
+        const rec = projectStampedRows(n, laneX[li], laneW, y, {
+          sizePt: fnSize, fontKey: 'fnbody',
+          color: colorOfSetting(settings['f-note-body-color']), measure,
+          rowsOverride: it.rows
+        });
+        if (!rec) {
+          pushStampDiagnostic(out, 'footnote-gutter', page, n);
+          out.footnotes.push({
+            y, x: laneX[li], w: laneW,
+            marker: scrubPUAText(String(n.marker || '')),
+            text: scrubPUAText(String(n.text || '').replace(/\uE000/g, ' ')),
+            words: [], baselineY: y, h: n.heightPx || 0, stampMissing: true
+          });
+          continue;
+        }
+        out.footnotes.push({
+          y: rec.firstTop, x: laneX[li], w: laneW,
+          marker: scrubPUAText(String(n.marker || '')),
+          text: scrubPUAText(String(n.text || '').replace(/\uE000/g, ' ')),
+          words: rec.words, baselineY: rec.firstBaseline, h: rec.h,
+          runOnJoined: it.joined === true,
+          ...(rec.images && rec.images.length ? { images: rec.images } : {})
+        });
+        inkTop = Math.min(inkTop, rec.firstTop);
+      }
+      return;
+    }
     let y = gutterTop;
     for (const n of laneNotes) {
       const pitch = n.lineH || Math.round(fnSize * (96 / 72) * 1.25);
