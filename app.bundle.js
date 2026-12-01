@@ -5,7 +5,7 @@
 
 var __crypto = (function () {
   'use strict';
-  var K = [
+  var K = new Int32Array([
     0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
     0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
     0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
@@ -14,70 +14,129 @@ var __crypto = (function () {
     0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
     0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
     0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2
-  ];
-  function rotr(x, n) { return (x >>> n) | (x << (32 - n)); }
-  function utf8Bytes(str) {
-    var out = [], i = 0;
-    while (i < str.length) {
-      var c = str.codePointAt(i);
-      if (c < 0x80) out.push(c);
-      else if (c < 0x800) out.push(0xc0 | (c >> 6), 0x80 | (c & 63));
-      else if (c < 0x10000) out.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));
-      else out.push(0xf0 | (c >> 18), 0x80 | ((c >> 12) & 63), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));
-      i += c > 0xffff ? 2 : 1;
+  ]);
+  var W = new Int32Array(64);
+  function compress(H, buf, base) {
+    var t, off;
+    for (t = 0; t < 16; t++) {
+      off = base + (t << 2);
+      W[t] = (buf[off] << 24) | (buf[off + 1] << 16) | (buf[off + 2] << 8) | buf[off + 3];
     }
-    return out;
+    for (t = 16; t < 64; t++) {
+      var w15 = W[t - 15], w2 = W[t - 2];
+      var s0 = ((w15 >>> 7) | (w15 << 25)) ^ ((w15 >>> 18) | (w15 << 14)) ^ (w15 >>> 3);
+      var s1 = ((w2 >>> 17) | (w2 << 15)) ^ ((w2 >>> 19) | (w2 << 13)) ^ (w2 >>> 10);
+      W[t] = (W[t - 16] + s0 + W[t - 7] + s1) | 0;
+    }
+    var a=H[0],b=H[1],c=H[2],d=H[3],e=H[4],f=H[5],g=H[6],h=H[7];
+    for (t = 0; t < 64; t++) {
+      var S1 = ((e >>> 6) | (e << 26)) ^ ((e >>> 11) | (e << 21)) ^ ((e >>> 25) | (e << 7));
+      var ch = (e & f) ^ (~e & g);
+      var t1 = (h + S1 + ch + K[t] + W[t]) | 0;
+      var S0 = ((a >>> 2) | (a << 30)) ^ ((a >>> 13) | (a << 19)) ^ ((a >>> 22) | (a << 10));
+      var mj = (a & b) ^ (a & c) ^ (b & c);
+      var t2 = (S0 + mj) | 0;
+      h=g; g=f; f=e; e=(d + t1)|0; d=c; c=b; b=a; a=(t1 + t2)|0;
+    }
+    H[0]=(H[0]+a)|0; H[1]=(H[1]+b)|0; H[2]=(H[2]+c)|0; H[3]=(H[3]+d)|0;
+    H[4]=(H[4]+e)|0; H[5]=(H[5]+f)|0; H[6]=(H[6]+g)|0; H[7]=(H[7]+h)|0;
   }
-  function sha256Hex(str) {
-    var msg = utf8Bytes(str);
-    var bitLen = msg.length * 8;
-    msg.push(0x80);
-    while (msg.length % 64 !== 56) msg.push(0);
-    for (var i = 7; i >= 0; i--) msg.push(Math.floor(bitLen / Math.pow(2, i * 8)) & 0xff);
-    var H = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
-    var w = new Array(64);
-    for (var blk = 0; blk < msg.length; blk += 64) {
-      for (var t = 0; t < 16; t++) {
-        w[t] = (msg[blk + t * 4] << 24) | (msg[blk + t * 4 + 1] << 16) | (msg[blk + t * 4 + 2] << 8) | msg[blk + t * 4 + 3];
-      }
-      for (t = 16; t < 64; t++) {
-        var s0 = rotr(w[t-15],7) ^ rotr(w[t-15],18) ^ (w[t-15] >>> 3);
-        var s1 = rotr(w[t-2],17) ^ rotr(w[t-2],19) ^ (w[t-2] >>> 10);
-        w[t] = (w[t-16] + s0 + w[t-7] + s1) | 0;
-      }
-      var a=H[0],b=H[1],c=H[2],d=H[3],e=H[4],f=H[5],g=H[6],h=H[7];
-      for (t = 0; t < 64; t++) {
-        var S1 = rotr(e,6) ^ rotr(e,11) ^ rotr(e,25);
-        var ch = (e & f) ^ (~e & g);
-        var t1 = (h + S1 + ch + K[t] + w[t]) | 0;
-        var S0 = rotr(a,2) ^ rotr(a,13) ^ rotr(a,22);
-        var mj = (a & b) ^ (a & c) ^ (b & c);
-        var t2 = (S0 + mj) | 0;
-        h=g; g=f; f=e; e=(d + t1)|0; d=c; c=b; b=a; a=(t1 + t2)|0;
-      }
-      H[0]=(H[0]+a)|0; H[1]=(H[1]+b)|0; H[2]=(H[2]+c)|0; H[3]=(H[3]+d)|0;
-      H[4]=(H[4]+e)|0; H[5]=(H[5]+f)|0; H[6]=(H[6]+g)|0; H[7]=(H[7]+h)|0;
+  function makeHasher(initH, initBuf, initBufLen, initTotal) {
+    var H = initH ? new Int32Array(initH) : new Int32Array([
+      0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19
+    ]);
+    var buf = new Uint8Array(64);
+    if (initBuf && initBufLen > 0) buf.set(initBuf.subarray(0, initBufLen));
+    var bufLen = initBufLen || 0;
+    var totalBytes = initTotal || 0;
+    function pushByte(byte) {
+      buf[bufLen++] = byte;
+      totalBytes++;
+      if (bufLen === 64) { compress(H, buf, 0); bufLen = 0; }
     }
-    var hex = '';
-    for (i = 0; i < 8; i++) hex += (H[i] >>> 0).toString(16).padStart(8, '0');
-    return hex;
+    return {
+      update: function (input, enc) {
+        if (input instanceof Uint8Array || ArrayBuffer.isView(input)) {
+          var u8 = (input instanceof Uint8Array) ? input : new Uint8Array(input.buffer, input.byteOffset, input.byteLength);
+          var pos = 0, len = u8.length;
+          totalBytes += len;
+          if (bufLen > 0) {
+            var take = 64 - bufLen;
+            if (len < take) { buf.set(u8, bufLen); bufLen += len; return this; }
+            buf.set(u8.subarray(0, take), bufLen);
+            compress(H, buf, 0);
+            bufLen = 0;
+            pos = take;
+          }
+          while (pos + 64 <= len) { compress(H, u8, pos); pos += 64; }
+          if (pos < len) { buf.set(u8.subarray(pos), 0); bufLen = len - pos; }
+          return this;
+        }
+        var str = typeof input === 'string' ? input : String(input);
+        var slen = str.length;
+        if (enc === 'latin1' || enc === 'binary') {
+          for (var k = 0; k < slen; k++) pushByte(str.charCodeAt(k) & 0xff);
+          return this;
+        }
+        for (var i = 0; i < slen; i++) {
+          var c = str.charCodeAt(i);
+          if (c < 0x80) {
+            buf[bufLen++] = c;
+            totalBytes++;
+            if (bufLen === 64) { compress(H, buf, 0); bufLen = 0; }
+          } else if (c < 0x800) {
+            pushByte(0xc0 | (c >> 6));
+            pushByte(0x80 | (c & 63));
+          } else if (c >= 0xd800 && c <= 0xdbff && i + 1 < slen) {
+            var lo = str.charCodeAt(i + 1);
+            if (lo >= 0xdc00 && lo <= 0xdfff) {
+              var cp = 0x10000 + ((c - 0xd800) << 10) + (lo - 0xdc00);
+              i++;
+              pushByte(0xf0 | (cp >> 18));
+              pushByte(0x80 | ((cp >> 12) & 63));
+              pushByte(0x80 | ((cp >> 6) & 63));
+              pushByte(0x80 | (cp & 63));
+            } else {
+              pushByte(0xef); pushByte(0xbf); pushByte(0xbd);
+            }
+          } else if (c >= 0xd800 && c <= 0xdfff) {
+            pushByte(0xef); pushByte(0xbf); pushByte(0xbd);
+          } else {
+            pushByte(0xe0 | (c >> 12));
+            pushByte(0x80 | ((c >> 6) & 63));
+            pushByte(0x80 | (c & 63));
+          }
+        }
+        return this;
+      },
+      copy: function () { return makeHasher(H, buf, bufLen, totalBytes); },
+      digest: function (enc) {
+        var hi = Math.floor(totalBytes / 0x20000000) >>> 0;
+        var lo = ((totalBytes & 0x1fffffff) << 3) >>> 0;
+        buf[bufLen++] = 0x80;
+        if (bufLen > 56) {
+          while (bufLen < 64) buf[bufLen++] = 0;
+          compress(H, buf, 0);
+          bufLen = 0;
+        }
+        while (bufLen < 56) buf[bufLen++] = 0;
+        buf[56] = (hi >>> 24) & 0xff; buf[57] = (hi >>> 16) & 0xff; buf[58] = (hi >>> 8) & 0xff; buf[59] = hi & 0xff;
+        buf[60] = (lo >>> 24) & 0xff; buf[61] = (lo >>> 16) & 0xff; buf[62] = (lo >>> 8) & 0xff; buf[63] = lo & 0xff;
+        compress(H, buf, 0);
+        bufLen = 0;
+        var hex = '';
+        for (var i = 0; i < 8; i++) hex += (H[i] >>> 0).toString(16).padStart(8, '0');
+        if (enc === 'binary' || enc === 'latin1') {
+          var b = '';
+          for (i = 0; i < 64; i += 2) b += String.fromCharCode(parseInt(hex.slice(i, i + 2), 16));
+          return b;
+        }
+        return hex;
+      }
+    };
   }
   return {
-    createHash: function () {
-      var parts = [];
-      return {
-        update: function (s) { parts.push(String(s)); return this; },
-        digest: function (enc) {
-          var hex = sha256Hex(parts.join(''));
-          if (enc === 'binary' || enc === 'latin1') {
-            var b = '';
-            for (var i = 0; i < 64; i += 2) b += String.fromCharCode(parseInt(hex.slice(i, i + 2), 16));
-            return b;
-          }
-          return hex; // ברירת מחדל + 'hex'
-        }
-      };
-    }
+    createHash: function () { return makeHasher(); }
   };
 })();
 
@@ -514,7 +573,7 @@ function boot() {
   const mount = document.getElementById('app');
   if (!mount) return;
   injectPageBaseCss();
-  const ASSET_VERSION = '2026-12-01-b03'; // cache-busting: מנע גרסה מיושנת מהמטמון אחרי פריסה
+  const ASSET_VERSION = '2026-12-01-b04'; // cache-busting: מנע גרסה מיושנת מהמטמון אחרי פריסה
   // **S5.2:** התעבורה מקבלת מפעל () => new Worker(url) במקום מופע קיים —
   // cancel/קריסה (terminate) נטרלו בעבר את המנוע לצמיתות; עכשיו הפוסט הבא
   // בונה מופע חדש מאותו URL (כולל ?v=). בלי זה כל בקשה אחרי ביטול הוחברה
@@ -1176,7 +1235,9 @@ function createApp(doc, opts = {}) {
 
   const testing = buildTestingTab(doc, {
     onActivateFinding: (f) => activateFinding(f), // כלל 2: נתיב ההפעלה האחיד
-    onApplyRecommendation: (rec) => applyRecommendation(rec) // **S11:** החלה על המקור
+    onApplyRecommendation: (rec) => applyRecommendation(rec), // **S11:** החלה על המקור
+    onComputeRecommendations: (o) => runRecommendations({ force: !!(o && o.force), background: false }), // **B-01:** חישוב ידני
+    onCancelRecommendations: () => cancelRecommendations({ userInitiated: true }) // **B-01:** ביטול שיתופי
   });
 
   // ================= בניית שלד =================
@@ -1332,6 +1393,7 @@ function createApp(doc, opts = {}) {
 
   /** ⚡ — הנתיב המיידי היחיד להרצת המנוע מה־UI (בלי debounce; מנקה המתנות). */
   function onExplicitRetypeset() {
+    cancelRecommendations({ userInitiated: false });
     if (lightTimer != null) { clearTimeout(lightTimer); lightTimer = null; }
     lightDirty = false; heavyDirty = false;
     status.setPending({ light: false, heavy: false });
@@ -1437,6 +1499,7 @@ function createApp(doc, opts = {}) {
    * — כאן רק הקריאה והחזרת המצב לפנוי. התוצאה המבוטלת אינה מיושמת (ההבטחה
    * נדחית ב-RESTART_ERROR או נפרדת כ-cancelled — שני הנתיבים שקטים ב-S5.2). */
   function onCancelTypeset() {
+    cancelRecommendations({ userInitiated: false });
     try { if (engine && typeof engine.cancel === 'function') engine.cancel(); } catch (e) { /* best-effort */ }
     status.setEngineState('idle');
   }
@@ -1447,6 +1510,7 @@ function createApp(doc, opts = {}) {
       // **S6.0 (R8-M1 — ספר רפאים):** ביטול עימוד ממריץ לפני הניקוי —
       // בעבר תוצאה שהגיעה אחרי הניקוי "החייתה" את המסמך שנמחק (עמודים
       // מוצגים מול עורך ריק; ייצוא רץ על טקסט ריק).
+      cancelRecommendations({ userInitiated: false });
       try { if (engine && typeof engine.cancel === 'function') engine.cancel(); } catch (e) { /* best-effort */ }
       text = '';
       editor.setText('');
@@ -1624,6 +1688,128 @@ function createApp(doc, opts = {}) {
     onExplicitRetypeset(); // פעולה מפורשת — נתיב מיידי
     status.setNotice('ההמלצה הוחלה והמסמך עומד מחדש.');
     return true;
+  }
+
+  // **B-01 (D-134 / Q-REC):** המלצות עריכה מופרדות מהעימוד — תצוגה מיידית,
+  // חישוב שקט ברקע ב-requestIdleCallback רק לפרקים/מסמכים עם ממצאים (עד 200 עמ׳),
+  // וכפתור ידני «חשב המלצות» + ביטול שיתופי «בטל» בלשונית הבדיקה.
+  const REC_QUALIFYING_KINDS = new Set(['runt-line', 'column-imbalance', 'containment']);
+  const REC_MAX_PAGES_GUARD = 200;
+  let recIdleHandle = null;
+  let recIdleUsesRic = false;
+  let recRequestGen = 0;
+
+  function clearScheduledRecommendations() {
+    if (recIdleHandle == null) return;
+    try {
+      if (recIdleUsesRic && typeof globalThis.cancelIdleCallback === 'function') {
+        globalThis.cancelIdleCallback(recIdleHandle);
+      } else {
+        clearTimeout(recIdleHandle);
+      }
+    } catch (_) { /* best-effort */ }
+    recIdleHandle = null;
+    recIdleUsesRic = false;
+  }
+
+  function cancelRecommendations({ userInitiated = false } = {}) {
+    clearScheduledRecommendations();
+    recRequestGen++;
+    try {
+      if (engine && typeof engine.cancelRecommendations === 'function') engine.cancelRecommendations();
+    } catch (_) { /* best-effort */ }
+    if (testing && typeof testing.setRecommendationsState === 'function') {
+      testing.setRecommendationsState('idle');
+    }
+    if (userInitiated && testing && typeof testing.setRecommendations === 'function') {
+      testing.setRecommendations({ computed: false, reason: 'cancelled', recommendations: [], rejected: 0, dryRuns: 0 });
+    }
+  }
+
+  function hasQualifyingFindings(res) {
+    const findings = res && res.report && Array.isArray(res.report.findings) ? res.report.findings : [];
+    for (const f of findings) {
+      if (f && f.status !== 'resolved' && REC_QUALIFYING_KINDS.has(f.kind)) return true;
+    }
+    return false;
+  }
+
+  function runRecommendations({ force = false, background = false } = {}) {
+    clearScheduledRecommendations();
+    if (!result || !engine || typeof engine.requestRecommendations !== 'function') return null;
+    const myGen = ++recRequestGen;
+    const myTypesetGen = typesetGen;
+    testing.setRecommendationsState('running', background ? 'מחשב המלצות ברקע…' : 'מחשב המלצות עריכה…');
+    const req = engine.requestRecommendations({
+      force: force === true,
+      onProgress: (info) => {
+        if (myGen !== recRequestGen || myTypesetGen !== typesetGen) return;
+        testing.setRecommendationsState('running', `מחשב המלצות עריכה (ניסיון ${info.dryRun} מתוך ${info.maxDryRuns})…`);
+      }
+    });
+    req.promise.then((recs) => {
+      if (myGen !== recRequestGen || myTypesetGen !== typesetGen) return;
+      testing.setRecommendationsState('idle');
+      testing.setRecommendations(recs || null);
+    }).catch((e) => {
+      if (myGen !== recRequestGen || myTypesetGen !== typesetGen) return;
+      const msg = e && e.message ? e.message : String(e);
+      if (msg === RESTART_ERROR) { testing.setRecommendationsState('idle'); return; }
+      testing.setRecommendationsState('error', 'שגיאה בחישוב המלצות: ' + msg);
+    });
+    return req;
+  }
+
+  function scheduleBackgroundRecommendations() {
+    clearScheduledRecommendations();
+    if (!result) return;
+    // אם המלצות כבר צורפו לתוצאה (קריאה ישירה עם wantRecommendations=true) — מציגים אותן כמות שהן.
+    if (result.recommendations) {
+      testing.setRecommendations(result.recommendations);
+      testing.setRecommendationsState('idle');
+      return;
+    }
+    const pages = canonicalPages();
+    if (pages.length > REC_MAX_PAGES_GUARD) {
+      // מעל 200 עמ׳ — הצגת סיבת השומר בעברית מיד, בלי שום עימוד ניסיון.
+      testing.setRecommendations({
+        computed: false,
+        reason: `doc-size-guard:${pages.length}>${REC_MAX_PAGES_GUARD}`,
+        guardPages: pages.length,
+        guardLimit: REC_MAX_PAGES_GUARD,
+        recommendations: [],
+        rejected: 0,
+        dryRuns: 0
+      });
+      testing.setRecommendationsState('idle');
+      return;
+    }
+    if (!hasQualifyingFindings(result)) {
+      testing.setRecommendations({ computed: true, reason: 'no-qualifying-findings', recommendations: [], rejected: 0, dryRuns: 0 });
+      testing.setRecommendationsState('idle');
+      return;
+    }
+    testing.setRecommendations(null);
+    if (!engine || typeof engine.requestRecommendations !== 'function') {
+      testing.setRecommendationsState('idle');
+      return;
+    }
+    // **D-134 (Q-REC):** הספר כבר הוצג מיד — מתזמנים חישוב שקט ברקע רק כשיש ממצאים, עם ביטול.
+    const myTypesetGen = typesetGen;
+    testing.setRecommendationsState('scheduled', 'מתוזמן חישוב המלצות שקט ברקע…');
+    const trigger = () => {
+      recIdleHandle = null;
+      recIdleUsesRic = false;
+      if (myTypesetGen !== typesetGen || !result || (engine && engine.busy)) return;
+      runRecommendations({ force: false, background: true });
+    };
+    if (typeof globalThis.requestIdleCallback === 'function') {
+      recIdleUsesRic = true;
+      recIdleHandle = globalThis.requestIdleCallback(trigger, { timeout: 1500 });
+    } else {
+      recIdleUsesRic = false;
+      recIdleHandle = setTimeout(trigger, 100);
+    }
   }
 
   // ================= S12: ייצוא (HTML עצמאי / PDF / ZIP) =================
@@ -1815,7 +2001,7 @@ function createApp(doc, opts = {}) {
     // הישן (מצב תעבור מפורש עד שלב 9). ברירת המחדל החיה אינה משתנה.
     preview.setResult(result, settings, { pageModel: pageModelObj, profile: engineProfile });
     testing.setResult(result, { pageModel: pageModelObj, profile: engineProfile });
-    testing.setRecommendations(result.recommendations || null); // **S11:** המלצות עם הוכחות
+    scheduleBackgroundRecommendations(); // **B-01 (D-134):** תצוגה מיידית + חישוב ברקע/ידני בלי לחסום עימוד
     // מפת שבירות עמודים לעורך (⏎ — תצוגה בלבד, F-01) — מהמקור הקנוני (9c.3)
     const breaks = [];
     for (const pg of pages) {
@@ -13289,66 +13475,203 @@ function _envRouteHash(env) {
   return _envRouteHashMemo.h;
 }
 
-/** מפתח מטמון מדידת פריט (§3.1-10) — **קנוני ודטרמיניסטי**.
- * **תיקון שורש (ביקורת PR #22):** הקוד הקודם השתמש ב-item.id לבדו כשקיים מזהה —
- * שני פריטים בעלי אותו מזהה ו-payload שונה (טקסט/תמונה/widthPct/ריצות גופן/
- * אילוצי רוחב) קיבלו את אותה מדידה. כעת המזהה הוא רכיב אחד מיני רבים:
- * (1) item.id אם קיים; (2) טביעת payload מלאה (טקסט, ריצות, widthPct, מזהי נכסים);
- * (3) סוג הפריט; (4) טביעת סגנון מלאה (גודל, גובה-שורה, משקל, family);
- * (5) זהויות גופן קנוניות — fontIds כתובות-תוכן + חית סביבה מזהויות-תוכן;
- * (6) זהות נכס content-addressed מה-resolver (שרשרת המועמדים);
- * (7) שפה וכיוון; (8) אילוצי מדידה מלאים (availableWidth/fit/align/widthPct)
- * + מפתח הקשר; (9) גרסת מנוע המדידה; (10) חית סביבה **חיה** (מחושבת כעת
- * מהרישומים בפועל — לא הצהרת caller) + חית ההקשר שהועברה. */
-function _itemCacheKey(item, style, ctx) {
-  // **מקטע ב׳ (זיכרון):** המפתח קומפקטי — חשיש יחיד על שריות הקנוניות המלאות
-  // (אותה חד-משמעיות, כולל זהות-תוכן של החלקים) — בספרים גדולים
-  // מיליוני מחרוזות-מפתח משורבות זיכרון משמעותי.
-  // **אופטימיזציה (19.11, הוראת ביצועים §5):** (א) _fastKeyHash במקום sha256Hex —
-  // המפתח משרת מטמון בתהליך בלבד (לא זהות content-addressed); (ב) ctx.constraints
-  // דרך מֵימוֹ קנוני לפי זהות — אותה הפניה לכל אורך ה-typeset.
-  // **ביקורת בטיחות 20.11 (U-11):** מוחזרים מקור-הפריט הקנוני המלא (sItem),
-  // טביעת הסביבה (env — הפניה משותפת למחרוזת המֵימוֹ של environmentFingerprint)
-  // והחשיש (k) יחד — המטמון מאמת מקור מדויק בכל קריאה; התנגשות hash אמיתית
-  // היא miss (חישוב מחדש), לא החזרת מדידה זרה — הגנת PR #22 מובטחת
-  // דטרמיניסטית, לא הסתברותית.
-  // פרדת רכיבים ב-NUL (\u0000): רכיבי המקור הגולמיים עטופים ב-JSON.stringify
-  // (מבריח תווי בקרה, כולל NUL עצמו) — המפריד חד-משמעי גם לרכיבים חיצוניים
-  // (item.id/resourcePath); אין היווצרות מקור זהה מרכיבים שונים.
-  // **זיכרון (הפרדת ה-env):** טביעת הסביבה (~16KB בקטלוג IMUD המלא) אינה
-  // מוטמעת עוד בכל רשומה — הרשומה מחזיקה הפניה למחרוזת המשותפת; נמדד
-  // לפני ההפרדה: ‏65,536 רשומות × ‏16KB ≈ ‏1.0GB שמור (OOM ב-very_long).
-  const it = item || {};
-  const raw = (v) => JSON.stringify(v == null ? '' : String(v));
-  const env = environmentFingerprint();
-  const sItem = [
-    'item-key-v3',
-    MEASURE_ENGINE_VERSION,
-    (ctx && ctx.environmentFingerprint) || '',
-    raw(it.kind),
-    raw(it.id),
-    _canonicalStringify(it.payload !== undefined ? it.payload : it),
-    _canonicalStringify(it.constraints || null),
-    _canonicalStringify(style || null),
-    raw(ctx && ctx.direction),
-    raw(ctx && ctx.language),
-    _canonicalStringifyStable((ctx && ctx.constraints) || null),
-    raw(ctx && ctx.constraintsKey),
-    raw(ctx && ctx.assetId),
-    raw(_assetIdentityFp(item, ctx))
-  ].join('\u0000');
-  // **זיכרון/מהירות:** ה-env נכנס לחשיש הניתוב דרך חשיש-עזר מֵימוֹז (96 ביט לכל
-  // שינוי סביבה) במקום העתקת ‏16KB לכל קריאה — הניתוב בלבד; האימות ב-get נשאר
-  // השוואת מחרוזות מדויקת של ה-env המלא (דטרמיניסטי).
-  return { k: 'ik3:' + _fastKeyHash(sItem + '\u0000' + _envRouteHash(env)), sItem, env };
+/** **B-03 (מפתחות מטמון זולים):** מזהה סגנון מספרי מ-WeakMap עם אימות מוטציה
+ * זול על 8 השדות ש-measureItem קורא בלבד (`sizePt`, `lineHeight`, `advanceFactor`,
+ * `family`, `defaultFamily`, `familyFactor`, `familyUnknownFloor`, `fontIds`).
+ * שתי הפניות שונות עם ערכים זהים מקבלות אותו מזהה מספרי (hit לגיטימי); שינוי
+ * במקום של אובייקט סגנון מזוהה מיד (בטיחות מוטציה מלאה). */
+const _styleObjMemo = new WeakMap();
+const _styleCanonToId = new Map();
+let _nextStyleId = 1;
+let _lastStyleObj = null;
+let _lastStyleRec = null;
+
+function _styleIdOf(style) {
+  if (!style || typeof style !== 'object') return 0;
+  const fids = style.fontIds;
+  const fidLen = Array.isArray(fids) ? fids.length : -1;
+  const fid0 = fidLen >= 1 ? fids[0] : undefined;
+  let rec = style === _lastStyleObj ? _lastStyleRec : _styleObjMemo.get(style);
+  if (rec !== undefined &&
+      rec.sizePt === style.sizePt &&
+      rec.lineHeight === style.lineHeight &&
+      rec.advanceFactor === style.advanceFactor &&
+      rec.family === style.family &&
+      rec.defaultFamily === style.defaultFamily &&
+      rec.familyFactor === style.familyFactor &&
+      rec.familyUnknownFloor === !!style.familyUnknownFloor &&
+      rec.fidLen === fidLen &&
+      (fidLen <= 1 ? rec.fid0 === fid0 : (fids === rec.fidsRef && rec.fidStr === fids.join(',')))) {
+    _lastStyleObj = style;
+    _lastStyleRec = rec;
+    return rec.id;
+  }
+  const fidStr = fidLen > 1 ? fids.join(',') : (fidLen === 1 ? String(fid0 || '') : '');
+  const fam = style.family == null ? '' : String(style.family);
+  const defFam = style.defaultFamily == null ? '' : String(style.defaultFamily);
+  const canon = `${style.sizePt ?? ''}|${style.lineHeight ?? ''}|${style.advanceFactor ?? ''}|${fam.length}:${fam}|${defFam.length}:${defFam}|${style.familyFactor ?? ''}|${style.familyUnknownFloor ? 1 : 0}|${fidLen}:${fidStr}`;
+  let id = _styleCanonToId.get(canon);
+  if (id === undefined) {
+    id = _nextStyleId++;
+    _styleCanonToId.set(canon, id);
+  }
+  rec = {
+    id,
+    sizePt: style.sizePt,
+    lineHeight: style.lineHeight,
+    advanceFactor: style.advanceFactor,
+    family: style.family,
+    defaultFamily: style.defaultFamily,
+    familyFactor: style.familyFactor,
+    familyUnknownFloor: !!style.familyUnknownFloor,
+    fidLen,
+    fid0,
+    fidsRef: fids,
+    fidStr
+  };
+  _styleObjMemo.set(style, rec);
+  _lastStyleObj = style;
+  _lastStyleRec = rec;
+  return id;
 }
 
-/** **תיקון ביקורת PR #22 (immutability אמיתי):** הקפאה עמוקה — כל המבנים
- * הפנימיים: inkBounds, segments וכל אובייקט segment, breakOpportunities וכל
- * הזדמנות, diagnostics, natural, fit, placement. ידידותי למחזורים (seen)
- * ודלג מוקדם על אובייקטים שכבר הוקפאו. */
+/** **B-03:** מפתח קומפקטי לאילוצי ctx.constraints — נתיב מהיר ל-4 השדות הידועים
+ * (availableWidthPx/imageFit/imageAlign/imageWidthPct) + נפילה ל-_canonicalStringifyStable
+ * למפתחות נוספים (מודע-מוטציה). */
+function _ctxConstraintsKey(cons) {
+  if (!cons || typeof cons !== 'object') return '';
+  let count = 0;
+  let extra = false;
+  for (const k in cons) {
+    if (!Object.prototype.hasOwnProperty.call(cons, k)) continue;
+    count++;
+    if (k !== 'availableWidthPx' && k !== 'imageFit' && k !== 'imageAlign' && k !== 'imageWidthPct') {
+      extra = true;
+      break;
+    }
+  }
+  if (extra) return _canonicalStringifyStable(cons);
+  if (count === 0) return '';
+  return `${cons.availableWidthPx ?? ''}|${cons.imageFit || ''}|${cons.imageAlign || ''}|${cons.imageWidthPct ?? ''}`;
+}
+
+const _shortHashToId = new Map();
+let _nextShortHashId = 1;
+function _shortHashId(h) {
+  if (!h) return '';
+  let id = _shortHashToId.get(h);
+  if (id === undefined) {
+    id = _nextShortHashId++;
+    _shortHashToId.set(h, id);
+  }
+  return id;
+}
+
+function _lp(v) {
+  if (v == null || v === '') return '0:';
+  const s = String(v);
+  return s.length + ':' + s;
+}
+
+/** מפתח מטמון מדידת פריט (§3.1-10) — **קנוני, דטרמיניסטי וזול (B-03)**.
+ * מכסה את כל השדות ש-measureItem קורא (kind, id, styleId, שדות payload/constraints
+ * לפי סוג, כיוון, שפה, impl, אילוצי הקשר, זהות נכס content-addressed וטביעת
+ * סביבה חיה) בקידוד אורך-מוקדם חד-חד-ערכי — בלי _canonicalStringify/Object.keys.sort
+ * רקורסיבי בכל מילה. הגנת התנגשות U-11 (אימות sItem + env מלא ב-get) נשמרת במלואה. */
+function _itemCacheKey(item, style, ctx) {
+  const it = item || {};
+  const kind = it.kind == null ? '' : String(it.kind);
+  const id = it.id == null ? '' : String(it.id);
+  const styleId = _styleIdOf(style);
+  const env = environmentFingerprint();
+
+  const ctxEnvFp = (ctx && ctx.environmentFingerprint) || '';
+  const ctxDir = (ctx && ctx.direction) || '';
+  const ctxLang = (ctx && ctx.language) || '';
+  const ctxImpl = (ctx && ctx.measure && ctx.measure.impl) || '';
+  const ctxConsKey = (ctx && ctx.constraintsKey) || '';
+  const ctxAssetId = (ctx && ctx.assetId) || '';
+  const ctxCons = ctx && ctx.constraints ? _ctxConstraintsKey(ctx.constraints) : '';
+
+  let payloadPart;
+  const p = it.payload;
+  if (kind === 'text') {
+    const runs = p && p.runs;
+    let runsPart = '';
+    if (Array.isArray(runs)) {
+      const rLen = runs.length;
+      if (rLen === 1) {
+        const r0 = runs[0];
+        if (r0) {
+          const t0 = r0.text == null ? '' : String(r0.text);
+          const f0 = r0.fontFamily == null ? '' : String(r0.fontFamily);
+          runsPart = `1|${t0.length}:${t0}|${f0.length}:${f0}`;
+        } else {
+          runsPart = '1|';
+        }
+      } else {
+        runsPart = String(rLen);
+        for (let i = 0; i < rLen; i++) {
+          const r = runs[i];
+          runsPart += r ? `|${_lp(r.text)}|${_lp(r.fontFamily)}` : '|';
+        }
+      }
+    }
+    const sr = p && p.shapedRef;
+    let srPart = '';
+    if (sr) {
+      const sRuns = sr.runs;
+      if (Array.isArray(sRuns)) {
+        const sLen = sRuns.length;
+        if (sLen === 1) {
+          const e0 = sRuns[0];
+          srPart = e0
+            ? `${sr.impl || ''}|1|${e0.fontId || ''}|${_shortHashId(e0.sourceHash)}|${e0.unitsPerEm ?? ''}|${e0.advanceUnits ?? ''}|${e0.glyphCount ?? ''}`
+            : `${sr.impl || ''}|1|`;
+        } else {
+          srPart = `${sr.impl || ''}|${sLen}`;
+          for (let i = 0; i < sLen; i++) {
+            const e = sRuns[i];
+            srPart += e
+              ? `|${e.fontId || ''}|${_shortHashId(e.sourceHash)}|${e.unitsPerEm ?? ''}|${e.advanceUnits ?? ''}|${e.glyphCount ?? ''}`
+              : '|';
+          }
+        }
+      } else {
+        srPart = _canonicalStringify(sr);
+      }
+    }
+    payloadPart = srPart ? `T|${runsPart}|S|${srPart}` : `T|${runsPart}`;
+  } else if (kind === 'image') {
+    const ic = it.constraints || {};
+    payloadPart = `I|${_lp(p && p.contentAssetId)}|${_lp(p && p.assetId)}|${_lp(p && p.resourcePath)}|${p && p.widthPct != null ? p.widthPct : ''}|${_lp(p && p.align)}|${_lp(ic.participates)}|${_lp(ic.wrap)}|${_lp(_assetIdentityFp(item, ctx))}`;
+  } else if (kind === 'noteMarker') {
+    payloadPart = `N|${_lp(p && p.markerText)}`;
+  } else if (kind === 'atomicToken' || kind === 'anchor' || kind === 'glue' || kind === 'penalty' || kind === 'custom' || kind.startsWith('custom:')) {
+    const txt = p && (p.text != null ? p.text : p.atomicText);
+    payloadPart = `A|${_lp(txt)}`;
+  } else {
+    payloadPart = `X|${_canonicalStringify(p !== undefined ? p : it)}|${_canonicalStringify(it.constraints || null)}`;
+  }
+
+  const ctxTail = (ctxEnvFp || ctxConsKey || ctxAssetId || ctxCons)
+    ? `${_lp(ctxEnvFp)}|${_lp(ctxConsKey)}|${_lp(ctxAssetId)}|${_lp(ctxCons)}`
+    : '';
+  const sItem = `ik4|${MEASURE_ENGINE_VERSION}|${styleId}|${kind.length}:${kind}|${id.length}:${id}|${ctxDir}|${ctxLang}|${ctxImpl}|${ctxTail}|${payloadPart}`;
+  return { k: 'ik4:' + _fastKeyHash(sItem + '\u0000' + _envRouteHash(env)), sItem, env };
+}
+
+/** **B-04:** הקפאה עמוקה רק במצב אימות (`env.verifyImmutability === true`).
+ * בברירת מחדל (`false`): `Object.freeze` לרמה העליונה בלבד — חוסך מעבר רקורסיבי
+ * והקצאות Set על כל תוצאת measureItem; הרצה אחת עם `verifyImmutability: true`
+ * בכל שער מוודאת שאף צרכן אינו משנה תוצאה. */
+let _verifyImmutability = false;
+function setVerifyImmutability(flag) { _verifyImmutability = flag === true; }
+function getVerifyImmutability() { return _verifyImmutability; }
+
 function _deepFreeze(value, seen) {
   if (!value || typeof value !== 'object' || Object.isFrozen(value)) return value;
+  if (!_verifyImmutability) return Object.freeze(value);
   if (seen === undefined) seen = new Set();
   else if (seen.has(value)) return value;
   seen.add(value);
@@ -13780,7 +14103,8 @@ module.exports = {
   charWidthEm, registeredFonts, resolveMeasureImpl,
   measureItem, environmentFingerprint, MEASURE_ENGINE_VERSION, itemCacheStats, clearItemMeasureCache, stringCacheStats,
   FONT_WIDTH_PROFILES, familyWidthProfileOf,
-  deepFreeze: _deepFreeze, canonicalStringify: _canonicalStringify
+  deepFreeze: _deepFreeze, canonicalStringify: _canonicalStringify,
+  setVerifyImmutability, getVerifyImmutability
 };
 
 };
@@ -16294,38 +16618,118 @@ function buildTestingTab(doc, opts) {
     }
   }
 
-  // ================= S11: המלצות עריכה עם הוכחה (REQ-GOV-11) =================
+  // ================= S11 + B-01 (D-134): המלצות עריכה עם הוכחה =================
   const recsWrap = doc.createElement('section');
   recsWrap.className = 'recommendations';
   recsWrap.setAttribute('aria-label', 'המלצות עריכה עם הוכחה');
   const recsTitle = doc.createElement('h3');
   recsTitle.textContent = 'המלצות עריכה (עם הוכחת reflow חיה — בלי הוכחה לא מוצג)';
   recsWrap.appendChild(recsTitle);
+
+  const recsControls = doc.createElement('div');
+  recsControls.className = 'testing-filter-row recommendations-controls';
+  const recsComputeBtn = doc.createElement('button');
+  recsComputeBtn.type = 'button';
+  recsComputeBtn.className = 'btn';
+  recsComputeBtn.dataset.action = 'compute-recommendations';
+  recsComputeBtn.textContent = 'חשב המלצות';
+  recsComputeBtn.setAttribute('aria-label', 'חשב המלצות עריכה על התוצאה האחרונה');
+  recsComputeBtn.addEventListener('click', () => opts.onComputeRecommendations && opts.onComputeRecommendations({ force: false }));
+
+  const recsCancelBtn = doc.createElement('button');
+  recsCancelBtn.type = 'button';
+  recsCancelBtn.className = 'btn btn--cancel';
+  recsCancelBtn.dataset.action = 'cancel-recommendations';
+  recsCancelBtn.textContent = 'בטל';
+  recsCancelBtn.setAttribute('aria-label', 'בטל חישוב המלצות עריכה');
+  recsCancelBtn.hidden = true;
+  recsCancelBtn.disabled = true;
+  recsCancelBtn.addEventListener('click', () => opts.onCancelRecommendations && opts.onCancelRecommendations());
+
+  const recsStatus = doc.createElement('span');
+  recsStatus.className = 'testing-summary recommendations-status';
+  recsStatus.setAttribute('role', 'status');
+
+  recsControls.appendChild(recsComputeBtn);
+  recsControls.appendChild(recsCancelBtn);
+  recsControls.appendChild(recsStatus);
+  recsWrap.appendChild(recsControls);
+
   const recsList = doc.createElement('div');
   recsList.className = 'recommendations-list';
   recsWrap.appendChild(recsList);
   root.appendChild(recsWrap);
+
+  function setRecommendationsState(state, detail) {
+    if (state === 'running') {
+      recsComputeBtn.disabled = true;
+      recsCancelBtn.hidden = false;
+      recsCancelBtn.disabled = false;
+      recsStatus.textContent = detail || 'מחשב המלצות עריכה…';
+    } else if (state === 'scheduled') {
+      recsComputeBtn.disabled = false;
+      recsCancelBtn.hidden = false;
+      recsCancelBtn.disabled = false;
+      recsStatus.textContent = detail || 'מתוזמן חישוב המלצות שקט ברקע…';
+    } else if (state === 'error') {
+      recsComputeBtn.disabled = !lastResult;
+      recsCancelBtn.hidden = true;
+      recsCancelBtn.disabled = true;
+      recsStatus.textContent = detail || 'שגיאה בחישוב המלצות.';
+    } else {
+      recsComputeBtn.disabled = !lastResult;
+      recsCancelBtn.hidden = true;
+      recsCancelBtn.disabled = true;
+      recsStatus.textContent = detail || '';
+    }
+  }
+
+  function formatNonComputedReasonHe(recsResult) {
+    const r = String((recsResult && recsResult.reason) || '');
+    const m = /^doc-size-guard:(\d+)>(\d+)$/.exec(r);
+    if (m) {
+      return {
+        isGuard: true,
+        limit: Number(m[2]),
+        text: `המלצות אינן מחושבות אוטומטית מעל ${m[2]} עמודים (מסמך זה: ${m[1]} עמודים) — שומר ביצועים.`
+      };
+    }
+    if (r === 'cancelled') return { isGuard: false, text: 'חישוב ההמלצות בוטל.' };
+    if (r === 'no-result') return { isGuard: false, text: 'אין תוצאת עימוד בזיכרון — הפעילו עימוד לפני חישוב המלצות.' };
+    return { isGuard: false, text: `המלצות לא חושבו (${r || 'לא ידוע'}). ניתן ללחוץ «חשב המלצות».` };
+  }
 
   function setRecommendations(recsResult) {
     recsList.textContent = '';
     if (!recsResult) {
       const d = doc.createElement('div');
       d.className = 'recommendations-none';
-      d.textContent = 'המלצות כבויות בריצה זו.';
+      d.textContent = 'המלצות עריכה אינן רצות בזמן העימוד לשמירת מהירות. לחצו «חשב המלצות» לחישוב על התוצאה הנוכחית.';
       recsList.appendChild(d);
       return;
     }
     const head = doc.createElement('div');
     head.className = 'recommendations-head';
     head.setAttribute('role', 'status');
+    let guardInfo = null;
     if (recsResult.computed && recsResult.recommendations.length) {
       head.textContent = `חושבו ${recsResult.recommendations.length} המלצות מוכחות (${recsResult.dryRuns} הרצות בדיקה; ${recsResult.rejected} מועמדות נפסלו בהיעדר הוכחה).`;
     } else if (recsResult.computed) {
       head.textContent = 'אין המלצות עריכה כרגע — אין ממצאים המקבלים המלצה, או שאף עריכה לא עברה את מבחן ההוכחה.';
     } else {
-      head.textContent = `המלצות לא חושבו אוטומטית (${recsResult.reason}). ניתן לדרוש חישוב מפורש.`;
+      guardInfo = formatNonComputedReasonHe(recsResult);
+      head.textContent = guardInfo.text;
     }
     recsList.appendChild(head);
+    if (guardInfo && guardInfo.isGuard && opts.onComputeRecommendations) {
+      const forceBtn = doc.createElement('button');
+      forceBtn.type = 'button';
+      forceBtn.className = 'btn btn--ghost';
+      forceBtn.dataset.action = 'force-recommendations';
+      forceBtn.textContent = `חשב בכל זאת (עקיפת שומר ${guardInfo.limit} עמ׳)`;
+      forceBtn.addEventListener('click', () => opts.onComputeRecommendations({ force: true }));
+      recsList.appendChild(forceBtn);
+    }
     for (const rec of recsResult.recommendations || []) {
       const card = doc.createElement('article');
       card.className = 'recommendation-card';
@@ -16363,7 +16767,7 @@ function buildTestingTab(doc, opts) {
     }
   }
 
-  return { root, setResult, setRecommendations };
+  return { root, setResult, setRecommendations, setRecommendationsState };
 }
 
 module.exports = { buildTestingTab, STATUS_HE };
@@ -22228,6 +22632,7 @@ class WorkerEngineClient {
     }
     this.transport = transport;
     this.activeJob = null;      // {jobId, resolve, reject, onProgress, cancelled}
+    this.activeRecJob = null;   // **B-01:** חישוב המלצות עריכה — מבוטל שיתופית בלי terminate ל-Worker
     this.pending = new Map();   // **03.11:** עבודות צד (ייצוא/רישום גופן) — מקבילות לעימוד
     this._errorCbs = [];       // **S5.2:** מאזיני כשל של התעבורה (worker.onerror)
     // **S70 (R8-M2):** רישומים שהועברו ל-Worker לאורך החיים — לניגון חוזר אחרי
@@ -22291,6 +22696,12 @@ class WorkerEngineClient {
       const rej = job.reject; job.resolve = null; job.reject = null;
       if (rej) try { rej(new Error(reason)); } catch (e) { /* נקי כבר */ }
     }
+    const recJob = this.activeRecJob;
+    if (recJob) {
+      this.activeRecJob = null;
+      const rej = recJob.reject; recJob.resolve = null; recJob.reject = null;
+      if (rej) try { rej(new Error(reason)); } catch (e) { /* נקי כבר */ }
+    }
     this._rejectPending(reason);
     this._notifyError(new Error(reason));
   }
@@ -22317,6 +22728,24 @@ class WorkerEngineClient {
       else if (m.ok === false) p.reject(new Error(`side-job: ${m.error || m.message || 'failed'}`));
       else p.resolve(m);
       return;
+    }
+    // **B-01:** הודעות המלצות עריכה — לפי מזהה activeRecJob
+    const recJob = this.activeRecJob;
+    if (recJob && m && m.jobId === recJob.jobId) {
+      if (m.type === 'recommendations-progress') {
+        if (!recJob.cancelled && recJob.onProgress) recJob.onProgress(m);
+        return;
+      }
+      if (m.type === 'recommendations-result') {
+        this.activeRecJob = null;
+        if (!recJob.cancelled && recJob.resolve) recJob.resolve(m.recommendations);
+        return;
+      }
+      if (m.type === 'recommendations-error') {
+        this.activeRecJob = null;
+        if (!recJob.cancelled && recJob.reject) recJob.reject(new Error(`recommendations: ${m.message || 'failed'}`));
+        return;
+      }
     }
     const job = this.activeJob;
     if (!job || !m || m.jobId !== job.jobId) return; // הודעה מעבודה ישנה/זרה — נזרקת
@@ -22389,6 +22818,31 @@ class WorkerEngineClient {
     return promise;
   }
 
+  /** **B-01 (D-134):** בקשת המלצות עריכה על התוצאה האחרונה ב-Worker בלי עימוד בסיס נוסף.
+   * בקשה חדשה מבטלת את הקודמת שיתופית (בלי terminate — _lastTypesetResult ו-WASM נשארים חיים). */
+  requestRecommendations({ force = false, onProgress = null } = {}) {
+    if (this.activeRecJob) this.cancelRecommendations();
+    const jobId = `rec-${Date.now().toString(36)}-${++jobSeq}`;
+    let resolve, reject;
+    const promise = new Promise((res, rej) => { resolve = res; reject = rej; });
+    const recJob = { jobId, resolve, reject, onProgress: onProgress || null, cancelled: false };
+    this.activeRecJob = recJob;
+    this.transport.post({ type: 'recommendations', jobId, force: force === true });
+    return { promise, jobId, cancel: () => this.cancelRecommendations() };
+  }
+
+  /** **B-01:** ביטול שיתופי של חישוב ההמלצות — שולח cancel בלי להרוג את ה-Worker. */
+  cancelRecommendations() {
+    const recJob = this.activeRecJob;
+    if (!recJob) return;
+    recJob.cancelled = true;
+    this.activeRecJob = null;
+    try { this.transport.post({ type: 'cancel', jobId: recJob.jobId }); } catch (_) { /* best-effort */ }
+    const resolve = recJob.resolve;
+    recJob.resolve = null; recJob.reject = null;
+    if (resolve) resolve({ computed: false, reason: 'cancelled', recommendations: [], rejected: 0, dryRuns: 0 });
+  }
+
   /**
    * בקשת עימוד. בקשה חדשה בזמן עבודה פעילה מבטלת את הקודמת (single-flight).
    * **שלב 3 (§3.1-2 — תיקון ביקורת PR #22, חיבור אמיתי לזרימה):** נכסי המסמך
@@ -22400,6 +22854,7 @@ class WorkerEngineClient {
    * @returns {{promise:Promise<object>, jobId:string|null, cancel:()=>void}}
    */
   requestTypeset({ text, settings, onProgress, assets }) {
+    if (this.activeRecJob) this.cancelRecommendations();
     if (this.activeJob) this.cancel();
     this._maybeReplayRegistrations(); // **S70 (R8-M2):** רישום חוזר לפני העימוד אחרי respawn
     let assetsTransport = null;
@@ -22436,6 +22891,7 @@ class WorkerEngineClient {
    * נדחות ב־RESTART_ERROR — הן לעולם לא ייענו; בלי זה ההבטחות נתלות (bug S5.2).
    * תעבורה בלי terminate (תיאורטי): המנוע חי — הפרדה {cancelled:true} המקורית. */
   cancel() {
+    if (this.activeRecJob) this.cancelRecommendations();
     const job = this.activeJob;
     if (!job) return;
     job.cancelled = true;
@@ -22455,6 +22911,7 @@ class WorkerEngineClient {
   }
 
   get busy() { return this.activeJob != null; }
+  get recommendationsBusy() { return this.activeRecJob != null; }
 }
 
 /** **S5.2:** מתאם Worker אמיתי (דפדפן) — עם respawn.
@@ -22601,12 +23058,27 @@ function deepFreeze(value) {
   return Object.freeze(value);
 }
 
+function freezeModelShell(model) {
+  if (!model || typeof model !== 'object') return model;
+  if (model.meta && typeof model.meta === 'object') Object.freeze(model.meta);
+  if (model.document && typeof model.document === 'object') Object.freeze(model.document);
+  if (Array.isArray(model.pages)) {
+    for (let i = 0; i < model.pages.length; i++) {
+      const p = model.pages[i];
+      if (p && typeof p === 'object') Object.freeze(p);
+    }
+    Object.freeze(model.pages);
+  }
+  return Object.freeze(model);
+}
+
 /**
  * קבלת המודל מההודעה העוברת את גבול ה-Worker.
  * @param {object} envelope — {transport, schema, model, geometryHash, contentHash, bytesEstimate}
+ * @param {object} [opts] — { verifyImmutability?: boolean }
  * @returns {{ok:boolean, error?:string, model?:object, metrics?:object}}
  */
-function receivePageModel(envelope) {
+function receivePageModel(envelope, opts) {
   if (envelope == null) return { ok: false, error: 'empty-envelope' };
   if (envelope.transport !== TRANSPORT_VERSION) {
     return { ok: false, error: `transport-version-mismatch:${envelope.transport}` };
@@ -22627,8 +23099,10 @@ function receivePageModel(envelope) {
       typeof model.contentHash !== 'string' || model.contentHash.length < 16) {
     return { ok: false, error: 'missing-hashes' };
   }
-  // הקפאה מחדש — structured clone מפשיר; המודל שוב immutable בצד הצרכן
-  deepFreeze(model);
+  // **D-143:** הקפאת מעטפת בברירת מחדל (ללא מעבר על מיליוני אובייקטי גליף בחוט ה-UI);
+  // הקפאה עמוקה מלאה כש-verifyImmutability === true.
+  if (opts && opts.verifyImmutability === true) deepFreeze(model);
+  else freezeModelShell(model);
   const lines = model.pages.reduce((a, p) => a + (p.lines ? p.lines.length : 0), 0);
   return {
     ok: true,
