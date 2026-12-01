@@ -1,5 +1,30 @@
 # WORKLOG.md — יומן עבודה לפי שלב · Tora Book Typesetter Red
-> כלל: כל שלב מתועד עם מה נעשה, ראיות ובדיקות. עדכון אחרון: **01.12.2026 — B-05 (דווח): מטמון עיצוב ברמת המילה עם תעודת שקילות דטרמיניסטית (`shape-memo.js`, `seed=2958164577`); 93.78% פגיעות ב-`very_long` (38,830 מילים ייחודיות), 0 אי-התאמות ב-3 הקורפוסים (כולל אימות 100% ב-`no_long`/`mid_long`); 6/6 חתימות זהות לבסיס; תועד ממצא פרופיל ש-`hb.shape` WASM הוא 1.51% בלבד.** קודם: **01.12.2026 — B-04 (`8ed902b`, דווח).**
+> כלל: כל שלב מתועד עם מה נעשה, ראיות ובדיקות. עדכון אחרון: **01.12.2026 — B-07 (דווח): `modelSha` ו-`modelHash` במעבר `JSON.stringify` אחד (+ `.copy()`) ב-`pipeline.js`, חשיפה ב-`worker-protocol.js`, שדרוג `SHA256_SHIM` לדפדפן לזרימה O(1) ב-`build-worker-bundle.js`, ועדכון הרתמה `run.js` (`verify-scripts-v2.zip` @ `fb2d7b2`); 18/18 ריצות V-13 (חציון 3 × 6 צירופים) זהות לבסיס 64/64 + `verifyImmutability=true` עבר בלי חריגות.** קודם: **01.12.2026 — B-05 (`fac59db`, דווח).**
+
+## 01.12.2026 — B-07: חישוב `modelSha` ו-`modelHash` במעבר אחד (`core/pipeline.js`, `ui/worker-protocol.js`, `tools/build-worker-bundle.js`) — דווח
+
+- **מזהה משימה:** `B-07` · **סטטוס:** דווח.
+- **SHA לפני:** `fac59db` · **SHA אחרי:** קומיט זה (`core/pipeline.js`, `ui/worker-protocol.js`, `tools/build-worker-bundle.js`, `OPERATIONS.md`, `WORKLOG.md`; ועדכון רתמה חיצונית `verify-scripts-v2.zip` בענף התכניות `fb2d7b2`, sha256 `6d0250c90e85c3b2c3ac89c1b7808e7e38a2824f1222fb568a6c4ac2f0fbaf90`).
+- **סביבה:** Node `v22.23.5`, מכונה `2 vCPU / 7,959 MiB RAM`, דגל heap `--max-old-space-size=6144`, רתמה `verify-kit-v2` (`fb2d7b2`).
+- **מה נעשה:**
+  - `core/pipeline.js`: מעבר `JSON.stringify(p)` יחיד על `pageModelResult.model.pages` לחישוב `modelSha` (עמודים בלבד) ו-`modelHash` (עמודים ואחריהם `model.document`) יחד. כאשר `crypto.Hash.prototype.copy` קיים (Node ושימת הדפדפן המשודרגת) גם דחיסת SHA-256 רצה פעם אחת בלבד (`hPages.copy()` לפני `model.document`); עם גיבוי אוטומטי לשימה ללא `.copy()`. המנוע מחזיר כעת גם `modelSha`.
+  - `ui/worker-protocol.js`: חשיפה אדיטיבית `modelSha: result.modelSha || null` לצד `modelHash` בחוזה `ui-result-v1`.
+  - `tools/build-worker-bundle.js`: שדרוג `SHA256_SHIM` משימה צוברת (`parts.join('')` + מערך JS של בתים שצורך מאות MB–1.6GB ב-`very_long`) לשימת SHA-256 זורמת אינקרמנטלית ב-O(1) זיכרון (`Uint8Array(64)` + `Int32Array(64)`, תמיכה ב-`.copy()`, ב-`Uint8Array`/`ArrayBufferView`, בזוגות surrogate וב-`latin1`/`binary`) — מניעת OOM ב-Worker הדפדפן (`B-09`).
+  - רתמת `verify-kit-v2` (מחוץ לריפו, `run.js` ב-`fb2d7b2`): צריכת `r.modelSha` ישירות מהמנוע ללא מעבר `JSON.stringify` חוזר (עם גיבוי לגרסאות מנוע קודמות).
+- **אימות פונקציונלי ושקילות שימה (מחוץ לריפו):**
+  - בדיקת `SHA256_SHIM` הזורם מול Node `crypto.createHash('sha256')` על קצוות (0/55/56/63/64/65 בתים, עברית/ניקוד, surrogate pairs + lone surrogates, `latin1`/`binary`, `Uint8Array` מפוצל, `.copy()`, זרם 20MB): 100% התאמה ביט-לביט.
+  - בדיקת הצלבה על `PageModel` אמיתי של `no_long`: `engineModelShaMatchesInd=true`, `engineModelHashMatchesInd=true`, `shimModelShaMatchesInd=true`, `shimModelHashMatchesInd=true`, `workerProtocolModelSha=true`, `workerProtocolModelHash=true`.
+- **אימות `env.verifyImmutability = true` (שער B, על הקוד הסופי של B-07):**
+  - `mid_long | shaped` (`14,970ms`, 129 עמ׳): 0 חריגות מוטציה, `contentPreserved=true`, 64/64 זהה לבסיס, דגלים משוחזרים ל-`false`.
+  - `mid_long | table` (`5,459ms`, 129 עמ׳): 0 חריגות מוטציה, `contentPreserved=true`, 64/64 זהה לבסיס, דגלים משוחזרים ל-`false`.
+- **V-3 + V-13 — מדידת חציון 3 ריצות מלאה (`/home/antigravity/imud-verify-v2/perf.sh "$PWD" 3`) — 18/18 ריצות `det=OK`, 6/6 זהות מלאה (64 תווים) לטבלת הבסיס, `contentPreserved=true`:**
+  - `no_long | shaped` (50 עמ׳): med **`6,494ms`** (`[6373,6494,7581]`, לפני `7,486ms` `--no-rec` / `56,734ms` ברירת מחדל), medRSS `381MB` / maxRSS `432MB` (`[381,356,432]`) · `layoutHash=dc1810c09c46df2013a55e4088fa19689e8bb6d37577628b7a45a99ddfcf62cd`, `modelSha=1ee8c981c6f4869f1cb03810dc5725a1860b02bbc7eca2687a6fd6ae072b6897`, `modelHash=6d5d4a938296af55095d36a38ca1aac9ca199f3263937610e30951fa1ad2a696`
+  - `no_long | table` (50 עמ׳): med **`2,942ms`** (`[2764,2942,2958]`, לפני `3,701ms`), medRSS `233MB` / maxRSS `238MB` (`[238,233,230]`) · `layoutHash=dc1810c09c46df2013a55e4088fa19689e8bb6d37577628b7a45a99ddfcf62cd`, `modelSha=aae6db7612fc2ba5e43beaca584fff5c91152fd9921744f553b567614e34a2c2`, `modelHash=891932e96985afae105850487258093a6b42d65d6b4e957efae33bc3621cf542`
+  - `mid_long | shaped` (129 עמ׳): med **`13,699ms`** (`[13455,14283,13699]`, לפני `17,710ms` `--no-rec`, −22.6%), medRSS `695MB` / maxRSS `820MB` (`[687,695,820]`) · `layoutHash=bf498be16a4b901034bfd4ad0e40536f9eac0876b6732743ffb9c196f2f81d34`, `modelSha=19a13caa9b6725187ece76ff8e867609f5bdf7467e2ab2bd2a50b31b4865a73f`, `modelHash=24adec57f75c3857a0daff1c3ee84874f5b6821f8c207060fd85636b4ad9025f`
+  - `mid_long | table` (129 עמ׳): med **`5,700ms`** (`[5690,5828,5700]`, לפני `7,767ms`, −26.6%), medRSS `452MB` / maxRSS `455MB` (`[452,444,455]`) · `layoutHash=4863d78487e9fee6c765f08151c210a4f48fbf89022290ed6d1fedd3df50d29c`, `modelSha=8c11a8b110d86a75d500bd92fe11084ed0ad89be6aeb58ab3f52576c4de6c567`, `modelHash=ea448b10194879991b9c8b4e2b915c802a70173ff2bef513869b9c9bc9ccab8a`
+  - `very_long | shaped` (658 עמ׳): med **`83,534ms`** (`[83534,82628,85504]`, לפני `104,322ms` `--no-rec`, **−20.8ש׳ / −19.9%**), medRSS **`2,466MB`** / maxRSS **`2,523MB`** (`[2466,2437,2523]`) · `layoutHash=b4f5159faf435eb630cab481fa358d4e55b2ac12de6afdb43895d9585d3c47a1`, `modelSha=2e0b29b843758a5af71efc00e9cf82c21c9818982dc4a0282a424dc7c1afe27e`, `modelHash=815d4c01346f1adf0cb58658aa747200872fcf3e90c16a0e89ec9fe488c89692`
+  - `very_long | table` (658 עמ׳): med **`28,042ms`** (`[28042,27770,29552]`, לפני `40,819ms`, **−12.8ש׳ / −31.3%**), medRSS `1,454MB` / maxRSS `1,517MB` (`[1449,1454,1517]`) · `layoutHash=bf890192c84ab99f83598df571226a6e473192806174dc3fc1737e7672c9d6cb`, `modelSha=bd924f11ebb40b846063a3bb75ade78dd17d84eb496f80efb729459afd3109b8`, `modelHash=5ea08cbce8f3dea6188d7090b40b6884b78035a353c321383ca5137ec8c4ac68`
+- **V-7:** לא נדרש (זהה-פלט; 6/6 חתימות זהות).
 
 ## 01.12.2026 — B-05: מטמון עיצוב ברמת המילה עם תעודת שקילות (`typography/shape-memo.js`) — דווח
 

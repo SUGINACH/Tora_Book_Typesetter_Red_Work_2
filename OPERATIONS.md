@@ -18,12 +18,12 @@
 | שם החתימה | הגדרה ומקור בקוד | מה היא מכסה |
 |---|---|---|
 | **`layoutHash`** | `r.layoutHash` (`red-build/src/engine/layout/dp-planner.js:531–546`, SHA-256, 64 תווי hex) | חלוקת המילים לטורים ומספר ההערות (`index`, `type`, `columns` words, `footnotes.length`, `sideNotes.length`). אינה מכסה מיקומי `x/y`, גדלים, גופנים, פוליו, כותרות או קישורים. |
-| **`modelSha`** | חתימת הרתמה `run.js` — SHA-256 מצטבר על `JSON.stringify(p)` של כל עמוד ב-`r.pageModel.pages`, ברצף (64 תווי hex ב-`verify-kit-v2`; v1 הדפיסה 16 תווים) | כל עמודי ה-`PageModel` כולל גאומטריה, מיקומים, גופנים, כותרות עליונות ופוליו. אינה מכסה את `pageModel.document`. |
-| **`modelHash`** | `r.modelHash` (`red-build/src/engine/core/pipeline.js:1671–1679`, SHA-256, 64 תווי hex; מוצג בסטטוס החי `🧬`) | כל עמודי `pageModel.pages` ואחריהם `JSON.stringify(pageModel.document)` (תיבות קישורי תוכן עניינים וסימניות). החתימה המקיפה ביותר להשוואת Node ↔ דפדפן (D-113). |
+| **`modelSha`** | `r.modelSha` (`red-build/src/engine/core/pipeline.js:1676–1703`, B-07; ברתמה `run.js` עם גיבוי לגרסאות קודמות) — SHA-256 מצטבר על `JSON.stringify(p)` של כל עמוד ב-`r.pageModel.pages`, ברצף (64 תווי hex) | כל עמודי ה-`PageModel` כולל גאומטריה, מיקומים, גופנים, כותרות עליונות ופוליו. אינה מכסה את `pageModel.document`. |
+| **`modelHash`** | `r.modelHash` (`red-build/src/engine/core/pipeline.js:1676–1703`, SHA-256, 64 תווי hex; מוצג בסטטוס החי `🧬`) | כל עמודי `pageModel.pages` ואחריהם `JSON.stringify(pageModel.document)` (תיבות קישורי תוכן עניינים וסימניות). החתימה המקיפה ביותר להשוואת Node ↔ דפדפן (D-113). |
 
 ### רתמת הייחוס (`verify-kit-v2`, D-142)
 
-- **מקור:** `verify-scripts-v2.zip` בשורש ענף התכניות `origin/docs/unified-final-goal-and-plan-20261129` (קומיט `48abf05`, sha256 `8196d6e1c222db3b60ae32f923e5912c4b62e8efdabeb81f47b67afa0d3d1f9a`). **אין למזג ענף זה לענף הביצוע** (מיזוגו מוחק את `audits/*`).
+- **מקור:** `verify-scripts-v2.zip` בשורש ענף התכניות `origin/docs/unified-final-goal-and-plan-20261129` (קומיט `fb2d7b2`, sha256 `6d0250c90e85c3b2c3ac89c1b7808e7e38a2824f1222fb568a6c4ac2f0fbaf90`; עדכון מ-`48abf05`: `run.js` צורך `r.modelSha` מהמנוע בלי סריאליזציה כפולה לפי B-07). **אין למזג ענף זה לענף הביצוע** (מיזוגו מוחק את `audits/*`).
 - **שימוש (מחוץ לריפו בלבד):**
   ```bash
   REPO=$(git rev-parse --show-toplevel)

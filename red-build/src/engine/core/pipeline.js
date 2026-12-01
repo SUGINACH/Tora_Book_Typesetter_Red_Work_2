@@ -1670,6 +1670,38 @@ function _typesetCore(rawText, settingsIn, env = {}) {
     }
   }
 
+  // **B-05 (CHECKLIST שלב 0, 30.11) + B-07 (שלב B, 01.12):** חישוב modelSha (עמודים בלבד)
+  // ו-modelHash (עמודים ואחריהם model.document) במעבר JSON.stringify אחד על כל עמוד.
+  // כש-crypto.Hash תומך ב-.copy() (Node ושימת הדפדפן הזורמת) גם דחיסת ה-SHA-256 רצה פעם אחת בלבד.
+  let modelSha = null;
+  let modelHash = null;
+  {
+    const cryptoMod = require('crypto');
+    const hPages = cryptoMod.createHash('sha256');
+    const canCopy = typeof hPages.copy === 'function';
+    const hFull = canCopy ? null : cryptoMod.createHash('sha256');
+    for (const p of pageModelResult.model.pages) {
+      const s = JSON.stringify(p);
+      hPages.update(s);
+      if (hFull) hFull.update(s);
+    }
+    const doc = pageModelResult.model.document;
+    if (canCopy) {
+      const hDoc = doc ? hPages.copy() : null;
+      modelSha = hPages.digest('hex');
+      if (hDoc) {
+        hDoc.update(JSON.stringify(doc));
+        modelHash = hDoc.digest('hex');
+      } else {
+        modelHash = modelSha;
+      }
+    } else {
+      modelSha = hPages.digest('hex');
+      if (doc) hFull.update(JSON.stringify(doc));
+      modelHash = hFull.digest('hex');
+    }
+  }
+
   return {
     metadata, tokens, pages, ledger, events: eventLog,
     toc, numbers,
@@ -1680,20 +1712,8 @@ function _typesetCore(rawText, settingsIn, env = {}) {
     contentHashIn: hashIn,
     contentPreserved,
     layoutHash: finalHash,
-    // **B-05 (CHECKLIST שלב 0, 30.11 — חתימה שמכסה גאומטריה):** layoutHash מכסה
-    // רק את חלוקת המילים לטורים ומספר ההערות (canonPages) — לא מיקומים, גדלים,
-    // גופנים, כותרות וקישורים; הסתמכות עליו לבדו אינה מוכיחה זהות גיאומטרית.
-    // modelHash = ‏SHA-256 ‏מצטבר על ה-PageModel המלא עמוד-עמוד (אותה נוסחה
-    // כמו run.js של ה-verify — ההשוואה בין הצדדים חלקה). layoutHash נשאר לצדו.
-    modelHash: (() => {
-      const h = require('crypto').createHash('sha256');
-      for (const p of pageModelResult.model.pages) h.update(JSON.stringify(p));
-      // **B-02:** גם מסמך-העל (תיבות קישורי ת״ע/סימניות) — עמוד-עמוד לבדו היה
-      // עיוור לתיבות הקישור (הן ב-model.document, לא בדפים); כך שינוי תיבות
-      // בלבד נראה ב-modelHash ורק בו (layoutHash לא מושפע — כמקורב).
-      if (pageModelResult.model.document) h.update(JSON.stringify(pageModelResult.model.document));
-      return h.digest('hex');
-    })(),
+    modelSha,
+    modelHash,
     plannedLayoutHash: planned.hash,
     geometryNeutralVerified,
     ornaments: ornamentPass,

@@ -49,11 +49,11 @@ const BUNDLES = [
   }
 ];
 
-// ---------- שימת SHA-256 סינכרונית (ללא WebCrypto הא־סינכרוני) ----------
+// ---------- שימת SHA-256 סינכרונית זורמת (O(1) זיכרון, עם .copy(), ללא WebCrypto א-סינכרוני) ----------
 const SHA256_SHIM = `
 var __crypto = (function () {
   'use strict';
-  var K = [
+  var K = new Int32Array([
     0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
     0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
     0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
@@ -62,70 +62,129 @@ var __crypto = (function () {
     0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
     0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
     0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2
-  ];
-  function rotr(x, n) { return (x >>> n) | (x << (32 - n)); }
-  function utf8Bytes(str) {
-    var out = [], i = 0;
-    while (i < str.length) {
-      var c = str.codePointAt(i);
-      if (c < 0x80) out.push(c);
-      else if (c < 0x800) out.push(0xc0 | (c >> 6), 0x80 | (c & 63));
-      else if (c < 0x10000) out.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));
-      else out.push(0xf0 | (c >> 18), 0x80 | ((c >> 12) & 63), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));
-      i += c > 0xffff ? 2 : 1;
+  ]);
+  var W = new Int32Array(64);
+  function compress(H, buf, base) {
+    var t, off;
+    for (t = 0; t < 16; t++) {
+      off = base + (t << 2);
+      W[t] = (buf[off] << 24) | (buf[off + 1] << 16) | (buf[off + 2] << 8) | buf[off + 3];
     }
-    return out;
+    for (t = 16; t < 64; t++) {
+      var w15 = W[t - 15], w2 = W[t - 2];
+      var s0 = ((w15 >>> 7) | (w15 << 25)) ^ ((w15 >>> 18) | (w15 << 14)) ^ (w15 >>> 3);
+      var s1 = ((w2 >>> 17) | (w2 << 15)) ^ ((w2 >>> 19) | (w2 << 13)) ^ (w2 >>> 10);
+      W[t] = (W[t - 16] + s0 + W[t - 7] + s1) | 0;
+    }
+    var a=H[0],b=H[1],c=H[2],d=H[3],e=H[4],f=H[5],g=H[6],h=H[7];
+    for (t = 0; t < 64; t++) {
+      var S1 = ((e >>> 6) | (e << 26)) ^ ((e >>> 11) | (e << 21)) ^ ((e >>> 25) | (e << 7));
+      var ch = (e & f) ^ (~e & g);
+      var t1 = (h + S1 + ch + K[t] + W[t]) | 0;
+      var S0 = ((a >>> 2) | (a << 30)) ^ ((a >>> 13) | (a << 19)) ^ ((a >>> 22) | (a << 10));
+      var mj = (a & b) ^ (a & c) ^ (b & c);
+      var t2 = (S0 + mj) | 0;
+      h=g; g=f; f=e; e=(d + t1)|0; d=c; c=b; b=a; a=(t1 + t2)|0;
+    }
+    H[0]=(H[0]+a)|0; H[1]=(H[1]+b)|0; H[2]=(H[2]+c)|0; H[3]=(H[3]+d)|0;
+    H[4]=(H[4]+e)|0; H[5]=(H[5]+f)|0; H[6]=(H[6]+g)|0; H[7]=(H[7]+h)|0;
   }
-  function sha256Hex(str) {
-    var msg = utf8Bytes(str);
-    var bitLen = msg.length * 8;
-    msg.push(0x80);
-    while (msg.length % 64 !== 56) msg.push(0);
-    for (var i = 7; i >= 0; i--) msg.push(Math.floor(bitLen / Math.pow(2, i * 8)) & 0xff);
-    var H = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
-    var w = new Array(64);
-    for (var blk = 0; blk < msg.length; blk += 64) {
-      for (var t = 0; t < 16; t++) {
-        w[t] = (msg[blk + t * 4] << 24) | (msg[blk + t * 4 + 1] << 16) | (msg[blk + t * 4 + 2] << 8) | msg[blk + t * 4 + 3];
-      }
-      for (t = 16; t < 64; t++) {
-        var s0 = rotr(w[t-15],7) ^ rotr(w[t-15],18) ^ (w[t-15] >>> 3);
-        var s1 = rotr(w[t-2],17) ^ rotr(w[t-2],19) ^ (w[t-2] >>> 10);
-        w[t] = (w[t-16] + s0 + w[t-7] + s1) | 0;
-      }
-      var a=H[0],b=H[1],c=H[2],d=H[3],e=H[4],f=H[5],g=H[6],h=H[7];
-      for (t = 0; t < 64; t++) {
-        var S1 = rotr(e,6) ^ rotr(e,11) ^ rotr(e,25);
-        var ch = (e & f) ^ (~e & g);
-        var t1 = (h + S1 + ch + K[t] + w[t]) | 0;
-        var S0 = rotr(a,2) ^ rotr(a,13) ^ rotr(a,22);
-        var mj = (a & b) ^ (a & c) ^ (b & c);
-        var t2 = (S0 + mj) | 0;
-        h=g; g=f; f=e; e=(d + t1)|0; d=c; c=b; b=a; a=(t1 + t2)|0;
-      }
-      H[0]=(H[0]+a)|0; H[1]=(H[1]+b)|0; H[2]=(H[2]+c)|0; H[3]=(H[3]+d)|0;
-      H[4]=(H[4]+e)|0; H[5]=(H[5]+f)|0; H[6]=(H[6]+g)|0; H[7]=(H[7]+h)|0;
+  function makeHasher(initH, initBuf, initBufLen, initTotal) {
+    var H = initH ? new Int32Array(initH) : new Int32Array([
+      0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19
+    ]);
+    var buf = new Uint8Array(64);
+    if (initBuf && initBufLen > 0) buf.set(initBuf.subarray(0, initBufLen));
+    var bufLen = initBufLen || 0;
+    var totalBytes = initTotal || 0;
+    function pushByte(byte) {
+      buf[bufLen++] = byte;
+      totalBytes++;
+      if (bufLen === 64) { compress(H, buf, 0); bufLen = 0; }
     }
-    var hex = '';
-    for (i = 0; i < 8; i++) hex += (H[i] >>> 0).toString(16).padStart(8, '0');
-    return hex;
+    return {
+      update: function (input, enc) {
+        if (input instanceof Uint8Array || ArrayBuffer.isView(input)) {
+          var u8 = (input instanceof Uint8Array) ? input : new Uint8Array(input.buffer, input.byteOffset, input.byteLength);
+          var pos = 0, len = u8.length;
+          totalBytes += len;
+          if (bufLen > 0) {
+            var take = 64 - bufLen;
+            if (len < take) { buf.set(u8, bufLen); bufLen += len; return this; }
+            buf.set(u8.subarray(0, take), bufLen);
+            compress(H, buf, 0);
+            bufLen = 0;
+            pos = take;
+          }
+          while (pos + 64 <= len) { compress(H, u8, pos); pos += 64; }
+          if (pos < len) { buf.set(u8.subarray(pos), 0); bufLen = len - pos; }
+          return this;
+        }
+        var str = typeof input === 'string' ? input : String(input);
+        var slen = str.length;
+        if (enc === 'latin1' || enc === 'binary') {
+          for (var k = 0; k < slen; k++) pushByte(str.charCodeAt(k) & 0xff);
+          return this;
+        }
+        for (var i = 0; i < slen; i++) {
+          var c = str.charCodeAt(i);
+          if (c < 0x80) {
+            buf[bufLen++] = c;
+            totalBytes++;
+            if (bufLen === 64) { compress(H, buf, 0); bufLen = 0; }
+          } else if (c < 0x800) {
+            pushByte(0xc0 | (c >> 6));
+            pushByte(0x80 | (c & 63));
+          } else if (c >= 0xd800 && c <= 0xdbff && i + 1 < slen) {
+            var lo = str.charCodeAt(i + 1);
+            if (lo >= 0xdc00 && lo <= 0xdfff) {
+              var cp = 0x10000 + ((c - 0xd800) << 10) + (lo - 0xdc00);
+              i++;
+              pushByte(0xf0 | (cp >> 18));
+              pushByte(0x80 | ((cp >> 12) & 63));
+              pushByte(0x80 | ((cp >> 6) & 63));
+              pushByte(0x80 | (cp & 63));
+            } else {
+              pushByte(0xef); pushByte(0xbf); pushByte(0xbd);
+            }
+          } else if (c >= 0xd800 && c <= 0xdfff) {
+            pushByte(0xef); pushByte(0xbf); pushByte(0xbd);
+          } else {
+            pushByte(0xe0 | (c >> 12));
+            pushByte(0x80 | ((c >> 6) & 63));
+            pushByte(0x80 | (c & 63));
+          }
+        }
+        return this;
+      },
+      copy: function () { return makeHasher(H, buf, bufLen, totalBytes); },
+      digest: function (enc) {
+        var hi = Math.floor(totalBytes / 0x20000000) >>> 0;
+        var lo = ((totalBytes & 0x1fffffff) << 3) >>> 0;
+        buf[bufLen++] = 0x80;
+        if (bufLen > 56) {
+          while (bufLen < 64) buf[bufLen++] = 0;
+          compress(H, buf, 0);
+          bufLen = 0;
+        }
+        while (bufLen < 56) buf[bufLen++] = 0;
+        buf[56] = (hi >>> 24) & 0xff; buf[57] = (hi >>> 16) & 0xff; buf[58] = (hi >>> 8) & 0xff; buf[59] = hi & 0xff;
+        buf[60] = (lo >>> 24) & 0xff; buf[61] = (lo >>> 16) & 0xff; buf[62] = (lo >>> 8) & 0xff; buf[63] = lo & 0xff;
+        compress(H, buf, 0);
+        bufLen = 0;
+        var hex = '';
+        for (var i = 0; i < 8; i++) hex += (H[i] >>> 0).toString(16).padStart(8, '0');
+        if (enc === 'binary' || enc === 'latin1') {
+          var b = '';
+          for (i = 0; i < 64; i += 2) b += String.fromCharCode(parseInt(hex.slice(i, i + 2), 16));
+          return b;
+        }
+        return hex;
+      }
+    };
   }
   return {
-    createHash: function () {
-      var parts = [];
-      return {
-        update: function (s) { parts.push(String(s)); return this; },
-        digest: function (enc) {
-          var hex = sha256Hex(parts.join(''));
-          if (enc === 'binary' || enc === 'latin1') {
-            var b = '';
-            for (var i = 0; i < 64; i += 2) b += String.fromCharCode(parseInt(hex.slice(i, i + 2), 16));
-            return b;
-          }
-          return hex; // ברירת מחדל + 'hex'
-        }
-      };
-    }
+    createHash: function () { return makeHasher(); }
   };
 })();
 `;
