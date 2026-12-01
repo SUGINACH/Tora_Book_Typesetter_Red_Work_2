@@ -219,7 +219,7 @@
   "c09": "C-09/D-131: שכבת ברירות מחדל אחת — 52 ברירות מחדל עודכנו לערכי האתר, נוספו מפתחות לערכים שנקראו רק מ-_imudRaw"
  },
  "counts": {
-  "settings": 313,
+  "settings": 314,
   "auditRows": 253,
   "legacyDefaults": 265,
   "dispositionEntries": 185,
@@ -9640,6 +9640,34 @@
    "importEvidence": "",
    "nonDefault": false,
    "consumers": "layout/notes-model, core/materialize",
+   "readBy": "",
+   "affects": "YES"
+  },
+  {
+   "id": "pdf-note-links",
+   "control": "chk-pdf-note-links",
+   "panel": "הערות שוליים וסיום",
+   "panelKey": "NOTES",
+   "label": "קישורי סמן הערה ↔ ההערה ב-PDF",
+   "type": "bool",
+   "default": true,
+   "options": [],
+   "min": null,
+   "max": null,
+   "step": null,
+   "note": "D-12 / N-5: קישורים לחיצים הלוך-חזור ב-PDF בין סמן ההערה בגוף לסמן ההערה ברשימה (בעמודי הערות-שוליים); מחושב בייצוא מה-PageModel — העימוד והחתימות אינם משתנים",
+   "element": {
+    "code": "notes",
+    "name": "מערכת ההערות",
+    "description": "מיקום, מספור, מדידה, פיצול וגופני ההערות."
+   },
+   "description": "קישורי סמן הערה ↔ ההערה ב-PDF: D-12 / N-5: קישורים לחיצים הלוך-חזור ב-PDF בין סמן ההערה בגוף לסמן ההערה ברשימה (בעמודי הערות-שוליים); מחושב בייצוא מה-PageModel — העימוד והחתימות אינם משתנים",
+   "history": "D-12 (01.12.2026): קישורים לחיצים הלוך-חזור ב-PDF בין סמן ההערה בגוף לסמן ברשימת ההערות; מחושב בייצוא מה-PageModel בלבד (החתימות אינן משתנות); ברירת מחדל פעילה",
+   "legacyKeys": [],
+   "importedValue": "",
+   "importEvidence": "",
+   "nonDefault": false,
+   "consumers": "output/export-api",
    "readBy": "",
    "affects": "YES"
   }

@@ -1157,7 +1157,12 @@ function writePdf(opts) {
         // D-151: מלבן הקישור עובר את אותה הקטנה כמו התוכן (s·p + d); בלי הקטנה — זהה.
         const x1 = link.x * PX_TO_PT * scS + scDx, y1 = (hPt - (link.y + link.h) * PX_TO_PT) * scS + scDy;
         const x2 = (link.x + link.w) * PX_TO_PT * scS + scDx, y2 = (hPt - link.y * PX_TO_PT) * scS + scDy;
-        pdf.put(ids[j], `<< /Type /Annot /Subtype /Link /Rect [${round2(x1)} ${round2(y1)} ${round2(x2)} ${round2(y2)}] /Border [0 0 0] /Dest [${pageIds[link.targetPage]} 0 R /XYZ null null null] >>`);
+        // **D-12 (N-5):** יעד עם גובה (XYZ top) — קישורי הערות גוללים אל נקודת
+        // היעד גם באותו עמוד; בלי targetY — יעד עמוד, כמו קישורי תוכן-העניינים.
+        const destY = link.targetY != null
+          ? ` ${round2((hPt - link.targetY * PX_TO_PT) * scS + scDy)}`
+          : ' null';
+        pdf.put(ids[j], `<< /Type /Annot /Subtype /Link /Rect [${round2(x1)} ${round2(y1)} ${round2(x2)} ${round2(y2)}] /Border [0 0 0] /Dest [${pageIds[link.targetPage]} 0 R /XYZ null${destY} null] >>`);
       });
     }
     void linkCursor;

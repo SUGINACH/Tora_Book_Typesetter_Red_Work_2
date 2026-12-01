@@ -142,6 +142,80 @@ function exportPdf(text, settingsIn, fontBytes, fontName, env) {
 }
 
 /**
+ * **D-12 (N-5): קישורי הערות הלוך-חזור ב-PDF** — מחושבים כאן, בייצוא,
+ * מה-PageModel בלבד (בלי לשנות את המודל — V-3 נשאר 6/6; רק ה-PDF משתנה).
+ * סמן בגוף ← ראש ההערה ברשימה; סמן ברשימה ← הסמן בגוף.
+ * הצמדה: בכל עמוד, ההערות השורשיות (בלי continuationOf — המשך הערה מפוצלת
+ * אינו נושא סמן משלו) מול מילות הסמן בגוף (דגל mk) — לפי טקסט הסמן
+ * ולפי סדר ההופעה במסמך; אי-התאמה ⇒ אין קישור לאותו זיווג (נספר ב-info,
+ * השמטה מוצהרת). מלבני הקישור עוברים בכותב את טרנספורמציית 17×24 (D-151)
+ * כמו קישורי תוכן-העניינים.
+ * @param {Array} pages — עמודי הכותב (אותן שורות/הערות שמצוירות בפועל)
+ */
+function noteLinksFromModel(pages) {
+  const links = [];
+  let skipped = 0;
+  const norm = (s) => String(s == null ? '' : s).replace(/[\u200e\u200f\u00a0\uE000]/g, '').trim();
+  const rectOf = (w, baseY, fallbackSizePt) => {
+    if (!w || baseY == null || !(w.w > 0) || w.x == null) return null;
+    const sizePx = (w.sizePt || fallbackSizePt || 9) * (96 / 72);
+    return { x: w.x, y: baseY - sizePx, w: w.w, h: sizePx };
+  };
+  // בסיס השורה כמו בכותב (pdf-writer emitLines): מילה ללא baselineY משלה —
+  // בסיס השורה, ובהיעדרו נגזר מתיבת השורה (half-leading + ascent).
+  const lineBaseOf = (ln) => (ln && ln.baselineY != null)
+    ? ln.baselineY
+    : (ln ? ln.y + ln.h - (ln.sizePt || 9) * (96 / 72) * 0.78 : null);
+  // איסוף גלובלי בסדר מסמך: הסמנים בגוף (mk) וההערות השורשיות (בלי
+  // continuationOf — המשך הערה מפוצלת אינו נושא זיווג משלו). בפריסת
+  // body-first הערה יכולה להיפול בעמוד שאחרי הסמן שלה — הזיווג הוא
+  // גלובלי, לפי סדר ההופעה ולפי טקסט הסמן; אי-התאמה ⇒ אין קישור (נספר).
+  const bodyMarkers = [];
+  const roots = [];
+  for (let i = 0; i < pages.length; i++) {
+    const pg = pages[i];
+    if (!pg) continue;
+    const collect = (lines) => {
+      for (const ln of lines || []) {
+        const lb = lineBaseOf(ln);
+        for (const w of (ln && ln.words) || []) {
+          if (w && w.mk && !w.img) bodyMarkers.push({ w, base: w.baselineY != null ? w.baselineY : lb, page: i });
+        }
+      }
+    };
+    if (pg.spanning) collect(pg.spanning.lines);
+    collect(pg.lines);
+    if (Array.isArray(pg.footnotes)) {
+      for (const n of pg.footnotes) {
+        if (n && n.continuationOf == null) roots.push({ n, page: i });
+      }
+    }
+  }
+  const used = new Set();
+  for (const { n, page: np } of roots) {
+    const want = norm(n.marker);
+    let bi = -1;
+    for (let k = 0; k < bodyMarkers.length; k++) {
+      if (!used.has(k) && norm(bodyMarkers[k].w.text) === want) { bi = k; break; }
+    }
+    const bm = bi >= 0 ? bodyMarkers[bi] : null;
+    const lm = (n.words || []).find((w) => w && w.mk);
+    const rectB = bm ? rectOf(bm.w, bm.base, 9) : null;
+    const rectL = lm ? rectOf(lm, lm.baselineY != null ? lm.baselineY : n.baselineY, 9) : null;
+    if (bm && rectB && rectL) {
+      used.add(bi);
+      // גוף ← רשימה: היעד בראש ההערה; רשימה ← גוף: היעד בראש הסמן בגוף
+      links.push({ page: bm.page, x: rectB.x, y: rectB.y, w: rectB.w, h: rectB.h, targetPage: np, targetY: n.y != null ? n.y : rectL.y });
+      links.push({ page: np, x: rectL.x, y: rectL.y, w: rectL.w, h: rectL.h, targetPage: bm.page, targetY: rectB.y });
+    } else {
+      skipped++;
+    }
+  }
+  return { links, skipped };
+}
+
+
+/**
  * **פרוסה 5 (§4 — PDF מה-PageModel בלבד):** הסרת העימוד השני מנתיב ה-PDF.
  * הכותב צורך את **אותו PageModel** שה-DOM וה-HTML צורכים — אין typeset,
  * אין Parser/Planner, אין מדידה, אין חלוקת הערות, אין החלטות מיקום: כל
@@ -459,6 +533,10 @@ function exportPdfFromModel(model, settingsIn, fontBytes, fontName, opts = {}) {
     // ---- סימניות וקישורים: מהמודל (נבנו בבונה מהטוקנים/החותמות) ----
     const outline = (model.document && model.document.outline) || [];
     const tocLinks = (model.document && model.document.tocLinks) || [];
+    // **D-12 (N-5): קישורי הערות הלוך-חזור** — מחושבים כאן מעמודי הכותב (בלי
+    // לשנות את המודל). מופעלים כברירת מחדל; היעדר זיווג סמן↔הערה נספר ב-info.
+    const noteRes = settings['pdf-note-links'] !== false ? noteLinksFromModel(pages) : { links: [], skipped: 0 };
+    const allLinks = tocLinks.concat(noteRes.links);
     // **T7.3/T73-F2 (30.11 — גודל עמוד הייצוא מהמודל; תצוגה=ייצוא):** ה-PageModel
     // הוא מקור האמת היחיד לגאומטריה וההקרנות אינן מחליטות. עד כאן נגזר מ-
     // settings['page-size'] בלבד: תחת פרופיל IMUD הפריסה קבועה A4 (imud-geometry)
@@ -476,7 +554,7 @@ function exportPdfFromModel(model, settingsIn, fontBytes, fontName, opts = {}) {
       pages, pageSizeMm, outputScale,
       font: fontForWriter, font2: fontForWriter2, font3: fontForWriter3,
       font4: fontForWriter4, font5: fontForWriter5, font6: fontForWriter6,
-      extraFonts, settings, outline, tocLinks,
+      extraFonts, settings, outline, tocLinks: allLinks,
       // **שלב F:** גופני glyph מעוצבים (אופט-אין — ריק בברירת המחדל)
       shapedFonts: shapedFontsForWriter,
       // **D-121 (הכרעה #4):** תמונות מסמך — assetId → JPEG (הוכן ב-Worker)
@@ -487,6 +565,7 @@ function exportPdfFromModel(model, settingsIn, fontBytes, fontName, opts = {}) {
       info: {
         pages: pages.length, glyphs: subset.kept, fontBytes: subset.bytes.length,
         outline: outline.length, tocLinks: tocLinks.length,
+        noteLinks: noteRes.links.length, noteLinksSkipped: noteRes.skipped,
         geometryHash: model.geometryHash || null,
         outlineItems: outline,
         tocLinkTargets: tocLinks.map(l => l.targetPage),
