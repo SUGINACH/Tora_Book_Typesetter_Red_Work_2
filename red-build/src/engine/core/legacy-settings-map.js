@@ -149,9 +149,10 @@ const DISPOSITIONS = {
   // (legacy-imud-flow): ‏ensureOddPageStart כללי (הליכה על הסדר הסופי לפני
   // עמוד פתיחת-מקטע מסומן שנוחת בגב) + המונה האוטומטי והאיפוס (autoSimanH2/
   // resetSimanOnH1) — היו קיימים ב-flow אך סומנו בטעות כ-removed.
-  'odd-h0': { kind: 'ui-state', reason: 'פתיחת H0 בעמוד אי-זוגי — ensureOddPageStart של המקור, מיושם בהרכבת ה-legacy (עמוד ריק לפני פתיחת מקטע בגב) — S4.20', issue: 'EXT-15' },
-  'odd-h1': { kind: 'ui-state', reason: 'פתיחת H1 בעמוד אי-זוגי — כמו odd-h0 (החליף את המקרה הפרטי של שער-המשנה) — S4.20', issue: 'EXT-15' },
-  'odd-h2': { kind: 'ui-state', reason: 'פתיחת H2 בעמוד אי-זוגי — ברירת המחדל של המקור כבויה — S4.20', issue: 'EXT-15' },
+  // **D-01 (H-6):** «התחלה בעמוד אי-זוגי» — מפתחות רשומים odd-start-* (עד כאן נקראו מה-raw).
+  'odd-h0': { kind: 'mapped', to: 'odd-start-h0', transform: (v) => v !== false && v !== 'false', reason: 'D-01: פתיחת H0 בעמוד אי-זוגי — מפתח רשום (ensureOddPageStart של המקור)' },
+  'odd-h1': { kind: 'mapped', to: 'odd-start-h1', transform: (v) => v !== false && v !== 'false', reason: 'D-01: פתיחת H1 בעמוד אי-זוגי — מפתח רשום' },
+  'odd-h2': { kind: 'mapped', to: 'odd-start-h2', transform: (v) => v === true || v === 'true', reason: 'D-01: פתיחת H2 בעמוד אי-זוגי — מפתח רשום (כבוי במקור)' },
   // **D-09 (H-2):** «סימן» — מפתחות רשומים; עד כאן נקראו מ-_imudRaw בלבד.
   'h2-auto-siman': { kind: 'mapped', to: 'siman-enabled', transform: (v) => v !== false && v !== 'false', reason: 'D-09: «סימן» אוטומטי (א-ב-ג) — מפתח רשום' },
   'h2-reset-siman': { kind: 'mapped', to: 'siman-reset-on-part', transform: (v) => v !== false && v !== 'false', reason: 'D-09: איפוס מונה הסימנים בכל חלק — מפתח רשום' },

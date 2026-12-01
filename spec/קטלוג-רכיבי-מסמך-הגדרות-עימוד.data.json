@@ -219,7 +219,7 @@
   "c09": "C-09/D-131: שכבת ברירות מחדל אחת — 52 ברירות מחדל עודכנו לערכי האתר, נוספו מפתחות לערכים שנקראו רק מ-_imudRaw"
  },
  "counts": {
-  "settings": 303,
+  "settings": 307,
   "auditRows": 253,
   "legacyDefaults": 265,
   "dispositionEntries": 185,
@@ -9342,6 +9342,118 @@
    "consumers": "layout/structural-stamps",
    "readBy": "",
    "affects": "YES"
+  },
+  {
+   "id": "odd-start-h0",
+   "control": "chk-odd-h0",
+   "panel": "רשת העמוד ומספור",
+   "panelKey": "GRID",
+   "label": "הקדמה (H0) — התחלה בעמוד אי-זוגי",
+   "type": "bool",
+   "default": true,
+   "options": [],
+   "min": null,
+   "max": null,
+   "step": null,
+   "note": "D-01: פתיחת הקדמה (H0) בעמוד אי-זוגי — odd-h0 של המקור",
+   "element": {
+    "code": "count-blank-pages",
+    "name": "count-blank-pages",
+    "description": "D-125 (הרחבה לעמודים ריקים): עמודי PG-06 (החדרות אי-זוגיות) נספרים כברירת מחדל; הצגת הגיליון ב-show-folio-blank"
+   },
+   "description": "הקדמה (H0) — התחלה בעמוד אי-זוגי: D-01: פתיחת הקדמה (H0) בעמוד אי-זוגי — odd-h0 של המקור",
+   "history": "D-01 (01.12.2026): נוסף לקטלוג — «התחלה בעמוד אי-זוגי» לכל פריט פותח (H-6, D-124ד); ברירת מחדל = המקור",
+   "legacyKeys": [],
+   "importedValue": "",
+   "importEvidence": "",
+   "nonDefault": false,
+   "consumers": "decoration/toc-builder",
+   "readBy": "",
+   "affects": "YES"
+  },
+  {
+   "id": "odd-start-h1",
+   "control": "chk-odd-h1",
+   "panel": "רשת העמוד ומספור",
+   "panelKey": "GRID",
+   "label": "חלק / שער משנה (H1) — התחלה בעמוד אי-זוגי",
+   "type": "bool",
+   "default": true,
+   "options": [],
+   "min": null,
+   "max": null,
+   "step": null,
+   "note": "D-01: פתיחת חלק (H1) בעמוד אי-זוגי — שער המשנה כשמוצג, אחרת עמוד הפתיחה (odd-h1 של המקור)",
+   "element": {
+    "code": "count-blank-pages",
+    "name": "count-blank-pages",
+    "description": "D-125 (הרחבה לעמודים ריקים): עמודי PG-06 (החדרות אי-זוגיות) נספרים כברירת מחדל; הצגת הגיליון ב-show-folio-blank"
+   },
+   "description": "חלק / שער משנה (H1) — התחלה בעמוד אי-זוגי: D-01: פתיחת חלק (H1) בעמוד אי-זוגי — שער המשנה כשמוצג, אחרת עמוד הפתיחה (odd-h1 של המקור)",
+   "history": "D-01 (01.12.2026): נוסף לקטלוג — «התחלה בעמוד אי-זוגי» לכל פריט פותח (H-6, D-124ד); ברירת מחדל = המקור",
+   "legacyKeys": [],
+   "importedValue": "",
+   "importEvidence": "",
+   "nonDefault": false,
+   "consumers": "decoration/toc-builder",
+   "readBy": "",
+   "affects": "YES"
+  },
+  {
+   "id": "odd-start-h2",
+   "control": "chk-odd-h2",
+   "panel": "רשת העמוד ומספור",
+   "panelKey": "GRID",
+   "label": "H2 — התחלה בעמוד אי-זוגי",
+   "type": "bool",
+   "default": false,
+   "options": [],
+   "min": null,
+   "max": null,
+   "step": null,
+   "note": "D-01: פתיחת H2 (עמוד פתיחת-סימן) בעמוד אי-זוגי — כבוי במקור (odd-h2)",
+   "element": {
+    "code": "count-blank-pages",
+    "name": "count-blank-pages",
+    "description": "D-125 (הרחבה לעמודים ריקים): עמודי PG-06 (החדרות אי-זוגיות) נספרים כברירת מחדל; הצגת הגיליון ב-show-folio-blank"
+   },
+   "description": "H2 — התחלה בעמוד אי-זוגי: D-01: פתיחת H2 (עמוד פתיחת-סימן) בעמוד אי-זוגי — כבוי במקור (odd-h2)",
+   "history": "D-01 (01.12.2026): נוסף לקטלוג — «התחלה בעמוד אי-זוגי» לכל פריט פותח (H-6, D-124ד); ברירת מחדל = המקור",
+   "legacyKeys": [],
+   "importedValue": "",
+   "importEvidence": "",
+   "nonDefault": false,
+   "consumers": "decoration/toc-builder",
+   "readBy": "",
+   "affects": "YES"
+  },
+  {
+   "id": "odd-start-toc",
+   "control": "chk-odd-toc",
+   "panel": "רשת העמוד ומספור",
+   "panelKey": "GRID",
+   "label": "תוכן עניינים — התחלה בעמוד אי-זוגי",
+   "type": "bool",
+   "default": false,
+   "options": [],
+   "min": null,
+   "max": null,
+   "step": null,
+   "note": "D-01: פתיחת תוכן עניינים (כללי ומפורט) בעמוד אי-זוגי — כבוי, כמו היום",
+   "element": {
+    "code": "count-blank-pages",
+    "name": "count-blank-pages",
+    "description": "D-125 (הרחבה לעמודים ריקים): עמודי PG-06 (החדרות אי-זוגיות) נספרים כברירת מחדל; הצגת הגיליון ב-show-folio-blank"
+   },
+   "description": "תוכן עניינים — התחלה בעמוד אי-זוגי: D-01: פתיחת תוכן עניינים (כללי ומפורט) בעמוד אי-זוגי — כבוי, כמו היום",
+   "history": "D-01 (01.12.2026): נוסף לקטלוג — «התחלה בעמוד אי-זוגי» לכל פריט פותח (H-6, D-124ד); ברירת מחדל = המקור",
+   "legacyKeys": [],
+   "importedValue": "",
+   "importEvidence": "",
+   "nonDefault": false,
+   "consumers": "decoration/toc-builder",
+   "readBy": "",
+   "affects": "YES"
   }
  ],
  "dispositions": [
@@ -9480,24 +9592,24 @@
   },
   {
    "key": "odd-h0",
-   "kind": "ui-state",
-   "target": "",
-   "reason": "פתיחת H0 בעמוד אי-זוגי — ensureOddPageStart של המקור, מיושם בהרכבת ה-legacy (עמוד ריק לפני פתיחת מקטע בגב) — S4.20",
-   "issue": "EXT-15"
+   "kind": "mapped",
+   "target": "odd-start-h0",
+   "reason": "D-01: פתיחת H0 בעמוד אי-זוגי — מפתח רשום (ensureOddPageStart של המקור)",
+   "issue": ""
   },
   {
    "key": "odd-h1",
-   "kind": "ui-state",
-   "target": "",
-   "reason": "פתיחת H1 בעמוד אי-זוגי — כמו odd-h0 (החליף את המקרה הפרטי של שער-המשנה) — S4.20",
-   "issue": "EXT-15"
+   "kind": "mapped",
+   "target": "odd-start-h1",
+   "reason": "D-01: פתיחת H1 בעמוד אי-זוגי — מפתח רשום",
+   "issue": ""
   },
   {
    "key": "odd-h2",
-   "kind": "ui-state",
-   "target": "",
-   "reason": "פתיחת H2 בעמוד אי-זוגי — ברירת המחדל של המקור כבויה — S4.20",
-   "issue": "EXT-15"
+   "kind": "mapped",
+   "target": "odd-start-h2",
+   "reason": "D-01: פתיחת H2 בעמוד אי-זוגי — מפתח רשום (כבוי במקור)",
+   "issue": ""
   },
   {
    "key": "h2-auto-siman",

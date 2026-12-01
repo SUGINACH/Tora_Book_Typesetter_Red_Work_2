@@ -78,6 +78,14 @@ const registry = [
   K('show-folio-shaar-back', 'bool', false, P.GRID, 'chk-show-folio-shaar-back', ['decoration/folio'], 'fx:show-folio-shaar-back', { note: 'D-125 בחירה (2): הצגת מספר העמוד בשער אחורי — חלה רק כשנספר (count-shaar-back-pages)' }),
   K('show-folio-shaar-sub', 'bool', false, P.GRID, 'chk-show-folio-shaar-sub', ['decoration/folio'], 'fx:show-folio-shaar-sub', { note: 'D-125 בחירה (2): הצגת מספר העמוד בשער-משנה — ברירת המחדל אינה מציגה (שינוי מכוון; בפרופיל IMUD הוצג עד כאן)' }),
   K('show-folio-blank', 'bool', false, P.GRID, 'chk-show-folio-blank', ['decoration/folio'], 'fx:show-folio-blank', { note: 'D-125 בחירה (2): הצגת מספר העמוד בעמודים ריקים — ברירת המחדל אינה מציגה (בייחוס הוצג עד כאן)' }),
+  // **D-01 (H-6, D-124ד):** «התחלה בעמוד אי-זוגי» לכל פריט פותח. המנגנון (עמוד ריק
+  // לפני פתיחה שנוחתת בעמוד זוגי) קיים ב-insertTocPages; עד כאן נשלט מ-_imudRaw בלבד
+  // (odd-h0/odd-h1), ו-H2 ותוכן העניינים לא חוברו. ברירות המחדל = המקור ⇒ זהה-פלט.
+  // העמוד הריק נספר ומוצג לפי D-125 (count-blank-pages / show-folio-blank).
+  K('odd-start-h0', 'bool', true, P.GRID, 'chk-odd-h0', ['decoration/toc-builder'], 'fx:odd-h0', { note: 'D-01: פתיחת הקדמה (H0) בעמוד אי-זוגי — odd-h0 של המקור' }),
+  K('odd-start-h1', 'bool', true, P.GRID, 'chk-odd-h1', ['decoration/toc-builder'], 'fx:odd-h1', { note: 'D-01: פתיחת חלק (H1) בעמוד אי-זוגי — שער המשנה כשמוצג, אחרת עמוד הפתיחה (odd-h1 של המקור)' }),
+  K('odd-start-h2', 'bool', false, P.GRID, 'chk-odd-h2', ['decoration/toc-builder'], 'fx:odd-h2', { note: 'D-01: פתיחת H2 (עמוד פתיחת-סימן) בעמוד אי-זוגי — כבוי במקור (odd-h2)' }),
+  K('odd-start-toc', 'bool', false, P.GRID, 'chk-odd-toc', ['decoration/toc-builder'], 'fx:odd-toc', { note: 'D-01: פתיחת תוכן עניינים (כללי ומפורט) בעמוד אי-זוגי — כבוי, כמו היום' }),
   K('count-endnote-pages', 'bool', false, P.GRID, 'chk-count-endnotes', ['decoration/folio', 'core/pipeline'], 'fx:count-endnotes', { note: 'S7.1.1: אם true — עמודי הערות נספרים במספור ומקבלים גיליון' }),
 
   // ---- טיפוגרפיה (TYPO) ----

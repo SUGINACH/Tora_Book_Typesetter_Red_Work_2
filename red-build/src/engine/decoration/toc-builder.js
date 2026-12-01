@@ -516,9 +516,26 @@ function insertTocPages(pages, tocPages, settings, io = {}) {
   const atDet = firstSub >= 0 ? firstSub + 1 : at;
   const out = []
     .concat(pages.slice(0, at), gtoc, pages.slice(at, atDet), dtoc, pages.slice(atDet));
-  const rawOdd = (settings && settings._imudRaw) || {};
-  const oddH0 = rawOdd['odd-h0'] !== undefined ? rawOdd['odd-h0'] !== false && rawOdd['odd-h0'] !== 'false' : true;
-  const oddH1 = rawOdd['odd-h1'] !== undefined ? rawOdd['odd-h1'] !== false && rawOdd['odd-h1'] !== 'false' : true;
+  // **D-01 (H-6):** «התחלה בעמוד אי-זוגי» לכל פריט פותח — מפתחות רשומים (odd-start-*);
+  // ברירות המחדל = המקור (H0 ו-H1 כן; H2 ותוכן העניינים לא) ⇒ זהה-פלט.
+  const s = settings || {};
+  const oddOn = (k, d) => (s[k] === undefined || s[k] === null || s[k] === '') ? d : (s[k] === true || s[k] === 'true');
+  const odd = { 0: oddOn('odd-start-h0', true), 1: oddOn('odd-start-h1', true), 2: oddOn('odd-start-h2', false), toc: oddOn('odd-start-toc', false) };
+  const hasHeading = (p, level) => (p.columns || []).some(c => c.some(ln => ln.kind === 'heading' && ln.level === level))
+    || !!(p.spanning && p.spanning.lines && p.spanning.lines.some(ln => ln.kind === 'heading' && ln.level === level));
+  /** רמת הפריט הפותח של העמוד (או null). עמוד פתיחת-החלק שאחרי שער המשנה שלו הוא
+   *  גב השער — אינו פתיחה נפרדת. */
+  const openerOf = (p, prevOut) => {
+    if (p._secStartLevel != null) return p._secStartLevel;
+    if (p.type === 'shaar-sub') return p._gateLevel != null ? p._gateLevel : 1;
+    // H0: כמו עד כאן — זיהוי בטורים בלבד (ODD-H0-01: H0 שבפס הרוחבי אינו מזוהה,
+    // וההקדמה נוחתת בעמוד זוגי למרות odd-h0; התיקון משנה עימוד וממתין לאישור).
+    if (p.type === 'preface' && (p.columns || []).some(c => c.some(ln => ln.kind === 'heading' && ln.level === 0))) return 0;
+    if (p.type === 'preface' && p.chapterOpening && hasHeading(p, 1)) return (prevOut && prevOut.type === 'shaar-sub') ? null : 1;
+    if (p.type === 'sign-open') return 2;
+    if ((p.type === 'toc-general' || p.type === 'toc-detail') && !(prevOut && prevOut.type === p.type)) return 'toc';
+    return null;
+  };
   const final = [];
   const mkBlank = () => {
     const tpl = buildPageTemplate(PAGE_TYPES.REGULAR, settings, final.length % 2 === 0);
@@ -529,12 +546,13 @@ function insertTocPages(pages, tocPages, settings, io = {}) {
       fnReservedHeightPx: 0, chapterOpening: true, decorations: []
     };
   };
+  let prevOut = null;
   for (const p of out) {
-    const lvl = p._secStartLevel != null ? p._secStartLevel
-      : (p.type === 'shaar-sub' ? 1 : (p.type === 'preface' && p.columns.some(c => c.some(ln => ln.kind === 'heading' && ln.level === 0))) ? 0 : null);
-    const need = imudAssembly && (lvl === 0 ? oddH0 : (lvl === 1 ? oddH1 : false));
+    const lvl = openerOf(p, prevOut);
+    const need = imudAssembly && lvl != null && odd[lvl] === true;
     if (need && final.length % 2 === 1) final.push(mkBlank());
     final.push(p);
+    prevOut = p;
   }
   final.forEach((p, i) => { p.index = i; });
   // בניית תבניות מחדש לפי הזוגיות הסופית (D-63) — אותו סוג, אותן הגדרות, זוגיות נכונה
