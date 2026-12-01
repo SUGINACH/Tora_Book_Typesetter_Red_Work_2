@@ -1,6 +1,6 @@
 // ui/engine-worker.bundle.js — **נוצר אוטומטית** ע"י tools/build-worker-bundle.js (אין לערוך ידנית)
 // חבילת ה־Worker (המנוע המלא — אין לטעון בחוט ה־UI)
-// מודולים: 111 · בלי חותמות זמן (דטרמיניזם)
+// מודולים: 112 · בלי חותמות זמן (דטרמיניזם)
 'use strict';
 
 var __crypto = (function () {
@@ -537,6 +537,7 @@ var __paths = {
   "src/engine/core/materialize.js|../extensions/apply-styles": "src/engine/extensions/apply-styles.js",
   "src/engine/typography/font-keys.js|./measure-api": "src/engine/typography/measure-api.js",
   "src/engine/output/shaar-content.js|../layout/page-templates": "src/engine/layout/page-templates.js",
+  "src/engine/output/shaar-content.js|../decoration/shaar-boxes": "src/engine/decoration/shaar-boxes.js",
   "src/engine/decoration/ornament-ink.js|./asset-registry": "src/engine/decoration/asset-registry.js",
   "src/engine/decoration/asset-registry.js|./svg-sanitize": "src/engine/decoration/svg-sanitize.js",
   "src/engine/core/measure-registry.js|../typography/measure-api": "src/engine/typography/measure-api.js",
@@ -3377,6 +3378,14 @@ const registry = [
   // השערים חלק ממבנה הספר, לא אופציה. מפתחות המתגים המפורשים משחזרים זאת.
   K('shaar-main-enabled', 'bool', true, P.THEMES, 'chk-shaar-main', ['decoration/shaar-pages'], 'fx:shaar-main', { note: '03.11(ד): שער ראשי כברירת מחדל — כמקור (show-main-shaar=true). מתג שער-העיצוב/ערכת-הנושא מוסיף רקע מעוצב, לא מחליף את המתג' }),
   K('shaar-sub-enabled', 'bool', true, P.THEMES, 'chk-shaar-sub', ['decoration/shaar-pages'], 'fx:shaar-sub', { note: '03.11(ד): שער־משנה לכל פתיחת חלק — כמקור (show-sub-shaar=true); show-shaar-sub הישן נשמר כמתג נוסף (או)' }),
+  // **D-03 (G-3 / D-124ד / Q-N9): עורך תיבות השער בתצוגה.** המתג מקור ה-IMUD
+  // (enable-shaar-box-editor=true) — מוחזר כפי שהוכרע; אין לו צרכן מנוע (ממשק
+  // בלבד — עורך הגרירה בתצוגה), ולכן הפלט (מודל/PDF) אינו מושפע בשני מצביו.
+  K('enable-shaar-box-editor', 'bool', true, P.THEMES, 'chk-shaar-box-editor', ['ui/shaar-box-editor'], 'fx:shaar-box-editor', { note: 'D-03: עורך תיבות השער בתצוגה — 8 ידיות וגרירה על תיבת הטקסט של כל שער (ראשי/משנה/אחורי). כמקור (enable-shaar-box-editor=true). ממשק בלבד — אינו משנה את הפלט' }),
+  // **D-03:** מפת מיקומי התיבות שנערכו בגרירה — מזהה שער פרטני ⇒ {main|sub|back:{מזהה:{top,bottom,right,left}}}
+  // (פיקסלים שלמים, כגיאומטריית המודל). ריק = ברירות המחדל של היום. נשמר בהגדרות ⇒ עמיד
+  // לרענון (localStorage) ונכנס לפרויקט ZIP (F-02). מנוהל על ידי העורך בתצוגה.
+  K('shaar-box-positions', 'string', '', P.THEMES, 'inp-shaar-box-positions', ['output/shaar-content'], 'fx:shaar-box-positions', { note: 'D-03: מיקומי תיבות שער שנערכו בגרירה (JSON לפי מזהה שער; ריק = ברירת מחדל). ניתן לאפס פר-תיבה בכפתור ↺ בתצוגה או לרוקן כאן לאיפוס כולל' }),
   // **03.11(ד): תוכן מובנה של עמודי השער (פורט renderMainShaar/renderSubShaar/renderBackShaar
   // של המקור): גופנים/גדלים לכל רכיב. ברירות המחדל = ערכי המקור אחרי הסרת המשפחות
   // (F-J4: Lia Sgula כבר כן בספרייה; Livorna/Alpha* אינן — המקור נפל ל-Bellefair/
@@ -24154,20 +24163,57 @@ const { isImudProfile } = require('../layout/page-templates'); // **C-09 / D-131
 
 const MM_TO_PX = 96 / 25.4;
 const PT = (v) => v * (96 / 72); // "mm-ish" units of the legacy calibration → px
+const { resolveShaarBox, clampShaarBox } = require('../decoration/shaar-boxes'); // **D-03:** גיאומטריה טהורה — מקור יחיד
 
-/** תיבת השער לפי הסוג — מיקומי המקור (מ"מ → פיקסלים). */
-function shaarBoxOf(type, settings) {
+/** **D-03:** מזהה שער פרטני לשמירת מיקום — ראשי/אחורי קבועים; משנה לפי החלק
+ * (או כותרת הרמה כשאין חלק) — יציב מול שינויי עימוד (לא אינדקס עמוד!). */
+function shaarIdOf(page) {
+  const t = page && page.type;
+  if (t === 'shaar-main') return 'main';
+  if (t === 'shaar-back') return 'back';
+  const info = (page && page.shaarInfo) || {};
+  if (info.part != null && String(info.part) !== '') return String(info.part);
+  if (info.title != null && String(info.title) !== '') return String(info.title);
+  return 'sub';
+}
+
+/** **D-03:** פרסור בטוח של מפת המיקומים (shaar-box-positions) — קלקול/זבל ⇒ ריק (= ברירות מחדל). */
+function parseSavedShaarPositions(raw) {
+  if (!raw || typeof raw !== 'string') return null;
+  try {
+    const d = JSON.parse(raw);
+    if (!d || typeof d !== 'object' || Array.isArray(d)) return null;
+    return d;
+  } catch (e) { return null; }
+}
+
+/** תיבת השער לפי הסוג — מיקומי המקור (מ"מ → פיקסלים); **D-03:** מיקום שנערך
+ * בגרירה (shaar-box-positions, לפי מזהה שער פרטני) גובר על ברירת המחדל.
+ * ‏`shiftY` — הפרש הגרירה האנכית מברירת המחדל: במצב fixed (פרופיל IMUD)
+ * הבלוקים נעוצים במיקומים מכוילים אבסולוטיים, ולכן ההיסט מוחל עליהם בחותמת
+ * (ב-between/center התיבה עצמה מנחה את הפריסה — אין היסט). ריק/ברירת מחדל ⇒
+ * ‏shiftY=0 והפלט זהה-ביטים להיום. */
+function shaarBoxOf(pageOrType, settings) {
+  const type = typeof pageOrType === 'string' ? pageOrType : (pageOrType && pageOrType.type);
   const imudProf = isImudProfile(settings);
   const mode = imudProf ? 'fixed' : null;
   const mm = (v) => Math.round(v * MM_TO_PX);
-  if (type === 'shaar-main') {
-    return { top: mm(20), bottom: mm(16), right: mm(15), left: mm(15), mode: mode || 'between' };
+  let dflt;
+  if (type === 'shaar-main') dflt = { top: mm(20), bottom: mm(16), right: mm(15), left: mm(15), mode: mode || 'between' };
+  else if (type === 'shaar-sub') dflt = { top: mm(20), bottom: mm(20), right: mm(95), left: mm(15), mode: mode || 'center' };
+  else dflt = { top: mm(22), bottom: mm(18), right: mm(15), left: mm(95), mode: mode || 'center' };
+  const saved = parseSavedShaarPositions(settings['shaar-box-positions']);
+  const category = type === 'shaar-main' ? 'main' : type === 'shaar-sub' ? 'sub' : 'back';
+  if (saved) {
+    const tpl = pageOrType && pageOrType.template;
+    let { box } = resolveShaarBox(category, shaarIdOf(pageOrType), null, saved, dflt);
+    if (tpl && Number.isFinite(tpl.width) && Number.isFinite(tpl.height)) {
+      box = clampShaarBox(box, tpl.width, tpl.height); // הגנה לעריכת יד/פרויקט חיצוני
+    }
+    const shiftY = mode === 'fixed' ? (box.top - dflt.top) : 0;
+    return { ...box, mode: dflt.mode, shiftY };
   }
-  if (type === 'shaar-sub') {
-    return { top: mm(20), bottom: mm(20), right: mm(95), left: mm(15), mode: mode || 'center' };
-  }
-  // shaar-back
-  return { top: mm(22), bottom: mm(18), right: mm(15), left: mm(95), mode: mode || 'center' };
+  return { ...dflt, shiftY: 0 };
 }
 
 /** פיצול מקף של כותרת חלק (renderSubShaar המקורי): main=לפני, sub=אחרי. */
@@ -24193,7 +24239,7 @@ function buildShaarBlocks(page, settings, metadata) {
   if (!page || !page.type || !/^shaar-/.test(page.type)) return null;
   const meta = metadata || page._metadata || {};
   const num = (v) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? n : 12; };
-  const box = shaarBoxOf(page.type, settings);
+  const box = shaarBoxOf(page, settings); // **D-03:** עמוד שלם — לזיהוי השער הפרטני ולהצמדה
   const B = [];
 
   if (page.type === 'shaar-main') {
@@ -24302,7 +24348,148 @@ function crownSvgOf(graphic) {
   return '<svg viewBox="0 0 400 40" xmlns="http://www.w3.org/2000/svg"><circle cx="200" cy="20" r="10" fill="none" stroke="#000" stroke-width="4.5"/><circle cx="200" cy="20" r="4.5" fill="#000"/><path d="M182,20 C182,24 165,27 140,27 C90,27 40,22 5,20 C40,18 90,13 140,13 C165,13 182,16 182,20 Z" fill="#000"/><path d="M218,20 C218,24 235,27 260,27 C310,27 360,22 395,20 C360,18 310,13 260,13 C235,13 218,16 218,20 Z" fill="#000"/></svg>';
 }
 
-module.exports = { buildShaarBlocks, shaarBoxOf, shaarFontOf, crownSvgOf, splitPartTitle, MM_TO_PX };
+module.exports = { buildShaarBlocks, shaarBoxOf, shaarIdOf, shaarFontOf, crownSvgOf, splitPartTitle, MM_TO_PX };
+
+};
+__modules["src/engine/decoration/shaar-boxes.js"] = function (require, module, exports) {
+// src/engine/decoration/shaar-boxes.js — Shaar text-box geometry: drag/resize/persist/export (REQ-ORN-05)
+'use strict';
+
+/**
+ * תיבות טקסט של שערים (PT-01/02/03): גרירה + שינוי גודל + שמירה לפי מזהה שער
+ * + הטמעת `box` בייצוא JSON (V4) — עגול־שלם: ייצוא → טעינה מחדש ⇒ מיקומים זהים.
+ *
+ * **לקחי עבר שננעלו כאן:**
+ * - שמירה לפי **מזהה שער פרטני** ולא לפי סוג (בגרסה מוקדמת הוחל מיקום אחד על כל
+ *   השערים מהסוג — Handoff §2.13).
+ * - סדר קדימויות לפתרון מיקום: (1) שדה `box` מוטמע ב־JSON, (2) מיקום שמור בסשן,
+ *   (3) ברירת מחדל — בדיוק כסדר של V4.
+ * - מיקום במ"מ (שלם) — דטרמיניסטי בעיגול־שלם; אין נקודה־צפה מתפזרת בין ריצות.
+ */
+
+/**
+ * פתרון מיקום תיבה לפי סדר הקדימויות של V4 (§2.13).
+ * @param {string} type - 'main' | 'sub' | 'back'
+ * @param {string} shaarId - מזהה שער פרטני (ייחודי — theme-sets.uniqueShaarId)
+ * @param {object} item - פריט השער (עשוי להכיל box מוטמע)
+ * @param {object} savedPositions - { [type]: { [shaarId]: box } } מיקומים שמורים
+ * @param {object} dfltBox - ברירת מחדל {top,bottom,right,left} במ"מ
+ * @returns {{box:object, source:'json'|'saved'|'default'}}
+ */
+function resolveShaarBox(type, shaarId, item, savedPositions, dfltBox) {
+  if (item && item.box && isValidBox(item.box)) return { box: normalizeBox(item.box), source: 'json' };
+  const saved = savedPositions && savedPositions[type] && savedPositions[type][shaarId];
+  if (saved && isValidBox(saved)) return { box: normalizeBox(saved), source: 'saved' };
+  return { box: normalizeBox(dfltBox || { top: 40, bottom: 40, right: 30, left: 30 }), source: 'default' };
+}
+
+/** תקינות תיבה: ארבעה שוליים מספריים אי־שליליים. */
+function isValidBox(b) {
+  return Boolean(b) && ['top', 'bottom', 'right', 'left'].every(k => Number.isFinite(Number(b[k])) && Number(b[k]) >= 0);
+}
+
+/** נרמול למ"מ שלמים — דטרמיניזם של עיגול־שלם בעיגול־חוזר. */
+function normalizeBox(b) {
+  return {
+    top: Math.round(Number(b.top)), bottom: Math.round(Number(b.bottom)),
+    right: Math.round(Number(b.right)), left: Math.round(Number(b.left))
+  };
+}
+
+/**
+ * הצמדה לגבולות העמוד (גרירה/שינוי גודל לא יוצאים מהדף).
+ * @param {object} box - {top,bottom,right,left} במ"מ
+ * @param {number} pageWmm, pageHmm - ממדי העמוד במ"מ
+ */
+function clampShaarBox(box, pageWmm, pageHmm) {
+  const b = normalizeBox(box);
+  const maxInsetX = Math.max(0, Math.floor(pageWmm / 2) - 5); // תיבה שומרת רוחב מינימלי 10mm
+  const maxInsetY = Math.max(0, Math.floor(pageHmm / 2) - 5);
+  b.top = Math.min(Math.max(0, b.top), maxInsetY);      // לא שלילי ולא מעבר לחצי
+  b.bottom = Math.min(Math.max(0, b.bottom), maxInsetY);
+  b.right = Math.min(Math.max(0, b.right), maxInsetX);
+  b.left = Math.min(Math.max(0, b.left), maxInsetX);
+  return b;
+}
+
+/**
+ * גרירה: הזזת כל ארבעת השוליים בהפרש (תיבה שומרת על גודלה).
+ * שמירה לפי (type, shaarId) — מזהה פרטני (לקח V4: לא לפי סוג!).
+ * @returns {object} savedPositions חדש (לא מוטציה במקום — רולבק־סייפ)
+ */
+function moveShaarBox(savedPositions, type, shaarId, dxMm, dyMm, pageWmm, pageHmm) {
+  const next = cloneSaved(savedPositions);
+  const cur = (next[type] && next[type][shaarId]) || { top: 40, bottom: 40, right: 30, left: 30 };
+  next[type] = next[type] || {};
+  next[type][shaarId] = clampShaarBox({
+    top: cur.top + dyMm, bottom: cur.bottom - dyMm,
+    right: cur.right - dxMm, left: cur.left + dxMm
+  }, pageWmm, pageHmm);
+  return next;
+}
+
+/**
+ * שינוי גודל דרך ידית (8 ידיות V4): n/s/e/w/ne/nw/se/sw.
+ * @returns {object} savedPositions חדש
+ */
+function resizeShaarBox(savedPositions, type, shaarId, handle, dxMm, dyMm, pageWmm, pageHmm) {
+  const next = cloneSaved(savedPositions);
+  const cur = (next[type] && next[type][shaarId]) || { top: 40, bottom: 40, right: 30, left: 30 };
+  const b = { ...cur };
+  if (handle.includes('n')) b.top += dyMm;
+  if (handle.includes('s')) b.bottom -= dyMm;
+  if (handle.includes('w')) b.left += dxMm;   // RTL: left גדל כשגוררים שמאלה→ימין? — כיוון לפי ציר X החיובי
+  if (handle.includes('e')) b.right -= dxMm;
+  next[type] = next[type] || {};
+  next[type][shaarId] = clampShaarBox(b, pageWmm, pageHmm);
+  return next;
+}
+
+function cloneSaved(savedPositions) {
+  const out = {};
+  for (const [t, byId] of Object.entries(savedPositions || {})) {
+    out[t] = {};
+    for (const [id, box] of Object.entries(byId || {})) out[t][id] = normalizeBox(box);
+  }
+  return out;
+}
+
+/**
+ * ייצוא פריטי שער עם `box` מוטמע (exportShaarJSONWithPositions — פורט V4):
+ * המיקום ששרד בסשן נחרת בקובץ ⇒ עיגול־שלם טעינה→הזזה→ייצוא→טעינה ⇒ מיקומים זהים.
+ * אין אקראיות (מדיניות zero-randomness): id נגזר דטרמיניסטית מאינדקס+שם.
+ */
+function exportShaarItemsWithPositions(items, savedPositions) {
+  return (items || []).map((it, i) => {
+    const id = it.id || `shaar-${i}-${String(it.name || 'anon').replace(/\s+/g, '-').slice(0, 24)}`;
+    const type = it.type || it.role || 'main';
+    const saved = savedPositions && savedPositions[type] && savedPositions[type][id];
+    return { ...it, id, box: normalizeBox(saved || it.box || { top: 40, bottom: 40, right: 30, left: 30 }) };
+  });
+}
+
+/** השוואת תיבות בודדות (עיגול־שלם) או מפות מיקומים {id: box} — בדיקת שער S8.2. */
+function boxPositionsIdentical(a, b) {
+  const isSingle = (x) => x && Number.isFinite(Number(x.top)) && Number.isFinite(Number(x.left));
+  if (isSingle(a) || isSingle(b)) {
+    if (!isSingle(a) || !isSingle(b)) return false;
+    const x = normalizeBox(a), y = normalizeBox(b);
+    return x.top === y.top && x.bottom === y.bottom && x.right === y.right && x.left === y.left;
+  }
+  const keys = Object.keys(a || {}).sort();
+  const keysB = Object.keys(b || {}).sort();
+  if (keys.join(',') !== keysB.join(',')) return false;
+  for (const k of keys) {
+    const x = normalizeBox(a[k]), y = normalizeBox(b[k]);
+    if (x.top !== y.top || x.bottom !== y.bottom || x.right !== y.right || x.left !== y.left) return false;
+  }
+  return true;
+}
+
+module.exports = {
+  resolveShaarBox, isValidBox, normalizeBox, clampShaarBox, moveShaarBox, resizeShaarBox,
+  exportShaarItemsWithPositions, boxPositionsIdentical
+};
 
 };
 __modules["src/engine/decoration/ornament-ink.js"] = function (require, module, exports) {
@@ -29365,11 +29552,25 @@ function stampShaarLayout(page, settings, measure, measureFor) {
     // ב-yTop המכויל שלו; בלוק עם followGap לא עולה מעל תחתית הקודם+המרווח
     // (עטיפת כותרת דוחפת את ההמשך — כמו ה-S6.3/S74 של המורשת).
     let prevBottom = -Infinity;
+    let minY = Infinity, maxBottom = -Infinity;
     for (const bl of blocks) {
       const gap = Number.isFinite(bl.followGap) ? bl.followGap : 0;
       const yTop = Math.max(Number.isFinite(bl.yTop) ? bl.yTop : boxY, prevBottom + gap);
       placed.push({ ...bl, yTop });
       prevBottom = yTop + bl.h;
+      if (yTop < minY) minY = yTop;
+      if (yTop + bl.h > maxBottom) maxBottom = yTop + bl.h;
+    }
+    // **D-03 (גרירה אנכית של תיבת השער):** הפרש התיבה מברירת המחדל (shiftY)
+    // מוסט לכל המיקומים המכוילים, בהצמדה לעמוד — הבלוק הראשון לא עולה מעל
+    // ‏4px והאחרון לא יורד מתחתית העמוד. הגבהים כבר ידועים כאן; חישוב
+    // דטרמיניסטי במעבר אחד. ברירת מחדל ⇒ shiftY=0 ⇒ זהה-ביטים להיום.
+    const shiftY = Number.isFinite(b.shiftY) ? b.shiftY : 0;
+    if (shiftY !== 0 && placed.length) {
+      let shift = shiftY;
+      if (shift > 0) shift = Math.min(shift, Math.max(0, tpl.height - 4 - maxBottom));
+      else shift = Math.max(shift, Math.min(0, 4 - minY));
+      if (shift !== 0) for (const bl of placed) bl.yTop += shift;
     }
   }
   page.shaarLayout = { schema: 'shaar-layout-v1', box: { x: boxX, y: boxY, w: boxW, h: boxH }, blocks: placed };
@@ -38880,6 +39081,9 @@ const DISPOSITIONS = {
   'show-main-shaar': { kind: 'mapped', to: 'shaar-main-enabled', transform: (v) => v !== false && v !== 'false', reason: '03.11(ד): מתג שער ראשי — ברירת המחדל במקור true (השער חלק ממבנה הספר, לא אופציה)' },
   'show-sub-shaar': { kind: 'mapped', to: 'shaar-sub-enabled', transform: (v) => v !== false && v !== 'false', reason: '03.11(ד): מתג שער־משנה — ברירת מחדל true כמקור' },
   'show-back-shaar': { kind: 'mapped', to: 'shaar-back-enabled', transform: (v) => v !== false && v !== 'false', reason: '03.11(ד): מתג שער אחורי — ברירת מחדל true כמקור' },
+  // **D-03 (Q-N9/D-124ד):** מתג עורך תיבות השער של המקור — ממופה לרישום כמו שאר
+  // מתגי השער; ברירת המחדל ברישום זהה למקור (true) ⇒ שני הנתיבים זהים.
+  'enable-shaar-box-editor': { kind: 'mapped', to: 'enable-shaar-box-editor', transform: (v) => v !== false && v !== 'false', reason: 'D-03: עורך תיבות השער (ממשק בלבד) — ברירת מחדל true כמקור' },
   'f-sh-title': { kind: 'mapped', to: 'shaar-title-font', transform: resolveStack, reason: '03.11(ד): גופן כותרת השער (מקור: Lia Sgula → Bellefair המוטמע)' },
   's-sh-title': { kind: 'mapped', to: 'shaar-title-size-pt', transform: parseFloat, reason: '03.11(ד): גודל כותרת השער (מקור: 46)' },
   'f-sh-sub': { kind: 'mapped', to: 'shaar-subtitle-font', transform: resolveStack, reason: '03.11(ד): גופן כותרת־משנה בשער (מקור: Livorna → David Libre)' },
