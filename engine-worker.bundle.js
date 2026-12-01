@@ -2025,8 +2025,13 @@ function _typesetCore(rawText, settingsIn, env = {}) {
         const ib = blk.customStyle.infoBox || {};
         const bodyPx = (Number(settings['body-font-size-pt']) || 14) * (96 / 72);
         const maxW = settings._sideNoteColWidthPx || 84;
-        const stylePt = blk.customStyle.styleSpec && Number(blk.customStyle.styleSpec.fontSizePt) > 0
-          ? Number(blk.customStyle.styleSpec.fontSizePt) : null;
+        // **D-14:** גודל הסגנון — מוחלט או יחסי (sizeDeltaPt מעל גודל הגוף)
+        const specSize = blk.customStyle.styleSpec || {};
+        const stylePt = Number(specSize.fontSizePt) > 0
+          ? Number(specSize.fontSizePt)
+          : (Number.isFinite(Number(specSize.sizeDeltaPt)) && Number(specSize.sizeDeltaPt) !== 0
+            ? Math.max(6, (Number(settings['body-font-size-pt']) || 14) + Number(specSize.sizeDeltaPt))
+            : null);
         blk.infoBoxSpec = {
           widthPx: Math.max(24, Math.min(Math.round((Number(ib.widthEm) || 4.5) * bodyPx), maxW)),
           padPx: Math.max(0, Math.round((Number(ib.padEm) || 0.3) * bodyPx)),
@@ -13883,9 +13888,14 @@ class CustomStyleCounters {
 
 /** רוחב גופן יחסי של סגנון לגוף — למדידת טווחי inline בגודל שונה. */
 function inlineSizeFactor(styleSpec, bodySizePt) {
-  if (!styleSpec || !styleSpec.fontSizePt) return 1;
+  if (!styleSpec) return 1;
   const base = Number(bodySizePt) || 14;
-  return Math.max(0.25, Number(styleSpec.fontSizePt) / base);
+  if (styleSpec.fontSizePt) return Math.max(0.25, Number(styleSpec.fontSizePt) / base);
+  // **D-14 (U-10):** גודל יחסי בנקודות — יחסי לגודל הבסיס בנקודת ההפעלה
+  if (Number.isFinite(Number(styleSpec.sizeDeltaPt)) && Number(styleSpec.sizeDeltaPt) !== 0) {
+    return Math.max(0.25, (base + Number(styleSpec.sizeDeltaPt)) / base);
+  }
+  return 1;
 }
 
 module.exports = {
@@ -21563,7 +21573,7 @@ function buildPageModel(result, opts = {}) {
       // **פרוסה 3 (§2.4):** תיבת השער (כרום העטיפה — variant + rect) ותוכן
       // עמודים מותאמים — מהתוכנית/ההקרנה; המקרינים קוראים ואינם גוזרים.
       ...(page.shaarLayout ? { shaar: { variant: page.type === 'shaar-main' ? 'main' : page.type === 'shaar-sub' ? 'sub' : 'back', box: { x: r2(page.shaarLayout.box.x), y: r2(page.shaarLayout.box.y), w: r2(page.shaarLayout.box.w), h: r2(page.shaarLayout.box.h) } } } : {}),
-      ...(pp && pp.custom ? { custom: { boxes: pp.custom.boxes.map(b => ({ x: r2(b.x), y: r2(b.y), w: r2(b.w), h: r2(b.h), text: b.text })), images: pp.custom.images.map(im => ({ x: r2(im.x), y: r2(im.y), w: r2(im.w), h: r2(im.h), src: im.src })) } } : {}),
+      // **D-14:** תוכן העמודים המותאמים זורם עכשיו דרך lines (תיבות ממודדות) ו-decorations (כרום+תמונות) — מקור אחד לשני המקרינים (עד כאן היה כאן mp.custom שהוצג ב-DOM בלבד ולא הגיע ל-PDF).
       lines,
       footnotes,
       sideNotes,
@@ -22575,6 +22585,14 @@ function projectPage(page, settings, apiOrOpts) {
   }
 
   // **EXT-4 (הדיו):** הקרנת העיטורים — ה-rect מהתוכנית + הדיו הפתוח
+  // **D-14 (U-10/R-36 — עורך התוספים): עמודים מותאמים בשני המקרינים.** עד כאן
+  // תיבות/תמונות העמודים המותאמים הוצגו ב-DOM בלבד (mp.custom) ולא הגיעו
+  // ל-PDF כלל — תצוגה ≠ ייצוא. עכשיו: כרום התיבה (מילוי/מסגרת) — עיטו�ר עם
+  // pdfOps (PDF) ו-ink rect (DOM); הטקסט — מדידה ושבירה ברוחב התיבה לשורות
+  // ממוקמות (אותו דיו בשני המקרינים, כמו תוכן השער); התמונות — עיטורי דיו-
+  // תמונה (DOM מה-ink; ‏PDF מהרסטר של התהליך הראשי). מקור יחיד: התוכנית.
+  if (page.custom) stampCustomContent(out, page, settings, measure);
+
   // (מקור יחיד: ornament-ink). ה-PDF וה-DOM צורכים את אותה רשימה; לאלה
   // שאין להם דיו (image חיצוני) — ה-rect עובר כרקע בלבד.
   if (page.decorations && page.decorations.length) {
@@ -23830,6 +23848,92 @@ function stampedRowLine(row, pt, kind, fontKey) {
     cursor -= (row.spaceW || 0);
   }
   return { x: row.x, y: row.y, w: row.w, h: row.h, words: wordPos, align, kind: kind || 'toc-row', level: null, isLast: false, sizePt: pt, bold: row.bold === true, baselineY: null, tokenId: null };
+}
+
+/**
+ * **D-14 (U-10):** הקרנת תוכן עמוד מותאם (תיבות טקסט + תמונות) — מהתוכנית
+ * (page.custom) אל המודל: שורות ממודדות + עיטורי כרום/תמונה. הגודל בנקודות
+ * לכל תיבה, צבע טקסט, מילוי ומסגרת (U-10: «צבע ומסגרת, גודל יחסי בנקודות»).
+ */
+function stampCustomContent(out, page, settings, measure) {
+  const cu = page.custom;
+  if (!cu) return;
+  if (!Array.isArray(out.decorations)) out.decorations = []; // הכרום נכנס לפני מיזוג עיטורי התוכנית
+  const PX_TO_PT = 72 / 96;
+  const hPt = page.template.height * PX_TO_PT;
+  const r2 = (v) => Math.round(v * 100) / 100;
+  const hexTo01 = (hex) => {
+    const n = parseInt(String(hex).slice(1), 16);
+    return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
+  };
+  // מדידה בפרופיל הבסיס (גוף הטקסט) — כמו ה-fakeLine של הכותרות
+  for (const b of (cu.boxes || [])) {
+    // (1) כרום התיבה: מילוי + מסגרת — עיטור אחד: ‏pdfOps ל-PDF, ‏ink ל-DOM
+    if (b.fill || b.frame) {
+      const yTopPt = hPt - (b.y + b.h) * PX_TO_PT;
+      const ops = [];
+      let fill01 = null;
+      if (b.fill) {
+        fill01 = hexTo01(b.fill);
+        ops.push(`${r2(fill01[0])} ${r2(fill01[1])} ${r2(fill01[2])} rg ${r2(b.x * PX_TO_PT)} ${r2(yTopPt)} ${r2(b.w * PX_TO_PT)} ${r2(b.h * PX_TO_PT)} re f`);
+      }
+      let stroke = null;
+      if (b.frame) {
+        const fc = hexTo01(b.frame.color);
+        const wpt = Math.max(0.25, r2((Number(b.frame.widthPx) || 1) * PX_TO_PT));
+        ops.push(`${r2(fc[0])} ${r2(fc[1])} ${r2(fc[2])} RG ${r2(wpt)} w ${r2(b.x * PX_TO_PT)} ${r2(yTopPt)} ${r2(b.w * PX_TO_PT)} ${r2(b.h * PX_TO_PT)} re S`);
+        stroke = { color: fc, widthPt: wpt };
+      }
+      out.decorations.push({
+        x: b.x, y: b.y, w: b.w, h: b.h,
+        kind: 'custom-box', slot: 'custom-box', kindStyle: null,
+        inkType: 'rect', inkUri: null, paint: null, pdfOps: ops,
+        ...(fill01 || stroke ? { ink: { type: 'rect', ...(fill01 ? { color: fill01 } : {}), ...(stroke ? { stroke } : {}) } } : {}),
+        source: 'custom'
+      });
+    }
+    // (2) הטקסט: מדידה + שבירה ברוחב התיבה — שורות ממוקמות מימין (RTL)
+    const pt = Number.isFinite(Number(b.sizePt)) && Number(b.sizePt) > 0 ? Number(b.sizePt) : 12;
+    const text01 = b.color ? hexTo01(b.color) : null;
+    const words = String(b.text || '').split(/\s+/).filter(Boolean).map(scrubPUAText);
+    if (words.length) {
+      const widths = words.map((w2) => measure.measureTextWidth(w2, pt, 0));
+      const spaceW = measure.measureTextWidth(' ', pt, 0);
+      const lineH = Math.max(12, Math.round((pt * (96 / 72)) * 1.3));
+      const rows = [];
+      let cur = [], curW = 0;
+      for (let i = 0; i < words.length; i++) {
+        const add = cur.length ? spaceW + widths[i] : widths[i];
+        if (cur.length && curW + add > b.w) { rows.push(cur); cur = [{ text: words[i], w: widths[i] }]; curW = widths[i]; }
+        else { cur.push({ text: words[i], w: widths[i] }); curW += add; }
+      }
+      if (cur.length) rows.push(cur);
+      rows.forEach((row, li) => {
+        let cursor = b.x + b.w;
+        const wordPos = [];
+        for (const wd of row) {
+          cursor -= wd.w;
+          wordPos.push({ text: wd.text, x: cursor, w: wd.w, sizePt: pt, ...(text01 ? { color: text01 } : {}) });
+          cursor -= spaceW;
+        }
+        out.lines.push({
+          x: b.x, y: b.y + li * lineH, w: b.w, h: lineH, words: wordPos,
+          align: 'right', kind: 'custom-box', level: null, isLast: li === rows.length - 1,
+          sizePt: pt, baselineY: null, tokenId: null
+        });
+      });
+    }
+  }
+  // (3) התמונות: עיטורי דיו-תמונה — ה-DOM מה-ink; ‏PDF מהרסטר של התהליך הראשי
+  for (const im of (cu.images || [])) {
+    out.decorations.push({
+      x: im.x, y: im.y, w: im.w, h: im.h,
+      kind: 'custom-image', slot: 'custom-image', kindStyle: null,
+      image: im.src, inkType: 'image', inkUri: im.src, paint: null, pdfOps: null,
+      ink: { type: 'image', uri: im.src },
+      source: 'custom'
+    });
+  }
 }
 
 function fakeLine(text, x, y, w, h, settings, measure, sizePt, fontKey, kind) {
@@ -25319,7 +25423,7 @@ const ORNAMENTS = ['pyramid', 'lance', 'shoshanta', 'scroll'];
 const COUNTER_FORMATS = ['hebrew-geresh', 'decimal'];
 const COUNTER_RESETS = ['part', 'page', 'never'];
 const STYLE_PROPS = [
-  'fontName', 'fontSizePt', 'bold', 'italic', 'color', 'background',
+  'fontName', 'fontSizePt', 'sizeDeltaPt', 'bold', 'italic', 'color', 'background',
   'border', 'indentEm', 'align', 'letterSpacingEm', 'textTransform'
 ];
 const ALIGNS = ['right', 'center', 'left', 'stretch'];
@@ -25412,6 +25516,16 @@ function validateStyle(st, styleId, errors, path) {
     if (!STYLE_PROPS.includes(k)) {
       errors.push({ code: 'style-unknown-prop', path: `${path}.${k}`, styleId, message: `בסגנון «${styleId}»: המאפיין «${k}» אינו מוכר. המאפיינים החוקיים: ${STYLE_PROPS.join(', ')}.` });
       ok = false;
+    }
+  }
+  // **D-14 (U-10 — גודל יחסי בנקודות):** sizeDeltaPt = יחסי לגודל הבסיס בנקודת
+  // ההפעלה (למשל +2 לכותרת משנה בתוך פסקה). אסור עם fontSizePt (עמימות).
+  if ('sizeDeltaPt' in st) {
+    const dv = Number(st.sizeDeltaPt);
+    if (!(Number.isFinite(dv) && Math.abs(dv) <= 12)) {
+      errors.push({ code: 'style-bad-size-delta', path: `${path}.sizeDeltaPt`, styleId, message: `בסגנון «${styleId}»: גודל יחסי חייב להיות מספר בטווח -12..12 (קיבל ${JSON.stringify(st.sizeDeltaPt)}).` });
+    } else if ('fontSizePt' in st) {
+      errors.push({ code: 'style-size-ambiguous', path: `${path}.sizeDeltaPt`, styleId, message: `בסגנון «${styleId}»: אסור להגדיר גם fontSizePt וגם sizeDeltaPt — עמימות; יש לבחור אחד.` });
     }
   }
   if ('fontSizePt' in st && !(Number(st.fontSizePt) >= 6 && Number(st.fontSizePt) <= 48)) {
@@ -26401,6 +26515,9 @@ const { MM_TO_PX } = require('../layout/page-templates');
 /** מקומות הצבה חוקיים. */
 const POSITIONS = ['before-shaar-main', 'after-shaar-main', 'before-part', 'after-part', 'end'];
 
+/** **D-14 (U-10):** תבנית צבע הקסדצימלית לשדות הצבע של התיבות. */
+const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
+
 /**
  * פענוח ואימות הגדרות עמודים מותאמים.
  * @param {string|object} json - או מערך הגדרות, או {pages:[...]}
@@ -26426,7 +26543,9 @@ function parseCustomPageTypes(json) {
     if (seenIds.has(id)) { errors.push(`${where}:duplicate-id:${id}`); return; } // ייחודיות id — כפילים נדחים (שיעור packer)
     seenIds.add(id);
     const pos = d.position || 'end';
-    const at = String(pos.at || pos || 'end');
+    // **D-14 (פענוח, R-36):** position יכול להיות מחרוזת או אובייקט — עד כאן
+    // מחרוזת נשברה בשקט ('end'.at היא פונקציית String אמיתית!). עכשיו שני הצורות חוקיות.
+    const at = String((pos && typeof pos === 'object') ? (pos.at != null ? pos.at : 'end') : (pos || 'end'));
     if (!POSITIONS.includes(at)) { errors.push(`${where}:bad-position:${at}`); return; }
     let part = null;
     if ((at === 'before-part' || at === 'after-part')) {
@@ -26438,6 +26557,31 @@ function parseCustomPageTypes(json) {
     if (Array.isArray(d.boxes) && d.boxes.length !== boxes.length) {
       errors.push(`${where}:boxes-invalid-dropped:${d.boxes.length - boxes.length}`);
     }
+    // **D-14 (U-10 — צבע ומסגרת, גודל בנקודות):** שדות חדשים לתיבות — גודל הטקסט
+    // בנקודות (ברירת מחדל 12), צבע הטקסט, מילוי התיבה ומסגרתה. ערך שגוי שהוגדר
+    // מפורשות => רשומת שגיאה (אפס השמטה שקטה) ונפילה לברירת המחדל.
+    const boxChromeErrors = [];
+    const normBoxes = boxes.map((b, bi) => {
+      const bad = (code) => boxChromeErrors.push(`${where}:box-${bi}:${code}`);
+      let sizePt = 12;
+      if (b.sizePt != null) {
+        const n = Number(b.sizePt);
+        if (Number.isFinite(n) && n >= 6 && n <= 48) sizePt = n; else bad('bad-sizePt');
+      }
+      let color = null;
+      if (b.color != null) { if (typeof b.color === 'string' && HEX_COLOR.test(b.color)) color = b.color; else bad('bad-color'); }
+      let fill = null;
+      if (b.fill != null) { if (typeof b.fill === 'string' && HEX_COLOR.test(b.fill)) fill = b.fill; else bad('bad-fill'); }
+      let frame = null;
+      if (b.frame != null) {
+        const f = (typeof b.frame === 'string') ? { color: b.frame, widthPx: 1 } : (b.frame && typeof b.frame === 'object' ? b.frame : null);
+        const fc = f && typeof f.color === 'string' && HEX_COLOR.test(f.color) ? f.color : null;
+        const fw = f && Number.isFinite(Number(f.widthPx)) && Number(f.widthPx) > 0 ? Number(f.widthPx) : 1;
+        if (fc) frame = { color: fc, widthPx: fw }; else bad('bad-frame');
+      }
+      return { ...b, sizePt, color, fill, frame };
+    });
+    for (const e of boxChromeErrors) errors.push(e);
     const images = Array.isArray(d.images) ? d.images.filter(im => im && im.src && Number.isFinite(Number(im.x)) && Number.isFinite(Number(im.y))
       && Number.isFinite(Number(im.w)) && Number.isFinite(Number(im.h))) : [];
     if (Array.isArray(d.images) && d.images.length !== images.length) {
@@ -26449,7 +26593,11 @@ function parseCustomPageTypes(json) {
       position: { at: at, part },
       counted: d.counted !== false, // ברירת מחדל: נספר (PT-09)
       background: typeof d.background === 'string' ? d.background : null,
-      boxes: boxes.map(b => ({ text: String(b.text || ''), x: Number(b.x), y: Number(b.y), w: Number(b.w), h: Number(b.h) })),
+      boxes: normBoxes.map(b => ({
+        text: String(b.text || ''), x: Number(b.x), y: Number(b.y), w: Number(b.w), h: Number(b.h),
+        // **D-14:** צבע ומסגרת + גודל בנקודות — עוברים להקרנה בשלמותם
+        sizePt: b.sizePt, color: b.color, fill: b.fill, frame: b.frame
+      })),
       images: images.map(im => ({ src: String(im.src), x: Number(im.x), y: Number(im.y), w: Number(im.w), h: Number(im.h) }))
     });
   });
@@ -26506,7 +26654,14 @@ function buildCustomPageGeometry(def, settings) {
     background: def.background || null,
     boxes: (def.boxes || []).map(b => ({
       text: b.text, x: Math.round(b.x * MM_TO_PX), y: Math.round(b.y * MM_TO_PX),
-      w: Math.round(b.w * MM_TO_PX), h: Math.round(b.h * MM_TO_PX)
+      w: Math.round(b.w * MM_TO_PX), h: Math.round(b.h * MM_TO_PX),
+      // **D-14:** שדות העיצוב עוברים גם כאן (אותה סכמה — עמודים מהפרויקט/ההרחבות)
+      sizePt: Number.isFinite(Number(b.sizePt)) && Number(b.sizePt) > 0 ? Number(b.sizePt) : 12,
+      color: (typeof b.color === 'string' && HEX_COLOR.test(b.color)) ? b.color : null,
+      fill: (typeof b.fill === 'string' && HEX_COLOR.test(b.fill)) ? b.fill : null,
+      frame: (b.frame && typeof b.frame === 'object' && typeof b.frame.color === 'string' && HEX_COLOR.test(b.frame.color))
+        ? { color: b.frame.color, widthPx: Number.isFinite(Number(b.frame.widthPx)) && Number(b.frame.widthPx) > 0 ? Number(b.frame.widthPx) : 1 }
+        : (typeof b.frame === 'string' && HEX_COLOR.test(b.frame) ? { color: b.frame, widthPx: 1 } : null)
     })),
     images: (def.images || []).map(im => ({
       src: im.src, x: Math.round(im.x * MM_TO_PX), y: Math.round(im.y * MM_TO_PX),
@@ -36094,13 +36249,22 @@ function renderModelDecoration(d, doc, diags) {
   } else if (ink && ink.type === 'rule') {
     el.style.borderTop = '0.75px solid #000';
     el.style.height = '0px';
-  } else if (ink && ink.type === 'rect' && ink.color) {
+  } else if (ink && ink.type === 'rect' && (ink.color || ink.stroke)) {
+    // **D-14:** מסגרת תיבה (stroke) לצד המילוי — כמו קו ההיקף של pdfOps ב-PDF
+    if (ink.stroke && Array.isArray(ink.stroke.color)) {
+      const b255 = (v) => Math.max(0, Math.min(255, Math.round(Number(v) * 255)));
+      const bw = Math.max(1, Math.round((Number(ink.stroke.widthPt) || 0.75) * (96 / 72)));
+      el.style.border = `${bw}px solid rgb(${b255(ink.stroke.color[0])}, ${b255(ink.stroke.color[1])}, ${b255(ink.stroke.color[2])})`;
+      el.style.boxSizing = 'border-box';
+    }
+    if (ink.color) {
     // **W-7 (27.11, נמצא באימות החי):** ink.color הוא צף 0..1 (מוסכמת PDF —
     // materialize כותב אותו כמו שהוא ל-pdfOps). CSS rgb() מפרש מספרים בסקלת
     // 0..255 ⇒ ‏#F0F0F0 (0.941) עוגל ל-rgb(1,1,1) — כמעט-שחור. המרה לסקלת
     // ה-CSS מיישרת את ה-DOM ל-PDF (תיקון סטיית צבע דומה לזו שתוקנה בשערים).
-    const c255 = (v) => Math.max(0, Math.min(255, Math.round(Number(v) * 255)));
-    el.style.backgroundColor = `rgb(${c255(ink.color[0])}, ${c255(ink.color[1])}, ${c255(ink.color[2])})`;
+      const c255 = (v) => Math.max(0, Math.min(255, Math.round(Number(v) * 255)));
+      el.style.backgroundColor = `rgb(${c255(ink.color[0])}, ${c255(ink.color[1])}, ${c255(ink.color[2])})`;
+    }
   } else if (d.kindStyle && d.kindStyle !== 'none') {
     el.dataset.inkMissing = '1';
     diags.push({ kind: 'pmr-decoration-ink-missing', ornId: d.ornId || null, slot: d.slot || null });
@@ -36177,28 +36341,8 @@ function renderModelPage(mp, settings, doc, opts = {}) {
   }
 
   // (3) עמוד מותאם — תיבות ותמונות בגיאומטריה סופית מהמודל
-  if (mp.custom) {
-    for (const b of (mp.custom.boxes || [])) {
-      const el = doc.createElement('div');
-      el.className = 'custom-box';
-      el.setAttribute('dir', 'rtl');
-      el.style.position = 'absolute';
-      el.style.left = `${px2(b.x)}px`; el.style.top = `${px2(b.y)}px`;
-      el.style.width = `${px2(b.w)}px`; el.style.height = `${px2(b.h)}px`;
-      el.textContent = scrubPUAText(b.text || '');
-      root.appendChild(el);
-    }
-    for (const im of (mp.custom.images || [])) {
-      const el = doc.createElement('div');
-      el.className = 'custom-image';
-      el.style.position = 'absolute';
-      el.style.left = `${px2(im.x)}px`; el.style.top = `${px2(im.y)}px`;
-      el.style.width = `${px2(im.w)}px`; el.style.height = `${px2(im.h)}px`;
-      if (im.src) el.style.backgroundImage = `url("${im.src}")`;
-      else { el.dataset.assetMissing = '1'; diags.push({ kind: 'pmr-custom-image-missing' }); }
-      root.appendChild(el);
-    }
-  }
+  // **D-14:** תוכן העמודים המותאמים מגיע עכשיו מהשורות והעיטורים של המודל
+  // (תצוגה = PDF) — בלוק mp.custom הוסר.
 
   // (4) פס חוצה-טורים — מלבן הפס מהמודל; שורותיו בתוכו בקואורדינטות יחסיות
   if (mp.spanning) {
@@ -40013,6 +40157,33 @@ async function rasterizeSvgBackgroundInks(model, opts = {}) {
         if (r === undefined) {
           const uri = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(ink.svg);
           r = await svgUriToJpegViaImage(uri, w * scale, h * scale);
+          cache.set(key, r);
+        }
+        if (r) out[`p${page.index}#${i}`] = r;
+      }
+      // **D-14 (U-10):** עיטורי דיו-תמונה שאינם רקעי-עמוד (תמונות עמודים
+      // מותאמים) — רסטוריזציה בתהליך הראשי (הכותב אינו יכול לפענח תמונה):
+      // בסיס לבן + התמונה במתיחה מלאה לתיבתה — כמו שה-DOM מציב אותה.
+      else if (ink && ink.type === 'image' && typeof ink.uri === 'string' && ink.uri) {
+        const key = 'imgdeco|' + Math.round(w) + 'x' + Math.round(h) + '|' + ink.uri.length + '|' + simpleHash(ink.uri);
+        let r = cache.get(key);
+        if (r === undefined) {
+          r = await (async () => {
+            try {
+              const img = await loadImg(ink.uri);
+              if (!img) return null;
+              const W = Math.max(1, Math.round(w * scale)), H = Math.max(1, Math.round(h * scale));
+              const canvas = new OffscreenCanvas(W, H);
+              const ctx = canvas.getContext('2d');
+              if (!ctx) return null;
+              ctx.fillStyle = '#ffffff'; // בסיס = צבע העמוד ב-PDF (כמו הרכבת הרקעים)
+              ctx.fillRect(0, 0, W, H);
+              ctx.drawImage(img, 0, 0, W, H);
+              const blob = await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.92 });
+              const buf = await blob.arrayBuffer();
+              return { jpeg: new Uint8Array(buf), w: W, h: H };
+            } catch (e) { return null; }
+          })();
           cache.set(key, r);
         }
         if (r) out[`p${page.index}#${i}`] = r;
