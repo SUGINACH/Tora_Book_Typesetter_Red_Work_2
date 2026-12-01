@@ -219,14 +219,14 @@
   "c09": "C-09/D-131: שכבת ברירות מחדל אחת — 52 ברירות מחדל עודכנו לערכי האתר, נוספו מפתחות לערכים שנקראו רק מ-_imudRaw"
  },
  "counts": {
-  "settings": 321,
+  "settings": 323,
   "auditRows": 253,
   "legacyDefaults": 265,
-  "dispositionEntries": 185,
+  "dispositionEntries": 186,
   "nonDefaultAudit": 67,
   "pageItems": 12,
   "hardcoded": 127,
-  "dispositionUnique": 177,
+  "dispositionUnique": 178,
   "familyRules": 15,
   "legacyOldState": 126,
   "legacySettingSets": 3,
@@ -9884,6 +9884,62 @@
    "consumers": "ui/browser-entry",
    "readBy": "",
    "affects": "YES"
+  },
+  {
+   "id": "enable-shaar-box-editor",
+   "control": "chk-shaar-box-editor",
+   "panel": "ערכות נושא, שערים ורקעים",
+   "panelKey": "THEMES",
+   "label": "עורך תיבות שער בתצוגה (גרירה)",
+   "type": "bool",
+   "default": true,
+   "options": [],
+   "min": null,
+   "max": null,
+   "step": null,
+   "note": "D-03: עורך תיבות השער בתצוגה — 8 ידיות וגרירה על תיבת הטקסט של כל שער (ראשי/משנה/אחורי). כמקור (enable-shaar-box-editor=true). ממשק בלבד — אינו משנה את הפלט",
+   "element": {
+    "code": "book-covers",
+    "name": "שערים, פרטי ספר ורקעים",
+    "description": "שערים, טקסטי ספר, ערכות עיצוב ורקעים."
+   },
+   "description": "עורך תיבות שער בתצוגה (גרירה): D-03: עורך תיבות השער בתצוגה — 8 ידיות וגרירה על תיבת הטקסט של כל שער (ראשי/משנה/אחורי). כמקור (enable-shaar-box-editor=true). ממשק בלבד — אינו משנה את הפלט",
+   "history": "D-03 (01.12.2026): עורך תיבות שער בתצוגה (8 ידיות+גרירה+איפוס פר-תיבה); מיקומים במפת JSON לפי מזהה שער — נשמרים בהגדרות (localStorage+ZIP)",
+   "legacyKeys": [],
+   "importedValue": "",
+   "importEvidence": "",
+   "nonDefault": false,
+   "consumers": "ui/shaar-box-editor",
+   "readBy": "",
+   "affects": "YES"
+  },
+  {
+   "id": "shaar-box-positions",
+   "control": "inp-shaar-box-positions",
+   "panel": "ערכות נושא, שערים ורקעים",
+   "panelKey": "THEMES",
+   "label": "מיקומי תיבות שער (JSON — עורך בתצוגה)",
+   "type": "string",
+   "default": "",
+   "options": [],
+   "min": null,
+   "max": null,
+   "step": null,
+   "note": "D-03: מיקומי תיבות שער שנערכו בגרירה (JSON לפי מזהה שער; ריק = ברירת מחדל). ניתן לאפס פר-תיבה בכפתור ↺ בתצוגה או לרוקן כאן לאיפוס כולל",
+   "element": {
+    "code": "book-covers",
+    "name": "שערים, פרטי ספר ורקעים",
+    "description": "שערים, טקסטי ספר, ערכות עיצוב ורקעים."
+   },
+   "description": "מיקומי תיבות שער (JSON — עורך בתצוגה): D-03: מיקומי תיבות שער שנערכו בגרירה (JSON לפי מזהה שער; ריק = ברירת מחדל). ניתן לאפס פר-תיבה בכפתור ↺ בתצוגה או לרוקן כאן לאיפוס כולל",
+   "history": "D-03 (01.12.2026): עורך תיבות שער בתצוגה (8 ידיות+גרירה+איפוס פר-תיבה); מיקומים במפת JSON לפי מזהה שער — נשמרים בהגדרות (localStorage+ZIP)",
+   "legacyKeys": [],
+   "importedValue": "",
+   "importEvidence": "",
+   "nonDefault": false,
+   "consumers": "output/shaar-content",
+   "readBy": "",
+   "affects": "YES"
   }
  ],
  "dispositions": [
@@ -11180,6 +11236,13 @@
    "kind": "mapped",
    "target": "siman-size-pt",
    "reason": "D-09: גודל «סימן» — מפתח רשום",
+   "issue": ""
+  },
+  {
+   "key": "enable-shaar-box-editor",
+   "kind": "mapped",
+   "target": "enable-shaar-box-editor",
+   "reason": "D-03: עורך תיבות השער (ממשק בלבד) — ברירת מחדל true כמקור",
    "issue": ""
   }
  ],

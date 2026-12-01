@@ -279,3 +279,21 @@ html, body { margin: 0; height: 100%; background: var(--bg-2); color: var(--ink)
 .local-fonts-panel .local-fonts-list{display:flex;flex-direction:column;gap:4px;margin-bottom:8px}
 .local-fonts-panel .local-font-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 8px;border:1px solid var(--line,#ddd);border-radius:6px}
 .local-fonts-panel .local-font-row span{font-size:.92em}
+
+/* ===== D-03: עורך תיבות השער בתצוגה (8 ידיות + גרירה + איפוס פר-תיבה) ===== */
+.shaar-box-edit{position:absolute;z-index:30;cursor:move;user-select:none;touch-action:none;
+  border:1.5px dashed rgba(28,113,216,.75);background:rgba(28,113,216,.05);border-radius:2px}
+.shaar-box-edit--active{border-color:#1c71d8;background:rgba(28,113,216,.12)}
+.shaar-box-handle{position:absolute;width:11px;height:11px;background:#fff;border:1.5px solid #1c71d8;border-radius:2px}
+.shaar-box-handle--n{top:-6px;left:50%;margin-left:-5.5px;cursor:ns-resize}
+.shaar-box-handle--s{bottom:-6px;left:50%;margin-left:-5.5px;cursor:ns-resize}
+.shaar-box-handle--e{right:-6px;top:50%;margin-top:-5.5px;cursor:ew-resize}
+.shaar-box-handle--w{left:-6px;top:50%;margin-top:-5.5px;cursor:ew-resize}
+.shaar-box-handle--ne{top:-6px;right:-6px;cursor:nesw-resize}
+.shaar-box-handle--nw{top:-6px;left:-6px;cursor:nwse-resize}
+.shaar-box-handle--se{bottom:-6px;right:-6px;cursor:nwse-resize}
+.shaar-box-handle--sw{bottom:-6px;left:-6px;cursor:nesw-resize}
+.shaar-box-reset{position:absolute;top:-13px;inset-inline-start:-13px;width:24px;height:24px;
+  border-radius:50%;border:1px solid #b98a2f;background:#fdf6e3;color:#7a4a1e;cursor:pointer;
+  font-size:14px;line-height:1;display:flex;align-items:center;justify-content:center;padding:0}
+.shaar-box-reset:hover{background:#fbeed3}

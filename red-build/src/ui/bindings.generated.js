@@ -4292,6 +4292,34 @@ const BINDINGS = [
     "note": "03.11(ד): שער־משנה לכל פתיחת חלק — כמקור (show-sub-shaar=true); show-shaar-sub הישן נשמר כמתג נוסף (או)"
   },
   {
+    "id": "enable-shaar-box-editor",
+    "control": "chk-shaar-box-editor",
+    "panel": "ערכות נושא, שערים ורקעים",
+    "panelKey": "THEMES",
+    "labelHe": "עורך תיבות שער בתצוגה (גרירה)",
+    "type": "bool",
+    "def": true,
+    "enum": null,
+    "min": null,
+    "max": null,
+    "step": null,
+    "note": "D-03: עורך תיבות השער בתצוגה — 8 ידיות וגרירה על תיבת הטקסט של כל שער (ראשי/משנה/אחורי). כמקור (enable-shaar-box-editor=true). ממשק בלבד — אינו משנה את הפלט"
+  },
+  {
+    "id": "shaar-box-positions",
+    "control": "inp-shaar-box-positions",
+    "panel": "ערכות נושא, שערים ורקעים",
+    "panelKey": "THEMES",
+    "labelHe": "מיקומי תיבות שער (JSON — עורך בתצוגה)",
+    "type": "string",
+    "def": "",
+    "enum": null,
+    "min": null,
+    "max": null,
+    "step": null,
+    "note": "D-03: מיקומי תיבות שער שנערכו בגרירה (JSON לפי מזהה שער; ריק = ברירת מחדל). ניתן לאפס פר-תיבה בכפתור ↺ בתצוגה או לרוקן כאן לאיפוס כולל"
+  },
+  {
     "id": "shaar-title-font",
     "control": "sel-shaar-title-font",
     "panel": "ערכות נושא, שערים ורקעים",

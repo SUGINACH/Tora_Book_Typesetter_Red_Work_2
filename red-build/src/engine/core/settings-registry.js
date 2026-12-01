@@ -365,6 +365,14 @@ const registry = [
   // השערים חלק ממבנה הספר, לא אופציה. מפתחות המתגים המפורשים משחזרים זאת.
   K('shaar-main-enabled', 'bool', true, P.THEMES, 'chk-shaar-main', ['decoration/shaar-pages'], 'fx:shaar-main', { note: '03.11(ד): שער ראשי כברירת מחדל — כמקור (show-main-shaar=true). מתג שער-העיצוב/ערכת-הנושא מוסיף רקע מעוצב, לא מחליף את המתג' }),
   K('shaar-sub-enabled', 'bool', true, P.THEMES, 'chk-shaar-sub', ['decoration/shaar-pages'], 'fx:shaar-sub', { note: '03.11(ד): שער־משנה לכל פתיחת חלק — כמקור (show-sub-shaar=true); show-shaar-sub הישן נשמר כמתג נוסף (או)' }),
+  // **D-03 (G-3 / D-124ד / Q-N9): עורך תיבות השער בתצוגה.** המתג מקור ה-IMUD
+  // (enable-shaar-box-editor=true) — מוחזר כפי שהוכרע; אין לו צרכן מנוע (ממשק
+  // בלבד — עורך הגרירה בתצוגה), ולכן הפלט (מודל/PDF) אינו מושפע בשני מצביו.
+  K('enable-shaar-box-editor', 'bool', true, P.THEMES, 'chk-shaar-box-editor', ['ui/shaar-box-editor'], 'fx:shaar-box-editor', { note: 'D-03: עורך תיבות השער בתצוגה — 8 ידיות וגרירה על תיבת הטקסט של כל שער (ראשי/משנה/אחורי). כמקור (enable-shaar-box-editor=true). ממשק בלבד — אינו משנה את הפלט' }),
+  // **D-03:** מפת מיקומי התיבות שנערכו בגרירה — מזהה שער פרטני ⇒ {main|sub|back:{מזהה:{top,bottom,right,left}}}
+  // (פיקסלים שלמים, כגיאומטריית המודל). ריק = ברירות המחדל של היום. נשמר בהגדרות ⇒ עמיד
+  // לרענון (localStorage) ונכנס לפרויקט ZIP (F-02). מנוהל על ידי העורך בתצוגה.
+  K('shaar-box-positions', 'string', '', P.THEMES, 'inp-shaar-box-positions', ['output/shaar-content'], 'fx:shaar-box-positions', { note: 'D-03: מיקומי תיבות שער שנערכו בגרירה (JSON לפי מזהה שער; ריק = ברירת מחדל). ניתן לאפס פר-תיבה בכפתור ↺ בתצוגה או לרוקן כאן לאיפוס כולל' }),
   // **03.11(ד): תוכן מובנה של עמודי השער (פורט renderMainShaar/renderSubShaar/renderBackShaar
   // של המקור): גופנים/גדלים לכל רכיב. ברירות המחדל = ערכי המקור אחרי הסרת המשפחות
   // (F-J4: Lia Sgula כבר כן בספרייה; Livorna/Alpha* אינן — המקור נפל ל-Bellefair/

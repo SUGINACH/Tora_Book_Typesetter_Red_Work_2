@@ -234,6 +234,9 @@ const DISPOSITIONS = {
   'show-main-shaar': { kind: 'mapped', to: 'shaar-main-enabled', transform: (v) => v !== false && v !== 'false', reason: '03.11(ד): מתג שער ראשי — ברירת המחדל במקור true (השער חלק ממבנה הספר, לא אופציה)' },
   'show-sub-shaar': { kind: 'mapped', to: 'shaar-sub-enabled', transform: (v) => v !== false && v !== 'false', reason: '03.11(ד): מתג שער־משנה — ברירת מחדל true כמקור' },
   'show-back-shaar': { kind: 'mapped', to: 'shaar-back-enabled', transform: (v) => v !== false && v !== 'false', reason: '03.11(ד): מתג שער אחורי — ברירת מחדל true כמקור' },
+  // **D-03 (Q-N9/D-124ד):** מתג עורך תיבות השער של המקור — ממופה לרישום כמו שאר
+  // מתגי השער; ברירת המחדל ברישום זהה למקור (true) ⇒ שני הנתיבים זהים.
+  'enable-shaar-box-editor': { kind: 'mapped', to: 'enable-shaar-box-editor', transform: (v) => v !== false && v !== 'false', reason: 'D-03: עורך תיבות השער (ממשק בלבד) — ברירת מחדל true כמקור' },
   'f-sh-title': { kind: 'mapped', to: 'shaar-title-font', transform: resolveStack, reason: '03.11(ד): גופן כותרת השער (מקור: Lia Sgula → Bellefair המוטמע)' },
   's-sh-title': { kind: 'mapped', to: 'shaar-title-size-pt', transform: parseFloat, reason: '03.11(ד): גודל כותרת השער (מקור: 46)' },
   'f-sh-sub': { kind: 'mapped', to: 'shaar-subtitle-font', transform: resolveStack, reason: '03.11(ד): גופן כותרת־משנה בשער (מקור: Livorna → David Libre)' },

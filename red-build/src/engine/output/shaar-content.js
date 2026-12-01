@@ -28,20 +28,57 @@ const { isImudProfile } = require('../layout/page-templates'); // **C-09 / D-131
 
 const MM_TO_PX = 96 / 25.4;
 const PT = (v) => v * (96 / 72); // "mm-ish" units of the legacy calibration → px
+const { resolveShaarBox, clampShaarBox } = require('../decoration/shaar-boxes'); // **D-03:** גיאומטריה טהורה — מקור יחיד
 
-/** תיבת השער לפי הסוג — מיקומי המקור (מ"מ → פיקסלים). */
-function shaarBoxOf(type, settings) {
+/** **D-03:** מזהה שער פרטני לשמירת מיקום — ראשי/אחורי קבועים; משנה לפי החלק
+ * (או כותרת הרמה כשאין חלק) — יציב מול שינויי עימוד (לא אינדקס עמוד!). */
+function shaarIdOf(page) {
+  const t = page && page.type;
+  if (t === 'shaar-main') return 'main';
+  if (t === 'shaar-back') return 'back';
+  const info = (page && page.shaarInfo) || {};
+  if (info.part != null && String(info.part) !== '') return String(info.part);
+  if (info.title != null && String(info.title) !== '') return String(info.title);
+  return 'sub';
+}
+
+/** **D-03:** פרסור בטוח של מפת המיקומים (shaar-box-positions) — קלקול/זבל ⇒ ריק (= ברירות מחדל). */
+function parseSavedShaarPositions(raw) {
+  if (!raw || typeof raw !== 'string') return null;
+  try {
+    const d = JSON.parse(raw);
+    if (!d || typeof d !== 'object' || Array.isArray(d)) return null;
+    return d;
+  } catch (e) { return null; }
+}
+
+/** תיבת השער לפי הסוג — מיקומי המקור (מ"מ → פיקסלים); **D-03:** מיקום שנערך
+ * בגרירה (shaar-box-positions, לפי מזהה שער פרטני) גובר על ברירת המחדל.
+ * ‏`shiftY` — הפרש הגרירה האנכית מברירת המחדל: במצב fixed (פרופיל IMUD)
+ * הבלוקים נעוצים במיקומים מכוילים אבסולוטיים, ולכן ההיסט מוחל עליהם בחותמת
+ * (ב-between/center התיבה עצמה מנחה את הפריסה — אין היסט). ריק/ברירת מחדל ⇒
+ * ‏shiftY=0 והפלט זהה-ביטים להיום. */
+function shaarBoxOf(pageOrType, settings) {
+  const type = typeof pageOrType === 'string' ? pageOrType : (pageOrType && pageOrType.type);
   const imudProf = isImudProfile(settings);
   const mode = imudProf ? 'fixed' : null;
   const mm = (v) => Math.round(v * MM_TO_PX);
-  if (type === 'shaar-main') {
-    return { top: mm(20), bottom: mm(16), right: mm(15), left: mm(15), mode: mode || 'between' };
+  let dflt;
+  if (type === 'shaar-main') dflt = { top: mm(20), bottom: mm(16), right: mm(15), left: mm(15), mode: mode || 'between' };
+  else if (type === 'shaar-sub') dflt = { top: mm(20), bottom: mm(20), right: mm(95), left: mm(15), mode: mode || 'center' };
+  else dflt = { top: mm(22), bottom: mm(18), right: mm(15), left: mm(95), mode: mode || 'center' };
+  const saved = parseSavedShaarPositions(settings['shaar-box-positions']);
+  const category = type === 'shaar-main' ? 'main' : type === 'shaar-sub' ? 'sub' : 'back';
+  if (saved) {
+    const tpl = pageOrType && pageOrType.template;
+    let { box } = resolveShaarBox(category, shaarIdOf(pageOrType), null, saved, dflt);
+    if (tpl && Number.isFinite(tpl.width) && Number.isFinite(tpl.height)) {
+      box = clampShaarBox(box, tpl.width, tpl.height); // הגנה לעריכת יד/פרויקט חיצוני
+    }
+    const shiftY = mode === 'fixed' ? (box.top - dflt.top) : 0;
+    return { ...box, mode: dflt.mode, shiftY };
   }
-  if (type === 'shaar-sub') {
-    return { top: mm(20), bottom: mm(20), right: mm(95), left: mm(15), mode: mode || 'center' };
-  }
-  // shaar-back
-  return { top: mm(22), bottom: mm(18), right: mm(15), left: mm(95), mode: mode || 'center' };
+  return { ...dflt, shiftY: 0 };
 }
 
 /** פיצול מקף של כותרת חלק (renderSubShaar המקורי): main=לפני, sub=אחרי. */
@@ -67,7 +104,7 @@ function buildShaarBlocks(page, settings, metadata) {
   if (!page || !page.type || !/^shaar-/.test(page.type)) return null;
   const meta = metadata || page._metadata || {};
   const num = (v) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? n : 12; };
-  const box = shaarBoxOf(page.type, settings);
+  const box = shaarBoxOf(page, settings); // **D-03:** עמוד שלם — לזיהוי השער הפרטני ולהצמדה
   const B = [];
 
   if (page.type === 'shaar-main') {
@@ -176,4 +213,4 @@ function crownSvgOf(graphic) {
   return '<svg viewBox="0 0 400 40" xmlns="http://www.w3.org/2000/svg"><circle cx="200" cy="20" r="10" fill="none" stroke="#000" stroke-width="4.5"/><circle cx="200" cy="20" r="4.5" fill="#000"/><path d="M182,20 C182,24 165,27 140,27 C90,27 40,22 5,20 C40,18 90,13 140,13 C165,13 182,16 182,20 Z" fill="#000"/><path d="M218,20 C218,24 235,27 260,27 C310,27 360,22 395,20 C360,18 310,13 260,13 C235,13 218,16 218,20 Z" fill="#000"/></svg>';
 }
 
-module.exports = { buildShaarBlocks, shaarBoxOf, shaarFontOf, crownSvgOf, splitPartTitle, MM_TO_PX };
+module.exports = { buildShaarBlocks, shaarBoxOf, shaarIdOf, shaarFontOf, crownSvgOf, splitPartTitle, MM_TO_PX };

@@ -437,11 +437,25 @@ function stampShaarLayout(page, settings, measure, measureFor) {
     // ב-yTop המכויל שלו; בלוק עם followGap לא עולה מעל תחתית הקודם+המרווח
     // (עטיפת כותרת דוחפת את ההמשך — כמו ה-S6.3/S74 של המורשת).
     let prevBottom = -Infinity;
+    let minY = Infinity, maxBottom = -Infinity;
     for (const bl of blocks) {
       const gap = Number.isFinite(bl.followGap) ? bl.followGap : 0;
       const yTop = Math.max(Number.isFinite(bl.yTop) ? bl.yTop : boxY, prevBottom + gap);
       placed.push({ ...bl, yTop });
       prevBottom = yTop + bl.h;
+      if (yTop < minY) minY = yTop;
+      if (yTop + bl.h > maxBottom) maxBottom = yTop + bl.h;
+    }
+    // **D-03 (גרירה אנכית של תיבת השער):** הפרש התיבה מברירת המחדל (shiftY)
+    // מוסט לכל המיקומים המכוילים, בהצמדה לעמוד — הבלוק הראשון לא עולה מעל
+    // ‏4px והאחרון לא יורד מתחתית העמוד. הגבהים כבר ידועים כאן; חישוב
+    // דטרמיניסטי במעבר אחד. ברירת מחדל ⇒ shiftY=0 ⇒ זהה-ביטים להיום.
+    const shiftY = Number.isFinite(b.shiftY) ? b.shiftY : 0;
+    if (shiftY !== 0 && placed.length) {
+      let shift = shiftY;
+      if (shift > 0) shift = Math.min(shift, Math.max(0, tpl.height - 4 - maxBottom));
+      else shift = Math.max(shift, Math.min(0, 4 - minY));
+      if (shift !== 0) for (const bl of placed) bl.yTop += shift;
     }
   }
   page.shaarLayout = { schema: 'shaar-layout-v1', box: { x: boxX, y: boxY, w: boxW, h: boxH }, blocks: placed };

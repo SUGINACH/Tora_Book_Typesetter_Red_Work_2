@@ -22,6 +22,8 @@ const { buildExtensionsPanel } = require('./extensions-panel');
 const { importDocx } = require('../engine/import/docx-import');
 const { applyEdit } = require('../engine/audit/text-edits'); // **S11:** מקור יחיד טהור — בלי pipeline
 const { buildPreviewTab } = require('./preview-tab');
+// **D-03 (G-3/D-124ד):** עורך תיבות השער בתצוגה — גרירה/8 ידיות/איפוס; שמירה בהגדרות
+const { createShaarBoxEditor } = require('./shaar-box-editor');
 const { buildTestingTab } = require('./testing-tab');
 const { WorkerEngineClient, RESTART_ERROR } = require('./worker-client');
 const { classifyChange, getDebounceMs, policyTable } = require('./retypeset-policy');
@@ -479,7 +481,21 @@ function createApp(doc, opts = {}) {
   });
   settingsPanel.root.appendChild(extensions.root);
 
+  // **D-03 (G-3/D-124ד): עורך תיבות השער** — שכבת-על על תיבת הטקסט של כל שער
+  // בתצוגה (8 ידיות + גרירה + איפוס פר-תיבה). המיקום נשמר ל-shaar-box-positions
+  // (מזהה שער פרטני) ⇒ localStorage + פרויקט ZIP; החלה ב⚡ כמו כל שינוי כבד (F-06).
+  const shaarBoxEditor = createShaarBoxEditor({
+    doc,
+    isEnabled: () => settings['enable-shaar-box-editor'] !== false,
+    getPage: (i) => (pageModelObj && pageModelObj.pages && pageModelObj.pages[i]) || null,
+    getPipelinePage: (i) => (result && result.pages && result.pages[i]) || null,
+    getPositions: () => String(settings['shaar-box-positions'] || ''),
+    onCommit: (json) => { onSettingChanged('shaar-box-positions', json); settingsPanel.refreshValues(); /* הפקד מציג את המיקומים שבוצעו */ },
+    onNotice: (msg) => status.setNotice(msg)
+  });
   const preview = buildPreviewTab(doc, {
+    // **D-03:** העורך נקשר לכל עמוד שנרנדר (מלא/וירטואלי כאחד)
+    onPageElement: (el, pageIndex) => shaarBoxEditor.attach(el, pageIndex),
     onActivatePage: (pageIndex) => onActivatePage(pageIndex),
     onDebugDownload: (pageIndex) => opts.onDebugDownload && opts.onDebugDownload(buildDebugJson(pageIndex), pageIndex),
     // **S12 (REQ-EXP-01..04):** נתיב הייצוא האחיד — מקור יחיד לטקסט/הגדרות/הרחבות.
@@ -889,6 +905,11 @@ function createApp(doc, opts = {}) {
     const isLocalFontValue = /-(font)$/.test(key) && value && localFonts.has(value);
     if (isLocalFontValue) {
       localFonts.ensureRegistered(value).catch(() => { /* נדווח בהודעה */ });
+    }
+    // **D-03 — מתג העורך (ממשק בלבד):** הפעלה/כיבוי מיידי של שכבת-העל — בלי
+    // עימוד (המפתח אינו נצרך במנוע; ההחלה הכבדה של הרישום היא טכנית בלבד).
+    if (key === 'enable-shaar-box-editor') {
+      shaarBoxEditor.setEnabled(value !== false);
     }
     // **D-10 / X-07 — פרופיל איזון (balance-profile):** המנוע קורא את הפרופיל
     // עצמו (stageBounds ב-balancing); המילוי כאן הוא כנות ממשק — המחוונים

@@ -117,6 +117,8 @@ const L = {
   'shaar-back-text': 'טקסט השער האחורי (שמירת זכויות)',
   'shaar-main-image': 'תמונת שער ראשי', 'shaar-sub-image': 'תמונת שער משנה',
   'shaar-back-enabled': 'שער אחורי מופעל', 'background-page-type': 'מחלקת עמוד לרקע',
+  // **D-03:** עורך תיבות השער — מתג + מפת מיקומים (מנוהל על ידי העורך בתצוגה)
+  'enable-shaar-box-editor': 'עורך תיבות שער בתצוגה (גרירה)', 'shaar-box-positions': 'מיקומי תיבות שער (JSON — עורך בתצוגה)',
   'background-image': 'תמונת רקע', 'background-texture': 'טקסטורת רקע',
   'background-inset-mm': 'שקיעת רקע מהשוליים (מ״מ)',
   // ADVANCED

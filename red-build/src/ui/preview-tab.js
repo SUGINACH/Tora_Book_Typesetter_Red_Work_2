@@ -180,6 +180,11 @@ function buildPreviewTab(doc, opts) {
       pageIndicator.textContent = `עמוד ${page.index + 1} מתוך ${virtual.pages.length || 0}`;
       opts.onActivatePage && opts.onActivatePage(page.index);
     });
+    // **D-03:** עורך תיבות השער — שכבת-על על תיבת השער של עמוד זה (אם הוא שער
+    // והעורך פעיל). נקרא בכל רינדור — מלא ווירטואלי כאחד; כשל בעורך אינו חוסם רינדור.
+    if (typeof opts.onPageElement === 'function') {
+      try { opts.onPageElement(el, page.index); } catch (e) { /* עורך אינו חוסם */ }
+    }
     return el;
   }
 
