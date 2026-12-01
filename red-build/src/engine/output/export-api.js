@@ -469,8 +469,11 @@ function exportPdfFromModel(model, settingsIn, fontBytes, fontName, opts = {}) {
     const pageSizeMm = (modelGeo && Number(modelGeo.width) > 0 && Number(modelGeo.height) > 0)
       ? { w: modelGeo.width / MM_TO_PX, h: modelGeo.height / MM_TO_PX }
       : pageMmOf(settings);
+    // **D-06 / D-151:** 17×24 — העמוד כולו (כולל הגופן) מוקטן באופן אחיד אל 170×240 מ״מ;
+    // העימוד עצמו (המודל) אינו משתנה. מקור יחיד: pageOutputScale.
+    const outputScale = pageOutputScale(settings, pageSizeMm);
     const bytes = writePdf({
-      pages, pageSizeMm,
+      pages, pageSizeMm, outputScale,
       font: fontForWriter, font2: fontForWriter2, font3: fontForWriter3,
       font4: fontForWriter4, font5: fontForWriter5, font6: fontForWriter6,
       extraFonts, settings, outline, tocLinks,
@@ -631,6 +634,15 @@ function importProjectZip(bytes) {
 }
 
 // ============ עזרים ============
+
+/** **D-06 / D-151:** גודל פלט שאינו גודל הפריסה — הקטנה אחידה וממורכזת של עמוד
+ *  הפריסה כולו. היום: '17x24' (170×240 מ״מ). ברירת המחדל (A4) ⇒ null ⇒ זהה-ביטים. */
+const OUTPUT_SCALED_SIZES_MM = { '17x24': { w: 170, h: 240 } };
+function pageOutputScale(settings, layoutMm) {
+  const out = OUTPUT_SCALED_SIZES_MM[settings && settings['page-size']];
+  if (!out || !layoutMm || !(layoutMm.w > 0) || !(layoutMm.h > 0)) return null;
+  return { s: Math.min(out.w / layoutMm.w, out.h / layoutMm.h), outWmm: out.w, outHmm: out.h };
+}
 
 function pageMmOf(settings) {
   const px = PAGE_SIZES[settings['page-size']] || PAGE_SIZES.A4;

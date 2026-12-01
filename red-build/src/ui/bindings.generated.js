@@ -17,12 +17,13 @@ const BINDINGS = [
       "A4",
       "A5",
       "16x16",
-      "custom"
+      "custom",
+      "17x24"
     ],
     "min": null,
     "max": null,
     "step": null,
-    "note": null
+    "note": "D-06 / D-151: 17x24 = עמוד A4 מוקטן באופן אחיד (כולל הגופן) לעמוד 170×240 מ״מ; TrimBox = 170×240. A5 / 16x16 / custom אינם משפיעים בפרופיל IMUD (ממצא קודם, E-05)"
   },
   {
     "id": "grid-col-width-pct",

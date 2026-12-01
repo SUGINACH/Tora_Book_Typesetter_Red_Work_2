@@ -33,7 +33,9 @@ const HDR_SOURCES = ['none', 'book-name', 'book-name-rest', 'book-name-split', '
 
 const registry = [
   // ---- רשת העמוד ומספור (GRID) ----
-  K('page-size', 'enum', 'A4', P.GRID, 'sel-page-size', ['layout/page-templates'], 'fx:page-size', { enum: ['A4', 'A5', '16x16', 'custom'] }),
+  // **D-06 / D-151:** '17x24' = הקטנה אחידה של עמוד A4 כולו (כולל הגופן) אל 170×240 מ״מ
+  // בייצוא — העימוד זהה ל-A4. (A5 / 16x16 / custom — ללא השפעה בפרופיל IMUD; E-05.)
+  K('page-size', 'enum', 'A4', P.GRID, 'sel-page-size', ['layout/page-templates', 'output/export-api'], 'fx:page-size', { enum: ['A4', 'A5', '16x16', 'custom', '17x24'], note: 'D-06 / D-151: 17x24 = עמוד A4 מוקטן באופן אחיד (כולל הגופן) לעמוד 170×240 מ״מ; TrimBox = 170×240. A5 / 16x16 / custom אינם משפיעים בפרופיל IMUD (ממצא קודם, E-05)' }),
   K('grid-col-width-pct', 'number', 40, P.GRID, 'rng-col-width', ['layout/column-flow'], 'fx:col-width', { min: 20, max: 60 }),
   K('grid-margin-side-pct', 'number', 7.5, P.GRID, 'rng-margin-side', ['layout/page-templates'], 'fx:margin-side', { min: 2, max: 20 }),
   K('grid-gutter-pct', 'number', 2, P.GRID, 'rng-gutter', ['layout/column-flow'], 'fx:gutter', { min: 0.5, max: 8 }),

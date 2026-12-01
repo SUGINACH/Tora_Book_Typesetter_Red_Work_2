@@ -262,6 +262,16 @@ function writePdf(opts) {
 
   const wPt = pageSizeMm.w * MM_TO_PT;
   const hPt = pageSizeMm.h * MM_TO_PT;
+  // **D-06 / D-151 (17×24 = הקטנה אחידה של עמוד הפריסה כולו, כולל הגופן):** התוכן
+  // נכתב בקואורדינטות עמוד הפריסה (wPt×hPt) ועטוף ב-cm אחיד; תיבות העמוד (Trim/
+  // Media/Bleed), סימני החיתוך ומלבני הקישורים — בגודל עמוד הפלט. בלי outputScale
+  // (ברירת המחדל) ⇒ זהה-ביטים.
+  const outScale = (opts && opts.outputScale && Number(opts.outputScale.s) > 0) ? opts.outputScale : null;
+  const boxWPt = outScale ? outScale.outWmm * MM_TO_PT : wPt;
+  const boxHPt = outScale ? outScale.outHmm * MM_TO_PT : hPt;
+  const scS = outScale ? Number(outScale.s) : 1;
+  const scDx = outScale ? (boxWPt - wPt * scS) / 2 : 0;
+  const scDy = outScale ? (boxHPt - hPt * scS) / 2 : 0;
   const bleedPt = (Number(settings['export-bleed-mm']) || 0) * MM_TO_PT;
   const cropMarks = settings['pdf-crop-marks'] === true;
   const pageCount = pages.length;
@@ -430,6 +440,7 @@ function writePdf(opts) {
   // ---- תוכן לכל עמוד (content streams) ----
   const contents = pages.map((pg) => {
     const ops = [];
+    if (outScale) ops.push(`q ${scS.toFixed(6)} 0 0 ${scS.toFixed(6)} ${round2(scDx)} ${round2(scDy)} cm`);
     // **עיצובי שערים מרוסטרים — רקע לפני כל דיו אחר:** התמונה מצוירת ראשונה
     // (מתחת לטקסט ולעיטורים) בתיבת העיטור בדיוק (px→pt, היפוך y) — אותה
     // גיאומטריה כמו ה-DOM (תיבת העיטור המוחלטת).
@@ -825,19 +836,21 @@ function writePdf(opts) {
     // סימני חיתוך (**S6.0 R5-M6** — בחוץ ל-TrimBox, כמו המסמך; בעבר צוירו
     // בפנים על העמוד החתוך עצמו): זוג קווים בכל פינה, מוסטים 0.5מ״מ משפת
     // החיתוך, באורך 5מ״מ — בתוך טבעת הבליד/ההרחבה של ה-MediaBox.
+    if (outScale) ops.push('Q'); // D-151: סוף ההקטנה — סימני החיתוך בגודל עמוד הפלט
     if (cropMarks) {
       const g = 0.5 * MM_TO_PT, L = 5 * MM_TO_PT;
-      const xl0 = -(g + L), xl1 = -g, xr0 = wPt + g, xr1 = wPt + g + L;
-      const yb0 = -(g + L), yb1 = -g, yt0 = hPt + g, yt1 = hPt + g + L;
+      const W = boxWPt, H = boxHPt;
+      const xl0 = -(g + L), xl1 = -g, xr0 = W + g, xr1 = W + g + L;
+      const yb0 = -(g + L), yb1 = -g, yt0 = H + g, yt1 = H + g + L;
       ops.push('0.6 w 0 G');
       ops.push(`${round2(xl0)} 0 m ${round2(xl1)} 0 l S`);
       ops.push(`0 ${round2(yb0)} m 0 ${round2(yb1)} l S`);
       ops.push(`${round2(xr0)} 0 m ${round2(xr1)} 0 l S`);
-      ops.push(`${round2(wPt)} ${round2(yb0)} m ${round2(wPt)} ${round2(yb1)} l S`);
-      ops.push(`${round2(xl0)} ${round2(hPt)} m ${round2(xl1)} ${round2(hPt)} l S`);
+      ops.push(`${round2(W)} ${round2(yb0)} m ${round2(W)} ${round2(yb1)} l S`);
+      ops.push(`${round2(xl0)} ${round2(H)} m ${round2(xl1)} ${round2(H)} l S`);
       ops.push(`0 ${round2(yt0)} m 0 ${round2(yt1)} l S`);
-      ops.push(`${round2(xr0)} ${round2(hPt)} m ${round2(xr1)} ${round2(hPt)} l S`);
-      ops.push(`${round2(wPt)} ${round2(yt0)} m ${round2(wPt)} ${round2(yt1)} l S`);
+      ops.push(`${round2(xr0)} ${round2(H)} m ${round2(xr1)} ${round2(H)} l S`);
+      ops.push(`${round2(W)} ${round2(yt0)} m ${round2(W)} ${round2(yt1)} l S`);
     }
     return Buffer.from(ops.join('\n'), 'latin1');
   });
@@ -1080,12 +1093,12 @@ function writePdf(opts) {
   // (הן יחסיות לראשית ה-Trim שנותרת 0,0).
   const markExtPt = cropMarks ? (0.5 + 5) * MM_TO_PT : 0;
   const extPt = Math.max(bleedPt, markExtPt);
-  const trimbox = `[0 0 ${round2(wPt)} ${round2(hPt)}]`;
+  const trimbox = `[0 0 ${round2(boxWPt)} ${round2(boxHPt)}]`;
   const mediabox = extPt > 0.01
-    ? `[${round2(-extPt)} ${round2(-extPt)} ${round2(wPt + extPt)} ${round2(hPt + extPt)}]`
+    ? `[${round2(-extPt)} ${round2(-extPt)} ${round2(boxWPt + extPt)} ${round2(boxHPt + extPt)}]`
     : trimbox;
   const bleedbox = bleedPt > 0.01
-    ? `[${round2(-bleedPt)} ${round2(-bleedPt)} ${round2(wPt + bleedPt)} ${round2(hPt + bleedPt)}]`
+    ? `[${round2(-bleedPt)} ${round2(-bleedPt)} ${round2(boxWPt + bleedPt)} ${round2(boxHPt + bleedPt)}]`
     : trimbox;
   pages.forEach((pg, i) => {
     const annots = linkIds.get(i) || [];
@@ -1141,8 +1154,9 @@ function writePdf(opts) {
     for (const [pgIdx, links] of perPage) {
       const ids = linkIds.get(pgIdx);
       links.forEach((link, j) => {
-        const x1 = link.x * PX_TO_PT, y1 = hPt - (link.y + link.h) * PX_TO_PT;
-        const x2 = (link.x + link.w) * PX_TO_PT, y2 = hPt - link.y * PX_TO_PT;
+        // D-151: מלבן הקישור עובר את אותה הקטנה כמו התוכן (s·p + d); בלי הקטנה — זהה.
+        const x1 = link.x * PX_TO_PT * scS + scDx, y1 = (hPt - (link.y + link.h) * PX_TO_PT) * scS + scDy;
+        const x2 = (link.x + link.w) * PX_TO_PT * scS + scDx, y2 = (hPt - link.y * PX_TO_PT) * scS + scDy;
         pdf.put(ids[j], `<< /Type /Annot /Subtype /Link /Rect [${round2(x1)} ${round2(y1)} ${round2(x2)} ${round2(y2)}] /Border [0 0 0] /Dest [${pageIds[link.targetPage]} 0 R /XYZ null null null] >>`);
       });
     }
