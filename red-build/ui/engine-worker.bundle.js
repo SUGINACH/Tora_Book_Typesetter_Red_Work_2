@@ -620,6 +620,7 @@ var __paths = {
   "src/engine/output/export-api.js|./project-io": "src/engine/output/project-io.js",
   "src/engine/output/export-api.js|../extensions/extensions-io": "src/engine/extensions/extensions-io.js",
   "src/engine/output/export-api.js|../import/zip-reader": "src/engine/import/zip-reader.js",
+  "src/engine/output/export-api.js|../import/zip-reader": "src/engine/import/zip-reader.js",
   "src/engine/output/export-api.js|./project-io": "src/engine/output/project-io.js",
   "src/engine/output/export-api.js|../extensions/extensions-io": "src/engine/extensions/extensions-io.js",
   "src/engine/output/pagemodel-dom-renderer.js|../core/pua-text": "src/engine/core/pua-text.js",
@@ -813,7 +814,7 @@ async function handleExportRequest(msg, post) {
       // בחבילת הפרויקט (assets/<path> — בתים גולמיים, אותו מקור שהועבר
       // לעימוד). מערך {path,bytes} עובר כאן כלאחר-heap (structured-clone) —
       // אין מצב משותף עם התהליך הראשי.
-      const bytes = exportProjectZip(msg.text, msg.settings, { extensions: msg.extensions || null, docAssets: msg.docAssets || null });
+      const bytes = exportProjectZip(msg.text, msg.settings, { extensions: msg.extensions || null, docAssets: msg.docAssets || null, localFonts: msg.localFonts || null }); // **F-02:** + הפניות לגופנים מקומיים
       post({ type: 'export-result', jobId: msg.jobId, kind: 'zip', ok: true, bytes: new Uint8Array(bytes) });
       return;
     }
@@ -833,20 +834,23 @@ function handleImportProjectZip(msg, post) {
     const u8 = msg.bytes instanceof ArrayBuffer ? new Uint8Array(msg.bytes) : (msg.bytes && msg.bytes.byteLength != null
       ? new Uint8Array(msg.bytes.buffer, msg.bytes.byteOffset, msg.bytes.length) : null);
     if (!u8 || !u8.length) {
-      post({ type: 'import-project-zip-result', jobId: msg.jobId, ok: false, error: 'no-bytes' });
+      post({ type: 'import-project-zip-result', jobId: msg.jobId, ok: false, error: 'no-bytes', message: 'פתיחת הפרויקט נכשלה: הקובץ ריק.' });
       return;
     }
     const res = importProjectZip(u8);
     if (!res || res.ok !== true) {
-      post({ type: 'import-project-zip-result', jobId: msg.jobId, ok: false, error: res && res.error ? res.error : 'unknown' });
+      // **F-04:** הקוד הטכני (error) לאבחון + המשפט העברי (message) למשתמש
+      post({ type: 'import-project-zip-result', jobId: msg.jobId, ok: false, error: res && res.error ? res.error : 'unknown',
+        message: res && res.message ? res.message : 'פתיחת הפרויקט נכשלה: החבילה אינה קריאה.' });
       return;
     }
     // docAssets: מערך {path,bytes} — הבתים מועתקים ל-Uint8Array טהור לפני
     // ה-post (בלי byteOffset — structured-clone בטוח), כמו bytes של הייצוא.
     const docAssets = (res.docAssets || []).map(a => ({ path: String(a.path), bytes: new Uint8Array(a.bytes) }));
-    post({ type: 'import-project-zip-result', jobId: msg.jobId, ok: true, text: res.text, settings: res.settings, extensions: res.extensions || null, theme: res.theme || null, docAssets, ...(res.assetIssues && res.assetIssues.length ? { assetIssues: res.assetIssues } : {}), unknownKeys: res.unknownKeys || [], issues: res.issues || [] });
+    post({ type: 'import-project-zip-result', jobId: msg.jobId, ok: true, text: res.text, settings: res.settings, extensions: res.extensions || null, theme: res.theme || null, docAssets, ...(res.assetIssues && res.assetIssues.length ? { assetIssues: res.assetIssues } : {}), unknownKeys: res.unknownKeys || [], issues: res.issues || [], localFonts: res.localFonts || [] });
   } catch (e) {
-    post({ type: 'import-project-zip-result', jobId: msg.jobId, ok: false, error: e && e.message ? e.message : String(e) });
+    post({ type: 'import-project-zip-result', jobId: msg.jobId, ok: false, error: e && e.message ? e.message : String(e),
+      message: 'פתיחת הפרויקט נכשלה: שגיאה פנימית בפענוח החבילה.' });
   }
 }
 
@@ -2215,7 +2219,10 @@ function _typesetCore(rawText, settingsIn, env = {}) {
         tokenId: b.tokenId, pageRef,
       });
     }
-    headingsAll.sort((a, b) => (a.pageRef.index - b.pageRef.index) || String(a.tokenId).localeCompare(String(b.tokenId)));
+    // **F-06 (D-113 — זהות Node = דפדפן):** השוואה ערכית במקום localeCompare,
+    // שתלוי בסביבה (ICU/שפת הדפדפן). מזהי הטוקנים ASCII ("t123") — הסדר זהה.
+    const cmpStr = (x, y) => (x < y ? -1 : x > y ? 1 : 0);
+    headingsAll.sort((a, b) => (a.pageRef.index - b.pageRef.index) || cmpStr(String(a.tokenId), String(b.tokenId)));
 
     const measureToc = (t, sz) => api.measureTextWidth(t, sz);
     const lineHToc = (sz) => api.lineHeightPx(sz);
@@ -9277,6 +9284,27 @@ function createShapingProvider(options = {}) {
     return { impl: SHAPED_REF_IMPL, runs: runsOut };
   }
 
+  /** **F-08 (מילה בשני גופנים — «ב-PDF», «abc—1»):** מיקומי המסמך שבהם הגליפים
+   *  בטווח [docStart, docEnd) עוברים מגופן לגופן (ממוינים; תמיד גבול גרפמה —
+   *  ריצות ה-shaping נחתכות רק בין EGC-ים). ריק ⇒ הטווח בגופן אחד — המקרה הכללי,
+   *  ואז שום דבר לא משתנה. הצרכן (line-items) מפצל את פרגמנטי המילה בנקודות
+   *  האלה, כך שכל פרגמנט נמדד ומוקרן בגופן אחד (חוזה shapedRefForFragments). */
+  function fontSplitPoints(record, docStart, docEnd) {
+    const out = [];
+    if (!record || !record.shaped || !Array.isArray(record.shaped.shapedRuns)) return out;
+    let prevKey = null;
+    for (const run of record.shaped.shapedRuns) {
+      const gs = run.gStarts, ge = run.gEnds;
+      if (!gs || !gs.length) continue;
+      const runStart = gs[0], runEnd = ge[ge.length - 1];
+      if (runEnd <= docStart || runStart >= docEnd) continue;
+      const key = run.font.fontId + '|' + run.font.sourceHash;
+      if (prevKey !== null && key !== prevKey && runStart > docStart && runStart < docEnd) out.push(runStart);
+      prevKey = key;
+    }
+    return out;
+  }
+
   /** רשומת ה-shaping שכבר חושבה לפריט (null אם לא עוצב — **T3.1:** גם
    *  אם הפריט הוצא ממסלול ה-shaping בגלל גרפמה בלתי-מכוסה) — לשימוש
    *  boxItemFor: בלי רשומה לא מוצמד shapedRef והמילה נשארת במסלול הטקסט. */
@@ -9333,6 +9361,7 @@ function createShapingProvider(options = {}) {
     shapedRecordFor,
     shapedRecordById,
     shapedRefForFragments,
+    fontSplitPoints, // **F-08**
     reshapeRun,
     noteLineShaped,
     noteWordAdjusted,
@@ -9912,6 +9941,57 @@ function createTextItemShapingPlan(item, options = {}) {
 
     if (entry.fallbackUsed) hasAnyFallback = true;
     resolvedGraphemeFonts[graphemeIndex] = entry;
+  }
+
+  // **F-08 (קריסת «mixes shaped fonts», 02.12 — אושר בידי המשתמש):** גרפמה ניטרלית
+  // (Common/Inherited בלבד — ספרה, פיסוק, סמל) נפתרה בגופן המבוקש גם כשאותיות המילה
+  // סביבה נפתרו בגופן נפילה (לטיני בגוף עברי). מילה כמו www.site.co.il או abc1 קיבלה
+  // שני גופנים בתוך פרגמנט אחד ⇒ shaped-fragment-font-mixed ⇒ העימוד כולו נכשל.
+  // התיקון (כמו בדפדפנים, UAX #24 §5.1 — עדיפות לכתב שקודם): בתוך מילה (רצף בלי
+  // רווח), גרפמה ניטרלית מקבלת את גופן הגרפמה החזקה הקרובה משמאל לוגית (אחרת —
+  // מימין), אם אותו גופן מכסה אותה במלואה ושתיהן באותה ריצת סגנון. רץ רק כשיש
+  // נפילת גופן כלשהי בפריט — טקסט בלי נפילה (כל הקורפוסים) לא נוגע בקוד הזה כלל.
+  if (hasAnyFallback) {
+    const isStrong = (g) => g.shapeable === true && Array.isArray(g.primaryScripts) && g.primaryScripts.length > 0;
+    const coversAll = (fontId, codePoints) => {
+      if (typeof fontResolver.resolveFontById !== 'function') return false;
+      const r = fontResolver.resolveFontById(fontId);
+      const rec = r && r.ok ? r.record : null;
+      const cmap = rec && rec.font ? rec.font.charToGlyph : null;
+      if (!cmap || typeof cmap.get !== 'function') return false;
+      for (let k = 0; k < codePoints.length; k++) {
+        const gid = cmap.get(codePoints[k]);
+        if (!Number.isSafeInteger(gid) || gid <= 0 || gid >= rec.numGlyphs) return false;
+      }
+      return true;
+    };
+    const unifyWord = (a, b) => {
+      let mixed = false;
+      for (let k = a + 1; k < b && !mixed; k++) {
+        if (resolvedGraphemeFonts[k].fontId !== resolvedGraphemeFonts[a].fontId) mixed = true;
+      }
+      if (!mixed) return;
+      const nextStrong = new Int32Array(b - a);
+      let nxt = -1;
+      for (let k = b - 1; k >= a; k--) { nextStrong[k - a] = nxt; if (isStrong(graphemes[k])) nxt = k; }
+      let prevStrong = -1;
+      for (let k = a; k < b; k++) {
+        if (isStrong(graphemes[k])) { prevStrong = k; continue; }
+        const j = prevStrong >= 0 ? prevStrong : nextStrong[k - a];
+        if (j < 0 || gStyleIdx[j] !== gStyleIdx[k]) continue;
+        const target = resolvedGraphemeFonts[j];
+        if (target.fontId === resolvedGraphemeFonts[k].fontId) continue;
+        if (!coversAll(target.fontId, reqCpsByGrapheme[k])) continue;
+        resolvedGraphemeFonts[k] = target;
+      }
+    };
+    let wordStart = 0;
+    for (let gi = 0; gi <= gLen; gi++) {
+      const boundary = gi === gLen || !resolvedGraphemeFonts[gi] || /\s/.test(graphemes[gi].text);
+      if (!boundary) continue;
+      if (gi - wordStart > 1) unifyWord(wordStart, gi);
+      wordStart = gi + 1;
+    }
   }
 
   const plannedRuns = [];
@@ -11310,6 +11390,23 @@ function measuredVia(item, style, env) {
   return measureItem(item, style, env.ctx);
 }
 
+/** **F-08:** פיצול פרגמנטים במיקומי מסמך ממוינים (גבולות גרפמה) — הטקסט, הטווח
+ *  המקומי והטווח במסמך נחתכים יחד; הסגנון (runIndex/fontFamily) נשמר. */
+function splitFragmentsAt(frags, points) {
+  const out = [];
+  for (const f of frags) {
+    let cur = f;
+    for (const x of points) {
+      if (x <= cur.docStart || x >= cur.docEnd) continue;
+      const cut = x - cur.docStart;
+      out.push({ ...cur, text: cur.text.slice(0, cut), end: cur.start + cut, docEnd: x });
+      cur = { ...cur, text: cur.text.slice(cut), start: cur.start + cut, docStart: x };
+    }
+    out.push(cur);
+  }
+  return out;
+}
+
 /** הזרמת תיבה אחת לרצף: בניית פריט-מילה קנוני + מדידה דרך measureItem היחיד.
  * הסגנון נפתר מהמיכל (baseStyle או resolveStyleFor המשותף) + שכבת-על פר-מילה. */
 function boxItemFor(b, env) {
@@ -11328,6 +11425,18 @@ function boxItemFor(b, env) {
     }
   }
   if (b.word) {
+    // **F-08 (מילה בשני גופנים):** פרגמנט שהגליפים שלו מגיעים משני גופנים (למשל
+    // «ב-PDF»: האות העברית בגופן הגוף, האותיות הלטיניות בגופן נפילה) מפוצל בגבול
+    // הגופן — כל פרגמנט בגופן אחד. בעבר: shaped-fragment-font-mixed ⇒ העימוד כולו
+    // נכשל. בלי החלפת גופן בתוך המילה (המקרה הכללי) — אין שום שינוי.
+    if (env.__shapingProvider && typeof env.__shapingProvider.fontSplitPoints === 'function') {
+      const rec0 = env.__shapingProvider.shapedRecordFor(src);
+      if (rec0) {
+        const wf = b.word.fragments;
+        const pts = env.__shapingProvider.fontSplitPoints(rec0, wf[0].docStart, wf[wf.length - 1].docEnd);
+        if (pts.length) b.word = { ...b.word, fragments: splitFragmentsAt(wf, pts) };
+      }
+    }
     // פריט-מילה: kind 'text' עם ריצות-הפרגמנטים — נמדד כמכלול (advance = Σ פרגמנטים)
     const f0 = b.word.fragments[0];
     const fN = b.word.fragments[b.word.fragments.length - 1];
@@ -34805,6 +34914,22 @@ const zlib = (() => {
   try { return require('zlib'); } catch (e) { return null; } // בדפדפן אין zlib — מנפח טהור
 })();
 
+/**
+ * **F-04 (פצצת ZIP — השלמת S6.0/R9):** תקרת פריסה לרשומה אחת (64MB). נאכפת
+ * **לפני** הניפוח (הגודל המוצהר במדריך המרכזי) ו**בזמן** הניפוח (zlib:
+ * maxOutputLength; המנפח הטהור: עצירה בחריגה) — לא אחריו. בעבר הרשומה נופחה
+ * עד סופה ורק אז נבדקה: 1MB דחוס → 1GB אפסים → ~2GB זיכרון ב-Node, וב-Worker
+ * של הדפדפן מערך JS של מיליארד איברים (קריסת הלשונית/ה-Worker).
+ */
+const MAX_ENTRY_BYTES = 64 * 1024 * 1024;
+
+/** שגיאת חריגת פלט מסומנת — readZip ממפה אותה ל-entry-too-large. */
+function outputTooLarge() {
+  const e = new Error('deflate: output-too-large');
+  e.code = 'output-too-large';
+  return e;
+}
+
 // =====================================================================
 // מנפח raw-DEFLATE טהור (BTYPE 00/01/10) — גיבוי לסביבות בלי zlib (דפדפן).
 // אותו פלט כמו zlib.inflateRawSync; מבחן השקילות בבדיקות S11 (both-paths).
@@ -34873,11 +34998,27 @@ function fixedLitHuff() {
 }
 function fixedDistHuff() { return buildHuffman(new Array(30).fill(5)); }
 
-/** מנפח raw DEFLATE טהור. הפלט כולו במערך אחד עד הסוף (backref ≤32K תקין תמיד). @returns {Uint8Array} */
-function inflateRawPure(buf, startByte = 0, expectedSize = -1) {
+/** מנפח raw DEFLATE טהור. הפלט כולו במאגר אחד עד הסוף (backref ≤32K תקין תמיד).
+ * **F-04:** maxOut ≥ 0 — תקרת פלט; חריגה ⇒ שגיאה מסומנת (output-too-large) לפני
+ * שהמאגר גדל מעבר לתקרה. ברירת המחדל (-1) — ללא תקרה (התנהגות קודמת).
+ * **F-04 (זיכרון):** המאגר הוא Uint8Array שמוכפל לפי הצורך — בעבר מערך JS של
+ * מספרים (8 בתים לבית פלט ועוד העתקות הגדילה: 64MB פלט ⇒ ~1.4GB זיכרון).
+ * @returns {Uint8Array} */
+function inflateRawPure(buf, startByte = 0, expectedSize = -1, maxOut = -1) {
   const br = new BitReader(buf, startByte);
-  const out = [];
-  const pushByte = (b) => { out.push(b); };
+  let out = new Uint8Array(expectedSize > 0 ? expectedSize : Math.max(1024, Math.min(buf.length * 4, 16 * 1024 * 1024)));
+  let outLen = 0;
+  /** מקום ל-n בתים נוספים: אכיפת התקרה, ואז הכפלת המאגר לפי הצורך. */
+  const ensure = (n) => {
+    const want = outLen + n;
+    if (maxOut >= 0 && want > maxOut) throw outputTooLarge();
+    if (want <= out.length) return;
+    let cap = out.length * 2;
+    while (cap < want) cap *= 2;
+    const grown = new Uint8Array(cap);
+    grown.set(out.subarray(0, outLen));
+    out = grown;
+  };
 
   for (;;) {
     const final = br.read(1);
@@ -34891,7 +35032,9 @@ function inflateRawPure(buf, startByte = 0, expectedSize = -1) {
       if ((len ^ 0xFFFF) !== nlen) throw new Error('deflate: stored-nlen-mismatch');
       const dataStart = lenPos + 4;
       if (dataStart + len > buf.length) throw new Error('deflate: stored-oob');
-      for (let i = 0; i < len; i++) pushByte(buf[dataStart + i]);
+      ensure(len);
+      out.set(buf.subarray ? buf.subarray(dataStart, dataStart + len) : buf.slice(dataStart, dataStart + len), outLen);
+      outLen += len;
       br.pos = (dataStart + len) << 3;
     } else if (btype === 1 || btype === 2) {
       let litHuff, distHuff;
@@ -34922,7 +35065,8 @@ function inflateRawPure(buf, startByte = 0, expectedSize = -1) {
       for (;;) {
         const sym = decodeSymbol(br, litHuff);
         if (sym < 256) {
-          pushByte(sym);
+          ensure(1);
+          out[outLen++] = sym;
         } else if (sym === 256) {
           break;
         } else {
@@ -34932,27 +35076,36 @@ function inflateRawPure(buf, startByte = 0, expectedSize = -1) {
           const dsym = decodeSymbol(br, distHuff);
           if (dsym >= DIST_BASE.length) throw new Error('deflate: bad-dist-symbol');
           const dist = DIST_BASE[dsym] + (DIST_EXTRA[dsym] ? br.read(DIST_EXTRA[dsym]) : 0);
-          if (dist > out.length) throw new Error('deflate: dist-too-far');
-          const srcPos = out.length - dist;
-          for (let i = 0; i < len; i++) pushByte(out[srcPos + i]);
+          if (dist > outLen) throw new Error('deflate: dist-too-far');
+          ensure(len);
+          // העתקה קדימה בית־בית — חפיפה (dist < len) חוזרת על הדפוס, כמו ב-DEFLATE
+          let src = outLen - dist;
+          for (let i = 0; i < len; i++) out[outLen++] = out[src++];
         }
       }
     } else {
       throw new Error('deflate: bad-btype');
     }
     if (final) break;
-    if (expectedSize >= 0 && out.length >= expectedSize) break;
+    if (expectedSize >= 0 && outLen >= expectedSize) break;
   }
-  return Uint8Array.from(out);
+  return out.slice(0, outLen);
 }
 
-/** מנפח: zlib אם קיים (Node), אחרת המנפח הטהור (דפדפן). @returns {Uint8Array} */
-function inflateRaw(data) {
+/** מנפח: zlib אם קיים (Node), אחרת המנפח הטהור (דפדפן). @returns {Uint8Array}
+ * **F-04:** maxOut ≥ 0 — תקרת פלט בזמן הניפוח בשני הנתיבים (zlib: maxOutputLength,
+ * שגיאת ERR_BUFFER_TOO_LARGE מתורגמת לאותה שגיאה מסומנת של המנפח הטהור). */
+function inflateRaw(data, maxOut = -1) {
   if (zlib) {
-    const out = zlib.inflateRawSync(data); // Node: מחזיר Buffer (Uint8Array) — זהה פונקציונלית
-    return out;
+    if (!(maxOut >= 0)) return zlib.inflateRawSync(data); // Node: מחזיר Buffer (Uint8Array) — זהה פונקציונלית
+    try {
+      return zlib.inflateRawSync(data, { maxOutputLength: maxOut });
+    } catch (e) {
+      if (e && (e.code === 'ERR_BUFFER_TOO_LARGE' || e instanceof RangeError)) throw outputTooLarge();
+      throw e;
+    }
   }
-  return inflateRawPure(data, 0, -1);
+  return inflateRawPure(data, 0, -1, maxOut);
 }
 
 /** CRC32 של ZIP — לאימות שלמות רשומות (optional check; לא חוסם). */
@@ -35029,19 +35182,25 @@ function readZip(bytes) {
     if (dataStart + compSize > buf.length) {
       return { ok: false, entries, denied, error: `truncated-entry:${name}` };
     }
+    // **F-04:** גודל מוצהר מעל התקרה — דחייה לפני כל הקצאה (רשומת ZIP64
+    // מצהירה 0xFFFFFFFF ⇒ נדחית כאן; הקורא ממילא אינו תומך ב-ZIP64).
+    if (u32le(buf, p + 24) > MAX_ENTRY_BYTES || (method === 0 && compSize > MAX_ENTRY_BYTES)) {
+      return { ok: false, entries, denied, error: `entry-too-large:${name}` };
+    }
     const raw = u8sub(buf, dataStart, dataStart + compSize);
     let data;
     try {
       if (method === 0) data = Uint8Array.from(raw);
-      else if (method === 8) data = inflateRaw(raw);
+      else if (method === 8) data = inflateRaw(raw, MAX_ENTRY_BYTES); // **F-04:** תקרה בזמן הניפוח (גודל מוצהר עלול לשקר)
       else return { ok: false, entries, denied, error: `unsupported-method:${method}:${name}` };
     } catch (e) {
+      if (e && e.code === 'output-too-large') return { ok: false, entries, denied, error: `entry-too-large:${name}` };
       return { ok: false, entries, denied, error: `inflate-failed:${name}` };
     }
-    // **S6.0 (R9 — פצצת ZIP):** תקרת פריסה לרשומה (64MB) — מנע הקפאת
-    // לשונית של 42KB→4GB; ו-CRC מהמדריך המרכזי נשמר לאימות (verifyCrc
-    // היה מת — storedCrc מעולם לא אוכלס).
-    if (data.length > 64 * 1024 * 1024) {
+    // **S6.0 (R9 — פצצת ZIP):** תקרת פריסה לרשומה (64MB); ו-CRC מהמדריך
+    // המרכזי נשמר לאימות (verifyCrc היה מת — storedCrc מעולם לא אוכלס).
+    // **F-04:** הבדיקה כאן היא רשת ביטחון בלבד — האכיפה עצמה קודמת לניפוח ובתוכו.
+    if (data.length > MAX_ENTRY_BYTES) {
       return { ok: false, entries, denied, error: `entry-too-large:${name}` };
     }
     const entry = { name, data, method, size: data.length, storedCrc: u32le(buf, p + 16) };
@@ -35059,7 +35218,34 @@ function verifyCrc(entry) {
   return crc32(entry.data) === entry.storedCrc;
 }
 
-module.exports = { readZip, safeName, crc32, verifyCrc, inflateRaw, inflateRawPure, utf8Decode };
+/**
+ * **F-04 (קלט פגום — הודעה בעברית):** תיאור עברי לקוד השגיאה של readZip —
+ * מקור יחיד לכל צרכן (פתיחת פרויקט ZIP, ייבוא DOCX). שם הרשומה, כשיש,
+ * מצוטט כפי שהוא (מזהה טכני — עוזר לאתר את הקובץ הבעייתי בחבילה).
+ * @param {string} code — למשל 'truncated-entry:document.txt'
+ * @returns {string}
+ */
+function zipErrorHe(code) {
+  const c = String(code || '');
+  const at = c.indexOf(':');
+  const kind = (at >= 0 ? c.slice(0, at) : c).replace(/@\d+$/, '');
+  let entry = at >= 0 ? c.slice(at + 1) : '';
+  if (kind === 'unsupported-method') entry = entry.replace(/^\d+:/, '');
+  const inEntry = entry ? ` (ברשומה «${entry}»)` : '';
+  switch (kind) {
+    case 'not-a-zip': return 'הקובץ אינו ארכיון ZIP, או שהוא קטוע';
+    case 'bad-central-directory':
+    case 'bad-local-header':
+    case 'truncated-entry': return `הארכיון פגום או קטוע${inEntry}`;
+    case 'crc-mismatch':
+    case 'inflate-failed': return `נתוני הארכיון משובשים${inEntry}`;
+    case 'unsupported-method': return `שיטת הדחיסה אינה נתמכת${inEntry}`;
+    case 'entry-too-large': return `קובץ בתוך הארכיון גדול מ-${MAX_ENTRY_BYTES / (1024 * 1024)}MB${inEntry}`;
+    default: return `הארכיון אינו קריא${c ? ` (${c})` : ''}`;
+  }
+}
+
+module.exports = { readZip, safeName, crc32, verifyCrc, inflateRaw, inflateRawPure, utf8Decode, zipErrorHe, MAX_ENTRY_BYTES };
 
 };
 __modules["src/engine/output/export-api.js"] = function (require, module, exports) {
@@ -35703,11 +35889,16 @@ function exportProjectZip(text, settings, extras = {}) {
     assetList.push({ path: p, bytes: u8.length });
   }
   const parts = ['document.txt', 'settings.json', 'extensions.json', 'theme.json', ...(assetEntries.length ? ['assets/*'] : [])];
+  // **F-02 (D-05 — הפניות לגופנים מקומיים):** שמות המשפחה בלבד (לעולם לא בתי
+  // הגופן — D-05), ממוינים ומנורמלים ⇒ הלוך-חזור זהה בבתים. בלי גופנים מקומיים
+  // השדה אינו נכתב — חבילות קיימות זהות בבתים לפני ואחרי.
+  const localFonts = normalizeLocalFontRefs(extras.localFonts);
   const manifest = JSON.stringify({
     format: 'tora-typesetter-project-zip',
     format_version: 2,
     parts,
     ...(assetList.length ? { assets: assetList } : {}),
+    ...(localFonts.length ? { local_fonts: localFonts } : {}),
     settings_version: 2
   }, null, 2);
   const entries = [
@@ -35727,21 +35918,65 @@ function exportProjectZip(text, settings, extras = {}) {
  * מערך {path,bytes} גולמי; חבילות v1 ללא נכסים ⇒ מערך ריק (תאימות מלאה).
  * @returns {{ok:boolean, error?:string, text?:string, settings?:object, extensions?:object, theme?:object, docAssets?:Array<{path:string,bytes:Uint8Array}>, unknownKeys?:Array, issues?:Array}}
  */
+/**
+ * **F-02 (D-05):** נרמול רשימת ההפניות לגופנים מקומיים — {family, subfamily?}
+ * בלבד (מחרוזות קצרות, בלי בתים), ייחודי לפי family, ממוין. אותה פונקציה
+ * בייצוא ובייבוא — קלט זר/פגום מסונן ולא מפיל את הפתיחה.
+ */
+function normalizeLocalFontRefs(list) {
+  if (!Array.isArray(list)) return [];
+  const byFamily = new Map();
+  for (const r of list) {
+    const family = r && typeof r.family === 'string' ? r.family.trim().slice(0, 200) : '';
+    if (!family || byFamily.has(family)) continue;
+    const sub = r && typeof r.subfamily === 'string' && r.subfamily.trim() ? r.subfamily.trim().slice(0, 100) : null;
+    byFamily.set(family, sub ? { family, subfamily: sub } : { family });
+  }
+  return Array.from(byFamily.values()).sort((a, b) => (a.family < b.family ? -1 : a.family > b.family ? 1 : 0));
+}
+
+/**
+ * **F-04 (קלט פגום — הודעה בעברית):** כשל פתיחת חבילה = קוד טכני (error, לאבחון)
+ * + משפט עברי למשתמש (message). התוכן הקודם אינו נגוע — הפונקציה טהורה, וה-UI
+ * מחיל רק תוצאה מוצלחת (openProjectZipFile).
+ */
+function projectZipFailure(code, detail) {
+  const c = String(code || 'unknown');
+  let why;
+  if (c.startsWith('zip:')) {
+    /* node-only */ const { zipErrorHe } = require('../import/zip-reader');
+    why = zipErrorHe(c.slice(4));
+  } else if (c === 'missing-parts') why = `בחבילה חסרים חלקי חובה של פרויקט${detail ? ` (${detail})` : ''}`;
+  else if (c === 'unknown-format') why = 'החבילה אינה פרויקט של תוכנת העימוד';
+  else if (c.startsWith('manifest:')) why = 'קובץ התיאור (manifest.json) בחבילה פגום';
+  else if (c.startsWith('settings:')) why = 'קובץ ההגדרות (settings.json) בחבילה פגום';
+  else if (c.startsWith('theme:')) why = 'קובץ ערכת העיצוב (theme.json) בחבילה פגום';
+  else if (c === 'no-buffer') why = 'הסביבה אינה תומכת בפענוח חבילות';
+  else why = 'החבילה אינה קריאה';
+  return { ok: false, error: c, message: `פתיחת הפרויקט נכשלה: ${why}.` };
+}
+
 function importProjectZip(bytes) {
-  if (typeof Buffer === 'undefined') return { ok: false, error: 'no-buffer' };
+  if (typeof Buffer === 'undefined') return projectZipFailure('no-buffer');
   /* node-only */ const { readZip } = require('../import/zip-reader');
   /* node-only */ const { importProject } = require('./project-io');
   const zip = readZip(bytes);
-  if (!zip.ok) return { ok: false, error: `zip:${zip.error}` };
+  if (!zip.ok) return projectZipFailure(`zip:${zip.error}`);
   const entry = (name) => zip.entries.find(e => e.name === name);
   const manifestE = entry('manifest.json');
   const docE = entry('document.txt');
   const setE = entry('settings.json');
-  if (!manifestE || !docE || !setE) return { ok: false, error: 'missing-parts' };
+  if (!manifestE || !docE || !setE) {
+    const missing = [['manifest.json', manifestE], ['document.txt', docE], ['settings.json', setE]].filter(x => !x[1]).map(x => x[0]);
+    return projectZipFailure('missing-parts', missing.join(', '));
+  }
   let manifest;
-  try { manifest = JSON.parse(utf8Decode(manifestE.data)); } catch (e) { return { ok: false, error: `manifest:${e.message}` }; }
-  if (manifest.format !== 'tora-typesetter-project-zip') return { ok: false, error: 'unknown-format' };
-  const proj = importProject(utf8Decode(setE.data));
+  try { manifest = JSON.parse(utf8Decode(manifestE.data)); } catch (e) { return projectZipFailure(`manifest:${e.message}`); }
+  if (!manifest || manifest.format !== 'tora-typesetter-project-zip') return projectZipFailure('unknown-format');
+  // **F-04:** settings.json פגום (JSON שבור/פורמט זר) — importProject זורק; בעבר
+  // השגיאה האנגלית הגיעה כמו שהיא למשתמש. כעת כשל מוצהר בעברית.
+  let proj;
+  try { proj = importProject(utf8Decode(setE.data)); } catch (e) { return projectZipFailure(`settings:${e && e.message ? e.message : String(e)}`); }
   let extensions = null;
   const extE = entry('extensions.json');
   if (extE) {
@@ -35751,7 +35986,7 @@ function importProjectZip(bytes) {
   }
   let theme = null;
   const themeE = entry('theme.json');
-  if (themeE) { try { theme = JSON.parse(utf8Decode(themeE.data)); } catch (e) { return { ok: false, error: `theme:${e.message}` }; } }
+  if (themeE) { try { theme = JSON.parse(utf8Decode(themeE.data)); } catch (e) { return projectZipFailure(`theme:${e.message}`); } }
   // **נכסי תמונה (v2):** כל רשומה שמתחילה ב-assets/ — המסלול חייב להיות
   // תחת images/ ובטוח; רשומה חריגה מדווחת ומדולגת (לא נפילת כל הייבוא,
   // לא הזרקת נתיב שרירותי למאגר הנכסים). הסופרים מדווחים ב-issues.
@@ -35771,6 +36006,7 @@ function importProjectZip(bytes) {
     settings: proj.settings,
     extensions, theme,
     docAssets,
+    localFonts: normalizeLocalFontRefs(manifest.local_fonts), // **F-02 (D-05)**
     ...(assetIssues.length ? { assetIssues } : {}),
     unknownKeys: proj.unknownKeys,
     issues: proj.issues

@@ -1,6 +1,6 @@
 // ui/app.bundle.js — **נוצר אוטומטית** ע"י tools/build-worker-bundle.js (אין לערוך ידנית)
 // חבילת מעטפת ה־UI (המנוע רץ ב־Worker הנפרד)
-// מודולים: 83 · בלי חותמות זמן (דטרמיניזם)
+// מודולים: 84 · בלי חותמות זמן (דטרמיניזם)
 'use strict';
 
 var __crypto = (function () {
@@ -379,8 +379,10 @@ var __paths = {
   "src/ui/app-shell.js|./local-fonts": "src/ui/local-fonts.js",
   "src/ui/app-shell.js|./caret-map": "src/ui/caret-map.js",
   "src/ui/app-shell.js|../engine/assets/asset-resolver": "src/engine/assets/asset-resolver.js",
+  "src/ui/app-shell.js|../engine/assets/document-image-admission": "src/engine/assets/document-image-admission.js",
   "src/ui/app-shell.js|../engine/core/settings-registry": "src/engine/core/settings-registry.js",
   "src/ui/app-shell.js|./inline-transport": "src/ui/inline-transport.js",
+  "src/ui/app-shell.js|./bindings.generated": "src/ui/bindings.generated.js",
   "src/ui/app-shell.js|../engine/output/svg-raster": "src/engine/output/svg-raster.js",
   "src/ui/app-shell.js|../engine/output/export-api": "src/engine/output/export-api.js",
   "src/ui/app-shell.js|../engine/output/export-api": "src/engine/output/export-api.js",
@@ -476,6 +478,7 @@ var __paths = {
   "src/engine/assets/asset-resolver.js|./hash256": "src/engine/assets/hash256.js",
   "src/engine/assets/asset-resolver.js|./image-meta": "src/engine/assets/image-meta.js",
   "src/engine/assets/asset-resolver.js|../import/zip-reader": "src/engine/import/zip-reader.js",
+  "src/engine/assets/document-image-admission.js|./image-meta": "src/engine/assets/image-meta.js",
   "src/engine/output/export-api.js|../core/settings-registry": "src/engine/core/settings-registry.js",
   "src/engine/output/export-api.js|./html-export": "src/engine/output/html-export.js",
   "src/engine/output/export-api.js|./pagemodel-dom-renderer": "src/engine/output/pagemodel-dom-renderer.js",
@@ -589,7 +592,7 @@ function boot() {
   const mount = document.getElementById('app');
   if (!mount) return;
   injectPageBaseCss();
-  const ASSET_VERSION = '2026-12-01-d17'; // cache-busting: מנע גרסה מיושנת מהמטמון אחרי פריסה
+  const ASSET_VERSION = '2026-12-02-d18'; // cache-busting: מנע גרסה מיושנת מהמטמון אחרי פריסה
   // **S5.2:** התעבורה מקבלת מפעל () => new Worker(url) במקום מופע קיים —
   // cancel/קריסה (terminate) נטרלו בעבר את המנוע לצמיתות; עכשיו הפוסט הבא
   // בונה מופע חדש מאותו URL (כולל ?v=). בלי זה כל בקשה אחרי ביטול הוחברה
@@ -612,6 +615,8 @@ function boot() {
     branchEngineProfile: BRANCH_ENGINE_PROFILE, // **ענף preview:** unified בנתיב החן; בַּאַתְרוֹ main השורה אינה קיימת
     branchBuildInfoPromise: buildInfoPromise, // **S1-ה/U-2:** מזהה גרסת הנכסים (שתי החבילות נבנות יחד) — מוצג במידע הריצה
     settingsPersistence, // **S6.1 (פער 2):** השתמרות הגדרות (SRS §17.1)
+    // **F-07 (AC-X8):** אישור לפני החלפת ערכה שתדרוס הגדרות שהמשתמש שינה בעצמו
+    confirmAction: (msg) => (typeof window !== 'undefined' && typeof window.confirm === 'function') ? window.confirm(msg) : true,
     fontStatus: (typeof document !== 'undefined' && document.fonts) ? 'loading' : 'ready',
     // **03.11:** ייצוא PDF/ZIP במנוע ה־Worker + הורדה בפועל בדפדפן
     remoteExport: true,
@@ -713,7 +718,13 @@ function boot() {
   (auditUnified ? Promise.resolve() : bootDefaults).then(async () => {
     const imported = {};
     try {
-      const setNo = auditUnified ? 0 : Number(getDefaultSettings()['imud-theme-set']);
+      // **F-07b:** ערכת השערים שהמשתמש בחר (נשמרה) — לא תמיד ברירת המחדל 40.
+      // הבסיס (ברירות העלייה) נלכד עם שערי הערכה שנבחרה, וההפרש השמור יושב מעליו.
+      const persistedTheme = (() => {
+        try { const d = settingsPersistence && settingsPersistence.load(); return d && d['imud-theme-set'] != null ? Number(d['imud-theme-set']) : null; }
+        catch (e) { return null; }
+      })();
+      const setNo = auditUnified ? 0 : (Number.isFinite(persistedTheme) ? persistedTheme : Number(getDefaultSettings()['imud-theme-set']));
       if (setNo > 0 && typeof imud.ensureThemeSet === 'function') {
         const refs = await imud.ensureThemeSet(setNo);
         if (refs && Object.keys(refs).length) Object.assign(imported, refs);
@@ -807,6 +818,7 @@ const { buildCaretMap } = require('./caret-map');
 // חיים בתהליך הראשי (מקור בתים אחד) ומועברים לעימוד/ייצוא דרך ה-resolver
 // הקנוני (transport מאומת זהות-תוכן; זהה נכס = אותו assetId במודל וב-PDF).
 const { AssetResolver } = require('../engine/assets/asset-resolver');
+const { admitDocumentImage } = require('../engine/assets/document-image-admission'); // **F-04:** שער קבלה אחד לתמונות המסמך
 
 const TABS = [
   { id: 'editor', label: '✍️ עורך' },
@@ -861,19 +873,61 @@ function createApp(doc, opts = {}) {
   // והתצוגה/ייצוא ה-HTML פותרים אותם ל-data:URI מאותו מקור — מקור בתים אחד.
   const docAssetBytes = new Map(); // resourcePath → Uint8Array
   let docAssetResolver = new AssetResolver();
+  // **F-04:** מטמון data:URI לפי זהות מערך הבתים — בעבר כל הקרנת עמוד קידדה
+  // מחדש את התמונה ל-base64 (תמונה של 30MB ⇒ מחרוזת 40MB בכל ציור). WeakMap:
+  // בתים שהוחלפו/נמחקו משתחררים יחד עם ה-URI שלהם.
+  const docAssetUriCache = new WeakMap();
+  /** סוג MIME לפי חתימת התוכן (לא לפי הסיומת) — אותו מקור כמו המדידה. */
+  function imageMimeOf(u8, ref) {
+    if (u8.length >= 4 && u8[0] === 0x89 && u8[1] === 0x50 && u8[2] === 0x4E && u8[3] === 0x47) return 'image/png';
+    if (u8.length >= 3 && u8[0] === 0xFF && u8[1] === 0xD8 && u8[2] === 0xFF) return 'image/jpeg';
+    if (u8.length >= 4 && u8[0] === 0x47 && u8[1] === 0x49 && u8[2] === 0x46) return 'image/gif';
+    if (u8.length >= 2 && u8[0] === 0x42 && u8[1] === 0x4D) return 'image/bmp';
+    if (u8.length >= 12 && u8[8] === 0x57 && u8[9] === 0x45 && u8[10] === 0x42 && u8[11] === 0x50) return 'image/webp';
+    const m = /\.([a-z0-9]+)$/i.exec(String(ref));
+    const ext = m ? m[1].toLowerCase() : '';
+    return ext === 'png' ? 'image/png' : (ext === 'jpg' || ext === 'jpeg') ? 'image/jpeg' : 'application/octet-stream';
+  }
   function resolveDocumentAssetUri(ref) {
     try {
       const b = docAssetBytes.get(String(ref));
       if (!b || !b.length) return null;
-      const m = /\.([a-z0-9]+)$/i.exec(String(ref));
-      const ext = m ? m[1].toLowerCase() : '';
-      const mime = ext === 'png' ? 'image/png' : (ext === 'jpg' || ext === 'jpeg') ? 'image/jpeg' : 'application/octet-stream';
-      let bin = '';
       const u8 = b instanceof Uint8Array ? b : new Uint8Array(b);
+      const cached = docAssetUriCache.get(b);
+      if (cached) return cached;
+      let bin = '';
       const CH = 0x8000;
       for (let i = 0; i < u8.length; i += CH) bin += String.fromCharCode.apply(null, u8.subarray(i, i + CH));
-      return `data:${mime};base64,${btoa(bin)}`;
+      const uri = `data:${imageMimeOf(u8, ref)};base64,${btoa(bin)}`;
+      docAssetUriCache.set(b, uri);
+      return uri;
     } catch (e) { return null; }
+  }
+  // **F-02 (D-05):** הפניות לגופנים מקומיים מהפרויקט האחרון שנפתח — נשמרות כל עוד
+  // המשפחה בשימוש בהגדרות, גם אם אינה מותקנת בדפדפן הזה (הלוך-חזור זהה בבתים
+  // בין מחשבים; הגופן עצמו לעולם לא נכנס לחבילה).
+  let projectLocalFontRefs = [];
+  /** משפחות הגופן המקומיות שבשימוש ההגדרות הנוכחיות — {family, subfamily?} (ללא בתים). */
+  function computeLocalFontRefs() {
+    const used = new Set();
+    for (const d of getSettingDefs()) {
+      const v = d && d.type === 'font' ? settings[d.id] : null;
+      if (typeof v === 'string' && v.trim()) used.add(v.trim());
+    }
+    const out = [];
+    for (const r of localFonts.list()) {
+      if (used.has(r.family)) out.push(r.subfamily ? { family: r.family, subfamily: r.subfamily } : { family: r.family });
+    }
+    for (const r of projectLocalFontRefs) {
+      if (r && used.has(r.family) && !localFonts.has(r.family)) out.push(r);
+    }
+    return out; // הנרמול והמיון — במנוע (normalizeLocalFontRefs)
+  }
+  /** **F-04:** סך הבתים של תמונות המסמך הרשומות (לתקרת ההעברה ל-Worker). */
+  function documentAssetBytesTotal() {
+    let n = 0;
+    for (const b of docAssetBytes.values()) n += (b && b.length) || 0;
+    return n;
   }
   /** שם בטוח וייחודי תחת images/ (שימור שם המשתמש; מניעת התנגשות ודריסה). */
   function uniqueImageResourcePath(fileName) {
@@ -906,6 +960,9 @@ function createApp(doc, opts = {}) {
       const bytes = new Uint8Array(await file.arrayBuffer());
       if (!bytes.length) { status.setNotice('הוספת תמונה נכשלה: הקובץ ריק'); return; }
       const resourcePath = uniqueImageResourcePath(name);
+      // **F-04:** שער הקבלה (פורמט לפי תוכן, ממדים, סך הבתים) — לפני הרישום
+      const adm = admitDocumentImage(resourcePath, bytes, documentAssetBytesTotal());
+      if (!adm.ok) { status.setNotice(`הוספת תמונה נכשלה: ${adm.reason}.`); return; }
       const added = docAssetResolver.addBytes(resourcePath, bytes);
       if (!added || added.ok === false) {
         status.setNotice('הוספת תמונה נכשלה: ' + (added && added.message ? added.message : 'נכס לא חוקי'));
@@ -930,7 +987,9 @@ function createApp(doc, opts = {}) {
    */
   function setDocumentAssets(assets) {
     const skipped = [];
+    const rejected = []; // **F-04:** {path, code, message} — נדחו בשער הקבלה (מוצהר למשתמש)
     let registered = 0;
+    let usedBytes = 0;
     try { docAssetBytes.clear(); docAssetResolver = new AssetResolver(); } catch (e) { /* best-effort */ }
     for (const a of (Array.isArray(assets) ? assets : [])) {
       try {
@@ -938,13 +997,21 @@ function createApp(doc, opts = {}) {
         const b = a && a.bytes;
         const u8 = b instanceof Uint8Array ? b : (b && b.byteLength != null ? new Uint8Array(b) : null);
         if (!p || !u8 || !u8.length || !/^images\/[A-Za-z0-9א-ת._-]+$/.test(p)) { skipped.push(p || '(ריק)'); continue; }
+        const adm = admitDocumentImage(p, u8, usedBytes);
+        if (!adm.ok) { skipped.push(p); rejected.push({ path: p, code: adm.code, message: adm.message }); continue; }
         const added = docAssetResolver.addBytes(p, u8);
         if (!added || added.ok === false) { skipped.push(p); continue; }
         docAssetBytes.set(p, u8);
+        usedBytes += u8.length;
         registered++;
       } catch (e) { skipped.push(String(a && a.path || '(שגיאה)')); }
     }
-    return { registered, skipped };
+    return { registered, skipped, rejected };
+  }
+  /** **F-04:** תקציר עברי לתמונות שנדחו — ההודעה המלאה של הראשונה + מספר השאר. */
+  function rejectedImagesNote(rejected) {
+    if (!rejected || !rejected.length) return '';
+    return ` · ${rejected[0].message}${rejected.length > 1 ? ` (ועוד ${rejected.length - 1} תמונות לא נטענו)` : ''}`;
   }
 
   /**
@@ -965,7 +1032,7 @@ function createApp(doc, opts = {}) {
       const res = await engine.requestImportProject({ bytes });
       if (!res || res.ok !== true) {
         status.setEngineState('idle');
-        status.setNotice('פתיחת הפרויקט נכשלה: ' + (res && res.error ? res.error : 'חבילה לא מוכרת'));
+        status.setNotice(`${(res && res.message) || 'פתיחת הפרויקט נכשלה: החבילה אינה מוכרת.'} המסמך הנוכחי לא שונה.`);
         return false;
       }
       // נכסי התמונה קודם — העימוד שאחרי ההחלה צריך אותם ב-resolver
@@ -981,6 +1048,12 @@ function createApp(doc, opts = {}) {
       if (res.extensions && res.extensions.ok) {
         extensions.setBundle(res.extensions, `ההרחבות מהפרויקט נטענו${fileName ? ` («${fileName}»)` : ''}.`);
       }
+      // **F-02 (D-05):** הפניות הגופנים המקומיים של הפרויקט — חסר בדפדפן הזה ⇒ מוצהר
+      projectLocalFontRefs = Array.isArray(res.localFonts) ? res.localFonts.slice() : [];
+      const missingLocal = projectLocalFontRefs.filter(r => r && r.family && !localFonts.has(r.family)).map(r => `«${r.family}»`);
+      const fontNote = missingLocal.length
+        ? ` · גופנים מקומיים שאינם מותקנים בדפדפן זה: ${missingLocal.join(', ')} — יוצגו בגופן חלופי עד שיתווספו (הגדרות ← 📁 גופנים מקומיים)`
+        : '';
       // מסמך — נתיב מפורש
       text = String(res.text != null ? res.text : '');
       editor.setText(text);
@@ -988,12 +1061,25 @@ function createApp(doc, opts = {}) {
         ? ` · תמונות: ${assetsRes.registered} נטענו${assetsRes.skipped.length ? `, ${assetsRes.skipped.length} דולגו` : ''}`
         : (assetsRes.skipped.length ? ` · תמונות: ${assetsRes.skipped.length} דולגו` : '');
       const issueNote = (res.assetIssues && res.assetIssues.length) ? ` · אזהרות נכסים: ${res.assetIssues.length}` : '';
-      status.setNotice(`הפרויקט נפתח${fileName ? ` («${fileName}»)` : ''}${assetNote}${issueNote} — מעומד כעת.`);
+      // **F-04/F-07:** הרחבות פגומות וערכי הגדרות שהוחזרו לברירת מחדל — מוצהרים, לא שקטים
+      const extErr = res.extensions && res.extensions.ok === false
+        ? ` · ההרחבות שבחבילה לא נטענו${res.extensions.errors && res.extensions.errors[0] && res.extensions.errors[0].message ? ` (${res.extensions.errors[0].message})` : ''}`
+        : '';
+      const reverted = Array.isArray(res.issues) ? res.issues.filter(i => i && i.action === 'reverted-to-default') : [];
+      const setIssues = reverted.length
+        ? ` · ${reverted.length} ערכי הגדרות לא חוקיים הוחזרו לברירת המחדל (${reverted.slice(0, 3).map(i => i.key).join(', ')}${reverted.length > 3 ? '…' : ''})`
+        : '';
+      status.setNotice(`הפרויקט נפתח${fileName ? ` («${fileName}»)` : ''}${assetNote}${issueNote}${rejectedImagesNote(assetsRes.rejected)}${extErr}${setIssues}${fontNote} — מעומד כעת.`);
       onExplicitRetypeset(); // הצג מיידית
       return true;
     } catch (e) {
       status.setEngineState('idle');
-      status.setNotice('פתיחת הפרויקט נכשלה: ' + (e && e.message ? e.message : String(e)));
+      // **F-04:** כשל מהעובד מגיע כדחייה עם ההודעה העברית (userMessage) — היא
+      // נאמרת לפני כל החלה, ולכן המסמך הנוכחי לא שונה. כשל אחר — הודעה עברית
+      // והקוד הטכני בסוגריים (לאבחון).
+      status.setNotice(e && e.userMessage
+        ? `${e.userMessage} המסמך הנוכחי לא שונה.`
+        : `פתיחת הפרויקט נכשלה: שגיאה פנימית (${e && e.message ? e.message : String(e)}).`);
       return false;
     }
   }
@@ -1206,6 +1292,25 @@ function createApp(doc, opts = {}) {
    * @param {{source?:string, retypeset?:boolean}} [opts2] - panel: כן עימוד; boot: עימוד רק אם יש טקסט
    */
   async function applyLegacyDefaults(imported, opts2 = {}) {
+    // **F-07 (AC-X8 — «השינוי מוצהר לפני שהוא קורה»):** החלפת ערכת סגנון / ברירות
+    // המקור מהלוח דורסת עד ~250 הגדרות. הגדרות שהמשתמש שינה בעצמו (שונות מבסיס
+    // האתחול) ושהערכה תחליף — נמנות לפני ההחלה, ונדרש אישור (opts.confirmAction;
+    // בדפדפן window.confirm). ביטול ⇒ שום הגדרה לא משתנה. בעלייה אין שאלה.
+    if (opts2.source !== 'boot' && settingsBaseline && typeof opts.confirmAction === 'function') {
+      const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+      const own = Object.keys(imported || {}).filter(k => !k.startsWith('_')
+        && !same(settings[k], settingsBaseline[k]) && !same(imported[k], settings[k]));
+      if (own.length) {
+        const { BINDINGS } = require('./bindings.generated');
+        const labelOf = (k) => { const b = BINDINGS.find(x => x.id === k); return b && b.labelHe ? b.labelHe : k; };
+        const names = own.slice(0, 6).map(labelOf).join(', ') + (own.length > 6 ? ` ועוד ${own.length - 6}` : '');
+        const ok = opts.confirmAction(`החלת הערכה תחליף ${own.length === 1 ? 'הגדרה אחת ששינית' : `${own.length} הגדרות ששינית`} בעצמך: ${names}.\nלהמשיך?`);
+        if (!ok) {
+          status.setNotice('החלת הערכה בוטלה — ההגדרות לא שונו.');
+          return { applied: false };
+        }
+      }
+    }
     Object.assign(settings, imported);
     settingsPanel.refreshValues();
     await loadFontsForCurrentSettings();
@@ -1220,6 +1325,7 @@ function createApp(doc, opts = {}) {
     // "preset toggles"; בלי debounce — המשתמש לחץ והלך).
     if (opts2.source === 'boot') { if (settingsBaseline == null) captureSettingsBaseline(); }
     else persistSettingsNow();
+    return { applied: true };
   }
 
   // **S11:** סקציית הרחבות מסמך — בתחתית לשונית ההגדרות (מנותק מ־12 פאנלי הרישום).
@@ -1576,9 +1682,20 @@ function createApp(doc, opts = {}) {
    * — כאן רק הקריאה והחזרת המצב לפנוי. התוצאה המבוטלת אינה מיושמת (ההבטחה
    * נדחית ב-RESTART_ERROR או נפרדת כ-cancelled — שני הנתיבים שקטים ב-S5.2). */
   function onCancelTypeset() {
+    const wasTypesetting = !!(engine && engine.busy);
     cancelRecommendations({ userInitiated: false });
     try { if (engine && typeof engine.cancel === 'function') engine.cancel(); } catch (e) { /* best-effort */ }
     status.setEngineState('idle');
+    // **F-05 (אין תוצאה ישנה על המסך):** onExplicitRetypeset איפס את הדגלים בתחילת
+    // העימוד; ביטול באמצע השאיר «אין שינויים ממתינים» מול טקסט שלא עומד — והייצוא
+    // היה מוציא בשקט את העימוד הקודם. כעת התוצאה המוצגת מסומנת מיושנת (⚡ חוזר,
+    // הייצוא נחסם עד עימוד מלא) והמצב מוצהר — כמו בכישלון עימוד.
+    if (wasTypesetting) {
+      markHeavyDirty();
+      status.setNotice(result
+        ? 'העימוד בוטל — בתצוגה העימוד הקודם, שאינו תואם את הטקסט וההגדרות הנוכחיים. ⚡ לעימוד מחדש.'
+        : 'העימוד בוטל. ⚡ לעימוד.');
+    }
   }
 
   /** פעולות מסמך מפורשות — הדבקה / ייבוא TXT / פתיחה. פעולה שלמה ⇒ עימוד מיידי. */
@@ -1672,7 +1789,13 @@ function createApp(doc, opts = {}) {
       status.setNotice(`ההגדרה «${key}» עדיין אינה מחוברת למודל המאוחד; השינוי לא הוחל ולא ישנה את הפלט.`);
       return;
     }
+    const prevValue = settings[key];
     settings[key] = value;
+    // **F-07b (ערכת שערים — אושר לתיקון 02.12):** בחירת ערכה בלוח לא השפיעה כלל
+    // (העלייה טענה תמיד את ברירת המחדל 40). כעת הערכה מוחלת מיד — שלושת השערים.
+    if (key === 'imud-theme-set' && Number(value) !== Number(prevValue)) {
+      applyThemeSetChange(prevValue, value).catch(() => { /* הודעה בתוך הפונקציה */ });
+    }
     // **D-05 — גופן מקומי:** הגדרת גופן שמשפחתה מקומית נטענת מ-IndexedDB
     // (רישום דו-צדדי מיד — מדידה אמיתית לפני העימוד, D-119); אין פנייה לספרייה.
     const isLocalFontValue = /-(font)$/.test(key) && value && localFonts.has(value);
@@ -1736,6 +1859,54 @@ function createApp(doc, opts = {}) {
     if (classifyChange(key) === 'light') scheduleLightRefresh();
     else { markHeavyDirty(); scheduleApplyRefresh(key); }
     schedulePersistSettings(); // **פער 2 (S6.1):** כל שינוי הגדרה נשמר (SRS §17.1)
+  }
+
+  /**
+   * **F-07b (ערכת שערים):** החלת ערכת השערים n על שלושת תפקידי השער (ראשי/משנה/
+   * אחורי) — אותו ensureThemeSet של העלייה (העיצובים נרשמים לתצוגה ול-Worker).
+   * תפקיד שאין בערכה ⇒ בלי עיצוב (לא נשארת שארית מהערכה הקודמת). עיצוב שהמשתמש
+   * בחר בעצמו (שונה מעיצוב הערכה הקודמת) — מוצג לאישור לפני ההחלפה (F-07);
+   * ביטול ⇒ הערכה הקודמת חוזרת ושום שער לא משתנה.
+   */
+  async function applyThemeSetChange(prevValue, nextValue) {
+    const lib = opts.imudLibrary;
+    if (!lib || typeof lib.ensureThemeSet !== 'function') return;
+    const ROLE_KEYS = ['imud-shaar-main', 'imud-shaar-sub', 'imud-shaar-back'];
+    const ROLE_HE = { 'imud-shaar-main': 'שער ראשי', 'imud-shaar-sub': 'שער משנה', 'imud-shaar-back': 'שער אחורי' };
+    const n = Number(nextValue) || 0;
+    const p = Number(prevValue) || 0;
+    let next = {};
+    let prev = {};
+    try {
+      next = n > 0 ? await lib.ensureThemeSet(n) : {};
+      prev = p > 0 ? await lib.ensureThemeSet(p) : {};
+    } catch (e) {
+      status.setNotice(`טעינת ערכת השערים ${n} נכשלה — השערים לא שונו.`);
+      return;
+    }
+    if ((Number(settings['imud-theme-set']) || 0) !== n) return; // הוחלפה שוב בינתיים — הבקשה האחרונה קובעת
+    const updates = {};
+    for (const k of ROLE_KEYS) updates[k] = next[k] || '';
+    const own = ROLE_KEYS.filter(k => (settings[k] || '') !== (prev[k] || '') && (settings[k] || '') !== updates[k]);
+    if (own.length && typeof opts.confirmAction === 'function') {
+      const ok = opts.confirmAction(`החלפת ערכת השערים תחליף ${own.length === 1 ? 'עיצוב שער שבחרת' : `${own.length} עיצובי שער שבחרת`} בעצמך: ${own.map(k => ROLE_HE[k]).join(', ')}.\nלהמשיך?`);
+      if (!ok) {
+        settings['imud-theme-set'] = prevValue;
+        settingsPanel.refreshValues();
+        schedulePersistSettings();
+        status.setNotice('החלפת ערכת השערים בוטלה — השערים לא שונו.');
+        return;
+      }
+    }
+    Object.assign(settings, updates);
+    settingsPanel.refreshValues();
+    markHeavyDirty();
+    scheduleApplyRefresh('imud-shaar-main');
+    schedulePersistSettings();
+    const missing = n > 0 ? ROLE_KEYS.filter(k => !next[k]).map(k => ROLE_HE[k]) : [];
+    status.setNotice(n > 0
+      ? `ערכת השערים ${n} הוחלה${missing.length === ROLE_KEYS.length ? ' — אך לא נמצאו בה עיצובים (השערים בלי רקע)' : (missing.length ? ` (בערכה אין: ${missing.join(', ')})` : '')}. ⚡ לעימוד.`
+      : 'ערכת השערים הוסרה — השערים בלי רקע מעוצב. ⚡ לעימוד.');
   }
 
   /** **D-10 / X-18 — אופן החלה (apply-mode):** manual (ברירת המחדל, כמו היום —
@@ -1802,16 +1973,23 @@ function createApp(doc, opts = {}) {
    * העימוד המיידי של 'open' רואה אותם. פתיחת ייבוא חדשה מחליפה את נכסי המסמך
    * (אין השארות מהמסמך הקודם) — אותו דפוס כמו openProjectZipFile. */
   function importDocxFile(bytes, fileName) {
-    const res = importDocx(bytes, fileName);
+    // **F-04:** קלט עוין שגרם לחריגה לא צפויה — הודעה עברית, והמסמך הנוכחי נשאר
+    // (הפענוח קודם לכל החלה).
+    let res;
+    try { res = importDocx(bytes, fileName); } catch (e) {
+      status.setNotice(`ייבוא הקובץ נכשל: שגיאה פנימית (${e && e.message ? e.message : String(e)}). המסמך הנוכחי לא שונה.`);
+      return false;
+    }
     if (res.ok) {
+      let rejNote = '';
       if (Array.isArray(res.assets) && res.assets.length) {
-        setDocumentAssets(res.assets);
+        rejNote = rejectedImagesNote(setDocumentAssets(res.assets).rejected); // **F-04:** תמונות שנדחו — מוצהרות
       } else {
         // ייבוא ללא תמונות — ניקוי נכסי המסמך הקודם (המסמך מוחלף כולו)
         try { docAssetBytes.clear(); docAssetResolver = new AssetResolver(); } catch (e) { /* best-effort */ }
       }
       onDocumentAction('open', res.text); // נתיב מיידי (progress מוצג)
-      status.setNotice(res.message);
+      status.setNotice(res.message + rejNote);
     } else {
       status.setNotice(res.message); // «פורמט לא נתמך» — לא נטען, לא קורס
     }
@@ -2016,7 +2194,8 @@ function createApp(doc, opts = {}) {
       // {path,bytes} — structured-clone ל-Worker, בלי מצב משותף.
       const docAssets = [];
       for (const [p, b] of docAssetBytes) docAssets.push({ path: p, bytes: b });
-      const res = await engine.requestExport({ kind: 'zip', text, settings, extensions: extensions.getBundle ? extensions.getBundle() : null, ...(docAssets.length ? { docAssets } : {}) });
+      const localFontRefs = computeLocalFontRefs(); // **F-02 (D-05)**
+      const res = await engine.requestExport({ kind: 'zip', text, settings, extensions: extensions.getBundle ? extensions.getBundle() : null, ...(docAssets.length ? { docAssets } : {}), ...(localFontRefs.length ? { localFonts: localFontRefs } : {}) });
       if (opts.onExportFile) opts.onExportFile('zip', res.bytes, 'book-project.zip');
       status.setNotice(docAssets.length
         ? `יוצאה חבילת פרויקט ZIP (מסמך+הגדרות+הרחבות+ערכה+${docAssets.length} תמונות).`
@@ -2108,6 +2287,7 @@ function createApp(doc, opts = {}) {
         }
         const bytes = exportProjectZip(text, settings, {
           extensions: extensions.getBundle ? extensions.getBundle() : null,
+          localFonts: computeLocalFontRefs(), // **F-02 (D-05)**
           // **29.11 (§7.4.1):** נכסי התמונות בחבילה — גם בנתיב ה-Node הישיר
           docAssets: (() => { const out = []; for (const [p, b] of docAssetBytes) out.push({ path: p, bytes: b }); return out; })()
         });
@@ -5827,7 +6007,9 @@ function buildImudPicker(doc, opts) {
     if (!name) return; // ברירת המחדל המלאה — דרך הכפתור הייעודי למעלה
     try {
       const { settings, report } = await opts.imudLibrary.loadSettingSet(name);
-      if (opts.onApplyLegacyDefaults) opts.onApplyLegacyDefaults(settings);
+      // **F-07:** ההחלה עשויה להיבטל באישור (הגדרות של המשתמש שיוחלפו) — ההודעה רק אם הוחלה
+      const r = opts.onApplyLegacyDefaults ? await opts.onApplyLegacyDefaults(settings) : null;
+      if (r && r.applied === false) { setsSel.value = ''; return; }
       if (opts.onNotice) opts.onNotice(`ערכת «${name}» הוחלה — ${report.mapped} הגדרות מופו, ${report.uiState} ערכי UI נשמרו.`);
     } catch (e) {
       setsSel.value = '';
@@ -5845,7 +6027,8 @@ function buildImudPicker(doc, opts) {
   defaultsBtn.addEventListener('click', async () => {
     try {
       const { settings, report } = await opts.imudLibrary.loadLegacyDefaults();
-      if (opts.onApplyLegacyDefaults) opts.onApplyLegacyDefaults(settings);
+      const r = opts.onApplyLegacyDefaults ? await opts.onApplyLegacyDefaults(settings) : null; // **F-07**
+      if (r && r.applied === false) return;
       if (opts.onNotice) opts.onNotice(`ברירות המקור הוחלו — ${report.mapped} הגדרות מופו, ${report.merged} אוחדו, ${report.removed} במעקב מתועד.`);
     } catch (e) {
       if (opts.onNotice) opts.onNotice('טעינת ברירות המקור נכשלה: ' + (e && e.message ? e.message : e));
@@ -12033,7 +12216,7 @@ __modules["src/engine/import/docx-import.js"] = function (require, module, expor
  * {ok:false, reason, message} והקובץ אינו נטען.
  */
 
-const { readZip, utf8Decode } = require('./zip-reader');
+const { readZip, utf8Decode, zipErrorHe } = require('./zip-reader');
 const { parseXml } = require('./xml-lite');
 
 /** מיפוי סגנונות Word → רמות כותרת של המנוע. */
@@ -12055,6 +12238,70 @@ function headingLevelOf(styleVal) {
   m = styleVal.match(ALT_HEADING_RE);
   if (m) return Number(m[1]);
   return null;
+}
+
+/**
+ * **F-01 / C-7 (אושר בידי המשתמש 02.12):** מפת הסגנונות של המסמך (word/styles.xml)
+ * — styleId → {name, outlineLvl, basedOn}. בוורד בעברית מזהי סגנונות הכותרת הם
+ * «1», «2»… (מזהה מקומי), אבל השם הפנימי תמיד באנגלית («heading 1», «Title»)
+ * ורמת המתאר (w:outlineLvl) מוגדרת בסגנון. בלי styles.xml — מפה ריקה.
+ * @param {string|null} stylesXml
+ * @returns {Map<string,{name:string|null, outlineLvl:number|null, basedOn:string|null}>}
+ */
+function parseStyles(stylesXml) {
+  const map = new Map();
+  if (!stylesXml) return map;
+  const res = parseXml(stylesXml);
+  if (res.error && res.error !== 'truncated') return map;
+  let cur = null;
+  for (const ev of res.events) {
+    if (ev.type === 'start' && ev.tag === 'w:style') {
+      const id = ev.attrs && ev.attrs['w:styleId'] != null ? String(ev.attrs['w:styleId']) : null;
+      const type = ev.attrs && ev.attrs['w:type'] != null ? String(ev.attrs['w:type']) : 'paragraph';
+      cur = id && type === 'paragraph' ? { id, name: null, outlineLvl: null, basedOn: null } : null;
+      if (cur) map.set(id, cur);
+      continue;
+    }
+    if (ev.type === 'end' && ev.tag === 'w:style') { cur = null; continue; }
+    if (!cur || ev.type !== 'start' || !ev.attrs || ev.attrs['w:val'] == null) continue;
+    const val = String(ev.attrs['w:val']);
+    if (ev.tag === 'w:name') cur.name = val;
+    else if (ev.tag === 'w:basedOn') cur.basedOn = val;
+    else if (ev.tag === 'w:outlineLvl' && /^\d+$/.test(val)) cur.outlineLvl = Number(val);
+  }
+  return map;
+}
+
+/** רמת מתאר (0-based) → רמת כותרת: 0–6 ⇒ 1–7; 7–8 ⇒ 'too-deep' (כותרת 8–9); 9 = גוף. */
+function levelOfOutline(lvl) {
+  if (!Number.isInteger(lvl) || lvl < 0 || lvl >= 9) return null;
+  return lvl <= 6 ? lvl + 1 : 'too-deep';
+}
+
+/**
+ * **F-01 / C-7:** רמת הכותרת של פסקה — לפי הסדר: (1) המזהה עצמו (Heading1–7 /
+ * «כותרת N» — ההתנהגות הקיימת); (2) שם הסגנון: «Title» ⇒ 0, «heading N» ⇒ N
+ * (גם בשמות מותאמים «כותרת N»); (3) רמת המתאר של הסגנון או של הסגנונות שהוא
+ * מבוסס עליהם; (4) רמת מתאר ישירה בפסקה. כותרת 8–9 ⇒ 'too-deep' (פסקה + אזהרה).
+ * @returns {number|'too-deep'|null}
+ */
+function headingLevelForPara(styleVal, paraOutlineLvl, styles) {
+  const direct = headingLevelOf(styleVal);
+  if (direct != null) return direct;
+  if (styleVal != null && styles && styles.size) {
+    let st = styles.get(String(styleVal));
+    for (let hops = 0; st && hops < 12; hops++) {
+      const name = st.name ? String(st.name).trim() : '';
+      if (/^title$/i.test(name)) return 0;
+      let m = name.match(/^heading\s*([1-9])$/i);
+      if (m) return Number(m[1]) <= 7 ? Number(m[1]) : 'too-deep';
+      const alt = headingLevelOf(name.replace(/\s+/g, ' '));
+      if (alt != null) return alt;
+      if (st.outlineLvl != null) return levelOfOutline(st.outlineLvl);
+      st = st.basedOn ? styles.get(st.basedOn) : null;
+    }
+  }
+  return paraOutlineLvl != null ? levelOfOutline(paraOutlineLvl) : null;
 }
 
 /** נתיב מדיה מ-target של relationship: target יחסי ל-word/ או אבסולוטי בחבילה. */
@@ -12328,14 +12575,17 @@ function convert(docXml, fnXml, opts) {
 
   // 2) המרת הפסקאות — הערות וורד מוכנסות **במקום ההפניה** (בסדר הופעתן): footnotes→[...]
   const lines = [];
-  let headings = 0, paragraphs = 0, footnotes = 0, skipped = 0;
+  let headings = 0, paragraphs = 0, footnotes = 0, skipped = 0, tooDeep = 0;
+  const styleMap = opts && opts.styles instanceof Map ? opts.styles : new Map();
   const evs = docRes.events;
   for (let i = 0; i < evs.length; i++) {
     const ev = evs[i];
     if (ev.type !== 'start' || ev.tag !== 'w:p') continue;
     const paraEnd = paraEndIndex(evs, i);
-    const { styleVal, seq } = paraParts(evs, i, paraEnd, !!imgCtx);
-    const lvl = headingLevelOf(styleVal);
+    const { styleVal, outlineLvl, seq } = paraParts(evs, i, paraEnd, !!imgCtx);
+    // **F-01 / C-7:** מזהה הסגנון, שמו ורמת המתאר (styles.xml) — גם בוורד בעברית
+    let lvl = headingLevelForPara(styleVal, outlineLvl, styleMap);
+    if (lvl === 'too-deep') { tooDeep++; lvl = null; }
     // בניית השורה: רצף מסודר של טקסט, הפניות ותמונות — ההערה/התמונה נכנסת במקומה (לא בסוף)
     let flat = '';
     const refIds = [];
@@ -12369,7 +12619,7 @@ function convert(docXml, fnXml, opts) {
     }
     lines.push(line);
   }
-  const stats = { headings, paragraphs, footnotes, skipped, footnoteDefs: fnStats, warnings };
+  const stats = { headings, paragraphs, footnotes, skipped, footnoteDefs: fnStats, warnings, headingsTooDeep: tooDeep };
   if (imgCtx) stats.images = imgCtx.imageStats;
   return {
     ok: true,
@@ -12396,7 +12646,7 @@ function paraEndIndex(evs, startIdx) {
 function paraParts(evs, startIdx, endIdx, withImages) {
   const d0 = evs[startIdx].depth;
   void d0;
-  const out = { styleVal: null, seq: [] };
+  const out = { styleVal: null, outlineLvl: null, seq: [] };
   let inR = false, inT = false;
   let i = startIdx + 1;
   while (i <= endIdx) {
@@ -12415,6 +12665,10 @@ function paraParts(evs, startIdx, endIdx, withImages) {
       if (ev.tag === 'w:t' && inR) inT = true;
       if (ev.tag === 'w:pStyle' && ev.attrs && ev.attrs['w:val'] != null) {
         out.styleVal = String(ev.attrs['w:val']);
+      }
+      // **F-01 / C-7:** רמת מתאר ישירה (w:pPr/w:outlineLvl) — כמו בחלונית הניווט של וורד
+      if (ev.tag === 'w:outlineLvl' && !inR && ev.attrs && /^\d+$/.test(String(ev.attrs['w:val']))) {
+        out.outlineLvl = Number(ev.attrs['w:val']);
       }
       if (ev.tag === 'w:footnoteReference' && inR) {
         out.seq.push({ kind: 'ref', id: ev.attrs && ev.attrs['w:id'] != null ? String(ev.attrs['w:id']) : null });
@@ -12491,7 +12745,8 @@ function importDocx(bytes, fileName) {
   }
   const zip = readZip(bytes);
   if (!zip.ok) {
-    return { ok: false, text: '', stats: {}, assets: [], message: `פורמט לא נתמך: «${name}» אינו ארכיון תקין (${zip.error}). הקובץ לא נטען.` };
+    // **F-04:** תיאור עברי במקום הקוד הטכני (הקוד נשאר בשדה error לאבחון)
+    return { ok: false, error: `zip:${zip.error}`, text: '', stats: {}, assets: [], message: `לא ניתן לפתוח את «${name}»: ${zipErrorHe(zip.error)}. הקובץ לא נטען.` };
   }
   if (zip.denied.length) {
     // רשומות מסוכנות נדחו — מדווח; לא חוסם אם המסמך עצמו תקין (path traversal לא מגיע לדיסק)
@@ -12519,7 +12774,10 @@ function importDocx(bytes, fileName) {
       return usableWidthPxOf(pre);
     } catch (e) { return null; }
   })();
-  const res = convert(docXml, fn ? utf8Decode(fn.data) : null, { rels, media, usablePx });
+  // **F-01 / C-7:** מפת הסגנונות (styleId → שם/רמת מתאר) — מיפוי כותרות גם בוורד בעברית
+  const stylesEntry = zip.entries.find(e => e.name === 'word/styles.xml');
+  const styles = parseStyles(stylesEntry ? utf8Decode(stylesEntry.data) : null);
+  const res = convert(docXml, fn ? utf8Decode(fn.data) : null, { rels, media, usablePx, styles });
   if (!res.ok) {
     if (res.error === 'not-wordml') {
       return { ok: false, text: '', stats: {}, assets: [], message: `פורמט לא נתמך: «${name}» אינו מסמך Word תקין (document.xml אינו WordML). הקובץ לא נטען.` };
@@ -12530,6 +12788,10 @@ function importDocx(bytes, fileName) {
   const truncWarn = (res.stats && res.stats.warnings && res.stats.warnings.length)
     ? `  ⚠ אזהרה: הקובץ קטוע — ייתכן שתוכן בסופו אבד (${res.stats.warnings.join(', ')}).`
     : '';
+  // **F-01 / C-7:** כותרות ברמה 8–9 — המנוע תומך ברמות 0–7; נכנסות כפסקה רגילה, מוצהר
+  const deepWarn = res.stats.headingsTooDeep
+    ? `  ⚠ ${res.stats.headingsTooDeep} כותרות ברמה 8–9 נכנסו כפסקאות רגילות (המנוע תומך ברמות 0–7).`
+    : '';
   const imgs = res.stats.images;
   const imgSummary = imgs
     ? (imgs.embedded ? `, ${imgs.embedded} תמונות שולבו (גודל יחסי לטור המקור)` : '')
@@ -12539,11 +12801,11 @@ function importDocx(bytes, fileName) {
     text: res.text,
     stats: res.stats,
     assets: res.assets,
-    message: `הקובץ «${name}» נטען: ${res.stats.headings} כותרות, ${res.stats.paragraphs} פסקאות, ${res.stats.footnotes} הערות Word הומרו להערות סוגריים${imgSummary}.${truncWarn}${imageWarningsText(imgs)}`
+    message: `הקובץ «${name}» נטען: ${res.stats.headings} כותרות, ${res.stats.paragraphs} פסקאות, ${res.stats.footnotes} הערות Word הומרו להערות סוגריים${imgSummary}.${truncWarn}${deepWarn}${imageWarningsText(imgs)}`
   };
 }
 
-module.exports = { importDocx, convert, headingLevelOf };
+module.exports = { importDocx, convert, headingLevelOf, headingLevelForPara, parseStyles };
 
 };
 __modules["src/engine/import/zip-reader.js"] = function (require, module, exports) {
@@ -12590,6 +12852,22 @@ function utf8Decode(bytes) {
 const zlib = (() => {
   try { return require('zlib'); } catch (e) { return null; } // בדפדפן אין zlib — מנפח טהור
 })();
+
+/**
+ * **F-04 (פצצת ZIP — השלמת S6.0/R9):** תקרת פריסה לרשומה אחת (64MB). נאכפת
+ * **לפני** הניפוח (הגודל המוצהר במדריך המרכזי) ו**בזמן** הניפוח (zlib:
+ * maxOutputLength; המנפח הטהור: עצירה בחריגה) — לא אחריו. בעבר הרשומה נופחה
+ * עד סופה ורק אז נבדקה: 1MB דחוס → 1GB אפסים → ~2GB זיכרון ב-Node, וב-Worker
+ * של הדפדפן מערך JS של מיליארד איברים (קריסת הלשונית/ה-Worker).
+ */
+const MAX_ENTRY_BYTES = 64 * 1024 * 1024;
+
+/** שגיאת חריגת פלט מסומנת — readZip ממפה אותה ל-entry-too-large. */
+function outputTooLarge() {
+  const e = new Error('deflate: output-too-large');
+  e.code = 'output-too-large';
+  return e;
+}
 
 // =====================================================================
 // מנפח raw-DEFLATE טהור (BTYPE 00/01/10) — גיבוי לסביבות בלי zlib (דפדפן).
@@ -12659,11 +12937,27 @@ function fixedLitHuff() {
 }
 function fixedDistHuff() { return buildHuffman(new Array(30).fill(5)); }
 
-/** מנפח raw DEFLATE טהור. הפלט כולו במערך אחד עד הסוף (backref ≤32K תקין תמיד). @returns {Uint8Array} */
-function inflateRawPure(buf, startByte = 0, expectedSize = -1) {
+/** מנפח raw DEFLATE טהור. הפלט כולו במאגר אחד עד הסוף (backref ≤32K תקין תמיד).
+ * **F-04:** maxOut ≥ 0 — תקרת פלט; חריגה ⇒ שגיאה מסומנת (output-too-large) לפני
+ * שהמאגר גדל מעבר לתקרה. ברירת המחדל (-1) — ללא תקרה (התנהגות קודמת).
+ * **F-04 (זיכרון):** המאגר הוא Uint8Array שמוכפל לפי הצורך — בעבר מערך JS של
+ * מספרים (8 בתים לבית פלט ועוד העתקות הגדילה: 64MB פלט ⇒ ~1.4GB זיכרון).
+ * @returns {Uint8Array} */
+function inflateRawPure(buf, startByte = 0, expectedSize = -1, maxOut = -1) {
   const br = new BitReader(buf, startByte);
-  const out = [];
-  const pushByte = (b) => { out.push(b); };
+  let out = new Uint8Array(expectedSize > 0 ? expectedSize : Math.max(1024, Math.min(buf.length * 4, 16 * 1024 * 1024)));
+  let outLen = 0;
+  /** מקום ל-n בתים נוספים: אכיפת התקרה, ואז הכפלת המאגר לפי הצורך. */
+  const ensure = (n) => {
+    const want = outLen + n;
+    if (maxOut >= 0 && want > maxOut) throw outputTooLarge();
+    if (want <= out.length) return;
+    let cap = out.length * 2;
+    while (cap < want) cap *= 2;
+    const grown = new Uint8Array(cap);
+    grown.set(out.subarray(0, outLen));
+    out = grown;
+  };
 
   for (;;) {
     const final = br.read(1);
@@ -12677,7 +12971,9 @@ function inflateRawPure(buf, startByte = 0, expectedSize = -1) {
       if ((len ^ 0xFFFF) !== nlen) throw new Error('deflate: stored-nlen-mismatch');
       const dataStart = lenPos + 4;
       if (dataStart + len > buf.length) throw new Error('deflate: stored-oob');
-      for (let i = 0; i < len; i++) pushByte(buf[dataStart + i]);
+      ensure(len);
+      out.set(buf.subarray ? buf.subarray(dataStart, dataStart + len) : buf.slice(dataStart, dataStart + len), outLen);
+      outLen += len;
       br.pos = (dataStart + len) << 3;
     } else if (btype === 1 || btype === 2) {
       let litHuff, distHuff;
@@ -12708,7 +13004,8 @@ function inflateRawPure(buf, startByte = 0, expectedSize = -1) {
       for (;;) {
         const sym = decodeSymbol(br, litHuff);
         if (sym < 256) {
-          pushByte(sym);
+          ensure(1);
+          out[outLen++] = sym;
         } else if (sym === 256) {
           break;
         } else {
@@ -12718,27 +13015,36 @@ function inflateRawPure(buf, startByte = 0, expectedSize = -1) {
           const dsym = decodeSymbol(br, distHuff);
           if (dsym >= DIST_BASE.length) throw new Error('deflate: bad-dist-symbol');
           const dist = DIST_BASE[dsym] + (DIST_EXTRA[dsym] ? br.read(DIST_EXTRA[dsym]) : 0);
-          if (dist > out.length) throw new Error('deflate: dist-too-far');
-          const srcPos = out.length - dist;
-          for (let i = 0; i < len; i++) pushByte(out[srcPos + i]);
+          if (dist > outLen) throw new Error('deflate: dist-too-far');
+          ensure(len);
+          // העתקה קדימה בית־בית — חפיפה (dist < len) חוזרת על הדפוס, כמו ב-DEFLATE
+          let src = outLen - dist;
+          for (let i = 0; i < len; i++) out[outLen++] = out[src++];
         }
       }
     } else {
       throw new Error('deflate: bad-btype');
     }
     if (final) break;
-    if (expectedSize >= 0 && out.length >= expectedSize) break;
+    if (expectedSize >= 0 && outLen >= expectedSize) break;
   }
-  return Uint8Array.from(out);
+  return out.slice(0, outLen);
 }
 
-/** מנפח: zlib אם קיים (Node), אחרת המנפח הטהור (דפדפן). @returns {Uint8Array} */
-function inflateRaw(data) {
+/** מנפח: zlib אם קיים (Node), אחרת המנפח הטהור (דפדפן). @returns {Uint8Array}
+ * **F-04:** maxOut ≥ 0 — תקרת פלט בזמן הניפוח בשני הנתיבים (zlib: maxOutputLength,
+ * שגיאת ERR_BUFFER_TOO_LARGE מתורגמת לאותה שגיאה מסומנת של המנפח הטהור). */
+function inflateRaw(data, maxOut = -1) {
   if (zlib) {
-    const out = zlib.inflateRawSync(data); // Node: מחזיר Buffer (Uint8Array) — זהה פונקציונלית
-    return out;
+    if (!(maxOut >= 0)) return zlib.inflateRawSync(data); // Node: מחזיר Buffer (Uint8Array) — זהה פונקציונלית
+    try {
+      return zlib.inflateRawSync(data, { maxOutputLength: maxOut });
+    } catch (e) {
+      if (e && (e.code === 'ERR_BUFFER_TOO_LARGE' || e instanceof RangeError)) throw outputTooLarge();
+      throw e;
+    }
   }
-  return inflateRawPure(data, 0, -1);
+  return inflateRawPure(data, 0, -1, maxOut);
 }
 
 /** CRC32 של ZIP — לאימות שלמות רשומות (optional check; לא חוסם). */
@@ -12815,19 +13121,25 @@ function readZip(bytes) {
     if (dataStart + compSize > buf.length) {
       return { ok: false, entries, denied, error: `truncated-entry:${name}` };
     }
+    // **F-04:** גודל מוצהר מעל התקרה — דחייה לפני כל הקצאה (רשומת ZIP64
+    // מצהירה 0xFFFFFFFF ⇒ נדחית כאן; הקורא ממילא אינו תומך ב-ZIP64).
+    if (u32le(buf, p + 24) > MAX_ENTRY_BYTES || (method === 0 && compSize > MAX_ENTRY_BYTES)) {
+      return { ok: false, entries, denied, error: `entry-too-large:${name}` };
+    }
     const raw = u8sub(buf, dataStart, dataStart + compSize);
     let data;
     try {
       if (method === 0) data = Uint8Array.from(raw);
-      else if (method === 8) data = inflateRaw(raw);
+      else if (method === 8) data = inflateRaw(raw, MAX_ENTRY_BYTES); // **F-04:** תקרה בזמן הניפוח (גודל מוצהר עלול לשקר)
       else return { ok: false, entries, denied, error: `unsupported-method:${method}:${name}` };
     } catch (e) {
+      if (e && e.code === 'output-too-large') return { ok: false, entries, denied, error: `entry-too-large:${name}` };
       return { ok: false, entries, denied, error: `inflate-failed:${name}` };
     }
-    // **S6.0 (R9 — פצצת ZIP):** תקרת פריסה לרשומה (64MB) — מנע הקפאת
-    // לשונית של 42KB→4GB; ו-CRC מהמדריך המרכזי נשמר לאימות (verifyCrc
-    // היה מת — storedCrc מעולם לא אוכלס).
-    if (data.length > 64 * 1024 * 1024) {
+    // **S6.0 (R9 — פצצת ZIP):** תקרת פריסה לרשומה (64MB); ו-CRC מהמדריך
+    // המרכזי נשמר לאימות (verifyCrc היה מת — storedCrc מעולם לא אוכלס).
+    // **F-04:** הבדיקה כאן היא רשת ביטחון בלבד — האכיפה עצמה קודמת לניפוח ובתוכו.
+    if (data.length > MAX_ENTRY_BYTES) {
       return { ok: false, entries, denied, error: `entry-too-large:${name}` };
     }
     const entry = { name, data, method, size: data.length, storedCrc: u32le(buf, p + 16) };
@@ -12845,7 +13157,34 @@ function verifyCrc(entry) {
   return crc32(entry.data) === entry.storedCrc;
 }
 
-module.exports = { readZip, safeName, crc32, verifyCrc, inflateRaw, inflateRawPure, utf8Decode };
+/**
+ * **F-04 (קלט פגום — הודעה בעברית):** תיאור עברי לקוד השגיאה של readZip —
+ * מקור יחיד לכל צרכן (פתיחת פרויקט ZIP, ייבוא DOCX). שם הרשומה, כשיש,
+ * מצוטט כפי שהוא (מזהה טכני — עוזר לאתר את הקובץ הבעייתי בחבילה).
+ * @param {string} code — למשל 'truncated-entry:document.txt'
+ * @returns {string}
+ */
+function zipErrorHe(code) {
+  const c = String(code || '');
+  const at = c.indexOf(':');
+  const kind = (at >= 0 ? c.slice(0, at) : c).replace(/@\d+$/, '');
+  let entry = at >= 0 ? c.slice(at + 1) : '';
+  if (kind === 'unsupported-method') entry = entry.replace(/^\d+:/, '');
+  const inEntry = entry ? ` (ברשומה «${entry}»)` : '';
+  switch (kind) {
+    case 'not-a-zip': return 'הקובץ אינו ארכיון ZIP, או שהוא קטוע';
+    case 'bad-central-directory':
+    case 'bad-local-header':
+    case 'truncated-entry': return `הארכיון פגום או קטוע${inEntry}`;
+    case 'crc-mismatch':
+    case 'inflate-failed': return `נתוני הארכיון משובשים${inEntry}`;
+    case 'unsupported-method': return `שיטת הדחיסה אינה נתמכת${inEntry}`;
+    case 'entry-too-large': return `קובץ בתוך הארכיון גדול מ-${MAX_ENTRY_BYTES / (1024 * 1024)}MB${inEntry}`;
+    default: return `הארכיון אינו קריא${c ? ` (${c})` : ''}`;
+  }
+}
+
+module.exports = { readZip, safeName, crc32, verifyCrc, inflateRaw, inflateRawPure, utf8Decode, zipErrorHe, MAX_ENTRY_BYTES };
 
 };
 __modules["src/engine/import/xml-lite.js"] = function (require, module, exports) {
@@ -26382,7 +26721,14 @@ class WorkerEngineClient {
       // **S6.0 (R8-L1):** כשל של עבודת צד (register-font-result וכו') נדחה
       // כעת — בעבר נפתר בהצלחה עם {ok:false} ואיש לא בדק (רישום גופן
       // שנכשל נחשב "הצלחה" ⇒ מדידה בפולבק בלי דיווח).
-      else if (m.ok === false) p.reject(new Error(`side-job: ${m.error || m.message || 'failed'}`));
+      else if (m.ok === false) {
+        // **F-04:** ההודעה העברית של העובד (message) מוצמדת לשגיאה — הצרכן מציג
+        // אותה במקום הקוד הטכני; הקוד נשאר ב-message/code לאבחון (תאימות).
+        const err = new Error(`side-job: ${m.error || m.message || 'failed'}`);
+        if (m.message) err.userMessage = String(m.message);
+        if (m.error) err.code = String(m.error);
+        p.reject(err);
+      }
       else p.resolve(m);
       return;
     }
@@ -26458,10 +26804,10 @@ class WorkerEngineClient {
    * **29.11 (השלמת D-121 — §7.4.1):** docAssets — מערך {path,bytes} של
    * נכסי תמונות המסמך, לשמירה בחבילת הפרויקט (ZIP בלבד; PDF מוסיף
    * לשלם דרך המודל+resolver). */
-  requestExport({ kind, text, settings, fontBytes, fontName, extensions, svgRasters, docAssets }) {
+  requestExport({ kind, text, settings, fontBytes, fontName, extensions, svgRasters, docAssets, localFonts }) {
     this._maybeReplayRegistrations(); // **S70 (R8-M2):** הייצוא מודד כמו העימוד — גופנים חייבים להיות רשומים
     const { jobId, promise } = this._newPendingJob('export');
-    this.transport.post({ type: 'export-request', jobId, kind, text, settings, fontBytes: fontBytes || null, fontName: fontName || null, extensions: extensions || null, svgRasters: svgRasters || null, docAssets: docAssets || null });
+    this.transport.post({ type: 'export-request', jobId, kind, text, settings, fontBytes: fontBytes || null, fontName: fontName || null, extensions: extensions || null, svgRasters: svgRasters || null, docAssets: docAssets || null, localFonts: localFonts || null });
     return promise;
   }
 
@@ -28005,6 +28351,89 @@ function measureImageMeta(bytes) {
 module.exports = { measureImageMeta };
 
 };
+__modules["src/engine/assets/document-image-admission.js"] = function (require, module, exports) {
+// src/engine/assets/document-image-admission.js — קבלת תמונת מסמך (F-04)
+'use strict';
+
+/**
+ * **F-04 (קלט פגום או עוין — «תמונה ענקית», SVG עם קוד):** שער קבלה אחד לכל
+ * נקודות הכניסה של תמונות המסמך — הוספת תמונה מהעורך, ייבוא DOCX ופתיחת
+ * פרויקט ZIP. הבדיקה כותרים בלבד (measureImageMeta — בלי decode), זהה ב-Node
+ * ובדפדפן, ותמונה שנדחית מוצהרת בעברית (E-6: השמטה מוצהרת, לא שקטה).
+ *
+ * למה כאן ולא בתצוגה/בייצוא: הפענוח המלא קורה רק בדפדפן — רקע CSS בתצוגה,
+ * createImageBitmap ו-OffscreenCanvas בייצוא ה-PDF. תמונה של 20000×20000
+ * דורשת ~1.6GB לפענוח (RGBA), מעבר לגבולות הקנבס של הדפדפנים (Chrome:
+ * 268M פיקסל), וסך בתים מעל תקרת ההעברה ל-Worker (64MB, serializeForTransport)
+ * חוסם כל עימוד — בעבר המסמך הוחלף והעימוד נכשל בשגיאה אנגלית.
+ *
+ * הפורמטים: תחביר התמונות מקבל הפניות png/jpg/jpeg (inline-content.js);
+ * התוכן נבדק לפי חתימה — כל פורמט רסטר שנתיב ה-PDF מפענח (PNG/JPEG/GIF/BMP/WebP)
+ * מתקבל, כמו היום. SVG אינו תמונת מסמך (ה-PDF אינו מטמיע אותו והתצוגה אינה
+ * מציגה אותו) — נדחה, ואם יש בו קוד פעיל זה נאמר במפורש. קוד כזה לעולם אינו
+ * רץ: תמונות מוצגות כרקע CSS / data:URI, הקשר שבו דפדפנים אינם מריצים סקריפט.
+ */
+
+const { measureImageMeta } = require('./image-meta');
+
+const MB = 1024 * 1024;
+
+/** הגבולות — ראו D-F04 ב-DECISIONS.md. */
+const DOC_IMAGE_LIMITS = Object.freeze({
+  maxPixels: 64 * 1000 * 1000,   // 64 מגה-פיקסל (A4 ב-600dpi ≈ 35MP)
+  maxSide: 16384,                // צלע מרבית בפיקסלים (גבול קנבס נפוץ)
+  maxTotalBytes: 64 * MB         // = תקרת ההעברה ל-Worker
+});
+
+const RASTER_FORMATS = new Set(['png', 'jpeg', 'gif', 'bmp', 'webp']);
+
+/** האם בתוכן SVG יש קוד פעיל (סקריפט, מאזין אירוע, javascript:, foreignObject). */
+function svgHasActiveContent(bytes) {
+  try {
+    const n = Math.min(bytes.length, 4 * MB);
+    const head = bytes.subarray ? bytes.subarray(0, n) : bytes.slice(0, n);
+    const text = typeof TextDecoder !== 'undefined'
+      ? new TextDecoder('utf-8').decode(head)
+      : Buffer.from(head).toString('utf8');
+    return /<script[\s>/]|<foreignObject[\s>/]|\son[a-z]+\s*=|javascript:/i.test(text);
+  } catch (e) { return false; }
+}
+
+/**
+ * @param {string} path — שם הנכס (images/x.png)
+ * @param {Uint8Array} bytes
+ * @param {number} usedBytes — סך הבתים של תמונות המסמך שכבר התקבלו
+ * @returns {{ok:true, meta:object} | {ok:false, code:string, reason:string, message:string}}
+ */
+function admitDocumentImage(path, bytes, usedBytes = 0) {
+  const name = String(path || '').replace(/^images\//, '');
+  const fail = (code, reason) => ({ ok: false, code, reason, message: `התמונה «${name}» לא נטענה: ${reason}.` });
+  if (!bytes || !bytes.length) return fail('empty-bytes', 'הקובץ ריק');
+  const meta = measureImageMeta(bytes);
+  if (!meta.ok) {
+    if (meta.code === 'svg-no-dims') {
+      return fail('svg-not-embeddable', `התוכן הוא SVG — בגוף המסמך נתמכות תמונות PNG ו-JPEG${svgHasActiveContent(bytes) ? ' (הקובץ מכיל קוד פעיל; הקוד לא הורץ)' : ''}`);
+    }
+    return fail(meta.code || 'unreadable', meta.message || 'התמונה אינה קריאה');
+  }
+  if (meta.format === 'svg') {
+    return fail('svg-not-embeddable', `התוכן הוא SVG — בגוף המסמך נתמכות תמונות PNG ו-JPEG${svgHasActiveContent(bytes) ? ' (הקובץ מכיל קוד פעיל; הקוד לא הורץ)' : ''}`);
+  }
+  if (!RASTER_FORMATS.has(meta.format)) return fail('format-not-embeddable', `פורמט ${String(meta.format).toUpperCase()} אינו נתמך בגוף המסמך`);
+  const w = meta.width, h = meta.height;
+  const L = DOC_IMAGE_LIMITS;
+  if (w > L.maxSide || h > L.maxSide || w * h > L.maxPixels) {
+    return fail('image-too-large', `${w}×${h} פיקסלים — מעבר למרבי (${L.maxSide} פיקסלים לצלע, ${L.maxPixels / 1e6} מגה-פיקסל); יש להקטין את התמונה`);
+  }
+  if ((Number(usedBytes) || 0) + bytes.length > L.maxTotalBytes) {
+    return fail('images-total-too-large', `סך תמונות המסמך יעבור ${L.maxTotalBytes / MB}MB (התמונה ${(bytes.length / MB).toFixed(1)}MB)`);
+  }
+  return { ok: true, meta };
+}
+
+module.exports = { admitDocumentImage, svgHasActiveContent, DOC_IMAGE_LIMITS };
+
+};
 __modules["src/ui/inline-transport.js"] = function (require, module, exports) {
 throw new Error('bundle: module src/ui/inline-transport.js excluded from this bundle (by design — see tools/build-worker-bundle.js)');
 };
@@ -29096,11 +29525,16 @@ function exportProjectZip(text, settings, extras = {}) {
     assetList.push({ path: p, bytes: u8.length });
   }
   const parts = ['document.txt', 'settings.json', 'extensions.json', 'theme.json', ...(assetEntries.length ? ['assets/*'] : [])];
+  // **F-02 (D-05 — הפניות לגופנים מקומיים):** שמות המשפחה בלבד (לעולם לא בתי
+  // הגופן — D-05), ממוינים ומנורמלים ⇒ הלוך-חזור זהה בבתים. בלי גופנים מקומיים
+  // השדה אינו נכתב — חבילות קיימות זהות בבתים לפני ואחרי.
+  const localFonts = normalizeLocalFontRefs(extras.localFonts);
   const manifest = JSON.stringify({
     format: 'tora-typesetter-project-zip',
     format_version: 2,
     parts,
     ...(assetList.length ? { assets: assetList } : {}),
+    ...(localFonts.length ? { local_fonts: localFonts } : {}),
     settings_version: 2
   }, null, 2);
   const entries = [
@@ -29120,21 +29554,65 @@ function exportProjectZip(text, settings, extras = {}) {
  * מערך {path,bytes} גולמי; חבילות v1 ללא נכסים ⇒ מערך ריק (תאימות מלאה).
  * @returns {{ok:boolean, error?:string, text?:string, settings?:object, extensions?:object, theme?:object, docAssets?:Array<{path:string,bytes:Uint8Array}>, unknownKeys?:Array, issues?:Array}}
  */
+/**
+ * **F-02 (D-05):** נרמול רשימת ההפניות לגופנים מקומיים — {family, subfamily?}
+ * בלבד (מחרוזות קצרות, בלי בתים), ייחודי לפי family, ממוין. אותה פונקציה
+ * בייצוא ובייבוא — קלט זר/פגום מסונן ולא מפיל את הפתיחה.
+ */
+function normalizeLocalFontRefs(list) {
+  if (!Array.isArray(list)) return [];
+  const byFamily = new Map();
+  for (const r of list) {
+    const family = r && typeof r.family === 'string' ? r.family.trim().slice(0, 200) : '';
+    if (!family || byFamily.has(family)) continue;
+    const sub = r && typeof r.subfamily === 'string' && r.subfamily.trim() ? r.subfamily.trim().slice(0, 100) : null;
+    byFamily.set(family, sub ? { family, subfamily: sub } : { family });
+  }
+  return Array.from(byFamily.values()).sort((a, b) => (a.family < b.family ? -1 : a.family > b.family ? 1 : 0));
+}
+
+/**
+ * **F-04 (קלט פגום — הודעה בעברית):** כשל פתיחת חבילה = קוד טכני (error, לאבחון)
+ * + משפט עברי למשתמש (message). התוכן הקודם אינו נגוע — הפונקציה טהורה, וה-UI
+ * מחיל רק תוצאה מוצלחת (openProjectZipFile).
+ */
+function projectZipFailure(code, detail) {
+  const c = String(code || 'unknown');
+  let why;
+  if (c.startsWith('zip:')) {
+    /* node-only */ const { zipErrorHe } = require('../import/zip-reader');
+    why = zipErrorHe(c.slice(4));
+  } else if (c === 'missing-parts') why = `בחבילה חסרים חלקי חובה של פרויקט${detail ? ` (${detail})` : ''}`;
+  else if (c === 'unknown-format') why = 'החבילה אינה פרויקט של תוכנת העימוד';
+  else if (c.startsWith('manifest:')) why = 'קובץ התיאור (manifest.json) בחבילה פגום';
+  else if (c.startsWith('settings:')) why = 'קובץ ההגדרות (settings.json) בחבילה פגום';
+  else if (c.startsWith('theme:')) why = 'קובץ ערכת העיצוב (theme.json) בחבילה פגום';
+  else if (c === 'no-buffer') why = 'הסביבה אינה תומכת בפענוח חבילות';
+  else why = 'החבילה אינה קריאה';
+  return { ok: false, error: c, message: `פתיחת הפרויקט נכשלה: ${why}.` };
+}
+
 function importProjectZip(bytes) {
-  if (typeof Buffer === 'undefined') return { ok: false, error: 'no-buffer' };
+  if (typeof Buffer === 'undefined') return projectZipFailure('no-buffer');
   /* node-only */ const { readZip } = require('../import/zip-reader');
   /* node-only */ const { importProject } = require('./project-io');
   const zip = readZip(bytes);
-  if (!zip.ok) return { ok: false, error: `zip:${zip.error}` };
+  if (!zip.ok) return projectZipFailure(`zip:${zip.error}`);
   const entry = (name) => zip.entries.find(e => e.name === name);
   const manifestE = entry('manifest.json');
   const docE = entry('document.txt');
   const setE = entry('settings.json');
-  if (!manifestE || !docE || !setE) return { ok: false, error: 'missing-parts' };
+  if (!manifestE || !docE || !setE) {
+    const missing = [['manifest.json', manifestE], ['document.txt', docE], ['settings.json', setE]].filter(x => !x[1]).map(x => x[0]);
+    return projectZipFailure('missing-parts', missing.join(', '));
+  }
   let manifest;
-  try { manifest = JSON.parse(utf8Decode(manifestE.data)); } catch (e) { return { ok: false, error: `manifest:${e.message}` }; }
-  if (manifest.format !== 'tora-typesetter-project-zip') return { ok: false, error: 'unknown-format' };
-  const proj = importProject(utf8Decode(setE.data));
+  try { manifest = JSON.parse(utf8Decode(manifestE.data)); } catch (e) { return projectZipFailure(`manifest:${e.message}`); }
+  if (!manifest || manifest.format !== 'tora-typesetter-project-zip') return projectZipFailure('unknown-format');
+  // **F-04:** settings.json פגום (JSON שבור/פורמט זר) — importProject זורק; בעבר
+  // השגיאה האנגלית הגיעה כמו שהיא למשתמש. כעת כשל מוצהר בעברית.
+  let proj;
+  try { proj = importProject(utf8Decode(setE.data)); } catch (e) { return projectZipFailure(`settings:${e && e.message ? e.message : String(e)}`); }
   let extensions = null;
   const extE = entry('extensions.json');
   if (extE) {
@@ -29144,7 +29622,7 @@ function importProjectZip(bytes) {
   }
   let theme = null;
   const themeE = entry('theme.json');
-  if (themeE) { try { theme = JSON.parse(utf8Decode(themeE.data)); } catch (e) { return { ok: false, error: `theme:${e.message}` }; } }
+  if (themeE) { try { theme = JSON.parse(utf8Decode(themeE.data)); } catch (e) { return projectZipFailure(`theme:${e.message}`); } }
   // **נכסי תמונה (v2):** כל רשומה שמתחילה ב-assets/ — המסלול חייב להיות
   // תחת images/ ובטוח; רשומה חריגה מדווחת ומדולגת (לא נפילת כל הייבוא,
   // לא הזרקת נתיב שרירותי למאגר הנכסים). הסופרים מדווחים ב-issues.
@@ -29164,6 +29642,7 @@ function importProjectZip(bytes) {
     settings: proj.settings,
     extensions, theme,
     docAssets,
+    localFonts: normalizeLocalFontRefs(manifest.local_fonts), // **F-02 (D-05)**
     ...(assetIssues.length ? { assetIssues } : {}),
     unknownKeys: proj.unknownKeys,
     issues: proj.issues
