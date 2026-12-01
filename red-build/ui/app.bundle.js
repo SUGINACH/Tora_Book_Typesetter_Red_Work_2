@@ -1,6 +1,6 @@
 // ui/app.bundle.js — **נוצר אוטומטית** ע"י tools/build-worker-bundle.js (אין לערוך ידנית)
 // חבילת מעטפת ה־UI (המנוע רץ ב־Worker הנפרד)
-// מודולים: 76 · בלי חותמות זמן (דטרמיניזם)
+// מודולים: 77 · בלי חותמות זמן (דטרמיניזם)
 'use strict';
 
 var __crypto = (function () {
@@ -456,6 +456,7 @@ var __paths = {
   "src/engine/layout/ordering.js|./column-flow": "src/engine/layout/column-flow.js",
   "src/engine/layout/footnote-budget.js|./footnote-lanes": "src/engine/layout/footnote-lanes.js",
   "src/engine/layout/footnote-budget.js|./notes-model": "src/engine/layout/notes-model.js",
+  "src/engine/layout/notes-model.js|../typography/note-marker-style": "src/engine/typography/note-marker-style.js",
   "src/engine/layout/notes-model.js|./page-templates": "src/engine/layout/page-templates.js",
   "src/engine/layout/notes-model.js|../core/imud-geometry": "src/engine/core/imud-geometry.js",
   "src/engine/layout/notes-model.js|../parser/inline-content": "src/engine/parser/inline-content.js",
@@ -578,7 +579,7 @@ function boot() {
   const mount = document.getElementById('app');
   if (!mount) return;
   injectPageBaseCss();
-  const ASSET_VERSION = '2026-12-01-d3'; // cache-busting: מנע גרסה מיושנת מהמטמון אחרי פריסה
+  const ASSET_VERSION = '2026-12-01-d4'; // cache-busting: מנע גרסה מיושנת מהמטמון אחרי פריסה
   // **S5.2:** התעבורה מקבלת מפעל () => new Worker(url) במקום מופע קיים —
   // cancel/קריסה (terminate) נטרלו בעבר את המנוע לצמיתות; עכשיו הפוסט הבא
   // בונה מופע חדש מאותו URL (כולל ?v=). בלי זה כל בקשה אחרי ביטול הוחברה
@@ -2422,10 +2423,15 @@ const registry = [
   K('note-placement-mode', 'enum', 'footnotes', P.NOTES, 'sel-note-mode', ['core/pipeline', 'layout/dp-planner', 'layout/endnote-pages'], 'fx:note-mode', { enum: ['footnotes', 'endnotes', 'inline'] }),
   K('footnotes-enabled', 'bool', true, P.NOTES, 'chk-fn-enabled', ['layout/footnote-budget', 'core/pipeline'], 'fx:fn-on', { note: 'D-39: קלט משתמש מפורש גובר על נגזרות; mode=footnotes + false ⇒ ההערות בגוף כplaceholder' }),
   K('footnote-marker-style', 'enum', 'hebrew', P.NOTES, 'sel-fn-marker', ['notes/markers'], 'fx:fn-marker', { enum: ['hebrew', 'hebrew-geresh', 'parenthesis', 'asterisk', 'decimal'], note: "Iteration-003: 'hebrew' = גימטריה+מפריד (כמו המקור — markerWord); 'hebrew-geresh' = מוסכמת הגיליון (בחירה מפורשת)" }),
+  // **D-02 (N-6, D-124ד):** סמן ההערה — כתב עילי, וגודל נפרד לסמן בגוף ולסמן ברשימת
+  // ההערות. מקור יחיד: typography/note-marker-style. ברירות המחדל = הפלט הקיים.
+  K('footnote-marker-superscript', 'bool', false, P.NOTES, 'chk-fn-marker-sup', ['core/materialize', 'output/pagemodel-dom-renderer'], 'fx:fn-marker-sup', { note: 'D-02 / N-6: סמן ההערה בגוף בכתב עילי — מוגבה ב-0.35em של גודל הגוף, בתצוגה וב-PDF; כבוי = על קו הבסיס, כמו היום' }),
+  K('footnote-marker-body-size-pt', 'number', 8, P.NOTES, 'rng-fn-marker-body-size', ['line/line-items', 'core/materialize'], 'fx:fn-marker-body-size', { min: 5, max: 16, step: 0.5, note: 'D-02 / N-6: גודל הסמן בגוף הטקסט (pt) — note-marker-size של המקור (8); נמדד לפני השבירה. עד D-02 — f-note-body-size-pt שלא היה ברישום (נפילה ל-8)' }),
+  K('footnote-marker-list-size-pt', 'number', 0, P.NOTES, 'rng-fn-marker-list-size', ['layout/notes-model', 'core/materialize'], 'fx:fn-marker-list-size', { min: 0, max: 16, step: 0.5, note: 'D-02 / N-6: גודל הסמן ברשימת ההערות (pt); 0 = כמו גוף ההערה, כמו היום. הסמן וגוף ההערה באותה שורה' }),
   K('footnote-reset-policy', 'enum', 'section', P.NOTES, 'sel-fn-reset', ['notes/markers'], 'fx:fn-reset', { enum: ['continuous', 'page', 'section', 'part'], note: 'S4.26 (דיווח משתמש 05.11): ברירת המחדל איפוס פר-פרק (section/siman) — לא פר-עמוד' }),
   K('footnote-columns', 'number', 1, P.NOTES, 'sel-fn-cols', ['layout/footnote-budget'], 'fx:fn-cols', { enum: [1, 2] }),
   K('footnote-body-size-pt', 'number', 9, P.NOTES, 'rng-fn-body-size', ['core/materialize', 'layout/dp-planner'], 'fx:fn-body-size', { min: 6, max: 14, note: 'C-09/D-131: גודל גוף הערת השוליים (s-note-body של המקור = 9). עד כאן נקרא מ-_imudRaw בלבד; עכשיו ברישום — שכבת ברירת מחדל אחת' }),
-  K('footnote-separator-rule', 'enum', 'none', P.NOTES, 'sel-fn-rule', ['core/materialize', 'core/page-model', 'output/pagemodel-dom-renderer', 'output/export-api'], 'fx:fn-rule', { enum: ['none', 'regular', 'circles', 'sparkle', 'star', 'diamond'], note: 'Unified: יוצר fn-rule decoration ו-pdfOps בתוך PageModel; שינוי מחייב עימוד מחדש' }),
+  K('footnote-separator-rule', 'enum', 'none', P.NOTES, 'sel-fn-rule', ['core/materialize', 'core/page-model', 'output/pagemodel-dom-renderer', 'output/export-api'], 'fx:fn-rule', { enum: ['none', 'regular', 'circles', 'sparkle', 'star', 'diamond', 'symbols-circles', 'symbols-diamonds'], note: 'Unified: יוצר fn-rule decoration ו-pdfOps בתוך PageModel; שינוי מחייב עימוד מחדש. D-12 (N-3): regular=קו, circles=קו נקודות, sparkle=קו מקווקו אפור, star=קו כפול, diamond=קו מקוצר; symbols-circles=◦◦◦, symbols-diamonds=❖❖❖ (וקטוריים)' }),
   K('fn-layout-mode', 'enum', 'continuous', P.NOTES, 'sel-fn-layout', ['layout/dp-planner', 'output/dom-renderer'], 'fx:fn-layout', { enum: ['block', 'continuous'], note: 'S4.26 (דיווח משתמש 05.11): ברירת המחדל זרימה רציפה — הערה הבאה פותחת באותה שורה שבה הסתיימה קודמתה; block=כל הערה בלוק משלה' }),
   // **S75 (בקשה 1 — 12.11, הכרעת משתמש) · פורט המנוע המאוחד הושלם (29.11):**
   // body-first (ברירת המחדל, כהכרעת S75) — הגוף ממלא את אזור
@@ -3063,8 +3069,10 @@ const DISPOSITIONS = {
   // ניצל רק בזכות ה-default-branch של markerFor). כעת ui-state — נשמר
   // להצגה, לא מזהם את ה-enum.
   'note-marker-type': { kind: 'ui-state', reason: 'סוג הסמן (super) — עניין העלאת-בסיס ברינדור, לא סגנון מספור; הסגנון מגיע מ-note-numbering-style' },
-  'note-marker-size': { kind: 'ui-state', reason: 'גודל מילת-הסמן בגוף (ברירת מחדל 8) — מיושם בפרויקטור ה-legacy (S4.20/EXT-17)', issue: 'EXT-17' },
-  'note-listing-num-size': { kind: 'ui-state', reason: 'גודל סמן הרישום ברשימת ההערות — מיושם בפרויקטור ה-legacy — S4.20/EXT-17' },
+  // **D-02 (N-6):** גודל הסמן בגוף — מפתח רשום. גודל הסמן ברשימה נשאר נתון: האתר מציג
+  // אותו בגודל גוף ההערה (ברירת המחדל 0 = כמו גוף ההערה, C-09/D-131 — ערכי האתר גוברים).
+  'note-marker-size': { kind: 'mapped', to: 'footnote-marker-body-size-pt', transform: parseFloat, reason: 'D-02: גודל מילת-הסמן בגוף (ברירת מחדל 8) — מפתח רשום' },
+  'note-listing-num-size': { kind: 'ui-state', reason: 'D-02: גודל הסמן ברשימת ההערות — במקור 8; באתר (ברירת המחדל) כמו גוף ההערה. הבחירה בלוח: footnote-marker-list-size-pt' },
   'note-num-separator': { kind: 'ui-state', reason: 'המפריד אחרי מספר ההערה (ברירת מחדל .) — מיושם ב-markerWord — S4.20/EXT-17; Iteration-003: נצרך גם ב-markerFor(hebrew) של המאוחד' },
   // **Iteration-003 (legacy parity — נמדד בייחוס):** המנוע הישן אינו מצייר חוט
   // מפריד מעל מרזב ההערות (עמודי ההערות ב-PDF הייחוס נפתחים ישירות בסמן,
@@ -7841,6 +7849,48 @@ const BINDINGS = [
     "note": "Iteration-003: 'hebrew' = גימטריה+מפריד (כמו המקור — markerWord); 'hebrew-geresh' = מוסכמת הגיליון (בחירה מפורשת)"
   },
   {
+    "id": "footnote-marker-superscript",
+    "control": "chk-fn-marker-sup",
+    "panel": "הערות שוליים וסיום",
+    "panelKey": "NOTES",
+    "labelHe": "סמן הערה בגוף — כתב עילי",
+    "type": "bool",
+    "def": false,
+    "enum": null,
+    "min": null,
+    "max": null,
+    "step": null,
+    "note": "D-02 / N-6: סמן ההערה בגוף בכתב עילי — מוגבה ב-0.35em של גודל הגוף, בתצוגה וב-PDF; כבוי = על קו הבסיס, כמו היום"
+  },
+  {
+    "id": "footnote-marker-body-size-pt",
+    "control": "rng-fn-marker-body-size",
+    "panel": "הערות שוליים וסיום",
+    "panelKey": "NOTES",
+    "labelHe": "גודל סמן ההערה בגוף (pt)",
+    "type": "number",
+    "def": 8,
+    "enum": null,
+    "min": 5,
+    "max": 16,
+    "step": 0.5,
+    "note": "D-02 / N-6: גודל הסמן בגוף הטקסט (pt) — note-marker-size של המקור (8); נמדד לפני השבירה. עד D-02 — f-note-body-size-pt שלא היה ברישום (נפילה ל-8)"
+  },
+  {
+    "id": "footnote-marker-list-size-pt",
+    "control": "rng-fn-marker-list-size",
+    "panel": "הערות שוליים וסיום",
+    "panelKey": "NOTES",
+    "labelHe": "גודל סמן ההערה ברשימה (pt; 0 = כמו גוף ההערה)",
+    "type": "number",
+    "def": 0,
+    "enum": null,
+    "min": 0,
+    "max": 16,
+    "step": 0.5,
+    "note": "D-02 / N-6: גודל הסמן ברשימת ההערות (pt); 0 = כמו גוף ההערה, כמו היום. הסמן וגוף ההערה באותה שורה"
+  },
+  {
     "id": "footnote-reset-policy",
     "control": "sel-fn-reset",
     "panel": "הערות שוליים וסיום",
@@ -7904,12 +7954,14 @@ const BINDINGS = [
       "circles",
       "sparkle",
       "star",
-      "diamond"
+      "diamond",
+      "symbols-circles",
+      "symbols-diamonds"
     ],
     "min": null,
     "max": null,
     "step": null,
-    "note": "Unified: יוצר fn-rule decoration ו-pdfOps בתוך PageModel; שינוי מחייב עימוד מחדש"
+    "note": "Unified: יוצר fn-rule decoration ו-pdfOps בתוך PageModel; שינוי מחייב עימוד מחדש. D-12 (N-3): regular=קו, circles=קו נקודות, sparkle=קו מקווקו אפור, star=קו כפול, diamond=קו מקוצר; symbols-circles=◦◦◦, symbols-diamonds=❖❖❖ (וקטוריים)"
   },
   {
     "id": "fn-layout-mode",
@@ -12970,6 +13022,9 @@ function renderModelLine(ml, doc, relX, relY, sctx) {
     span.style.position = 'absolute';
     span.style.left = `${px2(wd.x - ml.x)}px`;
     span.style.top = '0';
+    // **D-02 (N-6):** סמן בכתב עילי — אותה הגבהה כמו ב-PDF (בסיס המילה מעל בסיס השורה).
+    // נתיב הגליפים (wd.sg) כבר קורא את baselineY של המילה.
+    if (wd.mk && !wd.sg && wd.baselineY != null && ml.baselineY != null) span.style.top = `${px2(wd.baselineY - ml.baselineY)}px`;
     span.style.whiteSpace = 'pre';
     if (wd.sizePt != null) span.style.fontSize = `${px2(wd.sizePt * PT_TO_PX)}px`;
     const fam = familyOf(wd.fontKey);
@@ -13028,6 +13083,41 @@ function renderModelDecoration(d, doc, diags) {
   if (d.ornId) el.dataset.ornId = d.ornId;
   if (d.zOrder != null) el.style.zIndex = String(d.zOrder);
   const ink = d.ink || (d.image ? { type: 'image', uri: null, ref: d.image } : null);
+  // **D-12 (N-3):** קו/סמלי מפריד — ציור מהפרימיטיבים של המודל (אותם שה-PDF מצייר).
+  // עד כאן קו שאין לו ink נשאר div ריק בתצוגה (המפריד לא נראה), ו-ink 'rule' צויר
+  // כקו אחיד בלי סגנון.
+  if (Array.isArray(d.vector) && d.vector.length && typeof doc.createElementNS === 'function') {
+    const NS = 'http://www.w3.org/2000/svg';
+    const svg = doc.createElementNS(NS, 'svg');
+    svg.setAttribute('class', 'rule-vector');
+    svg.setAttribute('width', String(px2(Math.max(1, d.w))));
+    svg.setAttribute('height', String(px2(Math.max(1, d.h))));
+    if (svg.style) { svg.style.position = 'absolute'; svg.style.left = '0'; svg.style.top = '0'; svg.style.overflow = 'visible'; }
+    const rgb = (c) => `rgb(${(c || [0, 0, 0]).map(v => Math.max(0, Math.min(255, Math.round(Number(v) * 255)))).join(',')})`;
+    const PT2PX = 96 / 72;
+    for (const v of d.vector) {
+      let e;
+      if (v.t === 'line') {
+        e = doc.createElementNS(NS, 'line');
+        e.setAttribute('x1', String(px2(v.x1 - d.x))); e.setAttribute('y1', String(px2(v.y1 - d.y)));
+        e.setAttribute('x2', String(px2(v.x2 - d.x))); e.setAttribute('y2', String(px2(v.y2 - d.y)));
+        e.setAttribute('stroke', rgb(v.color)); e.setAttribute('stroke-width', String(px2(v.w * PT2PX)));
+        if (Array.isArray(v.dash)) e.setAttribute('stroke-dasharray', v.dash.map(x => px2(x * PT2PX)).join(' '));
+      } else if (v.t === 'circle') {
+        e = doc.createElementNS(NS, 'circle');
+        e.setAttribute('cx', String(px2(v.cx - d.x))); e.setAttribute('cy', String(px2(v.cy - d.y))); e.setAttribute('r', String(px2(v.r)));
+        e.setAttribute('fill', 'none'); e.setAttribute('stroke', rgb(v.color)); e.setAttribute('stroke-width', String(px2(v.w * PT2PX)));
+      } else if (v.t === 'diamond') {
+        e = doc.createElementNS(NS, 'polygon');
+        const cx = v.cx - d.x, cy = v.cy - d.y, r = v.r;
+        e.setAttribute('points', `${px2(cx)},${px2(cy - r)} ${px2(cx + r)},${px2(cy)} ${px2(cx)},${px2(cy + r)} ${px2(cx - r)},${px2(cy)}`);
+        e.setAttribute('fill', rgb(v.color));
+      }
+      if (e) svg.appendChild(e);
+    }
+    el.appendChild(svg);
+    return el;
+  }
   if (ink && ink.type === 'image') {
     const uri = (ink.ref ? (resolveAssetRef(ink.ref) || {}).uri : null) || ink.uri || (d.image ? (resolveAssetRef(d.image) || {}).uri : null);
     if (uri) {
@@ -22590,6 +22680,7 @@ module.exports = { assignFootnoteLanes };
 __modules["src/engine/layout/notes-model.js"] = function (require, module, exports) {
 // src/engine/layout/notes-model.js — שלב 6 פרוסה 2: מודל הערות מאוחד (חוזה מקור/עוגן + מדידה קנונית)
 'use strict';
+const { fnMarkerListSizePt } = require('../typography/note-marker-style'); // D-02 (N-6)
 const { isImudProfile } = require('./page-templates'); // **C-09 / D-131:** מקור יחיד לפרופיל (במקום בדיקת _layout-profile/_imudRaw)
 
 /**
@@ -22851,7 +22942,11 @@ function stampNote(note, settings, measure, kind, opts = {}) {
   const mFam = (t, s) => (fam ? measure(t, s, fam) : measure(t, s));
   const spaceW = mFam(' ', mCtx.sizePt) * mCtx.factor;
   const mkTxt = note.marker != null && String(note.marker) !== '' ? String(note.marker) : '';
-  const mkGlyphW = mkTxt ? mFam(mkTxt, mCtx.sizePt) * mCtx.factor : 0;
+  // **D-02 (N-6):** גודל הסמן ברשימת ההערות (הערות שוליים וסיום) — נפרד מגוף ההערה;
+  // 0 = כמו גוף ההערה (כמו היום). הסמן וגוף ההערה נשארים באותה שורה (קידומת שורה 0).
+  const listKind = kind === NOTE_KINDS.FOOTNOTE || kind === NOTE_KINDS.ENDNOTE;
+  const mkSizePt = listKind ? fnMarkerListSizePt(settings, mCtx.sizePt) : mCtx.sizePt;
+  const mkGlyphW = mkTxt ? mFam(mkTxt, mkSizePt) * mCtx.factor : 0;
   const markerW = mkTxt ? mkGlyphW + spaceW : 0;
   const isCont = note.isContinuation === true || note.mode === 'split-rest';
   const contMarkW = isCont ? mFam(CONTINUATION_MARK, mCtx.sizePt) * mCtx.factor + spaceW : 0;
@@ -22879,6 +22974,7 @@ function stampNote(note, settings, measure, kind, opts = {}) {
     note.imageCount = imageUnits.size;
   }
   note.markerW = markerW ? Math.round(markerW * 1000) / 1000 : 0;
+  if (mkSizePt !== mCtx.sizePt) note.markerSizePt = mkSizePt; else delete note.markerSizePt; // D-02
   note.markerGlyphW = mkGlyphW ? Math.round(mkGlyphW * 1000) / 1000 : 0;
   note.contMarkW = contMarkW ? Math.round(contMarkW * 1000) / 1000 : 0;
   note.counterMarkW = counterMarkW ? Math.round(counterMarkW * 1000) / 1000 : 0;
@@ -22981,6 +23077,45 @@ module.exports = {
   __resetStampStats,
   __stampStats
 };
+
+};
+__modules["src/engine/typography/note-marker-style.js"] = function (require, module, exports) {
+// src/engine/typography/note-marker-style.js — סגנון סמן ההערה (D-02 / N-6, D-124ד)
+'use strict';
+
+/**
+ * **D-02 (N-6):** מקור יחיד לסגנון סמן ההערה — המדידה (line-items, notes-model)
+ * וההקרנה (materialize) קוראות את אותן פונקציות, כך שהמדידה זהה לדיו.
+ *  - גודל הסמן בגוף הטקסט: `footnote-marker-body-size-pt` (8, ‏note-marker-size של המקור).
+ *    עד D-02 נקרא מ-`f-note-body-size-pt` — מפתח שאינו ברישום (נפילה ל-8); נשמר כנפילה.
+ *  - גודל הסמן ברשימת ההערות: `footnote-marker-list-size-pt`; 0 = כמו גוף ההערה (כמו היום).
+ *  - כתב עילי: `footnote-marker-superscript` — הסמן בגוף מוגבה ב-0.35em של גודל הגוף.
+ * ברירות המחדל שומרות את הפלט הקיים.
+ */
+function fnMarkerBodySizePt(settings) {
+  const s = settings || {};
+  const v = Number(s['footnote-marker-body-size-pt']);
+  if (Number.isFinite(v) && v > 0) return v;
+  const old = Number(s['f-note-body-size-pt']);
+  return Number.isFinite(old) && old > 0 ? old : 8;
+}
+
+/** גודל הסמן ברשימת ההערות; 0 / ריק ⇒ גודל גוף ההערה (noteSizePt). */
+function fnMarkerListSizePt(settings, noteSizePt) {
+  const v = Number((settings || {})['footnote-marker-list-size-pt']);
+  return Number.isFinite(v) && v > 0 ? v : noteSizePt;
+}
+
+/** הגבהת הסמן בגוף (px) בכתב עילי; 0 כשכבוי. */
+function fnMarkerRisePx(settings) {
+  const s = settings || {};
+  const on = s['footnote-marker-superscript'] === true || s['footnote-marker-superscript'] === 'true';
+  if (!on) return 0;
+  const bodyPt = Number(s['body-font-size-pt']) > 0 ? Number(s['body-font-size-pt']) : 12;
+  return Math.round(0.35 * bodyPt * (96 / 72) * 100) / 100;
+}
+
+module.exports = { fnMarkerBodySizePt, fnMarkerListSizePt, fnMarkerRisePx };
 
 };
 __modules["src/engine/parser/inline-content.js"] = function (require, module, exports) {
