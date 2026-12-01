@@ -578,7 +578,7 @@ function boot() {
   const mount = document.getElementById('app');
   if (!mount) return;
   injectPageBaseCss();
-  const ASSET_VERSION = '2026-12-01-c09'; // cache-busting: מנע גרסה מיושנת מהמטמון אחרי פריסה
+  const ASSET_VERSION = '2026-12-01-d1'; // cache-busting: מנע גרסה מיושנת מהמטמון אחרי פריסה
   // **S5.2:** התעבורה מקבלת מפעל () => new Worker(url) במקום מופע קיים —
   // cancel/קריסה (terminate) נטרלו בעבר את המנוע לצמיתות; עכשיו הפוסט הבא
   // בונה מופע חדש מאותו URL (כולל ?v=). בלי זה כל בקשה אחרי ביטול הוחברה
@@ -2305,6 +2305,14 @@ const registry = [
   K('show-folio-shaar-back', 'bool', false, P.GRID, 'chk-show-folio-shaar-back', ['decoration/folio'], 'fx:show-folio-shaar-back', { note: 'D-125 בחירה (2): הצגת מספר העמוד בשער אחורי — חלה רק כשנספר (count-shaar-back-pages)' }),
   K('show-folio-shaar-sub', 'bool', false, P.GRID, 'chk-show-folio-shaar-sub', ['decoration/folio'], 'fx:show-folio-shaar-sub', { note: 'D-125 בחירה (2): הצגת מספר העמוד בשער-משנה — ברירת המחדל אינה מציגה (שינוי מכוון; בפרופיל IMUD הוצג עד כאן)' }),
   K('show-folio-blank', 'bool', false, P.GRID, 'chk-show-folio-blank', ['decoration/folio'], 'fx:show-folio-blank', { note: 'D-125 בחירה (2): הצגת מספר העמוד בעמודים ריקים — ברירת המחדל אינה מציגה (בייחוס הוצג עד כאן)' }),
+  // **D-01 (H-6, D-124ד):** «התחלה בעמוד אי-זוגי» לכל פריט פותח. המנגנון (עמוד ריק
+  // לפני פתיחה שנוחתת בעמוד זוגי) קיים ב-insertTocPages; עד כאן נשלט מ-_imudRaw בלבד
+  // (odd-h0/odd-h1), ו-H2 ותוכן העניינים לא חוברו. ברירות המחדל = המקור ⇒ זהה-פלט.
+  // העמוד הריק נספר ומוצג לפי D-125 (count-blank-pages / show-folio-blank).
+  K('odd-start-h0', 'bool', true, P.GRID, 'chk-odd-h0', ['decoration/toc-builder'], 'fx:odd-h0', { note: 'D-01: פתיחת הקדמה (H0) בעמוד אי-זוגי — odd-h0 של המקור' }),
+  K('odd-start-h1', 'bool', true, P.GRID, 'chk-odd-h1', ['decoration/toc-builder'], 'fx:odd-h1', { note: 'D-01: פתיחת חלק (H1) בעמוד אי-זוגי — שער המשנה כשמוצג, אחרת עמוד הפתיחה (odd-h1 של המקור)' }),
+  K('odd-start-h2', 'bool', false, P.GRID, 'chk-odd-h2', ['decoration/toc-builder'], 'fx:odd-h2', { note: 'D-01: פתיחת H2 (עמוד פתיחת-סימן) בעמוד אי-זוגי — כבוי במקור (odd-h2)' }),
+  K('odd-start-toc', 'bool', false, P.GRID, 'chk-odd-toc', ['decoration/toc-builder'], 'fx:odd-toc', { note: 'D-01: פתיחת תוכן עניינים (כללי ומפורט) בעמוד אי-זוגי — כבוי, כמו היום' }),
   K('count-endnote-pages', 'bool', false, P.GRID, 'chk-count-endnotes', ['decoration/folio', 'core/pipeline'], 'fx:count-endnotes', { note: 'S7.1.1: אם true — עמודי הערות נספרים במספור ומקבלים גיליון' }),
 
   // ---- טיפוגרפיה (TYPO) ----
@@ -2347,6 +2355,17 @@ const registry = [
     K(`heading-${h}-color`, 'color', '#000000', P.HEADINGS, `inp-h${h}-color`, ['core/materialize', 'output/dom-renderer'], `fx:h${h}-color`),
     K(`heading-${h}-size-pt`, 'number', [26, 50, 17, 13.5, 12.5, 11.5, 10.5, 6][h], P.HEADINGS, `rng-h${h}-size`, ['typography/measure-api'], `fx:h${h}-size`, { min: 5, max: 72 }),
   ]),
+  // **D-09 (H-2, G-5):** «סימן» — הפעלה, איפוס, גופן וגודל נפרדים. עד כאן נקראו
+  // מ-_imudRaw בלבד (h2-auto-siman, h2-reset-siman, f-siman, s-siman); ברירות המחדל
+  // = ערכי המקור ⇒ זהה-פלט. צרכן יחיד: stampSimanBands (layout/structural-stamps).
+  K('siman-enabled', 'bool', true, P.HEADINGS, 'chk-siman-enabled', ['layout/structural-stamps'], 'fx:siman-enabled', { note: 'D-09 / H-2: «סימן» אוטומטי בגימטריה מעל כל H2; כבוי = בלי פס סימן (h2-auto-siman של המקור)' }),
+  K('siman-reset-on-part', 'bool', true, P.HEADINGS, 'chk-siman-reset', ['layout/structural-stamps'], 'fx:siman-reset', { note: 'D-09 / H-2: מונה הסימנים מתאפס בכל שער משנה של חלק (h2-reset-siman של המקור)' }),
+  K('siman-font', 'font', 'AlphaBlack', P.HEADINGS, 'sel-siman-font', ['layout/structural-stamps'], 'fx:siman-font', { note: "D-09 / H-2: גופן נפרד ל«סימן» — f-siman של המקור ('AlphaBlack', 'David Libre', serif)" }),
+  // **D-152:** עיטור נפרד ל«סימן» — סוג (ברירת מחדל: ללא) ומיקום. «מעל ומתחת» מוריד את
+  // כותרת ה-H2 ואת ראש הטורים בעמודי הפתיחה (רק כשנבחר). מקור המידות: simanOrnamentSpec.
+  K('siman-orn-kind', 'enum', 'none', P.ORNAMENTS, 'sel-siman-orn', ['layout/structural-stamps'], 'fx:siman-orn', { enum: ['none', 'pyramid', 'lance', 'shoshanta', 'scroll'], note: 'D-09 / D-152: עיטור נפרד ל«סימן»; ברירת מחדל ללא עיטור' }),
+  K('siman-orn-position', 'enum', 'above', P.ORNAMENTS, 'sel-siman-orn-pos', ['layout/structural-stamps', 'layout/dp-planner', 'layout/page-templates'], 'fx:siman-orn-pos', { enum: ['above', 'sides', 'above-below'], note: 'D-152: מעל השורה / משני צדיה / מעל ומתחת (מתחת מוריד את הכותרת ואת ראש הטורים בגובה העיטור)' }),
+  K('siman-size-pt', 'number', 20, P.HEADINGS, 'rng-siman-size', ['layout/structural-stamps'], 'fx:siman-size', { min: 8, max: 40, note: 'D-09 / H-2: גודל «סימן» (pt) — s-siman של המקור; הפס בגובה קבוע 36px' }),
   // D-45→D-54: h2-orn-scope חזר בסעיף העיטורים להלן עם מנגנום חי (S8).
   K('hdr-h1-title-mode', 'enum', 'main', P.HEADERS, 'sel-hdr-h1-mode', ['decoration/headers-builder'], 'fx:hdr-h1-mode', { enum: ['main', 'full'], note: 'K-8: main כברירת מחדל + toggle' }),
 
@@ -2493,7 +2512,17 @@ const registry = [
     // **C-09 / D-131:** גודל שורת התוכן לפי רמה (s-gtoc-N / s-dtoc-N של המקור) — עד כאן מ-_imudRaw בלבד
     K(`toc-general-level-${lvl}-size-pt`, 'number', [12, 11, 10.5, 10.5, 10.5, 10.5, 8.8][lvl - 1], P.TOC, `rng-gtoc-l${lvl}-size`, ['decoration/toc-builder', 'layout/dp-planner'], `fx:gtoc-l${lvl}-size`, { min: 6, max: 24 }),
     K(`toc-detail-level-${lvl}-size-pt`, 'number', [12, 11, 10.5, 10.5, 10.5, 10.5, 8.8][lvl - 1], P.TOC, `rng-dtoc-l${lvl}-size`, ['decoration/toc-builder', 'layout/dp-planner'], `fx:dtoc-l${lvl}-size`, { min: 6, max: 24 }),
+    // **D-11 (T-5):** גופן שורת התוכן לכל רמה — הגדרה נפרדת מגופן הכותרת. ריק = ירושה
+    // מכוונת (D-119) מ-heading-N-font, כמו היום ⇒ ברירת המחדל זהה-פלט. נצרך דרך
+    // tocLevelFamily (decoration/toc-builder) — מקור יחיד לבונה ולמחתים.
+    K(`toc-general-level-${lvl}-font`, 'font', '', P.TOC, `sel-gtoc-l${lvl}-font`, ['decoration/toc-builder'], `fx:gtoc-l${lvl}-font`, { note: `D-11 / T-5: ריק = גופן הכותרת ברמה ${lvl} (heading-${lvl}-font), כמו היום` }),
+    K(`toc-detail-level-${lvl}-font`, 'font', '', P.TOC, `sel-dtoc-l${lvl}-font`, ['decoration/toc-builder'], `fx:dtoc-l${lvl}-font`, { note: `D-11 / T-5: ריק = גופן הכותרת ברמה ${lvl} (heading-${lvl}-font), כמו היום` }),
   ]),
+  // **D-11 (T-5):** סגנון כותרת עמודי התוכן («תוכן עניינים כללי/מפורט»). ברירת המחדל
+  // היא המראה של היום: גופן הגוף (ריק), 17pt (SZ_CORE.tocTitle). הדגשה — אין מפתח:
+  // מקרין ה-PDF אינו מצייר bold (BOLD-PDF-01, E-08); הדגשה נבחרת דרך משפחה מודגשת.
+  K('toc-title-font', 'font', '', P.TOC, 'sel-toc-title-font', ['decoration/toc-builder'], 'fx:toc-title-font', { note: 'D-11 / T-5: ריק = גופן הגוף, כמו היום. T-5 מציע «כמו H2» — שינוי ברירת המחדל רק בהחלטה' }),
+  K('toc-title-size-pt', 'number', 17, P.TOC, 'rng-toc-title-size', ['decoration/toc-builder'], 'fx:toc-title-size', { min: 8, max: 48, note: 'D-11 / T-5: גודל כותרת עמודי התוכן (pt); 17 = היום' }),
 
   // ---- שערים/נושאים (THEMES) ---- **S8 (D-54): ערכות נושא חיות — הפעלה מלאה (F-10 נעול)**
   K('background-color', 'color', '#ffffff', P.THEMES, 'inp-bg-color', ['output/dom-renderer'], 'fx:bg-color'),
@@ -2908,11 +2937,15 @@ const DISPOSITIONS = {
   // (legacy-imud-flow): ‏ensureOddPageStart כללי (הליכה על הסדר הסופי לפני
   // עמוד פתיחת-מקטע מסומן שנוחת בגב) + המונה האוטומטי והאיפוס (autoSimanH2/
   // resetSimanOnH1) — היו קיימים ב-flow אך סומנו בטעות כ-removed.
-  'odd-h0': { kind: 'ui-state', reason: 'פתיחת H0 בעמוד אי-זוגי — ensureOddPageStart של המקור, מיושם בהרכבת ה-legacy (עמוד ריק לפני פתיחת מקטע בגב) — S4.20', issue: 'EXT-15' },
-  'odd-h1': { kind: 'ui-state', reason: 'פתיחת H1 בעמוד אי-זוגי — כמו odd-h0 (החליף את המקרה הפרטי של שער-המשנה) — S4.20', issue: 'EXT-15' },
-  'odd-h2': { kind: 'ui-state', reason: 'פתיחת H2 בעמוד אי-זוגי — ברירת המחדל של המקור כבויה — S4.20', issue: 'EXT-15' },
-  'h2-auto-siman': { kind: 'ui-state', reason: 'מספור סימן אוטומטי (א-ב-ג) — מיושם ב-legacy-imud-flow (autoSimanH2) — S4.20/EXT-16' },
-  'h2-reset-siman': { kind: 'ui-state', reason: 'איפוס מונה סימנים לכל פרק — מיושם ב-legacy-imud-flow (resetSimanOnH1) — S4.20/EXT-16' },
+  // **D-01 (H-6):** «התחלה בעמוד אי-זוגי» — מפתחות רשומים odd-start-* (עד כאן נקראו מה-raw).
+  'odd-h0': { kind: 'mapped', to: 'odd-start-h0', transform: (v) => v !== false && v !== 'false', reason: 'D-01: פתיחת H0 בעמוד אי-זוגי — מפתח רשום (ensureOddPageStart של המקור)' },
+  'odd-h1': { kind: 'mapped', to: 'odd-start-h1', transform: (v) => v !== false && v !== 'false', reason: 'D-01: פתיחת H1 בעמוד אי-זוגי — מפתח רשום' },
+  'odd-h2': { kind: 'mapped', to: 'odd-start-h2', transform: (v) => v === true || v === 'true', reason: 'D-01: פתיחת H2 בעמוד אי-זוגי — מפתח רשום (כבוי במקור)' },
+  // **D-09 (H-2):** «סימן» — מפתחות רשומים; עד כאן נקראו מ-_imudRaw בלבד.
+  'h2-auto-siman': { kind: 'mapped', to: 'siman-enabled', transform: (v) => v !== false && v !== 'false', reason: 'D-09: «סימן» אוטומטי (א-ב-ג) — מפתח רשום' },
+  'h2-reset-siman': { kind: 'mapped', to: 'siman-reset-on-part', transform: (v) => v !== false && v !== 'false', reason: 'D-09: איפוס מונה הסימנים בכל חלק — מפתח רשום' },
+  'f-siman': { kind: 'mapped', to: 'siman-font', transform: resolveStack, reason: 'D-09: גופן נפרד ל«סימן» — מפתח רשום (מחסנית המקור נפתרת מול הספרייה)' },
+  's-siman': { kind: 'mapped', to: 'siman-size-pt', transform: parseFloat, reason: 'D-09: גודל «סימן» — מפתח רשום' },
   'h2-top-distance': { kind: 'mapped', to: 'h2-top-offset', transform: pctToPx, reason: '22% מגובה תיבת התוכן (1040px ב-A4 של RED) ⇒ פיקסלים' },
 
   // ============ מזהי הערות (S4.5-ג — הוטמעו זה עתה) ============
@@ -4649,7 +4682,8 @@ const PAGE_SIZES = {
 // מול מרזב 13.48px במקור; שוליים של 7.5% מול 120.72px (15.2%) במקור.
 // לא ערכי קסם: המקור הוא החוזה המשותף.
 const {
-  GEO, FLOW_BOTTOM, SINGLE_W, H0_AREA_H, H2_AREA_H, H2_SPAN_AREA_H, H2_TITLE_LINE_PITCH_PX, TOC_FIRST_TOP, TOC_CONT_TOP, TOC_STRETCH_BOTTOM
+  GEO, FLOW_BOTTOM, SINGLE_W, H0_AREA_H, H2_AREA_H, H2_SPAN_AREA_H, H2_TITLE_LINE_PITCH_PX, TOC_FIRST_TOP, TOC_CONT_TOP, TOC_STRETCH_BOTTOM,
+  simanOrnamentSpec
 } = require('../core/imud-geometry');
 const { RUNNING_HEAD_TOP_INSET_PX } = require('./furniture-geometry');
 
@@ -4681,7 +4715,9 @@ function buildImudPageTemplate(type, settings, isRecto, opts = {}) {
   // (top = FLOW_TOP + areaH + (h2Lines−1)×30; הוכחת ייחוס p278 — ראו שם).
   // ברירת המחדל 0 — כותרת חד-שורתית אינה מושפעת (rc3 נשאר תקף).
   const h2ExtraLines = type === PAGE_TYPES.SIGN_OPEN ? Math.max(0, Math.floor((opts && opts.h2ExtraLines) || 0)) : 0;
-  const h2ExtraPx = h2ExtraLines * H2_TITLE_LINE_PITCH_PX;
+  // **D-152:** עיטור «סימן» מתחת לשורה מוריד את הכותרת ואת ראש הטורים (0 בברירת המחדל).
+  const simanSpec = type === PAGE_TYPES.SIGN_OPEN ? simanOrnamentSpec(settings) : null;
+  const h2ExtraPx = h2ExtraLines * H2_TITLE_LINE_PITCH_PX + (simanSpec ? simanSpec.shiftPx : 0);
   const textTop = type === PAGE_TYPES.SIGN_OPEN
     ? GEO.FLOW_TOP + h2Area + h2ExtraPx
     : (type === PAGE_TYPES.PREFACE ? GEO.FLOW_TOP + H0_AREA_H : GEO.FLOW_TOP);
@@ -4890,7 +4926,30 @@ const SZ_CORE = {
   tocLevel: { 1: 12, 2: 11, 3: 10.5, 4: 10, 5: 9.5, 6: 9, 7: 8.8 }
 };
 
+// ---------- **D-09 / D-152 — עיטור נפרד ל«סימן»** ----------
+// מקור יחיד למתכנן (הזזת כותרת ה-H2 וראש הטורים כשיש עיטור מתחת), לתבנית
+// העמוד ולחותמת (structural-stamps). מידות כמו עיטורי H2 (3em × 0.6em של הגופן);
+// עיטורי צד — 1.2em × 0.8em. ברירת המחדל (siman-orn-kind=none) ⇒ null ⇒ זהה-פלט.
+const SIMAN_ORN_KINDS = ['pyramid', 'lance', 'shoshanta', 'scroll'];
+const SIMAN_ORN_POSITIONS = ['above', 'sides', 'above-below'];
+function simanOrnamentSpec(settings) {
+  const s = settings || {};
+  const kind = String(s['siman-orn-kind'] || 'none');
+  const enabled = s['siman-enabled'] !== false && s['siman-enabled'] !== 'false';
+  if (!enabled || !SIMAN_ORN_KINDS.includes(kind)) return null;
+  const pos = SIMAN_ORN_POSITIONS.includes(s['siman-orn-position']) ? s['siman-orn-position'] : 'above';
+  const sizePt = Number(s['siman-size-pt']) > 0 ? Number(s['siman-size-pt']) : SZ_CORE.siman;
+  const fontPx = sizePt * 96 / 72;
+  const w = Math.round(3 * fontPx), h = Math.max(4, Math.round(0.6 * fontPx));
+  const gap = Math.max(2, Math.round(0.15 * fontPx));
+  const sideW = Math.round(1.2 * fontPx), sideH = Math.max(4, Math.round(0.8 * fontPx));
+  // «מתחת»: כותרת ה-H2 וראש הטורים יורדים בגובה העיטור ושני מרווחים (תקציב הגובה, G-5)
+  const shiftPx = pos === 'above-below' ? h + 2 * gap : 0;
+  return { kind, pos, sizePt, fontPx, w, h, gap, sideW, sideH, shiftPx };
+}
+
 module.exports = {
+  simanOrnamentSpec, SIMAN_ORN_KINDS, SIMAN_ORN_POSITIONS,
   GEO,
   FLOW_BOTTOM, H2_AREA_H, H0_AREA_H, SINGLE_W, TITLE_W_PCT, H23_TITLE_W,
   H2_SPAN_AREA_H, H2_SIMAN_Y, H2_SIMAN_Y_SPAN, H2_TITLE_Y, H2_TITLE_Y_SPAN,
@@ -5058,7 +5117,13 @@ function buildControl(doc, b, value, onChange) {
     const entries = raw.map((f) => (typeof f === 'string' ? { value: f, label: f } : f));
     const values = entries.map((e) => e.value);
     el = doc.createElement('select');
-    const opts = values.includes(value) ? entries : [{ value: String(value), label: String(value) }, ...entries];
+    let opts = values.includes(value) ? entries : [{ value: String(value), label: String(value) }, ...entries];
+    // **D-11 (D-119):** הגדרת גופן שברירת המחדל שלה ריקה = ירושה מכוונת. האפשרות
+    // הריקה נשארת בבורר תמיד, כדי שאפשר יהיה לחזור לירושה גם אחרי בחירת גופן.
+    if (b.def === '') {
+      opts = opts.filter((e) => e.value !== '');
+      opts.unshift({ value: '', label: '— ירושה (ריק) —' });
+    }
     for (const e of opts) {
       const o = doc.createElement('option');
       o.setAttribute('value', e.value);
@@ -5586,7 +5651,7 @@ const BINDINGS = [
     "panelKey": "GRID",
     "labelHe": "מרחק עליון H2 (px)",
     "type": "number",
-    "def": 33,
+    "def": 229,
     "enum": null,
     "min": null,
     "max": null,
@@ -5889,6 +5954,62 @@ const BINDINGS = [
     "note": "D-125 בחירה (2): הצגת מספר העמוד בעמודים ריקים — ברירת המחדל אינה מציגה (בייחוס הוצג עד כאן)"
   },
   {
+    "id": "odd-start-h0",
+    "control": "chk-odd-h0",
+    "panel": "רשת העמוד ומספור",
+    "panelKey": "GRID",
+    "labelHe": "הקדמה (H0) — התחלה בעמוד אי-זוגי",
+    "type": "bool",
+    "def": true,
+    "enum": null,
+    "min": null,
+    "max": null,
+    "step": null,
+    "note": "D-01: פתיחת הקדמה (H0) בעמוד אי-זוגי — odd-h0 של המקור"
+  },
+  {
+    "id": "odd-start-h1",
+    "control": "chk-odd-h1",
+    "panel": "רשת העמוד ומספור",
+    "panelKey": "GRID",
+    "labelHe": "חלק / שער משנה (H1) — התחלה בעמוד אי-זוגי",
+    "type": "bool",
+    "def": true,
+    "enum": null,
+    "min": null,
+    "max": null,
+    "step": null,
+    "note": "D-01: פתיחת חלק (H1) בעמוד אי-זוגי — שער המשנה כשמוצג, אחרת עמוד הפתיחה (odd-h1 של המקור)"
+  },
+  {
+    "id": "odd-start-h2",
+    "control": "chk-odd-h2",
+    "panel": "רשת העמוד ומספור",
+    "panelKey": "GRID",
+    "labelHe": "H2 — התחלה בעמוד אי-זוגי",
+    "type": "bool",
+    "def": false,
+    "enum": null,
+    "min": null,
+    "max": null,
+    "step": null,
+    "note": "D-01: פתיחת H2 (עמוד פתיחת-סימן) בעמוד אי-זוגי — כבוי במקור (odd-h2)"
+  },
+  {
+    "id": "odd-start-toc",
+    "control": "chk-odd-toc",
+    "panel": "רשת העמוד ומספור",
+    "panelKey": "GRID",
+    "labelHe": "תוכן עניינים — התחלה בעמוד אי-זוגי",
+    "type": "bool",
+    "def": false,
+    "enum": null,
+    "min": null,
+    "max": null,
+    "step": null,
+    "note": "D-01: פתיחת תוכן עניינים (כללי ומפורט) בעמוד אי-זוגי — כבוי, כמו היום"
+  },
+  {
     "id": "count-endnote-pages",
     "control": "chk-count-endnotes",
     "panel": "רשת העמוד ומספור",
@@ -5909,7 +6030,7 @@ const BINDINGS = [
     "panelKey": "TYPO",
     "labelHe": "גופן גוף הטקסט",
     "type": "font",
-    "def": "Frank Ruhl Libre",
+    "def": "Guttman Rashi",
     "enum": null,
     "min": null,
     "max": null,
@@ -5937,7 +6058,7 @@ const BINDINGS = [
     "panelKey": "TYPO",
     "labelHe": "גודל גוף הטקסט (pt)",
     "type": "number",
-    "def": 14,
+    "def": 12,
     "enum": null,
     "min": 9,
     "max": 24,
@@ -5951,7 +6072,7 @@ const BINDINGS = [
     "panelKey": "TYPO",
     "labelHe": "גובה שורה (יחס)",
     "type": "number",
-    "def": 1.4,
+    "def": 1.34,
     "enum": null,
     "min": 1.2,
     "max": 1.6,
@@ -5965,7 +6086,7 @@ const BINDINGS = [
     "panelKey": "TYPO",
     "labelHe": "סקאלת סוגריים",
     "type": "number",
-    "def": 1,
+    "def": 0.8333333333333334,
     "enum": null,
     "min": 0.8,
     "max": 1,
@@ -6015,7 +6136,7 @@ const BINDINGS = [
     "panelKey": "TYPO",
     "labelHe": "סף שורות למילה ראשונה",
     "type": "number",
-    "def": 3,
+    "def": 2,
     "enum": null,
     "min": 2,
     "max": 6,
@@ -6043,7 +6164,7 @@ const BINDINGS = [
     "panelKey": "TYPO",
     "labelHe": "first-word-size-em",
     "type": "number",
-    "def": 2,
+    "def": 1.5,
     "enum": null,
     "min": 1,
     "max": 4,
@@ -6057,7 +6178,7 @@ const BINDINGS = [
     "panelKey": "TYPO",
     "labelHe": "גופן מילה ראשונה",
     "type": "font",
-    "def": "",
+    "def": "FrankReal",
     "enum": null,
     "min": null,
     "max": null,
@@ -6085,7 +6206,7 @@ const BINDINGS = [
     "panelKey": "TYPO",
     "labelHe": "זיהוי אוטומטי של דיבור־המתחיל",
     "type": "bool",
-    "def": true,
+    "def": false,
     "enum": null,
     "min": null,
     "max": null,
@@ -6187,7 +6308,7 @@ const BINDINGS = [
     "panelKey": "HEADINGS",
     "labelHe": "כותרת אפס — אופן",
     "type": "enum",
-    "def": "full-width",
+    "def": "new-page",
     "enum": [
       "full-width",
       "regular",
@@ -6206,7 +6327,7 @@ const BINDINGS = [
     "panelKey": "HEADINGS",
     "labelHe": "כותרת אפס — גופן",
     "type": "font",
-    "def": "David HB",
+    "def": "AlphaBlack",
     "enum": null,
     "min": null,
     "max": null,
@@ -6234,10 +6355,10 @@ const BINDINGS = [
     "panelKey": "HEADINGS",
     "labelHe": "כותרת אפס — גודל (pt)",
     "type": "number",
-    "def": 20,
+    "def": 26,
     "enum": null,
-    "min": 8,
-    "max": 48,
+    "min": 5,
+    "max": 72,
     "step": null,
     "note": null
   },
@@ -6248,7 +6369,7 @@ const BINDINGS = [
     "panelKey": "HEADINGS",
     "labelHe": "כותרת 1 — אופן",
     "type": "enum",
-    "def": "full-width",
+    "def": "new-page",
     "enum": [
       "full-width",
       "regular",
@@ -6267,7 +6388,7 @@ const BINDINGS = [
     "panelKey": "HEADINGS",
     "labelHe": "כותרת 1 — גופן",
     "type": "font",
-    "def": "David HB",
+    "def": "Lia Sgula",
     "enum": null,
     "min": null,
     "max": null,
@@ -6295,10 +6416,10 @@ const BINDINGS = [
     "panelKey": "HEADINGS",
     "labelHe": "כותרת 1 — גודל (pt)",
     "type": "number",
-    "def": 18,
+    "def": 50,
     "enum": null,
-    "min": 8,
-    "max": 48,
+    "min": 5,
+    "max": 72,
     "step": null,
     "note": null
   },
@@ -6309,7 +6430,7 @@ const BINDINGS = [
     "panelKey": "HEADINGS",
     "labelHe": "כותרת 2 — אופן",
     "type": "enum",
-    "def": "full-width",
+    "def": "new-page",
     "enum": [
       "full-width",
       "regular",
@@ -6328,7 +6449,7 @@ const BINDINGS = [
     "panelKey": "HEADINGS",
     "labelHe": "כותרת 2 — גופן",
     "type": "font",
-    "def": "David HB",
+    "def": "AlphaBlack",
     "enum": null,
     "min": null,
     "max": null,
@@ -6356,10 +6477,10 @@ const BINDINGS = [
     "panelKey": "HEADINGS",
     "labelHe": "כותרת 2 — גודל (pt)",
     "type": "number",
-    "def": 16,
+    "def": 17,
     "enum": null,
-    "min": 8,
-    "max": 48,
+    "min": 5,
+    "max": 72,
     "step": null,
     "note": null
   },
@@ -6389,7 +6510,7 @@ const BINDINGS = [
     "panelKey": "HEADINGS",
     "labelHe": "כותרת 3 — גופן",
     "type": "font",
-    "def": "David HB",
+    "def": "Alpha",
     "enum": null,
     "min": null,
     "max": null,
@@ -6417,10 +6538,10 @@ const BINDINGS = [
     "panelKey": "HEADINGS",
     "labelHe": "כותרת 3 — גודל (pt)",
     "type": "number",
-    "def": 15,
+    "def": 13.5,
     "enum": null,
-    "min": 8,
-    "max": 48,
+    "min": 5,
+    "max": 72,
     "step": null,
     "note": null
   },
@@ -6450,7 +6571,7 @@ const BINDINGS = [
     "panelKey": "HEADINGS",
     "labelHe": "כותרת 4 — גופן",
     "type": "font",
-    "def": "David HB",
+    "def": "Alpha",
     "enum": null,
     "min": null,
     "max": null,
@@ -6478,10 +6599,10 @@ const BINDINGS = [
     "panelKey": "HEADINGS",
     "labelHe": "כותרת 4 — גודל (pt)",
     "type": "number",
-    "def": 14,
+    "def": 12.5,
     "enum": null,
-    "min": 8,
-    "max": 48,
+    "min": 5,
+    "max": 72,
     "step": null,
     "note": null
   },
@@ -6511,7 +6632,7 @@ const BINDINGS = [
     "panelKey": "HEADINGS",
     "labelHe": "כותרת 5 — גופן",
     "type": "font",
-    "def": "David HB",
+    "def": "AlphaLight",
     "enum": null,
     "min": null,
     "max": null,
@@ -6539,10 +6660,10 @@ const BINDINGS = [
     "panelKey": "HEADINGS",
     "labelHe": "כותרת 5 — גודל (pt)",
     "type": "number",
-    "def": 14,
+    "def": 11.5,
     "enum": null,
-    "min": 8,
-    "max": 48,
+    "min": 5,
+    "max": 72,
     "step": null,
     "note": null
   },
@@ -6572,7 +6693,7 @@ const BINDINGS = [
     "panelKey": "HEADINGS",
     "labelHe": "כותרת 6 — גופן",
     "type": "font",
-    "def": "David HB",
+    "def": "Noto Serif Hebrew",
     "enum": null,
     "min": null,
     "max": null,
@@ -6600,10 +6721,10 @@ const BINDINGS = [
     "panelKey": "HEADINGS",
     "labelHe": "כותרת 6 — גודל (pt)",
     "type": "number",
-    "def": 13,
+    "def": 10.5,
     "enum": null,
-    "min": 8,
-    "max": 48,
+    "min": 5,
+    "max": 72,
     "step": null,
     "note": null
   },
@@ -6633,7 +6754,7 @@ const BINDINGS = [
     "panelKey": "HEADINGS",
     "labelHe": "כותרת 7 — גופן",
     "type": "font",
-    "def": "David HB",
+    "def": "Hadassah Friedlaender",
     "enum": null,
     "min": null,
     "max": null,
@@ -6661,12 +6782,106 @@ const BINDINGS = [
     "panelKey": "HEADINGS",
     "labelHe": "כותרת 7 — גודל (pt)",
     "type": "number",
-    "def": 12,
+    "def": 6,
     "enum": null,
-    "min": 8,
-    "max": 48,
+    "min": 5,
+    "max": 72,
     "step": null,
     "note": null
+  },
+  {
+    "id": "siman-enabled",
+    "control": "chk-siman-enabled",
+    "panel": "כותרות 0–7",
+    "panelKey": "HEADINGS",
+    "labelHe": "«סימן» אוטומטי מעל כל H2",
+    "type": "bool",
+    "def": true,
+    "enum": null,
+    "min": null,
+    "max": null,
+    "step": null,
+    "note": "D-09 / H-2: «סימן» אוטומטי בגימטריה מעל כל H2; כבוי = בלי פס סימן (h2-auto-siman של המקור)"
+  },
+  {
+    "id": "siman-reset-on-part",
+    "control": "chk-siman-reset",
+    "panel": "כותרות 0–7",
+    "panelKey": "HEADINGS",
+    "labelHe": "«סימן» — איפוס המונה בכל חלק",
+    "type": "bool",
+    "def": true,
+    "enum": null,
+    "min": null,
+    "max": null,
+    "step": null,
+    "note": "D-09 / H-2: מונה הסימנים מתאפס בכל שער משנה של חלק (h2-reset-siman של המקור)"
+  },
+  {
+    "id": "siman-font",
+    "control": "sel-siman-font",
+    "panel": "כותרות 0–7",
+    "panelKey": "HEADINGS",
+    "labelHe": "«סימן» — גופן",
+    "type": "font",
+    "def": "AlphaBlack",
+    "enum": null,
+    "min": null,
+    "max": null,
+    "step": null,
+    "note": "D-09 / H-2: גופן נפרד ל«סימן» — f-siman של המקור ('AlphaBlack', 'David Libre', serif)"
+  },
+  {
+    "id": "siman-orn-kind",
+    "control": "sel-siman-orn",
+    "panel": "עיטורים וגרפיקה",
+    "panelKey": "ORNAMENTS",
+    "labelHe": "«סימן» — עיטור נפרד (ללא = בלי עיטור)",
+    "type": "enum",
+    "def": "none",
+    "enum": [
+      "none",
+      "pyramid",
+      "lance",
+      "shoshanta",
+      "scroll"
+    ],
+    "min": null,
+    "max": null,
+    "step": null,
+    "note": "D-09 / D-152: עיטור נפרד ל«סימן»; ברירת מחדל ללא עיטור"
+  },
+  {
+    "id": "siman-orn-position",
+    "control": "sel-siman-orn-pos",
+    "panel": "עיטורים וגרפיקה",
+    "panelKey": "ORNAMENTS",
+    "labelHe": "«סימן» — מיקום העיטור (מעל / משני הצדדים / מעל ומתחת)",
+    "type": "enum",
+    "def": "above",
+    "enum": [
+      "above",
+      "sides",
+      "above-below"
+    ],
+    "min": null,
+    "max": null,
+    "step": null,
+    "note": "D-152: מעל השורה / משני צדיה / מעל ומתחת (מתחת מוריד את הכותרת ואת ראש הטורים בגובה העיטור)"
+  },
+  {
+    "id": "siman-size-pt",
+    "control": "rng-siman-size",
+    "panel": "כותרות 0–7",
+    "panelKey": "HEADINGS",
+    "labelHe": "«סימן» — גודל (pt)",
+    "type": "number",
+    "def": 20,
+    "enum": null,
+    "min": 8,
+    "max": 40,
+    "step": null,
+    "note": "D-09 / H-2: גודל «סימן» (pt) — s-siman של המקור; הפס בגובה קבוע 36px"
   },
   {
     "id": "hdr-h1-title-mode",
@@ -6706,7 +6921,7 @@ const BINDINGS = [
     "panelKey": "HEADERS",
     "labelHe": "עמוד ימני — מקור ימין",
     "type": "enum",
-    "def": "book-name",
+    "def": "book-name-first-half",
     "enum": [
       "none",
       "book-name",
@@ -6762,7 +6977,7 @@ const BINDINGS = [
     "panelKey": "HEADERS",
     "labelHe": "עמוד ימני — מקור שמאל",
     "type": "enum",
-    "def": "h1",
+    "def": "book-name-second-half",
     "enum": [
       "none",
       "book-name",
@@ -6790,7 +7005,7 @@ const BINDINGS = [
     "panelKey": "HEADERS",
     "labelHe": "עמוד שמאלי — מקור ימין",
     "type": "enum",
-    "def": "h1",
+    "def": "book-name-first-half",
     "enum": [
       "none",
       "book-name",
@@ -6846,7 +7061,7 @@ const BINDINGS = [
     "panelKey": "HEADERS",
     "labelHe": "עמוד שמאלי — מקור שמאל",
     "type": "enum",
-    "def": "book-name",
+    "def": "book-name-second-half",
     "enum": [
       "none",
       "book-name",
@@ -7051,7 +7266,7 @@ const BINDINGS = [
     "panelKey": "HEADERS",
     "labelHe": "עמוד ימני — סלוט ימין — גופן",
     "type": "font",
-    "def": "David HB",
+    "def": "Livorna",
     "enum": null,
     "min": null,
     "max": null,
@@ -7079,7 +7294,7 @@ const BINDINGS = [
     "panelKey": "HEADERS",
     "labelHe": "עמוד ימני — סלוט ימין — גודל (pt)",
     "type": "number",
-    "def": 11,
+    "def": 15,
     "enum": null,
     "min": 6,
     "max": 28,
@@ -7140,7 +7355,7 @@ const BINDINGS = [
     "panelKey": "HEADERS",
     "labelHe": "עמוד ימני — סלוט מרכז — גופן",
     "type": "font",
-    "def": "David HB",
+    "def": "Livorna",
     "enum": null,
     "min": null,
     "max": null,
@@ -7229,7 +7444,7 @@ const BINDINGS = [
     "panelKey": "HEADERS",
     "labelHe": "עמוד ימני — סלוט שמאל — גופן",
     "type": "font",
-    "def": "David HB",
+    "def": "Livorna",
     "enum": null,
     "min": null,
     "max": null,
@@ -7257,7 +7472,7 @@ const BINDINGS = [
     "panelKey": "HEADERS",
     "labelHe": "עמוד ימני — סלוט שמאל — גודל (pt)",
     "type": "number",
-    "def": 11,
+    "def": 15,
     "enum": null,
     "min": 6,
     "max": 28,
@@ -7318,7 +7533,7 @@ const BINDINGS = [
     "panelKey": "HEADERS",
     "labelHe": "עמוד שמאלי — סלוט ימין — גופן",
     "type": "font",
-    "def": "David HB",
+    "def": "Livorna",
     "enum": null,
     "min": null,
     "max": null,
@@ -7346,7 +7561,7 @@ const BINDINGS = [
     "panelKey": "HEADERS",
     "labelHe": "עמוד שמאלי — סלוט ימין — גודל (pt)",
     "type": "number",
-    "def": 11,
+    "def": 15,
     "enum": null,
     "min": 6,
     "max": 28,
@@ -7407,7 +7622,7 @@ const BINDINGS = [
     "panelKey": "HEADERS",
     "labelHe": "עמוד שמאלי — סלוט מרכז — גופן",
     "type": "font",
-    "def": "David HB",
+    "def": "Livorna",
     "enum": null,
     "min": null,
     "max": null,
@@ -7496,7 +7711,7 @@ const BINDINGS = [
     "panelKey": "HEADERS",
     "labelHe": "עמוד שמאלי — סלוט שמאל — גופן",
     "type": "font",
-    "def": "David HB",
+    "def": "Livorna",
     "enum": null,
     "min": null,
     "max": null,
@@ -7524,7 +7739,7 @@ const BINDINGS = [
     "panelKey": "HEADERS",
     "labelHe": "עמוד שמאלי — סלוט שמאל — גודל (pt)",
     "type": "number",
-    "def": 11,
+    "def": 15,
     "enum": null,
     "min": 6,
     "max": 28,
@@ -7634,13 +7849,27 @@ const BINDINGS = [
     "note": null
   },
   {
+    "id": "footnote-body-size-pt",
+    "control": "rng-fn-body-size",
+    "panel": "הערות שוליים וסיום",
+    "panelKey": "NOTES",
+    "labelHe": "גודל גוף הערת שוליים (pt)",
+    "type": "number",
+    "def": 9,
+    "enum": null,
+    "min": 6,
+    "max": 14,
+    "step": null,
+    "note": "C-09/D-131: גודל גוף הערת השוליים (s-note-body של המקור = 9). עד כאן נקרא מ-_imudRaw בלבד; עכשיו ברישום — שכבת ברירת מחדל אחת"
+  },
+  {
     "id": "footnote-separator-rule",
     "control": "sel-fn-rule",
     "panel": "הערות שוליים וסיום",
     "panelKey": "NOTES",
     "labelHe": "קו הפרדה של סרגל הערות",
     "type": "enum",
-    "def": "regular",
+    "def": "none",
     "enum": [
       "none",
       "regular",
@@ -7695,7 +7924,7 @@ const BINDINGS = [
     "panelKey": "NOTES",
     "labelHe": "כותרת עמודי הערות",
     "type": "string",
-    "def": "הערות",
+    "def": "",
     "enum": null,
     "min": null,
     "max": null,
@@ -7905,7 +8134,7 @@ const BINDINGS = [
     "panelKey": "QUALITY",
     "labelHe": "רוחב מזערי לשורת־שדון (%)",
     "type": "number",
-    "def": 50,
+    "def": 20,
     "enum": null,
     "min": 20,
     "max": 80,
@@ -7965,7 +8194,7 @@ const BINDINGS = [
     "panelKey": "QUALITY",
     "labelHe": "איכות אוטומטית (AQ) מופעלת",
     "type": "bool",
-    "def": false,
+    "def": true,
     "enum": null,
     "min": null,
     "max": null,
@@ -8201,7 +8430,7 @@ const BINDINGS = [
     "panelKey": "ORNAMENTS",
     "labelHe": "התאמת עיטור H2 לטקסט",
     "type": "bool",
-    "def": true,
+    "def": false,
     "enum": null,
     "min": null,
     "max": null,
@@ -8470,6 +8699,62 @@ const BINDINGS = [
     "note": null
   },
   {
+    "id": "toc-general-level-1-size-pt",
+    "control": "rng-gtoc-l1-size",
+    "panel": "תוכן העניינים",
+    "panelKey": "TOC",
+    "labelHe": "תוכן כללי — רמה 1 — גודל שורה (pt)",
+    "type": "number",
+    "def": 12,
+    "enum": null,
+    "min": 6,
+    "max": 24,
+    "step": null,
+    "note": null
+  },
+  {
+    "id": "toc-detail-level-1-size-pt",
+    "control": "rng-dtoc-l1-size",
+    "panel": "תוכן העניינים",
+    "panelKey": "TOC",
+    "labelHe": "תוכן מפורט — רמה 1 — גודל שורה (pt)",
+    "type": "number",
+    "def": 12,
+    "enum": null,
+    "min": 6,
+    "max": 24,
+    "step": null,
+    "note": null
+  },
+  {
+    "id": "toc-general-level-1-font",
+    "control": "sel-gtoc-l1-font",
+    "panel": "תוכן העניינים",
+    "panelKey": "TOC",
+    "labelHe": "תוכן כללי — רמה 1 — גופן שורה (ריק = גופן הכותרת)",
+    "type": "font",
+    "def": "",
+    "enum": null,
+    "min": null,
+    "max": null,
+    "step": null,
+    "note": "D-11 / T-5: ריק = גופן הכותרת ברמה 1 (heading-1-font), כמו היום"
+  },
+  {
+    "id": "toc-detail-level-1-font",
+    "control": "sel-dtoc-l1-font",
+    "panel": "תוכן העניינים",
+    "panelKey": "TOC",
+    "labelHe": "תוכן מפורט — רמה 1 — גופן שורה (ריק = גופן הכותרת)",
+    "type": "font",
+    "def": "",
+    "enum": null,
+    "min": null,
+    "max": null,
+    "step": null,
+    "note": "D-11 / T-5: ריק = גופן הכותרת ברמה 1 (heading-1-font), כמו היום"
+  },
+  {
     "id": "toc-level-2-show",
     "control": "chk-toc-l2",
     "panel": "תוכן העניינים",
@@ -8496,6 +8781,62 @@ const BINDINGS = [
     "max": null,
     "step": null,
     "note": null
+  },
+  {
+    "id": "toc-general-level-2-size-pt",
+    "control": "rng-gtoc-l2-size",
+    "panel": "תוכן העניינים",
+    "panelKey": "TOC",
+    "labelHe": "תוכן כללי — רמה 2 — גודל שורה (pt)",
+    "type": "number",
+    "def": 11,
+    "enum": null,
+    "min": 6,
+    "max": 24,
+    "step": null,
+    "note": null
+  },
+  {
+    "id": "toc-detail-level-2-size-pt",
+    "control": "rng-dtoc-l2-size",
+    "panel": "תוכן העניינים",
+    "panelKey": "TOC",
+    "labelHe": "תוכן מפורט — רמה 2 — גודל שורה (pt)",
+    "type": "number",
+    "def": 11,
+    "enum": null,
+    "min": 6,
+    "max": 24,
+    "step": null,
+    "note": null
+  },
+  {
+    "id": "toc-general-level-2-font",
+    "control": "sel-gtoc-l2-font",
+    "panel": "תוכן העניינים",
+    "panelKey": "TOC",
+    "labelHe": "תוכן כללי — רמה 2 — גופן שורה (ריק = גופן הכותרת)",
+    "type": "font",
+    "def": "",
+    "enum": null,
+    "min": null,
+    "max": null,
+    "step": null,
+    "note": "D-11 / T-5: ריק = גופן הכותרת ברמה 2 (heading-2-font), כמו היום"
+  },
+  {
+    "id": "toc-detail-level-2-font",
+    "control": "sel-dtoc-l2-font",
+    "panel": "תוכן העניינים",
+    "panelKey": "TOC",
+    "labelHe": "תוכן מפורט — רמה 2 — גופן שורה (ריק = גופן הכותרת)",
+    "type": "font",
+    "def": "",
+    "enum": null,
+    "min": null,
+    "max": null,
+    "step": null,
+    "note": "D-11 / T-5: ריק = גופן הכותרת ברמה 2 (heading-2-font), כמו היום"
   },
   {
     "id": "toc-level-3-show",
@@ -8526,6 +8867,62 @@ const BINDINGS = [
     "note": null
   },
   {
+    "id": "toc-general-level-3-size-pt",
+    "control": "rng-gtoc-l3-size",
+    "panel": "תוכן העניינים",
+    "panelKey": "TOC",
+    "labelHe": "תוכן כללי — רמה 3 — גודל שורה (pt)",
+    "type": "number",
+    "def": 10.5,
+    "enum": null,
+    "min": 6,
+    "max": 24,
+    "step": null,
+    "note": null
+  },
+  {
+    "id": "toc-detail-level-3-size-pt",
+    "control": "rng-dtoc-l3-size",
+    "panel": "תוכן העניינים",
+    "panelKey": "TOC",
+    "labelHe": "תוכן מפורט — רמה 3 — גודל שורה (pt)",
+    "type": "number",
+    "def": 10.5,
+    "enum": null,
+    "min": 6,
+    "max": 24,
+    "step": null,
+    "note": null
+  },
+  {
+    "id": "toc-general-level-3-font",
+    "control": "sel-gtoc-l3-font",
+    "panel": "תוכן העניינים",
+    "panelKey": "TOC",
+    "labelHe": "תוכן כללי — רמה 3 — גופן שורה (ריק = גופן הכותרת)",
+    "type": "font",
+    "def": "",
+    "enum": null,
+    "min": null,
+    "max": null,
+    "step": null,
+    "note": "D-11 / T-5: ריק = גופן הכותרת ברמה 3 (heading-3-font), כמו היום"
+  },
+  {
+    "id": "toc-detail-level-3-font",
+    "control": "sel-dtoc-l3-font",
+    "panel": "תוכן העניינים",
+    "panelKey": "TOC",
+    "labelHe": "תוכן מפורט — רמה 3 — גופן שורה (ריק = גופן הכותרת)",
+    "type": "font",
+    "def": "",
+    "enum": null,
+    "min": null,
+    "max": null,
+    "step": null,
+    "note": "D-11 / T-5: ריק = גופן הכותרת ברמה 3 (heading-3-font), כמו היום"
+  },
+  {
     "id": "toc-level-4-show",
     "control": "chk-toc-l4",
     "panel": "תוכן העניינים",
@@ -8552,6 +8949,62 @@ const BINDINGS = [
     "max": null,
     "step": null,
     "note": null
+  },
+  {
+    "id": "toc-general-level-4-size-pt",
+    "control": "rng-gtoc-l4-size",
+    "panel": "תוכן העניינים",
+    "panelKey": "TOC",
+    "labelHe": "תוכן כללי — רמה 4 — גודל שורה (pt)",
+    "type": "number",
+    "def": 10.5,
+    "enum": null,
+    "min": 6,
+    "max": 24,
+    "step": null,
+    "note": null
+  },
+  {
+    "id": "toc-detail-level-4-size-pt",
+    "control": "rng-dtoc-l4-size",
+    "panel": "תוכן העניינים",
+    "panelKey": "TOC",
+    "labelHe": "תוכן מפורט — רמה 4 — גודל שורה (pt)",
+    "type": "number",
+    "def": 10.5,
+    "enum": null,
+    "min": 6,
+    "max": 24,
+    "step": null,
+    "note": null
+  },
+  {
+    "id": "toc-general-level-4-font",
+    "control": "sel-gtoc-l4-font",
+    "panel": "תוכן העניינים",
+    "panelKey": "TOC",
+    "labelHe": "תוכן כללי — רמה 4 — גופן שורה (ריק = גופן הכותרת)",
+    "type": "font",
+    "def": "",
+    "enum": null,
+    "min": null,
+    "max": null,
+    "step": null,
+    "note": "D-11 / T-5: ריק = גופן הכותרת ברמה 4 (heading-4-font), כמו היום"
+  },
+  {
+    "id": "toc-detail-level-4-font",
+    "control": "sel-dtoc-l4-font",
+    "panel": "תוכן העניינים",
+    "panelKey": "TOC",
+    "labelHe": "תוכן מפורט — רמה 4 — גופן שורה (ריק = גופן הכותרת)",
+    "type": "font",
+    "def": "",
+    "enum": null,
+    "min": null,
+    "max": null,
+    "step": null,
+    "note": "D-11 / T-5: ריק = גופן הכותרת ברמה 4 (heading-4-font), כמו היום"
   },
   {
     "id": "toc-level-5-show",
@@ -8582,6 +9035,62 @@ const BINDINGS = [
     "note": null
   },
   {
+    "id": "toc-general-level-5-size-pt",
+    "control": "rng-gtoc-l5-size",
+    "panel": "תוכן העניינים",
+    "panelKey": "TOC",
+    "labelHe": "תוכן כללי — רמה 5 — גודל שורה (pt)",
+    "type": "number",
+    "def": 10.5,
+    "enum": null,
+    "min": 6,
+    "max": 24,
+    "step": null,
+    "note": null
+  },
+  {
+    "id": "toc-detail-level-5-size-pt",
+    "control": "rng-dtoc-l5-size",
+    "panel": "תוכן העניינים",
+    "panelKey": "TOC",
+    "labelHe": "תוכן מפורט — רמה 5 — גודל שורה (pt)",
+    "type": "number",
+    "def": 10.5,
+    "enum": null,
+    "min": 6,
+    "max": 24,
+    "step": null,
+    "note": null
+  },
+  {
+    "id": "toc-general-level-5-font",
+    "control": "sel-gtoc-l5-font",
+    "panel": "תוכן העניינים",
+    "panelKey": "TOC",
+    "labelHe": "תוכן כללי — רמה 5 — גופן שורה (ריק = גופן הכותרת)",
+    "type": "font",
+    "def": "",
+    "enum": null,
+    "min": null,
+    "max": null,
+    "step": null,
+    "note": "D-11 / T-5: ריק = גופן הכותרת ברמה 5 (heading-5-font), כמו היום"
+  },
+  {
+    "id": "toc-detail-level-5-font",
+    "control": "sel-dtoc-l5-font",
+    "panel": "תוכן העניינים",
+    "panelKey": "TOC",
+    "labelHe": "תוכן מפורט — רמה 5 — גופן שורה (ריק = גופן הכותרת)",
+    "type": "font",
+    "def": "",
+    "enum": null,
+    "min": null,
+    "max": null,
+    "step": null,
+    "note": "D-11 / T-5: ריק = גופן הכותרת ברמה 5 (heading-5-font), כמו היום"
+  },
+  {
     "id": "toc-level-6-show",
     "control": "chk-toc-l6",
     "panel": "תוכן העניינים",
@@ -8610,6 +9119,62 @@ const BINDINGS = [
     "note": null
   },
   {
+    "id": "toc-general-level-6-size-pt",
+    "control": "rng-gtoc-l6-size",
+    "panel": "תוכן העניינים",
+    "panelKey": "TOC",
+    "labelHe": "תוכן כללי — רמה 6 — גודל שורה (pt)",
+    "type": "number",
+    "def": 10.5,
+    "enum": null,
+    "min": 6,
+    "max": 24,
+    "step": null,
+    "note": null
+  },
+  {
+    "id": "toc-detail-level-6-size-pt",
+    "control": "rng-dtoc-l6-size",
+    "panel": "תוכן העניינים",
+    "panelKey": "TOC",
+    "labelHe": "תוכן מפורט — רמה 6 — גודל שורה (pt)",
+    "type": "number",
+    "def": 10.5,
+    "enum": null,
+    "min": 6,
+    "max": 24,
+    "step": null,
+    "note": null
+  },
+  {
+    "id": "toc-general-level-6-font",
+    "control": "sel-gtoc-l6-font",
+    "panel": "תוכן העניינים",
+    "panelKey": "TOC",
+    "labelHe": "תוכן כללי — רמה 6 — גופן שורה (ריק = גופן הכותרת)",
+    "type": "font",
+    "def": "",
+    "enum": null,
+    "min": null,
+    "max": null,
+    "step": null,
+    "note": "D-11 / T-5: ריק = גופן הכותרת ברמה 6 (heading-6-font), כמו היום"
+  },
+  {
+    "id": "toc-detail-level-6-font",
+    "control": "sel-dtoc-l6-font",
+    "panel": "תוכן העניינים",
+    "panelKey": "TOC",
+    "labelHe": "תוכן מפורט — רמה 6 — גופן שורה (ריק = גופן הכותרת)",
+    "type": "font",
+    "def": "",
+    "enum": null,
+    "min": null,
+    "max": null,
+    "step": null,
+    "note": "D-11 / T-5: ריק = גופן הכותרת ברמה 6 (heading-6-font), כמו היום"
+  },
+  {
     "id": "toc-level-7-show",
     "control": "chk-toc-l7",
     "panel": "תוכן העניינים",
@@ -8636,6 +9201,90 @@ const BINDINGS = [
     "max": null,
     "step": null,
     "note": null
+  },
+  {
+    "id": "toc-general-level-7-size-pt",
+    "control": "rng-gtoc-l7-size",
+    "panel": "תוכן העניינים",
+    "panelKey": "TOC",
+    "labelHe": "תוכן כללי — רמה 7 — גודל שורה (pt)",
+    "type": "number",
+    "def": 8.8,
+    "enum": null,
+    "min": 6,
+    "max": 24,
+    "step": null,
+    "note": null
+  },
+  {
+    "id": "toc-detail-level-7-size-pt",
+    "control": "rng-dtoc-l7-size",
+    "panel": "תוכן העניינים",
+    "panelKey": "TOC",
+    "labelHe": "תוכן מפורט — רמה 7 — גודל שורה (pt)",
+    "type": "number",
+    "def": 8.8,
+    "enum": null,
+    "min": 6,
+    "max": 24,
+    "step": null,
+    "note": null
+  },
+  {
+    "id": "toc-general-level-7-font",
+    "control": "sel-gtoc-l7-font",
+    "panel": "תוכן העניינים",
+    "panelKey": "TOC",
+    "labelHe": "תוכן כללי — רמה 7 — גופן שורה (ריק = גופן הכותרת)",
+    "type": "font",
+    "def": "",
+    "enum": null,
+    "min": null,
+    "max": null,
+    "step": null,
+    "note": "D-11 / T-5: ריק = גופן הכותרת ברמה 7 (heading-7-font), כמו היום"
+  },
+  {
+    "id": "toc-detail-level-7-font",
+    "control": "sel-dtoc-l7-font",
+    "panel": "תוכן העניינים",
+    "panelKey": "TOC",
+    "labelHe": "תוכן מפורט — רמה 7 — גופן שורה (ריק = גופן הכותרת)",
+    "type": "font",
+    "def": "",
+    "enum": null,
+    "min": null,
+    "max": null,
+    "step": null,
+    "note": "D-11 / T-5: ריק = גופן הכותרת ברמה 7 (heading-7-font), כמו היום"
+  },
+  {
+    "id": "toc-title-font",
+    "control": "sel-toc-title-font",
+    "panel": "תוכן העניינים",
+    "panelKey": "TOC",
+    "labelHe": "כותרת התוכן — גופן (ריק = גוף)",
+    "type": "font",
+    "def": "",
+    "enum": null,
+    "min": null,
+    "max": null,
+    "step": null,
+    "note": "D-11 / T-5: ריק = גופן הגוף, כמו היום. T-5 מציע «כמו H2» — שינוי ברירת המחדל רק בהחלטה"
+  },
+  {
+    "id": "toc-title-size-pt",
+    "control": "rng-toc-title-size",
+    "panel": "תוכן העניינים",
+    "panelKey": "TOC",
+    "labelHe": "כותרת התוכן — גודל (pt)",
+    "type": "number",
+    "def": 17,
+    "enum": null,
+    "min": 8,
+    "max": 48,
+    "step": null,
+    "note": "D-11 / T-5: גודל כותרת עמודי התוכן (pt); 17 = היום"
   },
   {
     "id": "background-color",
@@ -8680,13 +9329,27 @@ const BINDINGS = [
     "note": "REQ-ORN-06: הפעלת ערכה מפעילה את שלושת השערים (F-10) דרך theme-sets.activateThemeSet"
   },
   {
+    "id": "imud-theme-set",
+    "control": "rng-imud-theme-set",
+    "panel": "ערכות נושא, שערים ורקעים",
+    "panelKey": "THEMES",
+    "labelHe": "ערכת שערים בעלייה (מספר; 0 = בלי)",
+    "type": "number",
+    "def": 40,
+    "enum": null,
+    "min": 0,
+    "max": 99,
+    "step": null,
+    "note": "C-09/D-131: מספר ערכת השערים שנטענת בעלייה (active-theme-select של המקור = json_theme_40). 0 = בלי ערכה. עד כאן נקרא מ-_imudRaw בייבוא שבכל עלייה"
+  },
+  {
     "id": "show-shaar-sub",
     "control": "chk-show-shaar-sub",
     "panel": "ערכות נושא, שערים ורקעים",
     "panelKey": "THEMES",
     "labelHe": "הצג שער משנה",
     "type": "bool",
-    "def": false,
+    "def": true,
     "enum": null,
     "min": null,
     "max": null,
@@ -8900,7 +9563,7 @@ const BINDINGS = [
     "panelKey": "ORNAMENTS",
     "labelHe": "מפריד מעוצב (IMUD)",
     "type": "string",
-    "def": "",
+    "def": "spear",
     "enum": null,
     "min": null,
     "max": null,
@@ -9026,7 +9689,7 @@ const BINDINGS = [
     "panelKey": "THEMES",
     "labelHe": "שער — גופן כותרת הספר",
     "type": "font",
-    "def": "Bellefair",
+    "def": "Lia Sgula",
     "enum": null,
     "min": null,
     "max": null,
@@ -9068,7 +9731,7 @@ const BINDINGS = [
     "panelKey": "THEMES",
     "labelHe": "שער — גופן כותרת־משנה",
     "type": "font",
-    "def": "David Libre",
+    "def": "Livorna",
     "enum": null,
     "min": null,
     "max": null,
@@ -9110,7 +9773,7 @@ const BINDINGS = [
     "panelKey": "THEMES",
     "labelHe": "שער — גופן התיאור",
     "type": "font",
-    "def": "Frank Ruhl Libre",
+    "def": "Livorna",
     "enum": null,
     "min": null,
     "max": null,
@@ -9493,7 +10156,7 @@ const BINDINGS = [
     "panelKey": "ADVANCED",
     "labelHe": "measure-impl",
     "type": "enum",
-    "def": "table",
+    "def": "shaped",
     "enum": [
       "table",
       "font-metrics",
@@ -9502,7 +10165,7 @@ const BINDINGS = [
     "min": null,
     "max": null,
     "step": null,
-    "note": "S12 D-72: מימוש מדידה — table = טבלאות מכוילות (ברירת מחדל); font-metrics = טבלאות אמת מגופן רשום (hmtx/cmap/kern/GPOS); shaped (TYP-SHAPING-01 שלב C, אופט-אין) = shaping מלא (HarfBuzz/Unicode 18) לפני שבירת השורות — רוחב מסכום התקדמויות גליפים; דורש גופנים רשומים ואתחול runtime. שקילות שבירות מוכחה על הקורפוס הקנוני לפני החלפת ברירת מחדל."
+    "note": "D-124א (Q-2, 01.12): shaped = ברירת המחדל — shaping מלא (HarfBuzz/Unicode 18) לפני שבירת השורות; דורש אתחול runtime (ב-Worker החי — אוטומטי; ב-Node — טעינה מראש דרך run.js המעודכן). table = טבלאות מכוילות (הברירה הקודמת); font-metrics = טבלאות אמת מגופן רשום. עלות: shaped איטי ב-~×3 (Q-3 במתחן — ראה ISSUE_REGISTRY)"
   },
   {
     "id": "pdf-crop-marks",
@@ -17092,7 +17755,7 @@ const { gematriaBare } = require('../core/gematria'); // **D-122/GEM-1 (30.11):*
 // אותו חוזה כמו מדידת ה-pipeline.
 const { H3_TOP_PAD_PX, H3_BOTTOM_PAD_PX, H3_MARGIN_BOTTOM_PX, H3_FOLLOW_MIN_PX, h3BandHeightPx, h3BandRoomThresholdPx } = require('../core/h3-contract');
 const { PAGE_TYPES, buildPageTemplate, isImudProfile } = require('./page-templates');
-const { H0_TITLE_Y, H2_SIMAN_Y, H2_SIMAN_Y_SPAN, H2_TITLE_Y, H2_TITLE_Y_SPAN, H2_TITLE_LINE_PITCH_PX, GEO, FLOW_BOTTOM, SINGLE_W, SZ_CORE } = require('../core/imud-geometry'); // **G3/RC-3 (i004):** עוגני פתיחת-הסימן — מקור יחיד (S4.19)
+const { H0_TITLE_Y, H2_SIMAN_Y, H2_SIMAN_Y_SPAN, H2_TITLE_Y, H2_TITLE_Y_SPAN, H2_TITLE_LINE_PITCH_PX, GEO, FLOW_BOTTOM, SINGLE_W, SZ_CORE, simanOrnamentSpec } = require('../core/imud-geometry'); // **G3/RC-3 (i004):** עוגני פתיחת-הסימן — מקור יחיד (S4.19)
 const { Ledger } = require('../core/ledger');
 const { runProtections } = require('./protections-matrix');
 const { runRetreatLoop } = require('./retreat-loop');
@@ -17392,8 +18055,8 @@ function readConfig(imudRaw, settings) {
     'mode-h6': 'heading-6-mode',
     'mode-h7': 'heading-7-mode',
     // Odd page starts (ui-state)
-    'odd-h0': null, 'odd-h1': null, 'odd-h2': null,
-    'h2-auto-siman': null, 'h2-reset-siman': null,
+    'odd-h0': 'odd-start-h0', 'odd-h1': 'odd-start-h1', 'odd-h2': 'odd-start-h2',
+    'h2-auto-siman': 'siman-enabled', 'h2-reset-siman': 'siman-reset-on-part',
     'h2-top-distance': 'h2-top-offset',
     // Notes
     'en-line-prefix': 'en-line-prefix',
@@ -18801,7 +19464,9 @@ function planPages(blocks, settings, eventLog, ledger = new Ledger(), env = {}) 
         // 307.88 / 344.05 / 284.25). במנוע המאוחד היה עוגן קבוע 344.05 בלבד — 69 מתוך 88
         // עמודי היחוס הם פתיחות-עם-span (הדומיננטי).
         const spanExempt = !!(next && next.kind === 'heading' && next.level === 3 && next.fullWidth);
-        const startY = spanExempt ? H2_TITLE_Y_SPAN : H2_TITLE_Y;
+        // **D-152:** עיטור «סימן» מתחת לשורה — הכותרת יורדת באותה הזזה כמו ראש הטורים בתבנית.
+        const simanSpecH2 = simanOrnamentSpec(settings);
+        const startY = (spanExempt ? H2_TITLE_Y_SPAN : H2_TITLE_Y) + (simanSpecH2 ? simanSpecH2.shiftPx : 0);
         cur._h2SpanExempt = spanExempt; // לחותמת פס-הסימן (עוגן דואלי)
         // **Iteration-006 (G3/RC-C1 — שורות כותרת-h2 עטופות דוחפות את ראש הזרימה):**
         // כל שורה עטופה מעבר לראשונה מורידה את ראש הטורים ב-H2_TITLE_LINE_PITCH_PX —
