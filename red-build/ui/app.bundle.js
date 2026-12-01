@@ -573,7 +573,7 @@ function boot() {
   const mount = document.getElementById('app');
   if (!mount) return;
   injectPageBaseCss();
-  const ASSET_VERSION = '2026-12-01-b04'; // cache-busting: מנע גרסה מיושנת מהמטמון אחרי פריסה
+  const ASSET_VERSION = '2026-12-01-c06'; // cache-busting: מנע גרסה מיושנת מהמטמון אחרי פריסה
   // **S5.2:** התעבורה מקבלת מפעל () => new Worker(url) במקום מופע קיים —
   // cancel/קריסה (terminate) נטרלו בעבר את המנוע לצמיתות; עכשיו הפוסט הבא
   // בונה מופע חדש מאותו URL (כולל ?v=). בלי זה כל בקשה אחרי ביטול הוחברה
@@ -12166,7 +12166,10 @@ function appendShapedWord(span, wd, ml, doc, sctx) {
     for (const g of seg.g) totalUnits += g[2];
     if (!(totalUnits > 0) || !(seg.w > 0)) continue; // פרוסת תווי-בקרה — אפס דיו (כמו ה-PDF)
     const scale = seg.w / totalUnits; // px ליחידת גופן — מהמודל בלבד
-    const glyphsPaint = seg.rev ? seg.g.slice().reverse() : seg.g;
+    // **C-01 (תיקון שורש תצוגה=ייצוא):** HarfBuzz פולט את גליפי ריצת RTL כבר בסדר
+    // חזותי (שמאל→ימין, כולל סימני ניקוד לפני האות המארחת שלהם). היפוך חוזר הפך
+    // את האותיות גם ב-SVG של התצוגה החיה וגם ב-PDF.
+    const glyphsPaint = seg.g;
     let flowPx = seg.o;
     for (const g of glyphsPaint) {
       const gid = g[0];
@@ -12270,6 +12273,27 @@ function renderModelLine(ml, doc, relX, relY, sctx) {
       if (!shapedOk) {
         span.dataset.shapedInk = 'fallback';
         span.textContent = scrubPUAText(wd.text);
+      }
+    } else if (Array.isArray(wd.parts) && wd.parts.length) {
+      // **C-02 (INLINE-TABLE-01 / S1-ARCH3):** מילה עם כמה משפחות גופן בנתיבי
+      // table/font-metrics — כל קטע מוצב בקואורדינטה המדודה שלו (תצוגה=ייצוא).
+      const hasRtl = /[\u0590-\u05ff\u0600-\u06ff\ufb1d-\ufdff\ufe70-\ufeff]/.test(String(wd.text || ''));
+      span.style.width = `${px2(wd.w)}px`;
+      let offPx = hasRtl ? (Number(wd.w) || 0) : 0;
+      for (const pt of wd.parts) {
+        const pw = Number(pt.w) || 0;
+        const leftPx = hasRtl ? (offPx - pw) : offPx;
+        offPx = hasRtl ? leftPx : (offPx + pw);
+        const sub = doc.createElement('span');
+        sub.className = 'wp';
+        sub.style.position = 'absolute';
+        sub.style.left = `${px2(leftPx)}px`;
+        sub.style.top = '0';
+        sub.style.whiteSpace = 'pre';
+        const pFam = familyOf(pt.fontKey != null ? pt.fontKey : wd.fontKey);
+        if (pFam) sub.style.fontFamily = pFam;
+        sub.textContent = scrubPUAText(pt.text);
+        span.appendChild(sub);
       }
     } else {
       span.textContent = scrubPUAText(wd.text);
@@ -16825,6 +16849,7 @@ const GEOM_KIND_NAMES = {
   'ornament-asymmetry': 'עיטור לא סימטרי',
   'divider-height': 'גובה מפריד שגוי',
   'shaar-not-shown': 'שער לא הוצג (F-10)',
+  'metadata-missing': 'חסר מטא-דאטה לספר (שערים וכותרות)',
   // ייצוא/סביבה
   'offline-request': 'בקשה חיצונית (exit 7)',
   'export-pagebreak-marker': 'סימן ⏎ בייצוא (F-01)',
@@ -16860,8 +16885,10 @@ function buildReport(result, opts = {}) {
   const snapCtx = result.stageSnapshots && result.stageSnapshots.findingsContext ? result.stageSnapshots.findingsContext : null;
   for (const rec of result.ledger.issues.values()) {
     if (NON_FINDINGS.has(rec.kind)) continue;
+    const sev = rec.predicate_before && rec.predicate_before.severity ? rec.predicate_before.severity : undefined;
     const f = {
       id: rec.issue_id, kind: rec.kind, kindHe: GEOM_KIND_NAMES[rec.kind] || rec.kind,
+      ...(sev ? { severity: sev } : {}),
       target: rec.target, page: rec.page, status: rec.status,
       predicate_before: rec.predicate_before, predicate_after: rec.predicate_after,
       capacity_before: rec.capacity_before, capacity_after: rec.capacity_after,
@@ -23344,10 +23371,15 @@ function lexDocument(rawText, opts = {}) {
         if (bodyLineStart < 0) bodyLineStart = i;
         body.push(line); continue;
       }
-      const m = trimmed.split(/\s+[-–—]\s+/);
-      if (m.length >= 2 && METADATA_KEYS.includes(m[0].toLowerCase())) {
-        metadata[m[0]] = m.slice(1).join(' - ');
-        metadataLines.push({ lineIndex: i, key: m[0], value: m.slice(1).join(' - '), raw: line });
+      // **C-03 (META-PH-01 / D-139):** קבלת נקודתיים (:/：) לצד מקף מוקף רווחים
+      // בשורות המטא-דאטה בפתיח, תוך שמירת נרמול המקפים בערך (קלט קיים ⇒ פלט זהה).
+      const META_RE = /^([^:：\-–—]+?)\s*(?:[:：]\s*|\s[-–—]\s+)(.+)$/;
+      const mm = META_RE.exec(trimmed);
+      const key = mm ? mm[1].trim() : null;
+      if (mm && METADATA_KEYS.includes(key.toLowerCase())) {
+        const value = mm[2].trim().split(/\s+[-–—]\s+/).join(' - ');
+        metadata[key] = value;
+        metadataLines.push({ lineIndex: i, key, value, raw: line });
         continue;
       }
       // שורה שאינה metadata → גם היא סוגרת את הפתיח
@@ -24507,6 +24539,15 @@ function exportPdfFromModel(model, settingsIn, fontBytes, fontName, opts = {}) {
     const allLines = [];
     for (const pg of pages) { allLines.push(...(pg.spanning ? pg.spanning.lines : []), ...pg.lines); }
     for (const ln of allLines) for (const w of ln.words) {
+      if (Array.isArray(w.parts) && w.parts.length) {
+        for (const pt of w.parts) {
+          const pk = pt && pt.fontKey != null ? pt.fontKey : w.fontKey;
+          if (pk == null) continue;
+          if (!wordsByRole.has(pk)) wordsByRole.set(pk, []);
+          wordsByRole.get(pk).push(pt.text);
+        }
+        continue;
+      }
       if (w.fontKey == null) continue;
       if (!wordsByRole.has(w.fontKey)) wordsByRole.set(w.fontKey, []);
       wordsByRole.get(w.fontKey).push(w.text);
@@ -24668,6 +24709,42 @@ function exportPdfFromModel(model, settingsIn, fontBytes, fontName, opts = {}) {
           if (!sub.ok) return { ok: false, error: `shaped-subset:${entry.fontId}:${sub.error}` };
           const fApi = MeasureAPI.forFontId(entry.fontId, {});
           const gidToNew = sub.gidToNew;
+          // **C-01 (תיקון שורש ToUnicode לגופנים מעוצבים):** בניית מיפוי GID→Unicode
+          // ישירות מטבלת ה-cmap של הגופן המקורי, כך שכל אות עברית וכל סימן ניקוד
+          // ממופים חד-חד-ערכית לנקודת הקוד האמיתית שלהם (ללא דריסת סימני ניקוד
+          // משותפים כגון קמץ בטקסט של אשכול ראשון, וללא הפיכת אותיות בסיס ל-ZWSP).
+          // רק גליפים חסרי cmap (ליגטורות/צורות מצג) נופלים לטקסט ה-cluster מ-entry.text.
+          const cmapByGid = new Map();
+          const c2g = resolution.record.font && resolution.record.font.charToGlyph;
+          if (c2g && typeof c2g.entries === 'function') {
+            const rankCp = (cp) => {
+              if (cp === 0x0020) return 0; // רווח רגיל עדיף על NBSP
+              if (cp >= 0x0591 && cp <= 0x05F4) return 1; // עברית, ניקוד, טעמים, גרש/גרשיים
+              if (cp >= 0x0021 && cp <= 0x007E) return 2; // ASCII / ספרות / פיסוק
+              if (cp === 0x00A0) return 5;
+              if (cp >= 0xFB1D && cp <= 0xFB4F) return 6; // צורות מצג עבריות — רק כשאין בסיס
+              return 3;
+            };
+            for (const [cp, origGid] of c2g.entries()) {
+              if (!entry.gids.has(origGid)) continue;
+              const prev = cmapByGid.get(origGid);
+              if (prev === undefined || rankCp(cp) < rankCp(prev)) {
+                cmapByGid.set(origGid, cp);
+              }
+            }
+          }
+          const toUniPairs = [];
+          for (const origGid of entry.gids) {
+            const cid = gidToNew.get(origGid);
+            if (!Number.isSafeInteger(cid) || cid <= 0) continue;
+            const cp = cmapByGid.get(origGid);
+            if (cp !== undefined) {
+              toUniPairs.push([cid, String.fromCodePoint(cp)]);
+            } else {
+              const fallbackTxt = entry.text.get(origGid);
+              if (fallbackTxt != null) toUniPairs.push([cid, fallbackTxt]);
+            }
+          }
           shapedFontsForWriter.push({
             fontId: entry.fontId,
             sourceHash: entry.sourceHash,
@@ -24677,9 +24754,7 @@ function exportPdfFromModel(model, settingsIn, fontBytes, fontName, opts = {}) {
             ascentEm: fApi ? fApi.ascentEm() : 0.8,
             descentEm: fApi ? fApi.descentEm() : 0.2,
             cidOf: (origGid) => { const n = gidToNew.get(origGid); return n != null ? n : 0; },
-            toUnicodeEntries: () => [...entry.text.entries()]
-              .map(([gid, text]) => [gidToNew.get(gid), text])
-              .filter(([cid]) => Number.isSafeInteger(cid) && cid > 0)
+            toUnicodeEntries: () => toUniPairs
           });
         }
       }
