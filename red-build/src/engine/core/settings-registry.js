@@ -291,11 +291,11 @@ const registry = [
     K(`toc-general-level-${lvl}-font`, 'font', '', P.TOC, `sel-gtoc-l${lvl}-font`, ['decoration/toc-builder'], `fx:gtoc-l${lvl}-font`, { note: `D-11 / T-5: ריק = גופן הכותרת ברמה ${lvl} (heading-${lvl}-font), כמו היום` }),
     K(`toc-detail-level-${lvl}-font`, 'font', '', P.TOC, `sel-dtoc-l${lvl}-font`, ['decoration/toc-builder'], `fx:dtoc-l${lvl}-font`, { note: `D-11 / T-5: ריק = גופן הכותרת ברמה ${lvl} (heading-${lvl}-font), כמו היום` }),
   ]),
-  // **D-11 (T-5):** סגנון כותרת עמודי התוכן («תוכן עניינים כללי/מפורט»). ברירת המחדל
-  // היא המראה של היום: גופן הגוף (ריק), 17pt (SZ_CORE.tocTitle). הדגשה — אין מפתח:
-  // מקרין ה-PDF אינו מצייר bold (BOLD-PDF-01, E-08); הדגשה נבחרת דרך משפחה מודגשת.
-  K('toc-title-font', 'font', '', P.TOC, 'sel-toc-title-font', ['decoration/toc-builder'], 'fx:toc-title-font', { note: 'D-11 / T-5: ריק = גופן הגוף, כמו היום. T-5 מציע «כמו H2» — שינוי ברירת המחדל רק בהחלטה' }),
-  K('toc-title-size-pt', 'number', 17, P.TOC, 'rng-toc-title-size', ['decoration/toc-builder'], 'fx:toc-title-size', { min: 8, max: 48, note: 'D-11 / T-5: גודל כותרת עמודי התוכן (pt); 17 = היום' }),
+  // **D-11 (T-5) + D-154:** סגנון כותרת עמודי התוכן («תוכן עניינים כללי/מפורט») — «כמו H2»
+  // כברירת מחדל: גופן ריק = גופן ה-H2, ‏17pt. הדגשה — אין מפתח: מקרין ה-PDF אינו מצייר
+  // bold (BOLD-PDF-01, E-08); הדגשה נבחרת דרך משפחה מודגשת.
+  K('toc-title-font', 'font', '', P.TOC, 'sel-toc-title-font', ['decoration/toc-builder'], 'fx:toc-title-font', { note: 'D-11 / D-154: ריק = כמו H2 (heading-2-font). עד D-154 — גופן הגוף' }),
+  K('toc-title-size-pt', 'number', 17, P.TOC, 'rng-toc-title-size', ['decoration/toc-builder'], 'fx:toc-title-size', { min: 8, max: 48, note: 'D-11 / D-154: גודל כותרת עמודי התוכן (pt); 17 = גודל ה-H2' }),
 
   // ---- שערים/נושאים (THEMES) ---- **S8 (D-54): ערכות נושא חיות — הפעלה מלאה (F-10 נעול)**
   K('background-color', 'color', '#ffffff', P.THEMES, 'inp-bg-color', ['output/dom-renderer'], 'fx:bg-color'),

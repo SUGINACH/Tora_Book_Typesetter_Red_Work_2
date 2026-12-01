@@ -3741,14 +3741,14 @@ const BINDINGS = [
     "control": "sel-toc-title-font",
     "panel": "תוכן העניינים",
     "panelKey": "TOC",
-    "labelHe": "כותרת התוכן — גופן (ריק = גוף)",
+    "labelHe": "כותרת התוכן — גופן (ריק = כמו H2)",
     "type": "font",
     "def": "",
     "enum": null,
     "min": null,
     "max": null,
     "step": null,
-    "note": "D-11 / T-5: ריק = גופן הגוף, כמו היום. T-5 מציע «כמו H2» — שינוי ברירת המחדל רק בהחלטה"
+    "note": "D-11 / D-154: ריק = כמו H2 (heading-2-font). עד D-154 — גופן הגוף"
   },
   {
     "id": "toc-title-size-pt",
@@ -3762,7 +3762,7 @@ const BINDINGS = [
     "min": 8,
     "max": 48,
     "step": null,
-    "note": "D-11 / T-5: גודל כותרת עמודי התוכן (pt); 17 = היום"
+    "note": "D-11 / D-154: גודל כותרת עמודי התוכן (pt); 17 = גודל ה-H2"
   },
   {
     "id": "background-color",

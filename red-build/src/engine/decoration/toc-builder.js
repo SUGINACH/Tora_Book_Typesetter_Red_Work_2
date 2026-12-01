@@ -76,18 +76,20 @@ function tocLevelFamily(settings, prefix, level, fallback) {
 }
 
 /**
- * **D-11 (T-5) — סגנון כותרת עמודי התוכן.** ברירת המחדל = המראה של היום: גופן הגוף
- * (family=null ⇒ /F1), 17pt (SZ_CORE.tocTitle), bold בתצוגה.
+ * **D-11 (T-5) + D-154 — סגנון כותרת עמודי התוכן: «כמו H2».** גופן: toc-title-font, וריק
+ * = גופן ה-H2 (heading-2-font); גודל: toc-title-size-pt (17 = גודל ה-H2). בלי דגל bold —
+ * כמו שורת H2 (גם מבטל את פער התצוגה/PDF של BOLD-PDF-01 בכותרת הזו).
  * @returns {{family: string|null, sizePt: number, bold: boolean}}
  */
 function tocTitleStyle(settings, coreSizePt) {
   const s = settings || {};
-  const fam = String(s['toc-title-font'] || '').split(',')[0].trim().replace(/^['"]|['"]$/g, '');
+  const first = (v) => String(v || '').split(',')[0].trim().replace(/^['"]|['"]$/g, '');
+  const fam = first(s['toc-title-font']) || first(s['heading-2-font']);
   const size = Number(s['toc-title-size-pt']);
   return {
     family: fam || null,
     sizePt: Number.isFinite(size) && size > 0 ? size : (Number(coreSizePt) || 17),
-    bold: true // כמו היום; ראו BOLD-PDF-01 — מקרין ה-PDF אינו מצייר bold
+    bold: false
   };
 }
 
