@@ -237,6 +237,21 @@ const DISPOSITIONS = {
   // **D-03 (Q-N9/D-124ד):** מתג עורך תיבות השער של המקור — ממופה לרישום כמו שאר
   // מתגי השער; ברירת המחדל ברישום זהה למקור (true) ⇒ שני הנתיבים זהים.
   'enable-shaar-box-editor': { kind: 'mapped', to: 'enable-shaar-box-editor', transform: (v) => v !== false && v !== 'false', reason: 'D-03: עורך תיבות השער (ממשק בלבד) — ברירת מחדל true כמקור' },
+  // **D-13 (G-4/R-33):** רקעי המקור לפי תפקיד — ממופים למפתחות page-bg-*. ברירות המחדל
+  // ברישום זהות למקור (none/#f4f1e8/15/'') ⇒ שני הנתיבים זהים; מפתח מדויק גובר על
+  // כלל המשפחה /^(cbg|data-cbg)-/ (ui-state). תפקידי תוכן-העניינים אינם במקור.
+  'cbg-regular-mode': { kind: 'mapped', to: 'page-bg-regular-mode', reason: 'D-13: רקע regular — מצב (מקור: none)' },
+  'cbg-regular-color': { kind: 'mapped', to: 'page-bg-regular-color', reason: 'D-13: רקע regular — צבע' },
+  'data-cbg-regular-img': { kind: 'mapped', to: 'page-bg-regular-image', reason: 'D-13: רקע regular — נכס' },
+  'cbg-regular-opacity': { kind: 'mapped', to: 'page-bg-regular-opacity', transform: Number, reason: 'D-13: רקע regular — אטימות %' },
+  'cbg-h0Open-mode': { kind: 'mapped', to: 'page-bg-h0-open-mode', reason: 'D-13: רקע h0-open — מצב (מקור: none)' },
+  'cbg-h0Open-color': { kind: 'mapped', to: 'page-bg-h0-open-color', reason: 'D-13: רקע h0-open — צבע' },
+  'data-cbg-h0Open-img': { kind: 'mapped', to: 'page-bg-h0-open-image', reason: 'D-13: רקע h0-open — נכס' },
+  'cbg-h0Open-opacity': { kind: 'mapped', to: 'page-bg-h0-open-opacity', transform: Number, reason: 'D-13: רקע h0-open — אטימות %' },
+  'cbg-h2Open-mode': { kind: 'mapped', to: 'page-bg-h2-open-mode', reason: 'D-13: רקע h2-open — מצב (מקור: none)' },
+  'cbg-h2Open-color': { kind: 'mapped', to: 'page-bg-h2-open-color', reason: 'D-13: רקע h2-open — צבע' },
+  'data-cbg-h2Open-img': { kind: 'mapped', to: 'page-bg-h2-open-image', reason: 'D-13: רקע h2-open — נכס' },
+  'cbg-h2Open-opacity': { kind: 'mapped', to: 'page-bg-h2-open-opacity', transform: Number, reason: 'D-13: רקע h2-open — אטימות %' },
   'f-sh-title': { kind: 'mapped', to: 'shaar-title-font', transform: resolveStack, reason: '03.11(ד): גופן כותרת השער (מקור: Lia Sgula → Bellefair המוטמע)' },
   's-sh-title': { kind: 'mapped', to: 'shaar-title-size-pt', transform: parseFloat, reason: '03.11(ד): גודל כותרת השער (מקור: 46)' },
   'f-sh-sub': { kind: 'mapped', to: 'shaar-subtitle-font', transform: resolveStack, reason: '03.11(ד): גופן כותרת־משנה בשער (מקור: Livorna → David Libre)' },

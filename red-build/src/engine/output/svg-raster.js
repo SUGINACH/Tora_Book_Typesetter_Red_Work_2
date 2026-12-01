@@ -148,7 +148,9 @@ async function imageUriToJpeg(uri, outW, outH) {
  *  (ראו rasterizeMainProcessInks): שם מרוכבות כל שכבות הרקע עם שקיפות אמיתית
  *  לפני ההטמעה (ממצא 3.1 של ביקורת 29.11 — JPEG שרוף-לבן כיסה את שכבת
  *  התמונה שמתחת לטקסטורה). ה-Worker אינו מרסטר אותם עוד. */
-const BACKGROUND_SLOTS = new Set(['page-background', 'page-texture']);
+const BACKGROUND_SLOTS = new Set(['page-background', 'page-texture',
+  // **D-13 (G-4):** רקעים לפי תפקיד עמוד — מצטרפים לאותה מחסנית הרכבה
+  'page-bg-regular', 'page-bg-toc-first', 'page-bg-toc-last', 'page-bg-toc-regular', 'page-bg-h0-open', 'page-bg-h2-open']);
 
 /** ריסטוריזציה של כל עיטורי המודל בצד ה-Worker (SVG-ink בלבד — שערים/עיטורים
  *  שהפענוח הווקטורי אינו מסוגל להם). דיו-תמונה של רקעי עמודים אינו כאן —
@@ -276,7 +278,10 @@ async function rasterizeSvgBackgroundInks(model, opts = {}) {
       const base = layers[0].d; // התיבה של השכבה התחתונה (כולן חולקות אותה מהחותמת)
       const W = Math.max(1, Math.round(Number(base.w) * scale));
       const H = Math.max(1, Math.round(Number(base.h) * scale));
-      const stackKey = layers.map((l) => l.d.ink.uri.length + '|' + simpleHash(l.d.ink.uri)).join('||') + '|' + W + 'x' + H;
+      const stackKey = layers.map((l) => l.d.ink.uri.length + '|' + simpleHash(l.d.ink.uri)
+        // **D-13:** אטימות/התאמה משנות את ההרכבה — חלק מהמפתח
+        + '|' + (l.d.ink.opacity != null ? l.d.ink.opacity : 1) + '|' + (l.d.ink.fit || '')
+      ).join('||') + '|' + W + 'x' + H;
       let composited = null;
       if (cache.has('#stack|' + stackKey)) {
         composited = cache.get('#stack|' + stackKey);
@@ -299,7 +304,22 @@ async function rasterizeSvgBackgroundInks(model, opts = {}) {
               // מתיחה לתיבת השכבה ביחס לתיבת הבסיס — כמו background-size:100% 100%
               const lx = (Number(layer.d.x) - Number(base.x)) * scale;
               const ly = (Number(layer.d.y) - Number(base.y)) * scale;
-              ctx.drawImage(img, Math.round(lx), Math.round(ly), Math.round(Number(layer.d.w) * scale), Math.round(Number(layer.d.h) * scale));
+              // **D-13:** אטימות השכבה (ערבוב מעל לבן — שקול ל-CSS opacity ב-DOM)
+              const la = (layer.d.ink.opacity != null) ? Math.max(0, Math.min(1, Number(layer.d.ink.opacity))) : 1;
+              if (la !== 1) ctx.globalAlpha = la;
+              if (layer.d.ink.fit === 'tile' && img.naturalWidth > 0 && img.naturalHeight > 0) {
+                // **D-13 (מרקם):** ריצוף בגודל הטבעי של התמונה — כמו background-repeat
+                const tw = img.naturalWidth * scale, th = img.naturalHeight * scale;
+                const lw = Number(layer.d.w) * scale, lh = Number(layer.d.h) * scale;
+                for (let ty = ly; ty < ly + lh; ty += th) {
+                  for (let tx = lx; tx < lx + lw; tx += tw) {
+                    ctx.drawImage(img, Math.round(tx), Math.round(ty), Math.round(tw), Math.round(th));
+                  }
+                }
+              } else {
+                ctx.drawImage(img, Math.round(lx), Math.round(ly), Math.round(Number(layer.d.w) * scale), Math.round(Number(layer.d.h) * scale));
+              }
+              if (la !== 1) ctx.globalAlpha = 1;
               drewAny = true;
             }
           }

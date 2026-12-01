@@ -119,6 +119,19 @@ const L = {
   'shaar-back-enabled': 'שער אחורי מופעל', 'background-page-type': 'מחלקת עמוד לרקע',
   // **D-03:** עורך תיבות השער — מתג + מפת מיקומים (מנוהל על ידי העורך בתצוגה)
   'enable-shaar-box-editor': 'עורך תיבות שער בתצוגה (גרירה)', 'shaar-box-positions': 'מיקומי תיבות שער (JSON — עורך בתצוגה)',
+  // **D-13:** רקעים לפי תפקיד עמוד — 6 תפקידים × (מצב/צבע/נכס/אטימות)
+  'page-bg-regular-mode': 'רקע טקסט רגיל — מצב', 'page-bg-regular-color': 'רקע טקסט רגיל — צבע',
+  'page-bg-regular-image': 'רקע טקסט רגיל — נכס (תמונה/מרקם)', 'page-bg-regular-opacity': 'רקע טקסט רגיל — אטימות %',
+  'page-bg-toc-first-mode': 'רקע תוכן — ראשון — מצב', 'page-bg-toc-first-color': 'רקע תוכן — ראשון — צבע',
+  'page-bg-toc-first-image': 'רקע תוכן — ראשון — נכס (תמונה/מרקם)', 'page-bg-toc-first-opacity': 'רקע תוכן — ראשון — אטימות %',
+  'page-bg-toc-last-mode': 'רקע תוכן — אחרון — מצב', 'page-bg-toc-last-color': 'רקע תוכן — אחרון — צבע',
+  'page-bg-toc-last-image': 'רקע תוכן — אחרון — נכס (תמונה/מרקם)', 'page-bg-toc-last-opacity': 'רקע תוכן — אחרון — אטימות %',
+  'page-bg-toc-regular-mode': 'רקע תוכן — רגיל — מצב', 'page-bg-toc-regular-color': 'רקע תוכן — רגיל — צבע',
+  'page-bg-toc-regular-image': 'רקע תוכן — רגיל — נכס (תמונה/מרקם)', 'page-bg-toc-regular-opacity': 'רקע תוכן — רגיל — אטימות %',
+  'page-bg-h0-open-mode': 'רקע פתיחת H0 — מצב', 'page-bg-h0-open-color': 'רקע פתיחת H0 — צבע',
+  'page-bg-h0-open-image': 'רקע פתיחת H0 — נכס (תמונה/מרקם)', 'page-bg-h0-open-opacity': 'רקע פתיחת H0 — אטימות %',
+  'page-bg-h2-open-mode': 'רקע פתיחת H2 — מצב', 'page-bg-h2-open-color': 'רקע פתיחת H2 — צבע',
+  'page-bg-h2-open-image': 'רקע פתיחת H2 — נכס (תמונה/מרקם)', 'page-bg-h2-open-opacity': 'רקע פתיחת H2 — אטימות %',
   'background-image': 'תמונת רקע', 'background-texture': 'טקסטורת רקע',
   'background-inset-mm': 'שקיעת רקע מהשוליים (מ״מ)',
   // ADVANCED

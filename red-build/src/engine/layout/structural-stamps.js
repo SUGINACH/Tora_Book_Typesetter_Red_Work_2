@@ -687,31 +687,62 @@ const { planBackground } = require('../decoration/page-decorations');
 const { resolveAssetRef } = require('../decoration/asset-registry');
 
 function stampPageBackgrounds(pages, settings) {
-  // יציאה מוקדמת — אין אף רקע מוגדר (ברירת המחדל של שני שדות התוכן: ריק)
-  if (!(settings['background-image'] || '') && !(settings['background-texture'] || '')) return 0;
+  const { planBackground, backgroundRoleForPage, planRoleBackground } = require('../decoration/page-decorations');
   let placed = 0;
-  for (const page of pages) {
+  // **D-13:** גבולות רצף עמודי תוכן-העניינים (ראשון/אחרון) — לתפקידי הרקע
+  let firstToc = -1, lastToc = -1;
+  for (let i = 0; i < pages.length; i++) {
+    if (pages[i] && /^toc-/.test(pages[i].type || '')) { if (firstToc < 0) firstToc = i; lastToc = i; }
+  }
+  for (let i = 0; i < pages.length; i++) {
+    const page = pages[i];
     if (!page || !page.template) continue;
     if (page.type === 'shaar-main' || page.type === 'shaar-sub' || page.type === 'shaar-back') continue;
-    const bg = planBackground(page, settings); // SSOT: התאמת מחלקה + inset (מ"מ→px)
-    if (!bg) continue; // הרקע שייך למחלקת-עמוד אחרת (background-page-type)
-    const tpl = page.template;
-    const inset = Math.max(0, Math.round(bg.insetPx));
-    const w = Math.max(1, tpl.width - inset * 2);
-    const h = Math.max(1, tpl.height - inset * 2);
-    const mk = (slot, zOrder, ref) => {
-      const resolved = resolveAssetRef(ref);
-      return {
-        slot, kind: slot,
-        x: inset, y: inset, w, h,
-        image: (resolved && resolved.uri) || ref, // imud:←data-URI; ערך קיים כמו שהוא
-        zOrder, // שלילי — מתחת לכל דיו אחר (גם ב-DOM וגם: רסטרים נצבעים ראשונים ב-PDF)
-        source: 'page-background'
-      };
-    };
     const fresh = [];
-    if (bg.image) fresh.push(mk('page-background', -12, bg.image));
-    if (bg.texture) fresh.push(mk('page-texture', -11, bg.texture)); // הטקסטורה מעל התמונה
+    // (א) **הרקע הוותיק (W-8, REQ-ORN-08)** — מחלקת עמוד אחת (background-page-type);
+    // ללא שינוי התנהגות: ריק בברירות המחדל ⇒ כלום.
+    const bg = planBackground(page, settings); // SSOT: התאמת מחלקה + inset (מ"מ→px)
+    if (bg) {
+      const tpl = page.template;
+      const inset = Math.max(0, Math.round(bg.insetPx));
+      const w = Math.max(1, tpl.width - inset * 2);
+      const h = Math.max(1, tpl.height - inset * 2);
+      const mk = (slot, zOrder, ref) => {
+        const resolved = resolveAssetRef(ref);
+        return {
+          slot, kind: slot,
+          x: inset, y: inset, w, h,
+          image: (resolved && resolved.uri) || ref, // imud:←data-URI; ערך קיים כמו שהוא
+          zOrder, // שלילי — מתחת לכל דיו אחר (גם ב-DOM וגם: רסטרים נצבעים ראשונים ב-PDF)
+          source: 'page-background'
+        };
+      };
+      if (bg.image) fresh.push(mk('page-background', -12, bg.image));
+      if (bg.texture) fresh.push(mk('page-texture', -11, bg.texture)); // הטקסטורה מעל התמונה
+    }
+    // (ב) **D-13 (G-4):** רקע לפי תפקיד העמוד — 6 תפקידים × 4 מצבים. ברירת
+    // המחדל none בכולם ⇒ ללא שינוי פלט. color: דיו rect אחיד (הצבע מעורבב
+    // מעל לבן בתכנון — תצוגה=PDF מבנית); texture/image: דיו תמונה עם
+    // אטימות+התאמה (tile/fill) — ההרכבה ב-PDF וה-DOM שווי-ערך מעל לבן.
+    const role = backgroundRoleForPage(page, i, firstToc, lastToc);
+    const rbg = role ? planRoleBackground(role, settings) : null;
+    if (rbg) {
+      const W = page.template.width, H = page.template.height;
+      if (rbg.mode === 'color') {
+        fresh.push({
+          slot: `page-bg-${role}`, kind: 'page-bg-color',
+          x: 0, y: 0, w: W, h: H, zOrder: -12,
+          ink: { type: 'rect', color: rbg.color }, source: 'page-background'
+        });
+      } else {
+        fresh.push({
+          slot: `page-bg-${role}`, kind: 'page-bg-image',
+          x: 0, y: 0, w: W, h: H, image: rbg.image, zOrder: -12,
+          ink: { type: 'image', uri: rbg.image, opacity: rbg.opacity, fit: rbg.fit },
+          source: 'page-background'
+        });
+      }
+    }
     if (fresh.length) {
       page.decorations = Array.isArray(page.decorations) ? page.decorations : [];
       page.decorations.unshift(...fresh); // ראשונים במערך = סדר ציור עקבי בהקרנות

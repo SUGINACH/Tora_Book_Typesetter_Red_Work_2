@@ -390,8 +390,18 @@ function renderModelDecoration(d, doc, diags) {
     const uri = (ink.ref ? (resolveAssetRef(ink.ref) || {}).uri : null) || ink.uri || (d.image ? (resolveAssetRef(d.image) || {}).uri : null);
     if (uri) {
       el.style.backgroundImage = `url("${uri}")`;
-      el.style.backgroundSize = '100% 100%';
-      el.style.backgroundRepeat = 'no-repeat';
+      // **D-13:** התאמת רקע מהמודל — tile (מרקם: ריצוף בגודל הטבעי) כמו
+      // ההרכבה ב-PDF; ברירת המחדל הוותיקה 100% 100% (מתיחה לתיבה).
+      if (ink.fit === 'tile') {
+        el.style.backgroundSize = 'auto';
+        el.style.backgroundRepeat = 'repeat';
+        el.style.backgroundPosition = '0 0';
+      } else {
+        el.style.backgroundSize = '100% 100%';
+        el.style.backgroundRepeat = 'no-repeat';
+      }
+      // **D-13:** אטימות הרקע — שקול לערבוב מעל לבן בהרכבת הרסטר ב-PDF
+      if (ink.opacity != null) el.style.opacity = String(Math.max(0, Math.min(1, Number(ink.opacity))));
     } else {
       el.dataset.inkMissing = '1';
       diags.push({ kind: 'pmr-decoration-ink-missing', ornId: d.ornId || null, slot: d.slot || null });

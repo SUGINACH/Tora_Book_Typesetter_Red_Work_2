@@ -513,7 +513,9 @@ function projectPage(page, settings, apiOrOpts) {
     // המידע (מוקרנים לפני כן), והמיפוי מעל תוכנית העמוד מחק אותם בכל עמוד
     // שיש לו עיטורי תוכנית (למשל כלל כותרת) — תיבת המידע נעלמה מה-PDF.
     out.decorations = [...(out.decorations || []), ...page.decorations.map((d) => {
-      const ink = d.image ? { type: 'image', uri: d.image } : ornamentInk(d.kindStyle);
+      // **D-13:** דיו מפורש מהתוכנית (d.ink — רקעי תפקידים: rect בצבע מעורבב /
+      // image עם אטימות+התאמה) גובר על הספרייה — מקור יחיד לשני המקרינים.
+      const ink = d.image ? { type: 'image', uri: d.image } : (d.ink ? d.ink : ornamentInk(d.kindStyle));
       let paint = null;
       let pdfOps = null;
       if (ink && ink.type === 'svg') {
