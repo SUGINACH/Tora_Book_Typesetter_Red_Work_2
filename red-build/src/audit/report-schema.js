@@ -19,6 +19,7 @@ const GEOM_KIND_NAMES = {
   'column-imbalance': 'אי־איזון טורים',
   'page-underfill': 'עמוד חסר מילוי',
   'terminal-residual': 'שארית סופית (allowed)',
+  'chapter-end-residual': 'שארית סוף פרק — טור ריק (C-05 / D-133)',
   'stretch-overshoot': 'מתיחה מעבר לעמוד',
   'containment-rounding': 'חריגת עיגול 10px (non-finding)',
   'containment': 'חריגת מיכל אמיתית',
