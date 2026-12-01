@@ -33,13 +33,19 @@ function median(values) {
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 }
 
-/** רווחים בין תיבות דיו סמוכות של מילים גלויות, בסדר חזותי (משמאל לימין). */
+/**
+ * רווחים בין תיבות דיו סמוכות של מילים גלויות, בסדר חזותי (משמאל לימין).
+ * **D-147 (אין זיהוי כוזב):** בשורה שיש בה חלון של מילה ראשונה (`window`) —
+ * המילה הפותחת המוגדלת בשורה הראשונה, או השטח הריק שמתחתיה בשורה השנייה —
+ * הרווח הצמוד לקצה הפותח (הימני) אינו רווח בין מילים ואינו נספר.
+ */
 function wordGaps(line) {
   const words = (line && Array.isArray(line.words) ? line.words : [])
     .filter((w) => w && w.w > 0 && Number.isFinite(w.x) && String(w.text != null ? w.text : '').trim() !== '')
     .sort((a, b) => a.x - b.x);
   const gaps = [];
   for (let i = 1; i < words.length; i++) gaps.push(words[i].x - (words[i - 1].x + words[i - 1].w));
+  if (line && line.window === true && gaps.length) gaps.pop();
   return gaps;
 }
 
