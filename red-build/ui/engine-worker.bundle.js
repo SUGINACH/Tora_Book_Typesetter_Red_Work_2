@@ -1248,6 +1248,8 @@ const { markerFor, markerForSettings, makeCounter, MARK_TAG } = require('../note
 // **מקטע ב׳:** רווח אטומי (E000) — מפריד placeholder סמן טקסט בחשבונאות שימור התוכן (D-30). במנוע השורות הקינוני ה-placeholder
 // סונזז בגשר עם אותו מפריד — התוכן זהה לביט.
 const ATOMIC = '\uE000';
+/** **D-160:** מרווח הביטחון של האומדן — יחס רוחב-טקסט/רוחב-טור מעל (N−1)×1.05 ודאי ≥ N שורות גם בכיווץ רווחים/אותיות. */
+const WIN_SURE_FACTOR = 1.05;
 const Ledger = require('./ledger').Ledger;
 const EventLog = require('./events').EventLog;
 const { computeEditingRecommendations } = require('../audit/editing-recommendations');
@@ -1936,11 +1938,13 @@ function _typesetCore(rawText, settingsIn, env = {}) {
     const imudWin = isImudProfile(settings)
       && String(settings['first-word-mode'] || '') === 'drop';
     let winSpec = null;
+    let winCountMin = 0; // D-160: >0 ⇒ החלון מותנה בספירת השורות בפועל (בלי חלון)
     if (imudWin) {
       // flatTextOf מחזיר { flat, segs } — הטקסט השטוח בשדה flat
       const flatPara = flatTextOf(mBlk);
       const txt = String((flatPara && flatPara.flat) || '').trim();
-      const minLines = Math.max(1, Number(settings['first-word-threshold-lines']) || 2);
+      // **D-160:** חלון רק לפסקה של N שורות ומעלה (ברירת מחדל 4; נספר בלי החלון).
+      const minLines = Math.max(1, Number(settings['first-word-threshold-lines']) || 4);
       const firstWord = txt.split(/\s+/)[0] || '';
       const startsWithParen = txt.startsWith('(');
       const firstHasNote = !!(mBlk.items && mBlk.items[0] && mBlk.items[0].kind === 'noteMarker')
@@ -1951,8 +1955,18 @@ function _typesetCore(rawText, settingsIn, env = {}) {
       const estW = txt ? api.measureTextWidth(txt, bodySzForWin) : 0;
       // כמו המקור: עיגול כלפי מעלה (נמדע: הפסקה הראשונה 1.96→2 — בלי ceil
       // נפסלה בניגוד לייחוס שמציג לה חלון)
-      const estLines = colW > 0 ? Math.max(1, Math.ceil(estW / colW)) : 0;
-      if (txt && firstWord && !startsWithParen && !firstHasNote && estLines >= minLines && firstWord.length <= 24) {
+      // **D-160 (הכרעת משתמש 01.12):** החלון ניתן רק לפסקה של minLines שורות
+      // ומעלה — **שורות בפועל, בלי החלון** (לא האומדן). האומדן מכריע רק כשהוא
+      // ודאי: יחס רוחב-טקסט/רוחב-טור מעל (minLines−1)×WIN_SURE ⇒ ודאי ≥ minLines
+      // שורות (מרווח 5% לכיווץ רווחים/אותיות); עד minLines−2 ⇒ ודאי פחות. בתחום
+      // שביניהם (פסקאות "גבוליות") — ספירה מדויקת: עימוד בלי חלון, וחלון רק אם
+      // יצאו minLines שורות ומעלה. עד D-160 הכריע האומדן לבדו (ceil(רוחב/טור)),
+      // ובסף 2 קיבלו חלון גם פסקאות של 2–3 שורות.
+      const ratio = colW > 0 ? estW / colW : 0;
+      const winOk = Boolean(txt && firstWord && !startsWithParen && !firstHasNote && firstWord.length <= 24);
+      const winSure = winOk && ratio > (minLines - 1) * WIN_SURE_FACTOR;
+      const winBorder = winOk && !winSure && ratio > minLines - 2;
+      if (winSure || winBorder) {
         const winFam = settings['first-word-font'] || null;
         const MeasureAPICls = require('../typography/measure-api').MeasureAPI;
         const wApi = (winFam && MeasureAPICls.forFamily(winFam, settings)) || api;
@@ -1960,19 +1974,31 @@ function _typesetCore(rawText, settingsIn, env = {}) {
         const wW = wApi.measureTextWidth(firstWord, winSizePt)
           + wApi.measureTextWidth(' ', winSizePt) + 0.5; // D-92: רווח החלון + ביטחון
         if (wW < colW * 0.5) winSpec = { widthPx: wW };
+        if (winSpec && winBorder) winCountMin = minLines; // D-160: ספירה מדויקת לפני ההחלטה
       }
     }
     // **D-08 (F-4):** משפחת הסוגריים מפוצלת לריצות לפני המדידה (עותק; ריק ⇒ אותו בלוק).
-    const built = layoutModelBlock(withParenFamily(mBlk, settings), {
+    const paraSpec = {
       settings, kind: 'paragraph', widthPx: colW,
       lineHeightPx: paraLineHeightPx,
       ...(h0BaseStyle ? { baseStyle: h0BaseStyle, parenContextSizePt: h0BodySizePt } : {}),
       runts: settings['runt-min-width-pct'],
       notesByRef, customStyles,
       compactLineModel: true,
-      measureCtx: { assetResolver: docAssets, measure: api, shapingProvider },
-      ...(winSpec ? { window: winSpec } : {})
-    });
+      measureCtx: { assetResolver: docAssets, measure: api, shapingProvider }
+    };
+    let built;
+    if (winSpec && winCountMin > 0) {
+      // **D-160:** פסקה גבולית — עימוד בלי חלון; פחות מ-minLines שורות ⇒ זה
+      // העימוד הסופי (אין חלון); אחרת עימוד מחדש עם החלון.
+      const plain = layoutModelBlock(withParenFamily(mBlk, settings), paraSpec);
+      const plainLines = (plain.view || []).length;
+      built = plainLines >= winCountMin
+        ? layoutModelBlock(withParenFamily(mBlk, settings), { ...paraSpec, window: winSpec })
+        : plain;
+    } else {
+      built = layoutModelBlock(withParenFamily(mBlk, settings), { ...paraSpec, ...(winSpec ? { window: winSpec } : {}) });
+    }
     const lines = built.view;
     // **RC-2a (i004):** התצוגה נושאת את גודל/גופן גוף ההקדמה — line-font.js
     // (S6.3) קורא ln.sizePt/ln.font בהקרנת PDF וב-DOM כאחד; בלי זה נפלו
@@ -3124,7 +3150,7 @@ const registry = [
   K('paren-font', 'font', '', P.TYPO, 'sel-paren-font', ['line/pipeline-bridge', 'core/pipeline'], 'fx:paren-font', { note: 'D-08 (F-4): ריק = גופן הגוף, כמו היום; מילה שנוגעת בסוגריים (כמו סקאלת הסוגריים) נמדדת ומצוירת במשפחה זו; סימון גופן בתוך הטקסט גובר' }),
   K('first-word-mode', 'enum', 'drop', P.TYPO, 'sel-first-word-mode', ['typography/dropword'], 'fx:fw-mode', { enum: ['drop', 'inline', 'bold', 'none'] }),
   K('first-word-length', 'number', 1, P.TYPO, 'sel-first-word-len', ['typography/dropword'], 'fx:fw-len', { enum: [1, 2] }),
-  K('first-word-threshold-lines', 'number', 2, P.TYPO, 'rng-fw-threshold', ['typography/dropword'], 'fx:fw-threshold', { min: 2, max: 6 }),
+  K('first-word-threshold-lines', 'number', 4, P.TYPO, 'rng-fw-threshold', ['typography/dropword', 'core/pipeline'], 'fx:fw-threshold', { min: 2, max: 8, step: 1, note: 'D-160: חלון מילה ראשונה רק לפסקה של לפחות מספר זה של שורות (נספר בלי החלון); ברירת מחדל 4 — פסקאות של 2–3 שורות בלי חלון' }),
   K('first-word-align-cap-top', 'bool', true, P.TYPO, 'chk-fw-cap-align', ['typography/dropword'], 'fx:fw-cap', { note: 'REQ-LB-05: קצה עליון לקו בסיס גוף — לא baseline' }),
   K('first-word-size-em', 'number', 1.5, P.TYPO, 'rng-fw-size-em', ['typography/dropword'], 'fx:fw-size-em', { min: 1, max: 4, step: 0.1, note: 'S4.5: גודל המילה הראשונה ב-em (המקור: size-first-word=1.5; בעבר היה כפול 2 מוקשה)' }),
   K('first-word-font', 'font', 'FrankReal', P.TYPO, 'sel-fw-font', ['typography/dropword'], 'fx:fw-font', { note: 'S4.5: גופן נפרד למילה הראשונה (המקור: font-first-word=FrankReal); ריק = גופן הגוף' }),
@@ -10281,7 +10307,7 @@ function applyDropWord(block, settings, api = {}) {
     return { applied: false, mode, words: [], reason: 'no-lines' };
   }
 
-  const threshold = Math.max(1, Number(settings['first-word-threshold-lines']) || 3);
+  const threshold = Math.max(1, Number(settings['first-word-threshold-lines']) || 4); // D-160: ברירת המחדל 4
   if (block.lines.length < threshold) {
     return { applied: false, mode, words: [], reason: `below-threshold(${block.lines.length}<${threshold})` };
   }
@@ -14093,7 +14119,7 @@ class LineBreaker {
     let windowWords = null;
     const dropWordMode = cfg.dropWordMode || 'window';
     const dropWordCount = cfg.dropWordCount || 1;
-    const dropWordMinLines = cfg.dropWordMinLines || 2;
+    const dropWordMinLines = cfg.dropWordMinLines || 4; // D-160
     while (i < out.length) {
       let w = 0;
       let lineWords = [];
@@ -14339,7 +14365,7 @@ function readConfig(imudRaw, settings) {
     endPrefix: String(g('en-line-prefix', 'הערת סיום -')),
     dropWordMode: String(g('drop-word-mode', 'window')),
     dropWordCount: n('drop-word-count', 1),
-    dropWordMinLines: n('drop-word-min-lines', 2),
+    dropWordMinLines: n('drop-word-min-lines', 4), // D-160: ברירת המחדל 4 (נקרא מ-first-word-threshold-lines)
     avoidRunt: b('avoid-runt-word', true),
     autoSimanH2: b('h2-auto-siman', true),
     resetSimanOnH1: b('h2-reset-siman', true),
@@ -39238,7 +39264,7 @@ const DISPOSITIONS = {
   // ============ מילה ראשונה ============
   'drop-word-mode': { kind: 'mapped', to: 'first-word-mode', transform: (v) => ({ 'window': 'drop', 'drop': 'drop', 'inline': 'inline', 'bold': 'bold', 'none': 'none' }[v] || 'drop'), reason: 'window ⇒ drop (אותו מנגנון חלון)' },
   'drop-word-count': { kind: 'mapped', to: 'first-word-length', transform: parseInt },
-  'drop-word-min-lines': { kind: 'mapped', to: 'first-word-threshold-lines', transform: parseInt, reason: 'המקור 2; RED 3 — הייבוא משחזר את המקור' },
+  'drop-word-min-lines': { kind: 'ui-state', reason: 'D-160: הסף נקבע בהכרעת משתמש (ברירת מחדל 4, בלוח: first-word-threshold-lines) — ערך המקור (2) אינו מיובא, כדי ששכבת ברירות המחדל תישאר אחת (D-131)' },
   'font-first-word': { kind: 'mapped', to: 'first-word-font', transform: firstFamily, reason: 'S4.5: מפתח חדש ב-RED (היה חסר)' },
   'size-first-word': { kind: 'mapped', to: 'first-word-size-em', transform: parseFloat, reason: 'S4.5: מפתח חדש ב-RED (היה כפול 2 מוקשה)' },
 
