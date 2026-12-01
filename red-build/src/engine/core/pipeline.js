@@ -302,7 +302,10 @@ function _typesetCore(rawText, settingsIn, env = {}) {
     shapingProvider = createShapingProvider({
       runtime: shapedRuntime,
       direction: 'rtl',
-      defaultFamily: settings['body-font'] || null
+      defaultFamily: settings['body-font'] || null,
+      ...(env.shapeMemoSeed !== undefined ? { memoSeed: env.shapeMemoSeed } : {}),
+      ...(env.shapeMemoSampleRate !== undefined ? { memoSampleRate: env.shapeMemoSampleRate } : {}),
+      ...(env.shapeMemoRunSampleRate !== undefined ? { memoRunSampleRate: env.shapeMemoRunSampleRate } : {})
     });
     eventLog.emit('measure', 'shaped-measurement-active', {
       impl: 'shaped-v1', direction: 'rtl', defaultFamily: settings['body-font'] || null

@@ -95,7 +95,12 @@ function createShapingProvider(options = {}) {
     }
   });
 
-  const shaper = runtime.createShaper(fontResolver);
+  const shaperOptions = {};
+  if (options.memoSeed !== undefined) shaperOptions.memoSeed = options.memoSeed;
+  if (options.memoSampleRate !== undefined) shaperOptions.memoSampleRate = options.memoSampleRate;
+  if (options.memoRunSampleRate !== undefined) shaperOptions.memoRunSampleRate = options.memoRunSampleRate;
+  if (options.disableMemo !== undefined) shaperOptions.disableMemo = options.disableMemo;
+  const shaper = runtime.createShaper(fontResolver, shaperOptions);
   if (!shaper || typeof shaper.shapeTextItemPlan !== 'function') {
     fail('invalid-shaper', 'runtime.createShaper did not return a usable shaper');
   }
@@ -326,7 +331,10 @@ function createShapingProvider(options = {}) {
     noteLineShaped,
     noteWordAdjusted,
     noteLinesRebroken,
-    stats: () => Object.freeze({ ...stats })
+    stats: () => Object.freeze({
+      ...stats,
+      memo: typeof shaper.getMemoStats === 'function' ? shaper.getMemoStats() : null
+    })
   });
 }
 

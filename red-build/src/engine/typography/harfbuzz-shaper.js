@@ -5,6 +5,8 @@
 
 const { sha256Hex } = require('../assets/hash256');
 const { createShapedRun, createShapedRunFromTyped, SHAPED_RUN_CONTRACT_VERSION, getVerifyImmutability } = require('./shaped-run');
+const { createShapeMemo, canSplitRunOnSpace } = require('./shape-memo');
+const { glyphRangeLoHi } = require('./run-glyph-index');
 
 const SHAPED_TEXT_ITEM_VERSION = 'shaped-text-item-v1';
 const MAX_HARFBUZZ_CLUSTER = 0xFFFFFFFF;
@@ -391,9 +393,9 @@ function createHarfBuzzShaper(options = {}) {
       fail('font-units-per-em-mismatch', 'Planned font UPEM differs from FontResolver parsed metrics');
     }
 
-    const cacheKey = JSON.stringify([
-      fontSpec.fontId, fontSpec.sourceHash, fontSpec.faceIndex, fontSpec.variationAxes
-    ]);
+    const cacheKey = fontSpec.variationAxes.length
+      ? JSON.stringify([fontSpec.fontId, fontSpec.sourceHash, fontSpec.faceIndex, fontSpec.variationAxes])
+      : fontSpec.fontId + '|' + fontSpec.sourceHash + '|' + fontSpec.faceIndex;
     const cached = fontCache.get(cacheKey);
     if (cached) return cached;
 
@@ -421,20 +423,64 @@ function createHarfBuzzShaper(options = {}) {
     // the layout boundary after the line-breaker has consumed these advances.
     font.setScale(face.upem, face.upem);
     if (variations.length) font.setVariations(variations);
-    const instance = { blob, face, font, sourceHash: fontSpec.sourceHash, extentsByGid: new Map() };
+    const instance = {
+      blob, face, font, bytes,
+      sourceHash: fontSpec.sourceHash,
+      faceIndex: fontSpec.faceIndex,
+      upem: face.upem,
+      extentsByGid: new Map(),
+      // טבלה שטוחה ממופה לפי GID (0=לא נמדד, 1=קיים, 2=null) — O(1) בלי Map.get ובלי אחסון פר-מילה
+      cbCap: 0,
+      cbState: new Uint8Array(0),
+      cbX0: new Float64Array(0),
+      cbY0: new Float64Array(0),
+      cbX1: new Float64Array(0),
+      cbY1: new Float64Array(0),
+      splitByScript: new Map()
+    };
     fontCache.set(cacheKey, instance);
     return instance;
   }
 
-  /** **T6.1 (01.12):** controlBounds ממוזכר לכל (גופן, GID) — glyphExtents
-   * הוא פונקציה טהורה של הגופן והגליף; אובייקט התוצאה המנוֹרמל משותף
-   * לכל הגליפים עם אותו GID (ערכים זהים; זהות-אובייקט בלתי-נצפית). */
+  function ensureCbCapacity(instance, gid) {
+    if (gid < instance.cbCap) return;
+    let next = instance.cbCap || 1024;
+    while (next <= gid) next *= 2;
+    const st = new Uint8Array(next); st.set(instance.cbState); instance.cbState = st;
+    const x0 = new Float64Array(next); x0.set(instance.cbX0); instance.cbX0 = x0;
+    const y0 = new Float64Array(next); y0.set(instance.cbY0); instance.cbY0 = y0;
+    const x1 = new Float64Array(next); x1.set(instance.cbX1); instance.cbX1 = x1;
+    const y1 = new Float64Array(next); y1.set(instance.cbY1); instance.cbY1 = y1;
+    instance.cbCap = next;
+  }
+
+  /** **B-05:** מטמון פר-גופן להכרעה האם מותר לפצל על רווח ASCII (' ') עבור כתב נתון. */
+  function canSplitFor(instance, script) {
+    let ok = instance.splitByScript.get(script);
+    if (ok === undefined) {
+      ok = canSplitRunOnSpace(instance.bytes, script);
+      instance.splitByScript.set(script, ok);
+    }
+    return ok;
+  }
+
+  /** **T6.1 (01.12) + B-05:** controlBounds ממוזכר לכל (גופן, GID) במערכים שטוחים לפי GID. */
   function controlBoundsForGid(instance, gid) {
-    const cached = instance.extentsByGid.get(gid);
-    if (cached !== undefined) return cached;
+    if (gid < instance.cbCap && instance.cbState[gid] !== 0) {
+      return instance.cbState[gid] === 1;
+    }
+    ensureCbCapacity(instance, gid);
     const bounds = normalizeExtents(instance.font.glyphExtents(gid), gid);
-    instance.extentsByGid.set(gid, bounds);
-    return bounds;
+    if (bounds != null) {
+      instance.cbState[gid] = 1;
+      instance.cbX0[gid] = bounds.xMin;
+      instance.cbY0[gid] = bounds.yMin;
+      instance.cbX1[gid] = bounds.xMax;
+      instance.cbY1[gid] = bounds.yMax;
+      return true;
+    }
+    instance.cbState[gid] = 2;
+    return false;
   }
 
   // **T6.1 (01.12):** Buffer משומש בין ריצות — reset() לפני כל שימוש מחזיר
@@ -444,141 +490,193 @@ function createHarfBuzzShaper(options = {}) {
   // זהה לפני/אחרי על very_long (סוללת T-04).
   let _reusableBuffer = null;
 
-  function shapeRun(planRun, plan) {
-    const instance = resolveFontInstance(planRun.font);
-    // **T6.1 (01.12):** שני מערכים מקבילים במקום מערך אובייקטי {codePoint,
-    // cluster} — אותם ערכים בדיוק, בלי ~3.4M אובייקטי ביניים לספר.
-    // **T6.1 phase-2 (01.12):** הגרפמות מועברות הלאה כ-SoA (gStarts/gEnds/
-    // gTexts) — createShapedRunFromTyped מייצר ShapedRun v2 ישירות, בלי
-    // אובייקטי-גליף קבועים כלל (אותם ערכים, אותו סדר, אותם קודי כשל).
-    const inputCodepoints = [];
-    const inputClusters = [];
-    const graphemeCount = planRun.graphemes.length;
-    const gStarts = new Int32Array(graphemeCount);
-    const gEnds = new Int32Array(graphemeCount);
-    const gTexts = new Array(graphemeCount);
-    const graphemeStarts = [];
-    for (let gi = 0; gi < graphemeCount; gi++) {
-      const grapheme = planRun.graphemes[gi];
-      graphemeStarts.push(grapheme.start);
-      gStarts[gi] = grapheme.start;
-      gEnds[gi] = grapheme.end;
-      gTexts[gi] = grapheme.text;
+  // **B-05:** מטמון עיצוב ברמת המילה פר-shaper (פר-typeset) עם תעודת שקילות דטרמיניסטית.
+  const shapeMemo = options.disableMemo === true
+    ? null
+    : createShapeMemo({
+        seed: options.memoSeed,
+        sampleRate: options.memoSampleRate,
+        runSampleRate: options.memoRunSampleRate
+      });
+
+  function formatTagValues(list) {
+    if (!list || !list.length) return '';
+    let s = list[0].tag + '=' + list[0].value;
+    for (let i = 1; i < list.length; i++) s += ',' + list[i].tag + '=' + list[i].value;
+    return s;
+  }
+
+  function hasGraphemeStart(gStarts, gLo, gHi, target) {
+    let lo = gLo;
+    let hi = gHi - 1;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      const v = gStarts[mid];
+      if (v === target) return true;
+      if (v < target) lo = mid + 1;
+      else hi = mid - 1;
     }
-    const allowedStarts = new Set(graphemeStarts);
+    return false;
+  }
+
+  function lowerBoundStarts(gStarts, target) {
+    let lo = 0;
+    let hi = gStarts.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (gStarts[mid] < target) lo = mid + 1;
+      else hi = mid;
+    }
+    return lo;
+  }
+
+  // מערכי טיוטה משותפים לפיצול ריצה — מתאפסים מיד אחרי ההרכבה כדי לא להחזיק מצביעים ב-GC
+  const _pieceLo = [];
+  const _pieceHi = [];
+  const _pieceStart = [];
+  const _pieceText = [];
+  const _pieceHits = [];
+
+  /**
+   * עיצוב HarfBuzz חי של פרוסת טקסט [gLo, gHi) (מילה או ריצה שלמה) ביחידות הגופן,
+   * עם clusters יחסיים לתחילת הפרוסה (`sliceStart`) כדי לאפשר אחסון ושימוש-חוזר
+   * בלתי-תלוי במיקום ובגודל גופן. משמר את כל בדיקות השלמות וקודי הכשל המקוריים.
+   */
+  function shapeSliceFresh(instance, sliceText, sliceStart, gStarts, gEnds, gLo, gHi, direction, script, language, bot, eot, featuresSpec, upem) {
+    const inputCodepoints = [];
+    const inputAbsClusters = [];
     let offset = 0;
-    let graphemeIndex = 0;
-    while (offset < planRun.text.length) {
-      const absoluteOffset = planRun.sourceRange.start + offset;
-      while (graphemeIndex + 1 < planRun.graphemes.length &&
-          absoluteOffset >= planRun.graphemes[graphemeIndex].end) graphemeIndex++;
-      const codePoint = planRun.text.codePointAt(offset);
+    let gi = gLo;
+    while (offset < sliceText.length) {
+      const absoluteOffset = sliceStart + offset;
+      while (gi + 1 < gHi && absoluteOffset >= gEnds[gi]) gi++;
+      const codePoint = sliceText.codePointAt(offset);
       if (codePoint >= 0xD800 && codePoint <= 0xDFFF) {
         fail('invalid-plan-utf16', 'TextItemShapingPlan contains an unpaired surrogate in a shaping run');
       }
-      const cluster = graphemeStarts[graphemeIndex];
-      if (cluster > MAX_HARFBUZZ_CLUSTER) {
+      const absCluster = gStarts[gi];
+      if (absCluster > MAX_HARFBUZZ_CLUSTER) {
         fail('harfbuzz-cluster-domain-overflow', 'Document UTF-16 offset exceeds HarfBuzz uint32 cluster domain');
       }
       inputCodepoints.push(codePoint);
-      inputClusters.push(cluster);
+      inputAbsClusters.push(absCluster);
       offset += codePoint > 0xFFFF ? 2 : 1;
     }
-    if (!inputCodepoints.length || inputClusters[0] !== planRun.sourceRange.start) {
+    if (!inputCodepoints.length || inputAbsClusters[0] !== sliceStart) {
       fail('invalid-plan-codepoint-map', 'Shaping run does not begin with its first canonical grapheme cluster');
     }
 
-    // **T6.1 (01.12):** שימוש-חוזר רק כש-reset() קיים ב-runtime (בפינות
-    // הפקודה — harfbuzzjs 1.6.4 הנעול — קיים תמיד); בלי reset — Buffer חדש
-    // לכל ריצה, בדיוק כמו ההתנהגות המקורית (אין שימוש-חוזר בלי איפוס).
+    // **T6.1 (01.12):** שימוש-חוזר רק כש-reset() קיים ב-runtime.
     if (_reusableBuffer && typeof _reusableBuffer.reset === 'function') {
       _reusableBuffer.reset();
     } else {
       _reusableBuffer = new hb.Buffer();
     }
     const buffer = _reusableBuffer;
-    for (let i = 0; i < inputCodepoints.length; i++) buffer.add(inputCodepoints[i], inputClusters[i]);
-    buffer.setDirection(planRun.direction === 'rtl' ? hb.Direction.RTL : hb.Direction.LTR);
-    buffer.setScript(planRun.script);
-    buffer.setLanguage(planRun.language);
+    for (let i = 0; i < inputCodepoints.length; i++) buffer.add(inputCodepoints[i], inputAbsClusters[i]);
+    const isRtl = direction === 'rtl';
+    buffer.setDirection(isRtl ? hb.Direction.RTL : hb.Direction.LTR);
+    buffer.setScript(script);
+    buffer.setLanguage(language);
     buffer.setClusterLevel(hb.ClusterLevel.MONOTONE_CHARACTERS);
     let flags = hb.BufferFlag.DEFAULT;
-    if (planRun.bot) flags |= hb.BufferFlag.BOT;
-    if (planRun.eot) flags |= hb.BufferFlag.EOT;
+    if (bot) flags |= hb.BufferFlag.BOT;
+    if (eot) flags |= hb.BufferFlag.EOT;
     buffer.setFlags(flags);
 
-    const features = planRun.features.map((feature) => new hb.Feature(feature.tag, feature.value));
-    hb.shape(instance.font, buffer, features);
+    const hbFeatures = featuresSpec.map((feature) => new hb.Feature(feature.tag, feature.value));
+    hb.shape(instance.font, buffer, hbFeatures);
     const infos = buffer.getGlyphInfos();
     const positions = buffer.getGlyphPositions();
     if (!Array.isArray(infos) || !Array.isArray(positions) || !infos.length || infos.length !== positions.length) {
       fail('invalid-harfbuzz-output', 'HarfBuzz returned an empty or inconsistent glyph/position sequence');
     }
 
-    const outputClusters = infos.map((info) => Number(info.cluster));
-    for (const cluster of outputClusters) {
-      if (!Number.isSafeInteger(cluster) || !allowedStarts.has(cluster)) {
-        fail('invalid-output-cluster', 'HarfBuzz output cluster is not a canonical EGC start: ' + cluster);
+    const n = infos.length;
+    const relCl = new Uint32Array(n);
+    for (let i = 0; i < n; i++) {
+      const absCl = Number(infos[i].cluster);
+      if (!Number.isSafeInteger(absCl) || absCl < sliceStart || !hasGraphemeStart(gStarts, gLo, gHi, absCl)) {
+        fail('invalid-output-cluster', 'HarfBuzz output cluster is not a canonical EGC start: ' + absCl);
       }
+      relCl[i] = absCl - sliceStart;
     }
-    for (let i = 1; i < outputClusters.length; i++) {
-      const monotone = planRun.direction === 'rtl'
-        ? outputClusters[i] <= outputClusters[i - 1]
-        : outputClusters[i] >= outputClusters[i - 1];
+    for (let i = 1; i < n; i++) {
+      const monotone = isRtl ? relCl[i] <= relCl[i - 1] : relCl[i] >= relCl[i - 1];
       if (!monotone) fail('non-monotone-glyph-clusters', 'HarfBuzz output clusters violate MONOTONE_CHARACTERS');
     }
-
-    const sortedStarts = Array.from(new Set(outputClusters)).sort((a, b) => a - b);
-    if (sortedStarts[0] !== planRun.sourceRange.start) {
+    const minRelCl = isRtl ? relCl[n - 1] : relCl[0];
+    if (minRelCl !== 0) {
       fail('incomplete-shaped-source-prefix',
         'HarfBuzz emitted no cluster for the beginning of the shaping run; source mapping cannot be inferred safely');
     }
 
-    // **T6.1 phase-2 (01.12):** מרשלינג ישיר ל-SoA — אותן בדיקות, אותם קודי
-    // כשל ואותו סדר אימות כמו קודם, אבל בלי ~10M אובייקטי-גליף קבועים.
-    const n = infos.length;
-    const outGids = new Int32Array(n);
-    const outClustersArr = new Int32Array(n);
-    const outXAdv = new Float64Array(n);
-    const outYAdv = new Float64Array(n);
-    const outXOff = new Float64Array(n);
-    const outYOff = new Float64Array(n);
-    const outFlags = new Int32Array(n);
-    const cbValid = new Uint8Array(n);
-    const cbXMin = new Float64Array(n), cbYMin = new Float64Array(n), cbXMax = new Float64Array(n), cbYMax = new Float64Array(n);
-    const ibValid = new Uint8Array(n);
-    const ibXMin = new Float64Array(n), ibYMin = new Float64Array(n), ibXMax = new Float64Array(n), ibYMax = new Float64Array(n);
-
-    const diagnostics = [];
-    for (let index = 0; index < n; index++) {
-      const info = infos[index];
-      const position = positions[index];
+    let maxGid = 0;
+    let allIntPos = true;
+    let hasYA = false, hasXO = false, hasYO = false, hasFl = false;
+    const tmpGids = new Array(n);
+    const tmpXA = new Array(n);
+    const tmpYA = new Array(n);
+    const tmpXO = new Array(n);
+    const tmpYO = new Array(n);
+    const tmpFl = new Array(n);
+    for (let i = 0; i < n; i++) {
+      const info = infos[i];
+      const pos = positions[i];
       const gid = requireInteger(Number(info.codepoint), 1, 'missing-glyph-coverage', 'HarfBuzz GID (.notdef is not valid coverage)');
-      const controlBounds = controlBoundsForGid(instance, gid);
-      const inkBounds = typeof inkBoundsProvider === 'function'
-        ? inkBoundsProvider({
-            font: instance.font, face: instance.face, fontId: planRun.font.fontId,
-            sourceHash: planRun.font.sourceHash, faceIndex: planRun.font.faceIndex,
-            variationAxes: planRun.font.variationAxes, gid
-          })
-        : null;
+      const xa = requireFinite(Number(pos.xAdvance), 'invalid-harfbuzz-position', 'xAdvance');
+      const ya = requireFinite(Number(pos.yAdvance), 'invalid-harfbuzz-position', 'yAdvance');
+      const xo = requireFinite(Number(pos.xOffset), 'invalid-harfbuzz-position', 'xOffset');
+      const yo = requireFinite(Number(pos.yOffset), 'invalid-harfbuzz-position', 'yOffset');
+      const fl = requireInteger(Number(info.flags || 0), 0, 'invalid-harfbuzz-glyph-flags', 'glyph flags');
+      if (gid > maxGid) maxGid = gid;
+      if (ya !== 0) hasYA = true;
+      if (xo !== 0) hasXO = true;
+      if (yo !== 0) hasYO = true;
+      if (fl !== 0) hasFl = true;
+      if (allIntPos && ((xa | 0) !== xa || (ya | 0) !== ya || (xo | 0) !== xo || (yo | 0) !== yo)) {
+        allIntPos = false;
+      }
+      tmpGids[i] = gid;
+      tmpXA[i] = xa;
+      tmpYA[i] = ya;
+      tmpXO[i] = xo;
+      tmpYO[i] = yo;
+      tmpFl[i] = fl;
+      // חימום מטמון controlBounds שטוח לפי GID פעם אחת (ללא שמירת מערכי cb במטמון המילים)
+      controlBoundsForGid(instance, gid);
+    }
+
+    const gids = maxGid <= 0xFFFF ? new Uint16Array(n) : new Uint32Array(n);
+    const PosArr = allIntPos ? Int32Array : Float64Array;
+    const adv = new PosArr(n);
+    const yAdv = hasYA ? new PosArr(n) : null;
+    const dx = hasXO ? new PosArr(n) : null;
+    const dy = hasYO ? new PosArr(n) : null;
+    const outFlags = hasFl ? new Int32Array(n) : null;
+    for (let i = 0; i < n; i++) {
+      gids[i] = tmpGids[i];
+      adv[i] = tmpXA[i];
+      if (hasYA) yAdv[i] = tmpYA[i];
+      if (hasXO) dx[i] = tmpXO[i];
+      if (hasYO) dy[i] = tmpYO[i];
+      if (hasFl) outFlags[i] = tmpFl[i];
+    }
+    return { gids, adv, yAdv, dx, dy, flags: outFlags, cl: relCl, upem };
+  }
+
+  function fillInkBounds(instance, planRun, outGids, ibValid, ibXMin, ibYMin, ibXMax, ibYMax) {
+    const n = outGids.length;
+    for (let index = 0; index < n; index++) {
+      const gid = outGids[index];
+      const inkBounds = inkBoundsProvider({
+        font: instance.font, face: instance.face, fontId: planRun.font.fontId,
+        sourceHash: planRun.font.sourceHash, faceIndex: planRun.font.faceIndex,
+        variationAxes: planRun.font.variationAxes, gid
+      });
       if (requireInkBounds && inkBounds == null) {
         fail('ink-bounds-unavailable',
           'A required tight ink-bounds provider returned no bounds for font ' + planRun.font.fontId + ', GID ' + gid);
-      }
-      outGids[index] = gid;
-      outClustersArr[index] = outputClusters[index];
-      outXAdv[index] = requireFinite(Number(position.xAdvance), 'invalid-harfbuzz-position', 'xAdvance');
-      outYAdv[index] = requireFinite(Number(position.yAdvance), 'invalid-harfbuzz-position', 'yAdvance');
-      outXOff[index] = requireFinite(Number(position.xOffset), 'invalid-harfbuzz-position', 'xOffset');
-      outYOff[index] = requireFinite(Number(position.yOffset), 'invalid-harfbuzz-position', 'yOffset');
-      outFlags[index] = requireInteger(Number(info.flags || 0), 0, 'invalid-harfbuzz-glyph-flags', 'glyph flags');
-      if (controlBounds != null) {
-        cbValid[index] = 1;
-        cbXMin[index] = controlBounds.xMin;
-        cbYMin[index] = controlBounds.yMin;
-        cbXMax[index] = controlBounds.xMax;
-        cbYMax[index] = controlBounds.yMax;
       }
       if (inkBounds != null) {
         ibValid[index] = 1;
@@ -588,6 +686,304 @@ function createHarfBuzzShaper(options = {}) {
         ibYMax[index] = inkBounds.yMax;
       }
     }
+  }
+
+  function shapeRun(planRun, plan) {
+    const instance = resolveFontInstance(planRun.font);
+    // **T6.1 phase-2 + B-05:** הגרפמות מועברות כ-SoA (gStarts/gEnds/gTexts);
+    // מילות הריצה נשלפות מ-shapeMemo ביחידות הגופן ומורכבות ישירות ל-SoA
+    // של createShapedRunFromTyped.
+    let gStarts, gEnds, gTexts, graphemeCount;
+    if (planRun._typedGraphemes) {
+      gStarts = planRun._typedGraphemes.gStarts;
+      gEnds = planRun._typedGraphemes.gEnds;
+      gTexts = planRun._typedGraphemes.gTexts;
+      graphemeCount = gStarts.length;
+    } else {
+      graphemeCount = planRun.graphemes.length;
+      gStarts = new Int32Array(graphemeCount);
+      gEnds = new Int32Array(graphemeCount);
+      gTexts = new Array(graphemeCount);
+      for (let gi = 0; gi < graphemeCount; gi++) {
+        const grapheme = planRun.graphemes[gi];
+        gStarts[gi] = grapheme.start;
+        gEnds[gi] = grapheme.end;
+        gTexts[gi] = grapheme.text;
+      }
+    }
+
+    const runStart = planRun.sourceRange.start;
+    const isRtl = planRun.direction === 'rtl';
+    const upem = planRun.font.unitsPerEm;
+    const featStr = formatTagValues(planRun.features);
+    const varStr = formatTagValues(planRun.font.variationAxes);
+
+    // **B-05:** פיצול על רווח ASCII (' ') מותר רק כשטבלאות הגופן לכתב הפעיל
+    // נקיות מאינטראקציה סביב גליף הרווח (canSplitFor). אחרת מעצבים וממזכרים
+    // את הריצה כיחידה שלמה (שומר קרנינג סביב רווח, כגון Sgula-Regular).
+    const allowSplit = shapeMemo !== null &&
+      graphemeCount > 1 &&
+      planRun.text.indexOf(' ') !== -1 &&
+      canSplitFor(instance, planRun.script);
+
+    let outGids, outClustersArr, outXAdv, outYAdv, outXOff, outYOff, outFlags;
+    let cbValid, cbXMin, cbYMin, cbXMax, cbYMax;
+
+    if (allowSplit) {
+      // פיצול בגבולות גרפמה מדויקים של רווח ASCII יחיד (' ') על מערכי טיוטה משותפים
+      _pieceLo.length = 0;
+      _pieceHi.length = 0;
+      _pieceStart.length = 0;
+      _pieceText.length = 0;
+      _pieceHits.length = 0;
+      const runText = planRun.text;
+      let i = 0;
+      while (i < graphemeCount) {
+        if (gTexts[i] === ' ') {
+          _pieceLo.push(i);
+          _pieceHi.push(i + 1);
+          _pieceStart.push(gStarts[i]);
+          _pieceText.push(' ');
+          i++;
+        } else {
+          const lo = i;
+          while (i < graphemeCount && gTexts[i] !== ' ') i++;
+          const st = gStarts[lo];
+          const en = gEnds[i - 1];
+          _pieceLo.push(lo);
+          _pieceHi.push(i);
+          _pieceStart.push(st);
+          _pieceText.push(runText.slice(st - runStart, en - runStart));
+        }
+      }
+
+      const m = _pieceLo.length;
+      if (m > 1) {
+        const fontHash = planRun.font.sourceHash;
+        const faceIndex = planRun.font.faceIndex;
+        const dir = planRun.direction;
+        const script = planRun.script;
+        const lang = planRun.language;
+        const verifier = shapeMemo.verifier;
+        // דליים לפי הקשר נשלפים פעם אחת לריצה — אפס חיבורי מחרוזות ואפס הקצאות לכל מילה
+        const midBucket = shapeMemo.getBucket(fontHash, faceIndex, varStr, featStr, dir, script, lang, '--');
+        const firstBucket = planRun.bot
+          ? shapeMemo.getBucket(fontHash, faceIndex, varStr, featStr, dir, script, lang, 'B-')
+          : midBucket;
+        const lastBucket = planRun.eot
+          ? shapeMemo.getBucket(fontHash, faceIndex, varStr, featStr, dir, script, lang, '-E')
+          : midBucket;
+        let midSpaceHit = midBucket.get(' ');
+
+        let totalGlyphs = 0;
+        for (let k = 0; k < m; k++) {
+          const isFirst = k === 0;
+          const isLast = k === m - 1;
+          const pText = _pieceText[k];
+          let hit;
+          if (!isFirst && !isLast && pText === ' ' && midSpaceHit !== undefined) {
+            hit = midSpaceHit;
+            shapeMemo.noteHit();
+            if (verifier && verifier.sample()) {
+              verifier.compare(hit, shapeSliceFresh(
+                instance, pText, _pieceStart[k], gStarts, gEnds, _pieceLo[k], _pieceHi[k],
+                dir, script, lang, false, false, planRun.features, upem
+              ), { fontHash: fontHash.slice(0, 16), script, dir, edge: '--', text: pText });
+            }
+          } else {
+            const bucket = isFirst ? firstBucket : (isLast ? lastBucket : midBucket);
+            hit = bucket.get(pText);
+            if (hit !== undefined) {
+              shapeMemo.noteHit();
+              if (verifier && verifier.sample()) {
+                const pBot = isFirst ? planRun.bot : false;
+                const pEot = isLast ? planRun.eot : false;
+                verifier.compare(hit, shapeSliceFresh(
+                  instance, pText, _pieceStart[k], gStarts, gEnds, _pieceLo[k], _pieceHi[k],
+                  dir, script, lang, pBot, pEot, planRun.features, upem
+                ), { fontHash: fontHash.slice(0, 16), script, dir, edge: (pBot ? 'B' : '-') + (pEot ? 'E' : '-'), text: pText });
+              }
+            } else {
+              const pBot = isFirst ? planRun.bot : false;
+              const pEot = isLast ? planRun.eot : false;
+              hit = shapeSliceFresh(
+                instance, pText, _pieceStart[k], gStarts, gEnds, _pieceLo[k], _pieceHi[k],
+                dir, script, lang, pBot, pEot, planRun.features, upem
+              );
+              shapeMemo.noteMiss(bucket, pText, hit);
+              if (bucket === midBucket && pText === ' ') midSpaceHit = hit;
+            }
+          }
+          _pieceHits.push(hit);
+          totalGlyphs += hit.gids.length;
+        }
+
+        outGids = new Int32Array(totalGlyphs);
+        outClustersArr = new Int32Array(totalGlyphs);
+        outXAdv = new Float64Array(totalGlyphs);
+        outYAdv = new Float64Array(totalGlyphs);
+        outXOff = new Float64Array(totalGlyphs);
+        outYOff = new Float64Array(totalGlyphs);
+        outFlags = new Int32Array(totalGlyphs);
+        cbValid = new Uint8Array(totalGlyphs);
+        cbXMin = new Float64Array(totalGlyphs);
+        cbYMin = new Float64Array(totalGlyphs);
+        cbXMax = new Float64Array(totalGlyphs);
+        cbYMax = new Float64Array(totalGlyphs);
+
+        const instCbState = instance.cbState;
+        const instCbX0 = instance.cbX0;
+        const instCbY0 = instance.cbY0;
+        const instCbX1 = instance.cbX1;
+        const instCbY1 = instance.cbY1;
+
+        let outIdx = 0;
+        for (let step = 0; step < m; step++) {
+          const k = isRtl ? (m - 1 - step) : step;
+          const hit = _pieceHits[k];
+          const baseStart = _pieceStart[k];
+          const hn = hit.gids.length;
+          const hGids = hit.gids;
+          const hCl = hit.cl;
+          const hAdv = hit.adv;
+          const hYAdv = hit.yAdv;
+          const hDx = hit.dx;
+          const hDy = hit.dy;
+          const hFl = hit.flags;
+          for (let j = 0; j < hn; j++, outIdx++) {
+            const gid = hGids[j];
+            outGids[outIdx] = gid;
+            outClustersArr[outIdx] = baseStart + hCl[j];
+            outXAdv[outIdx] = hAdv[j];
+            if (hYAdv !== null) outYAdv[outIdx] = hYAdv[j];
+            if (hDx !== null) outXOff[outIdx] = hDx[j];
+            if (hDy !== null) outYOff[outIdx] = hDy[j];
+            if (hFl !== null) outFlags[outIdx] = hFl[j];
+            if (instCbState[gid] === 1) {
+              cbValid[outIdx] = 1;
+              cbXMin[outIdx] = instCbX0[gid];
+              cbYMin[outIdx] = instCbY0[gid];
+              cbXMax[outIdx] = instCbX1[gid];
+              cbYMax[outIdx] = instCbY1[gid];
+            }
+          }
+        }
+        _pieceLo.length = 0;
+        _pieceHi.length = 0;
+        _pieceStart.length = 0;
+        _pieceText.length = 0;
+        _pieceHits.length = 0;
+        shapeMemo.noteSplitRun();
+
+        // **תעודת שקילות ברמת הריצה:** דגימה דטרמיניסטית משווה את ההרכבה
+        // המפוצלת ישירות מול עיצוב HarfBuzz מלא (לא מפוצל) של הריצה כולה.
+        if (verifier && verifier.sampleRun()) {
+          const whole = shapeSliceFresh(
+            instance, planRun.text, runStart, gStarts, gEnds, 0, graphemeCount,
+            dir, script, lang, planRun.bot, planRun.eot, planRun.features, upem
+          );
+          const wn = whole.gids.length;
+          const wCl = new Int32Array(wn);
+          for (let j = 0; j < wn; j++) wCl[j] = runStart + whole.cl[j];
+          verifier.compareRun(
+            { gids: outGids, clustersArr: outClustersArr, xAdv: outXAdv, yAdv: outYAdv, xOff: outXOff, yOff: outYOff, flags: outFlags },
+            { gids: whole.gids, clustersArr: wCl, xAdv: whole.adv, yAdv: whole.yAdv, xOff: whole.dx, yOff: whole.dy, flags: whole.flags },
+            { fontId: planRun.font.fontId, script, dir, runId: planRun.id, pieceCount: m }
+          );
+        }
+      } else {
+        _pieceLo.length = 0;
+        _pieceHi.length = 0;
+        _pieceStart.length = 0;
+        _pieceText.length = 0;
+        _pieceHits.length = 0;
+      }
+    }
+
+    if (!outGids) {
+      const edge = (planRun.bot ? 'B' : '-') + (planRun.eot ? 'E' : '-');
+      let hit;
+      if (shapeMemo !== null) {
+        const bucket = shapeMemo.getBucket(
+          planRun.font.sourceHash, planRun.font.faceIndex, varStr, featStr,
+          planRun.direction, planRun.script, planRun.language, edge
+        );
+        hit = bucket.get(planRun.text);
+        if (hit !== undefined) {
+          shapeMemo.noteHit();
+          if (shapeMemo.verifier && shapeMemo.verifier.sample()) {
+            shapeMemo.verifier.compare(hit, shapeSliceFresh(
+              instance, planRun.text, runStart, gStarts, gEnds, 0, graphemeCount,
+              planRun.direction, planRun.script, planRun.language,
+              planRun.bot, planRun.eot, planRun.features, upem
+            ), { fontHash: planRun.font.sourceHash.slice(0, 16), script: planRun.script, dir: planRun.direction, edge, text: planRun.text });
+          }
+        } else {
+          hit = shapeSliceFresh(
+            instance, planRun.text, runStart, gStarts, gEnds, 0, graphemeCount,
+            planRun.direction, planRun.script, planRun.language,
+            planRun.bot, planRun.eot, planRun.features, upem
+          );
+          shapeMemo.noteMiss(bucket, planRun.text, hit);
+        }
+        shapeMemo.noteWholeRun();
+      } else {
+        hit = shapeSliceFresh(
+          instance, planRun.text, runStart, gStarts, gEnds, 0, graphemeCount,
+          planRun.direction, planRun.script, planRun.language,
+          planRun.bot, planRun.eot, planRun.features, upem
+        );
+      }
+
+      const n = hit.gids.length;
+      outGids = new Int32Array(n);
+      outClustersArr = new Int32Array(n);
+      outXAdv = new Float64Array(n);
+      outYAdv = new Float64Array(n);
+      outXOff = new Float64Array(n);
+      outYOff = new Float64Array(n);
+      outFlags = new Int32Array(n);
+      cbValid = new Uint8Array(n);
+      cbXMin = new Float64Array(n);
+      cbYMin = new Float64Array(n);
+      cbXMax = new Float64Array(n);
+      cbYMax = new Float64Array(n);
+      const hYAdv = hit.yAdv;
+      const hDx = hit.dx;
+      const hDy = hit.dy;
+      const hFl = hit.flags;
+      const instCbState = instance.cbState;
+      const instCbX0 = instance.cbX0;
+      const instCbY0 = instance.cbY0;
+      const instCbX1 = instance.cbX1;
+      const instCbY1 = instance.cbY1;
+      for (let i = 0; i < n; i++) {
+        const gid = hit.gids[i];
+        outGids[i] = gid;
+        outClustersArr[i] = runStart + hit.cl[i];
+        outXAdv[i] = hit.adv[i];
+        if (hYAdv !== null) outYAdv[i] = hYAdv[i];
+        if (hDx !== null) outXOff[i] = hDx[i];
+        if (hDy !== null) outYOff[i] = hDy[i];
+        if (hFl !== null) outFlags[i] = hFl[i];
+        if (instCbState[gid] === 1) {
+          cbValid[i] = 1;
+          cbXMin[i] = instCbX0[gid];
+          cbYMin[i] = instCbY0[gid];
+          cbXMax[i] = instCbX1[gid];
+          cbYMax[i] = instCbY1[gid];
+        }
+      }
+    }
+
+    const n = outGids.length;
+    const ibValid = new Uint8Array(n);
+    const ibXMin = new Float64Array(n), ibYMin = new Float64Array(n), ibXMax = new Float64Array(n), ibYMax = new Float64Array(n);
+    if (typeof inkBoundsProvider === 'function') {
+      fillInkBounds(instance, planRun, outGids, ibValid, ibXMin, ibYMin, ibXMax, ibYMax);
+    }
+
+    const diagnostics = [];
     if (!inkBoundsProvider) {
       diagnostics.push(NO_INK_BOUNDS_DIAGNOSTIC);
     }
@@ -663,17 +1059,14 @@ function createHarfBuzzShaper(options = {}) {
     }
     const bot = opts.bot === true;
     const eot = opts.eot === true;
-    // **T6.1 phase-2 (01.12):** סינון הגרפמות על ה-SoA (חיפוש בינארי על רצף
-    // עולה-רצוף) — אותן גרפמות, באותו סדר ובאותם תנאי-כשל, בלי לממש את
-    // חזית ה-v1 (שהיתה מקפיאה ~3.4M אובייקטים חיים בזיכרון).
+    // **T6.1 phase-2 + B-05:** חיפוש בינארי O(log N) על ה-SoA + העברת פרוסת SoA
+    // ישירות ל-shapeRun בלי לבנות אובייקטי ביניים לכל גרפמה.
     const gStarts = run.gStarts;
     const gEnds = run.gEnds;
     const gTexts = run.gTexts;
-    let gLo = 0;
-    let gHi = gStarts.length;
-    while (gLo < gHi && gStarts[gLo] < start) gLo++;
-    let gLast = gLo;
-    while (gLast < gHi && gEnds[gLast] <= end) gLast++;
+    const gLo = lowerBoundStarts(gStarts, start);
+    let gLast = lowerBoundStarts(gStarts, end);
+    while (gLast < gStarts.length && gEnds[gLast] <= end) gLast++;
     const graphemeCount = gLast - gLo;
     if (graphemeCount <= 0 || gStarts[gLo] !== start || gEnds[gLast - 1] !== end) {
       fail('reshape-boundary-not-grapheme',
@@ -682,8 +1075,178 @@ function createHarfBuzzShaper(options = {}) {
     const localStart = start - run.sourceRange.start;
     const localEnd = end - run.sourceRange.start;
     const sliceText = run.text.slice(localStart, localEnd);
+    const reshapedId = run.id + '#reshape:' + start + '-' + end + ':' + (bot ? 'B' : '-') + (eot ? 'E' : '-');
+    const fontSpec = {
+      fontId: run.font.fontId, sourceHash: run.font.sourceHash,
+      faceIndex: run.font.faceIndex, unitsPerEm: run.font.unitsPerEm,
+      // החוזה של ShapedRun שומר את צירי הווריאציה ב-shaping (normalizeFont
+      // אינו מעביר אותם מזהות הגופן) — הריצה המחודשת מקבלת אותם משם.
+      variationAxes: (run.shaping.variationAxes || []).map((v) => ({ tag: v.tag, value: v.value }))
+    };
+    const featuresSpec = run.shaping.features.map((f) => ({ tag: f.tag, value: f.value }));
+
+    // **B-05 נתיב מהיר ל-reshapeRun:** כאשר גופן הכתב נקי מקרנינג/הקשר סביב
+    // רווח (`canSplitFor`) וגבולות הפרוסה יושבים על גבולות מילה/רווח, רק מילת
+    // הקצה הראשונה (אם bot השתנה) והאחרונה (אם eot השתנה) עשויות להשתנות.
+    // אם שתיהן זהות-ביטים ב-shapeMemo לגליפים שכבר קיימים ב-run, כל הגליפים של
+    // הפרוסה נמצאים רצופים ב-run — שולפים subarray אפס-העתקה (ומאמתים בתעודת השקילות).
+    if (shapeMemo !== null &&
+        (gLo === 0 || gTexts[gLo - 1] === ' ' || gTexts[gLo] === ' ') &&
+        (gLast === gStarts.length || gTexts[gLast] === ' ' || gTexts[gLast - 1] === ' ')) {
+      const instance = resolveFontInstance(fontSpec);
+      if (canSplitFor(instance, run.shaping.script)) {
+        const featStr = formatTagValues(featuresSpec);
+        const varStr = formatTagValues(fontSpec.variationAxes);
+        const dir = run.shaping.direction;
+        const script = run.shaping.script;
+        const lang = run.shaping.language;
+        const upem = fontSpec.unitsPerEm;
+        const verifier = shapeMemo.verifier;
+
+        const pieceMatchesParent = (pLo, pHi, pBot, pEot) => {
+          const pStart = gStarts[pLo];
+          const pEnd = gEnds[pHi - 1];
+          const pText = run.text.slice(pStart - run.sourceRange.start, pEnd - run.sourceRange.start);
+          const pEdge = (pBot ? 'B' : '-') + (pEot ? 'E' : '-');
+          const bucket = shapeMemo.getBucket(fontSpec.sourceHash, fontSpec.faceIndex, varStr, featStr, dir, script, lang, pEdge);
+          let hit = bucket.get(pText);
+          if (hit !== undefined) {
+            shapeMemo.noteHit();
+            if (verifier && verifier.sample()) {
+              verifier.compare(hit, shapeSliceFresh(
+                instance, pText, pStart, gStarts, gEnds, pLo, pHi,
+                dir, script, lang, pBot, pEot, featuresSpec, upem
+              ), { fontHash: fontSpec.sourceHash.slice(0, 16), script, dir, edge: pEdge, text: pText });
+            }
+          } else {
+            hit = shapeSliceFresh(
+              instance, pText, pStart, gStarts, gEnds, pLo, pHi,
+              dir, script, lang, pBot, pEot, featuresSpec, upem
+            );
+            shapeMemo.noteMiss(bucket, pText, hit);
+          }
+          const pr = glyphRangeLoHi(run, pStart, pEnd);
+          const rLo = pr[0], rHi = pr[1];
+          const hn = hit.gids.length;
+          if (rHi - rLo !== hn) return false;
+          const rGids = run.gids, rCl = run.clustersArr, rXA = run.xAdv, rYA = run.yAdv, rXO = run.xOff, rYO = run.yOff, rFl = run.glyphFlags;
+          const hGids = hit.gids, hCl = hit.cl, hAdv = hit.adv, hYA = hit.yAdv, hXO = hit.dx, hYO = hit.dy, hFl = hit.flags;
+          for (let j = 0; j < hn; j++) {
+            const ri = rLo + j;
+            if (rGids[ri] !== hGids[j] ||
+                rCl[ri] !== pStart + hCl[j] ||
+                rXA[ri] !== hAdv[j] ||
+                rYA[ri] !== (hYA !== null ? hYA[j] : 0) ||
+                rXO[ri] !== (hXO !== null ? hXO[j] : 0) ||
+                rYO[ri] !== (hYO !== null ? hYO[j] : 0) ||
+                rFl[ri] !== (hFl !== null ? hFl[j] : 0)) {
+              return false;
+            }
+          }
+          return true;
+        };
+
+        let firstHi = gTexts[gLo] === ' ' ? gLo + 1 : gLo + 1;
+        if (gTexts[gLo] !== ' ') {
+          while (firstHi < gLast && gTexts[firstHi] !== ' ') firstHi++;
+        }
+        let edgesMatch = false;
+        if (firstHi === gLast) {
+          // פרוסה של מילה/רווח בודד
+          const oldBot = gLo === 0 ? run.shaping.bot : false;
+          const oldEot = gLast === gStarts.length ? run.shaping.eot : false;
+          edgesMatch = (bot === oldBot && eot === oldEot) || pieceMatchesParent(gLo, gLast, bot, eot);
+        } else {
+          let lastLo = gLast - 1;
+          if (gTexts[lastLo] !== ' ') {
+            while (lastLo > gLo && gTexts[lastLo - 1] !== ' ') lastLo--;
+          }
+          const oldFirstBot = gLo === 0 ? run.shaping.bot : false;
+          const oldLastEot = gLast === gStarts.length ? run.shaping.eot : false;
+          const firstOk = (bot === oldFirstBot) || pieceMatchesParent(gLo, firstHi, bot, false);
+          if (firstOk) {
+            edgesMatch = (eot === oldLastEot) || pieceMatchesParent(lastLo, gLast, false, eot);
+          }
+        }
+
+        if (edgesMatch) {
+          const gr = glyphRangeLoHi(run, start, end);
+          const glLo = gr[0], glHi = gr[1];
+          if (glHi > glLo) {
+            const subGids = run.gids.subarray(glLo, glHi);
+            const subCl = run.clustersArr.subarray(glLo, glHi);
+            const subXA = run.xAdv.subarray(glLo, glHi);
+            const subYA = run.yAdv.subarray(glLo, glHi);
+            const subXO = run.xOff.subarray(glLo, glHi);
+            const subYO = run.yOff.subarray(glLo, glHi);
+            const subFl = run.glyphFlags.subarray(glLo, glHi);
+            shapeMemo.noteSplitRun();
+
+            if (verifier && verifier.sampleRun()) {
+              const whole = shapeSliceFresh(
+                instance, sliceText, start, gStarts, gEnds, gLo, gLast,
+                dir, script, lang, bot, eot, featuresSpec, upem
+              );
+              const wn = whole.gids.length;
+              const wCl = new Int32Array(wn);
+              for (let j = 0; j < wn; j++) wCl[j] = start + whole.cl[j];
+              verifier.compareRun(
+                { gids: subGids, clustersArr: subCl, xAdv: subXA, yAdv: subYA, xOff: subXO, yOff: subYO, flags: subFl },
+                { gids: whole.gids, clustersArr: wCl, xAdv: whole.adv, yAdv: whole.yAdv, xOff: whole.dx, yOff: whole.dy, flags: whole.flags },
+                { fontId: fontSpec.fontId, script, dir, runId: reshapedId, fastReshape: true }
+              );
+            }
+
+            const diagnostics = [];
+            if (!inkBoundsProvider) diagnostics.push(NO_INK_BOUNDS_DIAGNOSTIC);
+            return createShapedRunFromTyped({
+              id: reshapedId,
+              text: sliceText,
+              sourceRange: { ...run.sourceRange, start, end },
+              font: fontSpec,
+              shaping: {
+                engine: 'harfbuzz',
+                engineVersion,
+                unicodeVersion: run.shaping.unicodeVersion,
+                script,
+                language: lang,
+                direction: dir,
+                bidiLevel: run.shaping.bidiLevel,
+                bot,
+                eot,
+                clusterLevel: 'monotone-characters',
+                variationAxes: fontSpec.variationAxes,
+                features: featuresSpec
+              },
+              gStarts: gStarts.subarray(gLo, gLast),
+              gEnds: gEnds.subarray(gLo, gLast),
+              gTexts: gTexts.slice(gLo, gLast),
+              gids: subGids,
+              clustersArr: subCl,
+              xAdv: subXA,
+              yAdv: subYA,
+              xOff: subXO,
+              yOff: subYO,
+              flags: subFl,
+              cbValid: run.cbValid.subarray(glLo, glHi),
+              cbXMin: run.cbXMin.subarray(glLo, glHi),
+              cbYMin: run.cbYMin.subarray(glLo, glHi),
+              cbXMax: run.cbXMax.subarray(glLo, glHi),
+              cbYMax: run.cbYMax.subarray(glLo, glHi),
+              ibValid: run.ibValid.subarray(glLo, glHi),
+              ibXMin: run.ibXMin.subarray(glLo, glHi),
+              ibYMin: run.ibYMin.subarray(glLo, glHi),
+              ibXMax: run.ibXMax.subarray(glLo, glHi),
+              ibYMax: run.ibYMax.subarray(glLo, glHi),
+              diagnostics
+            });
+          }
+        }
+      }
+    }
+
     const planRun = {
-      id: run.id + '#reshape:' + start + '-' + end + ':' + (bot ? 'B' : '-') + (eot ? 'E' : '-'),
+      id: reshapedId,
       sourceRange: { ...run.sourceRange, start, end },
       localRange: { start: localStart, end: localEnd },
       text: sliceText,
@@ -693,22 +1256,13 @@ function createHarfBuzzShaper(options = {}) {
       bidiLevel: run.shaping.bidiLevel,
       bot,
       eot,
-      graphemes: (function buildGraphemes() {
-        const out = new Array(graphemeCount);
-        for (let i = 0; i < graphemeCount; i++) {
-          const idx = gLo + i;
-          out[i] = { start: gStarts[idx], end: gEnds[idx], text: gTexts[idx] };
-        }
-        return out;
-      })(),
-      font: {
-        fontId: run.font.fontId, sourceHash: run.font.sourceHash,
-        faceIndex: run.font.faceIndex, unitsPerEm: run.font.unitsPerEm,
-        // החוזה של ShapedRun שומר את צירי הווריאציה ב-shaping (normalizeFont
-        // אינו מעביר אותם מזהות הגופן) — הריצה המחודשת מקבלת אותם משם.
-        variationAxes: (run.shaping.variationAxes || []).map((v) => ({ tag: v.tag, value: v.value }))
+      _typedGraphemes: {
+        gStarts: gStarts.subarray(gLo, gLast),
+        gEnds: gEnds.subarray(gLo, gLast),
+        gTexts: gTexts.slice(gLo, gLast)
       },
-      features: run.shaping.features.map((f) => ({ tag: f.tag, value: f.value }))
+      font: fontSpec,
+      features: featuresSpec
     };
     return shapeRun(planRun, {
       unicodeVersion: run.shaping.unicodeVersion,
@@ -720,10 +1274,20 @@ function createHarfBuzzShaper(options = {}) {
     fontCache.clear();
   }
 
+  function clearMemo() {
+    if (shapeMemo) shapeMemo.clear();
+  }
+
+  function getMemoStats() {
+    return shapeMemo ? shapeMemo.stats() : null;
+  }
+
   return Object.freeze({
     shapeTextItemPlan,
     reshapeRun,
     clearFontCache,
+    clearMemo,
+    getMemoStats,
     getFontCacheSize: () => fontCache.size
   });
 }

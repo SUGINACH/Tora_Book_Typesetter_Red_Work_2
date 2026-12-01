@@ -1,5 +1,36 @@
 # WORKLOG.md — יומן עבודה לפי שלב · Tora Book Typesetter Red
-> כלל: כל שלב מתועד עם מה נעשה, ראיות ובדיקות. עדכון אחרון: **01.12.2026 — B-04 (דווח): הקפאה עמוקה רק במצב אימות (`env.verifyImmutability`); GC ירד מ-`3,690ms` (21.78%) ל-`3,176ms` (20.19%), `*Freeze*` מ-4.51% ל-2.33%; `very_long shaped` 88.2→83.0ש׳; הרצת `verifyImmutability=true` עברה בלי חריגות; 6/6 חתימות זהות לבסיס.** קודם: **01.12.2026 — B-03 (`2041117`, דווח).**
+> כלל: כל שלב מתועד עם מה נעשה, ראיות ובדיקות. עדכון אחרון: **01.12.2026 — B-05 (דווח): מטמון עיצוב ברמת המילה עם תעודת שקילות דטרמיניסטית (`shape-memo.js`, `seed=2958164577`); 93.78% פגיעות ב-`very_long` (38,830 מילים ייחודיות), 0 אי-התאמות ב-3 הקורפוסים (כולל אימות 100% ב-`no_long`/`mid_long`); 6/6 חתימות זהות לבסיס; תועד ממצא פרופיל ש-`hb.shape` WASM הוא 1.51% בלבד.** קודם: **01.12.2026 — B-04 (`8ed902b`, דווח).**
+
+## 01.12.2026 — B-05: מטמון עיצוב ברמת המילה עם תעודת שקילות (`typography/shape-memo.js`) — דווח
+
+- **מזהה משימה:** `B-05` · **סטטוס:** דווח.
+- **SHA לפני:** `8ed902b` · **SHA אחרי:** קומיט זה (`typography/shape-memo.js` חדש, `typography/harfbuzz-shaper.js`, `typography/shaping-provider.js`, `core/pipeline.js`, `WORKLOG.md`).
+- **סביבה:** Node `v22.23.5`, מכונה `2 vCPU / 7,959 MiB RAM`, דגל heap `--max-old-space-size=6144`, רתמה `verify-kit-v2`.
+- **בדיקה מקדימה (יחידת העיצוב וקרנינג סביב רווח):**
+  - נמדדה יחידת העיצוב הנוכחית (`text-item-shaping-plan.js` / `shaping-provider.js`): רצף פסקה שלמה (run ארוך ממילה).
+  - בבדיקה מקדימה ממצה של 100% מהריצות בשלושת הקורפוסים (`49,687` ריצות, `1,259,822` חתיכות) נתגלה קרנינג אמיתי חוצה-רווח ב-`Sgula-Regular.ttf` (`GPOS PairPos`: `ת`+`' '` ו-`' '`+`ב`, 10 ריצות ב-`very_long`), בעוד שבכל שאר הגופנים היו **0 אי-התאמות** על `1,259,812` חתיכות.
+  - בהתאם לכך נוסף מנתח טבלאות OpenType בינארי פעם לכל `(font, script)` (`canSplitRunOnSpace` ב-`shape-memo.js`) שבודק `kern`, `GPOS`, `GSUB`, `GDEF` וטבלאות AAT (`morx`/`mort`/`kerx`): גופנים מוכחים נקיים (`FrankRuhlLibre Hebr`, `DavidLibre`, `Guttman-Rashi`, `Livorna`, `FrankReal`, `NotoSerifHebrew`, `Alpha-*`, `Assistant`) מפוצלים בבטחה למילים על רווח; גופנים עם אינטראקציית רווח (`Sgula-Regular`, `Hadassah-Friedlaender`, `FrankRuhlLibre Latn`) נשמרים שלמים במטמון בלי פיצול.
+- **מה נעשה:**
+  - `typography/shape-memo.js` (חדש): מטמון דו-שכבתי (`createShapeMemo`, `shapeWord`, `buildWordKey`, `getBucket`) ביחידות הגופן (לא תלוי בגודל), תעודת שקילות דטרמיניסטית ב-Mulberry32 (`createEquivalenceVerifier`, `DEFAULT_VERIFY_SEED = 0xB0520261 = 2958164577`, דגימה `1/256` למילים ולריצות) שמשווה `gids`, `adv`, `yAdv`, `dx`, `dy`, `flags`, `cl`, `upem` וזורקת `shape-memo-equivalence-mismatch` על כל הפרש, ומנתח `canSplitRunOnSpace`.
+  - `typography/harfbuzz-shaper.js`: שילוב `shapeMemo` מעל `createShapedRunFromTyped` עם ייצוג קומפקטי (`null` למערכי אפסים), מערכי `cbState/cbX0..cbY1` שטוחים לפי GID על `instance`, ונתיב חיתוך אפס-העתקה מאומת-קצוות ב-`reshapeRun` (חיפוש בינארי + אימות מילות קצה מול המטמון + `subarray` ישיר, מאומת ע״י `verifier.sampleRun()`).
+  - `typography/shaping-provider.js` ו-`core/pipeline.js`: העברת דגלי `shapeMemoSeed`/`shapeMemoSampleRate`/`shapeMemoRunSampleRate` אופציונליים ודיווח `memo` (כולל תעודת השקילות) באירוע `shaped-measurement-summary`.
+- **אימות תעודת השקילות (מחוץ לריפו) — 0 אי-התאמות:**
+  - בדיקה שלילית: הפרש של יחידת גופן אחת ב-`adv` ← נזרק `shape-memo-equivalence-mismatch` (`mismatches: 1`).
+  - אימות 100% ברמת ריצה (`shapeMemoRunSampleRate: 1.0`): `no_long` (`3,401/3,401` ריצות + `160/160` מילים, `mismatches=0`); `mid_long` (`8,171/8,171` ריצות + `365/365` מילים, `mismatches=0`) — חתימות 64/64 זהות.
+  - תעודת ברירת מחדל (`seed=2958164577`, דגימה `1/256` למילים ולריצות) על העץ הסופי בשלושת הקורפוסים:
+    - `no_long`: `6,323ms`, `entries=5,962`, `hits=37,544`, `misses=5,962` (`hitRate=86.30%`), `splitRuns=3,401`, `wholeRuns=221` · תעודה: `wordVerified=160/160`, `runVerified=15/15`, **`mismatches=0`**
+    - `mid_long`: `12,332ms`, `entries=12,991`, `hits=93,764`, `misses=12,991` (`hitRate=87.83%`), `splitRuns=8,171`, `wholeRuns=461` · תעודה: `wordVerified=365/365`, `runVerified=38/38`, **`mismatches=0`**
+    - `very_long`: `84,569ms`, `entries=38,830`, `hits=585,093`, `misses=38,830` (`hitRate=93.78%`), `splitRuns=46,112`, `wholeRuns=3,575` · תעודה: `wordVerified=2,251/2,251`, `runVerified=191/191`, **`mismatches=0`**
+- **ממצא פרופיל CPU (`node --cpu-prof`, `mid_long shaped`):**
+  - לפני B-05 (`8ed902b`, `15,733ms`), קריאות `hb.shape` WASM עצמן תפסו **רק `237.0ms` (`1.51%` מה-CPU)** + `getGlyphInfos` `45.0ms` (`0.29%`). עלויות ה-`shaped` העיקריות הן `GC` (`20.2%`), `createTextItemShapingPlan` (`17.9%`, כולל Unicode 18 WASM), `applyLineShaping`/`reshapeRun`/`createShapedRunFromTyped` (`9.4%`), `buildPageModel` (`8.8%`), `measureItem` (`8.5%`), ו-`JSON.stringify` כפול לחתימות (`7.8%` — יטופל ב-B-07). לכן מטמון המילים ב-HarfBuzz משיג 93.78% פגיעות אך לבדו אינו מוריד את `very_long` מתחת ל-20 שנ׳ (מצריך החלטת משתמש על Q-PERF/B-08 במדידת השער).
+- **V-3 (`/home/antigravity/imud-verify-v2/perf.sh "$PWD" 1`) — 6/6 זהות מלאה (64 תווים) לטבלת הבסיס, `contentPreserved=true`:**
+  - `no_long | shaped` (50 עמ׳): `6,793ms`, `354MB` (ירד מ-`413MB` ב-B-04) · `layoutHash=dc1810c09c46df2013a55e4088fa19689e8bb6d37577628b7a45a99ddfcf62cd`, `modelSha=1ee8c981c6f4869f1cb03810dc5725a1860b02bbc7eca2687a6fd6ae072b6897`, `modelHash=6d5d4a938296af55095d36a38ca1aac9ca199f3263937610e30951fa1ad2a696`
+  - `no_long | table` (50 עמ׳): `2,846ms`, `231MB` · `layoutHash=dc1810c09c46df2013a55e4088fa19689e8bb6d37577628b7a45a99ddfcf62cd`, `modelSha=aae6db7612fc2ba5e43beaca584fff5c91152fd9921744f553b567614e34a2c2`, `modelHash=891932e96985afae105850487258093a6b42d65d6b4e957efae33bc3621cf542`
+  - `mid_long | shaped` (129 עמ׳): `14,188ms`, `695MB` · `layoutHash=bf498be16a4b901034bfd4ad0e40536f9eac0876b6732743ffb9c196f2f81d34`, `modelSha=19a13caa9b6725187ece76ff8e867609f5bdf7467e2ab2bd2a50b31b4865a73f`, `modelHash=24adec57f75c3857a0daff1c3ee84874f5b6821f8c207060fd85636b4ad9025f`
+  - `mid_long | table` (129 עמ׳): `6,033ms`, `459MB` · `layoutHash=4863d78487e9fee6c765f08151c210a4f48fbf89022290ed6d1fedd3df50d29c`, `modelSha=8c11a8b110d86a75d500bd92fe11084ed0ad89be6aeb58ab3f52576c4de6c567`, `modelHash=ea448b10194879991b9c8b4e2b915c802a70173ff2bef513869b9c9bc9ccab8a`
+  - `very_long | shaped` (658 עמ׳): `83,153ms`, `2,456MB` · `layoutHash=b4f5159faf435eb630cab481fa358d4e55b2ac12de6afdb43895d9585d3c47a1`, `modelSha=2e0b29b843758a5af71efc00e9cf82c21c9818982dc4a0282a424dc7c1afe27e`, `modelHash=815d4c01346f1adf0cb58658aa747200872fcf3e90c16a0e89ec9fe488c89692`
+  - `very_long | table` (658 עמ׳): `29,519ms`, `1,417MB` · `layoutHash=bf890192c84ab99f83598df571226a6e473192806174dc3fc1737e7672c9d6cb`, `modelSha=bd924f11ebb40b846063a3bb75ade78dd17d84eb496f80efb729459afd3109b8`, `modelHash=5ea08cbce8f3dea6188d7090b40b6884b78035a353c321383ca5137ec8c4ac68`
+- **V-7:** לא נדרש (זהה-פלט; 6/6 חתימות זהות).
 
 ## 01.12.2026 — B-04: הקפאה עמוקה רק במצב אימות (`verifyImmutability`) — דווח
 
