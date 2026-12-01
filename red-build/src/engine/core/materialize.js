@@ -654,6 +654,11 @@ function projectStampedRows(n, x, w, yTop, opts) {
   const gx = x + pad, gw = Math.max(4, w - 2 * pad); // תיבת מידע: הטקסט בתוך הריפוד
   const glyph = (v) => Math.max(0, (Number(v) || 0) - spaceW); // חותמת נושאת גליף+רווח
   const isCont = n.isContinuation === true || n.mode === 'split-rest';
+  // **D-163 (בקשת משתמש 01.12):** חלק ראשון של הערה שממשיכה לעמוד הבא
+  // (split-first) — השורה האחרונה שלו בעמוד היא שורה חתוכה, ולכן היא מיושרת
+  // לשני הצדדים, אותו חוק כמו בגוף הטקסט. השורה האחרונה האמיתית של הערה
+  // (וכן של חלק ההמשך) נשארת מיושרת לימין כמו היום.
+  const continuesNext = n.mode === 'split-first';
   const prefix = [];
   if (isCont && Number(n.contMarkW) > 0) prefix.push({ text: NM.CONTINUATION_MARK, w: glyph(n.contMarkW) });
   const mkTxt = noteMarkerOf(n, { 'footnote-marker-style': null });
@@ -711,7 +716,7 @@ function projectStampedRows(n, x, w, yTop, opts) {
       });
       return { y, h: rowH, baselineY: y + rowH, words: [], image: im };
     }
-    const isLast = li === rows.length - 1;
+    const isLast = li === rows.length - 1 && !continuesNext; // D-163: שורה חתוכה אינה «אחרונה»
     const toks = [];
     if (li === 0) for (const p of prefix) toks.push(p);
     for (let i = row.wFrom; i < row.wTo; i++) {
