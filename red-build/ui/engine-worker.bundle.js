@@ -7899,6 +7899,12 @@ function breakItemSequence(items, maxWidthPx, opts = {}) {
       from = cut;
       lineIdx++;
     }
+    // **C-06 / D-147 (L-5):** פיזור מחדש בתוך הפסקה — אותו מספר שורות, השוואת
+    // הרווחים בבחירת נקודות השבירה בלבד (בלי כיווץ ובלי מתיחה נוספת).
+    if (opts.redistribute === true) {
+      const red = redistributeGreedyLines(seqG, linesG, lineWidthAt, maxWidthPx);
+      if (red) { linesG.length = 0; for (const l of red) linesG.push(l); }
+    }
     // סינון שורות ריקות (כמו ה-DP)
     const realG = linesG.filter((c) => {
       for (let k = c.from; k < c.to; k++) if (seqG[k].role === 'box') return true;
@@ -8029,6 +8035,129 @@ function boxEdgeText(box, edge) {
   const texts = frags.map((f) => String(f.text || '')).filter(Boolean);
   if (!texts.length) return null;
   return edge === 'first' ? texts[0] : texts[texts.length - 1];
+}
+
+/**
+ * **C-06 / D-147 — פיזור בתוך הפסקה, מספר שורות קבוע (L-5: «משיכת מילים מהשורה
+ * הבאה, לא מתיחה»):** המילוי הגרידי ממלא כל שורה עד הסוף, וכשהמילה הבאה ארוכה
+ * נשארת שורה דלילה. כאן נבחרות מחדש נקודות השבירה של אותה פסקה, באותו מספר
+ * שורות שהגרידי קבע (לכן גובה הפסקה וכל ההחלטות האנכיות — עמודים, טורים, הגנות
+ * — אינם משתנים), כך שסכום ריבועי הרווח הנוסף לכל רווח בין מילים בשורות
+ * המיושרות יהיה מזערי. שורת הסיום (p-end) חופשית ואינה נכנסת לעלות.
+ *
+ * - אותו חוק חיתוך של המילוי הגרידי (מבני + `breakBetweenItems`), אותה מדידה,
+ *   אותו מבחן התאמה ברוחב טבעי (`lineMax − FIT_EPS`) — אין כיווץ ואין גלישה.
+ * - חסמים: החיתוך אחרי שורה k אינו מאוחר מהגרידי (מילוי מרבי של הרישא) ואינו
+ *   מוקדם מהגרידי ההפוך (מילוי מרבי של הסיפא) — DP קטן בין שני החסמים.
+ * - שוויון עלות ⇒ הבחירה הקרובה לגרידי. דטרמיניסטי.
+ * - `null` = להשאיר את הגרידי (פחות מ-3 שורות, שורה שאינה נכנסת, שורה בלי
+ *   תיבה, או שאין שיפור).
+ */
+function redistributeGreedyLines(seqG, linesG, lineWidthAt, maxWidthPx) {
+  const n = linesG.length;
+  const N = seqG.length;
+  if (n < 3) return null;
+  const E = linesG[n - 1].to;
+  if (!(E === N - 1 && seqG[E] && seqG[E].role === 'penalty')) return null;
+  const W = new Float64Array(N + 1);
+  const G = new Int32Array(N + 1);
+  for (let i = 0; i < N; i++) {
+    const it = seqG[i];
+    let w = 0, g = 0;
+    if (it.role === 'box') w = Number(it.measuredAdvance) || 0;
+    else if (it.role === 'glue') { w = glueWidths(it).width; if (!it.internal) g = 1; }
+    W[i + 1] = W[i] + w;
+    G[i + 1] = G[i] + g;
+  }
+  const startOf = (c) => { let s = c; while (s < N && seqG[s].role === 'glue' && !seqG[s].internal) s++; return s; };
+  const widthOf = (a, b) => W[b] - W[startOf(a)];
+  const fits = (k, a, b) => widthOf(a, b) <= lineMax(lineWidthAt, k, maxWidthPx) - FIT_EPS;
+  const costOf = (k, a, b) => {
+    const slack = lineMax(lineWidthAt, k, maxWidthPx) - widthOf(a, b);
+    const per = slack / Math.max(1, G[b] - G[startOf(a)]);
+    return per * per;
+  };
+  const legal = [];
+  for (let j = 0; j + 2 < N; j++) {
+    const it = seqG[j], nx = seqG[j + 1], nb = seqG[j + 2];
+    if (it.role === 'box' && nx.role === 'glue' && !nx.internal && nb.role === 'box'
+      && breakBetweenItems(it, nb, { joined: false }).allowed) legal.push(j + 1);
+  }
+  const gCut = new Array(n - 1);
+  for (let k = 0; k < n; k++) {
+    const a = k === 0 ? 0 : linesG[k - 1].to;
+    const b = linesG[k].to;
+    if (k < n - 1) gCut[k] = b;
+    let hasBox = false;
+    for (let i = linesG[k].from; i < b && !hasBox; i++) if (seqG[i].role === 'box') hasBox = true;
+    if (!hasBox || !fits(k, a, b)) return null;
+  }
+  // חסם תחתון: הגרידי ההפוך (מילוי מרבי מהסוף, אותו רוחב לכל אינדקס שורה)
+  const R = new Array(n - 1);
+  let li = legal.length - 1;
+  let end = E;
+  for (let k = n - 2; k >= 0; k--) {
+    while (li >= 0 && legal[li] >= end) li--;
+    let best = -1;
+    for (let q = li; q >= 0; q--) {
+      if (fits(k + 1, legal[q], end)) best = legal[q];
+      else break;
+    }
+    if (best < 0) return null;
+    R[k] = best;
+    end = best;
+  }
+  const cand = [];
+  for (let k = 0; k < n - 1; k++) {
+    const c = legal.filter((x) => x >= R[k] && x <= gCut[k]);
+    if (!c.length) return null;
+    cand.push(c);
+  }
+  const cost = [];
+  const prev = [];
+  for (let k = 0; k < n - 1; k++) {
+    const ck = new Map();
+    const pk = new Map();
+    for (let ci = cand[k].length - 1; ci >= 0; ci--) {
+      const c = cand[k][ci];
+      if (k === 0) {
+        if (fits(0, 0, c)) { ck.set(c, costOf(0, 0, c)); pk.set(c, 0); }
+        continue;
+      }
+      let bestV = Infinity, bestP = -1;
+      for (let pi = cand[k - 1].length - 1; pi >= 0; pi--) {
+        const p = cand[k - 1][pi];
+        if (p >= c || !cost[k - 1].has(p) || !fits(k, p, c)) continue;
+        const v = cost[k - 1].get(p) + costOf(k, p, c);
+        if (v < bestV - 1e-9) { bestV = v; bestP = p; }
+      }
+      if (bestP >= 0) { ck.set(c, bestV); pk.set(c, bestP); }
+    }
+    cost.push(ck);
+    prev.push(pk);
+  }
+  let bestEnd = -1, bestV = Infinity;
+  for (let ci = cand[n - 2].length - 1; ci >= 0; ci--) {
+    const c = cand[n - 2][ci];
+    if (!cost[n - 2].has(c) || !fits(n - 1, c, E)) continue;
+    const v = cost[n - 2].get(c);
+    if (v < bestV - 1e-9) { bestV = v; bestEnd = c; }
+  }
+  if (bestEnd < 0) return null;
+  const cuts = new Array(n - 1);
+  cuts[n - 2] = bestEnd;
+  for (let k = n - 2; k > 0; k--) cuts[k - 1] = prev[k].get(cuts[k]);
+  let same = true;
+  for (let k = 0; k < n - 1; k++) if (cuts[k] !== gCut[k]) { same = false; break; }
+  if (same) return null;
+  const out = [];
+  let a = 0;
+  for (let k = 0; k < n; k++) {
+    const b = k < n - 1 ? cuts[k] : E;
+    out.push({ from: startOf(a), to: b, badness: 0, reason: 'greedy-fill' });
+    a = b;
+  }
+  return out;
 }
 
 /** רוחב אפקטיבי לשורה: אילוץ אזור (wrap) אם הוגדר, אחרת רוחב הטור. */
@@ -10355,6 +10484,9 @@ function layoutModelBlock(blk, spec) {
     settings,
     runts: spec.runts,
     lineHeightPx: spec.lineHeightPx,
+    // **C-06 / D-147:** פסקאות (גוף, הערות, הערות סיום) — פיזור המילים בתוך
+    // הפסקה במספר שורות קבוע; כותרות ושורות מבניות — ללא שינוי.
+    redistribute: spec.kind === 'paragraph',
     // **Iteration-003 (מילת-חלון):** רוחב החלון מה-pipeline (פרופיל IMUD)
     // — השורות 0–1 נשברות ברוחב מוקטן והמילה מסומנת על שורה 0.
     ...(spec.window ? { window: spec.window } : {}),
@@ -11396,6 +11528,7 @@ function layoutSequence(sequence, opts = {}) {
   let windowDone = false;
   let windowMark = null;
   let windowPreLines = 0; // כמות שורות החלון שהורכבו מראש (גרידי)
+  let windowViaWrapSeg = false; // C-06: שורות החלון נשברות באילוץ windowWrap במקטע הנוכחי
 
   // ── מדיניות יישור (§3.7): מפורש מ-opts.justify, או מופק מהגדרות המסמך,
   //    או ברירת המחדל האפקטיבית של המוצר. לעולם לא הנחת ragged שקטה.
@@ -11473,6 +11606,12 @@ function layoutSequence(sequence, opts = {}) {
       // בלי glue-stretch; נמדד: 'גם' בודדת בשורה 0) — ואז fixDropWordInColumns
       // מזג אותה קדימה והשמיט את שורת החלון כולה. הגרידי של המקור ממלא עד
       // גבול הרוחב — שורות 0–1 מלאות תמיד (אותה אריתמטיקה של limitOf).
+      // **C-06 / D-147:** בפסקה מיושרת עם פיזור — שורות החלון אינן ממולאות כאן
+      // בנפרד: השבירה הגרידית עם אילוץ החלון (windowWrap — 0–1 ברוחב המוקטן,
+      // אותו חוק חיתוך) והפיזור בתוך הפסקה חלים על כל שורות הפסקה יחד.
+      if (opts.redistribute === true && policy.body === 'stretch' && breakPolicyOf(opts.settings) === 'greedy') {
+        windowViaWrapSeg = true;
+      } else {
       const narrowW = Math.max(40, maxWidthPx - opts.window.widthPx);
       const winWrap = { widthAt: (li) => (li < 2 ? narrowW : maxWidthPx) };
       let fillFrom = 0;
@@ -11505,6 +11644,7 @@ function layoutSequence(sequence, opts = {}) {
         continue;
       }
       ex.kept.splice(0, fillFrom);
+      }
     }
     // **Iteration-003:** אילוץ החלון משולב במנגנון האילוץ הפר-שורה של הצפות
     // (מינימום פר-שורה) — מקור אחד לאילוץ רוחב בשבירה ובהרכבה.
@@ -11514,6 +11654,8 @@ function layoutSequence(sequence, opts = {}) {
     const windowWrap = opts.window && !windowPreLines ? {
       widthAt: (li) => (li < 2 ? Math.max(40, maxWidthPx - opts.window.widthPx) : maxWidthPx)
     } : null;
+    // שורות החלון שנשברו כאן (C-06) — רק במקטע הראשון של הפסקה
+    if (windowViaWrapSeg) { windowViaWrapSeg = false; windowPreLines = 2; }
     const wrap = floatWrap && windowWrap
       // **P1 (D-107ג — תיקון המשך):** האילוץ המשולב נושא גם את רשומת הצף
       // (float/linesSpanned) — בעבר האובייקט המשולב היה חסר אותן, והגישה
@@ -11550,7 +11692,9 @@ const res = breakItemSequence(ex.kept, maxWidthPx, {
       runts: opts.runts,
       raggedEnd: opts.raggedEnd,
       lineWidthAt: wrap ? (li) => wrap.widthAt(li) : null,
-      policy: breakPolicyOf(opts.settings) // **RC-A2:** גרידי לפרופיל המקור (IMUD), KP לברירת המחדל
+      policy: breakPolicyOf(opts.settings), // **RC-A2:** גרידי לפרופיל המקור (IMUD), KP לברירת המחדל
+      // **C-06 / D-147:** פיזור בתוך פסקה מיושרת (מספר שורות קבוע) — רק כשהבלוק ביקש
+      redistribute: opts.redistribute === true && policy.body === 'stretch'
     });
     for (const d of res.diagnostics) diagnostics.push(d);
     if (wrap && wrap.band && wrap.degenerate) {
@@ -11579,7 +11723,8 @@ const res = breakItemSequence(ex.kept, maxWidthPx, {
           runts: opts.runts,
           raggedEnd: opts.raggedEnd,
           lineWidthAt: wrap ? (li) => wrap.widthAt(li) : null,
-          policy: breakPolicyOf(opts.settings)
+          policy: breakPolicyOf(opts.settings),
+          redistribute: opts.redistribute === true && policy.body === 'stretch'
         });
         for (const d of res2.diagnostics) diagnostics.push(d);
         const keptWindow = segLines.slice(0, windowPreCountSeg);
