@@ -579,7 +579,7 @@ function boot() {
   const mount = document.getElementById('app');
   if (!mount) return;
   injectPageBaseCss();
-  const ASSET_VERSION = '2026-12-01-d4'; // cache-busting: מנע גרסה מיושנת מהמטמון אחרי פריסה
+  const ASSET_VERSION = '2026-12-01-d5'; // cache-busting: מנע גרסה מיושנת מהמטמון אחרי פריסה
   // **S5.2:** התעבורה מקבלת מפעל () => new Worker(url) במקום מופע קיים —
   // cancel/קריסה (terminate) נטרלו בעבר את המנוע לצמיתות; עכשיו הפוסט הבא
   // בונה מופע חדש מאותו URL (כולל ?v=). בלי זה כל בקשה אחרי ביטול הוחברה
@@ -1954,7 +1954,8 @@ function createApp(doc, opts = {}) {
         const res = exportPdfFromModel(pageModelObj, settings, opts.embeddedFont);
         if (!res.ok) { status.setNotice('ייצוא PDF נכשל: ' + res.error); return res; }
         if (opts.onExportFile) opts.onExportFile('pdf', res.bytes, 'book.pdf');
-        status.setNotice(`יוצא PDF מה-PageModel — ${res.info.pages} עמודים, ${res.info.outline} סימניות, טקסט נבחר.`);
+        // **D-12 (N-5):** הצהרת קישורי ההערות בהודעת הייצוא (השמטה מוצהרת — skipped)
+        status.setNotice(`יוצא PDF מה-PageModel — ${res.info.pages} עמודים, ${res.info.outline} סימניות, טקסט נבחר${Number(res.info.noteLinks) > 0 ? `, ${res.info.noteLinks} קישורי הערות` : ''}${Number(res.info.noteLinksSkipped) > 0 ? ` (${res.info.noteLinksSkipped} הערות בלי זיווג סמן)` : ''}.`);
         return { ok: true, kind, data: res.bytes, info: res.info };
       }
       if (kind === 'zip') {
@@ -2432,6 +2433,9 @@ const registry = [
   K('footnote-columns', 'number', 1, P.NOTES, 'sel-fn-cols', ['layout/footnote-budget'], 'fx:fn-cols', { enum: [1, 2] }),
   K('footnote-body-size-pt', 'number', 9, P.NOTES, 'rng-fn-body-size', ['core/materialize', 'layout/dp-planner'], 'fx:fn-body-size', { min: 6, max: 14, note: 'C-09/D-131: גודל גוף הערת השוליים (s-note-body של המקור = 9). עד כאן נקרא מ-_imudRaw בלבד; עכשיו ברישום — שכבת ברירת מחדל אחת' }),
   K('footnote-separator-rule', 'enum', 'none', P.NOTES, 'sel-fn-rule', ['core/materialize', 'core/page-model', 'output/pagemodel-dom-renderer', 'output/export-api'], 'fx:fn-rule', { enum: ['none', 'regular', 'circles', 'sparkle', 'star', 'diamond', 'symbols-circles', 'symbols-diamonds'], note: 'Unified: יוצר fn-rule decoration ו-pdfOps בתוך PageModel; שינוי מחייב עימוד מחדש. D-12 (N-3): regular=קו, circles=קו נקודות, sparkle=קו מקווקו אפור, star=קו כפול, diamond=קו מקוצר; symbols-circles=◦◦◦, symbols-diamonds=❖❖❖ (וקטוריים)' }),
+  // **D-12 (N-5): קישורים הלוך-חזור ב-PDF בין הסמן בגוף להערה ברשימה.**
+  // מחושב בייצוא מה-PageModel בלבד — המודל והחתימות (V-3) אינם משתנים; רק ה-PDF.
+  K('pdf-note-links', 'bool', true, P.NOTES, 'chk-pdf-note-links', ['output/export-api'], 'fx:pdf-note-links', { note: 'D-12 / N-5: קישורים לחיצים הלוך-חזור ב-PDF בין סמן ההערה בגוף לסמן ההערה ברשימה (בעמודי הערות-שוליים); מחושב בייצוא מה-PageModel — העימוד והחתימות אינם משתנים' }),
   K('fn-layout-mode', 'enum', 'continuous', P.NOTES, 'sel-fn-layout', ['layout/dp-planner', 'output/dom-renderer'], 'fx:fn-layout', { enum: ['block', 'continuous'], note: 'S4.26 (דיווח משתמש 05.11): ברירת המחדל זרימה רציפה — הערה הבאה פותחת באותה שורה שבה הסתיימה קודמתה; block=כל הערה בלוק משלה' }),
   // **S75 (בקשה 1 — 12.11, הכרעת משתמש) · פורט המנוע המאוחד הושלם (29.11):**
   // body-first (ברירת המחדל, כהכרעת S75) — הגוף ממלא את אזור
@@ -7964,6 +7968,20 @@ const BINDINGS = [
     "note": "Unified: יוצר fn-rule decoration ו-pdfOps בתוך PageModel; שינוי מחייב עימוד מחדש. D-12 (N-3): regular=קו, circles=קו נקודות, sparkle=קו מקווקו אפור, star=קו כפול, diamond=קו מקוצר; symbols-circles=◦◦◦, symbols-diamonds=❖❖❖ (וקטוריים)"
   },
   {
+    "id": "pdf-note-links",
+    "control": "chk-pdf-note-links",
+    "panel": "הערות שוליים וסיום",
+    "panelKey": "NOTES",
+    "labelHe": "קישורי סמן הערה ↔ ההערה ב-PDF",
+    "type": "bool",
+    "def": true,
+    "enum": null,
+    "min": null,
+    "max": null,
+    "step": null,
+    "note": "D-12 / N-5: קישורים לחיצים הלוך-חזור ב-PDF בין סמן ההערה בגוף לסמן ההערה ברשימה (בעמודי הערות-שוליים); מחושב בייצוא מה-PageModel — העימוד והחתימות אינם משתנים"
+  },
+  {
     "id": "fn-layout-mode",
     "control": "sel-fn-layout",
     "panel": "הערות שוליים וסיום",
@@ -13460,6 +13478,13 @@ function renderModelPage(mp, settings, doc, opts = {}) {
     const area = doc.createElement('div');
     area.className = `footnotes footnotes--${settings['fn-layout-mode']}`;
     area.style.position = 'absolute';
+    // **D-12 (תיקון תצוגה=PDF, V-10 חי ל-d4):** נטרול כללי BASE_CSS של הייצוא
+    // העצמאי (.footnotes{left:12px;right:12px;border-top:...}) — כאן האזור ממוקם
+    // בקואורדינטות המודל: right:12px גובר ב-RTL על left (אילוץ-יתר) ומזיז את כל
+    // המרזב ב-~109px, ומסגרת 1px מורידה את הילדים בפיקסל.
+    area.style.right = 'auto';
+    area.style.borderTop = 'none';
+    area.style.margin = '0';
     if (xs.length && ys.length) {
       const minX = Math.min(...xs), minY = Math.min(...ys);
       const maxX = Math.max(...fnNotes.map(n => (n.x != null && n.w != null ? n.x + n.w : null)).filter(v => v != null)
@@ -13469,7 +13494,24 @@ function renderModelPage(mp, settings, doc, opts = {}) {
       if (maxX != null) area.style.width = `${px2(maxX - minX)}px`;
       area.style.bottom = 'auto';
     }
-    for (const r of fnRules) area.appendChild(renderModelDecoration(r, doc, diags));
+    // **D-12 (תיקון תצוגה=PDF, V-10 חי ל-d4):** המפריד מוצב במסגרת האזור — כמו
+    // הרשומות. בעבר הוצב בקואורדינטות עמוד אבסולוטיות בתוך האזור (שעצמו ממוקם
+    // ב-minX/minY), ולכן נדחק בהיסט כפול מחוץ לעמוד — התצוגה אינה תואמת את ה-PDF.
+    const shiftX = xs.length ? Math.min(...xs) : 0;
+    const shiftY = ys.length ? Math.min(...ys) : 0;
+    for (const r of fnRules) {
+      const rel = { ...r, x: r.x - shiftX, y: r.y - shiftY };
+      if (Array.isArray(r.vector)) {
+        rel.vector = r.vector.map((v) => {
+          const s = { ...v };
+          if (s.x1 != null && s.y1 != null) { s.x1 -= shiftX; s.y1 -= shiftY; }
+          if (s.x2 != null && s.y2 != null) { s.x2 -= shiftX; s.y2 -= shiftY; }
+          if (s.cx != null && s.cy != null) { s.cx -= shiftX; s.cy -= shiftY; }
+          return s;
+        });
+      }
+      area.appendChild(renderModelDecoration(rel, doc, diags));
+    }
     for (const n of fnNotes) {
       const el = doc.createElement('div');
       el.className = 'footnote';
@@ -13478,6 +13520,7 @@ function renderModelPage(mp, settings, doc, opts = {}) {
       if (n.continuationOf != null) el.dataset.continuationOf = String(n.continuationOf);
       el.setAttribute('dir', 'rtl');
       el.style.position = 'absolute';
+      el.style.margin = '0'; // **D-12:** BASE_CSS מציב margin:1px ל-.footnote — מזיז את הרשומה מול המודל
       if (n.x != null) el.style.left = `${px2(n.x - (xs.length ? Math.min(...xs) : 0))}px`;
       if (n.y != null) el.style.top = `${px2(n.y - (ys.length ? Math.min(...ys) : 0))}px`;
       if (n.w) el.style.width = `${px2(n.w)}px`;
@@ -25624,6 +25667,80 @@ function exportPdf(text, settingsIn, fontBytes, fontName, env) {
 }
 
 /**
+ * **D-12 (N-5): קישורי הערות הלוך-חזור ב-PDF** — מחושבים כאן, בייצוא,
+ * מה-PageModel בלבד (בלי לשנות את המודל — V-3 נשאר 6/6; רק ה-PDF משתנה).
+ * סמן בגוף ← ראש ההערה ברשימה; סמן ברשימה ← הסמן בגוף.
+ * הצמדה: בכל עמוד, ההערות השורשיות (בלי continuationOf — המשך הערה מפוצלת
+ * אינו נושא סמן משלו) מול מילות הסמן בגוף (דגל mk) — לפי טקסט הסמן
+ * ולפי סדר ההופעה במסמך; אי-התאמה ⇒ אין קישור לאותו זיווג (נספר ב-info,
+ * השמטה מוצהרת). מלבני הקישור עוברים בכותב את טרנספורמציית 17×24 (D-151)
+ * כמו קישורי תוכן-העניינים.
+ * @param {Array} pages — עמודי הכותב (אותן שורות/הערות שמצוירות בפועל)
+ */
+function noteLinksFromModel(pages) {
+  const links = [];
+  let skipped = 0;
+  const norm = (s) => String(s == null ? '' : s).replace(/[\u200e\u200f\u00a0\uE000]/g, '').trim();
+  const rectOf = (w, baseY, fallbackSizePt) => {
+    if (!w || baseY == null || !(w.w > 0) || w.x == null) return null;
+    const sizePx = (w.sizePt || fallbackSizePt || 9) * (96 / 72);
+    return { x: w.x, y: baseY - sizePx, w: w.w, h: sizePx };
+  };
+  // בסיס השורה כמו בכותב (pdf-writer emitLines): מילה ללא baselineY משלה —
+  // בסיס השורה, ובהיעדרו נגזר מתיבת השורה (half-leading + ascent).
+  const lineBaseOf = (ln) => (ln && ln.baselineY != null)
+    ? ln.baselineY
+    : (ln ? ln.y + ln.h - (ln.sizePt || 9) * (96 / 72) * 0.78 : null);
+  // איסוף גלובלי בסדר מסמך: הסמנים בגוף (mk) וההערות השורשיות (בלי
+  // continuationOf — המשך הערה מפוצלת אינו נושא זיווג משלו). בפריסת
+  // body-first הערה יכולה להיפול בעמוד שאחרי הסמן שלה — הזיווג הוא
+  // גלובלי, לפי סדר ההופעה ולפי טקסט הסמן; אי-התאמה ⇒ אין קישור (נספר).
+  const bodyMarkers = [];
+  const roots = [];
+  for (let i = 0; i < pages.length; i++) {
+    const pg = pages[i];
+    if (!pg) continue;
+    const collect = (lines) => {
+      for (const ln of lines || []) {
+        const lb = lineBaseOf(ln);
+        for (const w of (ln && ln.words) || []) {
+          if (w && w.mk && !w.img) bodyMarkers.push({ w, base: w.baselineY != null ? w.baselineY : lb, page: i });
+        }
+      }
+    };
+    if (pg.spanning) collect(pg.spanning.lines);
+    collect(pg.lines);
+    if (Array.isArray(pg.footnotes)) {
+      for (const n of pg.footnotes) {
+        if (n && n.continuationOf == null) roots.push({ n, page: i });
+      }
+    }
+  }
+  const used = new Set();
+  for (const { n, page: np } of roots) {
+    const want = norm(n.marker);
+    let bi = -1;
+    for (let k = 0; k < bodyMarkers.length; k++) {
+      if (!used.has(k) && norm(bodyMarkers[k].w.text) === want) { bi = k; break; }
+    }
+    const bm = bi >= 0 ? bodyMarkers[bi] : null;
+    const lm = (n.words || []).find((w) => w && w.mk);
+    const rectB = bm ? rectOf(bm.w, bm.base, 9) : null;
+    const rectL = lm ? rectOf(lm, lm.baselineY != null ? lm.baselineY : n.baselineY, 9) : null;
+    if (bm && rectB && rectL) {
+      used.add(bi);
+      // גוף ← רשימה: היעד בראש ההערה; רשימה ← גוף: היעד בראש הסמן בגוף
+      links.push({ page: bm.page, x: rectB.x, y: rectB.y, w: rectB.w, h: rectB.h, targetPage: np, targetY: n.y != null ? n.y : rectL.y });
+      links.push({ page: np, x: rectL.x, y: rectL.y, w: rectL.w, h: rectL.h, targetPage: bm.page, targetY: rectB.y });
+    } else {
+      skipped++;
+    }
+  }
+  return { links, skipped };
+}
+
+
+/**
  * **פרוסה 5 (§4 — PDF מה-PageModel בלבד):** הסרת העימוד השני מנתיב ה-PDF.
  * הכותב צורך את **אותו PageModel** שה-DOM וה-HTML צורכים — אין typeset,
  * אין Parser/Planner, אין מדידה, אין חלוקת הערות, אין החלטות מיקום: כל
@@ -25941,6 +26058,10 @@ function exportPdfFromModel(model, settingsIn, fontBytes, fontName, opts = {}) {
     // ---- סימניות וקישורים: מהמודל (נבנו בבונה מהטוקנים/החותמות) ----
     const outline = (model.document && model.document.outline) || [];
     const tocLinks = (model.document && model.document.tocLinks) || [];
+    // **D-12 (N-5): קישורי הערות הלוך-חזור** — מחושבים כאן מעמודי הכותב (בלי
+    // לשנות את המודל). מופעלים כברירת מחדל; היעדר זיווג סמן↔הערה נספר ב-info.
+    const noteRes = settings['pdf-note-links'] !== false ? noteLinksFromModel(pages) : { links: [], skipped: 0 };
+    const allLinks = tocLinks.concat(noteRes.links);
     // **T7.3/T73-F2 (30.11 — גודל עמוד הייצוא מהמודל; תצוגה=ייצוא):** ה-PageModel
     // הוא מקור האמת היחיד לגאומטריה וההקרנות אינן מחליטות. עד כאן נגזר מ-
     // settings['page-size'] בלבד: תחת פרופיל IMUD הפריסה קבועה A4 (imud-geometry)
@@ -25958,7 +26079,7 @@ function exportPdfFromModel(model, settingsIn, fontBytes, fontName, opts = {}) {
       pages, pageSizeMm, outputScale,
       font: fontForWriter, font2: fontForWriter2, font3: fontForWriter3,
       font4: fontForWriter4, font5: fontForWriter5, font6: fontForWriter6,
-      extraFonts, settings, outline, tocLinks,
+      extraFonts, settings, outline, tocLinks: allLinks,
       // **שלב F:** גופני glyph מעוצבים (אופט-אין — ריק בברירת המחדל)
       shapedFonts: shapedFontsForWriter,
       // **D-121 (הכרעה #4):** תמונות מסמך — assetId → JPEG (הוכן ב-Worker)
@@ -25969,6 +26090,7 @@ function exportPdfFromModel(model, settingsIn, fontBytes, fontName, opts = {}) {
       info: {
         pages: pages.length, glyphs: subset.kept, fontBytes: subset.bytes.length,
         outline: outline.length, tocLinks: tocLinks.length,
+        noteLinks: noteRes.links.length, noteLinksSkipped: noteRes.skipped,
         geometryHash: model.geometryHash || null,
         outlineItems: outline,
         tocLinkTargets: tocLinks.map(l => l.targetPage),
