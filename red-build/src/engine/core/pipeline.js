@@ -35,7 +35,7 @@ const { tokenizeDetailed, contentHash } = require('../parser/block-tokenizer');
 const { buildDocumentModel } = require('../model/document-model');
 const { modelToTokens } = require('../model/adapter');
 const { scanBrackets } = require('../parser/bracket-scanner');
-const { MeasureAPI, resolveMeasureImpl } = require('../typography/measure-api');
+const { MeasureAPI, resolveMeasureImpl, itemCacheStats, clearItemMeasureCache } = require('../typography/measure-api');
 const { createShapingProvider } = require('../typography/shaping-provider');
 const { applyDropWord } = require('../typography/dropword');
 // **שלב 4 מקטע ב׳ (הוראה §§9-10):** מסלול השורות הקנוני — הגשר המרכזי היחיד
@@ -469,6 +469,7 @@ function _typesetCore(rawText, settingsIn, env = {}) {
       const hBuilt = layoutModelBlock(blockById.get(t.blockId), {
         settings, kind: 'heading', level: t.level, widthPx: wLimit,
         lineHeightPx: headingLineHeightPx,
+        compactLineModel: true,
         measureCtx: { assetResolver: docAssets, measure: api, shapingProvider }
       });
       const lines = hBuilt.view;
@@ -533,6 +534,7 @@ function _typesetCore(rawText, settingsIn, env = {}) {
         settings, kind: 'paragraph', widthPx: w,
         lineHeightPx: api.lineHeightPx(null),
         runts: settings['runt-min-width-pct'],
+        compactLineModel: true,
         measureCtx: { assetResolver: docAssets, measure: api, shapingProvider }
       });
       const lines = enBuilt.view;
@@ -604,6 +606,7 @@ function _typesetCore(rawText, settingsIn, env = {}) {
         settings, kind: 'paragraph', widthPx: fnWLimit,
         lineHeightPx: api.lineHeightPx(null),
         runts: settings['runt-min-width-pct'],
+        compactLineModel: true,
         items: [{
           id: `t-${t.id}#fnmark`, kind: 'noteMarker',
           payload: { markerText: fnMark, noteRef: `fnstyle:${t.id}` },
@@ -754,6 +757,7 @@ function _typesetCore(rawText, settingsIn, env = {}) {
       ...(h0BaseStyle ? { baseStyle: h0BaseStyle, parenContextSizePt: h0BodySizePt } : {}),
       runts: settings['runt-min-width-pct'],
       notesByRef, customStyles,
+      compactLineModel: true,
       measureCtx: { assetResolver: docAssets, measure: api, shapingProvider },
       ...(winSpec ? { window: winSpec } : {})
     });
@@ -822,6 +826,11 @@ function _typesetCore(rawText, settingsIn, env = {}) {
     const fwRes = applyDropWord(blk, settings, api);
     if (fwRes.applied) fwCount++;
     blocks.push(blk);
+    // **D-144 (B-06 RSS):** בספרים ארוכים כל מילה נושאת item.id ייחודי ולכן _itemMeasureCache
+    // מגיע ל-65,536 רשומות (~120MB) ללא פגיעות; איפוס תקופתי כל 256 בלוקים מונע צמיחת שיא.
+    if ((blocks.length & 255) === 0 && itemCacheStats().entries >= 8192) {
+      clearItemMeasureCache();
+    }
   }
 
   // תבנית ההחלטה המאוחדת של כותרות (D-09) — לפני ה‑DP; ה‑DP קורא דגלים בלבד
@@ -834,11 +843,8 @@ function _typesetCore(rawText, settingsIn, env = {}) {
   }
   shapingProvider = null;
   blockById.clear();
-  {
-    const mApiMod = require('../typography/measure-api');
-    if (mApiMod.itemCacheStats && mApiMod.itemCacheStats().entries > 16384) {
-      mApiMod.clearItemMeasureCache();
-    }
+  if (itemCacheStats().entries >= 8192) {
+    clearItemMeasureCache();
   }
   eventLog.emit('measure', 'cp2-measured', { blocks: blocks.length, cache: api.cacheStats(), firstWordDecorated: fwCount, parenScale });
   prog('measure', 25, 'מדידה ושבירת שורות', { blocks: blocks.length });

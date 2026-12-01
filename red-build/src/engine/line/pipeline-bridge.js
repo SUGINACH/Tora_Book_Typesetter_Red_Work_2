@@ -324,7 +324,55 @@ function layoutModelBlock(blk, spec) {
   const view = legacyViewOfLines(res.lines, {
     kind: spec.viewKind || spec.kind, level: spec.level, blockId: blk.id
   });
+  if (spec.compactLineModel === true && Array.isArray(res.lines)) {
+    compactLineModelsForPipeline(res.lines);
+  }
   return { lines: res.lines, view, floats: res.floats || [], diagnostics, rejected: sequence.rejected, sequence };
+}
+
+const EMPTY_COMPACT_ARR = Object.freeze([]);
+/** **D-144 (B-06 RSS):** דחיסת שדות ביניים ב-LineModel שאינם נקראים עוד לאחר
+ * legacyViewOfLines (f.fragments, f.sourceRange, f.inkBounds, f.overlay,
+ * lm.itemIds, lm.glue[1..N], lm.shaped.runs/summary) — שומרת 100% מהשדות
+ * הנצרכים ב-protectors, materialize, page-model ו-plan-model. */
+function compactLineModelsForPipeline(lines) {
+  for (let li = 0; li < lines.length; li++) {
+    const lm = lines[li];
+    if (!lm) continue;
+    lm.itemIds = null;
+    if (Array.isArray(lm.fragments) && lm.fragments.length) {
+      const frs = lm.fragments;
+      const out = new Array(frs.length);
+      for (let i = 0; i < frs.length; i++) {
+        const f = frs[i];
+        out[i] = f.sourceText != null
+          ? { itemId: f.itemId, kind: f.kind, measuredAdvance: f.measuredAdvance, sourceText: f.sourceText }
+          : { itemId: f.itemId, kind: f.kind, measuredAdvance: f.measuredAdvance };
+      }
+      lm.fragments = out;
+    }
+    if (Array.isArray(lm.flow) && lm.flow.length) {
+      const fl = lm.flow;
+      const out = new Array(fl.length);
+      for (let i = 0; i < fl.length; i++) {
+        const s = fl[i];
+        if (s.type === 'glue') {
+          out[i] = s.internal
+            ? { type: 'glue', internal: true }
+            : (s.breakGlue ? { type: 'glue', breakGlue: true } : { type: 'glue' });
+        } else {
+          out[i] = { type: 'box', itemId: s.itemId };
+        }
+      }
+      lm.flow = out;
+    }
+    if (Array.isArray(lm.glue)) {
+      lm.glue = lm.glue.length ? [{ naturalPx: lm.glue[0].naturalPx }] : EMPTY_COMPACT_ARR;
+    }
+    if (lm.shaped) {
+      lm.shaped = { words: lm.shaped.words };
+    }
+  }
 }
 
 /**

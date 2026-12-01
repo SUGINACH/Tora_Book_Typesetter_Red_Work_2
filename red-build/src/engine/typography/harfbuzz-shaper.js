@@ -7,6 +7,7 @@ const { sha256Hex } = require('../assets/hash256');
 const { createShapedRun, createShapedRunFromTyped, SHAPED_RUN_CONTRACT_VERSION, getVerifyImmutability } = require('./shaped-run');
 const { createShapeMemo, canSplitRunOnSpace } = require('./shape-memo');
 const { glyphRangeLoHi } = require('./run-glyph-index');
+const { isCanonicalPlan } = require('./text-item-shaping-plan');
 
 const SHAPED_TEXT_ITEM_VERSION = 'shaped-text-item-v1';
 const MAX_HARFBUZZ_CLUSTER = 0xFFFFFFFF;
@@ -1025,7 +1026,9 @@ function createHarfBuzzShaper(options = {}) {
   }
 
   function shapeTextItemPlan(plan) {
-    const validated = validatePlan(plan);
+    const validated = isCanonicalPlan(plan)
+      ? { text: plan.text, sourceRange: plan.sourceRange }
+      : validatePlan(plan);
     const shapedRuns = plan.scriptRuns.map((run) => shapeRun(run, plan));
     const diagnostics = (Array.isArray(plan.diagnostics) ? plan.diagnostics.slice() : [])
       .concat(...shapedRuns.map((run) => run.diagnostics));

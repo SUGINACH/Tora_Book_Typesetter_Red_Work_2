@@ -121,6 +121,7 @@ function createShapingProvider(options = {}) {
   const shapedByItem = new Map();
   const shapedById = new Map();
   const unshapableIds = new Set();
+  const fontResolutionCache = new Map();
 
   /** מעצב פריט טקסט שלם (לפני הפיצול למילים) ומחזיר רשומה קפואה לשימוש
    *  boxItemFor. כישלון — exception עם קוד (אין פילבק שקט; הפריט לא נמדד
@@ -160,7 +161,9 @@ function createShapingProvider(options = {}) {
         familyOverride,
         languageByScript,
         featuresByScript,
-        variationAxesByFontId
+        variationAxesByFontId,
+        _compactForShaper: true,
+        _fontResolutionCache: fontResolutionCache
       });
     } catch (error) {
       // **T3.1 — השלב השלישי של הכלל (פולבק מפורש ברמת המילה):** הפריט
@@ -343,6 +346,7 @@ function createShapingProvider(options = {}) {
   function releaseCaches() {
     shapedByItem.clear();
     shapedById.clear();
+    fontResolutionCache.clear();
     if (typeof shaper.clearMemo === 'function') shaper.clearMemo();
     if (typeof shaper.clearFontCache === 'function') shaper.clearFontCache();
   }

@@ -93,8 +93,26 @@
       throw new Error('Bidi WASM Unicode data version must be 18.0.0; got ' + unicodeVersion.join('.'));
     }
 
-    function withInput(text, callback) {
-      const units = toUtf16Units(text);
+    const EMPTY_ARR = Object.freeze([]);
+    const scriptTagCache = new Map();
+    const strongScriptInfoCache = new Map();
+    const UNRESOLVED_COMMON_INFO = Object.freeze({
+      script: null,
+      status: 'unresolved-common-inherited',
+      candidates: EMPTY_ARR,
+      primaryScripts: EMPTY_ARR,
+      fallbackScript: null
+    });
+    const BIDI_CONTROL_INFO = Object.freeze({
+      script: null,
+      status: 'bidi-control',
+      candidates: EMPTY_ARR,
+      primaryScripts: EMPTY_ARR,
+      fallbackScript: null
+    });
+
+    function withInput(text, callback, precomputedUnits) {
+      const units = precomputedUnits || toUtf16Units(text);
       if (units.length === 0) throw new Error('Empty UTF-16 input is not supported by this POC ABI');
       const pointer = allocInput(units.length);
       if (!pointer) throw new Error('Bidi WASM failed to allocate UTF-16 input');
@@ -114,12 +132,12 @@
       return { first, second };
     }
 
-    function copyAndFreeOutput(pointer, outputLength) {
+    function copyAndFreeOutputU32(pointer, outputLength) {
       if (!pointer || !Number.isSafeInteger(outputLength) || outputLength < 2) {
         throw new Error('Invalid Bidi WASM output buffer');
       }
       try {
-        return Array.from(new Uint32Array(memory.buffer, pointer, outputLength));
+        return new Uint32Array(memory.buffer, pointer, outputLength).slice();
       } finally {
         freeOutput(pointer, outputLength);
       }
@@ -138,12 +156,12 @@
         const levelCount = header.first;
         const paragraphCount = header.second;
         const outputLength = 2 + levelCount + paragraphCount * 3;
-        const values = copyAndFreeOutput(outputPointer, outputLength);
+        const values = copyAndFreeOutputU32(outputPointer, outputLength);
         if (levelCount !== units.length) {
           throw new Error('Bidi WASM levels length differs from UTF-16 source length');
         }
 
-        const levels = values.slice(2, 2 + levelCount);
+        const levels = Array.from(values.subarray(2, 2 + levelCount));
         const paragraphs = [];
         let cursor = 2 + levelCount;
         for (let i = 0; i < paragraphCount; i++) {
@@ -184,12 +202,12 @@
         const levelCount = header.first;
         const runCount = header.second;
         const outputLength = 2 + levelCount + runCount * 3;
-        const values = copyAndFreeOutput(outputPointer, outputLength);
+        const values = copyAndFreeOutputU32(outputPointer, outputLength);
         if (levelCount !== lineEnd - lineStart) {
           throw new Error('Bidi visual-run levels length differs from requested line length');
         }
 
-        const levels = values.slice(2, 2 + levelCount);
+        const levels = Array.from(values.subarray(2, 2 + levelCount));
         const runs = [];
         let cursor = 2 + levelCount;
         for (let i = 0; i < runCount; i++) {
@@ -225,6 +243,8 @@
     }
 
     function scriptTagOf(value) {
+      const cached = scriptTagCache.get(value);
+      if (cached !== undefined) return cached;
       const tag = String.fromCharCode(
         (value >>> 24) & 0xFF,
         (value >>> 16) & 0xFF,
@@ -234,6 +254,7 @@
       if (!/^[A-Za-z]{4}$/.test(tag)) {
         throw new Error('WASM returned an invalid ISO 15924 Script tag: ' + value);
       }
+      scriptTagCache.set(value, tag);
       return tag;
     }
 
@@ -248,6 +269,30 @@
     }
 
     function resolveGraphemeScript(grapheme, scalars) {
+      // **D-143:** נתיב מהיר ל-99% מהגרפמות (סקלאר בודד בלי Script_Extensions) — אפס הקצאות Set/Array/Object.
+      if (scalars.length === 1) {
+        const s0 = scalars[0];
+        if (s0.isBidiControl) return BIDI_CONTROL_INFO;
+        if (s0.scriptExtensions.length === 0) {
+          const sc = s0.script;
+          if (!NEUTRAL_SCRIPTS.has(sc)) {
+            let info = strongScriptInfoCache.get(sc);
+            if (!info) {
+              const single = Object.freeze([sc]);
+              info = Object.freeze({
+                script: sc,
+                status: 'strong',
+                candidates: single,
+                primaryScripts: single,
+                fallbackScript: null
+              });
+              strongScriptInfoCache.set(sc, info);
+            }
+            return info;
+          }
+          return UNRESOLVED_COMMON_INFO;
+        }
+      }
       const containsBidiControl = scalars.some((scalar) => scalar.isBidiControl);
       if (containsBidiControl) {
         return {
@@ -255,8 +300,8 @@
           status: scalars.every((scalar) => scalar.isBidiControl)
             ? 'bidi-control'
             : 'bidi-control-mixed-grapheme',
-          candidates: [],
-          primaryScripts: [],
+          candidates: EMPTY_ARR,
+          primaryScripts: EMPTY_ARR,
           fallbackScript: null
         };
       }
@@ -313,7 +358,7 @@
           script: candidates[0],
           status: 'script-extension-singleton',
           candidates,
-          primaryScripts: [],
+          primaryScripts: EMPTY_ARR,
           fallbackScript: null
         };
       }
@@ -321,7 +366,7 @@
         script: null,
         status: 'unresolved-common-inherited',
         candidates,
-        primaryScripts: [],
+        primaryScripts: EMPTY_ARR,
         fallbackScript: null
       };
     }
@@ -329,37 +374,41 @@
     function resolveCommonInherited(graphemes) {
       // Only graphemes with a single, unambiguous primary Script seed the context.
       // Mixed-script graphemes are kept unresolved and do not contaminate neighbors.
-      for (let i = 0; i < graphemes.length; i++) {
+      // **D-143:** מצביע קדמי ל-right ומעקב lastLeft ל-left — O(N) מדויק (זהה מתמטית לסריקות הפנימיות).
+      const n = graphemes.length;
+      let lastLeft = null;
+      let nextRightIdx = 0;
+      for (let i = 0; i < n; i++) {
         const current = graphemes[i];
         if (current.status !== 'unresolved-common-inherited' &&
-            current.status !== 'script-extension-contextual') continue;
+            current.status !== 'script-extension-contextual') {
+          if (current.script) lastLeft = current.script;
+          continue;
+        }
 
-        let left = null;
-        for (let j = i - 1; j >= 0; j--) {
-          if (graphemes[j].script) { left = graphemes[j].script; break; }
-        }
-        let right = null;
-        for (let j = i + 1; j < graphemes.length; j++) {
-          if (graphemes[j].script) { right = graphemes[j].script; break; }
-        }
+        const left = lastLeft;
+        if (nextRightIdx <= i) nextRightIdx = i + 1;
+        while (nextRightIdx < n && !graphemes[nextRightIdx].script) nextRightIdx++;
+        const right = nextRightIdx < n ? graphemes[nextRightIdx].script : null;
+
         const allowed = current.candidates;
-        const permits = (tag) => !allowed.length || allowed.includes(tag);
+        const hasAllowed = allowed.length > 0;
         let chosen = null;
         let status = null;
 
         if (left && right) {
-          if (left === right && permits(left)) {
+          if (left === right && (!hasAllowed || allowed.includes(left))) {
             chosen = left;
             status = 'context-both-sides';
           } else if (left !== right) {
-            const leftAllowed = permits(left);
-            const rightAllowed = permits(right);
+            const leftAllowed = !hasAllowed || allowed.includes(left);
+            const rightAllowed = !hasAllowed || allowed.includes(right);
             // UAX #24 §5.1's simple Common-script heuristic prefers the
             // preceding script. Script_Extensions narrows the choice where
             // the character is limited to a set of scripts.
             if (leftAllowed) {
               chosen = left;
-              status = allowed.length ? 'script-extensions-context' : 'context-left-preferred';
+              status = hasAllowed ? 'script-extensions-context' : 'context-left-preferred';
             } else if (rightAllowed) {
               chosen = right;
               status = 'script-extensions-context';
@@ -367,7 +416,7 @@
           }
         } else {
           const neighbor = left || right;
-          if (neighbor && permits(neighbor)) {
+          if (neighbor && (!hasAllowed || allowed.includes(neighbor))) {
             chosen = neighbor;
             status = left ? 'context-left-preferred' : 'context-one-side';
           }
@@ -376,9 +425,11 @@
         if (chosen) {
           current.script = chosen;
           current.status = status;
+          lastLeft = chosen;
         } else if (current.fallbackScript) {
           current.script = current.fallbackScript;
           current.status = 'primary-script-fallback';
+          lastLeft = current.script;
         }
       }
     }
@@ -395,6 +446,11 @@
     const ALL_PAIRED_PUNCTUATION = new Set([
       ...Object.keys(PAIRED_PUNCTUATION),
       ...Object.values(PAIRED_PUNCTUATION)
+    ]);
+    const CONTEXTUAL_STATUSES = new Set([
+      'context-both-sides', 'script-extensions-context',
+      'context-left-preferred', 'context-one-side',
+      'paired-enclosing-context'
     ]);
 
     function resolvePairedPunctuation(graphemes) {
@@ -416,17 +472,13 @@
           }
         }
       }
+      if (!pairs.length) return 0;
 
-      const contextualStatuses = new Set([
-        'context-both-sides', 'script-extensions-context',
-        'context-left-preferred', 'context-one-side',
-        'paired-enclosing-context'
-      ]);
       const nearestScript = (from, to, step) => {
         for (let i = from; i !== to; i += step) {
           const grapheme = graphemes[i];
           if (ALL_PAIRED_PUNCTUATION.has(grapheme.text)) continue;
-          if (grapheme.script && !contextualStatuses.has(grapheme.status)) {
+          if (grapheme.script && !CONTEXTUAL_STATUSES.has(grapheme.status)) {
             return grapheme.script;
           }
         }
@@ -477,59 +529,64 @@
       }));
     }
 
+    function candidatesEqual(a, b) {
+      if (a === b) return true;
+      if (a.length !== b.length) return false;
+      for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+      return true;
+    }
+
     // A lossless source partition distinguishes text that may be shaped from
     // bidi controls and unresolved clusters that must not be sent to HarfBuzz.
-    function buildSourceRuns(graphemes) {
+    // **D-143:** השוואת שדות ישירה + text.slice פעם לריצה (בלי join('|') ו-+= לכל גרפמה).
+    function buildSourceRuns(graphemes, text) {
       const runs = [];
-      for (let graphemeIndex = 0; graphemeIndex < graphemes.length; graphemeIndex++) {
+      const n = graphemes.length;
+      for (let graphemeIndex = 0; graphemeIndex < n; graphemeIndex++) {
         const grapheme = graphemes[graphemeIndex];
         const kind = grapheme.shapeable
           ? 'shape'
           : (grapheme.isBidiControl ? 'bidi-control' :
             (grapheme.containsBidiControl ? 'non-shaping-bidi-mixed' : 'unresolved'));
-        const key = kind === 'shape'
-          ? [
-            kind,
-            grapheme.script || '?',
-            grapheme.direction || '?',
-            grapheme.bidiLevel == null ? '?' : grapheme.bidiLevel
-          ].join('|')
-          : [
-            kind,
-            grapheme.script || '?',
-            grapheme.direction || '?',
-            grapheme.bidiLevel == null ? '?' : grapheme.bidiLevel,
-            grapheme.status,
-            grapheme.candidates.join(',')
-          ].join('|');
-        const previous = runs[runs.length - 1];
-        if (previous && previous._key === key && previous.end === grapheme.start) {
+        const dir = grapheme.direction || null;
+        const previous = runs.length ? runs[runs.length - 1] : null;
+        if (previous &&
+            previous.end === grapheme.start &&
+            previous.kind === kind &&
+            (previous.script || null) === (grapheme.script || null) &&
+            previous.direction === dir &&
+            previous.bidiLevel === grapheme.bidiLevel &&
+            (kind === 'shape' || (previous.status === grapheme.status &&
+              candidatesEqual(previous.candidates, grapheme.candidates)))) {
           previous.end = grapheme.end;
           previous.graphemeEnd++;
-          previous.text += grapheme.text;
           continue;
         }
         runs.push({
           kind,
           start: grapheme.start,
           end: grapheme.end,
-          text: grapheme.text,
+          text: '',
           script: grapheme.script,
           // Per-grapheme diagnostics remain on graphemes; a shape run is
           // coalesced by Script/direction/Bidi level and therefore has one
           // resolved run status even when its graphemes were resolved differently.
           status: kind === 'shape' ? 'resolved' : grapheme.status,
           candidates: kind === 'shape' ? [grapheme.script] : grapheme.candidates.slice(),
-          direction: grapheme.direction || null,
+          direction: dir,
           bidiLevel: grapheme.bidiLevel,
           graphemeStart: graphemeIndex,
-          graphemeEnd: graphemeIndex + 1,
-          _key: key
+          graphemeEnd: graphemeIndex + 1
         });
       }
-      for (const run of runs) delete run._key;
+      for (let i = 0; i < runs.length; i++) {
+        const run = runs[i];
+        run.text = text.slice(run.start, run.end);
+      }
       return runs;
     }
+
+    const itemizerUnicodeVersionStr = itemizerUnicodeVersion.join('.');
 
     function itemizeScripts(text, bidiResult = null) {
       text = String(text);
@@ -545,7 +602,7 @@
         return {
           text,
           utf16Length: 0,
-          unicodeVersion: itemizerUnicodeVersion.join('.'),
+          unicodeVersion: itemizerUnicodeVersionStr,
           graphemes: [],
           scriptRuns: [],
           nonShapingRuns: [],
@@ -571,12 +628,12 @@
           throw new Error('Unicode 18 itemizer returned unsafe output dimensions');
         }
         const outputLength = 4 + graphemeCount * 4 + scalarCount * 8 + extensionCount;
-        const values = copyAndFreeOutput(outputPointer, outputLength);
+        const values = copyAndFreeOutputU32(outputPointer, outputLength);
         const graphemeTableStart = 4;
         const scalarTableStart = graphemeTableStart + graphemeCount * 4;
         const extensionTableStart = scalarTableStart + scalarCount * 8;
 
-        const scalars = [];
+        const scalars = new Array(scalarCount);
         let expectedScalarStart = 0;
         let expectedExtensionStart = 0;
         for (let i = 0; i < scalarCount; i++) {
@@ -589,8 +646,9 @@
           const isDefaultIgnorableValue = values[offset + 5];
           const extensionStart = values[offset + 6];
           const extensionLength = values[offset + 7];
-          if (start !== expectedScalarStart || end <= start || end > units.length ||
-              (end - start !== 1 && end - start !== 2) ||
+          const span = end - start;
+          if (start !== expectedScalarStart || span <= 0 || end > units.length ||
+              (span !== 1 && span !== 2) ||
               !isUtf16Boundary(units, start) || !isUtf16Boundary(units, end) ||
               (isMarkValue !== 0 && isMarkValue !== 1) ||
               (isBidiControlValue !== 0 && isBidiControlValue !== 1) ||
@@ -599,26 +657,32 @@
               extensionLength > extensionCount - extensionStart) {
             throw new Error('Unicode 18 itemizer returned an invalid scalar range at index ' + i);
           }
-          if (end - start === 1 && units[start] >= 0xD800 && units[start] <= 0xDFFF) {
+          if (span === 1 && units[start] >= 0xD800 && units[start] <= 0xDFFF) {
             throw new Error('Unicode 18 itemizer returned an isolated surrogate scalar');
           }
-          if (end - start === 2 && !(
+          if (span === 2 && !(
             units[start] >= 0xD800 && units[start] <= 0xDBFF &&
             units[start + 1] >= 0xDC00 && units[start + 1] <= 0xDFFF
           )) {
             throw new Error('Unicode 18 itemizer returned a non-scalar surrogate pair');
           }
-          const scriptExtensions = [];
-          for (let j = 0; j < extensionLength; j++) {
-            scriptExtensions.push(scriptTagOf(values[extensionTableStart + extensionStart + j]));
+          let scriptExtensions;
+          if (extensionLength === 0) {
+            scriptExtensions = EMPTY_ARR;
+          } else {
+            scriptExtensions = new Array(extensionLength);
+            const extBase = extensionTableStart + extensionStart;
+            for (let j = 0; j < extensionLength; j++) {
+              scriptExtensions[j] = scriptTagOf(values[extBase + j]);
+            }
           }
-          scalars.push({
+          scalars[i] = {
             start, end, script,
             isMark: isMarkValue === 1,
             isBidiControl: isBidiControlValue === 1,
             isDefaultIgnorable: isDefaultIgnorableValue === 1,
             scriptExtensions
-          });
+          };
           expectedScalarStart = end;
           expectedExtensionStart += extensionLength;
         }
@@ -626,7 +690,8 @@
           throw new Error('Unicode 18 scalar/property tables do not cover their full source');
         }
 
-        const graphemes = [];
+        const graphemes = new Array(graphemeCount);
+        const bidiLevels = bidiResult ? bidiResult.levels : null;
         let expectedStart = 0;
         let expectedScalarIndex = 0;
         for (let i = 0; i < graphemeCount; i++) {
@@ -642,36 +707,59 @@
               scalars[scalarEnd - 1].end !== end) {
             throw new Error('Unicode 18 itemizer returned an invalid grapheme range at index ' + i);
           }
-          const clusterScalars = scalars.slice(scalarStart, scalarEnd);
+          let clusterScalars;
+          let containsBidiControl;
+          let isBidiControl;
+          if (scalarEnd - scalarStart === 1) {
+            const s0 = scalars[scalarStart];
+            clusterScalars = [s0];
+            containsBidiControl = s0.isBidiControl;
+            isBidiControl = s0.isBidiControl;
+          } else {
+            clusterScalars = scalars.slice(scalarStart, scalarEnd);
+            containsBidiControl = false;
+            isBidiControl = true;
+            for (let k = 0; k < clusterScalars.length; k++) {
+              if (clusterScalars[k].isBidiControl) containsBidiControl = true;
+              else isBidiControl = false;
+            }
+          }
           const scriptInfo = resolveGraphemeScript(null, clusterScalars);
-          const cluster = {
+          const gText = end - start === 1 ? text[start] : text.slice(start, end);
+          let bidiLevel = null;
+          let direction = null;
+          let status = scriptInfo.status;
+          if (bidiLevels !== null) {
+            const lv0 = bidiLevels[start];
+            let uniform = true;
+            for (let k = start + 1; k < end; k++) {
+              if (bidiLevels[k] !== lv0) { uniform = false; break; }
+            }
+            if (uniform) {
+              bidiLevel = lv0;
+              direction = (lv0 & 1) ? 'rtl' : 'ltr';
+            } else {
+              status = status === 'mixed-grapheme' ? status : 'bidi-level-conflict';
+            }
+          }
+          graphemes[i] = {
             start,
             end,
-            text: text.slice(start, end),
+            text: gText,
             scalarStart,
             scalarEnd,
             scalars: clusterScalars,
             script: scriptInfo.script,
-            status: scriptInfo.status,
+            status,
             candidates: scriptInfo.candidates,
             primaryScripts: scriptInfo.primaryScripts,
-            containsBidiControl: clusterScalars.some((scalar) => scalar.isBidiControl),
-            isBidiControl: clusterScalars.every((scalar) => scalar.isBidiControl),
+            fallbackScript: scriptInfo.fallbackScript,
+            containsBidiControl,
+            isBidiControl,
             shapeable: false,
-            bidiLevel: null,
-            direction: null
+            bidiLevel,
+            direction
           };
-          if (bidiResult) {
-            const clusterLevels = [...new Set(bidiResult.levels.slice(start, end))];
-            if (clusterLevels.length === 1) {
-              cluster.bidiLevel = clusterLevels[0];
-              cluster.direction = cluster.bidiLevel % 2 ? 'rtl' : 'ltr';
-            } else {
-              cluster.status = cluster.status === 'mixed-grapheme'
-                ? cluster.status : 'bidi-level-conflict';
-            }
-          }
-          graphemes.push(cluster);
           expectedStart = end;
           expectedScalarIndex = scalarEnd;
         }
@@ -681,29 +769,29 @@
 
         resolveCommonInherited(graphemes);
         const pairedPunctuationPairCount = resolvePairedPunctuation(graphemes);
-        for (const grapheme of graphemes) {
+        const diagnostics = [];
+        for (let i = 0; i < graphemeCount; i++) {
+          const grapheme = graphemes[i];
+          const st = grapheme.status;
           grapheme.shapeable = Boolean(grapheme.script) &&
             !grapheme.containsBidiControl &&
-            grapheme.status !== 'mixed-grapheme' &&
-            grapheme.status !== 'bidi-level-conflict' &&
-            grapheme.status !== 'bidi-control-mixed-grapheme';
-        }
-        const diagnostics = [];
-        for (const grapheme of graphemes) {
-          if (grapheme.status === 'bidi-control-mixed-grapheme') {
+            st !== 'mixed-grapheme' &&
+            st !== 'bidi-level-conflict' &&
+            st !== 'bidi-control-mixed-grapheme';
+          if (st === 'bidi-control-mixed-grapheme') {
             diagnostics.push({
               code: 'bidi-control-shares-grapheme-with-text',
               start: grapheme.start,
               end: grapheme.end
             });
-          } else if (grapheme.status === 'mixed-grapheme') {
+          } else if (st === 'mixed-grapheme') {
             diagnostics.push({
               code: 'mixed-script-grapheme',
               start: grapheme.start,
               end: grapheme.end,
               scripts: grapheme.primaryScripts
             });
-          } else if (grapheme.status === 'bidi-level-conflict') {
+          } else if (st === 'bidi-level-conflict') {
             diagnostics.push({
               code: 'grapheme-bidi-level-conflict',
               start: grapheme.start,
@@ -719,11 +807,11 @@
           }
         }
 
-        const sourceRuns = buildSourceRuns(graphemes);
+        const sourceRuns = buildSourceRuns(graphemes, text);
         return {
           text,
           utf16Length: units.length,
-          unicodeVersion: itemizerUnicodeVersion.join('.'),
+          unicodeVersion: itemizerUnicodeVersionStr,
           graphemes,
           scriptRuns: buildScriptRuns(sourceRuns),
           sourceRuns,
@@ -731,7 +819,7 @@
           pairedPunctuationPairCount,
           diagnostics
         };
-      });
+      }, units);
     }
 
     function validateFontBoundaries(text, fontRanges) {

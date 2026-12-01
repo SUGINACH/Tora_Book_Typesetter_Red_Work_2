@@ -118,54 +118,125 @@ function applyLineShaping(lines, provider, ctx = {}) {
   for (let li = fromIndex; li < lines.length; li++) {
     const lm = lines[li];
     if (!lm || !Array.isArray(lm.fragments) || !Array.isArray(lm.flow)) continue;
-    // איסוף תיבות הטקסט של השורה לפי פריט-מקור
-    const byItem = new Map(); // sourceItemId → { boxes: [fragment-record], ls, le }
-    for (const fr of lm.fragments) {
+    // **D-143:** איסוף תיבות הטקסט לפי פריט-מקור — נתיב מהיר ל-99.9% מהשורות (פריט מקור יחיד בשורה, בלי Map).
+    const frags = lm.fragments;
+    const fLen = frags.length;
+    let firstItemId = null;
+    let firstEntry = null;
+    let byItem = null;
+    for (let fi = 0; fi < fLen; fi++) {
+      const fr = frags[fi];
       if (!fr || fr.kind !== 'text' || !fr.sourceItemId || !fr.sourceRange) continue;
-      let entry = byItem.get(fr.sourceItemId);
-      if (!entry) {
-        entry = { boxes: [], ls: Infinity, le: -Infinity };
-        byItem.set(fr.sourceItemId, entry);
+      const sid = fr.sourceItemId;
+      const fs = fr.sourceRange.start;
+      const fe = fr.sourceRange.end;
+      if (byItem === null) {
+        if (firstItemId === null) {
+          firstItemId = sid;
+          firstEntry = { ls: fs, le: fe };
+          continue;
+        }
+        if (sid === firstItemId) {
+          if (fs < firstEntry.ls) firstEntry.ls = fs;
+          if (fe > firstEntry.le) firstEntry.le = fe;
+          continue;
+        }
+        byItem = new Map();
+        byItem.set(firstItemId, firstEntry);
       }
-      entry.boxes.push(fr);
-      if (fr.sourceRange.start < entry.ls) entry.ls = fr.sourceRange.start;
-      if (fr.sourceRange.end > entry.le) entry.le = fr.sourceRange.end;
+      let entry = byItem.get(sid);
+      if (!entry) {
+        entry = { ls: fs, le: fe };
+        byItem.set(sid, entry);
+      } else {
+        if (fs < entry.ls) entry.ls = fs;
+        if (fe > entry.le) entry.le = fe;
+      }
     }
-    if (!byItem.size) continue;
+    if (firstItemId === null) continue;
 
     const runsOut = [];       // ריצות השורה (לוגיות; עם דגל reshaped)
-    const runSlices = new Map(); // runId → run בהקשר השורה (מוחלף או מקורי)
     const itemStats = { reshaped: 0, kept: 0 };
-    const shapedItems = new Map(); // sourceItemId → { record, slices: Map(runId→run) }
+    let singleShapedId = null;
+    let singleShapedItem = null;
+    let shapedItems = null; // נוצר רק אם יש יותר מפריט מקור אחד בשורה
 
-    for (const [sourceItemId, entry] of byItem) {
+    const processSourceItem = (sourceItemId, entry) => {
       const record = provider.shapedRecordById(sourceItemId);
       if (!record || !record.shaped || !Array.isArray(record.shaped.shapedRuns)) {
         diagnostics.push({
           code: 'shaped-line-item-record-missing',
           message: `לפריט ${sourceItemId} אין רשומת shaping — השורה שומרת את מדידת הפסקה (אין פילבק שקט, האבחון מתועד)`
         });
-        continue;
+        return;
       }
       const itemRuns = record.shaped.shapedRuns;
+      const nItemRuns = itemRuns.length;
+      if (nItemRuns === 1) {
+        // **D-143:** נתיב מהיר ל-99.5% מהפסקאות (ריצת shaping יחידה) — אפס .filter() ואפס Map.
+        const r = itemRuns[0];
+        if (!(r.sourceRange.end > entry.ls && r.sourceRange.start < entry.le)) {
+          diagnostics.push({
+            code: 'shaped-line-item-no-runs',
+            message: `לפריט ${sourceItemId} אין ריצות מעוצבות בטווח השורה [${entry.ls},${entry.le})`
+          });
+          return;
+        }
+        const rs = r.sourceRange.start;
+        const re = r.sourceRange.end;
+        const ps = entry.ls > rs ? entry.ls : rs;
+        const pe = entry.le < re ? entry.le : re;
+        const isSlice = ps > rs || pe < re;
+        let lineRun = r;
+        let wasReshaped = false;
+        if (isSlice || r.shaping.bot !== true || r.shaping.eot !== true) {
+          lineRun = provider.reshapeRun(r, { start: ps, end: pe, bot: true, eot: true });
+          wasReshaped = true;
+          itemStats.reshaped++;
+        } else {
+          itemStats.kept++;
+        }
+        const itemRec = { record, singleRun: r, singleSlice: lineRun, slices: null };
+        if (byItem === null) {
+          singleShapedId = sourceItemId;
+          singleShapedItem = itemRec;
+        } else {
+          if (shapedItems === null) shapedItems = new Map();
+          shapedItems.set(sourceItemId, itemRec);
+        }
+        runsOut.push({
+          runId: r.id,
+          sourceItemId,
+          sourceRange: { start: rs, end: re },
+          script: r.shaping.script,
+          direction: r.shaping.direction,
+          bidiLevel: r.shaping.bidiLevel,
+          reshaped: wasReshaped
+        });
+        return;
+      }
+
       const slices = new Map();
-      // ריצות הנחתכות על-ידי השורה
-      const affected = itemRuns.filter((r) =>
-        r.sourceRange.end > entry.ls && r.sourceRange.start < entry.le);
+      const affected = [];
+      for (let ri = 0; ri < nItemRuns; ri++) {
+        const r = itemRuns[ri];
+        if (r.sourceRange.end > entry.ls && r.sourceRange.start < entry.le) affected.push(r);
+      }
       if (!affected.length) {
         diagnostics.push({
           code: 'shaped-line-item-no-runs',
           message: `לפריט ${sourceItemId} אין ריצות מעוצבות בטווח השורה [${entry.ls},${entry.le})`
         });
-        continue;
+        return;
       }
       const firstRun = affected[0];
       const lastRun = affected[affected.length - 1];
-      for (const r of affected) {
+      const reshapedIds = new Set();
+      for (let ai = 0; ai < affected.length; ai++) {
+        const r = affected[ai];
         const isFirst = r === firstRun;
         const isLast = r === lastRun;
         if (!isFirst && !isLast) {
-          // ריצה פנימית — הקשר הפסקה תקף גם לשורה (שכנותיה על השורה זהות)
           slices.set(r.id, r);
           itemStats.kept++;
           continue;
@@ -173,7 +244,6 @@ function applyLineShaping(lines, provider, ctx = {}) {
         const portion = portionOf(r, entry.ls, entry.le, itemRuns);
         if (isFirst && isLast && !portion.isSlice &&
             portion.bot === r.shaping.bot && portion.eot === r.shaping.eot) {
-          // שורה = פריט שלם בריצה אחת — הקשר הפסקה זה בדיוק הקשר השורה
           slices.set(r.id, r);
           itemStats.kept++;
           continue;
@@ -188,11 +258,19 @@ function applyLineShaping(lines, provider, ctx = {}) {
           bot: portion.bot, eot: portion.eot
         });
         slices.set(r.id, reshaped);
-        runSlices.set(r.id, reshaped);
+        reshapedIds.add(r.id);
         itemStats.reshaped++;
       }
-      shapedItems.set(sourceItemId, { record, slices });
-      for (const r of affected) {
+      const itemRec = { record, singleRun: null, singleSlice: null, slices };
+      if (byItem === null) {
+        singleShapedId = sourceItemId;
+        singleShapedItem = itemRec;
+      } else {
+        if (shapedItems === null) shapedItems = new Map();
+        shapedItems.set(sourceItemId, itemRec);
+      }
+      for (let ai = 0; ai < affected.length; ai++) {
+        const r = affected[ai];
         runsOut.push({
           runId: r.id,
           sourceItemId,
@@ -200,68 +278,112 @@ function applyLineShaping(lines, provider, ctx = {}) {
           script: r.shaping.script,
           direction: r.shaping.direction,
           bidiLevel: r.shaping.bidiLevel,
-          reshaped: runSlices.has(r.id)
+          reshaped: reshapedIds.has(r.id)
         });
       }
+    };
+
+    if (byItem === null) {
+      processSourceItem(firstItemId, firstEntry);
+    } else {
+      for (const [sourceItemId, entry] of byItem) processSourceItem(sourceItemId, entry);
     }
-    if (!shapedItems.size) continue;
+    if (singleShapedItem === null && (shapedItems === null || !shapedItems.size)) continue;
 
     // ── חישוב רוחבים סופיים ורשומות גליפים פר-תיבה ─────────────────────
     let naturalDelta = 0;
-    const wordRecords = []; // פר-תיבת טקסט (מוצמדות ל-fragments לפי אינדקס)
-    for (const fr of lm.fragments) {
-      if (!fr || fr.kind !== 'text') { wordRecords.push(null); continue; }
-      const item = shapedItems.get(fr.sourceItemId);
-      if (!item) { wordRecords.push(null); continue; }
+    const wordRecords = new Array(fLen); // פר-תיבת טקסט (מוצמדות ל-fragments לפי אינדקס)
+    for (let fi = 0; fi < fLen; fi++) {
+      const fr = frags[fi];
+      if (!fr || fr.kind !== 'text') { wordRecords[fi] = null; continue; }
+      const item = shapedItems !== null
+        ? shapedItems.get(fr.sourceItemId)
+        : (fr.sourceItemId === singleShapedId ? singleShapedItem : null);
+      if (!item) { wordRecords[fi] = null; continue; }
       const segsOut = [];
       let newAdvance = 0;
-      let changed = false;
       let haveScale = false;
       const fs = fr.sourceRange.start;
       const fe = fr.sourceRange.end;
-      for (const wf of (fr.fragments || [])) {
+      const wFrags = fr.fragments;
+      const wfLen = wFrags ? wFrags.length : 0;
+      const sRun = item.singleRun;
+      const sSlice = item.singleSlice;
+
+      for (let wfi = 0; wfi < wfLen; wfi++) {
+        const wf = wFrags[wfi];
         const ds = wf.docStart, de = wf.docEnd;
         if (!Number.isFinite(ds) || !Number.isFinite(de) || de <= ds) continue;
-        // ריצות הפסקה שנוגעות בפריסה — הגליפים בהקשר הפסקה (לגזירת הסקאלה)
-        // ובהקשר השורה (לציור) נאספים פר-ריצה; פריסה חוצת-ריצות נתמכת כשהגופן זהה
-        const paraRuns = item.record.shaped.shapedRuns.filter((r) =>
-          r.sourceRange.end > ds && r.sourceRange.start < de);
-        let font = null;
-        // **T6.1 phase-2 (01.12):** צריכה ישירה של ה-SoA — בלי מערכי-עטיפה
-        // {g,r} פר-גליף-פר-שורה ובלי מימוש חזית. סדר החיבורים, ערכי הסכומים
-        // ותוכן ה-tuples זהים-ביטים לגרסה הקודמת (אינדקסים עולים בתוך כל
-        // ריצה; ריצות בסדר המערך).
         let paraUnits = 0;
         let lineUnits = 0;
         let segRun = null;
         const lineTuples = [];
-        for (const r of paraRuns) {
-          const paraRange = glyphRangeLoHi(r, ds, de);
-          const rXAdv = r.xAdv;
-          for (let i = paraRange[0]; i < paraRange[1]; i++) paraUnits += rXAdv[i];
-          const lr = item.slices.get(r.id) || r;
-          const lineRange = glyphRangeLoHi(lr, ds, de);
-          if (lineRange[1] > lineRange[0]) {
-            const lXAdv = lr.xAdv;
-            const lGids = lr.gids;
-            const lClusters = lr.clustersArr;
-            const lYAdv = lr.yAdv;
-            const lXOff = lr.xOff;
-            const lYOff = lr.yOff;
-            for (let i = lineRange[0]; i < lineRange[1]; i++) {
-              lineUnits += lXAdv[i];
-              lineTuples.push([lGids[i], lClusters[i], lXAdv[i], lYAdv[i], lXOff[i], lYOff[i]]);
+        let paraRuns = null;
+
+        if (sRun !== null) {
+          // **D-143:** נתיב מהיר לריצה יחידה (99.5% מהמילים) — אפס .filter() ואפס Map.get.
+          if (sRun.sourceRange.end > ds && sRun.sourceRange.start < de) {
+            const paraRange = glyphRangeLoHi(sRun, ds, de);
+            const rXAdv = sRun.xAdv;
+            for (let i = paraRange[0]; i < paraRange[1]; i++) paraUnits += rXAdv[i];
+            const lr = sSlice;
+            const lineRange = (lr === sRun) ? paraRange : glyphRangeLoHi(lr, ds, de);
+            const lo = lineRange[0], hi = lineRange[1];
+            if (hi > lo) {
+              const lXAdv = lr.xAdv;
+              const lGids = lr.gids;
+              const lClusters = lr.clustersArr;
+              const lYAdv = lr.yAdv;
+              const lXOff = lr.xOff;
+              const lYOff = lr.yOff;
+              for (let i = lo; i < hi; i++) {
+                lineUnits += lXAdv[i];
+                lineTuples.push([lGids[i], lClusters[i], lXAdv[i], lYAdv[i], lXOff[i], lYOff[i]]);
+              }
+              segRun = lr;
             }
-            if (segRun === null) segRun = lr;
           }
-          if (font === null) font = r.font;
-          else if (font.fontId !== r.font.fontId || font.sourceHash !== r.font.sourceHash) {
-            diagnostics.push({
-              code: 'shaped-word-fragment-font-mixed',
-              message: `פריסה [${ds},${de}) מערבבת גופנים מעוצבים — פילבק פר-גליף אינו מיושם (שלב F)`
-            });
+        } else {
+          // ריצות הפסקה שנוגעות בפריסה — הגליפים בהקשר הפסקה (לגזירת הסקאלה)
+          // ובהקשר השורה (לציור) נאספים פר-ריצה; פריסה חוצת-ריצות נתמכת כשהגופן זהה
+          const allRuns = item.record.shaped.shapedRuns;
+          paraRuns = [];
+          for (let ri = 0; ri < allRuns.length; ri++) {
+            const r = allRuns[ri];
+            if (r.sourceRange.end > ds && r.sourceRange.start < de) paraRuns.push(r);
+          }
+          let font = null;
+          for (let pri = 0; pri < paraRuns.length; pri++) {
+            const r = paraRuns[pri];
+            const paraRange = glyphRangeLoHi(r, ds, de);
+            const rXAdv = r.xAdv;
+            for (let i = paraRange[0]; i < paraRange[1]; i++) paraUnits += rXAdv[i];
+            const lr = item.slices.get(r.id) || r;
+            const lineRange = (lr === r) ? paraRange : glyphRangeLoHi(lr, ds, de);
+            const lo = lineRange[0], hi = lineRange[1];
+            if (hi > lo) {
+              const lXAdv = lr.xAdv;
+              const lGids = lr.gids;
+              const lClusters = lr.clustersArr;
+              const lYAdv = lr.yAdv;
+              const lXOff = lr.xOff;
+              const lYOff = lr.yOff;
+              for (let i = lo; i < hi; i++) {
+                lineUnits += lXAdv[i];
+                lineTuples.push([lGids[i], lClusters[i], lXAdv[i], lYAdv[i], lXOff[i], lYOff[i]]);
+              }
+              if (segRun === null) segRun = lr;
+            }
+            if (font === null) font = r.font;
+            else if (font.fontId !== r.font.fontId || font.sourceHash !== r.font.sourceHash) {
+              diagnostics.push({
+                code: 'shaped-word-fragment-font-mixed',
+                message: `פריסה [${ds},${de}) מערבבת גופנים מעוצבים — פילבק פר-גליף אינו מיושם (שלב F)`
+              });
+            }
           }
         }
+
         const oldPx = Number(wf.advancePx) || 0;
         let scale = paraUnits !== 0 ? oldPx / paraUnits : null;
         if (scale === null && lineUnits !== 0) {
@@ -269,13 +391,14 @@ function applyLineShaping(lines, provider, ctx = {}) {
           // התיבה מפריסות אחרות של אותו הגופן, אחרת המדידה נשמרת כלא-מותאמת
           let boxUnits = 0;
           let boxPx = 0;
-          for (const wf2 of (fr.fragments || [])) {
+          const runsForBox = paraRuns !== null ? paraRuns : (sRun && sRun.sourceRange.end > ds && sRun.sourceRange.start < de ? [sRun] : []);
+          for (let wf2i = 0; wf2i < wfLen; wf2i++) {
+            const wf2 = wFrags[wf2i];
             if (wf2 === wf) continue;
             const d2s = wf2.docStart, d2e = wf2.docEnd;
             if (!Number.isFinite(d2s) || !Number.isFinite(d2e) || d2e <= d2s) continue;
-            for (const r of paraRuns) {
-              // **T6.1 phase-2:** חיפוש בינארי על ה-SoA — אותם גליפים באותו
-              // סדר (חיבור ה-xAdvance/advancePx נשמר סדרתי-זהה).
+            for (let ri = 0; ri < runsForBox.length; ri++) {
+              const r = runsForBox[ri];
               const idx2 = glyphRangeLoHi(r, d2s, d2e);
               const rXAdv2 = r.xAdv;
               const wf2Px = Number(wf2.advancePx) || 0;
@@ -294,17 +417,16 @@ function applyLineShaping(lines, provider, ctx = {}) {
           segAdvance = 0;
           haveScale = true;
         }
-        if (Math.abs(segAdvance - oldPx) > 1e-9) changed = true;
         newAdvance += segAdvance;
         if (lineTuples.length) {
           // רשימת הגרפמות של הפריסה (מהריצה בהקשר השורה) — למיפוי
           // cluster→טקסט-מקור ב-ToUnicode (חוזה שלב F).
-          // **T6.1 phase-2:** איתור בחיפוש בינארי על ה-SoA העולה-הרצוף —
-          // אותן גרפמות באותו סדר (ערכים זהים: starts/ends/texts).
-          const clusters = [];
           const gRange = graphemeRangeLoHi(segRun.gStarts, segRun.gEnds, ds, de);
-          for (let gi = gRange[0]; gi < gRange[1]; gi++) {
-            clusters.push([segRun.gStarts[gi], segRun.gEnds[gi], segRun.gTexts[gi]]);
+          const gLo = gRange[0], gHi = gRange[1];
+          const clusters = new Array(gHi - gLo);
+          const gStarts = segRun.gStarts, gEnds = segRun.gEnds, gTexts = segRun.gTexts;
+          for (let gi = gLo, ci = 0; gi < gHi; gi++, ci++) {
+            clusters[ci] = [gStarts[gi], gEnds[gi], gTexts[gi]];
           }
           segsOut.push({
             runId: segRun.id,
@@ -316,7 +438,6 @@ function applyLineShaping(lines, provider, ctx = {}) {
             docStart: ds, docEnd: de,
             advancePx: segAdvance,
             // סדר לוגי (פלט HarfBuzz); המקרנים הופכים לציור שמאל→ימין ב-RTL
-            // **T6.1 phase-2:** נבנו ישירות מה-SoA באותו סדר ובאותם ערכים.
             glyphs: lineTuples,
             clusters
           });
@@ -328,30 +449,41 @@ function applyLineShaping(lines, provider, ctx = {}) {
         fr.measuredAdvance = newAdvance;
         // עדכון פר-פריסה יחסי — שימור הפרופורציה של המדידה המקורית
         const k = oldBoxAdvance > 0 ? newAdvance / oldBoxAdvance : 1;
-        for (const wf of (fr.fragments || [])) {
+        for (let wfi = 0; wfi < wfLen; wfi++) {
+          const wf = wFrags[wfi];
           if (Number.isFinite(wf.advancePx)) wf.advancePx *= k;
         }
         adjusted.set(fr.itemId, newAdvance);
         provider.noteWordAdjusted();
       }
-      wordRecords.push({
+      wordRecords[fi] = {
         itemId: fr.itemId,
         docStart: fs, docEnd: fe,
         advancePx: fr.measuredAdvance,
         segments: segsOut
-      });
+      };
     }
 
     // ── סדר חזותי של ריצות השורה (UAX#9 L2) ──────────────────────────────
-    runsOut.sort((a, b) => a.sourceRange.start - b.sourceRange.start);
-    const visualRunOrder = visualOrderOfLevels(runsOut.map((r) => r.bidiLevel));
+    let visualRunOrder;
+    if (runsOut.length === 1) {
+      visualRunOrder = [0];
+    } else {
+      runsOut.sort((a, b) => a.sourceRange.start - b.sourceRange.start);
+      visualRunOrder = visualOrderOfLevels(runsOut.map((r) => r.bidiLevel));
+    }
 
     // ── רוחב שורה סופי + אימות התאמה ────────────────────────────────────
     const newNatural = lm.naturalWidthPx + naturalDelta;
     const effMax = Number(lm.effectiveMaxWidthPx) || Infinity;
     let capacity = 0;
-    for (const g of (lm.glue || [])) {
-      capacity += Math.max(0, (Number(g.naturalPx) || 0) - (Number(g.shrinkPx) || 0));
+    const lmGlue = lm.glue;
+    if (lmGlue) {
+      for (let gi = 0; gi < lmGlue.length; gi++) {
+        const g = lmGlue[gi];
+        const cap = (Number(g.naturalPx) || 0) - (Number(g.shrinkPx) || 0);
+        if (cap > 0) capacity += cap;
+      }
     }
     if (naturalDelta !== 0) {
       lm.naturalWidthPx = Math.round(newNatural * 1000) / 1000;
