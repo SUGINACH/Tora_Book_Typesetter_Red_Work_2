@@ -539,6 +539,11 @@ function createApp(doc, opts = {}) {
 
   const testing = buildTestingTab(doc, {
     onActivateFinding: (f) => activateFinding(f), // כלל 2: נתיב ההפעלה האחיד
+    onJumpPage: (pageIndex) => { // **E-02 (V18):** מעקב לפי פרק — קפיצה לעמוד פתיחת הפרק
+      if (pageIndex == null || !Number.isFinite(Number(pageIndex))) return;
+      switchTab('preview');
+      preview.scrollToPage(Number(pageIndex));
+    },
     onApplyRecommendation: (rec) => applyRecommendation(rec), // **S11:** החלה על המקור
     onComputeRecommendations: (o) => runRecommendations({ force: !!(o && o.force), background: false }), // **B-01:** חישוב ידני
     onCancelRecommendations: () => cancelRecommendations({ userInitiated: true }) // **B-01:** ביטול שיתופי

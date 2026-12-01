@@ -305,3 +305,14 @@ html, body { margin: 0; height: 100%; background: var(--bg-2); color: var(--ink)
   justify-content:center;align-items:start;column-gap:10px;row-gap:25px}
 .preview-canvas.canvas--spread>*{grid-row:var(--spread-row,auto);grid-column:var(--spread-col,auto)}
 .preview-canvas.canvas--spread .preview-page{direction:rtl} /* הכפולה מסדרת שמאל→ימין; תוכן העמוד נשאר RTL */
+
+/* ===== E-02: לשונית הבדיקה — חומרה, מיון בכותרות, מקור, מעקב לפי פרק ===== */
+.th-sortable { cursor: pointer; user-select: none; }
+.th-sortable:hover, .th-sortable:focus { color: var(--accent); }
+.sev-badge { display: inline-block; padding: 0 8px; border-radius: 10px; font-size: .72rem; white-space: nowrap; }
+.sev-badge.sev-severe { background: #ffd9d9; color: #a00; font-weight: 700; }
+.sev-badge.sev-medium { background: #fff1cc; color: #7a5200; }
+.sev-badge.sev-diagnostic { background: #eceff1; color: #607d8b; }
+.testing-summary.source-note { max-width: 72ch; }
+.chapter-row { cursor: pointer; }
+.chapter-row:hover { background: var(--panel-2); }
