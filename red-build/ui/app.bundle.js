@@ -573,7 +573,7 @@ function boot() {
   const mount = document.getElementById('app');
   if (!mount) return;
   injectPageBaseCss();
-  const ASSET_VERSION = '2026-12-01-c07b'; // cache-busting: מנע גרסה מיושנת מהמטמון אחרי פריסה
+  const ASSET_VERSION = '2026-12-01-c05'; // cache-busting: מנע גרסה מיושנת מהמטמון אחרי פריסה
   // **S5.2:** התעבורה מקבלת מפעל () => new Worker(url) במקום מופע קיים —
   // cancel/קריסה (terminate) נטרלו בעבר את המנוע לצמיתות; עכשיו הפוסט הבא
   // בונה מופע חדש מאותו URL (כולל ?v=). בלי זה כל בקשה אחרי ביטול הוחברה
@@ -16948,6 +16948,7 @@ const GEOM_KIND_NAMES = {
   'column-imbalance': 'אי־איזון טורים',
   'page-underfill': 'עמוד חסר מילוי',
   'terminal-residual': 'שארית סופית (allowed)',
+  'chapter-end-residual': 'שארית סוף פרק — טור ריק (C-05 / D-133)',
   'stretch-overshoot': 'מתיחה מעבר לעמוד',
   'containment-rounding': 'חריגת עיגול 10px (non-finding)',
   'containment': 'חריגת מיכל אמיתית',
@@ -17888,6 +17889,135 @@ function planPages(blocks, settings, eventLog, ledger = new Ledger(), env = {}) 
     trace.emit(page.index, 'balance-resplit-tail', { k: best.k, delta: Math.round(best.delta), clean: best.clean });
     return true;
   }
+  /**
+   * **C-05 / D-133 (Q-RES — סוף פרק כמו מעמד אנושי; L-8, L-9):** בנקודת סיום
+   * הפרק (לפני פתיחת H2, לפני H1/H0, ובסוף המסמך) — לפני שהעמוד האחרון נסגר,
+   * בתוך התכנון (לא מעבר תיקון אחרי הפריסה, E-2). עמוד סיום שאינו יכול להחזיק
+   * 2+2 שורות (1–3 שורות בטור אחד — טור ריק):
+   *  1. **משיכה לאחור:** השארית נכנסת לעמוד הקודם בהידוק אנכי עד 95% — קודם
+   *     ריווח הפסקאות (gapBeforePx), אחר כך ריווח השורות (aqStretch ≥ 0.95).
+   *     רק כשאין בעמוד השארית הערות, הערות צד, כותרות או פסים, ואין בשארית סמן הערה.
+   *  2. **דחיפה קדימה:** שורות עוברות מסוף העמוד הקודם עד 2+2 בעמוד האחרון, והעמוד
+   *     הקודם מרווח עד 105% (aqStretch ≤ 1.05; בעמוד עם פסים — פלח-הזנב בלבד).
+   *     בלי לשבור הגנות: אין סמן הערה, כותרת או פס בשורות שעוברות; אין יתום/אלמנה בתפר.
+   *  3. **ממצא:** אם שתי הדרכים נכשלו — `chapter-end-residual` (חמור), להחלטת המשתמש.
+   * כל שינוי נבדק אחר כך שוב בהגנות ובלולאת הנסיגה (runRetreatLoop) כמו כל עמוד.
+   */
+  const CHAPTER_END_TIGHTEN_MIN = 0.95;
+  const CHAPTER_END_SPREAD_MAX = 1.05;
+  const hasNoteAnchor = (ln) => Boolean(ln && (ln.words || []).some(w => String(w).includes(MARK_TAG)));
+  function chapterEndPullBack(prev, body) {
+    const s0 = tailStartOf(prev.columns[0]), s1 = tailStartOf(prev.columns[1]);
+    const pre0 = prev.columns[0].slice(0, s0), pre1 = prev.columns[1].slice(0, s1);
+    const t0 = prev.columns[0].slice(s0), t1 = prev.columns[1].slice(s1);
+    const preMax = Math.max(planningUsedHeight(pre0), planningUsedHeight(pre1));
+    const capT = colCapacity(prev.template, prev) - preMax;
+    if (!(capT > 0)) return null;
+    const best = optimalSplit([t0, [...t1, ...body]], { cap: capT / CHAPTER_END_TIGHTEN_MIN });
+    if (!best || !best.clean) return null;
+    const seq = [...t0, ...t1, ...body];
+    const tighten = (col) => {
+      const lines = col.map((ln, i) => (i === 0 && ln.gapBeforePx ? { ...ln, gapBeforePx: 0 } : ln));
+      let R = 0, G = 0;
+      for (const ln of lines) { R += ln.heightPx || 0; G += ln.gapBeforePx || 0; }
+      const nat = R + G;
+      const need = nat - capT;
+      if (need <= CM.CAPACITY_EPS) return { lines, gapScale: 1, factor: 1, need: 0 };
+      if (need > nat * (1 - CHAPTER_END_TIGHTEN_MIN) + 1e-6) return null;
+      const gapTake = Math.min(need, G);
+      const factor = R > 0 ? (R - (need - gapTake)) / R : 1;
+      if (factor < CHAPTER_END_TIGHTEN_MIN - 1e-9) return null;
+      return { lines, gapScale: G > 0 ? (G - gapTake) / G : 1, factor, need };
+    };
+    const A = tighten(seq.slice(0, best.k)), B = tighten(seq.slice(best.k));
+    if (!A || !B) return null;
+    const apply = (r) => (r.gapScale === 1 && r.factor === 1) ? r.lines : r.lines.map((ln) => ({
+      ...ln,
+      ...(ln.gapBeforePx ? { gapBeforePx: ln.gapBeforePx * r.gapScale } : {}),
+      ...(r.factor !== 1 ? { aqStretch: r.factor } : {})
+    }));
+    prev.columns[0] = pre0.concat(apply(A));
+    prev.columns[1] = pre1.concat(apply(B));
+    return { k: best.k, needPx: [Math.round(A.need * 10) / 10, Math.round(B.need * 10) / 10], factor: [A.factor, B.factor].map(f => Number(f.toFixed(4))) };
+  }
+  function chapterEndPushForward(prev, body) {
+    const need = 4 - body.length;
+    if (need <= 0) return null;
+    const lastCol = prev.columns[1].length ? 1 : 0;
+    const col = prev.columns[lastCol];
+    const ts = tailStartOf(col);
+    if (col.length - ts < need + 2) return null;
+    const moved = col.slice(col.length - need);
+    if (moved.some(ln => isBandRec(ln) || ln.kind === 'heading' || hasNoteAnchor(ln))) return null;
+    const tok = lineTokenId(moved[0]);
+    if (!tok || moved.some(ln => lineTokenId(ln) !== tok)) return null;
+    let keep = 0;
+    for (let i = col.length - need - 1; i >= ts && lineTokenId(col[i]) === tok; i--) keep++;
+    if (keep === 1) return null; // יתום בתחתית העמוד הקודם
+    let run = moved.length;
+    for (const ln of body) { if (lineTokenId(ln) === tok) run++; else break; }
+    if (run < 2) return null; // אלמנה בראש העמוד האחרון
+    prev.columns[lastCol] = col.slice(0, col.length - need);
+    if (pageHasMidBands(prev)) resplitTailSegments(prev);
+    else {
+      const capB = colCapacity(prev.template, prev);
+      const b = optimalSplit(prev.columns, { cap: capB });
+      if (b && b.clean && b.k !== prev.columns[0].length) {
+        const s = [...prev.columns[0], ...prev.columns[1]];
+        prev.columns[0] = s.slice(0, b.k);
+        prev.columns[1] = s.slice(b.k);
+        normalizeColumnGaps(prev.columns[0]);
+        normalizeColumnGaps(prev.columns[1]);
+      }
+    }
+    const capP = colCapacity(prev.template, prev);
+    const factors = [];
+    for (let c = 0; c < prev.columns.length; c++) {
+      const cc = prev.columns[c];
+      const ts2 = tailStartOf(cc);
+      const preH = planningUsedHeight(cc.slice(0, ts2));
+      const tail = cc.slice(ts2);
+      let R = 0, G = 0;
+      for (const ln of tail) { R += ln.heightPx || 0; G += ln.gapBeforePx || 0; }
+      const f = R > 0 ? Math.min(CHAPTER_END_SPREAD_MAX, (capP - preH - G) / R) : 1;
+      factors.push(Number(f.toFixed(4)));
+      if (f > 1 + 1e-4) prev.columns[c] = cc.slice(0, ts2).concat(tail.map((ln) => ({ ...ln, aqStretch: f })));
+    }
+    const all = [...moved, ...body];
+    const k = Math.ceil(all.length / 2);
+    cur.columns[0] = all.slice(0, k);
+    cur.columns[1] = all.slice(k);
+    normalizeColumnGaps(cur.columns[0]);
+    normalizeColumnGaps(cur.columns[1]);
+    return { moved: need, prevFactors: factors };
+  }
+  function resolveChapterEndResidual(at) {
+    if (!cur || cur.type !== PAGE_TYPES.REGULAR || cur.columns.length !== 2) return;
+    const prev = pages[pages.length - 1];
+    if (!prev || !prev.columns || prev.columns.length !== 2) return;
+    const body = [...cur.columns[0], ...cur.columns[1]];
+    if (!body.length || body.length >= 4) return;
+    if (cur.spanning || (cur.sideNotes && cur.sideNotes.length) || (cur.headingsOnPage && cur.headingsOnPage.length)) return;
+    if (body.some(ln => isBandRec(ln) || ln.kind === 'heading')) return;
+    const pullable = !(cur.footnotes && cur.footnotes.length) && !body.some(hasNoteAnchor);
+    const pulled = pullable ? chapterEndPullBack(prev, body) : null;
+    if (pulled) {
+      cur.columns[0] = [];
+      cur.columns[1] = [];
+      eventLog.emit('page-plan', 'chapter-end-pull-back', { page: prev.index, lines: body.length, at, ...pulled }, prev.index);
+      trace.emit(prev.index, 'chapter-end-pull-back', { lines: body.length, at, ...pulled });
+      return;
+    }
+    const pushed = chapterEndPushForward(prev, body);
+    if (pushed) {
+      eventLog.emit('page-plan', 'chapter-end-push-forward', { page: cur.index, lines: body.length, at, ...pushed }, cur.index);
+      trace.emit(cur.index, 'chapter-end-push-forward', { lines: body.length, at, ...pushed });
+      return;
+    }
+    const rec = ledger.create('chapter-end-residual', `page#${cur.index}`, cur.index, { severity: 'high', lines: body.length, at, pullable }, 'page-plan');
+    ledger.transition(rec.issue_id, 'persists', 'page-plan', `שארית סוף פרק: ${body.length} שורות בטור אחד — משיכה לאחור (95%) ודחיפה קדימה (2+2, 105%) נכשלו`);
+    trace.emit(cur.index, 'chapter-end-residual', { lines: body.length, at });
+  }
   /** הצבת פס H3 באמצע העמוד — רשומות לכל שורות הכותרת בטור 0 (עם טקסט)
    *  וצל זהה בטור 1 (רזרבציה ללא טקסט; אותו seq של רשומת הטקסט).
    *  **טוהר מדידה (s5b):** גובה כל רשומת-פס = lineHeightPx המקורי מה-LineModel —
@@ -18433,6 +18563,8 @@ function planPages(blocks, settings, eventLog, ledger = new Ledger(), env = {}) 
 
     // REQ-HDG-02 (החלטה מאוחדת — headings-escort.applyHeadingModes, D-09):
     // הדגלים נקבעים בpipeline לפני ה‑DP; כאן רק צריכה.
+    // **C-05 / D-133:** כותרת פרק (H0–H2) שפותחת עמוד חדש — נקודת סיום הפרק הקודם
+    if (blk.kind === 'heading' && blk.forcePageBreakBefore && blk.level != null && blk.level <= 2) resolveChapterEndResidual('h' + blk.level);
     if (blk.kind === 'heading' && blk.forcePageBreakBefore && cur.columns.some(c => c.length)) {
       flushPage(); cur = newPage(PAGE_TYPES.REGULAR);
       eventLog.emit('page-plan', 'heading-new-page-mode', { token: blk.tokenId }, cur.index);
@@ -18441,6 +18573,7 @@ function planPages(blocks, settings, eventLog, ledger = new Ledger(), env = {}) 
     // **תיקון S8 (באג חבוי):** המרת סוג עמוד חייבת ליישר גם את מערך הטורים לתבנית
     // החדשה — בעבר נשאר מערך שני־טורי מעל תבנית חד־טורית ⇒ טור פנטום בלי תבנית.
     if (blk.kind === 'heading' && (blk.level === 1 || blk.level === 0)) {
+      resolveChapterEndResidual('h' + blk.level); // **C-05 / D-133**
       if (cur.columns.some(c => c.length)) { flushPage(); cur = newPage(PAGE_TYPES.REGULAR); }
       cur.chapterOpening = true;
       cur.type = PAGE_TYPES.PREFACE;
@@ -18622,6 +18755,7 @@ function planPages(blocks, settings, eventLog, ledger = new Ledger(), env = {}) 
       // PT-05: עמוד חדש תמיד + סימון פתיחת סימן (D-36) + בניית תבנית מלאה
       // (בעבר בענף ה־else הוחלף סוג העמוד בלי בניית תבנית SIGN_OPEN —
       // נשארה תבנית REGULAR ללא h2-top-offset; תוקן ב‑S8 עם FWD-1)
+      resolveChapterEndResidual('h2'); // **C-05 / D-133**
       if (cur.columns.some(c => c.length)) { flushPage(); cur = newPage(PAGE_TYPES.SIGN_OPEN); }
       else if (cur.type !== PAGE_TYPES.SIGN_OPEN) {
         cur.type = PAGE_TYPES.SIGN_OPEN;
@@ -18853,6 +18987,7 @@ function planPages(blocks, settings, eventLog, ledger = new Ledger(), env = {}) 
   // **S6.0 (R3-C1 — אובדן תוכן בזנב):** פס חוצה-טורים (H3–H6) או הערת-צד
   // שנותרו לבד בעמוד האחרון (בלי שורות טור ובלי הערות) לא הופיעו בפלט
   // — הם נפלטו ב-flushPage אך התנאי לא כלל אותם ⇒ העמוד לא נסגר מעולם.
+  resolveChapterEndResidual('end'); // **C-05 / D-133** — סוף המסמך הוא סוף פרק
   if (cur.columns.some(c => c.length) || cur.footnotes.length
     || (cur.spanning && cur.spanning.lines && cur.spanning.lines.length)
     || (cur.sideNotes && cur.sideNotes.length) || pages.length === 0) flushPage();

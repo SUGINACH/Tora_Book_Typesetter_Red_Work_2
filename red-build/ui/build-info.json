@@ -1,8 +1,8 @@
 {
  "profile": "unified",
  "branch": "fix/pdf-header-baseline-20261127",
- "commit": "85adf3a",
- "builtAt": "2026-12-01T09:47:45Z",
+ "commit": "5d0d2b4",
+ "builtAt": "2026-12-01T09:57:50Z",
  "mode": "manual-gh-pages-deploy-no-workflows",
- "note": "01.12 deploy (ASSET_VERSION 2026-12-01-c07b, D-146): C-07 extension (D-149): band-aware vertical stretch, column heads under mid-page H3 aligned. Code commit 85adf3a."
+ "note": "01.12 deploy (ASSET_VERSION 2026-12-01-c05, D-146): C-05 chapter-end residual (D-133): pull-back 95% / push-forward 2+2 105% / finding. Code commit 5d0d2b4."
 }
