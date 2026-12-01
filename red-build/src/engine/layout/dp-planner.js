@@ -186,7 +186,7 @@ class LineBreaker {
     let windowWords = null;
     const dropWordMode = cfg.dropWordMode || 'window';
     const dropWordCount = cfg.dropWordCount || 1;
-    const dropWordMinLines = cfg.dropWordMinLines || 2;
+    const dropWordMinLines = cfg.dropWordMinLines || 4; // D-160
     while (i < out.length) {
       let w = 0;
       let lineWords = [];
@@ -432,7 +432,7 @@ function readConfig(imudRaw, settings) {
     endPrefix: String(g('en-line-prefix', 'הערת סיום -')),
     dropWordMode: String(g('drop-word-mode', 'window')),
     dropWordCount: n('drop-word-count', 1),
-    dropWordMinLines: n('drop-word-min-lines', 2),
+    dropWordMinLines: n('drop-word-min-lines', 4), // D-160: ברירת המחדל 4 (נקרא מ-first-word-threshold-lines)
     avoidRunt: b('avoid-runt-word', true),
     autoSimanH2: b('h2-auto-siman', true),
     resetSimanOnH1: b('h2-reset-siman', true),

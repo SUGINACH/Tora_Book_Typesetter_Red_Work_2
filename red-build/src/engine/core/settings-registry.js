@@ -105,7 +105,7 @@ const registry = [
   K('paren-font', 'font', '', P.TYPO, 'sel-paren-font', ['line/pipeline-bridge', 'core/pipeline'], 'fx:paren-font', { note: 'D-08 (F-4): ריק = גופן הגוף, כמו היום; מילה שנוגעת בסוגריים (כמו סקאלת הסוגריים) נמדדת ומצוירת במשפחה זו; סימון גופן בתוך הטקסט גובר' }),
   K('first-word-mode', 'enum', 'drop', P.TYPO, 'sel-first-word-mode', ['typography/dropword'], 'fx:fw-mode', { enum: ['drop', 'inline', 'bold', 'none'] }),
   K('first-word-length', 'number', 1, P.TYPO, 'sel-first-word-len', ['typography/dropword'], 'fx:fw-len', { enum: [1, 2] }),
-  K('first-word-threshold-lines', 'number', 2, P.TYPO, 'rng-fw-threshold', ['typography/dropword'], 'fx:fw-threshold', { min: 2, max: 6 }),
+  K('first-word-threshold-lines', 'number', 4, P.TYPO, 'rng-fw-threshold', ['typography/dropword', 'core/pipeline'], 'fx:fw-threshold', { min: 2, max: 8, step: 1, note: 'D-160: חלון מילה ראשונה רק לפסקה של לפחות מספר זה של שורות (נספר בלי החלון); ברירת מחדל 4 — פסקאות של 2–3 שורות בלי חלון' }),
   K('first-word-align-cap-top', 'bool', true, P.TYPO, 'chk-fw-cap-align', ['typography/dropword'], 'fx:fw-cap', { note: 'REQ-LB-05: קצה עליון לקו בסיס גוף — לא baseline' }),
   K('first-word-size-em', 'number', 1.5, P.TYPO, 'rng-fw-size-em', ['typography/dropword'], 'fx:fw-size-em', { min: 1, max: 4, step: 0.1, note: 'S4.5: גודל המילה הראשונה ב-em (המקור: size-first-word=1.5; בעבר היה כפול 2 מוקשה)' }),
   K('first-word-font', 'font', 'FrankReal', P.TYPO, 'sel-fw-font', ['typography/dropword'], 'fx:fw-font', { note: 'S4.5: גופן נפרד למילה הראשונה (המקור: font-first-word=FrankReal); ריק = גופן הגוף' }),

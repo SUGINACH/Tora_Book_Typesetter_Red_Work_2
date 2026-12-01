@@ -627,14 +627,14 @@ const BINDINGS = [
     "control": "rng-fw-threshold",
     "panel": "טיפוגרפיה וגוף הטקסט",
     "panelKey": "TYPO",
-    "labelHe": "סף שורות למילה ראשונה",
+    "labelHe": "מספר שורות מזערי לפסקה עם חלון",
     "type": "number",
-    "def": 2,
+    "def": 4,
     "enum": null,
     "min": 2,
-    "max": 6,
-    "step": null,
-    "note": null
+    "max": 8,
+    "step": 1,
+    "note": "D-160: חלון מילה ראשונה רק לפסקה של לפחות מספר זה של שורות (נספר בלי החלון); ברירת מחדל 4 — פסקאות של 2–3 שורות בלי חלון"
   },
   {
     "id": "first-word-align-cap-top",
@@ -655,7 +655,7 @@ const BINDINGS = [
     "control": "rng-fw-size-em",
     "panel": "טיפוגרפיה וגוף הטקסט",
     "panelKey": "TYPO",
-    "labelHe": "first-word-size-em",
+    "labelHe": "גודל מילה ראשונה (em)",
     "type": "number",
     "def": 1.5,
     "enum": null,
