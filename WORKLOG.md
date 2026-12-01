@@ -1,5 +1,33 @@
 # WORKLOG.md — יומן עבודה לפי שלב · Tora Book Typesetter Red
-> כלל: כל שלב מתועד עם מה נעשה, ראיות ובדיקות. עדכון אחרון: **01.12.2026 — B-07 (דווח): `modelSha` ו-`modelHash` במעבר `JSON.stringify` אחד (+ `.copy()`) ב-`pipeline.js`, חשיפה ב-`worker-protocol.js`, שדרוג `SHA256_SHIM` לדפדפן לזרימה O(1) ב-`build-worker-bundle.js`, ועדכון הרתמה `run.js` (`verify-scripts-v2.zip` @ `fb2d7b2`); 18/18 ריצות V-13 (חציון 3 × 6 צירופים) זהות לבסיס 64/64 + `verifyImmutability=true` עבר בלי חריגות.** קודם: **01.12.2026 — B-05 (`fac59db`, דווח).**
+> כלל: כל שלב מתועד עם מה נעשה, ראיות ובדיקות. עדכון אחרון: **01.12.2026 — מדידת שער B וסיכום heap snapshot (B-06) על `77aa2e7` — עצירה להכרעת משתמש (Q-PERF/B-08 ו-B-06 RSS): `very_long shaped` 104.3→83.5ש׳ (−20%, ≈25.6ש׳ על מכונת הייחוס), RSS שיא `2.47–2.52GB` (>2GB); 6/6 חתימות זהות לבסיס; `verifyImmutability=true` עבר בלי חריגות.** קודם: **01.12.2026 — B-07 (`77aa2e7`, דווח).**
+
+## 01.12.2026 — מדידת שער B (V-13) וסיכום Heap Snapshot (`B-06`) — עצירה להכרעת משתמש (דווח)
+
+- **SHA מאומת:** `77aa2e7` (כולל `B-01` `8e22db3`, `B-02` `44aeb41`, `B-03` `2041117`, `B-04` `8ed902b`, `B-05` `fac59db`, `B-07` `77aa2e7`; `B-06` ליבה בוצעה ב-`5ce48d7` / D-128).
+- **סביבה:** Node `v22.23.5`, מכונה `2 vCPU / 7,959 MiB RAM`, דגל heap `--max-old-space-size=6144`, רתמה `verify-kit-v2` (`fb2d7b2`, sha256 `6d0250c90e85c3b2c3ac89c1b7808e7e38a2824f1222fb568a6c4ac2f0fbaf90`).
+- **יחס חומרה מול מכונת הייחוס (`FINAL_GOAL_V3` §8 על קוד זהה `6fb94084`):**
+  - על קוד בסיס זהה (`6fb94084`), מכונה זו איטית בקביעות פי **3.1–3.2×** ביחס למכונת הייחוס (`no_long shaped` `7.49ש׳` מול `2.5ש׳` = 3.00×; `mid_long shaped` `17.71ש׳` מול `5.4ש׳` = 3.28×; `very_long shaped` `104.32ש׳` מול `32.0ש׳` = 3.26×; `very_long table` `40.82ש׳` מול `12.9ש׳` = 3.16×), בעוד זיכרון השיא זהה (`2,412MB` מול `2,369MB`).
+- **סיכום מדידת V-13 (חציון 3 ריצות, לפני `f8f9bf9` מול אחרי `77aa2e7`, 6/6 חתימות 64-תווים זהות לבסיס, `det=OK`, `contentPreserved=true`):**
+  - `no_long | shaped` (50 עמ׳): `56,734ms` (ברירת מחדל לפני B-01) / `7,486ms` (`--no-rec`) → **`6,494ms`** (`[6373,6494,7581]`), `medRSS=381MB / maxRSS=432MB`
+  - `no_long | table` (50 עמ׳): `3,701ms` → **`2,942ms`** (`[2764,2942,2958]`, −20.5%), `medRSS=233MB / maxRSS=238MB`
+  - `mid_long | shaped` (129 עמ׳): `17,710ms` (`--no-rec`) → **`13,699ms`** (`[13455,14283,13699]`, −22.6%; מקביל ≈`4.3ש׳` על מכונת הייחוס), `medRSS=695MB / maxRSS=820MB`
+  - `mid_long | table` (129 עמ׳): `7,767ms` → **`5,700ms`** (`[5690,5828,5700]`, −26.6%), `medRSS=452MB / maxRSS=455MB`
+  - `very_long | shaped` (658 עמ׳): `104,322ms` → **`83,534ms`** (`[83534,82628,85504]`, −19.9%; מקביל ≈`25.6ש׳` על מכונת הייחוס — עדיין **> 20 שנ׳**), `medRSS=2,466MB / maxRSS=2,523MB` (**> 2GB**)
+  - `very_long | table` (658 עמ׳): `40,819ms` → **`28,042ms`** (`[28042,27770,29552]`, −31.3%; מקביל ≈`8.9ש׳` על מכונת הייחוס), `medRSS=1,454MB / maxRSS=1,517MB`
+- **אימות `env.verifyImmutability = true`:** עבר על `77aa2e7` (`mid_long shaped` `14,970ms`, `mid_long table` `5,459ms`) — **0 חריגות מוטציה**, 64/64 זהה לבסיס.
+- **סיכום Heap Snapshot ושימור זיכרון (`B-06`, `very_long shaped` + V8 snapshot מלא ב-`mid_long shaped`, סקריפט מחוץ לריפו):**
+  - **קו מים לפי שלב ב-`very_long shaped` (`onProgress`):** `parse` `134.7MB` → `scope-map` `212.2MB` → **`measure` `1,960.7MB`** (`heapUsed=1,491.6MB`, `arrayBuffers=259.0MB`) → `page-plan..headers` `1,961–1,983MB` → **`render` (`buildPageModel`) `2,010.8 → 2,473.0MB` שיא** (`heapUsed=2,003.7MB`).
+  - **פילוח שימור חי אחרי `global.gc()` (`1,326.8MB` JS heap + `221.3MB` ArrayBuffers = `1,548MB`):**
+    - **`PageModel` בלבד (הפלט הסופי ל-DOM/HTML/PDF):** **`203.7MB`** בלבד (`143.1MB` JSON; `345,934` מילים, `1,336,560` גליפים, `1,334,993` אשכולות).
+    - **מבני ביניים ב-`r.pages` + `LineModel` + `line.shaped` + `ShapedRun` (נשארים חיים במקביל ל-`PageModel` וגם דרך `tocPages`/`toc`):** **`~970.4MB` JS heap + `220.2MB` ArrayBuffers ≈ `1,190MB`** (`353.2MB` בשחרור `pages` + `617.2MB` בשחרור הפניות חוזרות ב-`tocPages`/`toc` וכו׳).
+    - **מטמונים מתמידים ברמת מודול (נשארים אחרי שחרור `r`):** **`145.4MB`** (בעיקר `itemCache` ב-`measure-api.js` עם `62,528 / 65,536` רשומות).
+  - **אתרי ההקצאה החיים המובילים (`V8 SamplingHeapProfiler` על `very_long shaped`, `1,269.8MB` דגום):** `applyLineShaping @ line-shaping.js:112` (**`339.3MB` / 26.7%**), `assembleLine @ line-model.js:323` (**`186.5MB` / 14.7%**), `shapedOfBoxes @ materialize.js:1345` (**`111.5MB` / 8.8%**), `scanBrackets @ bracket-scanner.js:51` (`83.1MB` / 6.6%), `deepFreeze @ page-model.js:65` (`83.0MB` / 6.5%), `boxItemFor`+`glueItemFor @ line-items.js` (`108.0MB` / 8.5%), `placeLine @ page-model.js:529` (`64.1MB` / 5.1%), `_itemCacheKey`+`measureItem @ measure-api.js` (`98.7MB` / 7.8%).
+  - **פילוח בנאי V8 ב-`writeHeapSnapshot` מלא (`mid_long shaped`, `554MB` קובץ, `7,965,628` צמתים, `343.7MB` חי):** `array` + `object:Array` **`116.4MB` (`33.9%`)**, `object:Object` **`98.5MB` (`28.7%`)**, `concatenated string` + `string` **`87.3MB` (`25.4%`)**, `number` (boxed floats) `24.4MB` (`7.1%`), `JSArrayBufferData` (TypedArrays) `3.1MB` (`0.9%` ב-`mid_long`; `221.3MB` ב-`very_long`).
+- **פרופיל CPU עיקרי (`mid_long shaped` אחרי B-05, `18,103ms`):** `GC` **`22.3%`**, `createTextItemShapingPlan` **`18.5%`** (כולל `unicode18-bidi-runtime` `8.4%` ו-`JSON.stringify(variationAxes)` לכל גרפמה), `shapeRun`/`reshapeRun`/`applyLineShaping` **`19.2%`**, `buildPageModel` + `deepFreeze @ page-model.js:65` **`8.4%`**, `measureItem` `8.1%` (`_itemCacheKey` `3.97%` < 5%).
+- **סטטוס שער B (`AC-6`):** **לא עבר עדיין — עצירה יזומה לפי `STAGE_B_PROMPT.md` §5, §9 ו-D-132:**
+  1. `very_long shaped` עדיין > 20 שנ׳ (`83.5ש׳` במכונה זו ≈ `25.6ש׳` במכונת הייחוס) ⇒ **נדרשת החלטת משתמש (Q-PERF) לפני `B-08`**.
+  2. זיכרון שיא `2.47–2.52GB` > 2GB ⇒ **נדרשת החלטת משתמש (`B-06`) לפני שינוי מבני נתונים/שחרור מבני ביניים**.
+  3. `B-09` (בדיקת דפדפן חי) ממתין להחלטה האם לפרוס ולבדוק כעת או אחרי הכרעת Q-PERF/B-06.
 
 ## 01.12.2026 — B-07: חישוב `modelSha` ו-`modelHash` במעבר אחד (`core/pipeline.js`, `ui/worker-protocol.js`, `tools/build-worker-bundle.js`) — דווח
 
