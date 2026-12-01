@@ -587,7 +587,7 @@ function boot() {
   const mount = document.getElementById('app');
   if (!mount) return;
   injectPageBaseCss();
-  const ASSET_VERSION = '2026-12-02-d14'; // cache-busting: מנע גרסה מיושנת מהמטמון אחרי פריסה
+  const ASSET_VERSION = '2026-12-01-d15'; // cache-busting: מנע גרסה מיושנת מהמטמון אחרי פריסה
   // **S5.2:** התעבורה מקבלת מפעל () => new Worker(url) במקום מופע קיים —
   // cancel/קריסה (terminate) נטרלו בעבר את המנוע לצמיתות; עכשיו הפוסט הבא
   // בונה מופע חדש מאותו URL (כולל ?v=). בלי זה כל בקשה אחרי ביטול הוחברה
@@ -2483,7 +2483,7 @@ const registry = [
   K('paren-font', 'font', '', P.TYPO, 'sel-paren-font', ['line/pipeline-bridge', 'core/pipeline'], 'fx:paren-font', { note: 'D-08 (F-4): ריק = גופן הגוף, כמו היום; מילה שנוגעת בסוגריים (כמו סקאלת הסוגריים) נמדדת ומצוירת במשפחה זו; סימון גופן בתוך הטקסט גובר' }),
   K('first-word-mode', 'enum', 'drop', P.TYPO, 'sel-first-word-mode', ['typography/dropword'], 'fx:fw-mode', { enum: ['drop', 'inline', 'bold', 'none'] }),
   K('first-word-length', 'number', 1, P.TYPO, 'sel-first-word-len', ['typography/dropword'], 'fx:fw-len', { enum: [1, 2] }),
-  K('first-word-threshold-lines', 'number', 2, P.TYPO, 'rng-fw-threshold', ['typography/dropword'], 'fx:fw-threshold', { min: 2, max: 6 }),
+  K('first-word-threshold-lines', 'number', 4, P.TYPO, 'rng-fw-threshold', ['typography/dropword', 'core/pipeline'], 'fx:fw-threshold', { min: 2, max: 8, step: 1, note: 'D-160: חלון מילה ראשונה רק לפסקה של לפחות מספר זה של שורות (נספר בלי החלון); ברירת מחדל 4 — פסקאות של 2–3 שורות בלי חלון' }),
   K('first-word-align-cap-top', 'bool', true, P.TYPO, 'chk-fw-cap-align', ['typography/dropword'], 'fx:fw-cap', { note: 'REQ-LB-05: קצה עליון לקו בסיס גוף — לא baseline' }),
   K('first-word-size-em', 'number', 1.5, P.TYPO, 'rng-fw-size-em', ['typography/dropword'], 'fx:fw-size-em', { min: 1, max: 4, step: 0.1, note: 'S4.5: גודל המילה הראשונה ב-em (המקור: size-first-word=1.5; בעבר היה כפול 2 מוקשה)' }),
   K('first-word-font', 'font', 'FrankReal', P.TYPO, 'sel-fw-font', ['typography/dropword'], 'fx:fw-font', { note: 'S4.5: גופן נפרד למילה הראשונה (המקור: font-first-word=FrankReal); ריק = גופן הגוף' }),
@@ -3135,7 +3135,7 @@ const DISPOSITIONS = {
   // ============ מילה ראשונה ============
   'drop-word-mode': { kind: 'mapped', to: 'first-word-mode', transform: (v) => ({ 'window': 'drop', 'drop': 'drop', 'inline': 'inline', 'bold': 'bold', 'none': 'none' }[v] || 'drop'), reason: 'window ⇒ drop (אותו מנגנון חלון)' },
   'drop-word-count': { kind: 'mapped', to: 'first-word-length', transform: parseInt },
-  'drop-word-min-lines': { kind: 'mapped', to: 'first-word-threshold-lines', transform: parseInt, reason: 'המקור 2; RED 3 — הייבוא משחזר את המקור' },
+  'drop-word-min-lines': { kind: 'ui-state', reason: 'D-160: הסף נקבע בהכרעת משתמש (ברירת מחדל 4, בלוח: first-word-threshold-lines) — ערך המקור (2) אינו מיובא, כדי ששכבת ברירות המחדל תישאר אחת (D-131)' },
   'font-first-word': { kind: 'mapped', to: 'first-word-font', transform: firstFamily, reason: 'S4.5: מפתח חדש ב-RED (היה חסר)' },
   'size-first-word': { kind: 'mapped', to: 'first-word-size-em', transform: parseFloat, reason: 'S4.5: מפתח חדש ב-RED (היה כפול 2 מוקשה)' },
 
@@ -6518,14 +6518,14 @@ const BINDINGS = [
     "control": "rng-fw-threshold",
     "panel": "טיפוגרפיה וגוף הטקסט",
     "panelKey": "TYPO",
-    "labelHe": "סף שורות למילה ראשונה",
+    "labelHe": "מספר שורות מזערי לפסקה עם חלון",
     "type": "number",
-    "def": 2,
+    "def": 4,
     "enum": null,
     "min": 2,
-    "max": 6,
-    "step": null,
-    "note": null
+    "max": 8,
+    "step": 1,
+    "note": "D-160: חלון מילה ראשונה רק לפסקה של לפחות מספר זה של שורות (נספר בלי החלון); ברירת מחדל 4 — פסקאות של 2–3 שורות בלי חלון"
   },
   {
     "id": "first-word-align-cap-top",
@@ -6546,7 +6546,7 @@ const BINDINGS = [
     "control": "rng-fw-size-em",
     "panel": "טיפוגרפיה וגוף הטקסט",
     "panelKey": "TYPO",
-    "labelHe": "first-word-size-em",
+    "labelHe": "גודל מילה ראשונה (em)",
     "type": "number",
     "def": 1.5,
     "enum": null,
@@ -19653,7 +19653,7 @@ class LineBreaker {
     let windowWords = null;
     const dropWordMode = cfg.dropWordMode || 'window';
     const dropWordCount = cfg.dropWordCount || 1;
-    const dropWordMinLines = cfg.dropWordMinLines || 2;
+    const dropWordMinLines = cfg.dropWordMinLines || 4; // D-160
     while (i < out.length) {
       let w = 0;
       let lineWords = [];
@@ -19899,7 +19899,7 @@ function readConfig(imudRaw, settings) {
     endPrefix: String(g('en-line-prefix', 'הערת סיום -')),
     dropWordMode: String(g('drop-word-mode', 'window')),
     dropWordCount: n('drop-word-count', 1),
-    dropWordMinLines: n('drop-word-min-lines', 2),
+    dropWordMinLines: n('drop-word-min-lines', 4), // D-160: ברירת המחדל 4 (נקרא מ-first-word-threshold-lines)
     avoidRunt: b('avoid-runt-word', true),
     autoSimanH2: b('h2-auto-siman', true),
     resetSimanOnH1: b('h2-reset-siman', true),
