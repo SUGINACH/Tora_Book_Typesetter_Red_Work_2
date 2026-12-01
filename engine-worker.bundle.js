@@ -572,6 +572,7 @@ var __paths = {
   "src/engine/layout/structural-stamps.js|../core/imud-geometry": "src/engine/core/imud-geometry.js",
   "src/engine/layout/structural-stamps.js|../core/imud-geometry": "src/engine/core/imud-geometry.js",
   "src/engine/layout/structural-stamps.js|../decoration/folio": "src/engine/decoration/folio.js",
+  "src/engine/layout/structural-stamps.js|../decoration/ornament-plan": "src/engine/decoration/ornament-plan.js",
   "src/engine/layout/structural-stamps.js|../decoration/page-decorations": "src/engine/decoration/page-decorations.js",
   "src/engine/layout/structural-stamps.js|../decoration/asset-registry": "src/engine/decoration/asset-registry.js",
   "src/engine/layout/structural-stamps.js|../decoration/gate-design": "src/engine/decoration/gate-design.js",
@@ -3072,6 +3073,14 @@ const registry = [
   K('show-folio-shaar-back', 'bool', false, P.GRID, 'chk-show-folio-shaar-back', ['decoration/folio'], 'fx:show-folio-shaar-back', { note: 'D-125 בחירה (2): הצגת מספר העמוד בשער אחורי — חלה רק כשנספר (count-shaar-back-pages)' }),
   K('show-folio-shaar-sub', 'bool', false, P.GRID, 'chk-show-folio-shaar-sub', ['decoration/folio'], 'fx:show-folio-shaar-sub', { note: 'D-125 בחירה (2): הצגת מספר העמוד בשער-משנה — ברירת המחדל אינה מציגה (שינוי מכוון; בפרופיל IMUD הוצג עד כאן)' }),
   K('show-folio-blank', 'bool', false, P.GRID, 'chk-show-folio-blank', ['decoration/folio'], 'fx:show-folio-blank', { note: 'D-125 בחירה (2): הצגת מספר העמוד בעמודים ריקים — ברירת המחדל אינה מציגה (בייחוס הוצג עד כאן)' }),
+  // **D-01 (H-6, D-124ד):** «התחלה בעמוד אי-זוגי» לכל פריט פותח. המנגנון (עמוד ריק
+  // לפני פתיחה שנוחתת בעמוד זוגי) קיים ב-insertTocPages; עד כאן נשלט מ-_imudRaw בלבד
+  // (odd-h0/odd-h1), ו-H2 ותוכן העניינים לא חוברו. ברירות המחדל = המקור ⇒ זהה-פלט.
+  // העמוד הריק נספר ומוצג לפי D-125 (count-blank-pages / show-folio-blank).
+  K('odd-start-h0', 'bool', true, P.GRID, 'chk-odd-h0', ['decoration/toc-builder'], 'fx:odd-h0', { note: 'D-01: פתיחת הקדמה (H0) בעמוד אי-זוגי — odd-h0 של המקור' }),
+  K('odd-start-h1', 'bool', true, P.GRID, 'chk-odd-h1', ['decoration/toc-builder'], 'fx:odd-h1', { note: 'D-01: פתיחת חלק (H1) בעמוד אי-זוגי — שער המשנה כשמוצג, אחרת עמוד הפתיחה (odd-h1 של המקור)' }),
+  K('odd-start-h2', 'bool', false, P.GRID, 'chk-odd-h2', ['decoration/toc-builder'], 'fx:odd-h2', { note: 'D-01: פתיחת H2 (עמוד פתיחת-סימן) בעמוד אי-זוגי — כבוי במקור (odd-h2)' }),
+  K('odd-start-toc', 'bool', false, P.GRID, 'chk-odd-toc', ['decoration/toc-builder'], 'fx:odd-toc', { note: 'D-01: פתיחת תוכן עניינים (כללי ומפורט) בעמוד אי-זוגי — כבוי, כמו היום' }),
   K('count-endnote-pages', 'bool', false, P.GRID, 'chk-count-endnotes', ['decoration/folio', 'core/pipeline'], 'fx:count-endnotes', { note: 'S7.1.1: אם true — עמודי הערות נספרים במספור ומקבלים גיליון' }),
 
   // ---- טיפוגרפיה (TYPO) ----
@@ -3114,6 +3123,17 @@ const registry = [
     K(`heading-${h}-color`, 'color', '#000000', P.HEADINGS, `inp-h${h}-color`, ['core/materialize', 'output/dom-renderer'], `fx:h${h}-color`),
     K(`heading-${h}-size-pt`, 'number', [26, 50, 17, 13.5, 12.5, 11.5, 10.5, 6][h], P.HEADINGS, `rng-h${h}-size`, ['typography/measure-api'], `fx:h${h}-size`, { min: 5, max: 72 }),
   ]),
+  // **D-09 (H-2, G-5):** «סימן» — הפעלה, איפוס, גופן וגודל נפרדים. עד כאן נקראו
+  // מ-_imudRaw בלבד (h2-auto-siman, h2-reset-siman, f-siman, s-siman); ברירות המחדל
+  // = ערכי המקור ⇒ זהה-פלט. צרכן יחיד: stampSimanBands (layout/structural-stamps).
+  K('siman-enabled', 'bool', true, P.HEADINGS, 'chk-siman-enabled', ['layout/structural-stamps'], 'fx:siman-enabled', { note: 'D-09 / H-2: «סימן» אוטומטי בגימטריה מעל כל H2; כבוי = בלי פס סימן (h2-auto-siman של המקור)' }),
+  K('siman-reset-on-part', 'bool', true, P.HEADINGS, 'chk-siman-reset', ['layout/structural-stamps'], 'fx:siman-reset', { note: 'D-09 / H-2: מונה הסימנים מתאפס בכל שער משנה של חלק (h2-reset-siman של המקור)' }),
+  K('siman-font', 'font', 'AlphaBlack', P.HEADINGS, 'sel-siman-font', ['layout/structural-stamps'], 'fx:siman-font', { note: "D-09 / H-2: גופן נפרד ל«סימן» — f-siman של המקור ('AlphaBlack', 'David Libre', serif)" }),
+  // **D-152:** עיטור נפרד ל«סימן» — סוג (ברירת מחדל: ללא) ומיקום. «מעל ומתחת» מוריד את
+  // כותרת ה-H2 ואת ראש הטורים בעמודי הפתיחה (רק כשנבחר). מקור המידות: simanOrnamentSpec.
+  K('siman-orn-kind', 'enum', 'none', P.ORNAMENTS, 'sel-siman-orn', ['layout/structural-stamps'], 'fx:siman-orn', { enum: ['none', 'pyramid', 'lance', 'shoshanta', 'scroll'], note: 'D-09 / D-152: עיטור נפרד ל«סימן»; ברירת מחדל ללא עיטור' }),
+  K('siman-orn-position', 'enum', 'above', P.ORNAMENTS, 'sel-siman-orn-pos', ['layout/structural-stamps', 'layout/dp-planner', 'layout/page-templates'], 'fx:siman-orn-pos', { enum: ['above', 'sides', 'above-below'], note: 'D-152: מעל השורה / משני צדיה / מעל ומתחת (מתחת מוריד את הכותרת ואת ראש הטורים בגובה העיטור)' }),
+  K('siman-size-pt', 'number', 20, P.HEADINGS, 'rng-siman-size', ['layout/structural-stamps'], 'fx:siman-size', { min: 8, max: 40, note: 'D-09 / H-2: גודל «סימן» (pt) — s-siman של המקור; הפס בגובה קבוע 36px' }),
   // D-45→D-54: h2-orn-scope חזר בסעיף העיטורים להלן עם מנגנום חי (S8).
   K('hdr-h1-title-mode', 'enum', 'main', P.HEADERS, 'sel-hdr-h1-mode', ['decoration/headers-builder'], 'fx:hdr-h1-mode', { enum: ['main', 'full'], note: 'K-8: main כברירת מחדל + toggle' }),
 
@@ -3260,7 +3280,17 @@ const registry = [
     // **C-09 / D-131:** גודל שורת התוכן לפי רמה (s-gtoc-N / s-dtoc-N של המקור) — עד כאן מ-_imudRaw בלבד
     K(`toc-general-level-${lvl}-size-pt`, 'number', [12, 11, 10.5, 10.5, 10.5, 10.5, 8.8][lvl - 1], P.TOC, `rng-gtoc-l${lvl}-size`, ['decoration/toc-builder', 'layout/dp-planner'], `fx:gtoc-l${lvl}-size`, { min: 6, max: 24 }),
     K(`toc-detail-level-${lvl}-size-pt`, 'number', [12, 11, 10.5, 10.5, 10.5, 10.5, 8.8][lvl - 1], P.TOC, `rng-dtoc-l${lvl}-size`, ['decoration/toc-builder', 'layout/dp-planner'], `fx:dtoc-l${lvl}-size`, { min: 6, max: 24 }),
+    // **D-11 (T-5):** גופן שורת התוכן לכל רמה — הגדרה נפרדת מגופן הכותרת. ריק = ירושה
+    // מכוונת (D-119) מ-heading-N-font, כמו היום ⇒ ברירת המחדל זהה-פלט. נצרך דרך
+    // tocLevelFamily (decoration/toc-builder) — מקור יחיד לבונה ולמחתים.
+    K(`toc-general-level-${lvl}-font`, 'font', '', P.TOC, `sel-gtoc-l${lvl}-font`, ['decoration/toc-builder'], `fx:gtoc-l${lvl}-font`, { note: `D-11 / T-5: ריק = גופן הכותרת ברמה ${lvl} (heading-${lvl}-font), כמו היום` }),
+    K(`toc-detail-level-${lvl}-font`, 'font', '', P.TOC, `sel-dtoc-l${lvl}-font`, ['decoration/toc-builder'], `fx:dtoc-l${lvl}-font`, { note: `D-11 / T-5: ריק = גופן הכותרת ברמה ${lvl} (heading-${lvl}-font), כמו היום` }),
   ]),
+  // **D-11 (T-5):** סגנון כותרת עמודי התוכן («תוכן עניינים כללי/מפורט»). ברירת המחדל
+  // היא המראה של היום: גופן הגוף (ריק), 17pt (SZ_CORE.tocTitle). הדגשה — אין מפתח:
+  // מקרין ה-PDF אינו מצייר bold (BOLD-PDF-01, E-08); הדגשה נבחרת דרך משפחה מודגשת.
+  K('toc-title-font', 'font', '', P.TOC, 'sel-toc-title-font', ['decoration/toc-builder'], 'fx:toc-title-font', { note: 'D-11 / T-5: ריק = גופן הגוף, כמו היום. T-5 מציע «כמו H2» — שינוי ברירת המחדל רק בהחלטה' }),
+  K('toc-title-size-pt', 'number', 17, P.TOC, 'rng-toc-title-size', ['decoration/toc-builder'], 'fx:toc-title-size', { min: 8, max: 48, note: 'D-11 / T-5: גודל כותרת עמודי התוכן (pt); 17 = היום' }),
 
   // ---- שערים/נושאים (THEMES) ---- **S8 (D-54): ערכות נושא חיות — הפעלה מלאה (F-10 נעול)**
   K('background-color', 'color', '#ffffff', P.THEMES, 'inp-bg-color', ['output/dom-renderer'], 'fx:bg-color'),
@@ -12268,7 +12298,8 @@ const PAGE_SIZES = {
 // מול מרזב 13.48px במקור; שוליים של 7.5% מול 120.72px (15.2%) במקור.
 // לא ערכי קסם: המקור הוא החוזה המשותף.
 const {
-  GEO, FLOW_BOTTOM, SINGLE_W, H0_AREA_H, H2_AREA_H, H2_SPAN_AREA_H, H2_TITLE_LINE_PITCH_PX, TOC_FIRST_TOP, TOC_CONT_TOP, TOC_STRETCH_BOTTOM
+  GEO, FLOW_BOTTOM, SINGLE_W, H0_AREA_H, H2_AREA_H, H2_SPAN_AREA_H, H2_TITLE_LINE_PITCH_PX, TOC_FIRST_TOP, TOC_CONT_TOP, TOC_STRETCH_BOTTOM,
+  simanOrnamentSpec
 } = require('../core/imud-geometry');
 const { RUNNING_HEAD_TOP_INSET_PX } = require('./furniture-geometry');
 
@@ -12300,7 +12331,9 @@ function buildImudPageTemplate(type, settings, isRecto, opts = {}) {
   // (top = FLOW_TOP + areaH + (h2Lines−1)×30; הוכחת ייחוס p278 — ראו שם).
   // ברירת המחדל 0 — כותרת חד-שורתית אינה מושפעת (rc3 נשאר תקף).
   const h2ExtraLines = type === PAGE_TYPES.SIGN_OPEN ? Math.max(0, Math.floor((opts && opts.h2ExtraLines) || 0)) : 0;
-  const h2ExtraPx = h2ExtraLines * H2_TITLE_LINE_PITCH_PX;
+  // **D-152:** עיטור «סימן» מתחת לשורה מוריד את הכותרת ואת ראש הטורים (0 בברירת המחדל).
+  const simanSpec = type === PAGE_TYPES.SIGN_OPEN ? simanOrnamentSpec(settings) : null;
+  const h2ExtraPx = h2ExtraLines * H2_TITLE_LINE_PITCH_PX + (simanSpec ? simanSpec.shiftPx : 0);
   const textTop = type === PAGE_TYPES.SIGN_OPEN
     ? GEO.FLOW_TOP + h2Area + h2ExtraPx
     : (type === PAGE_TYPES.PREFACE ? GEO.FLOW_TOP + H0_AREA_H : GEO.FLOW_TOP);
@@ -12509,7 +12542,30 @@ const SZ_CORE = {
   tocLevel: { 1: 12, 2: 11, 3: 10.5, 4: 10, 5: 9.5, 6: 9, 7: 8.8 }
 };
 
+// ---------- **D-09 / D-152 — עיטור נפרד ל«סימן»** ----------
+// מקור יחיד למתכנן (הזזת כותרת ה-H2 וראש הטורים כשיש עיטור מתחת), לתבנית
+// העמוד ולחותמת (structural-stamps). מידות כמו עיטורי H2 (3em × 0.6em של הגופן);
+// עיטורי צד — 1.2em × 0.8em. ברירת המחדל (siman-orn-kind=none) ⇒ null ⇒ זהה-פלט.
+const SIMAN_ORN_KINDS = ['pyramid', 'lance', 'shoshanta', 'scroll'];
+const SIMAN_ORN_POSITIONS = ['above', 'sides', 'above-below'];
+function simanOrnamentSpec(settings) {
+  const s = settings || {};
+  const kind = String(s['siman-orn-kind'] || 'none');
+  const enabled = s['siman-enabled'] !== false && s['siman-enabled'] !== 'false';
+  if (!enabled || !SIMAN_ORN_KINDS.includes(kind)) return null;
+  const pos = SIMAN_ORN_POSITIONS.includes(s['siman-orn-position']) ? s['siman-orn-position'] : 'above';
+  const sizePt = Number(s['siman-size-pt']) > 0 ? Number(s['siman-size-pt']) : SZ_CORE.siman;
+  const fontPx = sizePt * 96 / 72;
+  const w = Math.round(3 * fontPx), h = Math.max(4, Math.round(0.6 * fontPx));
+  const gap = Math.max(2, Math.round(0.15 * fontPx));
+  const sideW = Math.round(1.2 * fontPx), sideH = Math.max(4, Math.round(0.8 * fontPx));
+  // «מתחת»: כותרת ה-H2 וראש הטורים יורדים בגובה העיטור ושני מרווחים (תקציב הגובה, G-5)
+  const shiftPx = pos === 'above-below' ? h + 2 * gap : 0;
+  return { kind, pos, sizePt, fontPx, w, h, gap, sideW, sideH, shiftPx };
+}
+
 module.exports = {
+  simanOrnamentSpec, SIMAN_ORN_KINDS, SIMAN_ORN_POSITIONS,
   GEO,
   FLOW_BOTTOM, H2_AREA_H, H0_AREA_H, SINGLE_W, TITLE_W_PCT, H23_TITLE_W,
   H2_SPAN_AREA_H, H2_SIMAN_Y, H2_SIMAN_Y_SPAN, H2_TITLE_Y, H2_TITLE_Y_SPAN,
@@ -13669,7 +13725,7 @@ const { gematriaBare } = require('../core/gematria'); // **D-122/GEM-1 (30.11):*
 // אותו חוזה כמו מדידת ה-pipeline.
 const { H3_TOP_PAD_PX, H3_BOTTOM_PAD_PX, H3_MARGIN_BOTTOM_PX, H3_FOLLOW_MIN_PX, h3BandHeightPx, h3BandRoomThresholdPx } = require('../core/h3-contract');
 const { PAGE_TYPES, buildPageTemplate, isImudProfile } = require('./page-templates');
-const { H0_TITLE_Y, H2_SIMAN_Y, H2_SIMAN_Y_SPAN, H2_TITLE_Y, H2_TITLE_Y_SPAN, H2_TITLE_LINE_PITCH_PX, GEO, FLOW_BOTTOM, SINGLE_W, SZ_CORE } = require('../core/imud-geometry'); // **G3/RC-3 (i004):** עוגני פתיחת-הסימן — מקור יחיד (S4.19)
+const { H0_TITLE_Y, H2_SIMAN_Y, H2_SIMAN_Y_SPAN, H2_TITLE_Y, H2_TITLE_Y_SPAN, H2_TITLE_LINE_PITCH_PX, GEO, FLOW_BOTTOM, SINGLE_W, SZ_CORE, simanOrnamentSpec } = require('../core/imud-geometry'); // **G3/RC-3 (i004):** עוגני פתיחת-הסימן — מקור יחיד (S4.19)
 const { Ledger } = require('../core/ledger');
 const { runProtections } = require('./protections-matrix');
 const { runRetreatLoop } = require('./retreat-loop');
@@ -13969,8 +14025,8 @@ function readConfig(imudRaw, settings) {
     'mode-h6': 'heading-6-mode',
     'mode-h7': 'heading-7-mode',
     // Odd page starts (ui-state)
-    'odd-h0': null, 'odd-h1': null, 'odd-h2': null,
-    'h2-auto-siman': null, 'h2-reset-siman': null,
+    'odd-h0': 'odd-start-h0', 'odd-h1': 'odd-start-h1', 'odd-h2': 'odd-start-h2',
+    'h2-auto-siman': 'siman-enabled', 'h2-reset-siman': 'siman-reset-on-part',
     'h2-top-distance': 'h2-top-offset',
     // Notes
     'en-line-prefix': 'en-line-prefix',
@@ -15378,7 +15434,9 @@ function planPages(blocks, settings, eventLog, ledger = new Ledger(), env = {}) 
         // 307.88 / 344.05 / 284.25). במנוע המאוחד היה עוגן קבוע 344.05 בלבד — 69 מתוך 88
         // עמודי היחוס הם פתיחות-עם-span (הדומיננטי).
         const spanExempt = !!(next && next.kind === 'heading' && next.level === 3 && next.fullWidth);
-        const startY = spanExempt ? H2_TITLE_Y_SPAN : H2_TITLE_Y;
+        // **D-152:** עיטור «סימן» מתחת לשורה — הכותרת יורדת באותה הזזה כמו ראש הטורים בתבנית.
+        const simanSpecH2 = simanOrnamentSpec(settings);
+        const startY = (spanExempt ? H2_TITLE_Y_SPAN : H2_TITLE_Y) + (simanSpecH2 ? simanSpecH2.shiftPx : 0);
         cur._h2SpanExempt = spanExempt; // לחותמת פס-הסימן (עוגן דואלי)
         // **Iteration-006 (G3/RC-C1 — שורות כותרת-h2 עטופות דוחפות את ראש הזרימה):**
         // כל שורה עטופה מעבר לראשונה מורידה את ראש הטורים ב-H2_TITLE_LINE_PITCH_PX —
@@ -25847,6 +25905,44 @@ function levelSizePt(level) {
   if (level <= 6) return 10.5;
   return 8.8; // H7 — שורות צד
 }
+/**
+ * **D-11 (T-5) — גופן שורת התוכן לרמה: מקור יחיד לבונה (מדידה/עימוד) ולמחתים (הצבה).**
+ * סדר: toc-<general|detail>-level-N-font (הגדרה נפרדת) ← heading-N-font (ירושה, כמו
+ * היום) ← f-gtoc-N / f-dtoc-N של המקור (_imudRaw) ← fallback של הקורא. ערך ריק בהגדרה
+ * החדשה = ירושה מכוונת (D-119), ולכן ברירת המחדל זהה-פלט.
+ * @param {object} settings
+ * @param {'gtoc'|'dtoc'} prefix
+ * @param {number} level
+ * @param {string} [fallback] — משפחה של השורה/הבונה כשאין אף הגדרה
+ * @returns {string|null}
+ */
+function tocLevelFamily(settings, prefix, level, fallback) {
+  const s = settings || {};
+  const first = (v) => String(v || '').split(',')[0].trim().replace(/^['"]|['"]$/g, '');
+  const own = first(s[`toc-${prefix === 'dtoc' ? 'detail' : 'general'}-level-${level}-font`]);
+  if (own) return own;
+  const fromHeading = first(s[`heading-${level}-font`]);
+  if (fromHeading) return fromHeading;
+  const raw = s._imudRaw || {};
+  return first(raw[`f-${prefix}-${level}`] || fallback) || null;
+}
+
+/**
+ * **D-11 (T-5) — סגנון כותרת עמודי התוכן.** ברירת המחדל = המראה של היום: גופן הגוף
+ * (family=null ⇒ /F1), 17pt (SZ_CORE.tocTitle), bold בתצוגה.
+ * @returns {{family: string|null, sizePt: number, bold: boolean}}
+ */
+function tocTitleStyle(settings, coreSizePt) {
+  const s = settings || {};
+  const fam = String(s['toc-title-font'] || '').split(',')[0].trim().replace(/^['"]|['"]$/g, '');
+  const size = Number(s['toc-title-size-pt']);
+  return {
+    family: fam || null,
+    sizePt: Number.isFinite(size) && size > 0 ? size : (Number(coreSizePt) || 17),
+    bold: true // כמו היום; ראו BOLD-PDF-01 — מקרין ה-PDF אינו מצייר bold
+  };
+}
+
 function levelIndentPx(level) {
   return (Math.max(1, Math.min(7, level)) - 1) * 16;
 }
@@ -26014,13 +26110,10 @@ function buildTocPages(model, pageType, title, settings, measure, lineHeight, io
   // **Iteration-003 (legacy parity — גופן שורות ה-TOC):** המקור (legacy-projector
   // §599) מצייר ומודד שורת TOC ב-heading-N-font של הרמה — לא ב-f-gtoc-N (מת
   // במקור). הייחוס: רמה 1 ⇒ Lia Sgula, רמה 2 ⇒ AlphaBlack, רמה 3+ ⇒ Alpha.
+  // **D-11 (T-5):** גופן הרמה — tocLevelFamily (הגדרה נפרדת ← heading-N-font ← raw).
   const familyOf = (level, imud) => {
     if (!imud) return null;
-    const stack = String(settings[`heading-${level}-font`] || '').split(',')[0].trim();
-    const fam = stack.replace(/^['"]|['"]$/g, '') || null;
-    if (fam) return fam;
-    const rawStack = String(raw[`f-${prefix}-${level}`] || '').split(',')[0].trim();
-    return rawStack.replace(/^['"]|['"]$/g, '') || null;
+    return tocLevelFamily(settings, prefix, level);
   };
   const mkPage = (isFirst) => {
     const tpl = buildPageTemplate(pageType, settings, (pages.length % 2) === 0);
@@ -26275,9 +26368,26 @@ function insertTocPages(pages, tocPages, settings, io = {}) {
   const atDet = firstSub >= 0 ? firstSub + 1 : at;
   const out = []
     .concat(pages.slice(0, at), gtoc, pages.slice(at, atDet), dtoc, pages.slice(atDet));
-  const rawOdd = (settings && settings._imudRaw) || {};
-  const oddH0 = rawOdd['odd-h0'] !== undefined ? rawOdd['odd-h0'] !== false && rawOdd['odd-h0'] !== 'false' : true;
-  const oddH1 = rawOdd['odd-h1'] !== undefined ? rawOdd['odd-h1'] !== false && rawOdd['odd-h1'] !== 'false' : true;
+  // **D-01 (H-6):** «התחלה בעמוד אי-זוגי» לכל פריט פותח — מפתחות רשומים (odd-start-*);
+  // ברירות המחדל = המקור (H0 ו-H1 כן; H2 ותוכן העניינים לא) ⇒ זהה-פלט.
+  const s = settings || {};
+  const oddOn = (k, d) => (s[k] === undefined || s[k] === null || s[k] === '') ? d : (s[k] === true || s[k] === 'true');
+  const odd = { 0: oddOn('odd-start-h0', true), 1: oddOn('odd-start-h1', true), 2: oddOn('odd-start-h2', false), toc: oddOn('odd-start-toc', false) };
+  const hasHeading = (p, level) => (p.columns || []).some(c => c.some(ln => ln.kind === 'heading' && ln.level === level))
+    || !!(p.spanning && p.spanning.lines && p.spanning.lines.some(ln => ln.kind === 'heading' && ln.level === level));
+  /** רמת הפריט הפותח של העמוד (או null). עמוד פתיחת-החלק שאחרי שער המשנה שלו הוא
+   *  גב השער — אינו פתיחה נפרדת. */
+  const openerOf = (p, prevOut) => {
+    if (p._secStartLevel != null) return p._secStartLevel;
+    if (p.type === 'shaar-sub') return p._gateLevel != null ? p._gateLevel : 1;
+    // H0: כמו עד כאן — זיהוי בטורים בלבד (ODD-H0-01: H0 שבפס הרוחבי אינו מזוהה,
+    // וההקדמה נוחתת בעמוד זוגי למרות odd-h0; התיקון משנה עימוד וממתין לאישור).
+    if (p.type === 'preface' && (p.columns || []).some(c => c.some(ln => ln.kind === 'heading' && ln.level === 0))) return 0;
+    if (p.type === 'preface' && p.chapterOpening && hasHeading(p, 1)) return (prevOut && prevOut.type === 'shaar-sub') ? null : 1;
+    if (p.type === 'sign-open') return 2;
+    if ((p.type === 'toc-general' || p.type === 'toc-detail') && !(prevOut && prevOut.type === p.type)) return 'toc';
+    return null;
+  };
   const final = [];
   const mkBlank = () => {
     const tpl = buildPageTemplate(PAGE_TYPES.REGULAR, settings, final.length % 2 === 0);
@@ -26288,12 +26398,13 @@ function insertTocPages(pages, tocPages, settings, io = {}) {
       fnReservedHeightPx: 0, chapterOpening: true, decorations: []
     };
   };
+  let prevOut = null;
   for (const p of out) {
-    const lvl = p._secStartLevel != null ? p._secStartLevel
-      : (p.type === 'shaar-sub' ? 1 : (p.type === 'preface' && p.columns.some(c => c.some(ln => ln.kind === 'heading' && ln.level === 0))) ? 0 : null);
-    const need = imudAssembly && (lvl === 0 ? oddH0 : (lvl === 1 ? oddH1 : false));
+    const lvl = openerOf(p, prevOut);
+    const need = imudAssembly && lvl != null && odd[lvl] === true;
     if (need && final.length % 2 === 1) final.push(mkBlank());
     final.push(p);
+    prevOut = p;
   }
   final.forEach((p, i) => { p.index = i; });
   // בניית תבניות מחדש לפי הזוגיות הסופית (D-63) — אותו סוג, אותן הגדרות, זוגיות נכונה
@@ -26396,7 +26507,7 @@ function splitGeneralDetail(entries, settings = {}) {
 module.exports = {
   buildTocModel, numberRows, buildTocPages, insertTocPages, resolveTocTargets,
   buildTocEntries, splitGeneralDetail, wrapTitle, wrapStreamItems, streamItemText,
-  levelSizePt, levelIndentPx,
+  levelSizePt, levelIndentPx, tocLevelFamily, tocTitleStyle,
   TOC_MAX_ROWS, TOC_MAX_PAGES, TOC_MAX_TITLE_LINES,
 };
 
@@ -27212,6 +27323,7 @@ function sourceSettingKeyOf(orn) {
   if (slot.startsWith('h2-bottom')) return 'h2-orn-bottom';
   if (slot.startsWith('h2-side')) return 'h2-orn-side';
   if (slot.startsWith('h3-side')) return 'h3-side-orn';
+  if (slot.startsWith('siman-')) return 'siman-orn-kind';
   if (slot.startsWith('chapter-end')) return 'chapter-end-ornament';
   if (slot.startsWith('hdr-div')) return 'heading-dividers-h3-h6';
   if (slot.startsWith('shaar-div')) return 'shaar-divider-style';
@@ -27382,7 +27494,7 @@ function auditOrnaments(pages, ledger) {
   return { overflow, overlap, asymmetry };
 }
 
-module.exports = { planPageOrnaments, auditOrnaments, ornamentDeclarationOf, ORN_NATURAL_W_EM, ORN_NATURAL_H_EM, DIVIDER_H_PX };
+module.exports = { planPageOrnaments, auditOrnaments, ornamentDeclarationOf, pushOrnament, ORN_NATURAL_W_EM, ORN_NATURAL_H_EM, DIVIDER_H_PX };
 
 };
 __modules["src/engine/decoration/dividers.js"] = function (require, module, exports) {
@@ -28225,9 +28337,9 @@ const { isImudProfile } = require('./page-templates'); // **C-09 / D-131:** מק
  */
 
 const { buildShaarBlocks, shaarFontOf } = require('../output/shaar-content');
-const { streamItemText } = require('../decoration/toc-builder');
+const { streamItemText, tocLevelFamily, tocTitleStyle } = require('../decoration/toc-builder');
 const {
-  GEO, TOC_FIRST_TOP, TOC_CONT_TOP, TOC_STRETCH_BOTTOM, SZ_CORE, H2_SIMAN_Y, H2_SIMAN_Y_SPAN,
+  GEO, TOC_FIRST_TOP, TOC_CONT_TOP, TOC_STRETCH_BOTTOM, SZ_CORE, H2_SIMAN_Y, H2_SIMAN_Y_SPAN, simanOrnamentSpec,
   TOC_STREAM_X1, TOC_STREAM_PITCH, TOC_STREAM_BLOCK_MARGIN, TOC_STREAM_ROW_H,
   TOC_STREAM_TITLE_PITCH, TOC_STREAM_PIPE_PT
 } = require('../core/imud-geometry'); // **G3/RC-3 (i004):** H2_SIMAN_Y* — עוגן דואלי, מקור יחיד
@@ -28291,12 +28403,8 @@ function stampTocLayout(page, settings, measure, measureFor) {
     // §599 — גופן הרמה מההגדרות (heading-N-font; נפילה ל-raw f-gtoc-N, ואז
     // ל-fontFamily שהבונה קבע). הייחוס: רמה 1 ⇒ Lia Sgula, רמה 2 ⇒ AlphaBlack,
     // רמה 3+ ⇒ Alpha.
-    const familyOfLevel = (level, row) => {
-      const fromSettings = String(settings[`heading-${level}-font`] || '').split(',')[0].trim().replace(/^[\'"]|[\'"]$/g, '');
-      if (fromSettings) return fromSettings;
-      const stack = String(raw[`f-${prefix}-${level}`] || (row && row.fontFamily) || '').split(',')[0].trim();
-      return stack.replace(/^[\'"]|[\'"]$/g, '') || null;
-    };
+    // **D-11 (T-5):** מקור יחיד עם הבונה — tocLevelFamily (הגדרה נפרדת ← heading-N-font ← raw ← row).
+    const familyOfLevel = (level, row) => tocLevelFamily(settings, prefix, level, row && row.fontFamily);
     // מודד לפי משפחה — דרך רישום המדידה פר-typeset (B-02)
     const famMeasureCache = new Map();
     const measureOf = (fam) => {
@@ -28503,14 +28611,16 @@ function stampTocLayout(page, settings, measure, measureFor) {
 
     let title = null;
     if (first && String(page.toc.title || '').trim()) {
-      const titleSize = Number(SZ_CORE.tocTitle) || 17;
       // **Iteration-003 (legacy parity):** כותרת התוכן בגוף הטקסט (ToraBook
       // בייחוס, 17pt) — לא בגופן הרמה; ללא fontKey ⇒ /F1 בייצוא.
-      const measured = makeWords(page.toc.title, titleSize, null);
+      // **D-11 (T-5):** הסגנון מהלוח (toc-title-font/size/bold); ברירת המחדל = היום.
+      const ts = tocTitleStyle(settings, SZ_CORE.tocTitle);
+      const titleSize = ts.sizePt;
+      const measured = makeWords(page.toc.title, titleSize, ts.family);
       title = {
         x: GEO.COL_L_X, y: GEO.FLOW_TOP + 136, w: 552.3, h: 30,
         words: measured.words, spaceW: measured.spaceW, align: 'center',
-        sizePt: titleSize, fontKey: null, bold: true, kind: 'toc-title'
+        sizePt: titleSize, fontKey: measured.fontKey || null, bold: ts.bold, kind: 'toc-title'
       };
     }
     page.tocLayout = {
@@ -28802,15 +28912,19 @@ function stampSimanBands(pages, settings, measure, stamped, measureFor) {
   // ב-DP אין פסי סימן והחותמת אינה רצה.
   const imudProf = isImudProfile(settings);
   if (!imudProf) return 0;
-  const raw = (settings && settings._imudRaw) || {};
-  const autoSiman = raw['h2-auto-siman'] !== false && raw['h2-auto-siman'] !== 'false';
-  const resetSiman = raw['h2-reset-siman'] !== false && raw['h2-reset-siman'] !== 'false';
+  // **D-09 (H-2):** מפתחות רשומים (siman-*) — לא _imudRaw. ברירות המחדל = ערכי המקור.
+  const s = settings || {};
+  const autoSiman = s['siman-enabled'] !== false && s['siman-enabled'] !== 'false';
+  const resetSiman = s['siman-reset-on-part'] !== false && s['siman-reset-on-part'] !== 'false';
   if (!autoSiman) return 0;
   const { toBareGematria } = require('../decoration/folio');
-  const simanSize = Number(raw['s-siman']) > 0 ? Number(raw['s-siman']) : (Number(SZ_CORE.siman) || 20);
-  const stack = String(raw['f-siman'] || '').split(',')[0].trim().replace(/^['"]|['"]$/g, '');
+  const simanSize = Number(s['siman-size-pt']) > 0 ? Number(s['siman-size-pt']) : (Number(SZ_CORE.siman) || 20);
+  const stack = String(s['siman-font'] || '').split(',')[0].trim().replace(/^['"]|['"]$/g, '');
   const fam = stack || 'AlphaBlack';
   const famMeasure = measureOfFamily(measure, fam, settings, measureFor);
+  const simanOrn = simanOrnamentSpec(settings); // D-152 (null בברירת המחדל)
+  const simanOrnRejected = [];
+  const { pushOrnament } = simanOrn ? require('../decoration/ornament-plan') : {};
   const fontKey = familyFontKeyOf(fam);
   let simanCounter = 0;
   let placed = 0;
@@ -28834,6 +28948,25 @@ function stampSimanBands(pages, settings, measure, stamped, measureFor) {
       y: page._h2SpanExempt ? H2_SIMAN_Y_SPAN : H2_SIMAN_Y, h: 36, sizePt: simanSize, fontKey,
       words, spaceW: famMeasure.measureTextWidth(' ', simanSize, 0)
     };
+    // **D-09 / D-152:** עיטור נפרד ל«סימן» — מעל / משני הצדדים / מעל ומתחת. המידות
+    // וההזזה ממקור יחיד (simanOrnamentSpec); «מתחת» כבר הוריד את הכותרת ואת הטורים.
+    if (simanOrn) {
+      const sb = page.simanBand;
+      const cols = (page.template && page.template.columns) || [];
+      const x0 = Math.min(...cols.map(c => c.x)), x1 = Math.max(...cols.map(c => c.x + c.w));
+      const cx = (x0 + x1) / 2;
+      const textW = sb.words.reduce((a, w) => a + w.w, 0) + sb.spaceW * Math.max(0, sb.words.length - 1);
+      const decl = { semantic: 'beside-heading', relativeTo: 'heading', reservationMode: simanOrn.shiftPx ? 'row-padding' : 'overlay', reservedPx: simanOrn.shiftPx, reservationWhere: simanOrn.shiftPx ? 'template.h2TopOffset' : null };
+      const push = (slot, x, y, w, h) => pushOrnament(page, { kind: 'siman-ornament', slot, kindStyle: simanOrn.kind, x: Math.round(x), y: Math.round(y), w, h }, simanOrnRejected, page.index, settings, {}, { ...decl, naturalW: w, naturalH: h });
+      if (!page.decorations) page.decorations = [];
+      if (simanOrn.pos === 'above' || simanOrn.pos === 'above-below') push('siman-top', cx - simanOrn.w / 2, sb.y - simanOrn.gap - simanOrn.h, simanOrn.w, simanOrn.h);
+      if (simanOrn.pos === 'above-below') push('siman-bottom', cx - simanOrn.w / 2, sb.y + sb.h + simanOrn.gap, simanOrn.w, simanOrn.h);
+      if (simanOrn.pos === 'sides') {
+        const yy = sb.y + (sb.h - simanOrn.sideH) / 2;
+        push('siman-side-right', cx + textW / 2 + simanOrn.gap * 3, yy, simanOrn.sideW, simanOrn.sideH);
+        push('siman-side-left', cx - textW / 2 - simanOrn.gap * 3 - simanOrn.sideW, yy, simanOrn.sideW, simanOrn.sideH);
+      }
+    }
     placed++;
   }
   if (stamped) stamped.siman = placed;
@@ -37874,11 +38007,15 @@ const DISPOSITIONS = {
   // (legacy-imud-flow): ‏ensureOddPageStart כללי (הליכה על הסדר הסופי לפני
   // עמוד פתיחת-מקטע מסומן שנוחת בגב) + המונה האוטומטי והאיפוס (autoSimanH2/
   // resetSimanOnH1) — היו קיימים ב-flow אך סומנו בטעות כ-removed.
-  'odd-h0': { kind: 'ui-state', reason: 'פתיחת H0 בעמוד אי-זוגי — ensureOddPageStart של המקור, מיושם בהרכבת ה-legacy (עמוד ריק לפני פתיחת מקטע בגב) — S4.20', issue: 'EXT-15' },
-  'odd-h1': { kind: 'ui-state', reason: 'פתיחת H1 בעמוד אי-זוגי — כמו odd-h0 (החליף את המקרה הפרטי של שער-המשנה) — S4.20', issue: 'EXT-15' },
-  'odd-h2': { kind: 'ui-state', reason: 'פתיחת H2 בעמוד אי-זוגי — ברירת המחדל של המקור כבויה — S4.20', issue: 'EXT-15' },
-  'h2-auto-siman': { kind: 'ui-state', reason: 'מספור סימן אוטומטי (א-ב-ג) — מיושם ב-legacy-imud-flow (autoSimanH2) — S4.20/EXT-16' },
-  'h2-reset-siman': { kind: 'ui-state', reason: 'איפוס מונה סימנים לכל פרק — מיושם ב-legacy-imud-flow (resetSimanOnH1) — S4.20/EXT-16' },
+  // **D-01 (H-6):** «התחלה בעמוד אי-זוגי» — מפתחות רשומים odd-start-* (עד כאן נקראו מה-raw).
+  'odd-h0': { kind: 'mapped', to: 'odd-start-h0', transform: (v) => v !== false && v !== 'false', reason: 'D-01: פתיחת H0 בעמוד אי-זוגי — מפתח רשום (ensureOddPageStart של המקור)' },
+  'odd-h1': { kind: 'mapped', to: 'odd-start-h1', transform: (v) => v !== false && v !== 'false', reason: 'D-01: פתיחת H1 בעמוד אי-זוגי — מפתח רשום' },
+  'odd-h2': { kind: 'mapped', to: 'odd-start-h2', transform: (v) => v === true || v === 'true', reason: 'D-01: פתיחת H2 בעמוד אי-זוגי — מפתח רשום (כבוי במקור)' },
+  // **D-09 (H-2):** «סימן» — מפתחות רשומים; עד כאן נקראו מ-_imudRaw בלבד.
+  'h2-auto-siman': { kind: 'mapped', to: 'siman-enabled', transform: (v) => v !== false && v !== 'false', reason: 'D-09: «סימן» אוטומטי (א-ב-ג) — מפתח רשום' },
+  'h2-reset-siman': { kind: 'mapped', to: 'siman-reset-on-part', transform: (v) => v !== false && v !== 'false', reason: 'D-09: איפוס מונה הסימנים בכל חלק — מפתח רשום' },
+  'f-siman': { kind: 'mapped', to: 'siman-font', transform: resolveStack, reason: 'D-09: גופן נפרד ל«סימן» — מפתח רשום (מחסנית המקור נפתרת מול הספרייה)' },
+  's-siman': { kind: 'mapped', to: 'siman-size-pt', transform: parseFloat, reason: 'D-09: גודל «סימן» — מפתח רשום' },
   'h2-top-distance': { kind: 'mapped', to: 'h2-top-offset', transform: pctToPx, reason: '22% מגובה תיבת התוכן (1040px ב-A4 של RED) ⇒ פיקסלים' },
 
   // ============ מזהי הערות (S4.5-ג — הוטמעו זה עתה) ============
