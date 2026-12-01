@@ -44,7 +44,8 @@ const PAGE_SIZES = {
 // מול מרזב 13.48px במקור; שוליים של 7.5% מול 120.72px (15.2%) במקור.
 // לא ערכי קסם: המקור הוא החוזה המשותף.
 const {
-  GEO, FLOW_BOTTOM, SINGLE_W, H0_AREA_H, H2_AREA_H, H2_SPAN_AREA_H, H2_TITLE_LINE_PITCH_PX, TOC_FIRST_TOP, TOC_CONT_TOP, TOC_STRETCH_BOTTOM
+  GEO, FLOW_BOTTOM, SINGLE_W, H0_AREA_H, H2_AREA_H, H2_SPAN_AREA_H, H2_TITLE_LINE_PITCH_PX, TOC_FIRST_TOP, TOC_CONT_TOP, TOC_STRETCH_BOTTOM,
+  simanOrnamentSpec
 } = require('../core/imud-geometry');
 const { RUNNING_HEAD_TOP_INSET_PX } = require('./furniture-geometry');
 
@@ -76,7 +77,9 @@ function buildImudPageTemplate(type, settings, isRecto, opts = {}) {
   // (top = FLOW_TOP + areaH + (h2Lines−1)×30; הוכחת ייחוס p278 — ראו שם).
   // ברירת המחדל 0 — כותרת חד-שורתית אינה מושפעת (rc3 נשאר תקף).
   const h2ExtraLines = type === PAGE_TYPES.SIGN_OPEN ? Math.max(0, Math.floor((opts && opts.h2ExtraLines) || 0)) : 0;
-  const h2ExtraPx = h2ExtraLines * H2_TITLE_LINE_PITCH_PX;
+  // **D-152:** עיטור «סימן» מתחת לשורה מוריד את הכותרת ואת ראש הטורים (0 בברירת המחדל).
+  const simanSpec = type === PAGE_TYPES.SIGN_OPEN ? simanOrnamentSpec(settings) : null;
+  const h2ExtraPx = h2ExtraLines * H2_TITLE_LINE_PITCH_PX + (simanSpec ? simanSpec.shiftPx : 0);
   const textTop = type === PAGE_TYPES.SIGN_OPEN
     ? GEO.FLOW_TOP + h2Area + h2ExtraPx
     : (type === PAGE_TYPES.PREFACE ? GEO.FLOW_TOP + H0_AREA_H : GEO.FLOW_TOP);

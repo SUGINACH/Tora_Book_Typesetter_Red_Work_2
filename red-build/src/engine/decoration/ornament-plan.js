@@ -491,6 +491,7 @@ function sourceSettingKeyOf(orn) {
   if (slot.startsWith('h2-bottom')) return 'h2-orn-bottom';
   if (slot.startsWith('h2-side')) return 'h2-orn-side';
   if (slot.startsWith('h3-side')) return 'h3-side-orn';
+  if (slot.startsWith('siman-')) return 'siman-orn-kind';
   if (slot.startsWith('chapter-end')) return 'chapter-end-ornament';
   if (slot.startsWith('hdr-div')) return 'heading-dividers-h3-h6';
   if (slot.startsWith('shaar-div')) return 'shaar-divider-style';
@@ -661,4 +662,4 @@ function auditOrnaments(pages, ledger) {
   return { overflow, overlap, asymmetry };
 }
 
-module.exports = { planPageOrnaments, auditOrnaments, ornamentDeclarationOf, ORN_NATURAL_W_EM, ORN_NATURAL_H_EM, DIVIDER_H_PX };
+module.exports = { planPageOrnaments, auditOrnaments, ornamentDeclarationOf, pushOrnament, ORN_NATURAL_W_EM, ORN_NATURAL_H_EM, DIVIDER_H_PX };

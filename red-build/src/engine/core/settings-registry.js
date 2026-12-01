@@ -134,6 +134,10 @@ const registry = [
   K('siman-enabled', 'bool', true, P.HEADINGS, 'chk-siman-enabled', ['layout/structural-stamps'], 'fx:siman-enabled', { note: 'D-09 / H-2: «סימן» אוטומטי בגימטריה מעל כל H2; כבוי = בלי פס סימן (h2-auto-siman של המקור)' }),
   K('siman-reset-on-part', 'bool', true, P.HEADINGS, 'chk-siman-reset', ['layout/structural-stamps'], 'fx:siman-reset', { note: 'D-09 / H-2: מונה הסימנים מתאפס בכל שער משנה של חלק (h2-reset-siman של המקור)' }),
   K('siman-font', 'font', 'AlphaBlack', P.HEADINGS, 'sel-siman-font', ['layout/structural-stamps'], 'fx:siman-font', { note: "D-09 / H-2: גופן נפרד ל«סימן» — f-siman של המקור ('AlphaBlack', 'David Libre', serif)" }),
+  // **D-152:** עיטור נפרד ל«סימן» — סוג (ברירת מחדל: ללא) ומיקום. «מעל ומתחת» מוריד את
+  // כותרת ה-H2 ואת ראש הטורים בעמודי הפתיחה (רק כשנבחר). מקור המידות: simanOrnamentSpec.
+  K('siman-orn-kind', 'enum', 'none', P.ORNAMENTS, 'sel-siman-orn', ['layout/structural-stamps'], 'fx:siman-orn', { enum: ['none', 'pyramid', 'lance', 'shoshanta', 'scroll'], note: 'D-09 / D-152: עיטור נפרד ל«סימן»; ברירת מחדל ללא עיטור' }),
+  K('siman-orn-position', 'enum', 'above', P.ORNAMENTS, 'sel-siman-orn-pos', ['layout/structural-stamps', 'layout/dp-planner', 'layout/page-templates'], 'fx:siman-orn-pos', { enum: ['above', 'sides', 'above-below'], note: 'D-152: מעל השורה / משני צדיה / מעל ומתחת (מתחת מוריד את הכותרת ואת ראש הטורים בגובה העיטור)' }),
   K('siman-size-pt', 'number', 20, P.HEADINGS, 'rng-siman-size', ['layout/structural-stamps'], 'fx:siman-size', { min: 8, max: 40, note: 'D-09 / H-2: גודל «סימן» (pt) — s-siman של המקור; הפס בגובה קבוע 36px' }),
   // D-45→D-54: h2-orn-scope חזר בסעיף העיטורים להלן עם מנגנום חי (S8).
   K('hdr-h1-title-mode', 'enum', 'main', P.HEADERS, 'sel-hdr-h1-mode', ['decoration/headers-builder'], 'fx:hdr-h1-mode', { enum: ['main', 'full'], note: 'K-8: main כברירת מחדל + toggle' }),

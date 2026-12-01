@@ -25,7 +25,7 @@ const { isImudProfile } = require('./page-templates'); // **C-09 / D-131:** מק
 const { buildShaarBlocks, shaarFontOf } = require('../output/shaar-content');
 const { streamItemText, tocLevelFamily, tocTitleStyle } = require('../decoration/toc-builder');
 const {
-  GEO, TOC_FIRST_TOP, TOC_CONT_TOP, TOC_STRETCH_BOTTOM, SZ_CORE, H2_SIMAN_Y, H2_SIMAN_Y_SPAN,
+  GEO, TOC_FIRST_TOP, TOC_CONT_TOP, TOC_STRETCH_BOTTOM, SZ_CORE, H2_SIMAN_Y, H2_SIMAN_Y_SPAN, simanOrnamentSpec,
   TOC_STREAM_X1, TOC_STREAM_PITCH, TOC_STREAM_BLOCK_MARGIN, TOC_STREAM_ROW_H,
   TOC_STREAM_TITLE_PITCH, TOC_STREAM_PIPE_PT
 } = require('../core/imud-geometry'); // **G3/RC-3 (i004):** H2_SIMAN_Y* — עוגן דואלי, מקור יחיד
@@ -608,6 +608,9 @@ function stampSimanBands(pages, settings, measure, stamped, measureFor) {
   const stack = String(s['siman-font'] || '').split(',')[0].trim().replace(/^['"]|['"]$/g, '');
   const fam = stack || 'AlphaBlack';
   const famMeasure = measureOfFamily(measure, fam, settings, measureFor);
+  const simanOrn = simanOrnamentSpec(settings); // D-152 (null בברירת המחדל)
+  const simanOrnRejected = [];
+  const { pushOrnament } = simanOrn ? require('../decoration/ornament-plan') : {};
   const fontKey = familyFontKeyOf(fam);
   let simanCounter = 0;
   let placed = 0;
@@ -631,6 +634,25 @@ function stampSimanBands(pages, settings, measure, stamped, measureFor) {
       y: page._h2SpanExempt ? H2_SIMAN_Y_SPAN : H2_SIMAN_Y, h: 36, sizePt: simanSize, fontKey,
       words, spaceW: famMeasure.measureTextWidth(' ', simanSize, 0)
     };
+    // **D-09 / D-152:** עיטור נפרד ל«סימן» — מעל / משני הצדדים / מעל ומתחת. המידות
+    // וההזזה ממקור יחיד (simanOrnamentSpec); «מתחת» כבר הוריד את הכותרת ואת הטורים.
+    if (simanOrn) {
+      const sb = page.simanBand;
+      const cols = (page.template && page.template.columns) || [];
+      const x0 = Math.min(...cols.map(c => c.x)), x1 = Math.max(...cols.map(c => c.x + c.w));
+      const cx = (x0 + x1) / 2;
+      const textW = sb.words.reduce((a, w) => a + w.w, 0) + sb.spaceW * Math.max(0, sb.words.length - 1);
+      const decl = { semantic: 'beside-heading', relativeTo: 'heading', reservationMode: simanOrn.shiftPx ? 'row-padding' : 'overlay', reservedPx: simanOrn.shiftPx, reservationWhere: simanOrn.shiftPx ? 'template.h2TopOffset' : null };
+      const push = (slot, x, y, w, h) => pushOrnament(page, { kind: 'siman-ornament', slot, kindStyle: simanOrn.kind, x: Math.round(x), y: Math.round(y), w, h }, simanOrnRejected, page.index, settings, {}, { ...decl, naturalW: w, naturalH: h });
+      if (!page.decorations) page.decorations = [];
+      if (simanOrn.pos === 'above' || simanOrn.pos === 'above-below') push('siman-top', cx - simanOrn.w / 2, sb.y - simanOrn.gap - simanOrn.h, simanOrn.w, simanOrn.h);
+      if (simanOrn.pos === 'above-below') push('siman-bottom', cx - simanOrn.w / 2, sb.y + sb.h + simanOrn.gap, simanOrn.w, simanOrn.h);
+      if (simanOrn.pos === 'sides') {
+        const yy = sb.y + (sb.h - simanOrn.sideH) / 2;
+        push('siman-side-right', cx + textW / 2 + simanOrn.gap * 3, yy, simanOrn.sideW, simanOrn.sideH);
+        push('siman-side-left', cx - textW / 2 - simanOrn.gap * 3 - simanOrn.sideW, yy, simanOrn.sideW, simanOrn.sideH);
+      }
+    }
     placed++;
   }
   if (stamped) stamped.siman = placed;

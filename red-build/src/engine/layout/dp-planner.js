@@ -7,7 +7,7 @@ const { gematriaBare } = require('../core/gematria'); // **D-122/GEM-1 (30.11):*
 // אותו חוזה כמו מדידת ה-pipeline.
 const { H3_TOP_PAD_PX, H3_BOTTOM_PAD_PX, H3_MARGIN_BOTTOM_PX, H3_FOLLOW_MIN_PX, h3BandHeightPx, h3BandRoomThresholdPx } = require('../core/h3-contract');
 const { PAGE_TYPES, buildPageTemplate, isImudProfile } = require('./page-templates');
-const { H0_TITLE_Y, H2_SIMAN_Y, H2_SIMAN_Y_SPAN, H2_TITLE_Y, H2_TITLE_Y_SPAN, H2_TITLE_LINE_PITCH_PX, GEO, FLOW_BOTTOM, SINGLE_W, SZ_CORE } = require('../core/imud-geometry'); // **G3/RC-3 (i004):** עוגני פתיחת-הסימן — מקור יחיד (S4.19)
+const { H0_TITLE_Y, H2_SIMAN_Y, H2_SIMAN_Y_SPAN, H2_TITLE_Y, H2_TITLE_Y_SPAN, H2_TITLE_LINE_PITCH_PX, GEO, FLOW_BOTTOM, SINGLE_W, SZ_CORE, simanOrnamentSpec } = require('../core/imud-geometry'); // **G3/RC-3 (i004):** עוגני פתיחת-הסימן — מקור יחיד (S4.19)
 const { Ledger } = require('../core/ledger');
 const { runProtections } = require('./protections-matrix');
 const { runRetreatLoop } = require('./retreat-loop');
@@ -1716,7 +1716,9 @@ function planPages(blocks, settings, eventLog, ledger = new Ledger(), env = {}) 
         // 307.88 / 344.05 / 284.25). במנוע המאוחד היה עוגן קבוע 344.05 בלבד — 69 מתוך 88
         // עמודי היחוס הם פתיחות-עם-span (הדומיננטי).
         const spanExempt = !!(next && next.kind === 'heading' && next.level === 3 && next.fullWidth);
-        const startY = spanExempt ? H2_TITLE_Y_SPAN : H2_TITLE_Y;
+        // **D-152:** עיטור «סימן» מתחת לשורה — הכותרת יורדת באותה הזזה כמו ראש הטורים בתבנית.
+        const simanSpecH2 = simanOrnamentSpec(settings);
+        const startY = (spanExempt ? H2_TITLE_Y_SPAN : H2_TITLE_Y) + (simanSpecH2 ? simanSpecH2.shiftPx : 0);
         cur._h2SpanExempt = spanExempt; // לחותמת פס-הסימן (עוגן דואלי)
         // **Iteration-006 (G3/RC-C1 — שורות כותרת-h2 עטופות דוחפות את ראש הזרימה):**
         // כל שורה עטופה מעבר לראשונה מורידה את ראש הטורים ב-H2_TITLE_LINE_PITCH_PX —

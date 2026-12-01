@@ -1310,6 +1310,44 @@ const BINDINGS = [
     "note": "D-09 / H-2: גופן נפרד ל«סימן» — f-siman של המקור ('AlphaBlack', 'David Libre', serif)"
   },
   {
+    "id": "siman-orn-kind",
+    "control": "sel-siman-orn",
+    "panel": "עיטורים וגרפיקה",
+    "panelKey": "ORNAMENTS",
+    "labelHe": "«סימן» — עיטור נפרד (ללא = בלי עיטור)",
+    "type": "enum",
+    "def": "none",
+    "enum": [
+      "none",
+      "pyramid",
+      "lance",
+      "shoshanta",
+      "scroll"
+    ],
+    "min": null,
+    "max": null,
+    "step": null,
+    "note": "D-09 / D-152: עיטור נפרד ל«סימן»; ברירת מחדל ללא עיטור"
+  },
+  {
+    "id": "siman-orn-position",
+    "control": "sel-siman-orn-pos",
+    "panel": "עיטורים וגרפיקה",
+    "panelKey": "ORNAMENTS",
+    "labelHe": "«סימן» — מיקום העיטור (מעל / משני הצדדים / מעל ומתחת)",
+    "type": "enum",
+    "def": "above",
+    "enum": [
+      "above",
+      "sides",
+      "above-below"
+    ],
+    "min": null,
+    "max": null,
+    "step": null,
+    "note": "D-152: מעל השורה / משני צדיה / מעל ומתחת (מתחת מוריד את הכותרת ואת ראש הטורים בגובה העיטור)"
+  },
+  {
     "id": "siman-size-pt",
     "control": "rng-siman-size",
     "panel": "כותרות 0–7",

@@ -113,7 +113,30 @@ const SZ_CORE = {
   tocLevel: { 1: 12, 2: 11, 3: 10.5, 4: 10, 5: 9.5, 6: 9, 7: 8.8 }
 };
 
+// ---------- **D-09 / D-152 — עיטור נפרד ל«סימן»** ----------
+// מקור יחיד למתכנן (הזזת כותרת ה-H2 וראש הטורים כשיש עיטור מתחת), לתבנית
+// העמוד ולחותמת (structural-stamps). מידות כמו עיטורי H2 (3em × 0.6em של הגופן);
+// עיטורי צד — 1.2em × 0.8em. ברירת המחדל (siman-orn-kind=none) ⇒ null ⇒ זהה-פלט.
+const SIMAN_ORN_KINDS = ['pyramid', 'lance', 'shoshanta', 'scroll'];
+const SIMAN_ORN_POSITIONS = ['above', 'sides', 'above-below'];
+function simanOrnamentSpec(settings) {
+  const s = settings || {};
+  const kind = String(s['siman-orn-kind'] || 'none');
+  const enabled = s['siman-enabled'] !== false && s['siman-enabled'] !== 'false';
+  if (!enabled || !SIMAN_ORN_KINDS.includes(kind)) return null;
+  const pos = SIMAN_ORN_POSITIONS.includes(s['siman-orn-position']) ? s['siman-orn-position'] : 'above';
+  const sizePt = Number(s['siman-size-pt']) > 0 ? Number(s['siman-size-pt']) : SZ_CORE.siman;
+  const fontPx = sizePt * 96 / 72;
+  const w = Math.round(3 * fontPx), h = Math.max(4, Math.round(0.6 * fontPx));
+  const gap = Math.max(2, Math.round(0.15 * fontPx));
+  const sideW = Math.round(1.2 * fontPx), sideH = Math.max(4, Math.round(0.8 * fontPx));
+  // «מתחת»: כותרת ה-H2 וראש הטורים יורדים בגובה העיטור ושני מרווחים (תקציב הגובה, G-5)
+  const shiftPx = pos === 'above-below' ? h + 2 * gap : 0;
+  return { kind, pos, sizePt, fontPx, w, h, gap, sideW, sideH, shiftPx };
+}
+
 module.exports = {
+  simanOrnamentSpec, SIMAN_ORN_KINDS, SIMAN_ORN_POSITIONS,
   GEO,
   FLOW_BOTTOM, H2_AREA_H, H0_AREA_H, SINGLE_W, TITLE_W_PCT, H23_TITLE_W,
   H2_SPAN_AREA_H, H2_SIMAN_Y, H2_SIMAN_Y_SPAN, H2_TITLE_Y, H2_TITLE_Y_SPAN,

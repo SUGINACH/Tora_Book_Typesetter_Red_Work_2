@@ -219,7 +219,7 @@
   "c09": "C-09/D-131: שכבת ברירות מחדל אחת — 52 ברירות מחדל עודכנו לערכי האתר, נוספו מפתחות לערכים שנקראו רק מ-_imudRaw"
  },
  "counts": {
-  "settings": 307,
+  "settings": 309,
   "auditRows": 253,
   "legacyDefaults": 265,
   "dispositionEntries": 185,
@@ -9452,6 +9452,72 @@
    "importEvidence": "",
    "nonDefault": false,
    "consumers": "decoration/toc-builder",
+   "readBy": "",
+   "affects": "YES"
+  },
+  {
+   "id": "siman-orn-kind",
+   "control": "sel-siman-orn",
+   "panel": "עיטורים וגרפיקה",
+   "panelKey": "ORNAMENTS",
+   "label": "«סימן» — עיטור נפרד (ללא = בלי עיטור)",
+   "type": "enum",
+   "default": "none",
+   "options": [
+    "none",
+    "pyramid",
+    "lance",
+    "shoshanta",
+    "scroll"
+   ],
+   "min": null,
+   "max": null,
+   "step": null,
+   "note": "D-09 / D-152: עיטור נפרד ל«סימן»; ברירת מחדל ללא עיטור",
+   "element": {
+    "code": "heading-2",
+    "name": "כותרת 2",
+    "description": "רכיב כותרת ברמה 2 במסמך."
+   },
+   "description": "«סימן» — עיטור נפרד (ללא = בלי עיטור): D-09 / D-152: עיטור נפרד ל«סימן»; ברירת מחדל ללא עיטור",
+   "history": "D-09 (01.12.2026): נוסף לקטלוג — עיטור נפרד ל«סימן» (D-152): סוג ומיקום; ברירת מחדל ללא עיטור",
+   "legacyKeys": [],
+   "importedValue": "",
+   "importEvidence": "",
+   "nonDefault": false,
+   "consumers": "layout/structural-stamps",
+   "readBy": "",
+   "affects": "YES"
+  },
+  {
+   "id": "siman-orn-position",
+   "control": "sel-siman-orn-pos",
+   "panel": "עיטורים וגרפיקה",
+   "panelKey": "ORNAMENTS",
+   "label": "«סימן» — מיקום העיטור (מעל / משני הצדדים / מעל ומתחת)",
+   "type": "enum",
+   "default": "above",
+   "options": [
+    "above",
+    "sides",
+    "above-below"
+   ],
+   "min": null,
+   "max": null,
+   "step": null,
+   "note": "D-152: מעל השורה / משני צדיה / מעל ומתחת (מתחת מוריד את הכותרת ואת ראש הטורים בגובה העיטור)",
+   "element": {
+    "code": "heading-2",
+    "name": "כותרת 2",
+    "description": "רכיב כותרת ברמה 2 במסמך."
+   },
+   "description": "«סימן» — מיקום העיטור (מעל / משני הצדדים / מעל ומתחת): D-152: מעל השורה / משני צדיה / מעל ומתחת (מתחת מוריד את הכותרת ואת ראש הטורים בגובה העיטור)",
+   "history": "D-09 (01.12.2026): נוסף לקטלוג — עיטור נפרד ל«סימן» (D-152): סוג ומיקום; ברירת מחדל ללא עיטור",
+   "legacyKeys": [],
+   "importedValue": "",
+   "importEvidence": "",
+   "nonDefault": false,
+   "consumers": "layout/structural-stamps, layout/dp-planner, layout/page-templates",
    "readBy": "",
    "affects": "YES"
   }
