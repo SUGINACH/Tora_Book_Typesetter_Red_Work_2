@@ -581,7 +581,7 @@ function boot() {
   const mount = document.getElementById('app');
   if (!mount) return;
   injectPageBaseCss();
-  const ASSET_VERSION = '2026-12-01-d8'; // cache-busting: מנע גרסה מיושנת מהמטמון אחרי פריסה
+  const ASSET_VERSION = '2026-12-01-d8b'; // cache-busting: מנע גרסה מיושנת מהמטמון אחרי פריסה
   // **S5.2:** התעבורה מקבלת מפעל () => new Worker(url) במקום מופע קיים —
   // cancel/קריסה (terminate) נטרלו בעבר את המנוע לצמיתות; עכשיו הפוסט הבא
   // בונה מופע חדש מאותו URL (כולל ?v=). בלי זה כל בקשה אחרי ביטול הוחברה
@@ -1614,14 +1614,13 @@ function createApp(doc, opts = {}) {
     // מציגים את הערכים שבתוקף (spec-85-120 ממלא את טווחי המפרט; current
     // מחזיר את ברירות המחדל; custom אינו נוגע — הערכים הידניים נשארים).
     if (key === 'balance-profile') {
-      const stageKey = { 'word-spacing': 'ws', 'letter-spacing': 'ls', 'heading-spacing': 'hs' };
       if (value === 'spec-85-120' || value === 'current') {
-        for (const [stage, abbrev] of Object.entries(stageKey)) {
+        for (const stage of ['word-spacing', 'letter-spacing', 'heading-spacing']) {
           const bounds = value === 'spec-85-120'
             ? SPEC_BOUNDS[stage]
-            : [findKey(`aq-${abbrev}-min`).default, findKey(`aq-${abbrev}-max`).default];
-          settings[`aq-${abbrev}-min`] = bounds[0];
-          settings[`aq-${abbrev}-max`] = bounds[1];
+            : [findKey(`aq-${stage}-min`).default, findKey(`aq-${stage}-max`).default];
+          settings[`aq-${stage}-min`] = bounds[0];
+          settings[`aq-${stage}-max`] = bounds[1];
         }
         settingsPanel.refreshValues();
       }
