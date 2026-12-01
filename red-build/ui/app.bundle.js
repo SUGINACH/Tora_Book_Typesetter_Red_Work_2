@@ -1,6 +1,6 @@
 // ui/app.bundle.js — **נוצר אוטומטית** ע"י tools/build-worker-bundle.js (אין לערוך ידנית)
 // חבילת מעטפת ה־UI (המנוע רץ ב־Worker הנפרד)
-// מודולים: 82 · בלי חותמות זמן (דטרמיניזם)
+// מודולים: 83 · בלי חותמות זמן (דטרמיניזם)
 'use strict';
 
 var __crypto = (function () {
@@ -427,6 +427,7 @@ var __paths = {
   "src/engine/output/shaar-content.js|../layout/page-templates": "src/engine/layout/page-templates.js",
   "src/engine/output/shaar-content.js|../decoration/shaar-boxes": "src/engine/decoration/shaar-boxes.js",
   "src/ui/testing-tab.js|../audit/report-schema": "src/audit/report-schema.js",
+  "src/ui/testing-tab.js|../audit/output-findings": "src/audit/output-findings.js",
   "src/ui/testing-tab.js|../engine/core/ledger": "src/engine/core/ledger.js",
   "src/audit/report-schema.js|../engine/layout/dp-planner": "src/engine/layout/dp-planner.js",
   "src/engine/layout/dp-planner.js|../core/canonical-hash": "src/engine/core/canonical-hash.js",
@@ -470,6 +471,7 @@ var __paths = {
   "src/engine/layout/notes-model.js|../parser/inline-content": "src/engine/parser/inline-content.js",
   "src/engine/parser/inline-content.js|../model/registry": "src/engine/model/registry.js",
   "src/engine/model/registry.js|./kinds": "src/engine/model/kinds.js",
+  "src/audit/output-findings.js|./report-schema": "src/audit/report-schema.js",
   "src/ui/caret-map.js|../engine/parser/dfa-lexer": "src/engine/parser/dfa-lexer.js",
   "src/engine/assets/asset-resolver.js|./hash256": "src/engine/assets/hash256.js",
   "src/engine/assets/asset-resolver.js|./image-meta": "src/engine/assets/image-meta.js",
@@ -587,7 +589,7 @@ function boot() {
   const mount = document.getElementById('app');
   if (!mount) return;
   injectPageBaseCss();
-  const ASSET_VERSION = '2026-12-01-d16'; // cache-busting: מנע גרסה מיושנת מהמטמון אחרי פריסה
+  const ASSET_VERSION = '2026-12-01-d17'; // cache-busting: מנע גרסה מיושנת מהמטמון אחרי פריסה
   // **S5.2:** התעבורה מקבלת מפעל () => new Worker(url) במקום מופע קיים —
   // cancel/קריסה (terminate) נטרלו בעבר את המנוע לצמיתות; עכשיו הפוסט הבא
   // בונה מופע חדש מאותו URL (כולל ?v=). בלי זה כל בקשה אחרי ביטול הוחברה
@@ -1305,6 +1307,11 @@ function createApp(doc, opts = {}) {
 
   const testing = buildTestingTab(doc, {
     onActivateFinding: (f) => activateFinding(f), // כלל 2: נתיב ההפעלה האחיד
+    onJumpPage: (pageIndex) => { // **E-02 (V18):** מעקב לפי פרק — קפיצה לעמוד פתיחת הפרק
+      if (pageIndex == null || !Number.isFinite(Number(pageIndex))) return;
+      switchTab('preview');
+      preview.scrollToPage(Number(pageIndex));
+    },
     onApplyRecommendation: (rec) => applyRecommendation(rec), // **S11:** החלה על המקור
     onComputeRecommendations: (o) => runRecommendations({ force: !!(o && o.force), background: false }), // **B-01:** חישוב ידני
     onCancelRecommendations: () => cancelRecommendations({ userInitiated: true }) // **B-01:** ביטול שיתופי
@@ -18904,6 +18911,11 @@ module.exports = { buildShaarBlocks, shaarBoxOf, shaarIdOf, shaarFontOf, crownSv
 };
 __modules["src/ui/testing-tab.js"] = function (require, module, exports) {
 // src/ui/testing-tab.js — לשונית הבדיקה (REQ-UI-06: ממצאים, trace, כיסוי, highlightIssue)
+// **E-02 (01.12, V18/U-7):** סינון לפי סוג, מיון בלחיצה על כותרות העמודות
+// (עמוד/סוג/חומרה/מצב), עמודת חומרה עם צבע, מקור ממצא (מנוע/פלט), מעקב לפי פרק
+// וייצוא HTML ממורקר של הדוח. ממצאי הפלט מחושבים מה-PageModel/עמודי התוצאה
+// ב-audit/output-findings.js — בלי להסתמך על ה-ledger בלבד.
+
 'use strict';
 
 /**
@@ -18912,7 +18924,8 @@ __modules["src/ui/testing-tab.js"] = function (require, module, exports) {
  * הממצאים בעברית מ־GEOM_KIND_NAMES (כלל 1 — מקור יחיד).
  */
 
-const { GEOM_KIND_NAMES } = require('../audit/report-schema');
+const { GEOM_KIND_NAMES, SEVERITY_HE, SEVERITY_ORDER, severityOf } = require('../audit/report-schema');
+const { analyzeOutputFindings } = require('../audit/output-findings');
 const { LIFECYCLE_STATES } = require('../engine/core/ledger');
 
 const STATUS_HE = {
@@ -18924,6 +18937,10 @@ const STATUS_HE = {
 
 const STRUCTURAL_TYPES = new Set(['shaar-main', 'shaar-sub', 'shaar-back', 'toc-general', 'toc-detail', 'custom', 'filler', 'endnotes']);
 
+const SEV_ORDER = { severe: 0, medium: 1, diagnostic: 2 };
+const sevRank = (s) => (s in SEV_ORDER ? SEV_ORDER[s] : 1);
+const sevLabel = (s) => SEVERITY_HE[s] || String(s || '');
+
 function buildTestingTab(doc, opts) {
   const root = doc.createElement('section');
   root.className = 'tab-panel';
@@ -18931,8 +18948,10 @@ function buildTestingTab(doc, opts) {
   root.dataset.tab = 'testing';
 
   let lastResult = null;
+  let pmPages = null;          // עמודי ה-PageModel (אינדקסים סופיים) — למעקב לפי פרק
+  let chapters = [];           // [{title, startPage, endPage}] — מ-E-02
 
-  // ============ סעיף 1: טבלת ממצאים ============
+  // ============ סעיף 1: טבלת ממצאים (E-02: מיון בכותרות + חומרה + מקור) ============
   const findingsSec = doc.createElement('div');
   findingsSec.className = 'testing-section';
   const findingsHead = doc.createElement('h3');
@@ -18943,25 +18962,41 @@ function buildTestingTab(doc, opts) {
   filterRow.className = 'testing-filter-row';
   const filterInput = doc.createElement('input');
   filterInput.setAttribute('type', 'search');
-  filterInput.setAttribute('placeholder', 'סינון לפי סוג/עמוד/מזהה…');
+  filterInput.setAttribute('placeholder', 'סינון חופשי לפי סוג/עמוד/מזהה…');
   filterInput.setAttribute('aria-label', 'סינון ממצאים');
-  const sortSel = doc.createElement('select');
-  sortSel.setAttribute('aria-label', 'מיון ממצאים');
-  for (const [v, l] of [['page', 'מיון לפי עמוד'], ['kind', 'מיון לפי סוג'], ['status', 'מיון לפי מצב']]) {
-    const o = doc.createElement('option');
-    o.setAttribute('value', v); o.textContent = l;
-    sortSel.appendChild(o);
-  }
-  filterRow.appendChild(filterInput); filterRow.appendChild(sortSel);
+  // **E-02 (V18):** סינון לפי סוג — רשימת כל הסוגים עם ספירות
+  const kindSel = doc.createElement('select');
+  kindSel.setAttribute('aria-label', 'סינון לפי סוג ממצא');
+  filterRow.appendChild(kindSel);
+  filterRow.appendChild(filterInput);
   findingsSec.appendChild(filterRow);
+  kindSel.addEventListener('change', renderFindings);
 
   const findingsTable = doc.createElement('table');
   findingsTable.className = 'findings-table';
   findingsTable.setAttribute('aria-label', 'טבלת ממצאים');
   const thead = doc.createElement('thead');
   const headRow = doc.createElement('tr');
-  for (const h of ['סוג', 'עמוד', 'מצב', 'מזהה']) {
-    const th = doc.createElement('th'); th.textContent = h; th.scope = 'col';
+  // **E-02 (V18):** מיון בלחיצה על כותרת העמודה — עמוד/סוג/חומרה/מצב (מתחלף בין עולה ליורד)
+  let sortKey = 'page', sortDir = 1;
+  const sortState = () => ({ key: sortKey, dir: sortDir });
+  for (const [k, h] of [['kind', 'סוג'], ['severity', 'חומרה'], ['page', 'עמוד'], ['status', 'מצב'], ['source', 'מקור'], ['id', 'מזהה']]) {
+    const th = doc.createElement('th');
+    th.textContent = h; th.scope = 'col';
+    th.dataset.sortKey = k;
+    th.setAttribute('aria-sort', (k === sortKey) ? (sortDir > 0 ? 'ascending' : 'descending') : 'none');
+    if (k !== 'source' && k !== 'id') {
+      th.className = 'th-sortable';
+      th.setAttribute('tabindex', '0');
+      th.setAttribute('role', 'button');
+      th.setAttribute('aria-label', `מיון לפי ${h}`);
+      const applySort = () => {
+        if (sortKey === k) sortDir = -sortDir; else { sortKey = k; sortDir = 1; }
+        renderFindings();
+      };
+      th.addEventListener('click', applySort);
+      th.addEventListener('keydown', (ev) => { if (ev && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); applySort(); } });
+    }
     headRow.appendChild(th);
   }
   thead.appendChild(headRow);
@@ -18973,36 +19008,84 @@ function buildTestingTab(doc, opts) {
   findingsSummary.className = 'testing-summary';
   findingsSummary.setAttribute('aria-live', 'polite');
   findingsSec.appendChild(findingsSummary);
+  const sourceNote = doc.createElement('div');
+  sourceNote.className = 'testing-summary source-note';
+  sourceNote.textContent = 'מקור «מנוע» — מה-ledger (עמודי מתכנן; עשויים לחרוק מעט מהאינדקס הסופי אחרי הכנסת שערים ותוכן-עניינים). מקור «פלט» — ניתוח עצמאי של הפלט הסופי (אינדקסים מדויקים).';
+  findingsSec.appendChild(sourceNote);
   root.appendChild(findingsSec);
 
+  // **E-02 (V18):** ייצוא HTML ממורקר של הדוח
+  const exportBtn = doc.createElement('button');
+  exportBtn.type = 'button';
+  exportBtn.className = 'btn btn--ghost';
+  exportBtn.dataset.action = 'export-findings-report';
+  exportBtn.textContent = '⬇ ייצוא דוח HTML';
+  exportBtn.setAttribute('aria-label', 'ייצוא דוח הממצאים כקובץ HTML מסומן');
+  exportBtn.addEventListener('click', exportHtmlReport);
+  findingsSec.appendChild(exportBtn);
+
   let findings = [];
-  function renderFindings() {
+  function currentFindings() {
+    const kind = kindSel.value;
     const q = (filterInput.value || '').trim().toLowerCase();
-    const sorted = findings.slice().sort((a, b) => {
-      if (sortSel.value === 'kind') return String(a.kindHe).localeCompare(String(b.kindHe), 'he');
-      if (sortSel.value === 'status') return String(a.status).localeCompare(String(b.status));
-      return (a.page != null ? a.page : -1) - (b.page != null ? b.page : -1);
-    });
+    const out = [];
+    for (const f of findings) {
+      if (kind && f.kind !== kind) continue;
+      if (q) {
+        const hay = `${f.kindHe || ''} ${f.kind} ${f.page != null ? f.page + 1 : ''} ${f.id}`.toLowerCase();
+        if (!hay.includes(q)) continue;
+      }
+      out.push(f);
+    }
+    return out;
+  }
+  function cmpFindings(a, b) {
+    let d = 0;
+    if (sortKey === 'kind') d = String(a.kindHe || a.kind).localeCompare(String(b.kindHe || b.kind), 'he');
+    else if (sortKey === 'severity') d = sevRank(a.severity) - sevRank(b.severity);
+    else if (sortKey === 'status') d = String(a.status).localeCompare(String(b.status));
+    else if (sortKey === 'id') d = String(a.id).localeCompare(String(b.id));
+    else d = (a.page != null ? a.page : -1) - (b.page != null ? b.page : -1);
+    if (d === 0) d = String(a.id).localeCompare(String(b.id));
+    return d * sortDir;
+  }
+  function renderFindings() {
+    // מחוון כיוון המיון בכותרות
+    for (const th of headRow.children) {
+      const k = th.dataset.sortKey;
+      th.setAttribute('aria-sort', (k === sortKey) ? (sortDir > 0 ? 'ascending' : 'descending') : 'none');
+      th.textContent = th.textContent.replace(/\s*[▲▼]$/, '') + (k === sortKey ? (sortDir > 0 ? ' ▲' : ' ▼') : '');
+    }
+    const shown = currentFindings().sort(cmpFindings);
     tbody.textContent = '';
-    let shown = 0;
-    for (const f of sorted) {
-      // **S5.2 (8):** החיפוש לפי מספר עמוד תואם לתצוגה (1-based) — כמו שאר הממשק
-      const hay = `${f.kindHe || ''} ${f.kind} ${f.page != null ? f.page + 1 : ''} ${f.id}`.toLowerCase();
-      if (q && !hay.includes(q)) continue;
-      shown++;
+    for (const f of shown) {
       const tr = doc.createElement('tr');
       tr.className = 'finding-row';
       tr.dataset.issueId = f.id;
       tr.setAttribute('tabindex', '0');
-      const cells = [
-        f.kindHe || GEOM_KIND_NAMES[f.kind] || f.kind,
-        f.page != null ? String(f.page + 1) : '—', // **S5.2 (8):** תצוגה 1-based — כמו ההמלצות/הפטורים/הגיליונות
-        STATUS_HE[f.status] || f.status,
-        f.id
-      ];
-      for (const c of cells) {
-        const td = doc.createElement('td'); td.textContent = c; tr.appendChild(td);
-      }
+      const tdKind = doc.createElement('td');
+      tdKind.textContent = f.kindHe || GEOM_KIND_NAMES[f.kind] || f.kind;
+      tr.appendChild(tdKind);
+      // **E-02:** חומרה עם צבע (חומור/בינוני/אבחון — מודל E-01)
+      const tdSev = doc.createElement('td');
+      const sevBadge = doc.createElement('span');
+      const sevCls = f.severity === 'severe' ? 'sev-severe' : (f.severity === 'diagnostic' ? 'sev-diagnostic' : 'sev-medium');
+      sevBadge.className = `sev-badge ${sevCls}`;
+      sevBadge.textContent = sevLabel(f.severity);
+      tdSev.appendChild(sevBadge);
+      tr.appendChild(tdSev);
+      const tdPage = doc.createElement('td');
+      tdPage.textContent = f.page != null ? String(f.page + 1) : '—'; // **S5.2 (8):** תצוגה 1-based — כמו שאר הממשק
+      tr.appendChild(tdPage);
+      const tdStatus = doc.createElement('td');
+      tdStatus.textContent = STATUS_HE[f.status] || f.status || '—';
+      tr.appendChild(tdStatus);
+      const tdSrc = doc.createElement('td');
+      tdSrc.textContent = f.source === 'output' ? 'פלט' : 'מנוע';
+      tr.appendChild(tdSrc);
+      const tdId = doc.createElement('td');
+      tdId.textContent = f.id;
+      tr.appendChild(tdId);
       // **כלל 2:** כל נתיב פעלה → אותה פונקציית הפעלה אחידה
       tr.addEventListener('click', () => opts.onActivateFinding && opts.onActivateFinding(f));
       tr.addEventListener('keydown', (ev) => {
@@ -19010,10 +19093,78 @@ function buildTestingTab(doc, opts) {
       });
       tbody.appendChild(tr);
     }
-    findingsSummary.textContent = `${shown} ממצאים מוצגים מתוך ${findings.length}`;
+    findingsSummary.textContent = `${shown.length} ממצאים מוצגים מתוך ${findings.length}`;
   }
   filterInput.addEventListener('input', renderFindings);
-  sortSel.addEventListener('change', renderFindings);
+
+  function rebuildKindFilter() {
+    const counts = new Map();
+    for (const f of findings) counts.set(f.kind, (counts.get(f.kind) || 0) + 1);
+    const sortedKinds = [...counts.entries()].sort((a, b) => String(GEOM_KIND_NAMES[a[0]] || a[0]).localeCompare(String(GEOM_KIND_NAMES[b[0]] || b[0]), 'he'));
+    const prev = kindSel.value || '';
+    kindSel.textContent = '';
+    const all = doc.createElement('option');
+    all.setAttribute('value', ''); all.textContent = `כל הסוגים (${findings.length})`;
+    kindSel.appendChild(all);
+    for (const [k, c] of sortedKinds) {
+      const o = doc.createElement('option');
+      o.setAttribute('value', k); o.textContent = `${GEOM_KIND_NAMES[k] || k} (${c})`;
+      kindSel.appendChild(o);
+    }
+    if (prev && counts.has(prev)) kindSel.value = prev; else kindSel.value = '';
+  }
+
+  // ============ סעיף 1ב: מעקב לפי פרק (E-02, V18) ============
+  const chaptersSec = doc.createElement('div');
+  chaptersSec.className = 'testing-section';
+  const chaptersHead = doc.createElement('h3');
+  chaptersHead.textContent = 'מעקב לפי פרק';
+  chaptersSec.appendChild(chaptersHead);
+  const chaptersTable = doc.createElement('table');
+  chaptersTable.className = 'findings-table';
+  chaptersTable.setAttribute('aria-label', 'מעקב ממצאים לפי פרק');
+  const chHeadRow = doc.createElement('tr');
+  for (const h of ['פרק', 'עמודים', 'חמור (פלט)', 'בינוני (פלט)']) {
+    const th = doc.createElement('th'); th.textContent = h; th.scope = 'col';
+    chHeadRow.appendChild(th);
+  }
+  const chThead = doc.createElement('thead');
+  chThead.appendChild(chHeadRow);
+  chaptersTable.appendChild(chThead);
+  const chTbody = doc.createElement('tbody');
+  chaptersTable.appendChild(chTbody);
+  chaptersSec.appendChild(chaptersTable);
+  const chaptersNote = doc.createElement('div');
+  chaptersNote.className = 'testing-summary';
+  chaptersNote.textContent = 'הספירה לפי פרק מבוססת על ממצאי הפלט העצמאיים (אינדקסים סופיים מדויקים).';
+  chaptersSec.appendChild(chaptersNote);
+  root.appendChild(chaptersSec);
+
+  function renderChapters() {
+    chTbody.textContent = '';
+    const outFindings = findings.filter(f => f.source === 'output' && f.page != null);
+    for (const ch of chapters) {
+      const inRange = outFindings.filter(f => f.page >= ch.startPage && f.page <= ch.endPage);
+      const severe = inRange.filter(f => f.severity === 'severe').length;
+      const medium = inRange.filter(f => f.severity === 'medium').length;
+      const tr = doc.createElement('tr');
+      tr.className = 'chapter-row';
+      tr.setAttribute('tabindex', '0');
+      tr.dataset.startPage = ch.startPage;
+      const cells = [
+        ch.title || '—',
+        `${ch.startPage + 1}–${ch.endPage + 1}`,
+        String(severe), String(medium)
+      ];
+      for (const c of cells) {
+        const td = doc.createElement('td'); td.textContent = c; tr.appendChild(td);
+      }
+      const jump = () => opts.onJumpPage && opts.onJumpPage(ch.startPage);
+      tr.addEventListener('click', jump);
+      tr.addEventListener('keydown', (ev) => { if (ev && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); jump(); } });
+      chTbody.appendChild(tr);
+    }
+  }
 
   // ============ סעיף 2: מציג המסלול (trace viewer) ============
   const traceSec = doc.createElement('div');
@@ -19042,7 +19193,6 @@ function buildTestingTab(doc, opts) {
   traceTable.appendChild(ttHead);
   const ttBody = doc.createElement('tbody');
   traceTable.appendChild(ttBody);
-  traceSec.appendChild(traceTable);
   const traceMeta = doc.createElement('div');
   traceMeta.className = 'testing-summary';
   traceSec.appendChild(traceMeta);
@@ -19087,8 +19237,22 @@ function buildTestingTab(doc, opts) {
   function setResult(serializedResult, options) {
     lastResult = serializedResult;
     const report = serializedResult.report;
-    findings = (report && report.findings) || [];
+    // **E-02:** ממצאי המנוע (ledger) + ממצאי פלט עצמאיים (מנותחים מהמודל הסופי)
+    const unifiedPages = (options && options.profile === 'unified' && options.pageModel && Array.isArray(options.pageModel.pages)) ? options.pageModel.pages : null;
+    pmPages = unifiedPages || (serializedResult.pageModel && Array.isArray(serializedResult.pageModel.pages) ? serializedResult.pageModel.pages : null) || serializedResult.pages || [];
+    const ledgerFindings = ((report && report.findings) || []).map(f => ({
+      ...f, source: 'ledger',
+      severity: f.severity || severityOf(f.kind),
+      kindHe: f.kindHe || GEOM_KIND_NAMES[f.kind] || f.kind
+    }));
+    const outputFindings = analyzeOutputFindings(serializedResult.pages || [], pmPages);
+    findings = [...ledgerFindings, ...outputFindings];
+    rebuildKindFilter();
     renderFindings();
+
+    // **E-02 (V18):** מעקב לפי פרק — גבולות פרקים מכותרות המודל (H0/H1; אם אין — H2)
+    chapters = deriveChapters(pmPages);
+    renderChapters();
 
     // שלבי המסלול הקיימים → בורר
     traceEvents = (serializedResult.trace && serializedResult.trace.events) || [];
@@ -19110,7 +19274,6 @@ function buildTestingTab(doc, opts) {
     // **9c.3:** המקור הקנוני לפי הפרופיל — עמודי ה-PageModel במאוחד
     // (type/index בכל עמוד מודל), עמודי התוצאה במורשת. אין תלות ב-result.pages
     // כשהפרופיל המאוחד פעיל.
-    const unifiedPages = (options && options.profile === 'unified' && options.pageModel && Array.isArray(options.pageModel.pages)) ? options.pageModel.pages : null;
     const pages = unifiedPages || serializedResult.pages || [];
     const byType = {};
     let inScope = 0, structural = 0;
@@ -19138,12 +19301,12 @@ function buildTestingTab(doc, opts) {
       card.appendChild(v); card.appendChild(l);
       covGrid.appendChild(card);
     };
-    addCard('סה\"כ עמודים', String(pages.length));
+    addCard('סה"כ עמודים', String(pages.length));
     addCard('עמודי גוף נבדקו', String(inScope), 'ok');
     addCard('עמודים מבניים (פטורים בסיבה)', String(structural), 'muted');
     addCard('עמודי גוף נקיים ממצאים', String(Math.max(0, cleanInScope)), 'ok');
-    addCard('ממצאים פתוחים', String((report.counts && Object.values(report.counts).reduce((a, b) => a + b, 0)) || 0),
-      (report.counts && Object.keys(report.counts).length) ? 'warn' : 'ok');
+    const severeCount = findings.filter(f => f.severity === 'severe').length;
+    addCard('ממצאים (מתוכם חמורים)', `${findings.length} (${severeCount})`, severeCount ? 'err' : 'ok');
     addCard('אירועי מסלול שנשמטו', String(serializedResult.droppedEvents != null ? serializedResult.droppedEvents : 0),
       serializedResult.droppedEvents === 0 ? 'ok' : 'err');
     addCard('דטרמיניסטיות (hash)', serializedResult.deterministic ? 'אומת' : 'נכשל!', serializedResult.deterministic ? 'ok' : 'err');
@@ -19171,6 +19334,89 @@ function buildTestingTab(doc, opts) {
       }
       covGrid.appendChild(det);
     }
+  }
+
+  /** **E-02 (V18):** גבולות פרקים מכותרות המודל — H0/H1 (ספר/פרק); אם אין כאלה — H2 (סימן). */
+  function deriveChapters(pages) {
+    if (!pages || !pages.length) return [];
+    let h01 = 0, h2 = 0;
+    for (const p of pages) {
+      for (const ln of (p.lines || [])) {
+        if (ln.kind !== 'heading') continue;
+        if ((ln.level != null && ln.level <= 1)) h01++;
+        else if (ln.level === 2) h2++;
+      }
+    }
+    const useH01 = h01 > 0;
+    const out = [];
+    for (const p of pages) {
+      for (const ln of (p.lines || [])) {
+        if (ln.kind !== 'heading') continue;
+        const lvl = ln.level != null ? ln.level : 9;
+        if (useH01 ? (lvl <= 1) : (lvl === 2)) {
+          out.push({
+            title: ((ln.words || []).map(w => w.text).join(' ') || '').trim().slice(0, 60) || ('עמוד ' + (p.index + 1)),
+            startPage: p.index
+          });
+        }
+      }
+    }
+    const last = pages.length - 1;
+    if (!out.length) return [{ title: 'הספר כולו', startPage: 0, endPage: last }];
+    for (let i = 0; i < out.length; i++) out[i].endPage = (i + 1 < out.length) ? out[i + 1].startPage : last;
+    return out;
+  }
+
+  // ============ **E-02 (V18):** ייצוא דוח HTML ממורקר ============
+  function exportHtmlReport() {
+    const esc = (s) => String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const all = currentFindings().slice().sort(cmpFindings);
+    const severe = all.filter(f => f.severity === 'severe').length;
+    const medium = all.filter(f => f.severity === 'medium').length;
+    const gen = new Date().toISOString().slice(0, 19).replace('T', ' ');
+    const rows = all.map(f => `<tr><td>${esc(f.kindHe || f.kind)}</td>` +
+      `<td><span class="sev ${esc(f.severity)}">${esc(sevLabel(f.severity))}</span></td>` +
+      `<td>${f.page != null ? f.page + 1 : '—'}</td><td>${esc(STATUS_HE[f.status] || f.status || '—')}</td>` +
+      `<td>${esc(f.source === 'output' ? 'פלט' : 'מנוע')}</td><td dir="ltr">${esc(f.id)}</td></tr>`).join('\n');
+    const chRows = chapters.map(ch => {
+      const inRange = findings.filter(f => f.source === 'output' && f.page != null && f.page >= ch.startPage && f.page <= ch.endPage);
+      return `<tr><td>${esc(ch.title)}</td><td>${ch.startPage + 1}–${ch.endPage + 1}</td>` +
+        `<td>${inRange.filter(f => f.severity === 'severe').length}</td><td>${inRange.filter(f => f.severity === 'medium').length}</td></tr>`;
+    }).join('\n');
+    const html = `<!DOCTYPE html>
+<html lang="he" dir="rtl"><head><meta charset="utf-8">
+<title>דוח ממצאי בדיקה — מעמד ${esc(lastResult && lastResult.layoutHash ? lastResult.layoutHash.slice(0, 8) : '')}</title>
+<style>
+body{font-family:'Segoe UI',Arial,sans-serif;direction:rtl;margin:24px;color:#222;background:#fdfcf9}
+h1{font-size:1.2rem} h2{font-size:1rem;margin-top:24px}
+table{border-collapse:collapse;width:100%;font-size:.85rem;margin-top:8px}
+th,td{border:1px solid #ddd;padding:4px 8px;text-align:right}
+th{background:#f2efe9}
+.sev{padding:1px 8px;border-radius:10px;font-size:.75rem}
+.sev.severe{background:#ffd9d9;color:#a00;font-weight:700}
+.sev.medium{background:#fff1cc;color:#7a5200}
+.sev.diagnostic{background:#eee;color:#666}
+.meta{color:#666;font-size:.8rem}
+</style></head><body>
+<h1>דוח ממצאי בדיקה</h1>
+<p class="meta">נוצר: ${esc(gen)} · עמודים: ${esc(String((lastResult && lastResult.pages ? lastResult.pages.length : (pmPages ? pmPages.length : 0))))} ·
+שימור תוכן: ${esc(lastResult && lastResult.contentPreserved ? 'שלם' : 'חריגה')} ·
+ממצאים מוצגים: ${all.length} (חמור ${severe}, בינוני ${medium})</p>
+<h2>מעקב לפי פרק</h2>
+<table><thead><tr><th>פרק</th><th>עמודים</th><th>חמור (פלט)</th><th>בינוני (פלט)</th></tr></thead><tbody>${chRows}</tbody></table>
+<h2>ממצאים</h2>
+<table><thead><tr><th>סוג</th><th>חומרה</th><th>עמוד</th><th>מצב</th><th>מקור</th><th>מזהה</th></tr></thead><tbody>${rows}</tbody></table>
+<p class="meta">מקור «מנוע» — מה-ledger (עמודי מתכנן). מקור «פלט» — ניתוח עצמאי של הפלט הסופי (אינדקסים מדויקים).</p>
+</body></html>`;
+    const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = doc.createElement('a');
+    a.href = url;
+    a.download = 'דוח-ממצאי-בדיקה.html';
+    doc.body.appendChild(a);
+    a.click();
+    setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 0);
   }
 
   // ================= S11 + B-01 (D-134): המלצות עריכה עם הוכחה =================
@@ -19389,10 +19635,73 @@ const GEOM_KIND_NAMES = {
   'dead-control': 'פקד ללא צורך',
   'phantom-key': 'מפתח ללא צורך/פקד',
   'orphan-mechanism': 'מנגנון ללא דלת',
-  'rollback-compromise': 'פשרת נסיגה (ledger)'
+  'rollback-compromise': 'פשרת נסיגה (ledger)',
+  // **E-02 (01.12, על בסיס E-01):** 18 סוגי ledger שנפלטו ולא היה להם שם עברי — עד עכשיו הוצג מזהה הקוד בלבד.
+  'binding-parity-shift': 'הפרש כריכה בין מסלולים',
+  'candidate-rejected': 'מועמד שנדחה (אבחון מתכנן)',
+  'endnote-duplicate-marker': 'סמן endnote כפול',
+  'fn-anchor-compromise': 'פשרת עיגון הערה',
+  'fn-degenerate': 'הערה מנוונת (גודל עמוד)',
+  'fn-tail-overflow': 'גלישת זנב הערות מהמרזב',
+  'h7-host-not-placed': 'מארח H7 לא הוצב',
+  'h7-without-host': 'H7 ללא מארח',
+  'line-engine': 'כשל מנוע שורות',
+  'margin-item-without-host': 'פריט שוליים ללא מארח',
+  'ornament-ink-missing': 'דיו עיטור חסר',
+  'ornament-rejected': 'עיטור שנדחה (אבחון)',
+  'page-item-contract': 'הפרת חוזה פריט-עמוד',
+  'page-model-invalid': 'מודל עמוד לא חוקי',
+  'page-plan-invalid': 'אבחון חוזה תוכנית (4px)',
+  'settings-verification': 'אימות הגדרות נכשל',
+  'toc-budget-exceeded': 'תקציב תוכן-עניינים חורג',
+  'toc-overflow': 'גלישת שורות תוכן-עניינים',
+  // **E-02 — ממצאי פלט עצמאיים** (audit/output-findings.js; חוזרים על חתימות הסוגים הקיימים מעלה במידת הצורך)
+  'empty-column-seg': 'טור ריק בפלח (מהפלט)',
+  'leftover-brackets': 'סוגריים מרובעים [] שנותרו (מהפלט)'
 };
 
 const NON_FINDINGS = new Set(['terminal-residual', 'containment-rounding']);
+
+/** **E-02 / E-01 (01.12):** מודל חומרה אחיד לכל סוגי הממצא — על בסיס מסמך
+ * ‏`audits/E01_FINDINGS_MODEL_MAPPING_2026-12-01.md` (§4): עוגני התכנית (חמור:
+ * טור ריק, מילה שאבדה, [] שנותרו, טקסט באזור הערות/פוליו, הפרת חוזה,
+ * chapter-end-residual; בינוני: עמוד דליל, שורה דלילה, metadata-missing) +
+ * השלמה מוצעת שאושרה להצגה בסטטוס «דווח». אבחון = פלט ספר-דחיות שאינו ממצא פלט. */
+const SEVERITY_ORDER = { severe: 0, medium: 1, diagnostic: 2 };
+const SEVERITY_HE = { severe: 'חמור', medium: 'בינוני', diagnostic: 'אבחון' };
+const SEVERITY_OF = {
+  // חמור — נכונות תוכן וחוזה
+  'text-completeness': 'severe', 'page-model-invalid': 'severe', 'page-item-contract': 'severe',
+  'line-engine': 'severe', 'settings-verification': 'severe', 'containment': 'severe',
+  'fn-tail-overflow': 'severe', 'pn-overflow': 'severe', 'reading-order-break': 'severe',
+  'chapter-end-residual': 'severe', 'h7-conversion-missing': 'severe', 'h7-without-host': 'severe',
+  'h7-host-not-placed': 'severe', 'fn-anchor-compromise': 'severe', 'fn-degenerate': 'severe',
+  'fn-out-of-order': 'severe', 'endnote-duplicate-marker': 'severe', 'endnote-pagination': 'severe',
+  'margin-item-without-host': 'severe', 'ornament-ink-missing': 'severe',
+  'empty-column-seg': 'severe', 'leftover-brackets': 'severe', 'empty-column': 'severe',
+  'structural-fallback': 'severe', 'fn-overflow': 'severe', 'fn-page-overflow': 'severe',
+  'fn-pn-overflow': 'severe', 'fn-containment': 'severe', 'fn-line-overflow': 'severe',
+  'square-bracket-unmatched': 'severe', 'square-bracket-scope': 'severe',
+  'chain-broken': 'severe', 'container-overlap': 'severe', 'page-overflow': 'severe',
+  'overlap': 'severe', 'puat-leak': 'severe',
+  // בינוני — מראה וטיפוגרפיה
+  'page-underfill': 'medium', 'sparse-line': 'medium', 'sparse-page': 'medium',
+  'widow-top': 'medium', 'widow-bottom': 'medium', 'orphan-top': 'medium', 'orphan-bottom': 'medium',
+  'column-imbalance': 'medium', 'imbalance': 'medium', 'runt-line': 'medium',
+  'note-marker-line-break': 'medium', 'heading-escort': 'medium', 'heading-at-bottom': 'medium',
+  'side-note-overflow': 'medium', 'paren-cross-boundary': 'medium', 'pn-sequence': 'medium',
+  'ornament-asymmetry': 'medium', 'ornament-overflow': 'medium', 'ornament-overlap': 'medium',
+  'metadata-missing': 'medium', 'toc-overflow': 'medium', 'toc-budget-exceeded': 'medium',
+  'binding-parity-shift': 'medium', 'page-plan-invalid': 'medium', 'rollback-compromise': 'medium',
+  'container-gap': 'medium', 'block-gap': 'medium', 'divider-height': 'medium',
+  'hdr-stale': 'medium', 'pn-duplicate': 'medium', 'unmatched-closer': 'medium',
+  'first-word-cap-align': 'medium', 'stretch-overshoot': 'medium',
+  // אבחון בלבד — אינו ממצא פלט
+  'candidate-rejected': 'diagnostic', 'ornament-rejected': 'diagnostic',
+  'terminal-residual': 'diagnostic', 'containment-rounding': 'diagnostic',
+  'tolerated-containment-rounding': 'diagnostic'
+};
+function severityOf(kind) { return SEVERITY_OF[kind] || 'medium'; }
 
 /** buildReport(resultTypeset, ledgerSummary) → JSON ע"פ schema v2.
  * תיקון P1-6: deterministic נמדד (hash שחזור) — לא קבוע מחרוזתי.
@@ -19417,10 +19726,14 @@ function buildReport(result, opts = {}) {
   const snapCtx = result.stageSnapshots && result.stageSnapshots.findingsContext ? result.stageSnapshots.findingsContext : null;
   for (const rec of result.ledger.issues.values()) {
     if (NON_FINDINGS.has(rec.kind)) continue;
-    const sev = rec.predicate_before && rec.predicate_before.severity ? rec.predicate_before.severity : undefined;
+    // **E-02:** נרמול חומרת ה-predicate (high/medium/info במנוע) לאוצר-המילים של מודל E-01;
+    // בלי predicate — חומרת המודל. info (מוסבר, D-148) = אבחון.
+    const PRED_SEV = { high: 'severe', medium: 'medium', low: 'medium', info: 'diagnostic' };
+    const sevRaw = rec.predicate_before && rec.predicate_before.severity;
+    const sev = sevRaw ? (PRED_SEV[sevRaw] || sevRaw) : severityOf(rec.kind);
     const f = {
       id: rec.issue_id, kind: rec.kind, kindHe: GEOM_KIND_NAMES[rec.kind] || rec.kind,
-      ...(sev ? { severity: sev } : {}),
+      severity: sev,
       target: rec.target, page: rec.page, status: rec.status,
       predicate_before: rec.predicate_before, predicate_after: rec.predicate_after,
       capacity_before: rec.capacity_before, capacity_after: rec.capacity_after,
@@ -19461,7 +19774,7 @@ function tally(findings) {
   return t;
 }
 
-module.exports = { GEOM_KIND_NAMES, NON_FINDINGS, buildReport, tally };
+module.exports = { GEOM_KIND_NAMES, NON_FINDINGS, SEVERITY_OF, SEVERITY_ORDER, SEVERITY_HE, severityOf, buildReport, tally };
 
 };
 __modules["src/engine/layout/dp-planner.js"] = function (require, module, exports) {
@@ -25811,6 +26124,141 @@ function createTraceRecorder(opts = {}) {
 }
 
 module.exports = { createTraceRecorder, DEFAULT_MAX_ENTRIES };
+
+};
+__modules["src/audit/output-findings.js"] = function (require, module, exports) {
+// src/audit/output-findings.js — ממצאי פלט עצמאיים (E-02, U-7: «הבדיקה הגאומטרית שמחליפה בדיקה חזותית»)
+'use strict';
+
+/**
+ * **E-02 (01.12):** ניתוח עצמאי של הפלט הסופי — בלי להסתמך על ה-ledger — באותם
+ * כללים גיאומטריים כמו גלאי האימות החיצוניים (widows.js, segs2.js, seqcheck.js,
+ * escort.js, gate.js — מחוץ לריפו): שורה בודדת של פסקה בתחילת/סוף טור, טור ריק
+ * בפלח בין פסי H3, שבירת סדר קריאה, כותרת בלי ליווי בתחתית טור, וסוגריים
+ * מרובעים «[]» שנותרו. עמודי הפלט כאן הם האינדקסים הסופיים (אחרי הכנסת שערים
+ * ותוכן-עניינים) — בניגוד לעמודי ה-ledger שהם אינדקסי מתכנן.
+ *
+ * דטרמיניזם: סדר מעברים קבוע, אין Date/Math.random. קלט: נתונים טהורים
+ * (planner pages + PageModel pages כפי שהם עוברים ב-Worker) — אין תלות במנוע.
+ */
+
+const { GEOM_KIND_NAMES, severityOf, SEVERITY_HE } = require('./report-schema');
+
+const isBand = (l) => l && (l.h3Band || l.h3BandShadow || l.h3BandTail);
+const tokOf = (l) => (l.meta && l.meta.tokenId != null) ? l.meta.tokenId : l.tokenId;
+
+/** פיצול טור לפלחים לפי רשומות פס H3 (כמו segs2.js/seqcheck.js החיצוניים). */
+function splitAtBands(col) {
+  const out = [[]];
+  let prevBand = false;
+  for (const l of col) {
+    if (isBand(l)) {
+      if (!prevBand) out.push([]);
+      prevBand = true;
+      continue;
+    }
+    prevBand = false;
+    out[out.length - 1].push(l);
+  }
+  return out;
+}
+
+/**
+ * @param {Array} plannerPages — עמודי התוצאה עם columns (result.pages; אינדקסים סופיים)
+ * @param {Array} pmPages — עמודי ה-PageModel (pageModel.pages) — לגלאי השורות והסוגריים
+ * @returns {Array} ממצאי פלט: {id, kind, kindHe, severity, severityHe, page, target, evidence, source:'output'}
+ */
+function analyzeOutputFindings(plannerPages, pmPages) {
+  const findings = [];
+  let n = 0;
+  const add = (kind, page, target, evidence) => {
+    const sev = severityOf(kind);
+    findings.push({
+      id: `out:${kind}@${target || ('p' + page)}#${++n}`,
+      kind, kindHe: GEOM_KIND_NAMES[kind] || kind,
+      severity: sev, severityHe: SEVERITY_HE[sev] || sev,
+      page: page != null ? page : null, target: target || null,
+      evidence: evidence || null, source: 'output'
+    });
+  };
+
+  // ---- 1. שורה בודדת של פסקה בתחילת/סוף טור (כמו widows.js) — על ה-PageModel ----
+  const all = [];
+  for (const p of (pmPages || [])) {
+    for (const ln of (p.lines || [])) {
+      if (ln.area !== 'column' || ln.kind !== 'paragraph' || !ln.sourceTokenId) continue;
+      all.push({ p: p.index, col: ln.col, y: ln.y, tok: ln.sourceTokenId, isLast: !!ln.isLast, text: (ln.words || []).map(w => w.text).join(' ') });
+    }
+  }
+  all.sort((a, b) => (a.p - b.p) || (a.col - b.col) || (a.y - b.y));
+  for (let i = 0; i < all.length; i++) {
+    all[i].prevTok = i > 0 ? all[i - 1].tok : null;
+    all[i].nextTok = i + 1 < all.length ? all[i + 1].tok : null;
+  }
+  const byCol = new Map();
+  for (const l of all) { const k = l.p + ':' + l.col; if (!byCol.has(k)) byCol.set(k, []); byCol.get(k).push(l); }
+  for (const [k, ls] of byCol) {
+    const first = ls[0], last = ls[ls.length - 1];
+    if (first.isLast && first.prevTok === first.tok) {
+      add('widow-top', first.p, `p${first.p}c${first.col}`, { colLines: ls.length, text: first.text.slice(0, 40) });
+    }
+    const prevInCol = ls.length > 1 ? ls[ls.length - 2] : null;
+    if (!last.isLast && last.nextTok === last.tok && (!prevInCol || prevInCol.tok !== last.tok) && last.prevTok !== last.tok) {
+      add('orphan-bottom', last.p, `p${last.p}c${last.col}`, { colLines: ls.length, text: last.text.slice(0, 40) });
+    }
+  }
+
+  // ---- 2–4. פלחים, סדר קריאה וליווי כותרות (כמו segs2.js/seqcheck.js/escort.js) — על עמודי המתכנן ----
+  for (const p of (plannerPages || [])) {
+    if (!p.columns || p.columns.length !== 2) continue;
+    const s0 = splitAtBands(p.columns[0]);
+    const s1 = splitAtBands(p.columns[1]);
+    const nSeg = Math.max(s0.length, s1.length);
+    // 2. טור ריק בפלח
+    for (let k = 0; k < nSeg; k++) {
+      const a = (s0[k] || []).length, b = (s1[k] || []).length;
+      if ((a === 0) !== (b === 0) && nSeg > 1) {
+        add('empty-column-seg', p.index, `p${p.index}:seg${k}`, { seg: k, of: nSeg, col0: a, col1: b });
+      }
+    }
+    // 3. סדר קריאה (seq מונוטוני בתוך פלח, טור 0 ואז 1)
+    let prev = -1;
+    for (let k = 0; k < nSeg; k++) {
+      for (const c of [0, 1]) {
+        for (const l of ((c === 0 ? s0 : s1)[k] || [])) {
+          if (l.seq == null) continue;
+          if (l.seq < prev) add('reading-order-break', p.index, `p${p.index}@seq${l.seq}`, { seg: k, col: c, seq: l.seq, prev });
+          prev = Math.max(prev, l.seq);
+        }
+      }
+    }
+    // 4. כותרת בלי ליווי בתחתית טור
+    for (let c = 0; c < 2; c++) {
+      const col = p.columns[c].filter(l => !isBand(l));
+      if (!col.length) continue;
+      const last = col[col.length - 1];
+      if (last.kind === 'heading') {
+        add('heading-escort', p.index, `p${p.index}c${c}`, { what: 'heading-at-bottom', text: (last.words || []).join(' ').slice(0, 40) });
+      } else if (col.length >= 2 && col[col.length - 2].kind === 'heading' && !last.isLast) {
+        add('heading-escort', p.index, `p${p.index}c${c}`, { what: 'heading+1line', text: (col[col.length - 2].words || []).join(' ').slice(0, 40) });
+      }
+    }
+  }
+
+  // ---- 5. סוגריים מרובעים שנותרו (כמו gate.js) — על טקסט המודל הסופי ----
+  for (const p of (pmPages || [])) {
+    let txt = '';
+    for (const ln of (p.lines || [])) txt += (ln.words || []).map(w => w.text).join(' ') + '\n';
+    const empty = (txt.match(/\[\s*\]/g) || []).length;
+    const marker = (txt.match(/\[סמן/g) || []).length;
+    if (empty) add('leftover-brackets', p.index, `p${p.index}:empty`, { empty: empty });
+    if (marker) add('leftover-brackets', p.index, `p${p.index}:marker`, { markerPlaceholder: marker });
+  }
+
+  return findings;
+}
+
+module.exports = { analyzeOutputFindings };
 
 };
 __modules["src/ui/worker-client.js"] = function (require, module, exports) {
