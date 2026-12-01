@@ -579,7 +579,7 @@ function boot() {
   const mount = document.getElementById('app');
   if (!mount) return;
   injectPageBaseCss();
-  const ASSET_VERSION = '2026-12-01-d5'; // cache-busting: מנע גרסה מיושנת מהמטמון אחרי פריסה
+  const ASSET_VERSION = '2026-12-01-d6'; // cache-busting: מנע גרסה מיושנת מהמטמון אחרי פריסה
   // **S5.2:** התעבורה מקבלת מפעל () => new Worker(url) במקום מופע קיים —
   // cancel/קריסה (terminate) נטרלו בעבר את המנוע לצמיתות; עכשיו הפוסט הבא
   // בונה מופע חדש מאותו URL (כולל ?v=). בלי זה כל בקשה אחרי ביטול הוחברה
@@ -710,6 +710,12 @@ function boot() {
       app.status.setNotice(`הוחלו ${restored.restored} הגדרות שמורות מהסשן הקודם.`);
     }
   }).then(() => {
+    // **D-10 / X-20:** פתיחת העורך — empty (ברירת המחדל, כמו היום) או sample:
+    // מסמך הבדיקה הקבוע נטען ומתעמד מיד בעלייה (פעולת מסמך מפורשת — נתיב F-06).
+    if (String(app.getSettings()['editor-startup']) === 'sample' && !(app.getText() || '').trim()) {
+      app.onGenerateTestDocument('fixed');
+      return;
+    }
     // עימוד מפורש רק אם כבר יש טקסט בעורך (עלייה עם מסמך שמור)
     if (app.getText && app.getText().trim()) retypesetWhenIdle();
   }).catch(() => { /* נכסים לא זמינים — ברירות RED, מתועד */ });
@@ -750,7 +756,7 @@ __modules["src/ui/app-shell.js"] = function (require, module, exports) {
  * קלים ⇒ רינדור־מחדש מרוכז (בלי מנוע); כבדים ⇒ סימון המתנה + ⚡ מהבהב.
  */
 
-const { getDefaultSettings, findKey } = require('../engine/core/settings-registry');
+const { getDefaultSettings, findKey, getSettingDefs, PANELS: REG_PANELS } = require('../engine/core/settings-registry');
 const { migrate, mergeWithDefaults } = require('../engine/output/project-io');
 const { buildStatusStrip } = require('./status-strip');
 const { generateTestDocument } = require('./test-doc-generator'); // **פער 1 (S6.1):** מסמכי בדיקה קבוע/רנדומלי — נושא 16 + SRS §16.1/§20.1
@@ -1614,8 +1620,28 @@ function createApp(doc, opts = {}) {
       }).catch(() => { /* כבר דווח בהודעה */ });
     }
     if (classifyChange(key) === 'light') scheduleLightRefresh();
-    else markHeavyDirty();
+    else { markHeavyDirty(); scheduleApplyRefresh(key); }
     schedulePersistSettings(); // **פער 2 (S6.1):** כל שינוי הגדרה נשמר (SRS §17.1)
+  }
+
+  /** **D-10 / X-18 — אופן החלה (apply-mode):** manual (ברירת המחדל, כמו היום —
+   * ‏D-64/F-06): שינוי כבד ממתין ל-⚡. live-light — שערים/רקעים/עיטורים
+   * (פאנלים THEMES/ORNAMMENTS + background-*) מתעמדים חי; live-all — כל
+   * שינוי כבד מתעמד חי. העימוד מרוכז (אותו debounce של השינויים הקלים). */
+  const APPLY_PANEL_KEYS = new Set([REG_PANELS.THEMES, REG_PANELS.ORNAMENTS]);
+  const DEFS_BY_ID = new Map(getSettingDefs().map((d) => [d.id, d]));
+  let applyTimer = null;
+  function isVisualChromeKey(key) {
+    if (/^background-/.test(key)) return true;
+    const def = DEFS_BY_ID.get(key);
+    return !!(def && APPLY_PANEL_KEYS.has(def.panel));
+  }
+  function scheduleApplyRefresh(key) {
+    const mode = settings['apply-mode'];
+    if (mode !== 'live-light' && mode !== 'live-all') return;
+    if (mode === 'live-light' && !isVisualChromeKey(key)) return;
+    if (applyTimer != null) clearTimeout(applyTimer);
+    applyTimer = setTimeout(() => { applyTimer = null; onExplicitRetypeset(); }, getDebounceMs(settings));
   }
 
   /** רינדור־מחדש קל: מרוכז לפי debounce-light-change-ms (D-44) — בלי מנוע. */
@@ -2631,6 +2657,12 @@ const registry = [
   // **S10 — סגירת הבטחת D-44:** debounce-light-change-ms חוזר עם צרכן אמיתי —
   // ui/retypeset-policy קורא אותו בפועל (רענון קל מרוכז; בדיקת אפקט fx:debounce ב־s10).
   K('debounce-light-change-ms', 'number', 350, P.ADVANCED, 'rng-debounce-ms', ['ui/retypeset-policy'], 'fx:debounce', { min: 50, max: 2000, step: 50, note: 'REQ-UI-02: ריכוז שינויים קלים (רקע/נושא/שער) לפני רינדור מחדש — 350–400ms לפי Spec §5.3' }),
+  // **D-10 — הגדרות סתירות V2 שהופכות להגדרה (X-06, X-18, X-19, X-20):**
+  // הכלל (STAGE_D_PROMPT §4 / D-10): ברירת המחדל של כל מפתח = ההתנהגות של היום.
+  K('underfill-threshold', 'number', 40, P.QUALITY, 'rng-underfill-threshold', ['layout/protections-matrix'], 'fx:underfill', { min: 0, max: 100, step: 1, note: 'D-10 / X-06: אחוז המילוי המינימלי שמתחתיו נרשם ממצא page-underfill (אבחון בלבד — אינו משנה עימוד); 0 = כבוי. ברירת המחדל 40% כמו הקוד עד כאן (cap×0.4). V2 הציע 24/12/כבוי — הסתירה תועדה והוגשה למשתמש' }),
+  K('apply-mode', 'enum', 'manual', P.ADVANCED, 'sel-apply-mode', ['ui/app-shell'], 'fx:apply-mode', { enum: ['manual', 'live-light', 'live-all'], note: 'D-10 / X-18: manual (ברירת המחדל — כמו היום, D-64/F-06): שינוי כבד דורש ⚡, שינוי קל מרונדר אוטומטית; live-light — שערים/רקעים/עיטורים מתעמדים חי (מרוכז); live-all — כל שינוי מתעמד חי (מרוכז). V2 תיאר את היום כ-live-light — הוכח בקוד שהיום manual' }),
+  K('ui-panels-default', 'enum', 'collapsed', P.ADVANCED, 'sel-panels-default', ['ui/settings-panel'], 'fx:panels-default', { enum: ['collapsed', 'open'], note: 'D-10 / X-19: מצב הפאנלים בעלייה; collapsed = כמו היום (ברירת המחדל). V2 הציע open — הסתירה תועדה והוגשה למשתמש' }),
+  K('editor-startup', 'enum', 'empty', P.ADVANCED, 'sel-editor-startup', ['ui/browser-entry'], 'fx:editor-startup', { enum: ['empty', 'sample'], note: 'D-10 / X-20: empty (ברירת המחדל — העורך נפתח ריק, כמו היום); sample — מסמך הבדיקה הקבוע נטען ומתעמד בעלייה. V2 תיאר את היום כטוען מסמך מיד — הוכח בקוד שהיום ריק' }),
 
   // ---- ייצוא ומדידה (EXPORT — S12; REQ-EXP-01..04, REQ-LB-01 impl B, D-18) ----
   // **D-124א (Q-2, הכרעת משתמש 01.12): shaped הופך לברירת המחדל.** כל שערי T-04
@@ -5291,6 +5323,23 @@ function buildSettingsTab(doc, opts) {
     accordion.appendChild(section);
   }
   root.appendChild(accordion);
+  let panelsDefaultLast = null;
+  function applyPanelsDefault() {
+    const v = String(getSettings()['ui-panels-default'] || 'collapsed');
+    if (v === panelsDefaultLast) return; // לא השתנה — לא נוגעים במצב הידני של המשתמש
+    panelsDefaultLast = v;
+    const open = v === 'open';
+    for (const sec of accordion.querySelectorAll('.acc-panel')) {
+      sec.classList.toggle('open', open);
+      const h = sec.querySelector('.acc-header');
+      if (h) h.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+  }
+
+  // **D-10 / X-19:** מצב הפאנלים בעלייה — collapsed (ברירת המחדל, כמו היום:
+  // .acc-body{display:none}) או open. מופעל בעלייה וכשהערך משתנה בלבד —
+  // ריענון שגרת שינוי הגדרה אינו סוגר פאנלים שהמשתמש פתח בעצמו.
+  applyPanelsDefault();
 
   // ---- חיפוש: לפי תווית עברית / מזהה / פקד; פותח את הפאנלים הרלוונטיים ----
   let searchHits = 0;
@@ -5320,6 +5369,7 @@ function buildSettingsTab(doc, opts) {
   /** ריענון ערכי הבקרות אחרי שינוי חיצוני (טעינת תבנית/איפוס). */
   function refreshValues() {
     const settings = getSettings();
+    applyPanelsDefault(); // **D-10 / X-19:** ערך חדש (למשל שוחזר מהסשן) — יושם פעם אחת
     for (const fr of fieldRows) {
       const ctl = fr.row.querySelector('.ctl');
       if (!ctl) continue;
@@ -10246,6 +10296,72 @@ const BINDINGS = [
     "max": 2000,
     "step": 50,
     "note": "REQ-UI-02: ריכוז שינויים קלים (רקע/נושא/שער) לפני רינדור מחדש — 350–400ms לפי Spec §5.3"
+  },
+  {
+    "id": "underfill-threshold",
+    "control": "rng-underfill-threshold",
+    "panel": "איכות עימוד",
+    "panelKey": "QUALITY",
+    "labelHe": "סף עמוד דליל (%) — 0 = כבוי",
+    "type": "number",
+    "def": 40,
+    "enum": null,
+    "min": 0,
+    "max": 100,
+    "step": 1,
+    "note": "D-10 / X-06: אחוז המילוי המינימלי שמתחתיו נרשם ממצא page-underfill (אבחון בלבד — אינו משנה עימוד); 0 = כבוי. ברירת המחדל 40% כמו הקוד עד כאן (cap×0.4). V2 הציע 24/12/כבוי — הסתירה תועדה והוגשה למשתמש"
+  },
+  {
+    "id": "apply-mode",
+    "control": "sel-apply-mode",
+    "panel": "מתקדם/מנוע",
+    "panelKey": "ADVANCED",
+    "labelHe": "אופן החלת שינויים (עימוד חי)",
+    "type": "enum",
+    "def": "manual",
+    "enum": [
+      "manual",
+      "live-light",
+      "live-all"
+    ],
+    "min": null,
+    "max": null,
+    "step": null,
+    "note": "D-10 / X-18: manual (ברירת המחדל — כמו היום, D-64/F-06): שינוי כבד דורש ⚡, שינוי קל מרונדר אוטומטית; live-light — שערים/רקעים/עיטורים מתעמדים חי (מרוכז); live-all — כל שינוי מתעמד חי (מרוכז). V2 תיאר את היום כ-live-light — הוכח בקוד שהיום manual"
+  },
+  {
+    "id": "ui-panels-default",
+    "control": "sel-panels-default",
+    "panel": "מתקדם/מנוע",
+    "panelKey": "ADVANCED",
+    "labelHe": "פאנלים בעלייה (מקופלים / פתוחים)",
+    "type": "enum",
+    "def": "collapsed",
+    "enum": [
+      "collapsed",
+      "open"
+    ],
+    "min": null,
+    "max": null,
+    "step": null,
+    "note": "D-10 / X-19: מצב הפאנלים בעלייה; collapsed = כמו היום (ברירת המחדל). V2 הציע open — הסתירה תועדה והוגשה למשתמש"
+  },
+  {
+    "id": "editor-startup",
+    "control": "sel-editor-startup",
+    "panel": "מתקדם/מנוע",
+    "panelKey": "ADVANCED",
+    "labelHe": "פתיחת העורך (ריק / מסמך לדוגמה)",
+    "type": "enum",
+    "def": "empty",
+    "enum": [
+      "empty",
+      "sample"
+    ],
+    "min": null,
+    "max": null,
+    "step": null,
+    "note": "D-10 / X-20: empty (ברירת המחדל — העורך נפתח ריק, כמו היום); sample — מסמך הבדיקה הקבוע נטען ומתעמד בעלייה. V2 תיאר את היום כטוען מסמך מיד — הוכח בקוד שהיום ריק"
   },
   {
     "id": "measure-impl",
@@ -20830,7 +20946,12 @@ const CHECKS = {
     const hasContent = page.columns.some(c => c.length);
     if (!hasContent) return [];
     const maxUsed = Math.max(...page.columns.map(c => usedHeight(c)));
-    if (maxUsed < cap * 0.4) {
+    // **D-10 / X-06:** סף העמוד הדליל — מפתח רשום (underfill-threshold, ברירת
+    // מחדל 40% = הקבוע ההיסטורי cap×0.4); 0 = כבוי. אבחון בלבד (ledger) —
+    // אינו משנה עימוד, ולכן החתימות וה-PDF אינם מושפעים.
+    const thrPct = Number(settings['underfill-threshold']);
+    const thr = Number.isFinite(thrPct) && thrPct > 0 ? thrPct / 100 : 0;
+    if (thr > 0 && maxUsed < cap * thr) {
       return [{
         kind: 'page-underfill', target: `page#${page.index}`, page: page.index,
         evidence: { used: Math.round(maxUsed), cap, pct: Math.round((maxUsed / cap) * 100) },
