@@ -128,7 +128,19 @@ function wordOverlayFactory(blk, settings, customStyles, opts) {
       overlays.push({ docFrom, docTo, advanceFactor: parenScale, kind: 'paren' });
     }
   }
-  if (customStyles && customStyles.length) {
+  if (Array.isArray(blk._strippedInlineCustomSpans) && blk._strippedInlineCustomSpans.length) {
+    const { inlineSizeFactor } = require('../extensions/apply-styles');
+    for (const sp of blk._strippedInlineCustomSpans) {
+      const docFrom = flatToDoc(segs, sp.from);
+      const docTo = flatToDoc(segs, sp.to);
+      if (docFrom == null || docTo == null) continue;
+      overlays.push({
+        docFrom, docTo,
+        advanceFactor: inlineSizeFactor(sp.styleSpec, settings['body-font-size-pt']),
+        kind: 'custom', styleId: sp.styleId
+      });
+    }
+  } else if (customStyles && customStyles.length) {
     const { matchInlineStyles, inlineSizeFactor } = require('../extensions/apply-styles');
     for (const im of matchInlineStyles(flat, customStyles)) {
       for (const r of im.ranges) {

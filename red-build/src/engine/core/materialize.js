@@ -1815,9 +1815,41 @@ function stampCustomContent(out, page, settings, measure) {
       });
     }
     // (2) הטקסט: מדידה + שבירה ברוחב התיבה — שורות ממוקמות מימין (RTL)
+    // **D-184 (E-07-METAKEY-BOX):** צריכת metaKey ממטא-דאטה של המסמך (עם גיבוי הגדרות ו-b.text)
+    let boxText = String(b.text || '');
+    if (b.metaKey) {
+      const meta = (page && page._metadata) || {};
+      const mk = String(b.metaKey).trim();
+      const lower = mk.toLowerCase();
+      let resolved = meta[mk] != null ? String(meta[mk]) : '';
+      if (!resolved) {
+        if (mk === 'שם הספר' || mk === 'ספר' || lower === 'title' || lower === 'booktitle') {
+          resolved = meta['שם הספר'] || meta['ספר'] || meta['title'] || (settings && settings['imud-book-title']) || '';
+        } else if (mk === 'נושא' || lower === 'subtitle' || lower === 'subject') {
+          resolved = meta['נושא'] || (settings && settings['imud-book-subtitle']) || '';
+        } else if (mk === 'נושא מפורט' || lower === 'desc' || lower === 'description') {
+          resolved = meta['נושא מפורט'] || (settings && settings['imud-book-desc']) || '';
+        } else if (mk === 'פרטי מהדורא' || lower === 'edition' || lower === 'sections') {
+          resolved = meta['פרטי מהדורא'] || (settings && settings['imud-book-sections']) || '';
+        } else if (mk === 'שם המחבר' || mk === 'מחבר' || lower === 'author') {
+          resolved = meta['שם המחבר'] || meta['מחבר'] || (settings && settings['imud-book-author']) || '';
+        } else if (mk === 'מקום ושנת הוצאה' || lower === 'year') {
+          resolved = meta['מקום ושנת הוצאה'] || (settings && settings['imud-book-year']) || '';
+        } else if (mk === 'שמירת זכויות' || lower === 'copyright') {
+          resolved = meta['שמירת זכויות'] || (settings && settings['imud-book-back-copyright']) || '';
+        } else if (mk === 'פרטי הוצאה לאור' || lower === 'publishing') {
+          resolved = meta['פרטי הוצאה לאור'] || (settings && settings['imud-book-back-publishing']) || '';
+        } else if (mk === 'פרטי קשר' || lower === 'contact') {
+          resolved = meta['פרטי קשר'] || (settings && settings['imud-book-back-contact']) || '';
+        } else if (mk === 'פרטים נוספים' || lower === 'extra') {
+          resolved = meta['פרטים נוספים'] || (settings && settings['imud-book-back-extra']) || '';
+        }
+      }
+      if (resolved) boxText = String(resolved);
+    }
     const pt = Number.isFinite(Number(b.sizePt)) && Number(b.sizePt) > 0 ? Number(b.sizePt) : 12;
     const text01 = b.color ? hexTo01(b.color) : null;
-    const words = String(b.text || '').split(/\s+/).filter(Boolean).map(scrubPUAText);
+    const words = boxText.split(/\s+/).filter(Boolean).map(scrubPUAText);
     if (words.length) {
       const widths = words.map((w2) => measure.measureTextWidth(w2, pt, 0));
       const spaceW = measure.measureTextWidth(' ', pt, 0);

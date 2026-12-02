@@ -214,12 +214,35 @@ function _typesetCore(rawText, settingsIn, env = {}) {
   const customStylesRes = settings._customStyles
     ? require('../extensions/style-schema').parseCustomStyles(settings._customStyles)
     : { ok: true, styles: [], errors: [] };
-  const customStyles = customStylesRes.styles;
-  const { CustomStyleCounters, matchBlockStyle, matchInlineStyles, inlineSizeFactor } = require('../extensions/apply-styles');
+  const {
+    CustomStyleCounters, matchBlockStyle, matchInlineStyles, inlineSizeFactor,
+    isPureInlineMarkerStyle, findNonOverlappingInlineMarkers
+  } = require('../extensions/apply-styles');
+  // **D-169 (EXT-ENDNOTE-CP-01):** סגנון מותאם במצב endnote אינו נתמך כאשר
+  // מצב מיקום ההערות בספר אינו 'endnotes' — נדחה בהודעה עברית ברורה והתוכן
+  // נשאר במקומו בגוף (0 אובדן תוכן).
+  const customStyles = [];
+  for (const st of (customStylesRes.styles || [])) {
+    if (st && st.layoutMode === 'endnote' && notesMode !== 'endnotes') {
+      const modeHeb = notesMode === 'inline' ? 'בגוף הטקסט' : 'הערות שוליים';
+      customStylesRes.errors.push({
+        code: 'endnote-style-requires-endnotes-mode',
+        path: st.id || 'custom-style',
+        message: `סגנון מותאם «${st.name || st.id}» במצב הערת סיום (endnote) אינו נתמך כאשר מצב מיקום ההערות בספר הוא «${modeHeb}» — יש להעביר את מצב ההערות ל«סיום» או לשנות את מצב הפריסה של הסגנון.`
+      });
+      customStylesRes.ok = false;
+      continue;
+    }
+    customStyles.push(st);
+  }
+  const pureInlineMarkerStyles = customStyles.filter(st =>
+    isPureInlineMarkerStyle(st) &&
+    (st.layoutMode === 'regular' || st.layoutMode === 'footnote' || st.layoutMode === 'endnote')
+  );
   const counters = new CustomStyleCounters();
   for (const err of customStylesRes.errors) {
     const rec = ledger.create('settings-verification', `custom-styles:${err.code}`, null, { path: err.path, message: err.message }, 'parse');
-    ledger.transition(rec.issue_id, 'persists', 'parse', `custom style rejected: ${err.code}`);
+    ledger.transition(rec.issue_id, 'persists', 'parse', err.message || `custom style rejected: ${err.code}`);
   }
   // **S11:** עוגני תוכן לפסקאות — לזיהוי ממצאים בין הרצות (בפרט הוכחות המלצות־עריכה):
   // tail = 40 התווים האחרונים של שורת המקור; head = 40 הראשונים. העברת מילה בין
@@ -579,7 +602,146 @@ function _typesetCore(rawText, settingsIn, env = {}) {
 
     // ---- paragraph ----
     // (colW נקבע לאחר התאמת הסגנון המותאם — full-width נמדד ברוחב מלא; S11)
-    const mBlk = blockById.get(t.blockId);
+    let mBlk = blockById.get(t.blockId);
+    // **D-184 (E-07-MARKER-LEAK):** עיבוד סגנונות בין-סימונים טהורים (inlineMarker,
+    // כגון {{ }}) לפני המדידה: הסרת התוחמים מהפלט; ובמצבי footnote/endnote —
+    // בידוד הטקסט שבין הסימנים בלבד להערה (במקום הפסקה המקיפה כולה).
+    if (pureInlineMarkerStyles.length && mBlk && Array.isArray(mBlk.items)) {
+      let hasAnyMarkerMatch = false;
+      for (const it of mBlk.items) {
+        if (it.kind === 'text' && it.payload && Array.isArray(it.payload.runs)) {
+          for (const r of it.payload.runs) {
+            if (findNonOverlappingInlineMarkers(String(r.text || ''), pureInlineMarkerStyles).length) {
+              hasAnyMarkerMatch = true; break;
+            }
+          }
+          if (hasAnyMarkerMatch) break;
+        }
+      }
+      if (hasAnyMarkerMatch) {
+        const newItems = [];
+        const newNotes = Array.isArray(t.notes) ? [...t.notes] : [];
+        const origNoteRefs = (t.parts || []).filter(p => p.kind === 'note-ref');
+        let origRefCursor = 0;
+        const newParts = [];
+        const strippedSpans = []; // { from, to, styleId, styleSpec } בקואורדינטות flat החדשות
+        let flatCursor = 0;
+        let docCursor = 0;
+        let csNoteSeq = 0;
+        let extractedAnyNote = false;
+        const pushTextItem = (runsAcc, origIt) => {
+          if (!runsAcc.length) return;
+          const base = docCursor;
+          let rel = 0;
+          const builtRuns = runsAcc.map((ra) => {
+            const txt = String(ra.text || '');
+            const start = rel;
+            rel += txt.length;
+            return { ...ra.run, text: txt, sourceStart: start, sourceEnd: rel };
+          });
+          docCursor += rel + 1;
+          newItems.push({
+            ...origIt,
+            id: `${origIt.id}#cs${newItems.length}`,
+            payload: { ...origIt.payload, runs: builtRuns },
+            sourceRange: { start: base, end: base + rel }
+          });
+        };
+        for (const it of mBlk.items) {
+          if (it.kind === 'noteMarker') {
+            newItems.push(it);
+            if (origRefCursor < origNoteRefs.length) newParts.push(origNoteRefs[origRefCursor++]);
+            continue;
+          }
+          if (it.kind !== 'text' || !it.payload || !Array.isArray(it.payload.runs)) {
+            if ((it.kind === 'image' || (it.kind && it.kind.startsWith('custom:'))) && it.sourceText != null) {
+              if (flatCursor > 0) flatCursor += 1;
+              const sr = it.sourceRange;
+              const len = it.sourceText.length;
+              const base = docCursor;
+              docCursor += len + 1;
+              flatCursor += len;
+              newItems.push({ ...it, sourceRange: sr ? { start: base, end: base + len } : it.sourceRange });
+            } else {
+              newItems.push(it);
+            }
+            continue;
+          }
+          let runsAcc = [];
+          const flushRuns = () => {
+            if (!runsAcc.length) return;
+            pushTextItem(runsAcc, it);
+            runsAcc = [];
+          };
+          for (const r of it.payload.runs) {
+            const rawStr = String(r.text == null ? '' : r.text);
+            const matches = findNonOverlappingInlineMarkers(rawStr, pureInlineMarkerStyles);
+            if (!matches.length) {
+              if (rawStr.length) {
+                if (runsAcc.length === 0 && flatCursor > 0) flatCursor += 1;
+                flatCursor += rawStr.length;
+                runsAcc.push({ run: r, text: rawStr });
+              }
+              continue;
+            }
+            let pos = 0;
+            for (const m of matches) {
+              const before = rawStr.slice(pos, m.outerFrom);
+              if (before.length) {
+                if (runsAcc.length === 0 && flatCursor > 0) flatCursor += 1;
+                flatCursor += before.length;
+                runsAcc.push({ run: r, text: before });
+              }
+              const st = m.style;
+              const asFn = st.layoutMode === 'footnote' && notesMode === 'footnotes' && settings['footnotes-enabled'];
+              const asEn = st.layoutMode === 'endnote' && notesMode === 'endnotes';
+              if (asFn || asEn) {
+                flushRuns();
+                const noteIdx = newNotes.length;
+                newNotes.push(m.innerText);
+                const noteRefId = `csinline:${t.id}:${csNoteSeq++}`;
+                newItems.push({
+                  id: `${it.id}#csm${csNoteSeq}`,
+                  kind: 'noteMarker',
+                  payload: { noteRef: noteRefId },
+                  constraints: { atomic: true, participates: 'inline', splittable: 'never', bindToNeighbor: true }
+                });
+                newParts.push({ kind: 'note-ref', noteIndex: noteIdx, _csStyle: st });
+                extractedAnyNote = true;
+              } else {
+                // מצב regular (או גיבוי כשאין מרזב פעיל — לעולם לא מאבדים תוכן):
+                // הסרת התוחמים בלבד ושמירת טווח הסגנון בקואורדינטות שאחרי ההסרה.
+                if (m.innerText.length) {
+                  if (runsAcc.length === 0 && flatCursor > 0) flatCursor += 1;
+                  const spanFrom = flatCursor;
+                  flatCursor += m.innerText.length;
+                  const spanTo = flatCursor;
+                  runsAcc.push({ run: r, text: m.innerText });
+                  strippedSpans.push({ from: spanFrom, to: spanTo, styleId: st.id, styleSpec: st.style });
+                }
+              }
+              pos = m.outerTo;
+            }
+            const tail = rawStr.slice(pos);
+            if (tail.length) {
+              if (runsAcc.length === 0 && flatCursor > 0) flatCursor += 1;
+              flatCursor += tail.length;
+              runsAcc.push({ run: r, text: tail });
+            }
+          }
+          flushRuns();
+        }
+        while (origRefCursor < origNoteRefs.length) newParts.push(origNoteRefs[origRefCursor++]);
+        mBlk = { ...mBlk, items: newItems, _strippedInlineCustomSpans: strippedSpans };
+        blockById.set(t.blockId, mBlk);
+        const newFlat = flatTextOf(mBlk).flat;
+        modelFlatByToken.set(t.blockId, newFlat);
+        if (extractedAnyNote) {
+          t.notes = newNotes;
+          t.parts = [{ kind: 'text', value: newFlat }, ...newParts];
+        }
+      }
+    }
     let dh = null;
     // **מקטע ב׳:** הטקסט השטוח להחלטות ברמת הבלוק (dh, סגנונות מותאמים) — מהמודל
     // הקנוני: פריטי הטקסט שלו (תחביר סמנים/תמונות אינו תוכן — המודל כבר הסיר אותו).
@@ -605,17 +767,65 @@ function _typesetCore(rawText, settingsIn, env = {}) {
     // הסגנון נקבע לפני שבירת השורות, לא אחרי — דפוס D-42).
     const csBlock = customStyles.length ? matchBlockStyle(flatBody, customStyles) : null;
     const csInlineSpans = [];
-    if (customStyles.length) {
+    if (mBlk && Array.isArray(mBlk._strippedInlineCustomSpans)) {
+      for (const sp of mBlk._strippedInlineCustomSpans) {
+        csInlineSpans.push({ from: sp.from, to: sp.to, styleId: sp.styleId, factor: inlineSizeFactor(sp.styleSpec, settings['body-font-size-pt']) });
+      }
+    } else if (customStyles.length) {
       for (const im of matchInlineStyles(flatBody, customStyles)) {
         for (const r of im.ranges) {
           csInlineSpans.push({ from: r.from, to: r.to, styleId: im.styleId, factor: inlineSizeFactor(im.style.style, settings['body-font-size-pt']) });
         }
       }
     }
-    // endnote-mode: הפסקה כולה זורמת לעמודי ההערות של החלק (סמן הסגנון אם הוגדר מונה)
-    if (csBlock && csBlock.style.layoutMode === 'endnote') {
+    // endnote-mode: הפסקה כולה זורמת לעמודי ההערות של החלק (סמן הסגנון אם הוגדר מונה).
+    // **D-169 (EXT-ENDNOTE-CP-01):** נשמרות גם הערות inline ([...]) שהיו בתוך הפסקה —
+    // הסמן שלהן מוטמע בטקסט הערת הסיום והן מצורפות כהערות סיום עוקבות (0 אובדן תוכן).
+    if (csBlock && csBlock.style.layoutMode === 'endnote' && notesMode === 'endnotes') {
       const mark = counters.nextMark(csBlock.style, { part: currentPart || 1, page: null });
-      endnoteTokens.push({ tokenId: t.id, text: flatBody, part: currentPart || 1, customStyle: csBlock.style.id, ...(mark ? { marker: mark } : {}), lines: [] });
+      const embeddedRefs = (t.parts || []).filter(p => p.kind === 'note-ref');
+      if (embeddedRefs.length === 0) {
+        endnoteTokens.push({ tokenId: t.id, text: flatBody, part: currentPart || 1, customStyle: csBlock.style.id, ...(mark ? { marker: mark } : {}), lines: [] });
+      } else {
+        const inlineAssigns = [];
+        const companionNotes = [];
+        let refIdx = 0;
+        const pieces = [];
+        if (mBlk && Array.isArray(mBlk.items)) {
+          for (const it of mBlk.items) {
+            if (it.kind === 'text' && it.payload && Array.isArray(it.payload.runs)) {
+              const txt = it.payload.runs.map(r => String(r.text == null ? '' : r.text)).join('');
+              if (txt) pieces.push(txt);
+            } else if ((it.kind === 'image' || (it.kind && it.kind.startsWith('custom:'))) && it.sourceText != null) {
+              pieces.push(it.sourceText);
+            } else if (it.kind === 'noteMarker' && refIdx < embeddedRefs.length) {
+              const p = embeddedRefs[refIdx++];
+              const refMark = markerForSettings(nextMarkerNum({ page: null, part: currentPart || 1 }), settings);
+              inlineAssigns.push({ noteIndex: p.noteIndex, marker: refMark });
+              pieces.push(refMark);
+              companionNotes.push({
+                tokenId: t.id, noteIndex: p.noteIndex,
+                text: String(t.notes[p.noteIndex] || '').replace(/\uE000/g, ' '),
+                part: currentPart || 1, marker: refMark, fromInline: true, fromCustomEndnote: true, lines: []
+              });
+            }
+          }
+        }
+        while (refIdx < embeddedRefs.length) {
+          const p = embeddedRefs[refIdx++];
+          const refMark = markerForSettings(nextMarkerNum({ page: null, part: currentPart || 1 }), settings);
+          inlineAssigns.push({ noteIndex: p.noteIndex, marker: refMark });
+          pieces.push(refMark);
+          companionNotes.push({
+            tokenId: t.id, noteIndex: p.noteIndex,
+            text: String(t.notes[p.noteIndex] || '').replace(/\uE000/g, ' '),
+            part: currentPart || 1, marker: refMark, fromInline: true, fromCustomEndnote: true, lines: []
+          });
+        }
+        markersByToken.set(t.id, inlineAssigns);
+        endnoteTokens.push({ tokenId: t.id, text: pieces.join(' '), part: currentPart || 1, customStyle: csBlock.style.id, ...(mark ? { marker: mark } : {}), lines: [] });
+        for (const cn of companionNotes) endnoteTokens.push(cn);
+      }
       customEndnoteTokens.add(t.id); // הסמן (מוקצה בבניית עמודי ההערות) נספר במקור
       continue;
     }
@@ -624,8 +834,20 @@ function _typesetCore(rawText, settingsIn, env = {}) {
     if (csBlock && csBlock.style.layoutMode === 'footnote' && notesMode === 'footnotes' && settings['footnotes-enabled']) {
       const mark = counters.nextMark(csBlock.style, { part: currentPart || 1, page: null });
       const fnMark = mark || markerForSettings(nextMarkerNum({ page: null, part: currentPart || 1 }), settings);
+      const embeddedRefs = (t.parts || []).filter(p => p.kind === 'note-ref');
       const fnNotes = [{ text: flatBody, marker: fnMark, tokenId: t.id, part: currentPart || 1, customStyle: csBlock.style.id }];
       const fnBodyMarkers = [fnMark];
+      const fnNoteAssigns = [{ noteIndex: 0, marker: fnMark }];
+      if (embeddedRefs.length > 0) {
+        const inlineAssigns = [];
+        for (const p of embeddedRefs) {
+          const refMark = markerForSettings(nextMarkerNum({ page: null, part: currentPart || 1 }), settings);
+          inlineAssigns.push({ noteIndex: p.noteIndex, marker: refMark });
+          fnNotes[0].text += ' ' + refMark;
+          fnNotes.push({ text: String(t.notes[p.noteIndex] || '').replace(/\uE000/g, ' '), marker: refMark, tokenId: t.id, noteIndex: p.noteIndex, part: currentPart || 1 });
+        }
+        markersByToken.set(t.id, inlineAssigns);
+      }
       // הסמן בגוף מתויג (D-53) — תיבת סמן של מנוע השורות הקנוני (מקטע ב׳)
       // **מקטע ב׳:** הסמן בגוף — תיבת סמן יחידה במנוע השורות הקנוני:
       // מודד בגודל הרישום (חוזה שלב 3) — הרחבה מתועדפת בדוח ההשוואה.
@@ -647,7 +869,7 @@ function _typesetCore(rawText, settingsIn, env = {}) {
         kind: 'paragraph', tokenId: t.id, parts: t.parts, notes: fnNotes, bodyMarkers: fnBodyMarkers,
         lines: fnLines, unmatchedClosers: t.unmatchedClosers || [], part: currentPart, dh: null,
         // **S11:** הקצאת הסמן נרשמת כמו note-ref — עקביות סמנים גוף/מרזב (P1-3, D-30)
-        noteAssignments: [{ noteIndex: 0, marker: fnMark }],
+        noteAssignments: fnNoteAssigns,
         customStyle: { id: csBlock.style.id, name: csBlock.style.name, layoutMode: 'footnote', styleSpec: csBlock.style.style, counterMark: fnMark, linkedOrnaments: csBlock.style.linkedOrnaments }
       };
       for (const ln of fnBlk.lines) ln.customStyle = fnBlk.customStyle;
@@ -705,7 +927,10 @@ function _typesetCore(rawText, settingsIn, env = {}) {
     for (const p of t.parts) {
       if (p.kind !== 'note-ref') continue;
       const noteRaw = t.notes[p.noteIndex];
-      const marker = markerForSettings(nextMarkerNum({ page: null, part: currentPart || 1 }), settings);
+      const csMark = (p._csStyle && p._csStyle.counter && p._csStyle.counter.enabled)
+        ? counters.nextMark(p._csStyle, { part: currentPart || 1, page: null })
+        : null;
+      const marker = csMark || markerForSettings(nextMarkerNum({ page: null, part: currentPart || 1 }), settings);
       noteAssignments.push({ noteIndex: p.noteIndex, marker });
       const mItem = markerItems[markerItemIdx++];
       if (mItem && mItem.payload && mItem.payload.noteRef) {
@@ -714,16 +939,12 @@ function _typesetCore(rawText, settingsIn, env = {}) {
           : { marker }); // רק הסמן בגוף; הטקסט זורם למקום ההצגה
       }
       if (!inlineNoteMode) {
-        // **פרוסה 2 (§2.3 — מדידה אחת לכל פריט):** הערה נולדת עם חותמת מדדים
-        // מלאה (גובה/פיץ'/שורות מעוטפות) — מדידתה הראשונה והאחרונה; מכאן
-        // התקציב, ההצבה, הפיצול וההקרנה קוראים את החותמת ואינם מודדים שוב.
-        // **שלב 6 פרוסה 2 (§7):** הרשומה נולדת בזהות מודל-ההערות המאוחד
-        // (noteId/sourceId/anchorId + מדיניות מספור/פיצול). במצב endnotes אין
-        // מרזב — החותמה נדחית לבונה עמודי ההערות (הקשר היעד האמיתי); שם
-        // היא מדידתה היחידה (בעבר נמדדה פעמיים: פעם ברוחב המרזב שאינו קיים
-        // במצב זה, ופעם באומדן עמודי-ההערות).
         const noteRec = makeNoteRecord(
-          { text: String(noteRaw).replace(/\uE000/g, ' '), marker, tokenId: t.id, noteIndex: p.noteIndex, part: currentPart || 1 },
+          {
+            text: String(noteRaw).replace(/\uE000/g, ' '), marker, tokenId: t.id,
+            noteIndex: p.noteIndex, part: currentPart || 1,
+            ...(p._csStyle ? { customStyle: p._csStyle.id } : {})
+          },
           {
             kind: notesMode === 'endnotes' ? NOTE_KINDS.ENDNOTE : NOTE_KINDS.FOOTNOTE,
             numberingScope: resetPolicy,
@@ -1558,7 +1779,7 @@ function _typesetCore(rawText, settingsIn, env = {}) {
     }
     if (notesMode === 'endnotes') {
       for (const ep of (endnotePagesInfo.pages || [])) for (const n of ep.notes) {
-        if (n.fromInline && n.marker) displayMarkers.push(n.marker);
+        if (n.fromInline && !n.fromCustomEndnote && n.marker) displayMarkers.push(n.marker);
       }
     }
     const cnt = (a) => a.reduce((m, w) => (m[w] = (m[w] || 0) + 1, m), {});
