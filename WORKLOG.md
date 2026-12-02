@@ -1,5 +1,23 @@
 # WORKLOG.md — יומן עבודה לפי שלב · Tora Book Typesetter Red
-> כלל: כל שלב מתועד עם מה נעשה, ראיות ובדיקות. עדכון אחרון: **02.12.2026 — הושלם שער F החי על `2026-12-02-d19`: V-1 6/6, V-8/F-06 ב-Chromium + WebKit (3/3 קורפוסים בכל דפדפן, 64/64 = Node), F-03 חי אופליין, בדיקות UI. שער E: עבר (דווח) · שער F: עבר (דווח) — מוכן לכניסה לשלב G; שלב G לא התחיל (לפי הוראת המשתמש).**
+> כלל: כל שלב מתועד עם מה נעשה, ראיות ובדיקות. עדכון אחרון: **02.12.2026 — הוטמע ונפרס עיצוב ה-UI המחודש (`2026-12-02-d20`, קוד `7f3fdac`, בנייה `1fd7e38`, `gh-pages`: `811d0fd`; `engine-worker` זהה-ביטים ל-`8019f70`): עברו V-1 6/6, Chromium + WebKit 3/3 קורפוסים (64/64 = Node), F-03 אופליין ובדיקות UI/נגישות. שער E: עבר (דווח) · שער F: עבר (דווח) — מוכן לכניסה לשלב G.**
+## 02.12.2026 — עיצוב מחדש של ה-UI + פריסה `2026-12-02-d20` ואימות חי מלא — דווח
+
+- **SHA לפני:** `17a39a7` · **קוד UI:** `7f3fdac` · **בנייה (`2026-12-02-d20`):** `1fd7e38` · **פריסה (`gh-pages`):** `811d0fd` (4 קבצים בלבד שהשתנו: `index.html`, `styles.css`, `app.bundle.js`, `build-info.json`; `engine-worker.bundle.js` זהה-ביטים `9a9476ac…`).
+- **מה הוטמע (מהחבילה שצורפה ע״י המשתמש, לאחר ביקורת פורנזית מלאה):**
+  - `red-build/ui/styles.css`, `red-build/src/ui/appearance-manager.js` (חדש — מנהל 32 אפשרויות מראה, 4 פריסטים, ייצוא/ייבוא JSON, אייקוני SVG מקומיים בלבד), `app-shell.js`, `preview-tab.js`, `editor-tab.js`.
+  - **4 תיקונים שבוצעו לפני הדחיפה והפריסה:** (1) בידוד `@font-face` של העורך לשמות `ImudifyEditorFrank` / `ImudifyEditorDavid` למניעת התנגשות עם `FrankRuhlLibre-VF.ttf` ו-`DavidLibre-Regular.ttf` בעמודי הספר (`imud-fonts.json`); (2) הוספת `visibility: hidden; pointer-events: none` ל-`.appearance-drawer` במצב סגור למניעת מיקוד מקלדת באלמנט `aria-hidden="true"`; (3) תיקון גבול המגירה ל-`border-inline-start` (השפה הימנית הגלויה ב-RTL); (4) תיקון ספציפיות hover על `.preview-bar .btn--toggle.active:hover:not(:disabled)` (כפתורי `כפולה`/`בודדים` ו`אופקית` שמרו טקסט כהה על רקע כהה ב-hover → תוקן לרקע זהב `#D4B578` עם טקסט `#191815`, אומת חי).
+- **בדיקות סטטיות, בנייה ואימות מקומי:**
+  - `callgraph-scan.js` (F-06): 23 קבצים, 3 קשתות מותרות, **`0` הפרות**.
+  - 25/25 הפניות `url(...)` ב-`styles.css` מקומיות וקיימות על הדיסק ועל `gh-pages`; **`0` בקשות רשת חיצוניות**.
+  - בנייה דטרמיניסטית ×2 (`tools/build-worker-bundle.js`): `sha256` זהה-ביטים (`engine-worker.bundle.js` 113 מודולים `9a9476ac…`, `app.bundle.js` 85 מודולים `de170ed8…`).
+  - אימות מקומי ב-Chromium + WebKit (כולל צילומי מסך ב-7 מצבים): 328/328 פקדי רישום, סנכרון `editor-area` ↔ `editor-break-mirror` 18/18 צירופי גופן×צפיפות×מסגרת, בידוד `.preview-page` (`padding=0`, `border=0`, `fontKerning=none`), `.preview-pane` גולל `overflow-y: auto`, כפולה עברית RTL/LTR, גלילה אופקית `gap: 24px`, מגירה סגורה `visibility: hidden`, ו-0 שגיאות Console/Page/Network.
+- **אימות חי על `2026-12-02-d20` (`https://suginach.github.io/Tora_Book_Typesetter_Red_Work_2/`):**
+  - **V-1 חי: 6/6 `MATCH` ביט-לביט** (`index.html`, `app.bundle.js`, `engine-worker.bundle.js`, `build-info.json`, `styles.css`, `_vl.txt`).
+  - **V-8 / F-06 חי — Chromium (3/3 קורפוסים, 64/64 = Node, `0` שגיאות):** `no_long` 50 עמ׳ (7.9ש׳), `mid_long` 129 עמ׳ (13.6ש׳), `very_long` 658 עמ׳ (61.1ש׳), `cp=✓`.
+  - **V-8 / F-06 חי — WebKit (3/3 קורפוסים, 64/64 = Node, `0` שגיאות):** `no_long` 50 עמ׳ (10.4ש׳), `mid_long` 129 עמ׳ (17.1ש׳), `very_long` 658 עמ׳ (109.2ש׳), `cp=✓`; אימות hover על כפתור `כפולה`/`בודדים` (`rgb(212, 181, 120)` / `rgb(25, 24, 21)`).
+  - **F-03 חי:** HTML עצמאי (`no_long`, 48.1MB) נפתח מ-`file://`: `50` עמודים, `0` בקשות חיצוניות, `0` שגיאות.
+  - **בדיקות UI חיות:** `E-06-STALE-SEVERE` (`0` פלט, `0` חמור אסור), `E-07-ZOOM-RESET` (`110% → ⚡ → 110%`), `BOOT-RACE-01` (`hasOpenedProject() === false`).
+
 ## 02.12.2026 — השלמת שער F החי על `2026-12-02-d19` (WebKit, F-03 אופליין, בדיקות UI) — דווח
 
 - **SHA לפני:** `863e4b5` · **אחרי:** הקומיט הזה (מסמכים בלבד — ללא שינוי קוד; `gh-pages` נשאר `eb7e166`). סקריפט האימות החיצוני `gate_f_live.py` (Playwright: Chromium + WebKit) — מחוץ לריפו; ללא CI וללא חבילות בדיקה של הריפו.
