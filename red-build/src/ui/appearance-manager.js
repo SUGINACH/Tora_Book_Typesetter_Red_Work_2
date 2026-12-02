@@ -2,13 +2,20 @@
 'use strict';
 
 /**
- * מודול עצמאי לניהול 32 אפשרויות עיצוב ומראה הממשק בזמן אמת דרך תכונות data-ui-*
+ * מודול עצמאי לניהול 35 אפשרויות עיצוב ומראה הממשק בזמן אמת דרך תכונות data-ui-*
  * על אלמנט השורש (.app). השינויים חזותיים בלבד (CSS), נשמרים ב-localStorage
  * בלבד ואינם נוגעים בהגדרות העימוד או במנוע (תאימות מלאה לכלל F-06).
+ * 2026-12-03 (D-185): 7 סטים מוכנים + יצירת "הסטים שלי" (סטים אישיים
+ * שמורים בדפדפן, החלה/מחיקה) + 3 אפשרויות חדשות: panelForm (אקורדיון /
+ * כרטיסיות / חלון צף — צורת לוח ההגדרות), fieldCols (טור/שניים לשורות
+ * ההגדרה), testingFlow (מדורים/כרטיסים בלוח הבדיקה). ייצוא/ייבוא JSON v2
+ * כולל את הסטים האישיים.
  * DOM-agnostic: מקבל doc כפרמטר ופועל גם בסביבת בדיקות Node.
  */
 
 const APPEARANCE_STORAGE_KEY = 'imudify-ui-appearance-v1';
+const CUSTOM_SETS_STORAGE_KEY = 'imudify-ui-custom-sets-v1';
+const CUSTOM_SETS_MAX = 24;
 
 const DEFAULT_APPEARANCE = {
   // 1. שפה חזותית, אווירה ופלטת צבעים
@@ -44,6 +51,9 @@ const DEFAULT_APPEARANCE = {
   resetBtnStyle: 'muted',     // muted | hover | framed
   imudPickerStyle: 'featured', // featured | compact
   subpanelsStyle: 'distinct', // distinct | unified
+  // 6ג. צורת לוח ההגדרות וטורי השורות (D-185)
+  panelForm: 'accordion',    // accordion | tabs | window
+  fieldCols: 'one',          // one | two
   // 7. תצוגה מקדימה ועורך תיבות שער
   previewBarStyle: 'grouped', // grouped | floating-zoom | clean-row
   canvasBg: 'studio-gray',    // studio-gray | warm-dots | navy-lightbox | soft-light
@@ -55,6 +65,7 @@ const DEFAULT_APPEARANCE = {
   tableStyle: 'airy',         // airy | dense-zebra
   severityStyle: 'pastel',    // pastel | dot | solid
   diffLayout: 'side-by-side', // side-by-side | stacked
+  testingFlow: 'stack',       // stack | cards (D-185 — פריסת לוח הבדיקה)
   // 9. אנימציות
   motion: 'snappy'            // snappy | smooth | minimal
 };
@@ -87,6 +98,9 @@ const ATTR_MAP = {
   resetBtnStyle: 'data-ui-reset-btn',
   imudPickerStyle: 'data-ui-imud-picker',
   subpanelsStyle: 'data-ui-subpanels',
+  panelForm: 'data-ui-panel-form',
+  fieldCols: 'data-ui-field-cols',
+  testingFlow: 'data-ui-testing-flow',
   previewBarStyle: 'data-ui-preview-bar',
   canvasBg: 'data-ui-canvas-bg',
   pageShadow: 'data-ui-page-shadow',
@@ -143,6 +157,51 @@ const APPEARANCE_PRESETS = [
       vibe: 'editorial', brand: 'full', mode: 'dark', surface: 'layered', radius: 'balanced',
       uiFont: 'assistant', boltStyle: 'brand-gold', canvasBg: 'navy-lightbox',
       splitContrast: 'dark-preview', shaarEditorStyle: 'brand-gold'
+    }
+  },
+  {
+    id: 'tabwork-studio',
+    label: 'כרטיסיות עבודה',
+    desc: 'לוח ההגדרות ככרטיסיות בלעדיות + שורות בשני טורים',
+    swatch: ['#F6F7FB', '#1B2A41', '#4C6EF5'],
+    values: {
+      ...DEFAULT_APPEARANCE,
+      vibe: 'linear', brand: 'restrained', mode: 'light', surface: 'flat', radius: 'balanced',
+      uiFont: 'heebo', density: 'balanced', headerLayout: 'single-scroll', tabsStyle: 'segmented',
+      chipStyle: 'minimal', settingsStyle: 'cards', panelForm: 'tabs', fieldCols: 'two',
+      fieldLayout: 'inline', previewBarStyle: 'clean-row', canvasBg: 'soft-light',
+      splitContrast: 'soft-both', pageShadow: 'minimal', resetBtnStyle: 'hover',
+      testingFlow: 'cards', motion: 'snappy'
+    }
+  },
+  {
+    id: 'floating-focus',
+    label: 'חלון ממוקד',
+    desc: 'ההגדרות בחלון צף מעל העורך — שטח כתיבה מורחב',
+    swatch: ['#F2EFE9', '#2E2A24', '#8A6D2F'],
+    values: {
+      ...DEFAULT_APPEARANCE,
+      vibe: 'hybrid', brand: 'full', mode: 'light', surface: 'layered', radius: 'soft',
+      uiFont: 'assistant', density: 'balanced', panelForm: 'window', fieldLayout: 'stacked',
+      fieldCols: 'one', editorFrame: 'edge', resizerStyle: 'subtle', tabsStyle: 'folder',
+      canvasBg: 'warm-dots', pageShadow: 'realistic', placeholderStyle: 'quiet',
+      breakBadges: 'bold', motion: 'smooth'
+    }
+  },
+  {
+    id: 'reading-room',
+    label: 'חדר קריאה',
+    desc: 'חם, מרווח ורך — לקריאה והגהה ארוכות (Rubik)',
+    swatch: ['#F8F3E7', '#4A3B28', '#B8860B'],
+    values: {
+      ...DEFAULT_APPEARANCE,
+      vibe: 'editorial', brand: 'full', mode: 'light', surface: 'layered', radius: 'soft',
+      uiFont: 'rubik', density: 'spacious', headerLayout: 'wrap', tabsStyle: 'underline',
+      settingsStyle: 'cards', panelForm: 'accordion', fieldLayout: 'stacked', fieldCols: 'one',
+      checkboxStyle: 'toggle', subpanelsStyle: 'distinct', previewBarStyle: 'clean-row',
+      canvasBg: 'warm-dots', pageShadow: 'realistic', placeholderStyle: 'quiet',
+      highlightStyle: 'pulse', tableStyle: 'airy', severityStyle: 'pastel',
+      diffLayout: 'stacked', motion: 'smooth'
     }
   }
 ];
@@ -307,6 +366,15 @@ const SCHEMA_SECTIONS = [
       { key: 'subpanelsStyle', label: '24. הרחבות, גופנים ומגבלות', type: 'segmented', options: [
         ['distinct', 'כרטיסים מובחנים'],
         ['unified', 'אחיד עם האקורדיון']
+      ]},
+      { key: 'panelForm', label: '24ה. צורת לוח ההגדרות', type: 'segmented', options: [
+        ['accordion', 'אקורדיון'],
+        ['tabs', 'כרטיסיות'],
+        ['window', 'חלון צף']
+      ]},
+      { key: 'fieldCols', label: '24ו. טורי שורות ההגדרה', type: 'segmented', options: [
+        ['one', 'טור אחד'],
+        ['two', 'שני טורים']
       ]}
     ]
   },
@@ -359,6 +427,10 @@ const SCHEMA_SECTIONS = [
       { key: 'diffLayout', label: '31. תצוגת Diff בהמלצות', type: 'segmented', options: [
         ['side-by-side', 'צד-לצד'],
         ['stacked', 'לפני מעל אחרי']
+      ]},
+      { key: 'testingFlow', label: '31ה. פריסת לוח הבדיקה', type: 'segmented', options: [
+        ['stack', 'מדורים בעמוד'],
+        ['cards', 'כרטיסים בטורים']
       ]},
       { key: 'motion', label: '32. קצב אנימציות', type: 'segmented', options: [
         ['snappy', 'זריז (120ms)'],
@@ -443,8 +515,67 @@ function saveConfig(cfg) {
   } catch (e) { /* אחסון חסום — המראה נשמר לסשן הנוכחי */ }
 }
 
+// ---- "הסטים שלי" (D-185): סטים אישיים שנוצרים במגירה ונשמרים בדפדפן ----
+
+/** סוואץ' אוטומטי לפי אווירת הקונפיגורציה (מוצג בכרטיס הסט האישי). */
+function deriveSwatch(cfg) {
+  if (cfg.mode === 'dark') return ['#141A24', '#222B38', '#D4B373'];
+  if (cfg.vibe === 'linear') return ['#FFFFFF', '#1B2A41', '#E2E8F0'];
+  if (cfg.vibe === 'indesign') return ['#F1F3F5', '#2B3A4E', '#64748B'];
+  if (cfg.vibe === 'hybrid') return ['#F2EFE9', '#1B2A41', '#C5A467'];
+  return ['#FAF8F3', '#1B2A41', '#C5A467'];
+}
+
+/** תיאור אוטומטי קצר לסט אישי (אווירה · מצב · צורת לוח). */
+function deriveDesc(cfg) {
+  const vibeHe = { editorial: 'הוצאה תורנית', linear: 'סטודיו הייטקי', indesign: 'תחנת דפוס', hybrid: 'שילוב' }[cfg.vibe] || 'מראה';
+  const modeHe = cfg.mode === 'dark' ? 'כהה' : 'בהיר';
+  const formHe = { accordion: 'אקורדיון', tabs: 'כרטיסיות', window: 'חלון צף' }[cfg.panelForm] || 'אקורדיון';
+  return `סט אישי · ${vibeHe} · ${modeHe} · לוח: ${formHe}`;
+}
+
+/** ולידציה של רשימת סטים אישיים מהאחסון (מבנה וגודל). */
+function sanitizeCustomSets(raw) {
+  if (!Array.isArray(raw)) return [];
+  const out = [];
+  for (const it of raw.slice(0, CUSTOM_SETS_MAX)) {
+    if (!it || typeof it !== 'object') continue;
+    const label = typeof it.label === 'string' && it.label.trim() ? it.label.trim().slice(0, 40) : '';
+    if (!label) continue;
+    out.push({
+      id: typeof it.id === 'string' && it.id ? it.id.slice(0, 64) : `custom-${Date.now()}-${out.length}`,
+      label,
+      desc: typeof it.desc === 'string' ? it.desc.slice(0, 90) : deriveDesc(sanitizeConfig(it.values)),
+      swatch: Array.isArray(it.swatch) && it.swatch.length >= 3 ? it.swatch.slice(0, 3) : null,
+      values: sanitizeConfig(it.values),
+      savedAt: Number.isFinite(it.savedAt) ? it.savedAt : 0
+    });
+  }
+  return out;
+}
+
+function loadCustomSets() {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return [];
+    const raw = window.localStorage.getItem(CUSTOM_SETS_STORAGE_KEY);
+    if (!raw) return [];
+    return sanitizeCustomSets(JSON.parse(raw));
+  } catch (e) {
+    return [];
+  }
+}
+
+function persistCustomSets(sets) {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.setItem(CUSTOM_SETS_STORAGE_KEY, JSON.stringify(sets));
+    }
+  } catch (e) { /* אחסון חסום — הסטים נשמרים לסשן הנוכחי */ }
+}
+
 /**
- * יצירת מנהל המראה (לחצן עליון + מגירה צדדית עם כל 32 האפשרויות, פריסטים, איפוס וייצוא/ייבוא JSON).
+ * יצירת מנהל המראה (לחצן עליון + מגירה צדדית עם כל 35 האפשרויות, 7 סטים מוכנים,
+ * "הסטים שלי" הנוצרים במקום, איפוס וייצוא/ייבוא JSON v2).
  * @param {Document} doc
  * @param {{ appRoot: HTMLElement, onChange?: (key: string|null, cfg: object) => void }} opts
  */
@@ -452,6 +583,7 @@ function createAppearanceManager(doc, opts = {}) {
   const appRoot = opts.appRoot;
   const onChange = typeof opts.onChange === 'function' ? opts.onChange : null;
   let config = loadSavedConfig();
+  let customSets = loadCustomSets();
   let isOpen = false;
 
   // מפת בקרי המגירה לסנכרון דו-כיווני (פריסט / איפוס / ייבוא)
@@ -507,6 +639,16 @@ function createAppearanceManager(doc, opts = {}) {
     return true;
   }
 
+  /** D-185: החלת ערכי מראה גולמיים (סט אישי או ייבוא) — אותו נתיב כמו פריסט. */
+  function applyValues(values) {
+    config = sanitizeConfig(values);
+    applyToDom();
+    saveConfig(config);
+    syncControls();
+    if (onChange) onChange(null, { ...config });
+    return true;
+  }
+
   function reset() {
     config = { ...DEFAULT_APPEARANCE };
     applyToDom();
@@ -517,7 +659,7 @@ function createAppearanceManager(doc, opts = {}) {
   }
 
   function exportJson() {
-    return JSON.stringify({ format: 'imudify-ui-appearance', version: 1, appearance: config }, null, 2);
+    return JSON.stringify({ format: 'imudify-ui-appearance', version: 2, appearance: config, customSets }, null, 2);
   }
 
   function importJson(jsonText) {
@@ -529,9 +671,52 @@ function createAppearanceManager(doc, opts = {}) {
     config = sanitizeConfig(raw);
     applyToDom();
     saveConfig(config);
+    // **v2 (D-185):** ייבוא "הסטים שלי" יחד עם ההגדרות (v1 ישן — ללא סטים, ממשיך לעבוד)
+    if (parsed && Array.isArray(parsed.customSets)) {
+      customSets = sanitizeCustomSets(parsed.customSets);
+      persistCustomSets(customSets);
+      renderCustomSets();
+    }
     syncControls();
     if (onChange) onChange(null, { ...config });
     return { ...config };
+  }
+
+  // ---- "הסטים שלי" (D-185): שמירת המצב הנוכחי כסט חדש, החלה ומחיקה ----
+  function saveCurrentAsCustomSet(label) {
+    const name = String(label || '').trim().slice(0, 40);
+    if (!name) return null;
+    let final = name;
+    let n = 2;
+    while (customSets.some((s) => s.label === final)) final = `${name} (${n++})`;
+    const set = {
+      id: `custom-${Date.now()}-${Math.floor(Math.random() * 1e6).toString(36)}`,
+      label: final,
+      desc: deriveDesc(config),
+      swatch: deriveSwatch(config),
+      values: { ...config },
+      savedAt: Date.now()
+    };
+    customSets.unshift(set);
+    if (customSets.length > CUSTOM_SETS_MAX) customSets.length = CUSTOM_SETS_MAX;
+    persistCustomSets(customSets);
+    renderCustomSets();
+    return set;
+  }
+
+  function applyCustomSet(setId) {
+    const s = customSets.find((x) => x.id === setId);
+    if (!s) return false;
+    return applyValues(s.values);
+  }
+
+  function deleteCustomSet(setId) {
+    const before = customSets.length;
+    customSets = customSets.filter((x) => x.id !== setId);
+    if (customSets.length === before) return false;
+    persistCustomSets(customSets);
+    renderCustomSets();
+    return true;
   }
 
   // ---- לחצן הפתיחה בבר העליון ----
@@ -571,7 +756,7 @@ function createAppearanceManager(doc, opts = {}) {
   headTitle.textContent = 'הגדרות מראה הממשק';
   const headSub = doc.createElement('div');
   headSub.className = 'appearance-sub';
-  headSub.textContent = 'כל 32 האפשרויות בזמן אמת · נשמר אוטומטית בדפדפן (לא משנה עימוד)';
+  headSub.textContent = '35 אפשרויות בזמן אמת · 7 סטים מוכנים + "הסטים שלי" · נשמר בדפדפן (לא משנה עימוד)';
   headTitleWrap.appendChild(headTitle);
   headTitleWrap.appendChild(headSub);
 
@@ -656,7 +841,107 @@ function createAppearanceManager(doc, opts = {}) {
   presetsWrap.appendChild(presetsGrid);
   body.appendChild(presetsWrap);
 
-  // ---- 8 קבוצות האפשרויות (כל 32 סעיפי השאלון) ----
+  // ---- "הסטים שלי" (D-185): יצירת סטים חדשים מהמצב הנוכחי + החלה/מחיקה ----
+  const customWrap = doc.createElement('div');
+  customWrap.className = 'appearance-custom-wrap';
+  const customLabel = doc.createElement('div');
+  customLabel.className = 'appearance-section-label';
+  customLabel.textContent = 'הסטים שלי — יצירת סטים חדשים מהמראה הנוכחי';
+  customWrap.appendChild(customLabel);
+
+  const saveRow = doc.createElement('div');
+  saveRow.className = 'appearance-save-row';
+  const saveInput = doc.createElement('input');
+  saveInput.setAttribute('type', 'text');
+  saveInput.setAttribute('maxlength', '40');
+  saveInput.className = 'appearance-save-input';
+  saveInput.setAttribute('aria-label', 'שם לסט האישי החדש');
+  saveInput.setAttribute('placeholder', 'שם הסט החדש (למשל: סט מגיה)…');
+  const saveBtn = doc.createElement('button');
+  saveBtn.type = 'button';
+  saveBtn.className = 'btn';
+  saveBtn.textContent = 'שמור כסט חדש';
+  saveBtn.setAttribute('aria-label', 'שמור את המראה הנוכחי כסט אישי חדש');
+  saveBtn.addEventListener('click', () => {
+    const s = saveCurrentAsCustomSet(saveInput.value);
+    if (!s) { setDrawerStatus('יש להזין שם לסט החדש כדי לשמור.'); return; }
+    saveInput.value = '';
+    setDrawerStatus(`הסט «${s.label}» נשמר והתווסף לרשימה (נשמר בדפדפן).`);
+  });
+  saveInput.addEventListener('keydown', (ev) => {
+    if (ev && ev.key === 'Enter') { if (ev.preventDefault) ev.preventDefault(); saveBtn.click(); }
+  });
+  saveRow.appendChild(saveInput);
+  saveRow.appendChild(saveBtn);
+  customWrap.appendChild(saveRow);
+
+  const customGrid = doc.createElement('div');
+  customGrid.className = 'appearance-custom-grid';
+  customWrap.appendChild(customGrid);
+  const customEmpty = doc.createElement('div');
+  customEmpty.className = 'appearance-custom-empty';
+  customEmpty.textContent = 'טרם נשמרו סטים אישיים — כוונו את המראה, תנו שם ושמרו.';
+  customWrap.appendChild(customEmpty);
+  body.appendChild(customWrap);
+
+  /** בניית/רינדור כרטיסי הסטים האישיים (מחדש לאחר שמירה/מחיקה/ייבוא). */
+  function renderCustomSets() {
+    if (!customGrid || typeof customGrid.querySelectorAll !== 'function') return;
+    for (const old of Array.from(customGrid.children)) old.remove();
+    if (customEmpty && customEmpty.style) {
+      customEmpty.style.display = customSets.length ? 'none' : 'block';
+    }
+    for (const s of customSets) {
+      const card = doc.createElement('div');
+      card.className = 'appearance-custom';
+      const main = doc.createElement('button');
+      main.type = 'button';
+      main.className = 'appearance-custom-main';
+      main.setAttribute('aria-label', `החל סט אישי: ${s.label} — ${s.desc}`);
+      const dots = doc.createElement('span');
+      dots.className = 'appearance-swatches';
+      dots.setAttribute('aria-hidden', 'true');
+      const sw = s.swatch || deriveSwatch(s.values);
+      for (const hex of sw) {
+        const dot = doc.createElement('span');
+        dot.className = 'appearance-swatch';
+        if (dot.style) dot.style.background = hex;
+        dots.appendChild(dot);
+      }
+      const name = doc.createElement('span');
+      name.className = 'appearance-preset-name';
+      name.textContent = s.label;
+      const badge = doc.createElement('span');
+      badge.className = 'appearance-custom-badge';
+      badge.textContent = 'שלי';
+      const desc = doc.createElement('span');
+      desc.className = 'appearance-preset-desc';
+      desc.textContent = s.desc;
+      main.appendChild(dots);
+      main.appendChild(name);
+      main.appendChild(badge);
+      main.appendChild(desc);
+      main.addEventListener('click', () => {
+        if (applyCustomSet(s.id)) setDrawerStatus(`הוחל הסט האישי «${s.label}».`);
+      });
+      const del = doc.createElement('button');
+      del.type = 'button';
+      del.className = 'appearance-custom-del';
+      del.textContent = '✕';
+      del.setAttribute('aria-label', `מחק את הסט האישי «${s.label}»`);
+      del.title = 'מחיקת הסט האישי';
+      del.addEventListener('click', (ev) => {
+        if (ev && ev.stopPropagation) ev.stopPropagation();
+        if (deleteCustomSet(s.id)) setDrawerStatus(`הסט «${s.label}» נמחק.`);
+      });
+      card.appendChild(main);
+      card.appendChild(del);
+      customGrid.appendChild(card);
+    }
+  }
+  renderCustomSets();
+
+  // ---- 8 קבוצות האפשרויות (כל 35 סעיפי השאלון) ----
   const groupsWrap = doc.createElement('div');
   groupsWrap.className = 'appearance-groups';
 
@@ -855,7 +1140,12 @@ function createAppearanceManager(doc, opts = {}) {
     applyPreset,
     reset,
     exportJson,
-    importJson
+    importJson,
+    // **D-185 — "הסטים שלי":**
+    getCustomSets: () => customSets.map((s) => ({ ...s, values: { ...s.values } })),
+    saveCustomSet: saveCurrentAsCustomSet,
+    applyCustomSet,
+    deleteCustomSet
   };
 }
 
@@ -864,5 +1154,6 @@ module.exports = {
   createUiIcon,
   DEFAULT_APPEARANCE,
   APPEARANCE_PRESETS,
-  APPEARANCE_STORAGE_KEY
+  APPEARANCE_STORAGE_KEY,
+  CUSTOM_SETS_STORAGE_KEY
 };

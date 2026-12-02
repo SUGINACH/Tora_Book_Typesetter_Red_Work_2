@@ -671,11 +671,20 @@ function createApp(doc, opts = {}) {
   // כתפריט צף מתחת לשורה ואינו מרחיב אותה.
   const appearance = createAppearanceManager(doc, {
     appRoot: root,
-    onChange: (key) => {
+    onChange: (key, cfg) => {
       // סנכרון תגי שבירת העמוד בעורך (AC-X7) בעת שינוי גופן עורך או צפיפות
       if ((!key || key === 'editorFont' || key === 'density' || key === 'editorFrame')
         && editor && typeof editor.refreshBreakOverlay === 'function') {
         editor.refreshBreakOverlay();
+      }
+      // **D-185 (panelForm):** החלפת צורת לוח ההגדרות — סנכרון הפאנל (מצב
+      // כרטיסיות בלעדי) ורענון הפעלת הלשוניות (מצב חלון צף: העורך נשאר
+      // גלוי מתחת ללוח ההגדרות).
+      if (!key || key === 'panelForm') {
+        if (settingsPanel && typeof settingsPanel.setPanelForm === 'function') {
+          settingsPanel.setPanelForm(cfg && cfg.panelForm);
+        }
+        if (activeTab) switchTab(activeTab);
       }
     }
   });
@@ -711,6 +720,27 @@ function createApp(doc, opts = {}) {
   help.appendChild(helpBody);
   header.appendChild(help);
   root.appendChild(header);
+
+  // **D-185 (חלון צף):** פס כותרת ללוח ההגדרות במצב חלון — כותרת + כפתור
+  // סגירה (חזרה לעורך). מוזרק ראשון בשורש הפאנל; מוצג ב-CSS רק כאשר
+  // data-ui-panel-form="window" פעיל. לא נוגע בחוזה הפקדים/החיפוש.
+  const settingsWinBar = doc.createElement('div');
+  settingsWinBar.className = 'settings-window-bar';
+  const settingsWinTitle = doc.createElement('span');
+  settingsWinTitle.className = 'settings-window-title';
+  settingsWinTitle.textContent = 'הגדרות — חלון צף';
+  const settingsWinClose = doc.createElement('button');
+  settingsWinClose.type = 'button';
+  settingsWinClose.className = 'btn btn--ghost btn--icon settings-window-close';
+  settingsWinClose.textContent = '✕';
+  settingsWinClose.setAttribute('aria-label', 'סגור את חלון ההגדרות וחזור לעורך');
+  settingsWinClose.title = 'סגירת החלון (חזרה לעורך)';
+  settingsWinClose.addEventListener('click', () => switchTab('editor'));
+  settingsWinBar.appendChild(settingsWinTitle);
+  settingsWinBar.appendChild(settingsWinClose);
+  if (settingsPanel.root && typeof settingsPanel.root.insertBefore === 'function' && settingsPanel.root.children) {
+    settingsPanel.root.insertBefore(settingsWinBar, settingsPanel.root.children[0] || null);
+  }
 
   const tabbar = doc.createElement('nav');
   tabbar.className = 'tabbar';
@@ -830,10 +860,29 @@ function createApp(doc, opts = {}) {
     });
   }
 
+  let activeTab = 'editor'; // **D-185:** הלשונית הפעילה — לרענון פריסת החלון הצף בעת החלפת צורת הלוח
   function switchTab(id) {
     if (id === 'preview') return; // **S75:** התצוגה תמיד גלויה — אין לשונית להחליף
-    for (const [pid, el] of panels) el.classList.toggle('active', pid === id);
+    activeTab = id;
+    // **D-185 (panelForm="window"):** במצב חלון צף לוח ההגדרות נפתח מעל
+    // העורך — העורך נשאר גלוי מתחתיו (הפאנלים ממשיכים להתחלף כרגיל בשאר המצבים).
+    const floating = appearance && appearance.getConfig && appearance.getConfig().panelForm === 'window';
+    const winOpen = floating && id === 'settings';
+    for (const [pid, el] of panels) {
+      let on = pid === id;
+      if (winOpen && pid === 'editor') on = true;
+      el.classList.toggle('active', on);
+    }
+    if (workPanels && workPanels.classList) {
+      workPanels.classList.toggle('settings-window-open', winOpen); // **D-185:** מסמן שהחלון פתוח (עמעום העורך ב-CSS)
+    }
     for (const [bid, b] of tabBtns) b.setAttribute('aria-selected', bid === id ? 'true' : 'false');
+  }
+
+  // **D-185:** החלה ראשונית של צורת הלוח מההגדרה השמורה (אקורדיון/כרטיסיות/חלון)
+  if (settingsPanel && typeof settingsPanel.setPanelForm === 'function' && appearance && appearance.getConfig) {
+    settingsPanel.setPanelForm(appearance.getConfig().panelForm);
+    switchTab(activeTab); // מצב חלון שמור + הגדרות פתוחות בעלייה — הפריסה תואמת מיד
   }
 
   // ================= נתיבי המנוע המפורשים (F-06) =================
