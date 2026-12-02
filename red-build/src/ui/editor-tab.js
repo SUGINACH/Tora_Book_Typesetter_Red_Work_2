@@ -282,7 +282,7 @@ function buildEditorTab(doc, opts) {
   }
 
   setText('');
-  return { root, setText, getText, setPageBreaks, updateCounters, setCaret, insertAtCursor, textarea: area, docxButton: btnDocx,
+  return { root, setText, getText, setPageBreaks, updateCounters, setCaret, insertAtCursor, refreshBreakOverlay: scheduleOverlayRender, textarea: area, docxButton: btnDocx,
     generateFixedButton: btnGenFixed, generateRandomButton: btnGenRandom };
 }
 

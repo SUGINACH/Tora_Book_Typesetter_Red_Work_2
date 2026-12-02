@@ -14,6 +14,7 @@
 const { getDefaultSettings, findKey, getSettingDefs, PANELS: REG_PANELS } = require('../engine/core/settings-registry');
 const { migrate, mergeWithDefaults } = require('../engine/output/project-io');
 const { buildStatusStrip } = require('./status-strip');
+const { createAppearanceManager, createUiIcon } = require('./appearance-manager');
 const { generateTestDocument } = require('./test-doc-generator'); // **פער 1 (S6.1):** מסמכי בדיקה קבוע/רנדומלי — נושא 16 + SRS §16.1/§20.1
 const { diffSettings } = require('./settings-persistence'); // **פער 2 (S6.1):** השתמרות הגדרות — SRS §17.1
 const { buildEditorTab } = require('./editor-tab');
@@ -42,9 +43,9 @@ const { AssetResolver } = require('../engine/assets/asset-resolver');
 const { admitDocumentImage } = require('../engine/assets/document-image-admission'); // **F-04:** שער קבלה אחד לתמונות המסמך
 
 const TABS = [
-  { id: 'editor', label: '✍️ עורך' },
-  { id: 'settings', label: '⚙️ הגדרות' },
-  { id: 'testing', label: '🔍 בדיקה' }
+  { id: 'editor', label: 'עורך', icon: 'editor' },
+  { id: 'settings', label: 'הגדרות', icon: 'settings' },
+  { id: 'testing', label: 'בדיקה', icon: 'testing' }
 ];
 
 // **S75 (בקשה 3 — 12.11, פיצול ה-UI 40/60 כמראה GREEN):** התצוגה ירדה ממערכת
@@ -668,12 +669,28 @@ function createApp(doc, opts = {}) {
   // **S75 (בקשה 3):** הבר העליון מצטמצם לשורה אחת בלבד (app-title + פס המצב +
   // policy-help) ברוחב כל הדף — מעל הכרטיסיות והתצוגה. תוכן העזרה נפתח
   // כתפריט צף מתחת לשורה ואינו מרחיב אותה.
+  const appearance = createAppearanceManager(doc, {
+    appRoot: root,
+    onChange: (key) => {
+      // סנכרון תגי שבירת העמוד בעורך (AC-X7) בעת שינוי גופן עורך או צפיפות
+      if ((!key || key === 'editorFont' || key === 'density' || key === 'editorFrame')
+        && editor && typeof editor.refreshBreakOverlay === 'function') {
+        editor.refreshBreakOverlay();
+      }
+    }
+  });
+
   const title = doc.createElement('h1');
   title.className = 'app-title app-title--brand';
-  title.textContent = 'Imudify';
   title.setAttribute('aria-label', 'Imudify — תוכנת עימוד תורנית');
+  const brandWord = doc.createElement('span');
+  brandWord.className = 'app-brand-wordmark';
+  brandWord.setAttribute('aria-hidden', 'true');
+  brandWord.textContent = 'Imudify';
+  title.appendChild(brandWord);
   header.appendChild(title);
   header.appendChild(status.root);
+  header.appendChild(appearance.button);
   // טבלת המדיניות מוצגת בעזרה (REQ-UI-02: policy table rendered in UI help)
   const help = doc.createElement('details');
   help.className = 'policy-help';
@@ -707,7 +724,13 @@ function createApp(doc, opts = {}) {
     b.setAttribute('role', 'tab');
     b.setAttribute('aria-selected', t.id === 'editor' ? 'true' : 'false');
     b.dataset.tab = t.id;
-    b.textContent = t.label;
+    const ico = createUiIcon(doc, t.icon || t.id, 15);
+    ico.classList.add('tab-icon');
+    const lbl = doc.createElement('span');
+    lbl.className = 'tab-label';
+    lbl.textContent = t.label;
+    b.appendChild(ico);
+    b.appendChild(lbl);
     b.addEventListener('click', () => switchTab(t.id));
     tabbar.appendChild(b);
     tabBtns.set(t.id, b);
@@ -743,6 +766,10 @@ function createApp(doc, opts = {}) {
   resizer.setAttribute('aria-label', 'שינוי חלוקת האזורים — גרירה או חצים');
   resizer.tabIndex = 0;
   resizer.title = 'גרירה משנה את החלוקה בין הכרטיסיות לתצוגה';
+  const resizerGrip = doc.createElement('span');
+  resizerGrip.className = 'pane-resizer__grip';
+  resizerGrip.setAttribute('aria-hidden', 'true');
+  resizer.appendChild(resizerGrip);
   const previewPane = doc.createElement('section');
   previewPane.className = 'preview-pane-wrap';
   previewPane.setAttribute('aria-label', 'תצוגה');
@@ -754,6 +781,8 @@ function createApp(doc, opts = {}) {
   workspace.appendChild(previewPane);
   main.appendChild(workspace);
   root.appendChild(main);
+  root.appendChild(appearance.backdrop);
+  root.appendChild(appearance.drawer);
 
   // ---- מפריד הגרירה (S75): עכבר + מקלדת, שמירה ב-localStorage ----
   let splitPct = readSavedSplitPct() != null ? readSavedSplitPct() : SPLIT_DEFAULT_PCT;
@@ -1765,7 +1794,7 @@ function createApp(doc, opts = {}) {
   status.setFonts(opts.fontStatus || 'ready');
 
   return {
-    root, switchTab, editor, settingsPanel, preview, testing, status, engine, extensions,
+    root, switchTab, editor, settingsPanel, preview, testing, status, engine, extensions, appearance,
     // **שלב 8 פרוסה 2 (§4.4 — המודל בצרכן ה-UI):** גישה ל-PageModel שהתקבל
     // מה-Worker (מאומת + קפוא מחדש). פרוסה 3 תעביר את ה-DOM לצריכתו הבלעדית.
     pageModel: () => pageModelObj,
