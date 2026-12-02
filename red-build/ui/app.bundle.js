@@ -432,6 +432,7 @@ var __paths = {
   "src/ui/testing-tab.js|../audit/output-findings": "src/audit/output-findings.js",
   "src/ui/testing-tab.js|../engine/core/ledger": "src/engine/core/ledger.js",
   "src/audit/report-schema.js|../engine/layout/dp-planner": "src/engine/layout/dp-planner.js",
+  "src/audit/report-schema.js|./output-findings": "src/audit/output-findings.js",
   "src/engine/layout/dp-planner.js|../core/canonical-hash": "src/engine/core/canonical-hash.js",
   "src/engine/layout/dp-planner.js|../core/gematria": "src/engine/core/gematria.js",
   "src/engine/layout/dp-planner.js|../core/h3-contract": "src/engine/core/h3-contract.js",
@@ -592,7 +593,7 @@ function boot() {
   const mount = document.getElementById('app');
   if (!mount) return;
   injectPageBaseCss();
-  const ASSET_VERSION = '2026-12-02-d18'; // cache-busting: מנע גרסה מיושנת מהמטמון אחרי פריסה
+  const ASSET_VERSION = '2026-12-02-d19'; // cache-busting: מנע גרסה מיושנת מהמטמון אחרי פריסה
   // **S5.2:** התעבורה מקבלת מפעל () => new Worker(url) במקום מופע קיים —
   // cancel/קריסה (terminate) נטרלו בעבר את המנוע לצמיתות; עכשיו הפוסט הבא
   // בונה מופע חדש מאותו URL (כולל ?v=). בלי זה כל בקשה אחרי ביטול הוחברה
@@ -731,11 +732,15 @@ function boot() {
       }
     } catch (e) { /* ספריית השערים לא זמינה — שערים טקסטואליים, מתועד */ }
     return app.applyLegacyDefaults(imported, { source: 'boot', retypeset: false })
-      .then(() => {
+      .then((res) => {
+        if (res && res.applied === false && res.reason === 'project-already-opened') return;
         // אישור גלוי שהאתחול הושלם (S6.2 תיקון D).
         app.status.setNotice('ברירות המחדל הוחלו — גופנים, שערים וכותרות.');
       });
   }).then(() => {
+    // **D-176 (BOOT-RACE-01):** אם המשתמש כבר פתח פרויקט ZIP לפני סיום העלייה,
+    // אין לדרוס את הגדרות הפרויקט בשחזור localStorage או בעימוד כפול.
+    if (typeof app.hasOpenedProject === 'function' && app.hasOpenedProject()) return;
     // **S6.1 (פער 2 — SRS §17.1):** אחרי החלת ברירות המחדל (הבסיס) — שחזור
     // ההפרש השמור של המשתמש (אם קיים) לפני עימוד האתחול. כך ברירות המחדל
     // מוחלות תמיד (כלל הברזל) ובחירות המשתמש שורדות ריענון (SRS §17.1).
@@ -744,6 +749,7 @@ function boot() {
       app.status.setNotice(`הוחלו ${restored.restored} הגדרות שמורות מהסשן הקודם.`);
     }
   }).then(() => {
+    if (typeof app.hasOpenedProject === 'function' && app.hasOpenedProject()) return;
     // **D-10 / X-20:** פתיחת העורך — empty (ברירת המחדל, כמו היום) או sample:
     // מסמך הבדיקה הקבוע נטען ומתעמד מיד בעלייה (פעולת מסמך מפורשת — נתיב F-06).
     if (String(app.getSettings()['editor-startup']) === 'sample' && !(app.getText() || '').trim()) {
@@ -1037,6 +1043,10 @@ function createApp(doc, opts = {}) {
       }
       // נכסי התמונה קודם — העימוד שאחרי ההחלה צריך אותם ב-resolver
       const assetsRes = setDocumentAssets(res.docAssets || []);
+      // **D-176 (BOOT-RACE-01):** סימון שפרויקט נפתח במפורש — מונע מברירות האתחול
+      // המאוחרות או משחזור localStorage לדרוס את הגדרות הפרויקט שנפתח.
+      userOpenedProject = true;
+      pendingResetView = true;
       // הגדרות: מיזוג מלא דרך project-io כבר בוצע ב-Worker; כאן החלה ישירה
       // (settings שהתקבלו כבר merged+migrated — mergeWithDefaults רץ שם)
       for (const [k, v] of Object.entries(res.settings || {})) settings[k] = v;
@@ -1083,6 +1093,8 @@ function createApp(doc, opts = {}) {
       return false;
     }
   }
+  let userOpenedProject = false; // **D-176 (BOOT-RACE-01)**
+  let pendingResetView = true;   // **D-184 (E-07-ZOOM-RESET):** איפוס זום/גלילה רק במסמך חדש באמת
   let caretMapObj = null;
   let lightDirty = false, heavyDirty = false;
   let typesetGen = 0; // **S5.2 (5):** דור עימוד — מונה תוצאות שהושלמו; חוזה: st.gen (אודיט חי בוחן שינוי)
@@ -1123,6 +1135,7 @@ function createApp(doc, opts = {}) {
    * גרסה ישנה או פורמט שהשתנה) מושמט **לבדו** ואינו מגיע למנוע; אין דחיית
    * המטען כולו ואין החלה שקטה של ערך פגום. ההשמטות מדווחות בגלוי (פס המצב). */
   function restorePersistedSettings() {
+    if (userOpenedProject) return { restored: 0, skipped: [], reason: 'project-already-opened' };
     if (!persist) return { restored: 0, skipped: [] };
     const diff = persist.load();
     if (!diff) return { restored: 0, skipped: [] };
@@ -1292,6 +1305,13 @@ function createApp(doc, opts = {}) {
    * @param {{source?:string, retypeset?:boolean}} [opts2] - panel: כן עימוד; boot: עימוד רק אם יש טקסט
    */
   async function applyLegacyDefaults(imported, opts2 = {}) {
+    // **D-176 (BOOT-RACE-01):** אם פרויקט נפתח כבר לפני סיום העלייה, אין לדרוס
+    // את הגדרותיו בברירות העלייה — נלכד רק בסיס האתחול ונטענים גופני הפרויקט.
+    if (opts2.source === 'boot' && userOpenedProject) {
+      if (settingsBaseline == null) settingsBaseline = { ...getDefaultSettings(), ...(imported || {}) };
+      await loadFontsForCurrentSettings();
+      return { applied: false, reason: 'project-already-opened' };
+    }
     // **F-07 (AC-X8 — «השינוי מוצהר לפני שהוא קורה»):** החלפת ערכת סגנון / ברירות
     // המקור מהלוח דורסת עד ~250 הגדרות. הגדרות שהמשתמש שינה בעצמו (שונות מבסיס
     // האתחול) ושהערכה תחליף — נמנות לפני ההחלה, ונדרש אישור (opts.confirmAction;
@@ -1701,6 +1721,7 @@ function createApp(doc, opts = {}) {
   /** פעולות מסמך מפורשות — הדבקה / ייבוא TXT / פתיחה. פעולה שלמה ⇒ עימוד מיידי. */
   function onDocumentAction(action, payload) {
     if (action === 'clear') {
+      pendingResetView = true;
       // **S6.0 (R8-M1 — ספר רפאים):** ביטול עימוד ממריץ לפני הניקוי —
       // בעבר תוצאה שהגיעה אחרי הניקוי "החייתה" את המסמך שנמחק (עמודים
       // מוצגים מול עורך ריק; ייצוא רץ על טקסט ריק).
@@ -1726,6 +1747,7 @@ function createApp(doc, opts = {}) {
       return;
     }
     if (action === 'paste' || action === 'import-txt' || action === 'open' || action === 'insert-text') {
+      if (action === 'open' || action === 'import-txt') pendingResetView = true;
       text = String(payload != null ? payload : '');
       // insert-text (D-121): הטקסט כבר הוזרק לעורך במקום הסמן — רק סנכרון.
       if (action !== 'insert-text') editor.setText(text);
@@ -2318,10 +2340,11 @@ function createApp(doc, opts = {}) {
     // זהות מקור (DocumentModel) — לא גיאומטריה; אין עימוד ואין מדידה כאן.
     const pages = canonicalPages();
     caretMapObj = buildCaretMap(text, result.tokens, pages);
-    // **פרוסה 3 (§2.1–§2.3):** התצוגה מחוברת ל-PageModel בפרופיל המאוחד —
-    // profile=unified כשהתוצאה ממנוע ה-DP ומודל קיים; legacy ממשיך ברנדרר
-    // הישן (מצב תעבור מפורש עד שלב 9). ברירת המחדל החיה אינה משתנה.
-    preview.setResult(result, settings, { pageModel: pageModelObj, profile: engineProfile });
+    // **פרוסה 3 (§2.1–§2.3) + D-184 (E-07-ZOOM-RESET):** התצוגה מחוברת ל-PageModel;
+    // שמירת זום ועוגן גלילה בעימוד חוזר (⚡) של אותו מסמך — איפוס ל-100% רק במסמך חדש באמת.
+    const keepView = !pendingResetView;
+    pendingResetView = false;
+    preview.setResult(result, settings, { keepView, pageModel: pageModelObj, profile: engineProfile });
     testing.setResult(result, { pageModel: pageModelObj, profile: engineProfile });
     scheduleBackgroundRecommendations(); // **B-01 (D-134):** תצוגה מיידית + חישוב ברקע/ידני בלי לחסום עימוד
     // מפת שבירות עמודים לעורך (⏎ — תצוגה בלבד, F-01) — מהמקור הקנוני (9c.3)
@@ -2539,6 +2562,7 @@ function createApp(doc, opts = {}) {
     scheduleLightRefresh, activateFinding, saveTemplateJson, loadTemplateJson, buildDebugJson,
     importDocxFile, applyRecommendation, // **S11:** ייבוא DOCX + החלת המלצות
     openProjectZipFile, // **29.11 (§7.4.1):** פתיחת פרויקט ZIP (מסמך+הגדרות+הרחבות+תמונות)
+    hasOpenedProject: () => userOpenedProject, // **D-176 (BOOT-RACE-01)**
     exportRequest: onExportRequest, // **S12:** ייצוא (html/pdf/zip) — קריאה בלבד
     refreshFontCatalog: (families) => { // **03.11 + ‏D-05:** הבוררים מקבלים את הספרייה המוטמעת + הגופנים המקומיים
       catalogFontFamilies = Array.isArray(families) ? families.slice() : [];
@@ -2691,12 +2715,11 @@ const registry = [
   // הצד והמפרידים), h7=side_note ⇒ side-note. בעבר כולן full-width — ואז כותרת
   // שנמדדה ב-674px הוצבה בטור 270px (גלישה/חפיפה — דיווח משתמש 3).
   ...[0, 1, 2, 3, 4, 5, 6, 7].flatMap(h => [
-    K(`heading-${h}-mode`, 'enum', h === 7 ? 'side-note' : h >= 4 ? 'regular' : h === 3 ? 'full-width' : 'new-page', P.HEADINGS, `sel-h${h}-mode`, ['layout/headings-escort'], `fx:h${h}-mode`, { enum: ['full-width', 'regular', 'side-note', 'new-page', 'sub-shaar'], note: 'D-07 (X-14): sub-shaar = «שער משנה נפרד» — עמוד שער לפני הכותרת, והכותרת עצמה אינה זורמת לגוף (כמו שער החלק של H1)' }),
-    K(`heading-${h}-font`, 'font', ['AlphaBlack', 'Lia Sgula', 'AlphaBlack', 'Alpha', 'Alpha', 'AlphaLight', 'Noto Serif Hebrew', 'Hadassah Friedlaender'][h], P.HEADINGS, `sel-h${h}-font`, ['typography/measure-api'], `fx:h${h}-font`),
-    // **S73 (צבע פר-גופן):** צבע כל רמת כותרת — ברירת מחדל שחורה ללא יוצא
-    // מן הכלל (בקשת משתמש). נצרך בשני המקרנים וב-dom-renderer (תצוגה=ייצוא).
-    K(`heading-${h}-color`, 'color', '#000000', P.HEADINGS, `inp-h${h}-color`, ['core/materialize', 'output/dom-renderer'], `fx:h${h}-color`),
-    K(`heading-${h}-size-pt`, 'number', [26, 50, 17, 13.5, 12.5, 11.5, 10.5, 6][h], P.HEADINGS, `rng-h${h}-size`, ['typography/measure-api'], `fx:h${h}-size`, { min: 5, max: 72 }),
+    K(`heading-${h}-mode`, 'enum', h === 7 ? 'side-note' : h >= 4 ? 'regular' : h === 3 ? 'full-width' : 'new-page', P.HEADINGS, `sel-h${h}-mode`, ['layout/headings-escort'], `fx:h${h}-mode`, { enum: ['full-width', 'regular', 'side-note', 'new-page', 'sub-shaar'], note: h === 7 ? 'D-181 (E-07-H7-INLINE): ברירת המחדל side-note (הערת-צד); בחירה ב-regular מציבה את H7 ככותרת בתוך הטור' : 'D-07 (X-14): sub-shaar = «שער משנה נפרד» — עמוד שער לפני הכותרת, והכותרת עצמה אינה זורמת לגוף (כמו שער החלק של H1)' }),
+    K(`heading-${h}-font`, 'font', ['AlphaBlack', 'Lia Sgula', 'AlphaBlack', 'Alpha', 'Alpha', 'AlphaLight', 'Noto Serif Hebrew', 'Hadassah Friedlaender'][h], P.HEADINGS, `sel-h${h}-font`, ['typography/measure-api', 'layout/notes-model'], `fx:h${h}-font`),
+    // **S73 (צבע פר-גופן) + D-173:** H1 הוא שער-חלק בלבד (אין שורת כותרת H1 בגוף) ⇒ control=null.
+    K(`heading-${h}-color`, 'color', '#000000', P.HEADINGS, h === 1 ? null : `inp-h${h}-color`, ['core/materialize', 'output/dom-renderer'], h === 1 ? null : `fx:h${h}-color`, h === 1 ? { internal: true, note: 'D-173: מוסתר בלוח — H1 מוצג כשער-חלק בלבד (ללא שורת כותרת בגוף); המפתח נשמר לתאימות ייבוא' } : {}),
+    K(`heading-${h}-size-pt`, 'number', [26, 50, 17, 13.5, 12.5, 11.5, 10.5, 6][h], P.HEADINGS, `rng-h${h}-size`, ['typography/measure-api', 'layout/notes-model'], `fx:h${h}-size`, { min: 5, max: 72 }),
   ]),
   // **D-09 (H-2, G-5):** «סימן» — הפעלה, איפוס, גופן וגודל נפרדים. עד כאן נקראו
   // מ-_imudRaw בלבד (h2-auto-siman, h2-reset-siman, f-siman, s-siman); ברירות המחדל
@@ -2710,7 +2733,7 @@ const registry = [
   K('siman-orn-position', 'enum', 'above', P.ORNAMENTS, 'sel-siman-orn-pos', ['layout/structural-stamps', 'layout/dp-planner', 'layout/page-templates'], 'fx:siman-orn-pos', { enum: ['above', 'sides', 'above-below'], note: 'D-152: מעל השורה / משני צדיה / מעל ומתחת (מתחת מוריד את הכותרת ואת ראש הטורים בגובה העיטור)' }),
   K('siman-size-pt', 'number', 20, P.HEADINGS, 'rng-siman-size', ['layout/structural-stamps'], 'fx:siman-size', { min: 8, max: 40, note: 'D-09 / H-2: גודל «סימן» (pt) — s-siman של המקור; הפס בגובה קבוע 36px' }),
   // D-45→D-54: h2-orn-scope חזר בסעיף העיטורים להלן עם מנגנום חי (S8).
-  K('hdr-h1-title-mode', 'enum', 'main', P.HEADERS, 'sel-hdr-h1-mode', ['decoration/headers-builder'], 'fx:hdr-h1-mode', { enum: ['main', 'full'], note: 'K-8: main כברירת מחדל + toggle' }),
+  K('hdr-h1-title-mode', 'enum', 'main', P.HEADERS, null, ['decoration/headers-builder'], null, { internal: true, enum: ['main', 'full'], note: 'D-173: מוסתר בלוח — H1 מוצג כשער-חלק בלבד (ctx.h1 ריק בכותרת העליונה); המפתח נשמר לתאימות ייבוא' }),
 
   // ---- כותרות עליונות (HEADERS) ----
   // **S9 (D-61):** עצמאות מלאה 3×2 (REQ-HDR-01) — לכל סלוט: מקור/יישור/גופן/גודל/רוחב%/טקסט־מותאם.
@@ -2830,14 +2853,14 @@ const registry = [
   K('balance-profile', 'enum', 'current', P.QUALITY, 'sel-balance-profile', ['layout/balancing', 'ui/app-shell'], 'fx:balance-profile', { enum: ['current', 'spec-85-120', 'custom'], note: 'D-10 / X-07: פרופיל טווחי האיזון. current = מפתחות aq-* כמו היום (95–105/97–103); spec-85-120 = טווחי המפרט — מילים 85–120%, אותיות 98–102%, כותרות 80–150% (חירום 125% ממומש בהכלה הקיימת: clamp+כיווץ); custom = מפתחות aq-* כפי שהוגדרו ידנית' }),
   K('aq-word-spacing-min', 'number', 0.95, P.QUALITY, 'rng-aq-ws-min', ['layout/balancing'], 'fx:aq-ws-min', { min: 0.8, max: 1 }),
   K('aq-word-spacing-max', 'number', 1.05, P.QUALITY, 'rng-aq-ws-max', ['layout/balancing'], 'fx:aq-ws-max', { min: 1, max: 1.2 }),
-  K('aq-letter-spacing-min', 'number', 0.97, P.QUALITY, 'rng-aq-ls-min', ['layout/balancing'], 'fx:aq-ls-min'),
-  K('aq-letter-spacing-max', 'number', 1.03, P.QUALITY, 'rng-aq-ls-max', ['layout/balancing'], 'fx:aq-ls-max'),
-  K('aq-heading-spacing-min', 'number', 0.95, P.QUALITY, 'rng-aq-hs-min', ['layout/balancing'], 'fx:aq-hs-min'),
-  K('aq-heading-spacing-max', 'number', 1.05, P.QUALITY, 'rng-aq-hs-max', ['layout/balancing'], 'fx:aq-hs-max'),
-  K('aq-shared-load', 'bool', true, P.QUALITY, 'chk-aq-shared', ['layout/balancing'], 'fx:aq-shared'),
-  K('aq-stretch-to-bottom', 'bool', true, P.QUALITY, 'chk-aq-stretch', ['layout/balancing'], 'fx:aq-stretch', { note: 'clamp overshoot 20px (REQ-BAL-07)' }),
-  K('aq-overshoot-clamp-px', 'number', 20, P.QUALITY, 'rng-aq-clamp', ['layout/balancing'], 'fx:aq-clamp', { min: 0, max: 60 }),
-  K('aq-compress-first', 'bool', true, P.QUALITY, 'chk-aq-compress', ['layout/balancing'], 'fx:aq-compress'),
+  K('aq-letter-spacing-min', 'number', 0.97, P.QUALITY, null, ['layout/balancing'], null, { internal: true, note: 'D-173: מוסתר בלוח — מסלול AQ הרב-שכבתי אינו פעיל בפרופיל IMUD המאוחד (balancing.js:389); נשמר לתאימות ייבוא' }),
+  K('aq-letter-spacing-max', 'number', 1.03, P.QUALITY, null, ['layout/balancing'], null, { internal: true, note: 'D-173: מוסתר בלוח — מסלול AQ הרב-שכבתי אינו פעיל בפרופיל IMUD המאוחד; נשמר לתאימות ייבוא' }),
+  K('aq-heading-spacing-min', 'number', 0.95, P.QUALITY, null, ['layout/balancing'], null, { internal: true, note: 'D-173: מוסתר בלוח — מסלול AQ הרב-שכבתי אינו פעיל בפרופיל IMUD המאוחד; נשמר לתאימות ייבוא' }),
+  K('aq-heading-spacing-max', 'number', 1.05, P.QUALITY, null, ['layout/balancing'], null, { internal: true, note: 'D-173: מוסתר בלוח — מסלול AQ הרב-שכבתי אינו פעיל בפרופיל IMUD המאוחד; נשמר לתאימות ייבוא' }),
+  K('aq-shared-load', 'bool', true, P.QUALITY, null, ['layout/balancing'], null, { internal: true, note: 'D-173: מוסתר בלוח — מסלול AQ הרב-שכבתי אינו פעיל בפרופיל IMUD המאוחד; נשמר לתאימות ייבוא' }),
+  K('aq-stretch-to-bottom', 'bool', true, P.QUALITY, 'chk-aq-stretch', ['layout/balancing'], 'fx:aq-stretch', { note: 'מתיחת זנב הטור עד תחתית העמוד (REQ-BAL-07)' }),
+  K('aq-overshoot-clamp-px', 'number', 20, P.QUALITY, null, ['layout/balancing'], null, { internal: true, min: 0, max: 60, note: 'D-173: מוסתר בלוח — מסלול AQ הרב-שכבתי אינו פעיל בפרופיל IMUD המאוחד; נשמר לתאימות ייבוא' }),
+  K('aq-compress-first', 'bool', true, P.QUALITY, 'chk-aq-compress', ['layout/balancing'], 'fx:aq-compress', { note: 'כיווץ בטיחות כשטור חורג מהקיבולת (balancing.js:438)' }),
 
   // ---- עיטורים (ORNAMENTS) ---- **S8 (D-54): מפתחות העיטורים חוזרים עם מנגנון חי + בדיקת אפקט**
   // (D-45 הסיר אותם עד שיהיה מנגנום; כעת כל אחד נצרך בפועל בפאס העיטורים L5).
@@ -2871,20 +2894,19 @@ const registry = [
   // רמות 3–6 זורמות אינליין מתחת לכותרת ההורה («כותרת – עמוד» מופרדות במקצוע)
   // — כמו הייחוס. רמות 1–2 (חלק/פרק) שומרות שורה משלהן. רמה 7 מוסתרת.
   ...[1, 2, 3, 4, 5, 6, 7].flatMap(lvl => [
-    K(`toc-level-${lvl}-show`, 'bool', lvl <= 6, P.TOC, `chk-toc-l${lvl}`, ['decoration/toc-builder'], `fx:toc-l${lvl}`),
-    K(`toc-level-${lvl}-inline`, 'bool', lvl >= 3 && lvl <= 6, P.TOC, `chk-toc-l${lvl}-inline`, ['decoration/toc-builder'], `fx:toc-l${lvl}-inline`),
+    K(`toc-level-${lvl}-show`, 'bool', lvl <= 6, P.TOC, lvl === 7 ? null : `chk-toc-l${lvl}`, ['decoration/toc-builder'], lvl === 7 ? null : `fx:toc-l${lvl}`, lvl === 7 ? { internal: true, note: 'D-173: מוסתר בלוח — תוכן-עניינים כללי 1–6 ומפורט 2–6 (רמה 7 מסוננת תמידית); נשמר לתאימות ייבוא' } : {}),
+    K(`toc-level-${lvl}-inline`, 'bool', lvl >= 3 && lvl <= 6, P.TOC, lvl === 7 ? null : `chk-toc-l${lvl}-inline`, ['decoration/toc-builder'], lvl === 7 ? null : `fx:toc-l${lvl}-inline`, lvl === 7 ? { internal: true, note: 'D-173: מוסתר בלוח — רמה 7 מסוננת תמידית מתוכן העניינים; נשמר לתאימות ייבוא' } : {}),
     // **C-09 / D-131:** גודל שורת התוכן לפי רמה (s-gtoc-N / s-dtoc-N של המקור) — עד כאן מ-_imudRaw בלבד
-    K(`toc-general-level-${lvl}-size-pt`, 'number', [12, 11, 10.5, 10.5, 10.5, 10.5, 8.8][lvl - 1], P.TOC, `rng-gtoc-l${lvl}-size`, ['decoration/toc-builder', 'layout/dp-planner'], `fx:gtoc-l${lvl}-size`, { min: 6, max: 24 }),
-    K(`toc-detail-level-${lvl}-size-pt`, 'number', [12, 11, 10.5, 10.5, 10.5, 10.5, 8.8][lvl - 1], P.TOC, `rng-dtoc-l${lvl}-size`, ['decoration/toc-builder', 'layout/dp-planner'], `fx:dtoc-l${lvl}-size`, { min: 6, max: 24 }),
+    K(`toc-general-level-${lvl}-size-pt`, 'number', [12, 11, 10.5, 10.5, 10.5, 10.5, 8.8][lvl - 1], P.TOC, lvl === 7 ? null : `rng-gtoc-l${lvl}-size`, ['decoration/toc-builder', 'layout/dp-planner'], lvl === 7 ? null : `fx:gtoc-l${lvl}-size`, { min: 6, max: 24, ...(lvl === 7 ? { internal: true, note: 'D-173: מוסתר בלוח — תוכן כללי כולל רמות 1–6 בלבד; נשמר לתאימות ייבוא' } : {}) }),
+    K(`toc-detail-level-${lvl}-size-pt`, 'number', [12, 11, 10.5, 10.5, 10.5, 10.5, 8.8][lvl - 1], P.TOC, (lvl === 1 || lvl === 7) ? null : `rng-dtoc-l${lvl}-size`, ['decoration/toc-builder', 'layout/dp-planner'], (lvl === 1 || lvl === 7) ? null : `fx:dtoc-l${lvl}-size`, { min: 6, max: 24, ...((lvl === 1 || lvl === 7) ? { internal: true, note: `D-173: מוסתר בלוח — תוכן מפורט כולל רמות 2–6 בלבד (רמה ${lvl} מסוננת); נשמר לתאימות ייבוא` } : {}) }),
     // **D-11 (T-5):** גופן שורת התוכן לכל רמה — הגדרה נפרדת מגופן הכותרת. ריק = ירושה
     // מכוונת (D-119) מ-heading-N-font, כמו היום ⇒ ברירת המחדל זהה-פלט. נצרך דרך
     // tocLevelFamily (decoration/toc-builder) — מקור יחיד לבונה ולמחתים.
-    K(`toc-general-level-${lvl}-font`, 'font', '', P.TOC, `sel-gtoc-l${lvl}-font`, ['decoration/toc-builder'], `fx:gtoc-l${lvl}-font`, { note: `D-11 / T-5: ריק = גופן הכותרת ברמה ${lvl} (heading-${lvl}-font), כמו היום` }),
-    K(`toc-detail-level-${lvl}-font`, 'font', '', P.TOC, `sel-dtoc-l${lvl}-font`, ['decoration/toc-builder'], `fx:dtoc-l${lvl}-font`, { note: `D-11 / T-5: ריק = גופן הכותרת ברמה ${lvl} (heading-${lvl}-font), כמו היום` }),
+    K(`toc-general-level-${lvl}-font`, 'font', '', P.TOC, lvl === 7 ? null : `sel-gtoc-l${lvl}-font`, ['decoration/toc-builder'], lvl === 7 ? null : `fx:gtoc-l${lvl}-font`, { ...(lvl === 7 ? { internal: true } : {}), note: lvl === 7 ? 'D-173: מוסתר בלוח — תוכן כללי כולל רמות 1–6 בלבד; נשמר לתאימות ייבוא' : `D-11 / T-5: ריק = גופן הכותרת ברמה ${lvl} (heading-${lvl}-font), כמו היום` }),
+    K(`toc-detail-level-${lvl}-font`, 'font', '', P.TOC, (lvl === 1 || lvl === 7) ? null : `sel-dtoc-l${lvl}-font`, ['decoration/toc-builder'], (lvl === 1 || lvl === 7) ? null : `fx:dtoc-l${lvl}-font`, { ...((lvl === 1 || lvl === 7) ? { internal: true } : {}), note: (lvl === 1 || lvl === 7) ? `D-173: מוסתר בלוח — תוכן מפורט כולל רמות 2–6 בלבד (רמה ${lvl} מסוננת); נשמר לתאימות ייבוא` : `D-11 / T-5: ריק = גופן הכותרת ברמה ${lvl} (heading-${lvl}-font), כמו היום` }),
   ]),
   // **D-11 (T-5) + D-154:** סגנון כותרת עמודי התוכן («תוכן עניינים כללי/מפורט») — «כמו H2»
-  // כברירת מחדל: גופן ריק = גופן ה-H2, ‏17pt. הדגשה — אין מפתח: מקרין ה-PDF אינו מצייר
-  // bold (BOLD-PDF-01, E-08); הדגשה נבחרת דרך משפחה מודגשת.
+  // כברירת מחדל: גופן ריק = גופן ה-H2, ‏17pt.
   K('toc-title-font', 'font', '', P.TOC, 'sel-toc-title-font', ['decoration/toc-builder'], 'fx:toc-title-font', { note: 'D-11 / D-154: ריק = כמו H2 (heading-2-font). עד D-154 — גופן הגוף' }),
   K('toc-title-size-pt', 'number', 17, P.TOC, 'rng-toc-title-size', ['decoration/toc-builder'], 'fx:toc-title-size', { min: 8, max: 48, note: 'D-11 / D-154: גודל כותרת עמודי התוכן (pt); 17 = גודל ה-H2' }),
 
@@ -2893,7 +2915,7 @@ const registry = [
   K('background-opacity', 'number', 1, P.THEMES, 'rng-bg-opacity', ['output/dom-renderer'], 'fx:bg-opacity', { min: 0, max: 1, step: 0.05, note: 'נצרך בפועל: rgba() על background-color (תיקון P0-5 — בעבר נכתב לתכונת CSS בלתי קיימת)' }),
   K('theme-set-id', 'string', 'default', P.THEMES, 'sel-theme-set', ['decoration/page-decorations', 'decoration/shaar-pages'], 'fx:theme-set', { note: 'REQ-ORN-06: הפעלת ערכה מפעילה את שלושת השערים (F-10) דרך theme-sets.activateThemeSet' }),
   K('imud-theme-set', 'number', 40, P.THEMES, 'rng-imud-theme-set', ['ui/browser-entry'], 'fx:imud-theme-set', { min: 0, max: 99, note: 'C-09/D-131: מספר ערכת השערים שנטענת בעלייה (active-theme-select של המקור = json_theme_40). 0 = בלי ערכה. עד כאן נקרא מ-_imudRaw בייבוא שבכל עלייה' }),
-  K('show-shaar-sub', 'bool', true, P.THEMES, 'chk-show-shaar-sub', ['decoration/shaar-pages', 'decoration/theme-sets'], 'fx:show-shaar-sub', { note: 'U-C2: "הצג שער משנה" — עמודי שער־משנה לפני כל פתיחת חלק' }),
+  K('show-shaar-sub', 'bool', true, P.THEMES, null, ['decoration/shaar-pages', 'decoration/theme-sets'], null, { internal: true, note: 'D-173: מוסתר בלוח — כפיל של shaar-sub-enabled (קצר-מעגל ב-shaar-pages.js:45); נשמר לתאימות ייבוא' }),
   K('shaar-main-image', 'string', '', P.THEMES, 'inp-shaar-main-img', ['decoration/page-decorations', 'decoration/shaar-pages'], 'fx:shaar-main-img'),
   K('shaar-sub-image', 'string', '', P.THEMES, 'inp-shaar-sub-img', ['decoration/page-decorations'], 'fx:shaar-sub-img'),
   K('shaar-back-enabled', 'bool', true, P.THEMES, 'chk-shaar-back', ['decoration/page-decorations', 'decoration/shaar-pages'], 'fx:shaar-back', { note: 'PT-03: 4 מקטעים עצמאיים; כיבוי ראשי מבטל את כולם' }),
@@ -2942,7 +2964,7 @@ const registry = [
   K('imud-orn-bottom', 'string', '', P.ORNAMENTS, 'inp-imud-orn-bottom', ['decoration/ornament-plan'], 'fx:imud-orn-bottom', { note: 'עיטור תחתון לסימן H2 — עיצוב IMUD; דורש h2-orn-bottom=image' }),
   K('imud-orn-side', 'string', '', P.ORNAMENTS, 'inp-imud-orn-side', ['decoration/ornament-plan'], 'fx:imud-orn-side', { note: 'עיטור צדדי (H2/H3) — עיצורי IMUD; דורש h2-orn-side/h3-side-orn=image' }),
   K('imud-chapter-end', 'string', '', P.ORNAMENTS, 'inp-imud-chapter-end', ['decoration/ornament-plan'], 'fx:imud-chapter-end', { note: 'עיטור סיום־פרק — עיצוב IMUD; דורש chapter-end-ornament=image' }),
-  K('imud-divider', 'string', 'spear', P.ORNAMENTS, 'inp-imud-divider', ['decoration/ornament-plan'], 'fx:imud-divider', { note: 'מפריד סעיפים מעוצב (323 עיצובים) — משמש מפרידי שער/כותרות במצב תמונה' }),
+  K('imud-divider', 'string', 'spear', P.ORNAMENTS, null, ['decoration/ornament-plan'], null, { internal: true, note: 'D-173: מוסתר בלוח — מפרידי כותרות/שער נוצרים תמיד כקו וקטורי (ornament-plan.js:344/382); נשמר לתאימות ייבוא' }),
   K('imud-book-title', 'string', '', P.THEMES, 'inp-imud-book-title', ['output/dom-renderer'], 'fx:imud-book-title', { note: 'כותרת הספר בשער (עקיפת מטא-נתוני המסמך אם הוגדר)' }),
   K('imud-book-subtitle', 'string', '', P.THEMES, 'inp-imud-book-subtitle', ['output/dom-renderer'], 'fx:imud-book-subtitle', { note: 'כותרת־משנה בשער' }),
   // **9b.5 (D-107 + F-9a-8):** ארבעת מקטעי השער האחורי — שדות בעלי משמעות עם
@@ -3042,8 +3064,11 @@ const registry = [
   const ids = new Set(), controls = new Set();
   for (const r of registry) {
     if (ids.has(r.id)) throw new Error(`duplicate key ${r.id}`);
-    if (controls.has(r.control)) throw new Error(`duplicate control ${r.control}`);
-    ids.add(r.id); controls.add(r.control);
+    ids.add(r.id);
+    if (r.control != null) {
+      if (controls.has(r.control)) throw new Error(`duplicate control ${r.control}`);
+      controls.add(r.control);
+    }
   }
 })();
 
@@ -6972,20 +6997,6 @@ const BINDINGS = [
     "note": null
   },
   {
-    "id": "heading-1-color",
-    "control": "inp-h1-color",
-    "panel": "כותרות 0–7",
-    "panelKey": "HEADINGS",
-    "labelHe": "כותרת 1 — צבע",
-    "type": "color",
-    "def": "#000000",
-    "enum": null,
-    "min": null,
-    "max": null,
-    "step": null,
-    "note": null
-  },
-  {
     "id": "heading-1-size-pt",
     "control": "rng-h1-size",
     "panel": "כותרות 0–7",
@@ -7327,7 +7338,7 @@ const BINDINGS = [
     "min": null,
     "max": null,
     "step": null,
-    "note": "D-07 (X-14): sub-shaar = «שער משנה נפרד» — עמוד שער לפני הכותרת, והכותרת עצמה אינה זורמת לגוף (כמו שער החלק של H1)"
+    "note": "D-181 (E-07-H7-INLINE): ברירת המחדל side-note (הערת-צד); בחירה ב-regular מציבה את H7 ככותרת בתוך הטור"
   },
   {
     "id": "heading-7-font",
@@ -7464,23 +7475,6 @@ const BINDINGS = [
     "max": 40,
     "step": null,
     "note": "D-09 / H-2: גודל «סימן» (pt) — s-siman של המקור; הפס בגובה קבוע 36px"
-  },
-  {
-    "id": "hdr-h1-title-mode",
-    "control": "sel-hdr-h1-mode",
-    "panel": "כותרות עליונות",
-    "panelKey": "HEADERS",
-    "labelHe": "אופן כותרת H1 בכותרת עליונה",
-    "type": "enum",
-    "def": "main",
-    "enum": [
-      "main",
-      "full"
-    ],
-    "min": null,
-    "max": null,
-    "step": null,
-    "note": "K-8: main כברירת מחדל + toggle"
   },
   {
     "id": "header-enabled",
@@ -8920,76 +8914,6 @@ const BINDINGS = [
     "note": null
   },
   {
-    "id": "aq-letter-spacing-min",
-    "control": "rng-aq-ls-min",
-    "panel": "איכות עימוד",
-    "panelKey": "QUALITY",
-    "labelHe": "AQ — ריווח אותיות מזערי",
-    "type": "number",
-    "def": 0.97,
-    "enum": null,
-    "min": null,
-    "max": null,
-    "step": null,
-    "note": null
-  },
-  {
-    "id": "aq-letter-spacing-max",
-    "control": "rng-aq-ls-max",
-    "panel": "איכות עימוד",
-    "panelKey": "QUALITY",
-    "labelHe": "AQ — ריווח אותיות מקסימלי",
-    "type": "number",
-    "def": 1.03,
-    "enum": null,
-    "min": null,
-    "max": null,
-    "step": null,
-    "note": null
-  },
-  {
-    "id": "aq-heading-spacing-min",
-    "control": "rng-aq-hs-min",
-    "panel": "איכות עימוד",
-    "panelKey": "QUALITY",
-    "labelHe": "AQ — ריווח כותרות מזערי",
-    "type": "number",
-    "def": 0.95,
-    "enum": null,
-    "min": null,
-    "max": null,
-    "step": null,
-    "note": null
-  },
-  {
-    "id": "aq-heading-spacing-max",
-    "control": "rng-aq-hs-max",
-    "panel": "איכות עימוד",
-    "panelKey": "QUALITY",
-    "labelHe": "AQ — ריווח כותרות מקסימלי",
-    "type": "number",
-    "def": 1.05,
-    "enum": null,
-    "min": null,
-    "max": null,
-    "step": null,
-    "note": null
-  },
-  {
-    "id": "aq-shared-load",
-    "control": "chk-aq-shared",
-    "panel": "איכות עימוד",
-    "panelKey": "QUALITY",
-    "labelHe": "AQ — עומס משותף",
-    "type": "bool",
-    "def": true,
-    "enum": null,
-    "min": null,
-    "max": null,
-    "step": null,
-    "note": null
-  },
-  {
     "id": "aq-stretch-to-bottom",
     "control": "chk-aq-stretch",
     "panel": "איכות עימוד",
@@ -9001,21 +8925,7 @@ const BINDINGS = [
     "min": null,
     "max": null,
     "step": null,
-    "note": "clamp overshoot 20px (REQ-BAL-07)"
-  },
-  {
-    "id": "aq-overshoot-clamp-px",
-    "control": "rng-aq-clamp",
-    "panel": "איכות עימוד",
-    "panelKey": "QUALITY",
-    "labelHe": "AQ — תקרת חריגה (px)",
-    "type": "number",
-    "def": 20,
-    "enum": null,
-    "min": 0,
-    "max": 60,
-    "step": null,
-    "note": null
+    "note": "מתיחת זנב הטור עד תחתית העמוד (REQ-BAL-07)"
   },
   {
     "id": "aq-compress-first",
@@ -9029,7 +8939,7 @@ const BINDINGS = [
     "min": null,
     "max": null,
     "step": null,
-    "note": null
+    "note": "כיווץ בטיחות כשטור חורג מהקיבולת (balancing.js:438)"
   },
   {
     "id": "h2-orn-scope",
@@ -9403,39 +9313,11 @@ const BINDINGS = [
     "note": null
   },
   {
-    "id": "toc-detail-level-1-size-pt",
-    "control": "rng-dtoc-l1-size",
-    "panel": "תוכן העניינים",
-    "panelKey": "TOC",
-    "labelHe": "תוכן מפורט — רמה 1 — גודל שורה (pt)",
-    "type": "number",
-    "def": 12,
-    "enum": null,
-    "min": 6,
-    "max": 24,
-    "step": null,
-    "note": null
-  },
-  {
     "id": "toc-general-level-1-font",
     "control": "sel-gtoc-l1-font",
     "panel": "תוכן העניינים",
     "panelKey": "TOC",
     "labelHe": "תוכן כללי — רמה 1 — גופן שורה (ריק = גופן הכותרת)",
-    "type": "font",
-    "def": "",
-    "enum": null,
-    "min": null,
-    "max": null,
-    "step": null,
-    "note": "D-11 / T-5: ריק = גופן הכותרת ברמה 1 (heading-1-font), כמו היום"
-  },
-  {
-    "id": "toc-detail-level-1-font",
-    "control": "sel-dtoc-l1-font",
-    "panel": "תוכן העניינים",
-    "panelKey": "TOC",
-    "labelHe": "תוכן מפורט — רמה 1 — גופן שורה (ריק = גופן הכותרת)",
     "type": "font",
     "def": "",
     "enum": null,
@@ -9865,90 +9747,6 @@ const BINDINGS = [
     "note": "D-11 / T-5: ריק = גופן הכותרת ברמה 6 (heading-6-font), כמו היום"
   },
   {
-    "id": "toc-level-7-show",
-    "control": "chk-toc-l7",
-    "panel": "תוכן העניינים",
-    "panelKey": "TOC",
-    "labelHe": "רמת תוכן 7 — הצגה",
-    "type": "bool",
-    "def": false,
-    "enum": null,
-    "min": null,
-    "max": null,
-    "step": null,
-    "note": null
-  },
-  {
-    "id": "toc-level-7-inline",
-    "control": "chk-toc-l7-inline",
-    "panel": "תוכן העניינים",
-    "panelKey": "TOC",
-    "labelHe": "רמת תוכן 7 — שורה משורטטת (inline)",
-    "type": "bool",
-    "def": false,
-    "enum": null,
-    "min": null,
-    "max": null,
-    "step": null,
-    "note": null
-  },
-  {
-    "id": "toc-general-level-7-size-pt",
-    "control": "rng-gtoc-l7-size",
-    "panel": "תוכן העניינים",
-    "panelKey": "TOC",
-    "labelHe": "תוכן כללי — רמה 7 — גודל שורה (pt)",
-    "type": "number",
-    "def": 8.8,
-    "enum": null,
-    "min": 6,
-    "max": 24,
-    "step": null,
-    "note": null
-  },
-  {
-    "id": "toc-detail-level-7-size-pt",
-    "control": "rng-dtoc-l7-size",
-    "panel": "תוכן העניינים",
-    "panelKey": "TOC",
-    "labelHe": "תוכן מפורט — רמה 7 — גודל שורה (pt)",
-    "type": "number",
-    "def": 8.8,
-    "enum": null,
-    "min": 6,
-    "max": 24,
-    "step": null,
-    "note": null
-  },
-  {
-    "id": "toc-general-level-7-font",
-    "control": "sel-gtoc-l7-font",
-    "panel": "תוכן העניינים",
-    "panelKey": "TOC",
-    "labelHe": "תוכן כללי — רמה 7 — גופן שורה (ריק = גופן הכותרת)",
-    "type": "font",
-    "def": "",
-    "enum": null,
-    "min": null,
-    "max": null,
-    "step": null,
-    "note": "D-11 / T-5: ריק = גופן הכותרת ברמה 7 (heading-7-font), כמו היום"
-  },
-  {
-    "id": "toc-detail-level-7-font",
-    "control": "sel-dtoc-l7-font",
-    "panel": "תוכן העניינים",
-    "panelKey": "TOC",
-    "labelHe": "תוכן מפורט — רמה 7 — גופן שורה (ריק = גופן הכותרת)",
-    "type": "font",
-    "def": "",
-    "enum": null,
-    "min": null,
-    "max": null,
-    "step": null,
-    "note": "D-11 / T-5: ריק = גופן הכותרת ברמה 7 (heading-7-font), כמו היום"
-  },
-  {
     "id": "toc-title-font",
     "control": "sel-toc-title-font",
     "panel": "תוכן העניינים",
@@ -10031,20 +9829,6 @@ const BINDINGS = [
     "max": 99,
     "step": null,
     "note": "C-09/D-131: מספר ערכת השערים שנטענת בעלייה (active-theme-select של המקור = json_theme_40). 0 = בלי ערכה. עד כאן נקרא מ-_imudRaw בייבוא שבכל עלייה"
-  },
-  {
-    "id": "show-shaar-sub",
-    "control": "chk-show-shaar-sub",
-    "panel": "ערכות נושא, שערים ורקעים",
-    "panelKey": "THEMES",
-    "labelHe": "הצג שער משנה",
-    "type": "bool",
-    "def": true,
-    "enum": null,
-    "min": null,
-    "max": null,
-    "step": null,
-    "note": "U-C2: \"הצג שער משנה\" — עמודי שער־משנה לפני כל פתיחת חלק"
   },
   {
     "id": "shaar-main-image",
@@ -10611,20 +10395,6 @@ const BINDINGS = [
     "max": null,
     "step": null,
     "note": "עיטור סיום־פרק — עיצוב IMUD; דורש chapter-end-ornament=image"
-  },
-  {
-    "id": "imud-divider",
-    "control": "inp-imud-divider",
-    "panel": "עיטורים וגרפיקה",
-    "panelKey": "ORNAMENTS",
-    "labelHe": "מפריד מעוצב (IMUD)",
-    "type": "string",
-    "def": "spear",
-    "enum": null,
-    "min": null,
-    "max": null,
-    "step": null,
-    "note": "מפריד סעיפים מעוצב (323 עיצובים) — משמש מפרידי שער/כותרות במצב תמונה"
   },
   {
     "id": "imud-book-title",
@@ -12112,8 +11882,9 @@ function parseCustomPageTypes(json) {
       background: typeof d.background === 'string' ? d.background : null,
       boxes: normBoxes.map(b => ({
         text: String(b.text || ''), x: Number(b.x), y: Number(b.y), w: Number(b.w), h: Number(b.h),
-        // **D-14:** צבע ומסגרת + גודל בנקודות — עוברים להקרנה בשלמותם
-        sizePt: b.sizePt, color: b.color, fill: b.fill, frame: b.frame
+        // **D-14 / D-184 (E-07-METAKEY-BOX):** צבע ומסגרת + גודל בנקודות + metaKey — עוברים להקרנה בשלמותם
+        sizePt: b.sizePt, color: b.color, fill: b.fill, frame: b.frame,
+        ...(typeof b.metaKey === 'string' && b.metaKey.trim() ? { metaKey: b.metaKey.trim() } : {})
       })),
       images: images.map(im => ({ src: String(im.src), x: Number(im.x), y: Number(im.y), w: Number(im.w), h: Number(im.h) }))
     });
@@ -12178,7 +11949,8 @@ function buildCustomPageGeometry(def, settings) {
       fill: (typeof b.fill === 'string' && HEX_COLOR.test(b.fill)) ? b.fill : null,
       frame: (b.frame && typeof b.frame === 'object' && typeof b.frame.color === 'string' && HEX_COLOR.test(b.frame.color))
         ? { color: b.frame.color, widthPx: Number.isFinite(Number(b.frame.widthPx)) && Number(b.frame.widthPx) > 0 ? Number(b.frame.widthPx) : 1 }
-        : (typeof b.frame === 'string' && HEX_COLOR.test(b.frame) ? { color: b.frame, widthPx: 1 } : null)
+        : (typeof b.frame === 'string' && HEX_COLOR.test(b.frame) ? { color: b.frame, widthPx: 1 } : null),
+      ...(typeof b.metaKey === 'string' && b.metaKey.trim() ? { metaKey: b.metaKey.trim() } : {})
     })),
     images: (def.images || []).map(im => ({
       src: im.src, x: Math.round(im.x * MM_TO_PX), y: Math.round(im.y * MM_TO_PX),
@@ -13951,11 +13723,13 @@ function buildPreviewTab(doc, opts) {
     pageIndicator.textContent = virtual.pages.length
       ? `עמוד 1 מתוך ${virtual.pages.length}${virtual.on ? ' (תצוגת חלון)' : ''}` : 'אין עמודים';
     if (keepView) {
-      // **S5.2 (7):** שחזור הזום והיעד שנשמרו לפני פינוי הקנבס (scrollToPage
-      // מעדכן גם את מחוון העמוד); רק מסמך חדש באמת מאפס ל-100% ולראש.
+      // **S5.2 (7) + D-184:** שחזור הזום והיעד שנשמרו לפני פינוי הקנבס (scrollToPage
+      // מעדכן גם את מחוון העמוד; קיטום לטווח העמודים החדש אם המסמך התקצר);
+      // רק מסמך חדש באמת מאפס ל-100% ולראש.
       setZoom(prevZoom != null ? prevZoom : 100);
-      if (anchor != null && anchor <= virtual.pages.length - 1) scrollToPage(anchor);
+      if (anchor != null && virtual.pages.length > 0) scrollToPage(Math.min(anchor, virtual.pages.length - 1));
     } else {
+      lastScrollTarget = null;
       setZoom(100);
     }
   }
@@ -14271,6 +14045,13 @@ function appendShapedWord(span, wd, ml, doc, sctx) {
         const s6 = Math.round(scale * 1e6) / 1e6;
         path.setAttribute('transform', `translate(${px2(originX)} ${px2(originY)}) scale(${s6} ${-s6})`);
         path.setAttribute('fill', 'currentColor'); // צבע המילה מה-CSS של ה-span
+        if (wd.bold || ml.bold) {
+          const boldSizePt = wd.sizePt != null ? wd.sizePt : (ml.sizePt != null ? ml.sizePt : 12);
+          path.setAttribute('stroke', 'currentColor');
+          path.setAttribute('stroke-width', String(px2(boldSizePt * 0.025 * PT_TO_PX)));
+          path.setAttribute('stroke-linejoin', 'round');
+          path.setAttribute('vector-effect', 'non-scaling-stroke');
+        }
         svg.appendChild(path);
         painted++;
       }
@@ -14346,11 +14127,15 @@ function renderModelLine(ml, doc, relX, relY, sctx) {
     span.style.position = 'absolute';
     span.style.left = `${px2(wd.x - ml.x)}px`;
     span.style.top = '0';
-    // **D-02 (N-6):** סמן בכתב עילי — אותה הגבהה כמו ב-PDF (בסיס המילה מעל בסיס השורה).
-    // נתיב הגליפים (wd.sg) כבר קורא את baselineY של המילה.
-    if (wd.mk && !wd.sg && wd.baselineY != null && ml.baselineY != null) span.style.top = `${px2(wd.baselineY - ml.baselineY)}px`;
+    // **D-02 (N-6) + D-173:** סמן בכתב עילי או מילת חלון עם יישור בסיס מותאם
+    // (first-word-align-cap-top=false) — נתיב הגליפים (wd.sg) כבר קורא את baselineY של המילה.
+    if (!wd.sg && wd.baselineY != null && ml.baselineY != null) {
+      if (wd.mk) span.style.top = `${px2(wd.baselineY - ml.baselineY)}px`;
+      else if (wd.fontKey === 'window' && wd.baselineY !== ml.baselineY + 2) span.style.top = `${px2(wd.baselineY - ml.baselineY)}px`;
+    }
     span.style.whiteSpace = 'pre';
     if (wd.sizePt != null) span.style.fontSize = `${px2(wd.sizePt * PT_TO_PX)}px`;
+    if (wd.bold) span.style.fontWeight = '700';
     const fam = familyOf(wd.fontKey);
     if (fam) span.style.fontFamily = fam;
     const col = nonBlack(wd.color);
@@ -17950,7 +17735,18 @@ function resolveFontForGrapheme(alias, requiredCodePoints, opts = {}) {
   // (font-unavailable-for-grapheme) — לא נפילה שקטה ולא השלמה חלקית.
   {
     const triedFontIds = new Set(fallbackChain.filter((e) => e.fontId != null).map((e) => String(e.fontId)));
-    for (const [sweepFontId, record] of _fonts) {
+    // **D-176 (LATIN-FALLBACK-DIV-01):** סריקת הרישום חייבת להיות בלתי-תלויה
+    // בסדר הטעינה (Node מול דפדפן) ובסדר הכינויים — מיון דטרמיניסטי לפי
+    // content-hash של הבתים (sourceHash) ושובר-שוויון לפי fontId (קוד-פוינט, ללא localeCompare).
+    const sortedEntries = [..._fonts.entries()].sort((a, b) => {
+      const ha = String((a[1] && a[1].sourceHash) || '');
+      const hb = String((b[1] && b[1].sourceHash) || '');
+      if (ha !== hb) return ha < hb ? -1 : 1;
+      const ia = String(a[0]);
+      const ib = String(b[0]);
+      return ia < ib ? -1 : (ia > ib ? 1 : 0);
+    });
+    for (const [sweepFontId, record] of sortedEntries) {
       if (triedFontIds.has(String(sweepFontId))) continue;
       const cmap = record.font && record.font.charToGlyph;
       const missing = codePoints.filter((codePoint) => {
@@ -20062,6 +19858,17 @@ function buildReport(result, opts = {}) {
   // ההקשר מתעד את מצבם של הרכיבים ה**אחרים** בעמוד הממצא מאז הופעתו —
   // נדרש במפורש בתוכנית האב §2.4; במצב compact (diagnostics-enabled=false)
   // מצומצם למונים בלבד כדי לשמר נפח.
+  // **D-171 (E-06-STALE-SEVERE):** רשומות persists של שלבי ביניים במתכנן
+  // (containment / fn-tail-overflow / fn-anchor-compromise) שנפתרו בפועל
+  // ב-PageModel הסופי (אימות גאומטרי עצמאי, סובלנות 1.5px) מועברות ל«אבחון»
+  // בלבד — אינן מדווחות כ«חמור» שקרי, ועדיין נשמרות ב-ledger לשקיפות מלאה.
+  const PLANNER_GEOM_STALE_KINDS = new Set(['containment', 'fn-tail-overflow', 'fn-anchor-compromise']);
+  let activeFinalGeomKinds = null;
+  if (result && result.pageModel && Array.isArray(result.pageModel.pages)) {
+    const { analyzePageModelGeometry } = require('./output-findings');
+    const geomFindings = analyzePageModelGeometry(result.pageModel.pages);
+    activeFinalGeomKinds = new Set(geomFindings.map(g => g.kind));
+  }
   const snapCtx = result.stageSnapshots && result.stageSnapshots.findingsContext ? result.stageSnapshots.findingsContext : null;
   for (const rec of result.ledger.issues.values()) {
     if (NON_FINDINGS.has(rec.kind)) continue;
@@ -20069,10 +19876,16 @@ function buildReport(result, opts = {}) {
     // בלי predicate — חומרת המודל. info (מוסבר, D-148) = אבחון.
     const PRED_SEV = { high: 'severe', medium: 'medium', low: 'medium', info: 'diagnostic' };
     const sevRaw = rec.predicate_before && rec.predicate_before.severity;
-    const sev = sevRaw ? (PRED_SEV[sevRaw] || sevRaw) : severityOf(rec.kind);
+    let sev = sevRaw ? (PRED_SEV[sevRaw] || sevRaw) : severityOf(rec.kind);
+    let stale = false;
+    if (activeFinalGeomKinds && PLANNER_GEOM_STALE_KINDS.has(rec.kind) && sev === 'severe' && !activeFinalGeomKinds.has(rec.kind)) {
+      sev = 'diagnostic';
+      stale = true;
+    }
     const f = {
       id: rec.issue_id, kind: rec.kind, kindHe: GEOM_KIND_NAMES[rec.kind] || rec.kind,
       severity: sev,
+      ...(stale ? { stale: true, staleReason: 'verified-clean-on-final-pagemodel' } : {}),
       target: rec.target, page: rec.page, status: rec.status,
       predicate_before: rec.predicate_before, predicate_after: rec.predicate_after,
       capacity_before: rec.capacity_before, capacity_after: rec.capacity_after,
@@ -20998,28 +20811,318 @@ function planPages(blocks, settings, eventLog, ledger = new Ledger(), env = {}) 
     prev.columns[1] = pre1.concat(apply(B));
     return { k: best.k, needPx: [Math.round(A.need * 10) / 10, Math.round(B.need * 10) / 10], factor: [A.factor, B.factor].map(f => Number(f.toFixed(4))) };
   }
+  /**
+   * **D-162 / D-174 (שלב 2) — עימוד מחדש של פסקה (+1 שורה) בריווח מילים בגבולות האיכות:**
+   * לוקח רצף שורות של פסקה שלמה בטור (מה-LineModel הקיים — בלי מדידה חוזרת ובלי
+   * עיצוב מחדש; שומר על fragments, flow, glue, shaped.words ו-spans 1:1) ומפזר את
+   * המילים ל-L+1 שורות ב-DP הממזער את יחס הרווח המקסימלי, בכפוף לתקרת איכות
+   * (maxSpaceRatio ≤ 1.75 כדי לא ליצור שורות דלילות) ולפחות 2 מילים בשורת הסיום.
+   * @returns {{lines:Array, maxRatio:number}|null}
+   */
+  const CHAPTER_END_WORD_RATIO_MAX = 1.75;
+  function rewrapParagraphPlusOneLine(run, maxRatioLimit = CHAPTER_END_WORD_RATIO_MAX) {
+    // בפרופיל IMUD לשתי השורות הראשונות של פסקה יש חלון מילה ראשונה (ln.window) —
+    // שומרים את רישת החלון ללא שינוי ומעמדים מחדש רק את שורות הגוף הרגילות שאחריה.
+    let winPrefixLen = 0;
+    while (winPrefixLen < run.length && run[winPrefixLen] && run[winPrefixLen].window) winPrefixLen++;
+    const prefixLines = run.slice(0, winPrefixLen);
+    const workRun = run.slice(winPrefixLen);
+    const L = workRun.length;
+    if (L < 2) return null;
+    const colW = Number(workRun[0].measureW) || 0;
+    if (!(colW > 20)) return null;
+    // חילוץ יחידות-מילה אטומיות מכל שורה ב-workRun (זהה ל-lineWidthsFromModel ב-materialize)
+    const units = [];
+    let spaceW = 0;
+    let hasShaped = false;
+    for (let li = 0; li < L; li++) {
+      const ln = workRun[li];
+      const lm = ln && ln.lineModel;
+      if (!lm || !Array.isArray(lm.flow) || !Array.isArray(lm.fragments)) return null;
+      if (ln.window || (lm.floatBox != null) || (lm.floatAreas && lm.floatAreas.length)) return null;
+      if (Array.isArray(lm.glue) && lm.glue.length && lm.glue[0].naturalPx > 0) spaceW = lm.glue[0].naturalPx;
+      const fragById = new Map(lm.fragments.map(f => [f.itemId, f]));
+      const shapedById = (lm.shaped && Array.isArray(lm.shaped.words))
+        ? new Map(lm.shaped.words.filter(Boolean).map(w => [w.itemId, w])) : null;
+      if (shapedById) hasShaped = true;
+      const parenSet = ln.parenSpans ? new Set(ln.parenSpans) : null;
+      const customByWi = ln.customSpans ? new Map(ln.customSpans.map(c => [c.wi, c.styleId])) : null;
+      const inlineByWi = ln.inlineStyleSpans ? new Map(ln.inlineStyleSpans.map(s => [s.wi, s])) : null;
+      const lineUnits = [];
+      let curSteps = null, curFrags = null, curShaped = null, curW = 0;
+      const flushU = () => {
+        if (!curSteps || !curSteps.length) return;
+        const wi = lineUnits.length;
+        const text = (ln.words || [])[wi];
+        if (text == null) { curSteps = null; return; }
+        const inl = inlineByWi && inlineByWi.get(wi);
+        lineUnits.push({
+          text, flowSteps: curSteps, fragments: curFrags, shapedWords: curShaped, widthPx: curW,
+          paren: !!(parenSet && parenSet.has(wi)),
+          customStyleId: customByWi ? (customByWi.get(wi) || null) : null,
+          inlineStyle: inl ? (() => { const c = { ...inl }; delete c.wi; return c; })() : null
+        });
+        curSteps = null; curFrags = null; curShaped = null; curW = 0;
+      };
+      for (const step of lm.flow) {
+        if (step.type === 'glue') {
+          if (step.internal) { if (curSteps) curSteps.push(step); continue; }
+          if (step.breakGlue) continue;
+          flushU();
+          continue;
+        }
+        const f = fragById.get(step.itemId);
+        if (!f) continue; // תיבת סיום בלוק סינתטית (#end) שאינה ב-fragments — כמו lineWidthsFromModel
+        if (!curSteps) { curSteps = []; curFrags = []; curShaped = []; curW = 0; }
+        curSteps.push(step);
+        curFrags.push(f);
+        if (shapedById) {
+          const sw = shapedById.get(step.itemId);
+          if (sw) curShaped.push(sw);
+        }
+        curW += Number(f.measuredAdvance) || 0;
+      }
+      flushU();
+      if (lineUnits.length !== (ln.words || []).length) return null;
+      for (const u of lineUnits) units.push(u);
+    }
+    const W = units.length;
+    const targetL = L + 1;
+    if (!(spaceW > 0) || W < targetL * 2) return null;
+    // תקרת איכות רווח-מילים תואמת שורות מיושרות בטור דו-טורי צר (269px):
+    // מחשבים את ממוצע הרווחים המיושרים של הפסקה עצמה (בלי שורת הסיום), ומתירים
+    // עד max(2.5×spaceW, 1.45×origAvgGap) בתקרה קשיחה של 3.5×spaceW (כדי לא ליצור שורות דלילות).
+    let origGapSum = 0, origGapCnt = 0, origMaxGap = 0;
+    for (let li = 0; li < L - 1; li++) {
+      const ln = workRun[li];
+      const nW = (ln.words || []).length;
+      if (nW >= 2 && ln.widthPx > 0) {
+        const sumWordsW = ln.widthPx - (nW - 1) * spaceW;
+        const g = (colW - sumWordsW) / (nW - 1);
+        if (g > 0) { origGapSum += g; origGapCnt++; if (g > origMaxGap) origMaxGap = g; }
+      }
+    }
+    const origAvgGap = origGapCnt > 0 ? origGapSum / origGapCnt : spaceW * 1.5;
+    const maxGapPx = Math.min(Math.max(spaceW * 4.5, origMaxGap * 1.35), Math.max(spaceW * 2.5, origAvgGap * 1.45, origMaxGap * 1.25));
+    // DP ב-O(W * targetL * k): חלוקת W מילים ל-targetL שורות במזעור יחס הרווח המקסימלי
+    const prefW = new Float64Array(W + 1);
+    for (let i = 0; i < W; i++) prefW[i + 1] = prefW[i] + units[i].widthPx;
+    const INF = 1e9;
+    const dp = Array.from({ length: targetL + 1 }, () => new Float64Array(W + 1).fill(INF));
+    const prevIdx = Array.from({ length: targetL + 1 }, () => new Int32Array(W + 1).fill(-1));
+    dp[0][0] = 0;
+    for (let k = 1; k <= targetL; k++) {
+      const isLastRow = (k === targetL);
+      const minEnd = k * 2;
+      const maxEnd = isLastRow ? W : (W - (targetL - k) * 2);
+      for (let j = minEnd; j <= maxEnd; j++) {
+        if (isLastRow && j !== W) continue;
+        const minStart = (k - 1) * 2;
+        const maxStart = j - 2; // לפחות 2 מילים בשורה (מונע שורת-מילה-בודדת / runt)
+        for (let i = maxStart; i >= minStart; i--) {
+          if (dp[k - 1][i] >= INF) continue;
+          const cnt = j - i;
+          const sumW = prefW[j] - prefW[i];
+          const natW = sumW + (cnt - 1) * spaceW;
+          if (natW > colW + 0.01) break; // חריגת רוחב — הוספת מילים רק תגדיל
+          let cost;
+          if (isLastRow) {
+            if (natW < colW * 0.25) continue; // לא ליצור שורת סיום דלה מדי
+            cost = dp[k - 1][i];
+          } else {
+            const gapW = (colW - sumW) / (cnt - 1);
+            if (gapW > maxGapPx) continue;
+            const ratio = gapW / spaceW;
+            cost = Math.max(dp[k - 1][i], ratio);
+          }
+          if (cost < dp[k][j] - 1e-9) {
+            dp[k][j] = cost;
+            prevIdx[k][j] = i;
+          }
+        }
+      }
+    }
+    if (dp[targetL][W] >= INF) return null;
+    // שחזור גבולות השורות החדשות
+    const ranges = new Array(targetL);
+    let curJ = W;
+    for (let k = targetL; k >= 1; k--) {
+      const i = prevIdx[k][curJ];
+      if (i < 0) return null;
+      ranges[k - 1] = [i, curJ];
+      curJ = i;
+    }
+    const baseSeq = workRun[0].seq != null ? workRun[0].seq : 0;
+    const endSeq = workRun[L - 1].seq != null ? workRun[L - 1].seq : baseSeq;
+    const seqSpan = Math.max(0.5, (endSeq - baseSeq) + 0.9);
+    const tpl = workRun[0];
+    const newLines = ranges.map(([a, b], li) => {
+      const seg = units.slice(a, b);
+      const words = [], flow = [], fragments = [], shapedWords = [];
+      const parenSpans = [], customSpans = [], inlineStyleSpans = [];
+      let sumW = 0;
+      for (let wi = 0; wi < seg.length; wi++) {
+        const u = seg[wi];
+        if (wi > 0) flow.push({ type: 'glue' });
+        words.push(u.text);
+        for (const st of u.flowSteps) flow.push(st);
+        for (const fr of u.fragments) fragments.push(fr);
+        if (hasShaped && u.shapedWords) for (const sw of u.shapedWords) shapedWords.push(sw);
+        sumW += u.widthPx;
+        if (u.paren) parenSpans.push(wi);
+        if (u.customStyleId) customSpans.push({ wi, styleId: u.customStyleId });
+        if (u.inlineStyle) inlineStyleSpans.push({ wi, ...u.inlineStyle });
+      }
+      const natW = sumW + Math.max(0, seg.length - 1) * spaceW;
+      const newLm = {
+        ...tpl.lineModel,
+        fragments,
+        flow,
+        glue: seg.length > 1 ? [{ naturalPx: spaceW }] : [],
+        naturalWidthPx: natW,
+        isLast: li === targetL - 1,
+        ...(hasShaped ? { shaped: { words: shapedWords } } : {})
+      };
+      const out = {
+        ...tpl,
+        words,
+        widthPx: natW,
+        isLast: li === targetL - 1,
+        lineModel: newLm,
+        gapBeforePx: (li === 0 && !prefixLines.length) ? (tpl.gapBeforePx || 0) : 0,
+        seq: Math.round((baseSeq + (li / targetL) * seqSpan) * 10000) / 10000
+      };
+      delete out.aqStretch;
+      if (parenSpans.length) out.parenSpans = parenSpans; else delete out.parenSpans;
+      if (customSpans.length) out.customSpans = customSpans; else delete out.customSpans;
+      if (inlineStyleSpans.length) out.inlineStyleSpans = inlineStyleSpans; else delete out.inlineStyleSpans;
+      return out;
+    });
+    const outPrefix = prefixLines.map(ln => { const c = { ...ln }; delete c.aqStretch; return c; });
+    return { lines: outPrefix.concat(newLines), maxRatio: Number(dp[targetL][W].toFixed(3)) };
+  }
+
+  /**
+   * **D-162 / D-174 (שלב 2) — שלב 2 בסולם ההרחבה (ריווח מילים):** מחפש פסקאות שלמות
+   * בפלח-הזנב של `prev` שניתן להגדילן בשורה אחת בגבולות איכות ריווח המילים, ובוחר
+   * את הטובות ביותר (יחס רווח מינימלי) עד כיסוי הגירעון, עם איזון מחדש נקי בגבולות `capP`.
+   */
+  function tryExpandPrevByWordWrap(prev, capP, maxExtraLines) {
+    if (!maxExtraLines || maxExtraLines <= 0) return 0;
+    const s0 = tailStartOf(prev.columns[0]), s1 = tailStartOf(prev.columns[1]);
+    const pre0 = prev.columns[0].slice(0, s0), pre1 = prev.columns[1].slice(0, s1);
+    const preMax = Math.max(planningUsedHeight(pre0), planningUsedHeight(pre1));
+    const capT = capP - preMax;
+    if (!(capT > 0)) return 0;
+    let seq = [...prev.columns[0].slice(s0), ...prev.columns[1].slice(s1)];
+    // איתור כל טוקנים שהופיעו לפני הזנב (כדי לא לעבד חצאי-פסקה מפוצלים)
+    const preToks = new Set();
+    for (const l of pre0) { const t = lineTokenId(l); if (t) preToks.add(t); }
+    for (const l of pre1) { const t = lineTokenId(l); if (t) preToks.add(t); }
+    let expanded = 0;
+    for (let step = 0; step < maxExtraLines; step++) {
+      // איסוף מועמדי פסקאות שלמות בזנב
+      const cands = [];
+      let i = 0;
+      while (i < seq.length) {
+        const tok = lineTokenId(seq[i]);
+        let j = i + 1;
+        while (j < seq.length && lineTokenId(seq[j]) === tok) j++;
+        const run = seq.slice(i, j);
+        const isComplete = tok && !preToks.has(tok) && run.length >= 2
+          && run[run.length - 1].isLast === true
+          && run[0].kind !== 'heading' && !isBandRec(run[0])
+          && (i > 0 || (run[0].meta && run[0].meta.firstOfBlock === true));
+        if (isComplete) {
+          const rw = rewrapParagraphPlusOneLine(run);
+          if (rw) cands.push({ i, j, tok, rw });
+        }
+        i = j;
+      }
+      if (!cands.length) break;
+      cands.sort((a, b) => (a.rw.maxRatio - b.rw.maxRatio) || (a.i - b.i));
+      let applied = false;
+      for (const c of cands) {
+        const trialSeq = seq.slice(0, c.i).concat(c.rw.lines, seq.slice(c.j));
+        const b = optimalSplit([trialSeq, []], { cap: capT });
+        if (!b || !b.clean || b.k === 0 || b.k === trialSeq.length) continue;
+        const nt0 = trialSeq.slice(0, b.k), nt1 = trialSeq.slice(b.k);
+        normalizeColumnGaps(nt0);
+        normalizeColumnGaps(nt1);
+        if (planningUsedHeight(nt0) > capT + CM.CAPACITY_EPS || planningUsedHeight(nt1) > capT + CM.CAPACITY_EPS) continue;
+        seq = [...nt0, ...nt1];
+        prev.columns[0] = pre0.concat(nt0);
+        prev.columns[1] = pre1.concat(nt1);
+        expanded++;
+        applied = true;
+        break;
+      }
+      if (!applied) break;
+    }
+    return expanded;
+  }
+
   function chapterEndPushForward(prev, body) {
-    const need = 4 - body.length;
-    if (need <= 0) return null;
+    const minNeed = Math.max(1, 4 - body.length);
     const lastCol = prev.columns[1].length ? 1 : 0;
     const col = prev.columns[lastCol];
     const ts = tailStartOf(col);
-    if (col.length - ts < need + 2) return null;
-    const moved = col.slice(col.length - need);
-    if (moved.some(ln => isBandRec(ln) || ln.kind === 'heading' || hasNoteAnchor(ln))) return null;
-    const tok = lineTokenId(moved[0]);
-    if (!tok || moved.some(ln => lineTokenId(ln) !== tok)) return null;
-    let keep = 0;
-    for (let i = col.length - need - 1; i >= ts && lineTokenId(col[i]) === tok; i--) keep++;
-    if (keep === 1) return null; // יתום בתחתית העמוד הקודם
-    let run = moved.length;
-    for (const ln of body) { if (lineTokenId(ln) === tok) run++; else break; }
-    if (run < 2) return null; // אלמנה בראש העמוד האחרון
-    prev.columns[lastCol] = col.slice(0, col.length - need);
+    const maxTake = Math.min(col.length - ts - 2, minNeed + 4);
+    if (maxTake < minNeed) return null;
+    const capCur = colCapacity(cur.template, cur);
+    const capPrev = colCapacity(prev.template, prev);
+    // **D-174 / D-162 (שלב 2):** חיפוש מספר השורות המינימלי הנקי להעברה (take >= minNeed) —
+    // אם העברת minNeed שורות לבדה הייתה מפצלת פסקה בת 2 שורות (keep=1, כמו p650→p651),
+    // מעבירים את הפסקה בשלמותה (take=2 ⇒ keep=0, נקי משני הצדדים, 2+3 ב-cur).
+    let chosen = null;
+    for (let take = minNeed; take <= maxTake; take++) {
+      const moved = col.slice(col.length - take);
+      if (moved.some(ln => isBandRec(ln) || ln.kind === 'heading' || hasNoteAnchor(ln))) break; // כל take גדול יותר יכלול שורה זו
+      // שמירה על עוגני הערות-צד ב-prev: אסור לנתק עוגן של הערת-צד שבעמוד prev
+      if (prev.sideNotes && prev.sideNotes.length) {
+        const movedToks = new Set(moved.map(lineTokenId).filter(Boolean));
+        let detachesSide = false;
+        for (const mt of movedToks) {
+          if (!prev.sideNotes.some(sn => sn && sn.anchorId != null && String(sn.anchorId) === String(mt))) continue;
+          const remInPrev = prev.columns.reduce((acc, cArr, ci) => {
+            const slice = ci === lastCol ? cArr.slice(0, cArr.length - take) : cArr;
+            return acc + slice.filter(l => lineTokenId(l) === mt).length;
+          }, 0);
+          if (remInPrev === 0) { detachesSide = true; break; }
+        }
+        if (detachesSide) continue;
+      }
+      const tokFirst = lineTokenId(moved[0]);
+      if (!tokFirst) continue;
+      let keep = 0;
+      for (let i = col.length - take - 1; i >= ts && lineTokenId(col[i]) === tokFirst; i--) keep++;
+      if (keep === 1) continue; // יתום בתחתית העמוד הקודם
+      // בדיקת ליווי כותרת בתחתית prev (אין להשאיר כותרת עם <2 שורות ליווי)
+      const remColTail = col.slice(ts, col.length - take);
+      if (!CM.escortCleanBoundary(remColTail, remColTail.length)) continue;
+      const all = [...moved, ...body];
+      if (keep > 0) {
+        // הפסקה פוצלה בין prev ל-cur — חייבות להיות ≥2 שורות שלה בראש cur
+        let runInAll = 0;
+        for (const ln of all) { if (lineTokenId(ln) === tokFirst) runInAll++; else break; }
+        if (runInAll < 2) continue;
+      }
+      // בדיקה ש-cur מתפצל נקי ל-2 טורים (≥2 שורות בכל טור) בתוך קיבולת cur (כולל הערותיו)
+      const bestCur = optimalSplit([all, []], { cap: capCur });
+      if (!bestCur || !bestCur.clean || bestCur.k < 2 || all.length - bestCur.k < 2) continue;
+      const c0Trial = all.slice(0, bestCur.k), c1Trial = all.slice(bestCur.k);
+      normalizeColumnGaps(c0Trial);
+      normalizeColumnGaps(c1Trial);
+      if (planningUsedHeight(c0Trial) > capCur + CM.CAPACITY_EPS || planningUsedHeight(c1Trial) > capCur + CM.CAPACITY_EPS) continue;
+      chosen = { take, moved, all, bestCur };
+      break;
+    }
+    if (!chosen) return null;
+    const { take, moved, all, bestCur } = chosen;
+    prev.columns[lastCol] = col.slice(0, col.length - take);
     if (pageHasMidBands(prev)) resplitTailSegments(prev);
     else {
-      const capB = colCapacity(prev.template, prev);
-      const b = optimalSplit(prev.columns, { cap: capB });
+      const b = optimalSplit(prev.columns, { cap: capPrev });
       if (b && b.clean && b.k !== prev.columns[0].length) {
         const s = [...prev.columns[0], ...prev.columns[1]];
         prev.columns[0] = s.slice(0, b.k);
@@ -21028,7 +21131,55 @@ function planPages(blocks, settings, eventLog, ledger = new Ledger(), env = {}) 
         normalizeColumnGaps(prev.columns[1]);
       }
     }
-    const capP = colCapacity(prev.template, prev);
+    // **D-162 / D-174 (שלב 2) — סדר הרחבה מלא על prev: (1) פסקאות/כותרות ← (2) מילים ← (3) שורות**
+    const expandGapsOnPrev = () => {
+      let totalAdded = 0;
+      for (let c = 0; c < prev.columns.length; c++) {
+        const cc = prev.columns[c];
+        const ts2 = tailStartOf(cc);
+        const preH = planningUsedHeight(cc.slice(0, ts2));
+        const tail = cc.slice(ts2);
+        const deficit = capPrev - (preH + planningUsedHeight(tail));
+        if (deficit <= 1) continue;
+        const rooms = tail.map((ln) => {
+          const g = ln.gapBeforePx || 0;
+          if (!(g > 0)) return 0;
+          return ln.kind === 'heading' ? g * 0.5 : Math.max(g * 0.5, Math.max(0, 9 - g));
+        });
+        const totalRoom = rooms.reduce((s, r) => s + r, 0);
+        if (!(totalRoom > 0.5)) continue;
+        const takeGap = Math.min(deficit, totalRoom);
+        const ratio = takeGap / totalRoom;
+        prev.columns[c] = cc.slice(0, ts2).concat(tail.map((ln, idx) => (
+          rooms[idx] > 0 ? { ...ln, gapBeforePx: (ln.gapBeforePx || 0) + rooms[idx] * ratio } : ln
+        )));
+        totalAdded += takeGap;
+      }
+      return totalAdded;
+    };
+    // שלב 1: הרחבת ריווח פסקאות וכותרות (gapBeforePx)
+    const preGapCols = prev.columns.map(c => c.slice());
+    let gapExpandedTotal = expandGapsOnPrev();
+    // שלב 2: אם עדיין יש גירעון של ≥0.75 שורה — שחזור פערים טבעיים, עימוד מחדש של פסקה (+1 שורה)
+    // בגבולות ריווח המילים כדי שיהיה מקום מלא לשורה הנוספת, ואז השלמה חוזרת בשלב 1 (פערים).
+    let maxDeficitAfterGaps = 0;
+    for (let c = 0; c < prev.columns.length; c++) {
+      const def = capPrev - planningUsedHeight(prev.columns[c]);
+      if (def > maxDeficitAfterGaps) maxDeficitAfterGaps = def;
+    }
+    let wordWrapped = 0;
+    if (maxDeficitAfterGaps >= lineH * 0.75) {
+      const gapColsSnap = prev.columns.map(c => c.slice());
+      prev.columns = preGapCols.map(c => c.slice());
+      const maxExtraLines = Math.min(take, Math.max(1, Math.floor((maxDeficitAfterGaps * 2) / lineH)));
+      wordWrapped = tryExpandPrevByWordWrap(prev, capPrev, maxExtraLines);
+      if (wordWrapped > 0) {
+        gapExpandedTotal = expandGapsOnPrev();
+      } else {
+        prev.columns = gapColsSnap;
+      }
+    }
+    // שלב 3: השלמת יתרת הגירעון בריווח שורות (aqStretch ≤ CHAPTER_END_SPREAD_MAX = 1.05)
     const factors = [];
     for (let c = 0; c < prev.columns.length; c++) {
       const cc = prev.columns[c];
@@ -21037,17 +21188,20 @@ function planPages(blocks, settings, eventLog, ledger = new Ledger(), env = {}) 
       const tail = cc.slice(ts2);
       let R = 0, G = 0;
       for (const ln of tail) { R += ln.heightPx || 0; G += ln.gapBeforePx || 0; }
-      const f = R > 0 ? Math.min(CHAPTER_END_SPREAD_MAX, (capP - preH - G) / R) : 1;
+      const f = R > 0 ? Math.min(CHAPTER_END_SPREAD_MAX, (capPrev - preH - G) / R) : 1;
       factors.push(Number(f.toFixed(4)));
       if (f > 1 + 1e-4) prev.columns[c] = cc.slice(0, ts2).concat(tail.map((ln) => ({ ...ln, aqStretch: f })));
     }
-    const all = [...moved, ...body];
-    const k = Math.ceil(all.length / 2);
-    cur.columns[0] = all.slice(0, k);
-    cur.columns[1] = all.slice(k);
+    cur.columns[0] = all.slice(0, bestCur.k);
+    cur.columns[1] = all.slice(bestCur.k);
     normalizeColumnGaps(cur.columns[0]);
     normalizeColumnGaps(cur.columns[1]);
-    return { moved: need, prevFactors: factors };
+    return {
+      moved: take,
+      gapExpandedPx: Math.round(gapExpandedTotal * 10) / 10,
+      wordWrapped,
+      prevFactors: factors
+    };
   }
   function resolveChapterEndResidual(at) {
     if (!cur || cur.type !== PAGE_TYPES.REGULAR || cur.columns.length !== 2) return;
@@ -21418,22 +21572,37 @@ function planPages(blocks, settings, eventLog, ledger = new Ledger(), env = {}) 
         // בתחתית העמוד או בראש העמוד הבא — השורות עוברות איתה (בלי סמן הערה,
         // בלי הערת-צד מעוגנת בעמוד הזה; העמוד מתמלא אחר כך בריווח — AQ).
         let carry = [];
+        let carrySideNotes = [];
         if (meta.tokenId != null && cur.columns.length) {
           let lc = cur.columns.length - 1;
           while (lc > 0 && !cur.columns[lc].length) lc--;
           const colArr = cur.columns[lc];
           const mv = seamMoveCount(colArr, meta.tokenId, ln);
-          const anchoredHere = (cur.sideNotes || []).some(sn => sn && sn.anchorId != null && String(sn.anchorId) === String(meta.tokenId));
-          if (mv > 0 && !anchoredHere) {
+          const tokStr = String(meta.tokenId);
+          const totalTokOnCur = cur.columns.reduce((s, col) => s + col.filter(m => m.meta && String(m.meta.tokenId) === tokStr).length, 0);
+          const anchoredHere = (cur.sideNotes || []).some(sn => sn && sn.anchorId != null && String(sn.anchorId) === tokStr);
+          // **D-174 (WIDOW-ORPHAN-01):** הערת-צד מעוגנת לעמוד רק אם שורות הפסקה
+          // נותרו בו; כשיש שורות מוקדמות של הפסקה על העמוד (totalTokOnCur > mv),
+          // העברת שורות-סיום לטור/עמוד הבא אינה מנתקת את העוגן. כשכל שורות הפסקה
+          // עוברות (totalTokOnCur === mv) — מעבירים עמן גם את הערות הצד המעוגנות אליה.
+          if (mv > 0 && (!anchoredHere || totalTokOnCur > mv)) {
             carry = colArr.slice(colArr.length - mv);
             cur.columns[lc] = colArr.slice(0, colArr.length - mv);
             eventLog.emit('page-plan', 'seam-widow-orphan-fix', { token: meta.tokenId, moved: mv, at: 'page', page: cur.index }, cur.index);
             trace.emit(cur.index, 'seam-fix-page', { token: meta.tokenId, moved: mv });
+          } else if (mv > 0 && anchoredHere && totalTokOnCur === mv) {
+            carry = colArr.slice(colArr.length - mv);
+            cur.columns[lc] = colArr.slice(0, colArr.length - mv);
+            carrySideNotes = (cur.sideNotes || []).filter(sn => sn && sn.anchorId != null && String(sn.anchorId) === tokStr);
+            cur.sideNotes = (cur.sideNotes || []).filter(sn => !(sn && sn.anchorId != null && String(sn.anchorId) === tokStr));
+            eventLog.emit('page-plan', 'seam-widow-orphan-fix', { token: meta.tokenId, moved: mv, at: 'page', page: cur.index, movedSideNotes: carrySideNotes.length }, cur.index);
+            trace.emit(cur.index, 'seam-fix-page', { token: meta.tokenId, moved: mv, movedSideNotes: carrySideNotes.length });
           }
         }
         flushPage();
         cur = newPage(meta.forceType || PAGE_TYPES.REGULAR);
         cur.openedBy = meta.tokenId != null ? meta.tokenId : null; // מעבר עמוד — מי פתח
+        if (carrySideNotes.length) cur.sideNotes.push(...carrySideNotes);
         carry.forEach((m, mi) => {
           const copy = { ...m };
           if (mi === 0 && copy.gapBeforePx) delete copy.gapBeforePx; // ראש עמוד — בלי פער
@@ -21682,7 +21851,39 @@ function planPages(blocks, settings, eventLog, ledger = new Ledger(), env = {}) 
     // the budget-first push S75 removed) — only a natural marker-line misfit does.
     if (snap.clean && (ensureRoomFor(stack) === -1 || (!fnBodyFirst && !pageFitsNoteBudget()))) {
       uncommitNotes(cur, snap);
+      // **D-174 (WIDOW-ORPHAN-01):** אם שורות הפתיחה של הפסקה (לפני הסמן) הוצבו זה עתה
+      // והותירו שורה בודדת בתחתית העמוד לפני שהסמן דחק לעמוד הבא — מעבירים אותה עם הסמן.
+      let carry = [];
+      let carrySideNotes = [];
+      if (markerLine && blk.tokenId != null && cur.columns.length) {
+        let lc = cur.columns.length - 1;
+        while (lc > 0 && !cur.columns[lc].length) lc--;
+        const colArr = cur.columns[lc];
+        const mv = seamMoveCount(colArr, blk.tokenId, markerLine);
+        if (mv > 0) {
+          const tokStr = String(blk.tokenId);
+          const totalTokOnCur = cur.columns.reduce((s, col) => s + col.filter(m => m.meta && String(m.meta.tokenId) === tokStr).length, 0);
+          const anchoredHere = (cur.sideNotes || []).some(sn => sn && sn.anchorId != null && String(sn.anchorId) === tokStr);
+          if (!anchoredHere || totalTokOnCur > mv) {
+            carry = colArr.slice(colArr.length - mv);
+            cur.columns[lc] = colArr.slice(0, colArr.length - mv);
+            eventLog.emit('page-plan', 'seam-widow-orphan-fix', { token: blk.tokenId, moved: mv, at: 'fn-marker-page', page: cur.index }, cur.index);
+          } else if (totalTokOnCur === mv) {
+            carry = colArr.slice(colArr.length - mv);
+            cur.columns[lc] = colArr.slice(0, colArr.length - mv);
+            carrySideNotes = (cur.sideNotes || []).filter(sn => sn && sn.anchorId != null && String(sn.anchorId) === tokStr);
+            cur.sideNotes = (cur.sideNotes || []).filter(sn => !(sn && sn.anchorId != null && String(sn.anchorId) === tokStr));
+            eventLog.emit('page-plan', 'seam-widow-orphan-fix', { token: blk.tokenId, moved: mv, at: 'fn-marker-page', page: cur.index, movedSideNotes: carrySideNotes.length }, cur.index);
+          }
+        }
+      }
       flushPage(); cur = newPage(PAGE_TYPES.REGULAR);
+      if (carrySideNotes.length) cur.sideNotes.push(...carrySideNotes);
+      carry.forEach((m, mi) => {
+        const copy = { ...m };
+        if (mi === 0 && copy.gapBeforePx) delete copy.gapBeforePx;
+        cur.columns[0].push(copy);
+      });
       reserveNotes(blk);
       if (ensureRoomFor(stack) === -1 || (!fnBodyFirst && !pageFitsNoteBudget())) {
         // מצב פתולוגי (הערה בגודל עמוד): מתועד, לא שקט
@@ -21956,7 +22157,67 @@ function planPages(blocks, settings, eventLog, ledger = new Ledger(), env = {}) 
         // curY של המקור (blockBottom כולל מרווח הפסקה העוקב) — אחרת הפס
         // נכנס ב-4px שאינם קיימים ושוקע לתוך תקרית הקיבולת.
         const bandGap = cur.columns[0].length ? blockGapPx(settings, lineH) : 0;
-        if (cap - usedMax - bandGap >= roomNeeded - CM.CAPACITY_EPS) {
+        // **D-174 (WIDOW-ORPHAN-01 / EMPTY-COL-RULE-01 שלב 2):** פס H3 באמצע עמוד דו-טורי
+        // חייב להותיר מתחתיו מקום ל-2 שורות לפחות בכל טור (2+2, בלי יתומות ובלי פלח ריק),
+        // תוך התחשבות בבלוק העוקב האמיתי (כותרת+ליווי / פסקה בת 2–3 שורות / הערות שוליים
+        // שמתחייבות בשורות הפתיחה ומקצצות את הקיבולת). אחרת הפס עובר נקי לראש העמוד הבא.
+        let followMinPx = H3_FOLLOW_MIN_PX;
+        let follower = null, followerIdx = -1;
+        for (let fj = bi + 1; fj < blocks.length; fj++) {
+          const cand = blocks[fj];
+          const isSide = cand.asSideNote === true || (cand.kind === 'heading' && cand.level === 7);
+          if (!isSide && cand.lines && cand.lines.length) { follower = cand; followerIdx = fj; break; }
+        }
+        if (settings['prevent-orphans-bottom'] !== false) {
+          followMinPx = Math.max(followMinPx, 2 * lineH);
+          if (follower) {
+            if (follower.kind === 'heading' && !follower.fullWidth) {
+              let nextBody = null;
+              for (let fj2 = followerIdx + 1; fj2 < blocks.length; fj2++) {
+                const c2 = blocks[fj2];
+                const isSide2 = c2.asSideNote === true || (c2.kind === 'heading' && c2.level === 7);
+                if (!isSide2 && c2.lines && c2.lines.length) { nextBody = c2; break; }
+              }
+              const hStack = CM.escortStackHeightPx(follower, nextBody, () => blockGapPx(settings, lineH)) - blockGapPx(settings, lineH);
+              followMinPx = Math.max(followMinPx, hStack);
+            } else if (follower.kind === 'paragraph') {
+              const fl = follower.lines;
+              if (fl.length >= 4) {
+                const c0Need = (fl[0].heightPx || lineH) + (fl[1].heightPx || lineH);
+                const c1Need = (fl[2].heightPx || lineH) + (fl[3].heightPx || lineH);
+                followMinPx = Math.max(followMinPx, c0Need, c1Need);
+              } else if (fl.length === 3) {
+                followMinPx = Math.max(followMinPx, (fl[0].heightPx || lineH) + (fl[1].heightPx || lineH) + (fl[2].heightPx || lineH));
+              } else if (fl.length === 2) {
+                followMinPx = Math.max(followMinPx, (fl[0].heightPx || lineH) + (fl[1].heightPx || lineH));
+              }
+            }
+          }
+        }
+        const muAfterBand = usedMax + bandGap + bandTotal;
+        let effCapAfterBand = cap;
+        if (follower && follower.kind === 'paragraph' && settings['footnotes-enabled'] && (follower.notes || []).length) {
+          const fm = firstMarkerLineOf(follower);
+          if (fm >= 0 && fm < Math.min(4, follower.lines.length)) {
+            const combinedNotes = [...cur.footnotes, ...pendingBarNotes, ...follower.notes];
+            if (fnBodyFirst) {
+              const uh = usableHeightOf(cur);
+              const caps = bodyFirstCaps(settings, uh, lineH);
+              const clampAfter = Math.min(
+                cur.fnBodyFirstClampPx != null ? cur.fnBodyFirstClampPx : Number.POSITIVE_INFINITY,
+                Math.max(caps.lineH, uh - muAfterBand - lineH)
+              );
+              const estBudget = bodyFirstBudgetPx(combinedNotes, settings, measureFn, uh, lineH, muAfterBand, clampAfter);
+              effCapAfterBand = colCapacityOf(cur, { fnBudget: false }) - estBudget;
+            } else {
+              const estBudget = getFootnotesReservedHeight(combinedNotes, settings, measureFn);
+              effCapAfterBand = colCapacityOf(cur, { fnBudget: false }) - estBudget;
+            }
+          }
+        }
+        const minBandRoom = Math.max(roomNeeded, bandTotal + followMinPx);
+        if (cap - usedMax - bandGap >= minBandRoom - CM.CAPACITY_EPS
+          && effCapAfterBand - muAfterBand >= followMinPx - CM.CAPACITY_EPS) {
           pushH3BandRecords(blk, bandTotal);
           placedMidPage = true;
         }
@@ -22129,11 +22390,11 @@ function planPages(blocks, settings, eventLog, ledger = new Ledger(), env = {}) 
       // "אין פיצול חוקי" (flush+הזזה מלאה) — ההפך מכוונת התיקון; נמדד:
       // very_long 1021→1111 עמודים. המבנה כאן מבטיח ש-fitsPageTotal אינו
       // עובר כלל דרך ענף ההזזה.
-      let totalFree = 0;
-      for (let c = Math.max(0, flowCol); c < cur.columns.length; c++) {
-        totalFree += Math.max(0, colCapacity(cur.template, cur) - usedHeight(cur.columns[c], cur));
-      }
-      const fitsPageTotal = needStack <= totalFree + CM.CAPACITY_EPS;
+      // **D-174 (WIDOW-ORPHAN-01):** בדיקת התאמה מדויקת פר-טור (לפי שורות שלמות
+      // ובלי פער רפאים אחרי פס H3) — מונעת ממצב שבו סכום השאריות של שני טורים
+      // מטעה את fitsPageTotal והשורה האחרונה של הפסקה גולשת לבדה (אלמנה) ב-pushLines.
+      const simBefore = simulatePageFit(blk, cur, colCapacity(cur.template, cur), usedHeight, lineH, settings, flowCol);
+      const fitsPageTotal = simBefore.totalFit >= blk.lines.length;
       if (!fitsPageTotal) {
         let splitAt = findSplit(blk, cur, colCapacity, usedHeight, lineH, ledger, eventLog, settings, generateCandidates, trace, flowCol);
         if (splitAt > 0) {
@@ -22141,18 +22402,32 @@ function planPages(blocks, settings, eventLog, ledger = new Ledger(), env = {}) 
           // הסמן בחלק הראשון ⇒ כאן; הסמן בהמשך ⇒ בעמוד החדש (לאחר ה-flush).
           const splitMIdx = (blk.kind === 'paragraph' && (blk.notes || []).length && settings['footnotes-enabled'])
             ? firstMarkerLineOf(blk) : -1;
-          // **RC-F1c (i005 — שעת הכלה בהתחייבות הסמן של נתיב הפיצול):** עד כאן
-          // התחייבות ההערות כאן רצה **בלי שעת הכלה של U-8** (בניגוד ל-reserveAtMarker)
-          // — נמדד ב-very_long/IMUD: p600, טור 0 ב-630px קיבל תקציב 112px ⇒
-          // חריגת טור 34–63px שנתפסה רק באודיט ההקרנה. כעת: אם התקציב אינו
-          // נכנס — הסמן וההערה עוברים יחד לעמוד הבא (F-17): החיתוך נסוג
-          // לפני שורת הסמן; סמן בשורה 0 ⇒ אין חיתוך חוקי — נפילה לנתיב
-          // "אין פיצול" (שטיפה + התחייבות מבוקרת בעמוד החדש דרך reserveAtMarker).
+          const minFirstEff = settings['prevent-orphans-bottom'] === false ? 1 : (simBefore.freshTwoColSeg ? 4 : 2);
+          const minLastEff = settings['prevent-widows-top'] === false ? 1 : 2;
+          // **RC-F1c (i005) + D-174 (שלב 2):** התחייבות ההערות עשויה לכווץ את
+          // הקיבולת הזמינה בעמוד (גם ב-body-first וגם ב-legacy). אם החיתוך הקודם
+          // אינו נכנס עוד במלואו (או חורג ב-legacy) — מחשבים חיתוך חוקי מחדש
+          // בקיבולת המכווצת; אם אין חיתוך חוקי שבו הסמן נשאר בחלק הראשון (ובלי
+          // להשאיר יתומה < minFirstEff) — מבטלים את ההתחייבות ומעבירים את הסמן
+          // והערתו לעמוד הבא (או את הפסקה כולה אם splitMIdx < minFirstEff).
           if (blk.kind === 'paragraph' && splitMIdx >= 0 && splitMIdx < splitAt) {
             const snap = reserveNotes(blk);
-            if (snap && snap.clean && !fnBodyFirst && !pageFitsNoteBudget()) {
-              uncommitNotes(cur, snap);
-              splitAt = splitMIdx > 0 ? splitMIdx : 0;
+            if (snap && snap.clean) {
+              if (!fnBodyFirst && !pageFitsNoteBudget()) {
+                uncommitNotes(cur, snap);
+                splitAt = (splitMIdx >= minFirstEff && blk.lines.length - splitMIdx >= minLastEff) ? splitMIdx : 0;
+              } else {
+                const simAfter = simulatePageFit(blk, cur, colCapacity(cur.template, cur), usedHeight, lineH, settings, flowCol);
+                if (splitAt > simAfter.totalFit) {
+                  const splitAt2 = findSplit(blk, cur, colCapacity, usedHeight, lineH, ledger, eventLog, settings, generateCandidates, trace, flowCol);
+                  if (splitAt2 > splitMIdx) {
+                    splitAt = splitAt2;
+                  } else {
+                    uncommitNotes(cur, snap);
+                    splitAt = (splitMIdx >= minFirstEff && blk.lines.length - splitMIdx >= minLastEff) ? splitMIdx : 0;
+                  }
+                }
+              }
             }
           }
           if (splitAt > 0) {
@@ -22564,43 +22839,68 @@ function balancePageSafe(page, settings, ledger) {
   return true;
 }
 
+/**
+ * **D-174 (WIDOW-ORPHAN-01 / EMPTY-COL-RULE-01 שלב 2) — הדמיית התאמה מדויקת פר-טור:**
+ * סופר כמה שורות של `blk` באמת נכנסות בטורים הפתוחים לזרימה (`fromCol..`),
+ * באותה גיאומטריה בדיוק כמו `pushLines` (שורה שלמה פר-טור, דיכוי פער-כניסה בראש
+ * טור ריק או מיד אחרי פס H3). מחליף את סכום-הנוזל הרציף שגרם לפער רפאים אחרי
+ * פסים ולעקיפת `findSplit` כששורה אחרונה אחת גלשה לעמוד הבא.
+ */
+function simulatePageFit(blk, cur, cap, usedHeight, lineH, settings, fromCol = 0) {
+  const isBand = (ln) => Boolean(ln && (ln.h3Band || ln.h3BandShadow || ln.h3BandTail));
+  const tailEmpty = (arr) => !arr || !arr.length || isBand(arr[arr.length - 1]);
+  const gap0 = blockGapPx(settings, lineH);
+  const startC = Math.max(0, fromCol);
+  const perCol = new Array(cur.columns.length).fill(0);
+  let idx = 0;
+  let firstGap = 0;
+  let fitHeightPx = 0;
+  let placedFirst = false;
+  for (let c = startC; c < cur.columns.length && idx < blk.lines.length; c++) {
+    const col = cur.columns[c];
+    let avail = Math.max(0, cap - usedHeight(col, cur));
+    const lastRec = col.length ? col[col.length - 1] : null;
+    const afterBand = Boolean(lastRec && isBand(lastRec));
+    while (idx < blk.lines.length) {
+      const gapHere = (!placedFirst && gap0 > 0 && col.length > 0 && !afterBand) ? gap0 : 0;
+      const need = (blk.lines[idx].heightPx || 0) + gapHere;
+      if (avail < need - CM.CAPACITY_EPS) break;
+      if (!placedFirst) { firstGap = gapHere; placedFirst = true; }
+      avail -= need;
+      fitHeightPx += need;
+      perCol[c]++;
+      idx++;
+    }
+  }
+  const freshTwoColSeg = cur.columns.length === 2 && startC === 0
+    && tailEmpty(cur.columns[0]) && tailEmpty(cur.columns[1]);
+  return { totalFit: idx, perCol, firstGap, fitHeightPx, freshTwoColSeg };
+}
+
 /** בחירת נקודת פיצול עם הגנות widow/orphan (≥2 שורות לכל צד). */
 function findSplit(blk, cur, colCapacity, usedHeight, lineH, ledger, eventLog, settings = {}, candidatesFn = null, trace = null, fromCol = 0) {
   const cap = colCapacity(cur.template, cur);
-  // **RC-5c (i004) — המקום הפנוי הוא של כל הטורים שהזרימה עוד יכולה למלא:**
-  // עד כאן נספר רק הטור האחרון — part1 נמדד לשטח של טור אחד אך pushLines
-  // הציב אותו מהטור הראשון של הזרימה ⇒ הטור השני לא מולא מעולם, ואיזון
-  // ה-flush משך את העמוק לחצי הסך — עמודים שלמים עצרו ~5 שורות מעל התחתית
-  // (הוכח: NEW p136 עוצר ב-y649 מול OLD p140 שממלא שני טוריו עד y769
-  // באותו תוכן; מקור הדומיננטי של עמודי גוף שאינם מגיעים לתחתית). המורשת
-  // ממלאת את שארית שני הטורים בטרם עוברת עמוד (breakPara זורם טור-אחר-טור).
+  // **RC-5c (i004) + D-174 (שלב 2):** ההתאמה נספרת פר-טור בגבהים אמיתיים ובלי
+  // פער-כניסה רפאים אחרי פס H3 או בראש טור ריק (simulatePageFit — מקור יחיד).
+  const sim = simulatePageFit(blk, cur, cap, usedHeight, lineH, settings, fromCol);
   let free = 0;
   for (let c = Math.max(0, fromCol); c < cur.columns.length; c++) {
     free += Math.max(0, cap - usedHeight(cur.columns[c], cur));
   }
-  // **FX-5 (פרוסה 2 — השלמת תיקון השורש):** maxFit נספר מהגבהים האמיתיים
-  // (heightPx מצטבר + פער הכניסה של הבלוק) מול המקום הפנוי — לא מהמרת
-  // lineH. ההמרה ההיסטורית (floor(free/lineH)) פסלה פיצולים חוקיים בכל בלוק
-  // שאינו אחיד-גבהים (כותרות/פסקאות-גוף גבוהות): maxFit נמוך מהאמת ⇒ החלון
-  // התכווץ ⇒ הזזה מלאה על פיצול שהיה נכנס.
-  const gap0 = blockGapPx(settings, lineH);
-  let maxFit = 0, acc = 0;
-  for (let i = 0; i < blk.lines.length; i++) {
-    const add = (i === 0 ? gap0 : 0) + (blk.lines[i].heightPx || 0);
-    if (acc + add > free + CM.CAPACITY_EPS) break;
-    acc += add; maxFit = i + 1;
+  let maxFit = sim.totalFit;
+  // **D-161 + D-174:** בגבול העמוד — לפחות 2 שורות בכל צד כברירת מחדל.
+  // בפלח דו-טורי חדש לגמרי (מיד מתחת לפס H3 או בראש עמוד ריק) — פיצול של 1–3
+  // שורות אינו יכול להתחלק ל-2 טורים בלי טור ריק או יתומה בודדת, ולכן המינימום
+  // הוא 4 שורות (≥2 בכל טור).
+  const minFirstBase = settings['prevent-orphans-bottom'] === false ? 1 : 2;
+  const minFirst = (sim.freshTwoColSeg && minFirstBase >= 2) ? 4 : minFirstBase;
+  if (sim.freshTwoColSeg && minFirstBase >= 2 && (sim.perCol[0] < 2 || sim.perCol[1] < 2)) {
+    maxFit = 0;
   }
-  // **שלב 5 (#16) + פרוסה 2 (מקור יחיד):** חלון הפיצול החוקי —
-  // constraint-matrix.legalSplitWindow: **RC-5b (i004):** בגבול העמוד המינימום
-  // הוא שורה אחת לכל צד (זרימה גרידית כמו המורשת — זנבות 1-2 שורות בראש
-  // העמוד הבא קיימים בייחוס, 43 עמודים; S4.18). המינימום 2-לכל-צד נשאר
-  // לפיצולים הפנימיים בין טורים. null ⇒ אין פיצול חוקי → הזזה מלאה.
-  // **D-161:** בגבול העמוד — לפחות 2 שורות בכל צד כברירת מחדל (בוטל ההיתר של
-  // שורה אחת, RC-5b). המתגים הקיימים קובעים: prevent-orphans-bottom ⇒ 2 שורות
-  // נשארות בתחתית; prevent-widows-top ⇒ 2 שורות עוברות לראש העמוד הבא.
   const splitMins = {
-    minFirst: settings['prevent-orphans-bottom'] === false ? 1 : 2,
-    minLast: settings['prevent-widows-top'] === false ? 1 : 2
+    minFirst,
+    minLast: settings['prevent-widows-top'] === false ? 1 : 2,
+    admissionGapPx: sim.firstGap
   };
   const win = CM.legalSplitWindow(blk.lines.length, maxFit, splitMins);
   if (!win) {
@@ -22609,11 +22909,10 @@ function findSplit(blk, cur, colCapacity, usedHeight, lineH, ledger, eventLog, s
   }
 
   if (candidatesFn) {
-    // **RC-5a (i004):** המועמדים מקבלים את **המקום הפנוי בפועל** של הטור
-    // היעד (cap−used) — לא את הקיבולת המלאה. הניקוד ממזער את השארית
-    // בטור הנוכחי (מילוי גרידי כמו המורשת); עם הקיבולת המלאה הוא
-    // התנהג כאילו הטור ריק ואיזן את גובה שני חלקי הבלוק (חצי-חצי).
-    const cands = candidatesFn(blk, maxFit, free, settings, ledger, splitMins); // D-161
+    // **RC-5a (i004):** המועמדים מקבלים את **המקום הפנוי האפקטיבי** לשורות שנכנסו
+    // (ללא שטח מבוזבז בתחתית טור 0 וללא פער רפאים אחרי פס) — מועמד עמוק יותר מנצח.
+    const candCap = Math.max(free, sim.fitHeightPx + CM.CAPACITY_EPS);
+    const cands = candidatesFn(blk, maxFit, candCap, settings, ledger, splitMins); // D-161 / D-174
     if (cands.length) {
       eventLog.emit('protections', 'candidate-split', { token: blk.tokenId, at: cands[0].cut, score: cands[0].score });
       if (trace) trace.emit(cur.index, 'split-candidate', {
@@ -24676,7 +24975,7 @@ function generateCandidates(blk, cur, colCapacityPx, settings, ledger, opts = {}
   const out = [];
   out.rejections = [];
   const lineH = blk.lineHeightPx || 20;
-  const gap = blockGapPx(settings, lineH);
+  const gap = (opts && opts.admissionGapPx != null) ? Number(opts.admissionGapPx) : blockGapPx(settings, lineH);
   // **פרוסה 2:** החלון החוקי — מקור יחיד. null ⇒ אין פיצול חוקי כלל.
   // **RC-5b (i004):** גבול עמוד מעביר minPerSide=1 (זרימה גרידית כמו המורשת).
   const win = legalSplitWindow(blk.lines.length, maxFit, opts);
@@ -25252,18 +25551,22 @@ function measureContextFor(kind, settings, opts = {}, measure = null) {
     // (SZ_CORE.marginNote — נמדד בייחוס: ToraMargin 6pt; s-note-body=9 של
     // המקור אינו נצרך שם, כמו f-gtoc).
     const imudProf = isImudProfile(settings);
-    const sizePt = Number(opts.sizePt) > 0 ? Number(opts.sizePt)
+    const h7Size = Number(settings['heading-7-size-pt']);
+    const defaultSideSize = Number.isFinite(h7Size) && h7Size > 0
+      ? h7Size
       : (imudProf ? (Number(SZ_CORE.marginNote) || 6) : bodyPt * 0.75);
-    // **תיקון H7/side-heading (29.11, פריסת-על P1 — ריווח מילים בכותרות הצד):**
-    // משפחת המדידה = **משפחת הרינדור** של הערת-הצד ('margin' ⇒ Hadassah
-    // Friedlaender — אותו גופן ב-DOM (KEY_FAMILY) וב-PDF (/F6, ToraMargin
-    // המקור)). עד כאן המדידה רצה בגוף המסמך (Frank Ruhl Libre) בעוד הדיו
-    // הוצב ב-Hadassah ⇒ רוחבי מילים/רווחים חסרי-תוקף — התסמין שדווח:
-    // ריווח חריג בין מילים בכותרות-צד והצטברות/חפיפה. stampNote מעביר את
-    // המשפחה למודד; בסביבה ללא רישום — נפילה לגוף+פקטור (התנהגות קודמת,
-    // מתועדת ב-fontName המוחזר ובדוח הפקטורים).
+    const sizePt = Number(opts.sizePt) > 0 ? Number(opts.sizePt) : defaultSideSize;
+    // **תיקון H7/side-heading (29.11) + D-181 / D-173:** משפחת המדידה = משפחת
+    // הרינדור של הערת-הצד. ברירת המחדל (heading-7-font='Hadassah Friedlaender',
+    // s-note-body-font='Frank Ruhl Libre') שומרת את 'Hadassah Friedlaender' זהה-ביטים;
+    // שינוי מפורש של heading-7-font או s-note-body-font עובר למדידה ולהקרנה כאחד.
     const MARGIN_FAMILY = 'Hadassah Friedlaender';
-    const fontName = opts.fontName || MARGIN_FAMILY;
+    const h7Fam = String(settings['heading-7-font'] || '').trim();
+    const sNoteFam = String(settings['s-note-body-font'] || '').trim();
+    const effectiveSideFam = (h7Fam && h7Fam !== MARGIN_FAMILY)
+      ? h7Fam
+      : ((sNoteFam && sNoteFam !== 'Frank Ruhl Libre') ? sNoteFam : MARGIN_FAMILY);
+    const fontName = opts.fontName || effectiveSideFam;
     const fallbackW = Math.max(60, Math.round(settings._outerMarginPx || 120) - 12);
     // **G4/RC-4c (i004):** בפרופיל IMUD הפיץ' המכויל — GEO.MN_PITCH (9.6px =
     // 6pt×1.2×4/3, כמו המקור; נמדד בייחוס). היה Math.round(6×1.333×1.15)=9 —
@@ -25275,11 +25578,9 @@ function measureContextFor(kind, settings, opts = {}, measure = null) {
       widthPx: Number(opts.widthPx) > 0 ? Math.round(Number(opts.widthPx)) : (settings._sideNoteColWidthPx || fallbackW),
       fontName,
       // **תיקון H7 (29.11):** פקטור הקירוב (סביבה ללא רישום המשפחה) נשאר
-      // **ההיסטורי** — לפי s-note-body-font, בדיוק כפי שהיה (גוף=1, אחרת
-      // פקטור הסופר-רשימה) ⇒ A/B בסביבת table זהה-ביטים. כשהמשפחה רשומה —
-      // stampNote מודד במטריקות אמת שלה (מנגנון measure.registeredFamilies)
-      // והפקטור מנוטרל שם (מדידה=דיו).
-      factor: implB ? 1 : (SIDE_NOTE_FONT_FACTORS[settings['s-note-body-font']] || (settings['s-note-body-font'] && settings['s-note-body-font'] !== settings['body-font'] ? 1.08 : 1))
+      // **ההיסטורי** — לפי s-note-body-font/effectiveSideFam ⇒ A/B בסביבת table זהה-ביטים.
+      // כשהמשפחה רשומה — stampNote מודד במטריקות אמת שלה והפקטור מנוטרל (מדידה=דיו).
+      factor: implB ? 1 : (SIDE_NOTE_FONT_FACTORS[effectiveSideFam !== MARGIN_FAMILY ? effectiveSideFam : settings['s-note-body-font']] || ((effectiveSideFam !== MARGIN_FAMILY ? effectiveSideFam : settings['s-note-body-font']) && (effectiveSideFam !== MARGIN_FAMILY ? effectiveSideFam : settings['s-note-body-font']) !== settings['body-font'] ? 1.08 : 1))
     };
   }
   if (kind === NOTE_KINDS.ENDNOTE) {
@@ -26582,6 +26883,14 @@ function analyzeOutputFindings(plannerPages, pmPages) {
         add('heading-escort', p.index, `p${p.index}c${c}`, { what: 'heading+1line', text: (col[col.length - 2].words || []).join(' ').slice(0, 40) });
       }
     }
+    const rawC0 = p.columns[0] || [];
+    if (rawC0.length && isBand(rawC0[rawC0.length - 1])) {
+      let bTxt = '';
+      for (let i = rawC0.length - 1; i >= 0 && isBand(rawC0[i]); i--) {
+        if (rawC0[i].h3Band && rawC0[i].words) { bTxt = rawC0[i].words.join(' ').slice(0, 40); break; }
+      }
+      add('heading-escort', p.index, `p${p.index}:band-bottom`, { what: 'band-at-bottom', text: bTxt });
+    }
   }
 
   // ---- 5. סוגריים מרובעים שנותרו (כמו gate.js) — על טקסט המודל הסופי ----
@@ -26594,10 +26903,123 @@ function analyzeOutputFindings(plannerPages, pmPages) {
     if (marker) add('leftover-brackets', p.index, `p${p.index}:marker`, { markerPlaceholder: marker });
   }
 
+  // ---- 6. אימות גאומטרי עצמאי על ה-PageModel הסופי (D-171 / E-06-STALE-SEVERE) ----
+  for (const gf of analyzePageModelGeometry(pmPages)) {
+    findings.push(gf);
+  }
+
   return findings;
 }
 
-module.exports = { analyzeOutputFindings };
+/**
+ * **D-171 (E-06-STALE-SEVERE):** אימות גאומטרי עצמאי של ה-PageModel הסופי (סובלנות 1.5px —
+ * זהה ל-BOUNDS_TOLERANCE_PX ב-page-model.js):
+ * - containment: חריגת שורת טור מ-contentBox (אנכית), מגבולות הטור (אופקית), או פלישה למרזב ההערות.
+ * - fn-tail-overflow: גלישת הערת שוליים מחוץ לתחתית/ראשית contentBox.
+ * - fn-anchor-compromise: הערה (לא-המשך) המופיעה בעמוד מוקדם מעמוד תחילת פסקת העוגן שלה.
+ */
+function analyzePageModelGeometry(pmPages, tolPx = 1.5) {
+  const findings = [];
+  if (!Array.isArray(pmPages) || !pmPages.length) return findings;
+  const TOL = Number.isFinite(tolPx) ? tolPx : 1.5;
+  let n = 0;
+  const add = (kind, page, target, evidence) => {
+    const sev = severityOf(kind);
+    findings.push({
+      id: `out:${kind}@${target || ('p' + page)}#${++n}`,
+      kind, kindHe: GEOM_KIND_NAMES[kind] || kind,
+      severity: sev, severityHe: SEVERITY_HE[sev] || sev,
+      page: page != null ? page : null, target: target || null,
+      evidence: evidence || null, source: 'output'
+    });
+  };
+
+  // מיפוי העמוד הראשון של כל פסקת גוף (לזיהוי הערה שהקדימה את פסקת העוגן שלה)
+  const firstPageOfToken = new Map();
+  for (const p of pmPages) {
+    if (!p || !Array.isArray(p.lines)) continue;
+    for (const ln of p.lines) {
+      if (ln && ln.sourceTokenId != null) {
+        const k = String(ln.sourceTokenId);
+        if (!firstPageOfToken.has(k) || p.index < firstPageOfToken.get(k)) {
+          firstPageOfToken.set(k, p.index);
+        }
+      }
+    }
+  }
+
+  for (const p of pmPages) {
+    const cb = p && p.geometry && p.geometry.contentBox;
+    if (!cb) continue;
+    const cols = (p.geometry && p.geometry.columns) || [];
+    const bodyToks = new Set();
+    let minFnY = Infinity;
+    for (const fn of (p.footnotes || [])) {
+      if (fn && fn.area === 'footnote-gutter' && fn.y != null) {
+        if (fn.y < minFnY) minFnY = fn.y;
+      }
+    }
+    const reportedColCont = new Set();
+    for (const ln of (p.lines || [])) {
+      if (!ln) continue;
+      if (ln.sourceTokenId != null) bodyToks.add(String(ln.sourceTokenId));
+      if (ln.area !== 'column' || ln.projected === false) continue;
+      const colKey = `p${p.index}c${ln.col != null ? ln.col : 0}`;
+      if (reportedColCont.has(colKey)) continue;
+      let breach = null;
+      if (ln.y < cb.top - TOL || ln.y + ln.h > cb.bottom + TOL) {
+        breach = { axis: 'vertical', y: ln.y, h: ln.h, top: cb.top, bottom: cb.bottom };
+      } else if (Number.isFinite(minFnY) && ln.y + ln.h > minFnY + TOL) {
+        breach = { axis: 'footnote-collision', y: ln.y, h: ln.h, minFnY };
+      } else {
+        const c = (ln.col != null && ln.col >= 0 && cols[ln.col]) ? cols[ln.col] : null;
+        const isBand = ln.kind === 'heading' && c && ln.w > c.w + TOL;
+        if (isBand) {
+          if (ln.x < cb.left - TOL || ln.x + ln.w > cb.right + TOL) {
+            breach = { axis: 'horizontal-band', x: ln.x, w: ln.w, left: cb.left, right: cb.right };
+          }
+        } else if (c) {
+          if (ln.x < c.x - TOL || ln.x + ln.w > c.x + c.w + TOL) {
+            breach = { axis: 'horizontal-col', x: ln.x, w: ln.w, colX: c.x, colW: c.w };
+          }
+        }
+      }
+      if (breach) {
+        reportedColCont.add(colKey);
+        add('containment', p.index, colKey, breach);
+      }
+    }
+
+    for (const fn of (p.footnotes || [])) {
+      if (!fn || fn.area !== 'footnote-gutter') continue;
+      let fnOver = false;
+      if ((fn.y != null && fn.heightPx != null && fn.y + fn.heightPx > cb.bottom + TOL) || (fn.y != null && fn.y < cb.top - TOL)) {
+        fnOver = true;
+      } else if (Array.isArray(fn.words)) {
+        for (const w of fn.words) {
+          const yBot = (w.baselineY != null ? w.baselineY : fn.y) + (w.sizePt || 8.5) * (96 / 72) * 0.25;
+          if (yBot > cb.bottom + TOL) { fnOver = true; break; }
+        }
+      }
+      if (fnOver) {
+        add('fn-tail-overflow', p.index, `${fn.noteId || fn.marker || 'fn'}@p${p.index}`, { y: fn.y, heightPx: fn.heightPx, bottom: cb.bottom });
+      }
+      if (!fn.continuationOf && fn.anchorId != null) {
+        const ak = String(fn.anchorId);
+        if (!bodyToks.has(ak)) {
+          const firstAnchorPage = firstPageOfToken.get(ak);
+          if (firstAnchorPage != null && firstAnchorPage > p.index) {
+            add('fn-anchor-compromise', p.index, `${fn.noteId || ak}@p${p.index}`, { anchorId: ak, notePage: p.index, anchorPage: firstAnchorPage });
+          }
+        }
+      }
+    }
+  }
+  return findings;
+}
+
+module.exports = { analyzeOutputFindings, analyzePageModelGeometry };
+
 
 };
 __modules["src/ui/worker-client.js"] = function (require, module, exports) {

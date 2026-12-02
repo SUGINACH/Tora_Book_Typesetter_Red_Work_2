@@ -1,8 +1,8 @@
 {
  "profile": "unified",
  "branch": "fix/pdf-header-baseline-20261127",
- "commit": "7bd9876",
- "builtAt": "2026-12-01T22:31:43Z",
+ "commit": "8019f70",
+ "builtAt": "2026-12-02T02:56:16Z",
  "mode": "manual-gh-pages-deploy-no-workflows",
- "note": "deploy (ASSET_VERSION 2026-12-02-d18, D-146): שלב F: קלט/פלט עוין, שער תמונות, מילה בשני גופנים, סגנונות DOCX, שימור הגדרות, ביטול עימוד, גופנים מקומיים בחבילה. Code commit 7bd9876."
+ "note": "deploy (ASSET_VERSION 2026-12-02-d19, D-146): D-169..D-184 (אצוות 1-4) — EXT-ENDNOTE-CP-01, E-06-STALE-SEVERE, BOLD-PDF-01, LATIN-FALLBACK-DIV-01, BOOT-RACE-01, E-07-* (H7/FWMODES/ZOOM/METAKEY/MARKER), ניקוי E-05, ושלב 2 של D-161/D-162 (D-174: 0/0/0). Code commit 8019f70."
 }
