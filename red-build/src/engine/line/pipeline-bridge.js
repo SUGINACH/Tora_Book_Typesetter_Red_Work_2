@@ -155,12 +155,38 @@ function wordOverlayFactory(blk, settings, customStyles, opts) {
       }
     }
   }
+  if (opts && Array.isArray(opts.inlineStyles) && opts.inlineStyles.length) {
+    for (const sp of opts.inlineStyles) {
+      if (!sp || !Number.isFinite(sp.from) || !Number.isFinite(sp.to) || sp.to <= sp.from) continue;
+      const docFrom = flatToDoc(segs, sp.from);
+      const docTo = flatToDoc(segs, sp.to);
+      if (docFrom == null || docTo == null) continue;
+      overlays.push({
+        docFrom, docTo,
+        advanceFactor: Number.isFinite(sp.advanceFactor) && sp.advanceFactor > 0 ? sp.advanceFactor : 1,
+        kind: 'inlineStyle',
+        inlineStyle: {
+          factor: Number.isFinite(sp.advanceFactor) && sp.advanceFactor > 0 ? sp.advanceFactor : 1,
+          color: sp.color || null,
+          bold: sp.bold === true,
+          fontFamily: sp.fontFamily || null
+        }
+      });
+    }
+  }
   if (!overlays.length) {
     return { wordStyleOf: null, flat, diagnostics };
   }
   const wordStyleOf = (docStart, docEnd) => {
     const flatStart = docToFlat(segs, docStart);
     if (flatStart == null) return null;
+    // **D-182 / D-173:** שכבות inline (מילה ראשונה inline/bold, דיבור-המתחיל)
+    for (const ov of overlays) {
+      if (ov.kind !== 'inlineStyle') continue;
+      if (flatStart < ovFlatTo(ov, segs) && flatStart + (docEnd - docStart) > ovFlatFrom(ov, segs)) {
+        return { advanceFactor: ov.advanceFactor, inlineStyle: ov.inlineStyle };
+      }
+    }
     // סגנון inline — חפיפה (אותו כלל like הנתיב החי)
     for (const ov of overlays) {
       if (ov.kind !== 'custom') continue;
@@ -187,6 +213,56 @@ function wordOverlayFactory(blk, settings, customStyles, opts) {
     return null;
   };
   return { wordStyleOf, flat, diagnostics };
+}
+
+/**
+ * **D-182 / D-173:** פיצול ריצות גופן בטווחי תווים שטוחים ([from, to)) לפני
+ * המדידה (אותו דפוס כמו withParenFamily) — כך שמילה ראשונה במצב inline/bold
+ * ודיבור-המתחיל נמדדים ונשברים באותו גופן שבו הם מצוירים (מדידה = דיו).
+ * ריק ⇒ מחזיר את אותו אובייקט ללא שינוי.
+ */
+function withInlineRangeFamily(blk, ranges) {
+  if (!blk || !Array.isArray(blk.items) || !Array.isArray(ranges) || !ranges.length) return blk;
+  const active = ranges.filter(r => r && r.fontFamily && Number.isFinite(r.from) && Number.isFinite(r.to) && r.to > r.from);
+  if (!active.length) return blk;
+  const { flat, segs } = flatTextOf(blk);
+  if (!flat.length) return blk;
+  const famAt = new Array(flat.length).fill(null);
+  for (const r of active) {
+    const fam = String(r.fontFamily).split(',')[0].trim().replace(/^['"]|['"]$/g, '');
+    if (!fam) continue;
+    const a = Math.max(0, Math.min(flat.length, Math.floor(r.from)));
+    const b = Math.max(a, Math.min(flat.length, Math.ceil(r.to)));
+    for (let i = a; i < b; i++) if (!famAt[i]) famAt[i] = fam;
+  }
+  let segIdx = 0;
+  let changed = false;
+  const items = blk.items.map((it) => {
+    const isText = it.kind === 'text' && it.payload && Array.isArray(it.payload.runs) && it.payload.runs.length;
+    if (!isText) {
+      if ((it.kind === 'image' || (it.kind && it.kind.startsWith('custom:'))) && it.sourceText != null) segIdx++;
+      return it;
+    }
+    const runs = [];
+    for (const r of it.payload.runs) {
+      const seg = segs[segIdx++];
+      const text = String(r.text == null ? '' : r.text);
+      if (!seg || r.fontFamily || !text.length) { runs.push(r); continue; }
+      let k = 0;
+      while (k < text.length) {
+        const f = famAt[seg.flatStart + k] || null;
+        let e = k + 1;
+        while (e < text.length && (famAt[seg.flatStart + e] || null) === f) e++;
+        const piece = { ...r, text: text.slice(k, e), fontFamily: f || (r.fontFamily || null) };
+        if (Number.isFinite(r.sourceStart)) { piece.sourceStart = r.sourceStart + k; piece.sourceEnd = r.sourceStart + e; }
+        if (f) changed = true;
+        runs.push(piece);
+        k = e;
+      }
+    }
+    return { ...it, payload: { ...it.payload, runs } };
+  });
+  return changed ? { ...blk, items } : blk;
 }
 
 /**
@@ -308,7 +384,9 @@ function layoutModelBlock(blk, spec) {
   const { wordStyleOf } = spec.wordOverlay
     ? { wordStyleOf: spec.wordOverlay }
     : wordOverlayFactory(blk, settings, spec.customStyles || null,
-        spec.parenContextSizePt ? { contextSizePt: spec.parenContextSizePt } : undefined);
+        (spec.parenContextSizePt || (spec.inlineStyles && spec.inlineStyles.length))
+          ? { contextSizePt: spec.parenContextSizePt || null, inlineStyles: spec.inlineStyles || null }
+          : undefined);
   // סמנטיקת כותרת 3 (D-S2H3, §21/§13 בהוראה): פריט סמנטי אחד — הרווח
   // התחתון שייך לכולו ומופיע פעם אחת אחרי ה-fragment האחרון; ה-pitch נגזר
   // מהחוזה לפי גודל הכותרת בפועל (core/h3-contract — מקור יחיד).
@@ -472,6 +550,7 @@ function legacyViewOfLines(lines, extras = {}) {
     const words = [];
     const parenSpans = [];
     const customSpans = [];
+    const inlineStyleSpans = [];
     let cur = null;         // מילה נוכחית (בנייה)
     let curMeta = null;     // שכבות-על של המילה הנוכחית
     const flushWord = () => {
@@ -480,6 +559,7 @@ function legacyViewOfLines(lines, extras = {}) {
       words.push(cur);
       if (curMeta && curMeta.paren) parenSpans.push(wi);
       if (curMeta && curMeta.customStyleId) customSpans.push({ wi, styleId: curMeta.customStyleId });
+      if (curMeta && curMeta.inlineStyle) inlineStyleSpans.push({ wi, ...curMeta.inlineStyle });
       cur = null; curMeta = null;
     };
     for (const step of (ln.flow || [])) {
@@ -506,12 +586,12 @@ function legacyViewOfLines(lines, extras = {}) {
         } else {
           text = (f.fragments || []).map(x => x.text).join('');
         }
-        if (f.overlay) meta = { paren: !!f.overlay.paren, customStyleId: f.overlay.customStyleId || null };
+        if (f.overlay) meta = { paren: !!f.overlay.paren, customStyleId: f.overlay.customStyleId || null, inlineStyle: f.overlay.inlineStyle || null };
       }
       if (text == null) text = '';
       if (cur !== null) {
         cur += text; // תיבה נוספת של אותה יחידה צמודה
-        if (meta && meta.customStyleId) curMeta = meta;
+        if (meta && (meta.customStyleId || meta.inlineStyle)) curMeta = meta;
       } else {
         cur = text;
         curMeta = meta;
@@ -545,6 +625,7 @@ function legacyViewOfLines(lines, extras = {}) {
       // שכבות-על לזיהוי spans ברינדור (כמו הנתיב החי — מדדי מילים)
       ...(parenSpans.length ? { parenSpans } : {}),
       ...(customSpans.length ? { customSpans } : {}),
+      ...(inlineStyleSpans.length ? { inlineStyleSpans } : {}),
       // ה-LineModel המלא — מגיע ל-Planner/רנדרר בלי שיטוח (שער §17: "LineModel מלא מגיע ל-Planner")
       lineModel: ln,
       // **Iteration-003 (מילת-חלון):** דגלי החלון עוברים ל-view — ה-DOM
@@ -569,6 +650,6 @@ function imageWordOf(fragment) {
 }
 
 module.exports = {
-  withParenFamily,
+  withParenFamily, withInlineRangeFamily,
   layoutModelBlock, legacyViewOfLines, displayItemsOf, flatTextOf, wordOverlayFactory
 };

@@ -126,12 +126,11 @@ const registry = [
   // הצד והמפרידים), h7=side_note ⇒ side-note. בעבר כולן full-width — ואז כותרת
   // שנמדדה ב-674px הוצבה בטור 270px (גלישה/חפיפה — דיווח משתמש 3).
   ...[0, 1, 2, 3, 4, 5, 6, 7].flatMap(h => [
-    K(`heading-${h}-mode`, 'enum', h === 7 ? 'side-note' : h >= 4 ? 'regular' : h === 3 ? 'full-width' : 'new-page', P.HEADINGS, `sel-h${h}-mode`, ['layout/headings-escort'], `fx:h${h}-mode`, { enum: ['full-width', 'regular', 'side-note', 'new-page', 'sub-shaar'], note: 'D-07 (X-14): sub-shaar = «שער משנה נפרד» — עמוד שער לפני הכותרת, והכותרת עצמה אינה זורמת לגוף (כמו שער החלק של H1)' }),
-    K(`heading-${h}-font`, 'font', ['AlphaBlack', 'Lia Sgula', 'AlphaBlack', 'Alpha', 'Alpha', 'AlphaLight', 'Noto Serif Hebrew', 'Hadassah Friedlaender'][h], P.HEADINGS, `sel-h${h}-font`, ['typography/measure-api'], `fx:h${h}-font`),
-    // **S73 (צבע פר-גופן):** צבע כל רמת כותרת — ברירת מחדל שחורה ללא יוצא
-    // מן הכלל (בקשת משתמש). נצרך בשני המקרנים וב-dom-renderer (תצוגה=ייצוא).
-    K(`heading-${h}-color`, 'color', '#000000', P.HEADINGS, `inp-h${h}-color`, ['core/materialize', 'output/dom-renderer'], `fx:h${h}-color`),
-    K(`heading-${h}-size-pt`, 'number', [26, 50, 17, 13.5, 12.5, 11.5, 10.5, 6][h], P.HEADINGS, `rng-h${h}-size`, ['typography/measure-api'], `fx:h${h}-size`, { min: 5, max: 72 }),
+    K(`heading-${h}-mode`, 'enum', h === 7 ? 'side-note' : h >= 4 ? 'regular' : h === 3 ? 'full-width' : 'new-page', P.HEADINGS, `sel-h${h}-mode`, ['layout/headings-escort'], `fx:h${h}-mode`, { enum: ['full-width', 'regular', 'side-note', 'new-page', 'sub-shaar'], note: h === 7 ? 'D-181 (E-07-H7-INLINE): ברירת המחדל side-note (הערת-צד); בחירה ב-regular מציבה את H7 ככותרת בתוך הטור' : 'D-07 (X-14): sub-shaar = «שער משנה נפרד» — עמוד שער לפני הכותרת, והכותרת עצמה אינה זורמת לגוף (כמו שער החלק של H1)' }),
+    K(`heading-${h}-font`, 'font', ['AlphaBlack', 'Lia Sgula', 'AlphaBlack', 'Alpha', 'Alpha', 'AlphaLight', 'Noto Serif Hebrew', 'Hadassah Friedlaender'][h], P.HEADINGS, `sel-h${h}-font`, ['typography/measure-api', 'layout/notes-model'], `fx:h${h}-font`),
+    // **S73 (צבע פר-גופן) + D-173:** H1 הוא שער-חלק בלבד (אין שורת כותרת H1 בגוף) ⇒ control=null.
+    K(`heading-${h}-color`, 'color', '#000000', P.HEADINGS, h === 1 ? null : `inp-h${h}-color`, ['core/materialize', 'output/dom-renderer'], h === 1 ? null : `fx:h${h}-color`, h === 1 ? { internal: true, note: 'D-173: מוסתר בלוח — H1 מוצג כשער-חלק בלבד (ללא שורת כותרת בגוף); המפתח נשמר לתאימות ייבוא' } : {}),
+    K(`heading-${h}-size-pt`, 'number', [26, 50, 17, 13.5, 12.5, 11.5, 10.5, 6][h], P.HEADINGS, `rng-h${h}-size`, ['typography/measure-api', 'layout/notes-model'], `fx:h${h}-size`, { min: 5, max: 72 }),
   ]),
   // **D-09 (H-2, G-5):** «סימן» — הפעלה, איפוס, גופן וגודל נפרדים. עד כאן נקראו
   // מ-_imudRaw בלבד (h2-auto-siman, h2-reset-siman, f-siman, s-siman); ברירות המחדל
@@ -145,7 +144,7 @@ const registry = [
   K('siman-orn-position', 'enum', 'above', P.ORNAMENTS, 'sel-siman-orn-pos', ['layout/structural-stamps', 'layout/dp-planner', 'layout/page-templates'], 'fx:siman-orn-pos', { enum: ['above', 'sides', 'above-below'], note: 'D-152: מעל השורה / משני צדיה / מעל ומתחת (מתחת מוריד את הכותרת ואת ראש הטורים בגובה העיטור)' }),
   K('siman-size-pt', 'number', 20, P.HEADINGS, 'rng-siman-size', ['layout/structural-stamps'], 'fx:siman-size', { min: 8, max: 40, note: 'D-09 / H-2: גודל «סימן» (pt) — s-siman של המקור; הפס בגובה קבוע 36px' }),
   // D-45→D-54: h2-orn-scope חזר בסעיף העיטורים להלן עם מנגנום חי (S8).
-  K('hdr-h1-title-mode', 'enum', 'main', P.HEADERS, 'sel-hdr-h1-mode', ['decoration/headers-builder'], 'fx:hdr-h1-mode', { enum: ['main', 'full'], note: 'K-8: main כברירת מחדל + toggle' }),
+  K('hdr-h1-title-mode', 'enum', 'main', P.HEADERS, null, ['decoration/headers-builder'], null, { internal: true, enum: ['main', 'full'], note: 'D-173: מוסתר בלוח — H1 מוצג כשער-חלק בלבד (ctx.h1 ריק בכותרת העליונה); המפתח נשמר לתאימות ייבוא' }),
 
   // ---- כותרות עליונות (HEADERS) ----
   // **S9 (D-61):** עצמאות מלאה 3×2 (REQ-HDR-01) — לכל סלוט: מקור/יישור/גופן/גודל/רוחב%/טקסט־מותאם.
@@ -265,14 +264,14 @@ const registry = [
   K('balance-profile', 'enum', 'current', P.QUALITY, 'sel-balance-profile', ['layout/balancing', 'ui/app-shell'], 'fx:balance-profile', { enum: ['current', 'spec-85-120', 'custom'], note: 'D-10 / X-07: פרופיל טווחי האיזון. current = מפתחות aq-* כמו היום (95–105/97–103); spec-85-120 = טווחי המפרט — מילים 85–120%, אותיות 98–102%, כותרות 80–150% (חירום 125% ממומש בהכלה הקיימת: clamp+כיווץ); custom = מפתחות aq-* כפי שהוגדרו ידנית' }),
   K('aq-word-spacing-min', 'number', 0.95, P.QUALITY, 'rng-aq-ws-min', ['layout/balancing'], 'fx:aq-ws-min', { min: 0.8, max: 1 }),
   K('aq-word-spacing-max', 'number', 1.05, P.QUALITY, 'rng-aq-ws-max', ['layout/balancing'], 'fx:aq-ws-max', { min: 1, max: 1.2 }),
-  K('aq-letter-spacing-min', 'number', 0.97, P.QUALITY, 'rng-aq-ls-min', ['layout/balancing'], 'fx:aq-ls-min'),
-  K('aq-letter-spacing-max', 'number', 1.03, P.QUALITY, 'rng-aq-ls-max', ['layout/balancing'], 'fx:aq-ls-max'),
-  K('aq-heading-spacing-min', 'number', 0.95, P.QUALITY, 'rng-aq-hs-min', ['layout/balancing'], 'fx:aq-hs-min'),
-  K('aq-heading-spacing-max', 'number', 1.05, P.QUALITY, 'rng-aq-hs-max', ['layout/balancing'], 'fx:aq-hs-max'),
-  K('aq-shared-load', 'bool', true, P.QUALITY, 'chk-aq-shared', ['layout/balancing'], 'fx:aq-shared'),
-  K('aq-stretch-to-bottom', 'bool', true, P.QUALITY, 'chk-aq-stretch', ['layout/balancing'], 'fx:aq-stretch', { note: 'clamp overshoot 20px (REQ-BAL-07)' }),
-  K('aq-overshoot-clamp-px', 'number', 20, P.QUALITY, 'rng-aq-clamp', ['layout/balancing'], 'fx:aq-clamp', { min: 0, max: 60 }),
-  K('aq-compress-first', 'bool', true, P.QUALITY, 'chk-aq-compress', ['layout/balancing'], 'fx:aq-compress'),
+  K('aq-letter-spacing-min', 'number', 0.97, P.QUALITY, null, ['layout/balancing'], null, { internal: true, note: 'D-173: מוסתר בלוח — מסלול AQ הרב-שכבתי אינו פעיל בפרופיל IMUD המאוחד (balancing.js:389); נשמר לתאימות ייבוא' }),
+  K('aq-letter-spacing-max', 'number', 1.03, P.QUALITY, null, ['layout/balancing'], null, { internal: true, note: 'D-173: מוסתר בלוח — מסלול AQ הרב-שכבתי אינו פעיל בפרופיל IMUD המאוחד; נשמר לתאימות ייבוא' }),
+  K('aq-heading-spacing-min', 'number', 0.95, P.QUALITY, null, ['layout/balancing'], null, { internal: true, note: 'D-173: מוסתר בלוח — מסלול AQ הרב-שכבתי אינו פעיל בפרופיל IMUD המאוחד; נשמר לתאימות ייבוא' }),
+  K('aq-heading-spacing-max', 'number', 1.05, P.QUALITY, null, ['layout/balancing'], null, { internal: true, note: 'D-173: מוסתר בלוח — מסלול AQ הרב-שכבתי אינו פעיל בפרופיל IMUD המאוחד; נשמר לתאימות ייבוא' }),
+  K('aq-shared-load', 'bool', true, P.QUALITY, null, ['layout/balancing'], null, { internal: true, note: 'D-173: מוסתר בלוח — מסלול AQ הרב-שכבתי אינו פעיל בפרופיל IMUD המאוחד; נשמר לתאימות ייבוא' }),
+  K('aq-stretch-to-bottom', 'bool', true, P.QUALITY, 'chk-aq-stretch', ['layout/balancing'], 'fx:aq-stretch', { note: 'מתיחת זנב הטור עד תחתית העמוד (REQ-BAL-07)' }),
+  K('aq-overshoot-clamp-px', 'number', 20, P.QUALITY, null, ['layout/balancing'], null, { internal: true, min: 0, max: 60, note: 'D-173: מוסתר בלוח — מסלול AQ הרב-שכבתי אינו פעיל בפרופיל IMUD המאוחד; נשמר לתאימות ייבוא' }),
+  K('aq-compress-first', 'bool', true, P.QUALITY, 'chk-aq-compress', ['layout/balancing'], 'fx:aq-compress', { note: 'כיווץ בטיחות כשטור חורג מהקיבולת (balancing.js:438)' }),
 
   // ---- עיטורים (ORNAMENTS) ---- **S8 (D-54): מפתחות העיטורים חוזרים עם מנגנון חי + בדיקת אפקט**
   // (D-45 הסיר אותם עד שיהיה מנגנום; כעת כל אחד נצרך בפועל בפאס העיטורים L5).
@@ -306,20 +305,19 @@ const registry = [
   // רמות 3–6 זורמות אינליין מתחת לכותרת ההורה («כותרת – עמוד» מופרדות במקצוע)
   // — כמו הייחוס. רמות 1–2 (חלק/פרק) שומרות שורה משלהן. רמה 7 מוסתרת.
   ...[1, 2, 3, 4, 5, 6, 7].flatMap(lvl => [
-    K(`toc-level-${lvl}-show`, 'bool', lvl <= 6, P.TOC, `chk-toc-l${lvl}`, ['decoration/toc-builder'], `fx:toc-l${lvl}`),
-    K(`toc-level-${lvl}-inline`, 'bool', lvl >= 3 && lvl <= 6, P.TOC, `chk-toc-l${lvl}-inline`, ['decoration/toc-builder'], `fx:toc-l${lvl}-inline`),
+    K(`toc-level-${lvl}-show`, 'bool', lvl <= 6, P.TOC, lvl === 7 ? null : `chk-toc-l${lvl}`, ['decoration/toc-builder'], lvl === 7 ? null : `fx:toc-l${lvl}`, lvl === 7 ? { internal: true, note: 'D-173: מוסתר בלוח — תוכן-עניינים כללי 1–6 ומפורט 2–6 (רמה 7 מסוננת תמידית); נשמר לתאימות ייבוא' } : {}),
+    K(`toc-level-${lvl}-inline`, 'bool', lvl >= 3 && lvl <= 6, P.TOC, lvl === 7 ? null : `chk-toc-l${lvl}-inline`, ['decoration/toc-builder'], lvl === 7 ? null : `fx:toc-l${lvl}-inline`, lvl === 7 ? { internal: true, note: 'D-173: מוסתר בלוח — רמה 7 מסוננת תמידית מתוכן העניינים; נשמר לתאימות ייבוא' } : {}),
     // **C-09 / D-131:** גודל שורת התוכן לפי רמה (s-gtoc-N / s-dtoc-N של המקור) — עד כאן מ-_imudRaw בלבד
-    K(`toc-general-level-${lvl}-size-pt`, 'number', [12, 11, 10.5, 10.5, 10.5, 10.5, 8.8][lvl - 1], P.TOC, `rng-gtoc-l${lvl}-size`, ['decoration/toc-builder', 'layout/dp-planner'], `fx:gtoc-l${lvl}-size`, { min: 6, max: 24 }),
-    K(`toc-detail-level-${lvl}-size-pt`, 'number', [12, 11, 10.5, 10.5, 10.5, 10.5, 8.8][lvl - 1], P.TOC, `rng-dtoc-l${lvl}-size`, ['decoration/toc-builder', 'layout/dp-planner'], `fx:dtoc-l${lvl}-size`, { min: 6, max: 24 }),
+    K(`toc-general-level-${lvl}-size-pt`, 'number', [12, 11, 10.5, 10.5, 10.5, 10.5, 8.8][lvl - 1], P.TOC, lvl === 7 ? null : `rng-gtoc-l${lvl}-size`, ['decoration/toc-builder', 'layout/dp-planner'], lvl === 7 ? null : `fx:gtoc-l${lvl}-size`, { min: 6, max: 24, ...(lvl === 7 ? { internal: true, note: 'D-173: מוסתר בלוח — תוכן כללי כולל רמות 1–6 בלבד; נשמר לתאימות ייבוא' } : {}) }),
+    K(`toc-detail-level-${lvl}-size-pt`, 'number', [12, 11, 10.5, 10.5, 10.5, 10.5, 8.8][lvl - 1], P.TOC, (lvl === 1 || lvl === 7) ? null : `rng-dtoc-l${lvl}-size`, ['decoration/toc-builder', 'layout/dp-planner'], (lvl === 1 || lvl === 7) ? null : `fx:dtoc-l${lvl}-size`, { min: 6, max: 24, ...((lvl === 1 || lvl === 7) ? { internal: true, note: `D-173: מוסתר בלוח — תוכן מפורט כולל רמות 2–6 בלבד (רמה ${lvl} מסוננת); נשמר לתאימות ייבוא` } : {}) }),
     // **D-11 (T-5):** גופן שורת התוכן לכל רמה — הגדרה נפרדת מגופן הכותרת. ריק = ירושה
     // מכוונת (D-119) מ-heading-N-font, כמו היום ⇒ ברירת המחדל זהה-פלט. נצרך דרך
     // tocLevelFamily (decoration/toc-builder) — מקור יחיד לבונה ולמחתים.
-    K(`toc-general-level-${lvl}-font`, 'font', '', P.TOC, `sel-gtoc-l${lvl}-font`, ['decoration/toc-builder'], `fx:gtoc-l${lvl}-font`, { note: `D-11 / T-5: ריק = גופן הכותרת ברמה ${lvl} (heading-${lvl}-font), כמו היום` }),
-    K(`toc-detail-level-${lvl}-font`, 'font', '', P.TOC, `sel-dtoc-l${lvl}-font`, ['decoration/toc-builder'], `fx:dtoc-l${lvl}-font`, { note: `D-11 / T-5: ריק = גופן הכותרת ברמה ${lvl} (heading-${lvl}-font), כמו היום` }),
+    K(`toc-general-level-${lvl}-font`, 'font', '', P.TOC, lvl === 7 ? null : `sel-gtoc-l${lvl}-font`, ['decoration/toc-builder'], lvl === 7 ? null : `fx:gtoc-l${lvl}-font`, { ...(lvl === 7 ? { internal: true } : {}), note: lvl === 7 ? 'D-173: מוסתר בלוח — תוכן כללי כולל רמות 1–6 בלבד; נשמר לתאימות ייבוא' : `D-11 / T-5: ריק = גופן הכותרת ברמה ${lvl} (heading-${lvl}-font), כמו היום` }),
+    K(`toc-detail-level-${lvl}-font`, 'font', '', P.TOC, (lvl === 1 || lvl === 7) ? null : `sel-dtoc-l${lvl}-font`, ['decoration/toc-builder'], (lvl === 1 || lvl === 7) ? null : `fx:dtoc-l${lvl}-font`, { ...((lvl === 1 || lvl === 7) ? { internal: true } : {}), note: (lvl === 1 || lvl === 7) ? `D-173: מוסתר בלוח — תוכן מפורט כולל רמות 2–6 בלבד (רמה ${lvl} מסוננת); נשמר לתאימות ייבוא` : `D-11 / T-5: ריק = גופן הכותרת ברמה ${lvl} (heading-${lvl}-font), כמו היום` }),
   ]),
   // **D-11 (T-5) + D-154:** סגנון כותרת עמודי התוכן («תוכן עניינים כללי/מפורט») — «כמו H2»
-  // כברירת מחדל: גופן ריק = גופן ה-H2, ‏17pt. הדגשה — אין מפתח: מקרין ה-PDF אינו מצייר
-  // bold (BOLD-PDF-01, E-08); הדגשה נבחרת דרך משפחה מודגשת.
+  // כברירת מחדל: גופן ריק = גופן ה-H2, ‏17pt.
   K('toc-title-font', 'font', '', P.TOC, 'sel-toc-title-font', ['decoration/toc-builder'], 'fx:toc-title-font', { note: 'D-11 / D-154: ריק = כמו H2 (heading-2-font). עד D-154 — גופן הגוף' }),
   K('toc-title-size-pt', 'number', 17, P.TOC, 'rng-toc-title-size', ['decoration/toc-builder'], 'fx:toc-title-size', { min: 8, max: 48, note: 'D-11 / D-154: גודל כותרת עמודי התוכן (pt); 17 = גודל ה-H2' }),
 
@@ -328,7 +326,7 @@ const registry = [
   K('background-opacity', 'number', 1, P.THEMES, 'rng-bg-opacity', ['output/dom-renderer'], 'fx:bg-opacity', { min: 0, max: 1, step: 0.05, note: 'נצרך בפועל: rgba() על background-color (תיקון P0-5 — בעבר נכתב לתכונת CSS בלתי קיימת)' }),
   K('theme-set-id', 'string', 'default', P.THEMES, 'sel-theme-set', ['decoration/page-decorations', 'decoration/shaar-pages'], 'fx:theme-set', { note: 'REQ-ORN-06: הפעלת ערכה מפעילה את שלושת השערים (F-10) דרך theme-sets.activateThemeSet' }),
   K('imud-theme-set', 'number', 40, P.THEMES, 'rng-imud-theme-set', ['ui/browser-entry'], 'fx:imud-theme-set', { min: 0, max: 99, note: 'C-09/D-131: מספר ערכת השערים שנטענת בעלייה (active-theme-select של המקור = json_theme_40). 0 = בלי ערכה. עד כאן נקרא מ-_imudRaw בייבוא שבכל עלייה' }),
-  K('show-shaar-sub', 'bool', true, P.THEMES, 'chk-show-shaar-sub', ['decoration/shaar-pages', 'decoration/theme-sets'], 'fx:show-shaar-sub', { note: 'U-C2: "הצג שער משנה" — עמודי שער־משנה לפני כל פתיחת חלק' }),
+  K('show-shaar-sub', 'bool', true, P.THEMES, null, ['decoration/shaar-pages', 'decoration/theme-sets'], null, { internal: true, note: 'D-173: מוסתר בלוח — כפיל של shaar-sub-enabled (קצר-מעגל ב-shaar-pages.js:45); נשמר לתאימות ייבוא' }),
   K('shaar-main-image', 'string', '', P.THEMES, 'inp-shaar-main-img', ['decoration/page-decorations', 'decoration/shaar-pages'], 'fx:shaar-main-img'),
   K('shaar-sub-image', 'string', '', P.THEMES, 'inp-shaar-sub-img', ['decoration/page-decorations'], 'fx:shaar-sub-img'),
   K('shaar-back-enabled', 'bool', true, P.THEMES, 'chk-shaar-back', ['decoration/page-decorations', 'decoration/shaar-pages'], 'fx:shaar-back', { note: 'PT-03: 4 מקטעים עצמאיים; כיבוי ראשי מבטל את כולם' }),
@@ -377,7 +375,7 @@ const registry = [
   K('imud-orn-bottom', 'string', '', P.ORNAMENTS, 'inp-imud-orn-bottom', ['decoration/ornament-plan'], 'fx:imud-orn-bottom', { note: 'עיטור תחתון לסימן H2 — עיצוב IMUD; דורש h2-orn-bottom=image' }),
   K('imud-orn-side', 'string', '', P.ORNAMENTS, 'inp-imud-orn-side', ['decoration/ornament-plan'], 'fx:imud-orn-side', { note: 'עיטור צדדי (H2/H3) — עיצורי IMUD; דורש h2-orn-side/h3-side-orn=image' }),
   K('imud-chapter-end', 'string', '', P.ORNAMENTS, 'inp-imud-chapter-end', ['decoration/ornament-plan'], 'fx:imud-chapter-end', { note: 'עיטור סיום־פרק — עיצוב IMUD; דורש chapter-end-ornament=image' }),
-  K('imud-divider', 'string', 'spear', P.ORNAMENTS, 'inp-imud-divider', ['decoration/ornament-plan'], 'fx:imud-divider', { note: 'מפריד סעיפים מעוצב (323 עיצובים) — משמש מפרידי שער/כותרות במצב תמונה' }),
+  K('imud-divider', 'string', 'spear', P.ORNAMENTS, null, ['decoration/ornament-plan'], null, { internal: true, note: 'D-173: מוסתר בלוח — מפרידי כותרות/שער נוצרים תמיד כקו וקטורי (ornament-plan.js:344/382); נשמר לתאימות ייבוא' }),
   K('imud-book-title', 'string', '', P.THEMES, 'inp-imud-book-title', ['output/dom-renderer'], 'fx:imud-book-title', { note: 'כותרת הספר בשער (עקיפת מטא-נתוני המסמך אם הוגדר)' }),
   K('imud-book-subtitle', 'string', '', P.THEMES, 'inp-imud-book-subtitle', ['output/dom-renderer'], 'fx:imud-book-subtitle', { note: 'כותרת־משנה בשער' }),
   // **9b.5 (D-107 + F-9a-8):** ארבעת מקטעי השער האחורי — שדות בעלי משמעות עם
@@ -477,8 +475,11 @@ const registry = [
   const ids = new Set(), controls = new Set();
   for (const r of registry) {
     if (ids.has(r.id)) throw new Error(`duplicate key ${r.id}`);
-    if (controls.has(r.control)) throw new Error(`duplicate control ${r.control}`);
-    ids.add(r.id); controls.add(r.control);
+    ids.add(r.id);
+    if (r.control != null) {
+      if (controls.has(r.control)) throw new Error(`duplicate control ${r.control}`);
+      controls.add(r.control);
+    }
   }
 })();
 

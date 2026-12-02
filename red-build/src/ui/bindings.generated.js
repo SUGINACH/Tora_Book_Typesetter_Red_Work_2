@@ -891,20 +891,6 @@ const BINDINGS = [
     "note": null
   },
   {
-    "id": "heading-1-color",
-    "control": "inp-h1-color",
-    "panel": "כותרות 0–7",
-    "panelKey": "HEADINGS",
-    "labelHe": "כותרת 1 — צבע",
-    "type": "color",
-    "def": "#000000",
-    "enum": null,
-    "min": null,
-    "max": null,
-    "step": null,
-    "note": null
-  },
-  {
     "id": "heading-1-size-pt",
     "control": "rng-h1-size",
     "panel": "כותרות 0–7",
@@ -1246,7 +1232,7 @@ const BINDINGS = [
     "min": null,
     "max": null,
     "step": null,
-    "note": "D-07 (X-14): sub-shaar = «שער משנה נפרד» — עמוד שער לפני הכותרת, והכותרת עצמה אינה זורמת לגוף (כמו שער החלק של H1)"
+    "note": "D-181 (E-07-H7-INLINE): ברירת המחדל side-note (הערת-צד); בחירה ב-regular מציבה את H7 ככותרת בתוך הטור"
   },
   {
     "id": "heading-7-font",
@@ -1383,23 +1369,6 @@ const BINDINGS = [
     "max": 40,
     "step": null,
     "note": "D-09 / H-2: גודל «סימן» (pt) — s-siman של המקור; הפס בגובה קבוע 36px"
-  },
-  {
-    "id": "hdr-h1-title-mode",
-    "control": "sel-hdr-h1-mode",
-    "panel": "כותרות עליונות",
-    "panelKey": "HEADERS",
-    "labelHe": "אופן כותרת H1 בכותרת עליונה",
-    "type": "enum",
-    "def": "main",
-    "enum": [
-      "main",
-      "full"
-    ],
-    "min": null,
-    "max": null,
-    "step": null,
-    "note": "K-8: main כברירת מחדל + toggle"
   },
   {
     "id": "header-enabled",
@@ -2839,76 +2808,6 @@ const BINDINGS = [
     "note": null
   },
   {
-    "id": "aq-letter-spacing-min",
-    "control": "rng-aq-ls-min",
-    "panel": "איכות עימוד",
-    "panelKey": "QUALITY",
-    "labelHe": "AQ — ריווח אותיות מזערי",
-    "type": "number",
-    "def": 0.97,
-    "enum": null,
-    "min": null,
-    "max": null,
-    "step": null,
-    "note": null
-  },
-  {
-    "id": "aq-letter-spacing-max",
-    "control": "rng-aq-ls-max",
-    "panel": "איכות עימוד",
-    "panelKey": "QUALITY",
-    "labelHe": "AQ — ריווח אותיות מקסימלי",
-    "type": "number",
-    "def": 1.03,
-    "enum": null,
-    "min": null,
-    "max": null,
-    "step": null,
-    "note": null
-  },
-  {
-    "id": "aq-heading-spacing-min",
-    "control": "rng-aq-hs-min",
-    "panel": "איכות עימוד",
-    "panelKey": "QUALITY",
-    "labelHe": "AQ — ריווח כותרות מזערי",
-    "type": "number",
-    "def": 0.95,
-    "enum": null,
-    "min": null,
-    "max": null,
-    "step": null,
-    "note": null
-  },
-  {
-    "id": "aq-heading-spacing-max",
-    "control": "rng-aq-hs-max",
-    "panel": "איכות עימוד",
-    "panelKey": "QUALITY",
-    "labelHe": "AQ — ריווח כותרות מקסימלי",
-    "type": "number",
-    "def": 1.05,
-    "enum": null,
-    "min": null,
-    "max": null,
-    "step": null,
-    "note": null
-  },
-  {
-    "id": "aq-shared-load",
-    "control": "chk-aq-shared",
-    "panel": "איכות עימוד",
-    "panelKey": "QUALITY",
-    "labelHe": "AQ — עומס משותף",
-    "type": "bool",
-    "def": true,
-    "enum": null,
-    "min": null,
-    "max": null,
-    "step": null,
-    "note": null
-  },
-  {
     "id": "aq-stretch-to-bottom",
     "control": "chk-aq-stretch",
     "panel": "איכות עימוד",
@@ -2920,21 +2819,7 @@ const BINDINGS = [
     "min": null,
     "max": null,
     "step": null,
-    "note": "clamp overshoot 20px (REQ-BAL-07)"
-  },
-  {
-    "id": "aq-overshoot-clamp-px",
-    "control": "rng-aq-clamp",
-    "panel": "איכות עימוד",
-    "panelKey": "QUALITY",
-    "labelHe": "AQ — תקרת חריגה (px)",
-    "type": "number",
-    "def": 20,
-    "enum": null,
-    "min": 0,
-    "max": 60,
-    "step": null,
-    "note": null
+    "note": "מתיחת זנב הטור עד תחתית העמוד (REQ-BAL-07)"
   },
   {
     "id": "aq-compress-first",
@@ -2948,7 +2833,7 @@ const BINDINGS = [
     "min": null,
     "max": null,
     "step": null,
-    "note": null
+    "note": "כיווץ בטיחות כשטור חורג מהקיבולת (balancing.js:438)"
   },
   {
     "id": "h2-orn-scope",
@@ -3322,39 +3207,11 @@ const BINDINGS = [
     "note": null
   },
   {
-    "id": "toc-detail-level-1-size-pt",
-    "control": "rng-dtoc-l1-size",
-    "panel": "תוכן העניינים",
-    "panelKey": "TOC",
-    "labelHe": "תוכן מפורט — רמה 1 — גודל שורה (pt)",
-    "type": "number",
-    "def": 12,
-    "enum": null,
-    "min": 6,
-    "max": 24,
-    "step": null,
-    "note": null
-  },
-  {
     "id": "toc-general-level-1-font",
     "control": "sel-gtoc-l1-font",
     "panel": "תוכן העניינים",
     "panelKey": "TOC",
     "labelHe": "תוכן כללי — רמה 1 — גופן שורה (ריק = גופן הכותרת)",
-    "type": "font",
-    "def": "",
-    "enum": null,
-    "min": null,
-    "max": null,
-    "step": null,
-    "note": "D-11 / T-5: ריק = גופן הכותרת ברמה 1 (heading-1-font), כמו היום"
-  },
-  {
-    "id": "toc-detail-level-1-font",
-    "control": "sel-dtoc-l1-font",
-    "panel": "תוכן העניינים",
-    "panelKey": "TOC",
-    "labelHe": "תוכן מפורט — רמה 1 — גופן שורה (ריק = גופן הכותרת)",
     "type": "font",
     "def": "",
     "enum": null,
@@ -3784,90 +3641,6 @@ const BINDINGS = [
     "note": "D-11 / T-5: ריק = גופן הכותרת ברמה 6 (heading-6-font), כמו היום"
   },
   {
-    "id": "toc-level-7-show",
-    "control": "chk-toc-l7",
-    "panel": "תוכן העניינים",
-    "panelKey": "TOC",
-    "labelHe": "רמת תוכן 7 — הצגה",
-    "type": "bool",
-    "def": false,
-    "enum": null,
-    "min": null,
-    "max": null,
-    "step": null,
-    "note": null
-  },
-  {
-    "id": "toc-level-7-inline",
-    "control": "chk-toc-l7-inline",
-    "panel": "תוכן העניינים",
-    "panelKey": "TOC",
-    "labelHe": "רמת תוכן 7 — שורה משורטטת (inline)",
-    "type": "bool",
-    "def": false,
-    "enum": null,
-    "min": null,
-    "max": null,
-    "step": null,
-    "note": null
-  },
-  {
-    "id": "toc-general-level-7-size-pt",
-    "control": "rng-gtoc-l7-size",
-    "panel": "תוכן העניינים",
-    "panelKey": "TOC",
-    "labelHe": "תוכן כללי — רמה 7 — גודל שורה (pt)",
-    "type": "number",
-    "def": 8.8,
-    "enum": null,
-    "min": 6,
-    "max": 24,
-    "step": null,
-    "note": null
-  },
-  {
-    "id": "toc-detail-level-7-size-pt",
-    "control": "rng-dtoc-l7-size",
-    "panel": "תוכן העניינים",
-    "panelKey": "TOC",
-    "labelHe": "תוכן מפורט — רמה 7 — גודל שורה (pt)",
-    "type": "number",
-    "def": 8.8,
-    "enum": null,
-    "min": 6,
-    "max": 24,
-    "step": null,
-    "note": null
-  },
-  {
-    "id": "toc-general-level-7-font",
-    "control": "sel-gtoc-l7-font",
-    "panel": "תוכן העניינים",
-    "panelKey": "TOC",
-    "labelHe": "תוכן כללי — רמה 7 — גופן שורה (ריק = גופן הכותרת)",
-    "type": "font",
-    "def": "",
-    "enum": null,
-    "min": null,
-    "max": null,
-    "step": null,
-    "note": "D-11 / T-5: ריק = גופן הכותרת ברמה 7 (heading-7-font), כמו היום"
-  },
-  {
-    "id": "toc-detail-level-7-font",
-    "control": "sel-dtoc-l7-font",
-    "panel": "תוכן העניינים",
-    "panelKey": "TOC",
-    "labelHe": "תוכן מפורט — רמה 7 — גופן שורה (ריק = גופן הכותרת)",
-    "type": "font",
-    "def": "",
-    "enum": null,
-    "min": null,
-    "max": null,
-    "step": null,
-    "note": "D-11 / T-5: ריק = גופן הכותרת ברמה 7 (heading-7-font), כמו היום"
-  },
-  {
     "id": "toc-title-font",
     "control": "sel-toc-title-font",
     "panel": "תוכן העניינים",
@@ -3950,20 +3723,6 @@ const BINDINGS = [
     "max": 99,
     "step": null,
     "note": "C-09/D-131: מספר ערכת השערים שנטענת בעלייה (active-theme-select של המקור = json_theme_40). 0 = בלי ערכה. עד כאן נקרא מ-_imudRaw בייבוא שבכל עלייה"
-  },
-  {
-    "id": "show-shaar-sub",
-    "control": "chk-show-shaar-sub",
-    "panel": "ערכות נושא, שערים ורקעים",
-    "panelKey": "THEMES",
-    "labelHe": "הצג שער משנה",
-    "type": "bool",
-    "def": true,
-    "enum": null,
-    "min": null,
-    "max": null,
-    "step": null,
-    "note": "U-C2: \"הצג שער משנה\" — עמודי שער־משנה לפני כל פתיחת חלק"
   },
   {
     "id": "shaar-main-image",
@@ -4530,20 +4289,6 @@ const BINDINGS = [
     "max": null,
     "step": null,
     "note": "עיטור סיום־פרק — עיצוב IMUD; דורש chapter-end-ornament=image"
-  },
-  {
-    "id": "imud-divider",
-    "control": "inp-imud-divider",
-    "panel": "עיטורים וגרפיקה",
-    "panelKey": "ORNAMENTS",
-    "labelHe": "מפריד מעוצב (IMUD)",
-    "type": "string",
-    "def": "spear",
-    "enum": null,
-    "min": null,
-    "max": null,
-    "step": null,
-    "note": "מפריד סעיפים מעוצב (323 עיצובים) — משמש מפרידי שער/כותרות במצב תמונה"
   },
   {
     "id": "imud-book-title",

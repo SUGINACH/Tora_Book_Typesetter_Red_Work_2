@@ -89,18 +89,22 @@ function measureContextFor(kind, settings, opts = {}, measure = null) {
     // (SZ_CORE.marginNote — נמדד בייחוס: ToraMargin 6pt; s-note-body=9 של
     // המקור אינו נצרך שם, כמו f-gtoc).
     const imudProf = isImudProfile(settings);
-    const sizePt = Number(opts.sizePt) > 0 ? Number(opts.sizePt)
+    const h7Size = Number(settings['heading-7-size-pt']);
+    const defaultSideSize = Number.isFinite(h7Size) && h7Size > 0
+      ? h7Size
       : (imudProf ? (Number(SZ_CORE.marginNote) || 6) : bodyPt * 0.75);
-    // **תיקון H7/side-heading (29.11, פריסת-על P1 — ריווח מילים בכותרות הצד):**
-    // משפחת המדידה = **משפחת הרינדור** של הערת-הצד ('margin' ⇒ Hadassah
-    // Friedlaender — אותו גופן ב-DOM (KEY_FAMILY) וב-PDF (/F6, ToraMargin
-    // המקור)). עד כאן המדידה רצה בגוף המסמך (Frank Ruhl Libre) בעוד הדיו
-    // הוצב ב-Hadassah ⇒ רוחבי מילים/רווחים חסרי-תוקף — התסמין שדווח:
-    // ריווח חריג בין מילים בכותרות-צד והצטברות/חפיפה. stampNote מעביר את
-    // המשפחה למודד; בסביבה ללא רישום — נפילה לגוף+פקטור (התנהגות קודמת,
-    // מתועדת ב-fontName המוחזר ובדוח הפקטורים).
+    const sizePt = Number(opts.sizePt) > 0 ? Number(opts.sizePt) : defaultSideSize;
+    // **תיקון H7/side-heading (29.11) + D-181 / D-173:** משפחת המדידה = משפחת
+    // הרינדור של הערת-הצד. ברירת המחדל (heading-7-font='Hadassah Friedlaender',
+    // s-note-body-font='Frank Ruhl Libre') שומרת את 'Hadassah Friedlaender' זהה-ביטים;
+    // שינוי מפורש של heading-7-font או s-note-body-font עובר למדידה ולהקרנה כאחד.
     const MARGIN_FAMILY = 'Hadassah Friedlaender';
-    const fontName = opts.fontName || MARGIN_FAMILY;
+    const h7Fam = String(settings['heading-7-font'] || '').trim();
+    const sNoteFam = String(settings['s-note-body-font'] || '').trim();
+    const effectiveSideFam = (h7Fam && h7Fam !== MARGIN_FAMILY)
+      ? h7Fam
+      : ((sNoteFam && sNoteFam !== 'Frank Ruhl Libre') ? sNoteFam : MARGIN_FAMILY);
+    const fontName = opts.fontName || effectiveSideFam;
     const fallbackW = Math.max(60, Math.round(settings._outerMarginPx || 120) - 12);
     // **G4/RC-4c (i004):** בפרופיל IMUD הפיץ' המכויל — GEO.MN_PITCH (9.6px =
     // 6pt×1.2×4/3, כמו המקור; נמדד בייחוס). היה Math.round(6×1.333×1.15)=9 —
@@ -112,11 +116,9 @@ function measureContextFor(kind, settings, opts = {}, measure = null) {
       widthPx: Number(opts.widthPx) > 0 ? Math.round(Number(opts.widthPx)) : (settings._sideNoteColWidthPx || fallbackW),
       fontName,
       // **תיקון H7 (29.11):** פקטור הקירוב (סביבה ללא רישום המשפחה) נשאר
-      // **ההיסטורי** — לפי s-note-body-font, בדיוק כפי שהיה (גוף=1, אחרת
-      // פקטור הסופר-רשימה) ⇒ A/B בסביבת table זהה-ביטים. כשהמשפחה רשומה —
-      // stampNote מודד במטריקות אמת שלה (מנגנון measure.registeredFamilies)
-      // והפקטור מנוטרל שם (מדידה=דיו).
-      factor: implB ? 1 : (SIDE_NOTE_FONT_FACTORS[settings['s-note-body-font']] || (settings['s-note-body-font'] && settings['s-note-body-font'] !== settings['body-font'] ? 1.08 : 1))
+      // **ההיסטורי** — לפי s-note-body-font/effectiveSideFam ⇒ A/B בסביבת table זהה-ביטים.
+      // כשהמשפחה רשומה — stampNote מודד במטריקות אמת שלה והפקטור מנוטרל (מדידה=דיו).
+      factor: implB ? 1 : (SIDE_NOTE_FONT_FACTORS[effectiveSideFam !== MARGIN_FAMILY ? effectiveSideFam : settings['s-note-body-font']] || ((effectiveSideFam !== MARGIN_FAMILY ? effectiveSideFam : settings['s-note-body-font']) && (effectiveSideFam !== MARGIN_FAMILY ? effectiveSideFam : settings['s-note-body-font']) !== settings['body-font'] ? 1.08 : 1))
     };
   }
   if (kind === NOTE_KINDS.ENDNOTE) {

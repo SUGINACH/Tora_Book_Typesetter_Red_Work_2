@@ -583,7 +583,11 @@ function projectPage(page, settings, apiOrOpts) {
   for (const ln of (out.lines || [])) {
     if (!ln.words) continue;
     for (const w of ln.words) {
-      if (w.__window && ln.baselineY != null) w.baselineY = ln.baselineY + 2;
+      if (w.__window && ln.baselineY != null) {
+        w.baselineY = settings['first-word-align-cap-top'] === false
+          ? Math.round((ln.baselineY - Math.max(2, ((w.sizePt || ln.sizePt) - ln.sizePt) * 0.35)) * 1000) / 1000
+          : ln.baselineY + 2;
+      }
       if (w.__sup) { if (ln.baselineY != null && supRisePx > 0) w.baselineY = Math.round((ln.baselineY - supRisePx) * 1000) / 1000; delete w.__sup; }
     }
   }
@@ -1023,9 +1027,17 @@ function projectSideNotes(page, settings, measure, out) {
         });
       }
     }
+    const effSideFam = (sn.stampCtx && sn.stampCtx.fontName && sn.stampCtx.fontName !== 'Hadassah Friedlaender')
+      ? sn.stampCtx.fontName : null;
+    const sideFontKey = effSideFam ? (familyFontKeyOf(effSideFam) || effSideFam) : 'margin';
+    const isNonBlackHex = (hex) => { const s = String(hex || '').trim().toLowerCase(); return Boolean(s && s !== '#000000' && s !== '#000'); };
+    const sideColorHex = isNonBlackHex(settings['heading-7-color'])
+      ? settings['heading-7-color']
+      : (isNonBlackHex(settings['s-note-body-color']) ? settings['s-note-body-color'] : null);
+    const sideColor = sideColorHex ? colorOfSetting(sideColorHex) : null;
     const rec = projectStampedRows(sn, sn.x, boxW, sn.yTop, {
-      sizePt, fontKey: 'margin',
-      color: colorOfSetting(settings['s-note-body-color']), measure,
+      sizePt, fontKey: sideFontKey,
+      color: sideColor, measure,
       padPx: isBox ? chrome.pad + chrome.border : 0,
       align: alignPolicy // **G4/RC-4d:** ממורכז כברירת מחדל; 'column' ⇒ לפי הטור (P1 29.11)
     });
@@ -1033,7 +1045,10 @@ function projectSideNotes(page, settings, measure, out) {
     rec.lines.forEach((line) => {
       out.lines.push({
         x: sn.x, y: line.y, w: boxW, h: sn.lineH,
-        words: line.words.map(wd => ({ text: wd.text, x: wd.x, w: wd.w, sizePt: wd.sizePt, fontKey: wd.fontKey })),
+        words: line.words.map(wd => ({
+          text: wd.text, x: wd.x, w: wd.w, sizePt: wd.sizePt, fontKey: wd.fontKey,
+          ...(wd.color ? { color: wd.color } : {})
+        })),
         align: alignPolicy, kind: isBox ? 'info-box' : 'side-note', level: sn.level != null ? sn.level : null,
         isLast: true, sizePt, baselineY: null,
         tokenId: sn.anchorToken != null ? sn.anchorToken : (sn.ownToken != null ? sn.ownToken : null)
@@ -1284,6 +1299,7 @@ function projectLine(ln, colX, y, colW, settings, measure, align, production, re
   // וכן צבע גוף (body-color; שחור ⇒ אפס אופרטורי rg).
   const isHeadingLine = ln.kind === 'heading' && ln.level != null;
   const hFontKey = isHeadingLine ? familyFontKeyOf(settings[`heading-${ln.level}-font`]) : null;
+  const lineFontKey = hFontKey || (!isHeadingLine && ln.font ? (familyFontKeyOf(ln.font) || ln.font) : null);
   const hColor = isHeadingLine ? colorOfSetting(settings[`heading-${ln.level}-color`]) : null;
   const bodyColor = colorOfSetting(settings['body-color']);
   // **S68 (R2-M6 — סגירת פער PDF↔DOM):** גודל אפקטיבי פר-מילה. המודל נמדד
@@ -1301,9 +1317,15 @@ function projectLine(ln, colX, y, colW, settings, measure, align, production, re
     ? (Number(settings['body-font-size-pt']) || 12) * parenScale
     : null;
   const csFactors = (ln.customSpans && ln.customSpans.length) ? customFactorMapOf(settings) : null;
+  const inlineStyleMap = (ln.inlineStyleSpans && ln.inlineStyleSpans.length)
+    ? new Map(ln.inlineStyleSpans.map((sp) => [sp.wi, sp])) : null;
   const parenSet = (ln.parenSpans && ln.parenSpans.length && parenScale !== 1) ? new Set(ln.parenSpans) : null;
   const effSizeOf = (i) => {
     let s = sizePt;
+    if (inlineStyleMap) {
+      const isp = inlineStyleMap.get(i);
+      if (isp && Number.isFinite(isp.factor) && isp.factor > 0 && isp.factor !== 1) s *= isp.factor;
+    }
     if (csFactors) {
       const cs = ln.customSpans.find((c) => c.wi === i);
       if (cs) { const f = csFactors.get(cs.styleId); if (f != null) s *= f; }
@@ -1568,11 +1590,25 @@ function projectLine(ln, colX, y, colW, settings, measure, align, production, re
     wordPos.push({
       text, x: cursor, w,
       ...(eff !== sizePt ? { sizePt: eff } : {}),
-      ...(hFontKey ? { fontKey: hFontKey } : {}),
+      ...(lineFontKey ? { fontKey: lineFontKey } : {}),
       ...(hColor ? { color: hColor } : {}),
       ...(!hColor && bodyColor ? { color: bodyColor } : {}),
       ...(extra || {})
     });
+  };
+  const inlineOvExtraOf = (idx, sgObj, inlEx) => {
+    if (!inlineStyleMap) return null;
+    const isp = inlineStyleMap.get(idx);
+    if (!isp) return null;
+    const colRgb = isp.color ? colorOfSetting(isp.color) : null;
+    const hasFont = !sgObj && !(inlEx && (inlEx.fontKey || inlEx.parts)) && isp.fontFamily;
+    const fk = hasFont ? (familyFontKeyOf(isp.fontFamily) || isp.fontFamily) : null;
+    if (!colRgb && !isp.bold && !fk) return null;
+    return {
+      ...(fk ? { fontKey: fk } : {}),
+      ...(colRgb ? { color: colRgb } : {}),
+      ...(isp.bold ? { bold: true } : {})
+    };
   };
   for (let i = 0; i < words.length; i++) {
     // **T2.5 (band):** הגעה לתת-השורה השמאלית — העט קופץ לתיבה השמאלית
@@ -1613,7 +1649,11 @@ function projectLine(ln, colX, y, colW, settings, measure, align, production, re
             emitWord(pieces[j], f.advance, fnSizePt, sgPiece ? { ...mkExtra, sg: sgPiece } : mkExtra);
           } else {
             const inlEx = inlineFontExtraOf([f], sgPiece);
-            emitWord(pieces[j], f.advance, eff, sgPiece ? { sg: sgPiece } : inlEx);
+            const ovEx = inlineOvExtraOf(i, sgPiece, inlEx);
+            emitWord(pieces[j], f.advance, eff, {
+              ...(sgPiece ? { sg: sgPiece } : (inlEx || {})),
+              ...(ovEx || {})
+            });
           }
         }
         handled = true;
@@ -1633,7 +1673,11 @@ function projectLine(ln, colX, y, colW, settings, measure, align, production, re
         const textFrags = frags.slice(0, -1);
         const sgSplit = shapedOfBoxes(textFrags.map((f2) => f2.itemId));
         const inlSplit = inlineFontExtraOf(textFrags, sgSplit);
-        emitWord(txtTxt, txtW, eff, sgSplit ? { sg: sgSplit } : inlSplit);
+        const ovSplit = inlineOvExtraOf(i, sgSplit, inlSplit);
+        emitWord(txtTxt, txtW, eff, {
+          ...(sgSplit ? { sg: sgSplit } : (inlSplit || {})),
+          ...(ovSplit || {})
+        });
         cursor -= mkW;
         emitWord(mkTxt, mkW, fnSizePt, mkExtra);
       } else {
@@ -1643,10 +1687,12 @@ function projectLine(ln, colX, y, colW, settings, measure, align, production, re
         const textFrags = (frags || []).filter((f2) => (f2.kind || 'text') === 'text');
         const sgWhole = shapedOfBoxes(textFrags.map((f2) => f2.itemId));
         const inlWhole = inlineFontExtraOf(textFrags, sgWhole);
+        const ovWhole = inlineOvExtraOf(i, sgWhole, inlWhole);
         // **P1 (D-107ג):** מילת-תמונה — מסומנת img; לא מצוירת (הדיו = התמונה)
         emitWord(words[i], widths[i], eff, {
           ...(sgWhole ? { sg: sgWhole } : {}),
           ...(inlWhole || {}),
+          ...(ovWhole || {}),
           ...(imgWordTexts.has(words[i]) ? { img: true } : {})
         });
       }

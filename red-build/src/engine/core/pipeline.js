@@ -42,7 +42,7 @@ const { applyDropWord } = require('../typography/dropword');
 // (DocumentModel → LineItems → מדידה יחידה → LineModel → תצוגה נגזרת). ארבע
 // נקודות השבירה של ה-pipeline (כותרות/הערות-סיום בגוף/פסקאות-הערה מוסגנות/
 // פסקאות) עוברות כולן דרכו; אין עוד words[] שמחליט שבירה במסלול ה-DP.
-const { layoutModelBlock, flatTextOf, withParenFamily } = require('../line/pipeline-bridge');
+const { layoutModelBlock, flatTextOf, withParenFamily, withInlineRangeFamily } = require('../line/pipeline-bridge');
 const { baseStyleOf } = require('../line/line-items');
 const { planPages, layoutHash, bodyGeometryHash } = require('../layout/dp-planner');
 const { buildPageTemplate, PAGE_TYPES, isImudProfile } = require('../layout/page-templates');
@@ -909,9 +909,13 @@ function _typesetCore(rawText, settingsIn, env = {}) {
     // כאן: גוף ההקדמה בגופן הגוף — ההיבט היחיד שהמקור מימש מ-f-h0-body
     // הוא הגודל (11.5pt).
     const h0BodySizePt = Number(settings['heading-0-body-size-pt']) || 11.5;
-    const h0BodyFamily = null; // גוף הגוף — כמו הייחוס (ההוכחה לעיל)
+    const h0FontSetting = String(settings['heading-0-body-font'] || '').trim();
+    // **D-173:** ברירת המחדל 'Frank Ruhl Libre' משמרת את גופן הגוף כמו הייחוס (RC-M2);
+    // שינוי מפורש לכל גופן אחר מופעל במדידה וברינדור של גוף ההקדמה.
+    const h0BodyFamily = (inH0Section && h0FontSetting && h0FontSetting !== 'Frank Ruhl Libre' && h0FontSetting !== settings['body-font'])
+      ? h0FontSetting : null;
     const h0BaseStyle = inH0Section
-      ? baseStyleOf({ ...settings, 'body-font-size-pt': h0BodySizePt }, 'paragraph')
+      ? baseStyleOf({ ...settings, 'body-font-size-pt': h0BodySizePt, ...(h0BodyFamily ? { 'body-font': h0BodyFamily } : {}) }, 'paragraph')
       : null;
     const paraLineHeightPx = inH0Section ? api.lineHeightPx(h0BodySizePt) : api.lineHeightPx(null);
     const customFactorById = new Map(csInlineSpans.map(s => [s.styleId, s.factor]));
@@ -959,60 +963,91 @@ function _typesetCore(rawText, settingsIn, env = {}) {
     }
     markersByToken.set(t.id, noteAssignments);
 
-    // **שלב 4 מקטע ב׳ (הוראה §10):** השבירה הקנונית של הפסקה — פריטי המודל
-    // (כולל תיבות סמן מסונזזות עם ההקצאות, תמונות אטומיות) → מדידה יחידה →
-    // LineModel → תצוגה נגזרת. שכבות-על של סוגריים/סגנון inline מוחלות בתוך הגשר בקואורדינטות
-    // מקור; אין סנטינלים ואין ניקוי סנטינלים — המידע נוסע על הפרגמנטים
-    // (לינאריות הרוחב בלבד — הגובה/הבסיס נשארים של השורה, כמו הנתיב החי).
-    // **Iteration-003 (legacy parity — מילת-חלון):** בפרופיל IMUD, מילת-החלון
-    // של המקור (createDropWord: המילה הראשונה של פסקה רבת-שורות מוצאת
-    // מהזרימה ומוצגת בשפה הימנית ב-1.5× בגופן FrankReal; שתי השורות
-    // הראשונות ברוחב מוקטן). תנאי המקור: estLines ≥ drop-word-min-lines,
-    // לא מתחילה בסוגריים, המילה הראשונה בלי סמן הערה (S4.13/S6.0/F1).
-    // **היקף:** IMUD בלבד — ב-DP מנגנון ה-drop הגיאומטרי-ניטרלי של RED
-    // (applyDropWord) נשאר כפי שננעל.
-    const imudWin = isImudProfile(settings)
-      && String(settings['first-word-mode'] || '') === 'drop';
+    // **שלב 4 מקטע ב׳ (הוראה §10) + D-182 + D-173:** מילה ראשונה (drop / inline / bold,
+    // 1–2 מילים) ודיבור-המתחיל (dh-auto-detect) — עוברים דרך שכבות ה-inline הקנוניות
+    // לפני המדידה (מדידה = דיו). ברירת המחדל (drop, length=1, dh=false) זהה-ביטים.
+    const fwMode = String(settings['first-word-mode'] || '');
+    const fwLen = Math.min(2, Math.max(1, Number(settings['first-word-length']) || 1));
+    const imudWin = isImudProfile(settings) && fwMode === 'drop';
+    const fwInlineOrBold = (fwMode === 'inline' || fwMode === 'bold');
     let winSpec = null;
     let winCountMin = 0; // D-160: >0 ⇒ החלון מותנה בספירת השורות בפועל (בלי חלון)
-    if (imudWin) {
-      // flatTextOf מחזיר { flat, segs } — הטקסט השטוח בשדה flat
+    let fwInlineSpan = null;
+    let fwInlineCountMin = 0;
+    if (imudWin || fwInlineOrBold) {
       const flatPara = flatTextOf(mBlk);
-      const txt = String((flatPara && flatPara.flat) || '').trim();
-      // **D-160:** חלון רק לפסקה של N שורות ומעלה (ברירת מחדל 4; נספר בלי החלון).
+      const rawFlat = String((flatPara && flatPara.flat) || '');
+      const txt = rawFlat.trim();
       const minLines = Math.max(1, Number(settings['first-word-threshold-lines']) || 4);
-      const firstWord = txt.split(/\s+/)[0] || '';
+      const firstWordsList = txt.split(/\s+/).filter(Boolean).slice(0, fwLen);
+      const firstWord = firstWordsList.join(' ');
       const startsWithParen = txt.startsWith('(');
       const firstHasNote = !!(mBlk.items && mBlk.items[0] && mBlk.items[0].kind === 'noteMarker')
         || firstWord.includes(String(settings['fn-delim-open'] || '['));
-      // RC-2a (i004): בסעיף h0 האמדן ומילת-החלון לפי גודל גוף ההקדמה (11.5) —
-      // הייחוס: 'כהקדמה'/'והנה'/'וכן' נמדדו 17.2pt = 11.5×1.5 (לא 18=12×1.5)
       const bodySzForWin = inH0Section ? h0BodySizePt : settings['body-font-size-pt'];
       const estW = txt ? api.measureTextWidth(txt, bodySzForWin) : 0;
-      // כמו המקור: עיגול כלפי מעלה (נמדע: הפסקה הראשונה 1.96→2 — בלי ceil
-      // נפסלה בניגוד לייחוס שמציג לה חלון)
-      // **D-160 (הכרעת משתמש 01.12):** החלון ניתן רק לפסקה של minLines שורות
-      // ומעלה — **שורות בפועל, בלי החלון** (לא האומדן). האומדן מכריע רק כשהוא
-      // ודאי: יחס רוחב-טקסט/רוחב-טור מעל (minLines−1)×WIN_SURE ⇒ ודאי ≥ minLines
-      // שורות (מרווח 5% לכיווץ רווחים/אותיות); עד minLines−2 ⇒ ודאי פחות. בתחום
-      // שביניהם (פסקאות "גבוליות") — ספירה מדויקת: עימוד בלי חלון, וחלון רק אם
-      // יצאו minLines שורות ומעלה. עד D-160 הכריע האומדן לבדו (ceil(רוחב/טור)),
-      // ובסף 2 קיבלו חלון גם פסקאות של 2–3 שורות.
       const ratio = colW > 0 ? estW / colW : 0;
-      const winOk = Boolean(txt && firstWord && !startsWithParen && !firstHasNote && firstWord.length <= 24);
-      const winSure = winOk && ratio > (minLines - 1) * WIN_SURE_FACTOR;
-      const winBorder = winOk && !winSure && ratio > minLines - 2;
-      if (winSure || winBorder) {
-        const winFam = settings['first-word-font'] || null;
-        const MeasureAPICls = require('../typography/measure-api').MeasureAPI;
-        const wApi = (winFam && MeasureAPICls.forFamily(winFam, settings)) || api;
-        const winSizePt = bodySzForWin * (Number(settings['first-word-size-em']) || 1.5);
-        const wW = wApi.measureTextWidth(firstWord, winSizePt)
-          + wApi.measureTextWidth(' ', winSizePt) + 0.5; // D-92: רווח החלון + ביטחון
-        if (wW < colW * 0.5) winSpec = { widthPx: wW };
-        if (winSpec && winBorder) winCountMin = minLines; // D-160: ספירה מדויקת לפני ההחלטה
+      const maxLen = fwLen > 1 ? 48 : 24;
+      const winOk = Boolean(txt && firstWord && !startsWithParen && !firstHasNote && firstWord.length <= maxLen);
+      if (imudWin) {
+        const winSure = winOk && ratio > (minLines - 1) * WIN_SURE_FACTOR;
+        const winBorder = winOk && !winSure && ratio > minLines - 2;
+        if (winSure || winBorder) {
+          const winFam = settings['first-word-font'] || null;
+          const MeasureAPICls = require('../typography/measure-api').MeasureAPI;
+          const wApi = (winFam && MeasureAPICls.forFamily(winFam, settings)) || api;
+          const winSizePt = bodySzForWin * (Number(settings['first-word-size-em']) || 1.5);
+          const wW = wApi.measureTextWidth(firstWord, winSizePt)
+            + wApi.measureTextWidth(' ', winSizePt) + 0.5; // D-92: רווח החלון + ביטחון
+          if (wW < colW * 0.5) winSpec = { widthPx: wW, ...(fwLen > 1 ? { count: fwLen } : {}) };
+          if (winSpec && winBorder) winCountMin = minLines; // D-160: ספירה מדויקת לפני ההחלטה
+        }
+      } else if (fwInlineOrBold && winOk) {
+        // **D-182 (E-07-FWMODES):** חישוב טווח התווים של 1–2 המילים הראשונות ב-flat
+        const reW = /\S+/g;
+        let mW, seenW = 0, fwFrom = 0, fwTo = 0;
+        while ((mW = reW.exec(rawFlat)) && seenW < fwLen) {
+          if (seenW === 0) fwFrom = mW.index;
+          fwTo = mW.index + mW[0].length;
+          seenW++;
+        }
+        if (fwTo > fwFrom) {
+          const fwFam = String(settings['first-word-font'] || '').trim() || null;
+          const fwColor = (settings['first-word-color'] && settings['first-word-color'] !== '#000000')
+            ? settings['first-word-color'] : null;
+          const fwFactor = fwMode === 'inline' ? (Number(settings['first-word-size-em']) || 1.5) : 1;
+          fwInlineSpan = {
+            from: fwFrom, to: fwTo,
+            fontFamily: fwFam, color: fwColor,
+            advanceFactor: fwFactor,
+            bold: fwMode === 'bold'
+          };
+          fwInlineCountMin = minLines;
+        }
       }
     }
+    // **D-173 (dh-auto-detect / dh-font / dh-color):** הצמדת שכבת דיבור-המתחיל
+    // לטווח [0..dhEnd) לפני המדידה — מדידה = דיו ב-table וב-shaped כאחד.
+    let dhInlineSpan = null;
+    if (dh && dh.dh) {
+      const flatParaDh = flatTextOf(mBlk);
+      const rawDh = String((flatParaDh && flatParaDh.flat) || '');
+      const idxDh = rawDh.indexOf(dh.dh);
+      if (idxDh >= 0) {
+        dhInlineSpan = {
+          from: idxDh, to: idxDh + dh.dh.length,
+          fontFamily: String(dh.font || '').trim() || null,
+          color: (dh.color && dh.color !== '#000000') ? dh.color : null,
+          advanceFactor: 1,
+          bold: false
+        };
+      }
+    }
+    const baseInlineStyles = dhInlineSpan ? [dhInlineSpan] : null;
+    const applyBlockFamilies = (blkIn, extraStyles) => {
+      const b1 = extraStyles && extraStyles.length ? withInlineRangeFamily(blkIn, extraStyles) : blkIn;
+      return withParenFamily(b1, settings);
+    };
     // **D-08 (F-4):** משפחת הסוגריים מפוצלת לריצות לפני המדידה (עותק; ריק ⇒ אותו בלוק).
     const paraSpec = {
       settings, kind: 'paragraph', widthPx: colW,
@@ -1020,6 +1055,7 @@ function _typesetCore(rawText, settingsIn, env = {}) {
       ...(h0BaseStyle ? { baseStyle: h0BaseStyle, parenContextSizePt: h0BodySizePt } : {}),
       runts: settings['runt-min-width-pct'],
       notesByRef, customStyles,
+      ...(baseInlineStyles ? { inlineStyles: baseInlineStyles } : {}),
       compactLineModel: true,
       measureCtx: { assetResolver: docAssets, measure: api, shapingProvider }
     };
@@ -1027,13 +1063,26 @@ function _typesetCore(rawText, settingsIn, env = {}) {
     if (winSpec && winCountMin > 0) {
       // **D-160:** פסקה גבולית — עימוד בלי חלון; פחות מ-minLines שורות ⇒ זה
       // העימוד הסופי (אין חלון); אחרת עימוד מחדש עם החלון.
-      const plain = layoutModelBlock(withParenFamily(mBlk, settings), paraSpec);
+      const plainBlk = applyBlockFamilies(mBlk, baseInlineStyles);
+      const plain = layoutModelBlock(plainBlk, paraSpec);
       const plainLines = (plain.view || []).length;
       built = plainLines >= winCountMin
-        ? layoutModelBlock(withParenFamily(mBlk, settings), { ...paraSpec, window: winSpec })
+        ? layoutModelBlock(plainBlk, { ...paraSpec, window: winSpec })
         : plain;
+    } else if (fwInlineSpan) {
+      // **D-182 (E-07-FWMODES):** בדיקת סף השורות בפועל (D-160) ואז מדידה עם
+      // first-word-mode='inline'|'bold' (מדידה = דיו).
+      const plainBlk = applyBlockFamilies(mBlk, baseInlineStyles);
+      const plain = layoutModelBlock(plainBlk, paraSpec);
+      const plainLines = (plain.view || []).length;
+      if (plainLines >= fwInlineCountMin) {
+        const allInline = baseInlineStyles ? [fwInlineSpan, ...baseInlineStyles] : [fwInlineSpan];
+        built = layoutModelBlock(applyBlockFamilies(mBlk, allInline), { ...paraSpec, inlineStyles: allInline });
+      } else {
+        built = plain;
+      }
     } else {
-      built = layoutModelBlock(withParenFamily(mBlk, settings), { ...paraSpec, ...(winSpec ? { window: winSpec } : {}) });
+      built = layoutModelBlock(applyBlockFamilies(mBlk, baseInlineStyles), { ...paraSpec, ...(winSpec ? { window: winSpec } : {}) });
     }
     const lines = built.view;
     // **RC-2a (i004):** התצוגה נושאת את גודל/גופן גוף ההקדמה — line-font.js
@@ -1385,7 +1434,7 @@ function _typesetCore(rawText, settingsIn, env = {}) {
   // S7.1.3 + **9b.3 §3.3:** אימות H7 מורחב — זהות ownToken, יחידות פריט,
   // שימור טקסט, עוגן מארחת צפוי (hostByH7 מהמתכנן), אין הצבה לפני עוגן,
   // אין פריט חסר-מקור, דחויים נסגרו. מחובר לצינור (בעבר פונקציה יתומה).
-  const h7Mismatches = verifyH7Conversion(tokens, pages, sideNotePlacement, { hostByH7: planned.hostByH7 });
+  const h7Mismatches = verifyH7Conversion(tokens, pages, sideNotePlacement, { hostByH7: planned.hostByH7, settings });
   for (const m of h7Mismatches) {
     const rec = ledger.create(m.kind || 'h7-conversion-missing', m.token, null, m, 'decorations');
     ledger.transition(rec.issue_id, 'persists', 'decorations',

@@ -259,9 +259,15 @@ function verifyH7Conversion(sourceTokens, pages, placement, ctx = {}) {
       if (tok != null && !firstPageByToken.has(tok)) firstPageByToken.set(tok, page.index);
     }
   }
+  const { headingLayoutDecision } = require('./headings-escort');
+  const settingsCtx = ctx && ctx.settings ? ctx.settings : null;
   const sourceH7 = new Map(); // ownToken -> token
   for (const t of sourceTokens) {
-    if (t.type === 'heading' && (t.level === 7 || t.mode === 'side-note')) sourceH7.set(String(t.id), t);
+    if (t.type !== 'heading') continue;
+    const isSide = settingsCtx
+      ? headingLayoutDecision(t.level, settingsCtx).asSideNote
+      : (t.level === 7 || t.mode === 'side-note');
+    if (isSide) sourceH7.set(String(t.id), t);
   }
   // (1)+(2)+(3): כיסוי, יחידות, טקסט, עוגן
   const normCmp = (s) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();

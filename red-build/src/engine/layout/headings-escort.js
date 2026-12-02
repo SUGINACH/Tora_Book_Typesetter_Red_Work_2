@@ -7,13 +7,15 @@
  * @returns {{fullWidth:boolean, forcePageBreak:boolean, asSideNote:boolean}}
  */
 function headingLayoutDecision(level, settings) {
-  const mode = settings[`heading-${level}-mode`] || 'regular';
+  const mode = settings[`heading-${level}-mode`] || (level === 7 ? 'side-note' : 'regular');
   return {
     fullWidth: mode === 'full-width' && level >= 1, // H0 always full width anyway (PT rules)
     // **D-07 (X-14 / H-1):** «שער משנה נפרד» — הכותרת פותחת עמוד חדש, ושער משנה לפניו
     forcePageBreak: mode === 'new-page' || mode === 'sub-shaar',
     subShaar: mode === 'sub-shaar',
-    asSideNote: (mode === 'side-note' || level === 7) && mode !== 'sub-shaar', // ברירת מחדל H7 = הערת צד (BRZ)
+    // **D-181 (E-07-H7-INLINE):** ברירת המחדל של H7 נשארת 'side-note' (BRZ);
+    // בחירה מפורשת ב-'regular' (או מצב אחר) מציבה את H7 ככותרת בתוך הטור.
+    asSideNote: mode === 'side-note' && mode !== 'sub-shaar',
   };
 }
 
