@@ -14,6 +14,14 @@ const { createImudLibrary } = require('./imud-library');
 const { createSettingsPersistence } = require('./settings-persistence'); // **S6.1 (פער 2):** SRS §17.1
 const { BASE_CSS } = require('../engine/output/html-export');
 const { getDefaultSettings } = require('../engine/core/settings-registry'); // **C-09 / D-131:** ערכת השערים בעלייה
+// **תוסף אוצריא (2026-12-02):** זיהוי המארח (window.Otzaria) והגשר — RPC,
+// אירועים, אחסון, דיאלוגים, ספרייה ותפריט קליק-ימני. מחוץ לאוצריא — null
+// וכל ההתנהגות זהה לחלוטין לקודם.
+const { isOtzariaHost, createOtzariaBridge } = require('./otzaria-bridge');
+
+// הפניות מודול לשיתוף בין ההורדות המודוליות לבין הגשר/האפליקציה שנוצרים ב-boot.
+let otzariaRef = null;
+let appRef = null;
 
 /** **03.11(ג) תיקון קטסטרופת התצוגה:** הזרקת BASE_CSS — מקור הכללים של העמודים
  * (טורים/שורות/פסים/עיטורים/שערים) המשמש את הייצוא העצמאי — גם לתצוגה החיה.
@@ -30,7 +38,19 @@ function injectPageBaseCss() {
 }
 
 function downloadJson(name, json) {
-  const blob = new Blob([json], { type: 'application/json' });
+  return downloadText(name, json, 'application/json');
+}
+
+/** הורדת פלט בינארי (PDF/ZIP) מהייצוא ב-Worker.
+ * **תוסף אוצריא:** שמירה דרך הגשר — דיאלוג שמירה ילידי (showSaveFilePicker)
+ * או הורדת ה-WebView; מחוץ לאוצריא — הורדת Blob כמו קודם בדיוק. */
+async function downloadBytes(name, bytes, mime) {
+  if (otzariaRef) {
+    const r = await otzariaRef.saveFile(name, bytes, mime);
+    if (!r.ok && !r.cancelled) reportSaveFailure(name, r);
+    return;
+  }
+  const blob = new Blob([bytes], { type: mime });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = name;
@@ -38,14 +58,11 @@ function downloadJson(name, json) {
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 
-/** הורדת פלט בינארי (PDF/ZIP) מהייצוא ב-Worker. */
-function downloadBytes(name, bytes, mime) {
-  const blob = new Blob([bytes], { type: mime });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+/** דיווח שגיאת שמירה — הודעה בסטטוס + דיאלוג המארח (בלי לקרוס). */
+function reportSaveFailure(name, r) {
+  const msg = 'שמירת הקובץ נכשלה' + (name ? ` («${name}»)` : '') + (r && r.error && r.error.message ? `: ${r.error.message}` : '');
+  try { if (appRef && appRef.status && appRef.status.setNotice) appRef.status.setNotice(msg); } catch (e) { /* best-effort */ }
+  try { if (otzariaRef) otzariaRef.showError(msg); } catch (e) { /* best-effort */ }
 }
 
 function pickFile(accept, cb) {
@@ -97,6 +114,10 @@ function boot() {
   const mount = document.getElementById('app');
   if (!mount) return;
   injectPageBaseCss();
+  // **תוסף אוצריא:** זיהוי המארח ויצירת הגשר — אך ורק כש-window.Otzaria קיים
+  // עם החוזה המלא (call+on). מחוץ לאוצריא — null: האתר הרגיל, בלי שינוי.
+  const otzaria = isOtzariaHost() ? createOtzariaBridge(document) : null;
+  otzariaRef = otzaria;
   const ASSET_VERSION = '2026-12-02-d20'; // cache-busting: מנע גרסה מיושנת מהמטמון אחרי פריסה
   // **S5.2:** התעבורה מקבלת מפעל () => new Worker(url) במקום מופע קיים —
   // cancel/קריסה (terminate) נטרלו בעבר את המנוע לצמיתות; עכשיו הפוסט הבא
@@ -106,9 +127,28 @@ function boot() {
   const imud = createImudLibrary(engine);
   // **S6.1 (פער 2 — SRS §17.1):** השתמרות הגדרות ב-localStorage — מוגש רק כשיש
   // אחסון אמיתי (בדפדפן). בסביבות בלי אחסון המנגנון כבוי לגמרי (null).
-  const settingsPersistence = (typeof window !== 'undefined' && window.localStorage)
+  // **תוסף אוצריא:** עטיפה כפולה — כל שמירה נכתבת גם לאחסון התוסף
+  // (storage.set תחת 'imudify.settingsDiff'); השחזור ב-boot של אוצריה (להלן)
+  // רק כשאין פרויקט פתוח (BOOT-RACE-01) ואין ערך מקומי.
+  const basePersistence = (typeof window !== 'undefined' && window.localStorage)
     ? createSettingsPersistence(window.localStorage)
     : null;
+  const settingsPersistence = otzaria
+    ? {
+        save(diff) {
+          const res = basePersistence ? basePersistence.save(diff) : { ok: true, keys: Object.keys(diff || {}).length };
+          otzaria.storageSet('imudify.settingsDiff', diff).catch(() => { /* אחסון התוסף חסום — המקומי נשמר */ });
+          return res;
+        },
+        load() { return basePersistence ? basePersistence.load() : null; },
+        clear() {
+          const r = basePersistence ? basePersistence.clear() : false;
+          otzaria.storageRemove('imudify.settingsDiff').catch(() => {});
+          return r;
+        },
+        lastWriteError: basePersistence ? basePersistence.lastWriteError.bind(basePersistence) : null
+      }
+    : basePersistence;
   const buildInfoPromise = fetchBuildInfo();
   // **D-05 (השלמת השער — תצוגה = PDF):** גישה מאוחרת למנהל הגופנים המקומיים
   // (נקשר אחרי יצירת האפליקציה — המנהל חוזר ב-API שלה). דרוש לייצוא PDF:
@@ -117,11 +157,24 @@ function boot() {
   const app = createApp(document, {
     engineClient: engine,
     engineVersion: ASSET_VERSION,
-    branchEngineProfile: BRANCH_ENGINE_PROFILE, // **ענף preview:** unified בנתיב החן; בַּאַתְרוֹ main השורה אינה קיימת
+    // **תוסף אוצריא:** בתוסף אין פרופיל ענף (צ'יפ הפיתוח מוסתר); מחוץ לאוצריא —
+    // unified בנתיב החן כמו קודם.
+    branchEngineProfile: otzaria ? null : BRANCH_ENGINE_PROFILE,
     branchBuildInfoPromise: buildInfoPromise, // **S1-ה/U-2:** מזהה גרסת הנכסים (שתי החבילות נבנות יחד) — מוצג במידע הריצה
     settingsPersistence, // **S6.1 (פער 2):** השתמרות הגדרות (SRS §17.1)
-    // **F-07 (AC-X8):** אישור לפני החלפת ערכה שתדרוס הגדרות שהמשתמש שינה בעצמו
-    confirmAction: (msg) => (typeof window !== 'undefined' && typeof window.confirm === 'function') ? window.confirm(msg) : true,
+    // **F-07 (AC-X8):** אישור לפני החלפת ערכה שתדרוס הגדרות שהמשתמש שינה בעצמו.
+    // **תוסף אוצריא:** דיאלוג ילידי של המארח (ui.showConfirm) עם נפילה ל-window.confirm.
+    confirmAction: otzaria
+      ? (msg) => otzaria.confirm('אישור החלפת הגדרות', msg)
+      : (msg) => (typeof window !== 'undefined' && typeof window.confirm === 'function') ? window.confirm(msg) : true,
+    // **תוסף אוצריא:** מצב התוסף ל-app-shell (הסרת כלי פיתוח, מדריך פתיחה, ייבוא)
+    // + הגשר עצמו + הורדת דוח הבדיקה דרך שמירת הגשר + מתאם אחסון המראה.
+    pluginMode: !!otzaria,
+    otzariaBridge: otzaria,
+    onDownloadReportHtml: otzaria ? (name, html) => downloadText(name, html, 'text/html;charset=utf-8') : null,
+    appearanceStorageAdapter: otzaria
+      ? { save: (cfg) => { otzaria.storageSet('imudify.appearance', cfg).catch(() => {}); } }
+      : null,
     fontStatus: (typeof document !== 'undefined' && document.fonts) ? 'loading' : 'ready',
     // **03.11:** ייצוא PDF/ZIP במנוע ה־Worker + הורדה בפועל בדפדפן
     remoteExport: true,
@@ -151,7 +204,18 @@ function boot() {
         return { name: resolved, bytes: buf };
       }
       const fb = await imud.loadDefaultExportFont();
-      return fb ? { name: fb.family, bytes: fb.bytes, fallbackFor: family } : null;
+      if (fb) return { name: fb.family, bytes: fb.bytes, fallbackFor: family };
+      // **תוסף אוצריא — נפילת גיבוי לגופנים מקומיים בלבד:** התוסף ארוז ללא גופנים
+      // (0 בעיות רישוי); כשאין ספרייה מוטמעת כלל — הגופן המקומי הראשון שנרשם
+      // משמש לייצוא ה-PDF (מדידה והטמעה באותה משפחה).
+      if (localFontsApi && typeof localFontsApi.list === 'function' && localFontsApi.list().length > 0) {
+        const first = localFontsApi.list()[0];
+        if (first && first.family) {
+          const bytes = await localFontsApi.ensureRegistered(first.family);
+          if (bytes && bytes.byteLength) return { name: first.family, bytes, fallbackFor: family };
+        }
+      }
+      return null;
     },
     getExportFontCss: () => imud.exportFontCss(),
     // **03.11:** ספריית העיצובים — לפיקרים בפאנל הבורר
@@ -168,12 +232,21 @@ function boot() {
       try {
         app.loadTemplateJson(json);
       } catch (e) {
-        alert('טעינת התבנית נכשלה: ' + (e && e.message ? e.message : e));
+        // **תוסף אוצריא:** בלי alert — הודעה בסטטוס + דיאלוג המארח כשקיים;
+        // מחוץ לאוצריא נשמר alert כמו קודם.
+        const errMsg = 'טעינת התבנית נכשלה: ' + (e && e.message ? e.message : e);
+        if (otzaria) {
+          app.status.setNotice(errMsg);
+          otzaria.showError(errMsg);
+        } else {
+          alert(errMsg);
+        }
       }
     }),
     // **D-117-ב:** הקובץ הגדול — הורדת _vl.txt מהאתר (לצד הבאנדלים; cache-buster
     // כמו כל נכסי הגרסה). כשל רשת/404 נדחה בהודעה עברית ברורה ב-app-shell.
-    fetchVeryLongDocument: async () => {
+    // **תוסף אוצריא:** הכפתור כלל אינו מוצג (מסמכי דוגמה) — null מספיק.
+    fetchVeryLongDocument: otzaria ? null : async () => {
       const r = await fetch(`_vl.txt?v=${ASSET_VERSION}`);
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       return r.text();
@@ -182,7 +255,34 @@ function boot() {
     onOpenBuilder: () => { /* הבורר חי בפאנל ההגדרות (settings-panel) מאז 03.11 */ }
   });
   localFontsApi = app.localFonts || null; // **D-05:** לייצוא PDF בגופן גוף מקומי
+  appRef = app;
   mount.appendChild(app.root);
+  // **תוסף אוצריא:** הפעלת הגשר — רישום האזנות האירועים (plugin.boot/theme.changed/
+  // permissions/context_menu) אחרי הרכבת האפליקציה; וכן שחזור ההגדרות/המראה
+  // מאחסון התוסף ב-boot (רק כשאין פרויקט פתוח — BOOT-RACE-01 — ואין ערך מקומי).
+  if (otzaria) {
+    otzaria.init();
+    otzaria.onBoot(async () => {
+      try {
+        if (typeof app.hasOpenedProject === 'function' && app.hasOpenedProject()) return; // **BOOT-RACE-01**
+        const stored = await otzaria.storageGet('imudify.settingsDiff');
+        if (stored && typeof stored === 'object' && !Array.isArray(stored) && Object.keys(stored).length) {
+          const local = basePersistence ? basePersistence.load() : null;
+          const hasLocal = !!(local && Object.keys(local).length);
+          if (!hasLocal && basePersistence) {
+            // שחזור: כתיבה ל-localStorage (אותו פורמט) ואז המנגנון הקיים של האפליקציה
+            basePersistence.save(stored);
+            app.restorePersistedSettings && app.restorePersistedSettings();
+          }
+        }
+        const savedAppearance = await otzaria.storageGet('imudify.appearance');
+        if (savedAppearance && typeof savedAppearance === 'object'
+          && app.appearance && typeof app.appearance.hydrateConfig === 'function') {
+          app.appearance.hydrateConfig(savedAppearance);
+        }
+      } catch (e) { /* best-effort — אחסון התוסף לא זמין */ }
+    });
+  }
   // **S5.2:** נתיב כשל טעינה של ה-Worker — בעבר לא היה כלל: הסטטוס היה תקוע
   // ב"עמל…" לנצח בלי הודעה. הלקוח כבר דחה את ההבטחות שבטיסה (reject in-flight);
   // כאן נדווח למשתמש בעברית בפס המצב. ה-respawn מאחורי הקלעים: הפוסט הבא יבנה מופע חדש.
@@ -256,7 +356,9 @@ function boot() {
     if (typeof app.hasOpenedProject === 'function' && app.hasOpenedProject()) return;
     // **D-10 / X-20:** פתיחת העורך — empty (ברירת המחדל, כמו היום) או sample:
     // מסמך הבדיקה הקבוע נטען ומתעמד מיד בעלייה (פעולת מסמך מפורשת — נתיב F-06).
-    if (String(app.getSettings()['editor-startup']) === 'sample' && !(app.getText() || '').trim()) {
+    // **תוסף אוצריא:** מסמכי דוגמה אינם מוזרקים בתוסף — המדריך מוצג עד לעימוד
+    // הראשון של טקסט אמת (וגם ערך ההגדרה אינו מוצג בלוח — סונן).
+    if (!otzaria && String(app.getSettings()['editor-startup']) === 'sample' && !(app.getText() || '').trim()) {
       app.onGenerateTestDocument('fixed');
       return;
     }
@@ -270,6 +372,13 @@ function boot() {
 }
 
 function downloadText(name, text, mime) {
+  // **תוסף אוצריא:** שמירה דרך הגשר (דיאלוג ילידי/הורדת WebView) — בטקסט
+  // וגם בבינארי; מחוץ לאוצריא — הורדת Blob כמו קודם בדיוק.
+  if (otzariaRef) {
+    const p = otzariaRef.saveFile(name, text, mime || 'text/plain');
+    p.then((r) => { if (!r.ok && !r.cancelled) reportSaveFailure(name, r); }).catch(() => {});
+    return;
+  }
   const blob = new Blob([text], { type: mime || 'text/plain' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);

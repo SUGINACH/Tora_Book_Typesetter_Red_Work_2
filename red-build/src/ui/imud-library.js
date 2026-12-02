@@ -60,6 +60,17 @@ function createImudLibrary(engine) {
     if (fontCatalog.loading) return fontCatalog.loading;
     const p = (async () => {
       const list = await fetchJson(`${BASE}/imud-fonts.json`);
+      // **תוסף אוצריא (2026-12-02):** קטלוג ריק (החבילה ללא גופנים ארוזים —
+      // imud-fonts.json === []) — סיום נקי במקום ניסיון למשוך את הקטלוג המורחב
+      // (fonts-extended.json) שאינו קיים בחבילה: 0 שגיאות 404 בעלייה.
+      if (!Array.isArray(list) || list.length === 0) {
+        fontCatalog.families = [];
+        fontCatalog.byFamily = new Map();
+        fontCatalog.loaded = true;
+        fontCatalog.extended = [];
+        fontCatalog.extendedByFamily = new Map();
+        return catalogEntries();
+      }
       fontCatalog.families = list.map(e => e.family);
       for (const e of list) fontCatalog.byFamily.set(e.family, e.file);
       fontCatalog.loaded = true;
@@ -321,6 +332,10 @@ function createImudLibrary(engine) {
    * הרישום). גופן החלון (S4.15) וגופן הכותרות (S4.26) נרשמים כמו ב-loadLegacyDefaults. */
   async function loadBootFonts() {
     if (!fontCatalog.loaded) await loadFontCatalog().catch(() => {});
+    // **תוסף אוצריא:** קטלוג ריק — אין גופני אתחול (FrankReal/DavidLibre אינם
+    // בחבילה) — יציאה מיידית: 0 שגיאות 404. המדידה נופלת בשקיפות לטבלה
+    // המכוילת עד שהמשתמש יטען גופן TTF מקומי (לוח «גופנים מקומיים», D-05).
+    if (fontCatalog.byFamily.size === 0) return;
     try { await loadWindowFont(); } catch (e) { /* אין FrankReal-Bold — fallback */ }
     try { await loadHeadingFont(); } catch (e) { /* אין DavidLibre-Bold — fallback */ }
   }
@@ -493,7 +508,7 @@ function createImudLibrary(engine) {
     return fontCatalog.loaded ? new Set(fontCatalog.byFamily.keys()) : null;
   }
 
-  return { loadFontCatalog, loadFont, loadDefaultExportFont, listDesigns, ensureDesign, ensureThemeSet, loadLegacyDefaults, loadBootFonts, loadHeadingFont, exportFontCss, resolveFamily, loadFontStack, catalogFamilies, listSettingSets, loadSettingSet, fontStatus, catalogEntries, shapedFontProvider };
+  return { loadFontCatalog, loadFont, loadDefaultExportFont, listDesigns, ensureDesign, ensureThemeSet, loadLegacyDefaults, loadBootFonts, loadHeadingFont, exportFontCss, resolveFamily, loadFontStack, catalogFamilies, listSettingSets, loadSettingSet, fontStatus, catalogEntries, shapedFontProvider, hasEmbeddedFonts: () => fontCatalog.families.length > 0 };
 }
 
 module.exports = { createImudLibrary, DESIGN_FILES };

@@ -12,6 +12,8 @@
 
 const { renderModelPage } = require('../engine/output/pagemodel-dom-renderer');
 const { createUiIcon } = require('./appearance-manager');
+// **תוסף אוצריא (2026-12-02):** מסמך ההסבר בפתיחה — מוצג בקנבס עד לעימוד הראשון.
+const { buildWelcomeGuide } = require('./welcome-guide');
 
 /** פענוח מספר עברי (גימטריה) — עבור "קפיצה לפי מספר עברי". */
 const GEMATRIA = { 'א': 1, 'ב': 2, 'ג': 3, 'ד': 4, 'ה': 5, 'ו': 6, 'ז': 7, 'ח': 8, 'ט': 9,
@@ -181,6 +183,28 @@ function buildPreviewTab(doc, opts) {
   sepZoom.setAttribute('aria-hidden', 'true');
   groupView.appendChild(scrollMode); groupView.appendChild(spreadBtn); groupView.appendChild(sepZoom);
   groupView.appendChild(zoomOut); groupView.appendChild(zoomPct); groupView.appendChild(zoomIn); groupView.appendChild(zoomFit);
+  // **תוסף אוצריא:** כפתור «❓ מדריך» — פתיחה חוזרת של מסמך ההסבר כשכבת-על
+  // בלתי-הרסנית (לא נוגעת בעמודים המעומדים ולא במקום הגלילה). נוצר רק כש-
+  // opts.welcomeGuide — מחוץ לאוצריא הסרגל זהה לחלוטין לקודם.
+  let guideBtn = null;
+  let guideOverlay = null;
+  if (opts.welcomeGuide) {
+    guideBtn = doc.createElement('button');
+    guideBtn.type = 'button';
+    guideBtn.className = 'btn btn--ghost';
+    guideBtn.textContent = '❓ מדריך';
+    guideBtn.setAttribute('aria-label', 'פתח מדריך שימוש');
+    guideBtn.title = 'פתיחת מדריך השימוש (שכבת-על — לא פוגעת בעמודים)';
+    guideBtn.addEventListener('click', () => {
+      if (virtual.pages.length === 0) {
+        // המדריך כבר פתוח בקנבס — רק גלילה לראשו
+        if (canvas.scrollTop) canvas.scrollTop = 0;
+        return;
+      }
+      openGuideOverlay();
+    });
+    groupView.appendChild(guideBtn);
+  }
 
   const groupNav = doc.createElement('div');
   groupNav.className = 'preview-bar-group preview-bar-group--nav';
@@ -203,6 +227,59 @@ function buildPreviewTab(doc, opts) {
   canvas.setAttribute('role', 'region');
   canvas.setAttribute('aria-label', 'תצוגה מקדימה של העמודים');
   root.appendChild(canvas);
+
+  // **תוסף אוצריא:** שכבת-על של המדריך — אח של הקנבס (child של root), כך שפתיחה
+  // וסגירה שלה לעולם לא נוגעות ב-canvas, ב-pageEls או במקום הגלילה. נוצרת רק
+  // כש-welcomeGuide — מחוץ לאוצריא אינה קיימת כלל.
+  function closeGuideOverlay() {
+    if (!guideOverlay) return;
+    guideOverlay.classList.remove('open');
+    guideOverlay.setAttribute('aria-hidden', 'true');
+    if (guideBtn && typeof guideBtn.focus === 'function') {
+      try { guideBtn.focus(); } catch (e) { /* shim */ }
+    }
+  }
+  function openGuideOverlay() {
+    if (!guideOverlay) return;
+    guideOverlay.classList.add('open');
+    guideOverlay.setAttribute('aria-hidden', 'false');
+    if (guideOverlay.scrollTop) guideOverlay.scrollTop = 0;
+  }
+  if (opts.welcomeGuide) {
+    guideOverlay = doc.createElement('div');
+    guideOverlay.className = 'welcome-guide-overlay';
+    guideOverlay.setAttribute('role', 'dialog');
+    guideOverlay.setAttribute('aria-modal', 'true');
+    guideOverlay.setAttribute('aria-label', 'מדריך שימוש');
+    guideOverlay.setAttribute('aria-hidden', 'true');
+    const overlayBar = doc.createElement('div');
+    overlayBar.className = 'wg-overlay-bar';
+    const overlayClose = doc.createElement('button');
+    overlayClose.type = 'button';
+    overlayClose.className = 'wg-overlay-close';
+    overlayClose.textContent = '✕ סגור מדריך';
+    overlayClose.setAttribute('aria-label', 'סגירת מדריך השימוש');
+    overlayClose.addEventListener('click', () => closeGuideOverlay());
+    overlayBar.appendChild(overlayClose);
+    guideOverlay.appendChild(overlayBar);
+    guideOverlay.appendChild(buildWelcomeGuide(doc, {
+      onOpenLocalFonts: opts.onOpenLocalFonts,
+      onOpenOtzariaImport: opts.onOpenOtzariaImport
+    }));
+    // לחיצה על הרקע (לא על המדריך עצמו) — סגירה
+    guideOverlay.addEventListener('click', (ev) => {
+      if (ev && ev.target === guideOverlay) closeGuideOverlay();
+    });
+    root.appendChild(guideOverlay);
+    if (typeof doc !== 'undefined' && typeof doc.addEventListener === 'function') {
+      doc.addEventListener('keydown', (ev) => {
+        if (ev && ev.key === 'Escape' && guideOverlay.classList.contains('open')) {
+          if (ev.preventDefault) ev.preventDefault();
+          closeGuideOverlay();
+        }
+      });
+    }
+  }
 
   let zoom = 100;
   let pageEls = new Map(); // pageIndex → element (במצב וירטואלי: רק החלון החי)
@@ -253,16 +330,19 @@ function buildPreviewTab(doc, opts) {
       onDiagnostic: (d) => { if (opts.onModelDiagnostic) opts.onModelDiagnostic(page.index, d); }
     });
     el.classList.add('preview-page');
-    // כפתור דיבאג פר־עמוד (V21): גיאומטריה + פרוסת ledger — בלי לגעת ברינדור
-    const dbg = doc.createElement('button');
-    dbg.type = 'button'; dbg.className = 'page-debug-btn'; dbg.textContent = '⏬';
-    dbg.title = 'הורד פרטי עמוד (JSON)';
-    dbg.setAttribute('aria-label', `הורד פרטי עמוד ${page.index + 1}`);
-    dbg.addEventListener('click', (ev) => {
-      if (ev && ev.stopPropagation) ev.stopPropagation();
-      opts.onDebugDownload && opts.onDebugDownload(page.index);
-    });
-    el.appendChild(dbg);
+    // **תוסף אוצריא (2026-12-02):** כפתור הדיבאג הפר־עמוד (V21) אינו נוצר במצב
+    // תוסף (כלי פיתוח); מחוץ לאוצריא — זהה לחלוטין לקודם.
+    if (!opts.pluginMode) {
+      const dbg = doc.createElement('button');
+      dbg.type = 'button'; dbg.className = 'page-debug-btn'; dbg.textContent = '⏬';
+      dbg.title = 'הורד פרטי עמוד (JSON)';
+      dbg.setAttribute('aria-label', `הורד פרטי עמוד ${page.index + 1}`);
+      dbg.addEventListener('click', (ev) => {
+        if (ev && ev.stopPropagation) ev.stopPropagation();
+        opts.onDebugDownload && opts.onDebugDownload(page.index);
+      });
+      el.appendChild(dbg);
+    }
     // לחיצה על עמוד = גלילה אליו + סנכרון סמן (REQ-UI-05)
     el.addEventListener('click', () => {
       lastScrollTarget = page.index;
@@ -555,6 +635,23 @@ function buildPreviewTab(doc, opts) {
     return a || 0;
   }
 
+  /** **תוסף אוצריא:** הצגת מסמך ההסבר בקנבס — בפתיחה (עד לעימוד הראשון) ובניקוי
+   * מסמך. השורש הוא .welcome-guide (לעולם לא .preview-page — בידוד מספירת
+   * העמודים/זום/תצוגה כפולה); setResult עם עמודים מנקה את הקנבס ומרנדר את
+   * עמודי הספר באופן רגיל. */
+  function showWelcomeGuide() {
+    canvas.textContent = '';
+    pageEls = new Map();
+    virtual.on = false; virtual.pages = []; virtual.rendered = new Set();
+    folioIndex = new Map();
+    profileError = null;
+    canvas.appendChild(buildWelcomeGuide(doc, {
+      onOpenLocalFonts: opts.onOpenLocalFonts,
+      onOpenOtzariaImport: opts.onOpenOtzariaImport
+    }));
+    pageIndicator.textContent = 'מדריך שימוש';
+  }
+
   function setResult(serializedResult, settings, options) {
     // **S5.2 (7):** keepView — רינדור־קל (רקע/קישוט) שומר זום ויעד גלילה;
     // מסמך חדש באמת (בלי options) ממשיך לאפס תצוגה כמקודם.
@@ -569,6 +666,13 @@ function buildPreviewTab(doc, opts) {
     // בלבד (app-shell מעביר 'unified') ואינו משנה התנהגות.
     const modelPages = (options && options.pageModel && Array.isArray(options.pageModel.pages)) ? options.pageModel.pages : null;
     profileError = null;
+    // **תוסף אוצריא:** תוצאה תקינה ללא עמודים (מסמך ריק/נוקה) — הקנבס מחזיר
+    // את מסמך ההסבר במקום להישאר ריק. כשיש עמודים — canvas.textContent = '' שלמעלה
+    // כבר ניקה את המדריך והרינדור הרגיל מופיע במקומו.
+    if (opts.welcomeGuide && modelPages && modelPages.length === 0) {
+      showWelcomeGuide();
+      return;
+    }
     if (!modelPages) {
       profileError = 'פרופיל מאוחד ללא PageModel — שגיאה מפורשת (אין נפילה שקטה לרנדרר הישן)';
       if (opts.onProfileError) opts.onProfileError(profileError);
@@ -657,6 +761,10 @@ function buildPreviewTab(doc, opts) {
   }
   jumpBtn.addEventListener('click', () => jumpByHebrew(jumpInput.value));
 
+  // **תוסף אוצריא:** בפתיחה (לפני כל עימוד) — מסמך ההסבר בקנבס. יוחלף
+  // אוטומטית בעמודי הספר עם ה-setResult הראשון עם עמודים.
+  if (opts.welcomeGuide) showWelcomeGuide();
+
   // ---- highlightIssue (כלל 2 — Working_rules) ----
   let highlighted = [];
   function clearHighlights() {
@@ -710,6 +818,7 @@ function buildPreviewTab(doc, opts) {
     root, setResult, scrollToPage, jumpByHebrew, highlightIssue, clearHighlights, setCaretHighlight,
     setExportBusy, // **S5.2 (3):** נעילת כפתורי הייצוא בזמן ייצוא מרוחק (מנע לחיצה כפולה)
     getZoom: () => zoom, _lastScrollTarget: () => lastScrollTarget,
+    showWelcomeGuide, // **תוסף אוצריא:** החזרת מסמך ההסבר (ניקוי מסמך / בדיקות)
     // D-84: חשיפה לבדיקות/אבחון של מצב הווירטואליזציה
     isVirtual: () => virtual.on,
     getRenderedCount: () => pageEls.size,

@@ -27,6 +27,10 @@ const { buildPreviewTab } = require('./preview-tab');
 const { createShaarBoxEditor } = require('./shaar-box-editor');
 const { buildTestingTab } = require('./testing-tab');
 const { WorkerEngineClient, RESTART_ERROR } = require('./worker-client');
+// **תוסף אוצריא (2026-12-02):** ייבוא מספריית אוצריא — ספרים/פרקים/הערות/קטע
+// מהקורא. F-06: הייבוא מוזרם לעורך דרך onDocumentAction('open')/
+// editor.insertAtCursor בלבד — החלונית עצמה אינה נוגעת במנוע.
+const { createOtzariaImporter } = require('./otzaria-importer');
 const { classifyChange, getDebounceMs, policyTable } = require('./retypeset-policy');
 const { receivePageModel } = require('./page-model-transport'); // **שלב 8 פרוסה 2 (§4.3):** קליטת PageModel מעבר לגבול ה-Worker
 // **D-10 / X-07 + X-09:** מקורות האמת של פרופיל האיזון ותבנית הכותרות — המנוע
@@ -71,6 +75,13 @@ function readSavedSplitPct() {
 }
 
 function createApp(doc, opts = {}) {
+  // **תוסף אוצריא (2026-12-02):** מצב תוסף — window.Otzaria זוהה על ידי
+  // browser-entry (isOtzariaHost) והועבר כאן כ-otzariaBridge. במצב זה מוסרים
+  // כלי בדיקת התוכנה ומסמכי הדוגמה (כל בדיקת המסמך נשמרת!), מוצג מדריך הפתיחה
+  // ומשולבים ייבוא/נושא/אחסון/דיאלוגים/תפריט קליק-ימני של אוצריא.
+  // מחוץ לאוצריא (אין גשר) — התנהגות זהה ב-100% לקודם.
+  const pluginMode = !!(opts && (opts.pluginMode || opts.otzariaBridge));
+  let otzariaImporter = null; // נוצר בהמשך (אחרי העורך והסטטוס) כשיש גשר
   const settings = getDefaultSettings();
   // **ענף preview (engine/legacy-parity-preview-20261119):** הענף מוגדר כסביבת
   // המנוע המאוחד. מרגע הפיכת המאוחד למנוע היחיד (הסרת legacy) אין עוד דגל
@@ -415,7 +426,9 @@ function createApp(doc, opts = {}) {
     onCancel: () => onCancelTypeset(),
     // **ענף preview:** צ'יפ פרופיל מנוע — מזהה profile + commit + תווית ניסוי.
     branchProfile,
-    branchBuildInfo
+    branchBuildInfo,
+    // **תוסף אוצריא:** במצב תוסף מוצגים רק צ'יפים שימושיים למשתמש.
+    pluginMode
   });
   // **D-05 (U-9 / D-124ד) — גופנים מקומיים:** קובץ/גופן-מערכת ← IndexedDB ← רישום
   // דו-צדדי (מדידה אמיתית לפני העימוד — D-119 — והטמעה בייצוא PDF; ‏FontFace לתצוגה).
@@ -454,7 +467,11 @@ function createApp(doc, opts = {}) {
     onRequestImageImport: (file) => onAddImageFile(file),
     // **29.11 (השלמת D-121 — §7.4.1):** פתיחת פרויקט ZIP — הכפתור בעורך,
     // בחירת הקובץ ב-boot (F-06), הפענוח ב-Worker וההחלה — openProjectZipFile.
-    onImportProject: () => opts.onRequestProjectImport && opts.onRequestProjectImport()
+    onImportProject: () => opts.onRequestProjectImport && opts.onRequestProjectImport(),
+    // **תוסף אוצריא:** הסרת מסמכי הדוגמה במצב תוסף + כפתור «ייבוא מאוצריא»
+    // (פותח את החלונית שנבנית בהמשך — otzariaImporter).
+    pluginMode,
+    onOpenOtzariaImport: opts.otzariaBridge ? () => otzariaImporter && otzariaImporter.open() : null
   });
 
   const settingsPanel = buildSettingsTab(doc, {
@@ -477,7 +494,9 @@ function createApp(doc, opts = {}) {
     // **03.11 (EXT-14):** ספריית IMUD — בוררי עיצובים + ברירות המקור + הודעות
     imudLibrary: opts.imudLibrary || null,
     onNotice: (msg) => status.setNotice(msg),
-    onApplyLegacyDefaults: (imported) => applyLegacyDefaults(imported, { source: 'panel' })
+    onApplyLegacyDefaults: (imported) => applyLegacyDefaults(imported, { source: 'panel' }),
+    // **תוסף אוצריא:** סינון 6 הגדרות הפיתוח + באנר גופנים מקומיים בלוח.
+    pluginMode
   });
 
   /** טעינת כל הגופנים שההגדרות הנוכחיות דורשות — גם מחסניות (loadFontStack פותר
@@ -540,7 +559,7 @@ function createApp(doc, opts = {}) {
         const { BINDINGS } = require('./bindings.generated');
         const labelOf = (k) => { const b = BINDINGS.find(x => x.id === k); return b && b.labelHe ? b.labelHe : k; };
         const names = own.slice(0, 6).map(labelOf).join(', ') + (own.length > 6 ? ` ועוד ${own.length - 6}` : '');
-        const ok = opts.confirmAction(`החלת הערכה תחליף ${own.length === 1 ? 'הגדרה אחת ששינית' : `${own.length} הגדרות ששינית`} בעצמך: ${names}.\nלהמשיך?`);
+        const ok = await opts.confirmAction(`החלת הערכה תחליף ${own.length === 1 ? 'הגדרה אחת ששינית' : `${own.length} הגדרות ששינית`} בעצמך: ${names}.\nלהמשיך?`);
         if (!ok) {
           status.setNotice('החלת הערכה בוטלה — ההגדרות לא שונו.');
           return { applied: false };
@@ -644,7 +663,13 @@ function createApp(doc, opts = {}) {
       if (prev.count === 1) {
         status.setNotice(`אבחון תצוגה (עמוד ${pageIndex + 1}): ${d.kind}${detail ? ' — ' + detail : ''}`);
       }
-    }
+    },
+    // **תוסף אוצריא:** הסרת כפתור ה-JSON הפר-עמוד; מדריך הפתיחה בקנבס עד לעימוד
+    // הראשון + כפתור «❓ מדריך» כשכבת-על; קישורי פעולה ללוח הגופנים ולייבוא.
+    pluginMode,
+    welcomeGuide: pluginMode,
+    onOpenLocalFonts: openLocalFontsSection,
+    onOpenOtzariaImport: opts.otzariaBridge ? () => otzariaImporter && otzariaImporter.open() : null
   });
 
   const testing = buildTestingTab(doc, {
@@ -656,7 +681,11 @@ function createApp(doc, opts = {}) {
     },
     onApplyRecommendation: (rec) => applyRecommendation(rec), // **S11:** החלה על המקור
     onComputeRecommendations: (o) => runRecommendations({ force: !!(o && o.force), background: false }), // **B-01:** חישוב ידני
-    onCancelRecommendations: () => cancelRecommendations({ userInitiated: true }) // **B-01:** ביטול שיתופי
+    onCancelRecommendations: () => cancelRecommendations({ userInitiated: true }), // **B-01:** ביטול שיתופי
+    // **תוסף אוצריא:** בדיקת מסמך מלאה בפאנל נקי; ההורדה באוצריא עוברת דרך
+    // opts.onDownloadReportHtml (otzaria.saveFile ב-browser-entry).
+    pluginMode,
+    onDownloadReportHtml: opts.onDownloadReportHtml || null
   });
 
   // ================= בניית שלד =================
@@ -677,8 +706,68 @@ function createApp(doc, opts = {}) {
         && editor && typeof editor.refreshBreakOverlay === 'function') {
         editor.refreshBreakOverlay();
       }
-    }
+    },
+    // **תוסף אוצריא:** ערכת אוצריא ברירת מחדל + סנכרון מצב בהיר/כהה מהמארח +
+    // שמירת המראה גם באחסון התוסף (storage.set) דרך המתאם.
+    otzariaMode: !!opts.otzariaBridge,
+    storageAdapter: opts.appearanceStorageAdapter || null
   });
+
+  // **תוסף אוצריא:** פתיחת לוח הגופנים המקומיים (מהמדריך ומהבאנר) — מעבר ללשונית
+  // ההגדרות, פתיחת הפאנל וגלילה אליו.
+  function openLocalFontsSection() {
+    switchTab('settings');
+    if (settingsPanel && typeof settingsPanel.openLocalFontsPanel === 'function') {
+      settingsPanel.openLocalFontsPanel();
+    }
+  }
+
+  // ================= תוסף אוצריא: ייבוא + סנכרון נושא + תפריט קליק-ימני =================
+  // החלונית והמאזינים נוצרים רק כשיש גשר (מחוץ לאוצריא — כלום לא קיים). F-06:
+  // הטקסט המיובא מוזרם לעורך בלבד — onDocumentAction('open') / insertAtCursor.
+  if (opts.otzariaBridge) {
+    const otzBridge = opts.otzariaBridge;
+    otzariaImporter = createOtzariaImporter(doc, {
+      bridge: otzBridge,
+      onImportText: (txt, mode) => {
+        if (mode === 'append') {
+          editor.insertAtCursor(txt);
+          text = editor.getText();
+          markHeavyDirty('טקסט נוסף מאוצריא');
+        } else {
+          onDocumentAction('open', txt);
+        }
+      },
+      onNotice: (m) => status.setNotice(m)
+    });
+    // סנכרון צבעי M3 — משתני --otz-* על השורש בלבד (בידוד עמודי הספר) + מצב
+    // בהיר/כהה דרך appearance.syncHostTheme (רק כשה-vibe הוא «אוצריא»).
+    otzBridge.onTheme((theme) => {
+      if (theme) {
+        otzBridge.applyThemeVars(theme, root);
+        if (appearance && typeof appearance.syncHostTheme === 'function') {
+          appearance.syncHostTheme(theme);
+        }
+      }
+    });
+    // תפריט קליק-ימני בקורא של אוצריא — «שלח לעימוד ב-Imudify»: קטע נקי עם
+    // כותרת מקום (כשיש) — לעורך ואז עימוד/סימון כבד לפי מצב העורך.
+    otzBridge.onContextMenu((data) => {
+      const ref = data && data.currentRef ? String(data.currentRef).trim() : '';
+      const body = data && data.selectedText ? String(data.selectedText) : '';
+      if (!body.trim()) return;
+      const snippet = (ref ? `כותרת 2 - ${ref}\n` : '') + body;
+      if (!editor.getText().trim()) {
+        onDocumentAction('open', snippet);
+      } else {
+        editor.insertAtCursor(snippet);
+        text = editor.getText();
+        markHeavyDirty('קטע נוסף מאוצריא');
+        switchTab('editor');
+      }
+      otzBridge.notifyInApp('הקטע הועבר לעורך Imudify', 'success');
+    });
+  }
 
   const title = doc.createElement('h1');
   title.className = 'app-title app-title--brand';
@@ -728,7 +817,9 @@ function createApp(doc, opts = {}) {
     ico.classList.add('tab-icon');
     const lbl = doc.createElement('span');
     lbl.className = 'tab-label';
-    lbl.textContent = t.label;
+    // **תוסף אוצריא:** תווית נקייה ללשונית הבדיקה במצב תוסף — «בדיקת מסמך»
+    // (המזהה data-tab="testing" נשאר ללא שינוי!).
+    lbl.textContent = (pluginMode && t.id === 'testing') ? 'בדיקת מסמך' : t.label;
     b.appendChild(ico);
     b.appendChild(lbl);
     b.addEventListener('click', () => switchTab(t.id));
@@ -783,6 +874,12 @@ function createApp(doc, opts = {}) {
   root.appendChild(main);
   root.appendChild(appearance.backdrop);
   root.appendChild(appearance.drawer);
+  // **תוסף אוצריא:** חלונית הייבוא — backdrop + modal כילדי השורש (מעל הכל,
+  // כמו מגירת המראה). מחוץ לאוצריא אינם קיימים כלל.
+  if (otzariaImporter) {
+    root.appendChild(otzariaImporter.backdrop);
+    root.appendChild(otzariaImporter.modal);
+  }
 
   // ---- מפריד הגרירה (S75): עכבר + מקלדת, שמירה ב-localStorage ----
   let splitPct = readSavedSplitPct() != null ? readSavedSplitPct() : SPLIT_DEFAULT_PCT;
@@ -919,7 +1016,15 @@ function createApp(doc, opts = {}) {
           ? result.trace.events : []).find((ev) => ev && ev.label === 'fonts-resolved');
         if (frEv && frEv.payload) {
           const fr = frEv.payload;
-          if (fr.anyRegistered === false) {
+          // **תוסף אוצריא:** הודעות ידידותיות למשתמש קצה — בלי אזכורי D-119/trace
+          // (הפירוט הטכני נשאר מחוץ לאוצריא); ההנחיה — טעינת גופן TTF מקומי.
+          if (pluginMode) {
+            if (fr.anyRegistered === false) {
+              status.setNotice('עימוד בוצע ללא גופן TTF מקומי (מדידת ברירת מחדל). למדידת אמת וייצוא PDF — טענו גופן TTF בהגדרות ← גופנים מקומיים.');
+            } else if (fr.unresolvedCount > 0 || fr.fallbackCount > 0) {
+              status.setNotice(`חלק מהגופנים במסמך אינם טעונים מקומית (${fr.fallbackCount + fr.unresolvedCount}) — ניתן לטעון אותם בהגדרות ← גופנים מקומיים.`);
+            }
+          } else if (fr.anyRegistered === false) {
             status.setNotice('מדידה ללא גופנים רשומים (D-119): כל התפקידים נפלו לברירות מחדל — מדידה בטבלאות מכוילות. פירוט ב-trace של לשונית הבדיקה.');
           } else if (fr.unresolvedCount > 0 || fr.fallbackCount > 0) {
             status.setNotice(`החלטת גופנים (D-119): ${fr.resolvedCount} נפתרו · ${fr.fallbackCount} בנפילה · ${fr.unresolvedCount} בלתי-פתורים — פירוט ב-trace.`);
@@ -980,7 +1085,14 @@ function createApp(doc, opts = {}) {
       result = null;
       pageModelObj = null; // **פרוסה 2:** ניקוי המודל עם המסמך (engineProfile קבוע — המנוע היחיד הוא המאוחד)
       caretMapObj = null;
-      preview.setResult({ pages: [], report: { findings: [], counts: {} }, trace: { events: [] }, tokens: [], droppedEvents: 0 }, settings);
+      // **תוסף אוצריא:** ניקוי המסמך מחזיר את מסמך ההסבר לקנבס (במקום setResult
+      // עם 0 עמודים) — אין שגיאת פרופיל ריקה ואין קנבס ריק; בפעם הבאה שהמשתמש
+      // מעמד — המדריך מוחלף אוטומטית בעמודים.
+      if (pluginMode && preview && typeof preview.showWelcomeGuide === 'function') {
+        preview.showWelcomeGuide();
+      } else {
+        preview.setResult({ pages: [], report: { findings: [], counts: {} }, trace: { events: [] }, tokens: [], droppedEvents: 0 }, settings);
+      }
       testing.setResult({ pages: [], report: { findings: [], counts: {} }, trace: { events: [] }, tokens: [], droppedEvents: 0 });
       editor.setPageBreaks([]);
       status.setPages(0);
@@ -1155,7 +1267,7 @@ function createApp(doc, opts = {}) {
     for (const k of ROLE_KEYS) updates[k] = next[k] || '';
     const own = ROLE_KEYS.filter(k => (settings[k] || '') !== (prev[k] || '') && (settings[k] || '') !== updates[k]);
     if (own.length && typeof opts.confirmAction === 'function') {
-      const ok = opts.confirmAction(`החלפת ערכת השערים תחליף ${own.length === 1 ? 'עיצוב שער שבחרת' : `${own.length} עיצובי שער שבחרת`} בעצמך: ${own.map(k => ROLE_HE[k]).join(', ')}.\nלהמשיך?`);
+      const ok = await opts.confirmAction(`החלפת ערכת השערים תחליף ${own.length === 1 ? 'עיצוב שער שבחרת' : `${own.length} עיצובי שער שבחרת`} בעצמך: ${own.map(k => ROLE_HE[k]).join(', ')}.\nלהמשיך?`);
       if (!ok) {
         settings['imud-theme-set'] = prevValue;
         settingsPanel.refreshValues();
@@ -1780,13 +1892,29 @@ function createApp(doc, opts = {}) {
   // ================= **D-05:** שחזור גופנים מקומיים בעלייה + מיזוג לבוררים =================
   // הרשימה המקומית נטענת מ-IndexedDB ונרשמת ב-Worker/FontFace (0 בקשות רשת);
   // כל שינוי (קליטה/הסרה) מרענן את בוררי הגופנים בלוח.
+  // **תוסף אוצריא:** סנכרון הבאנר «טעם גופן TTF» — גלוי רק כשאין אף גופן
+  // (לא ארוזים, לא קטלוג, לא מקומיים) — בעורך ובלוח ההגדרות.
+  function syncLocalFontsPrompt() {
+    const noEmbedded = !!(opts.imudLibrary
+      && typeof opts.imudLibrary.hasEmbeddedFonts === 'function'
+      && !opts.imudLibrary.hasEmbeddedFonts());
+    const needPrompt = !!(noEmbedded && catalogFontFamilies.length === 0 && localFonts.list().length === 0);
+    if (editor && typeof editor.setLocalFontsPrompt === 'function') {
+      editor.setLocalFontsPrompt(needPrompt, openLocalFontsSection);
+    }
+    if (settingsPanel && typeof settingsPanel.setLocalFontsPrompt === 'function') {
+      settingsPanel.setLocalFontsPrompt(needPrompt);
+    }
+  }
   localFonts.onChange(() => {
     settingsPanel.refreshFontCatalog && settingsPanel.refreshFontCatalog(catalogFontFamilies.concat(localFonts.entries()));
+    syncLocalFontsPrompt();
   });
   localFonts.restore().then((r) => {
     if (r && r.count > 0) {
       settingsPanel.refreshFontCatalog && settingsPanel.refreshFontCatalog(catalogFontFamilies.concat(localFonts.entries()));
     }
+    syncLocalFontsPrompt();
   }).catch(() => { /* כבר דווח בהודעה — המשך בלי גופנים מקומיים */ });
 
   // ================= מצב התחלתי =================
@@ -1811,9 +1939,12 @@ function createApp(doc, opts = {}) {
     refreshFontCatalog: (families) => { // **03.11 + ‏D-05:** הבוררים מקבלים את הספרייה המוטמעת + הגופנים המקומיים
       catalogFontFamilies = Array.isArray(families) ? families.slice() : [];
       settingsPanel.refreshFontCatalog && settingsPanel.refreshFontCatalog(catalogFontFamilies.concat(localFonts.entries()));
+      syncLocalFontsPrompt(); // **תוסף אוצריא:** סנכרון הבאנר גם כשהקטלוג ריק ([])
     },
     localFonts, // **D-05:** לבדיקות/אבחון ולשחזור בעלייה
     imudLibrary: opts.imudLibrary || null, // **03.11:** ספריית IMUD לניפוי/הרחבות
+    otzariaBridge: opts.otzariaBridge || null, // **תוסף אוצריא:** הגשר (null מחוץ לאוצריא)
+    otzariaImporter, // **תוסף אוצריא:** חלונית הייבוא (null מחוץ לאוצריא)
     applyLegacyDefaults, // **03.11(ד):** נתיב יחיד להחלת ברירות המקור (פאנל + אתחול)
     getState: () => ({ lightDirty, heavyDirty, lastLightRefreshMs, hasResult: !!result, pages: canonicalPages().length, layoutHash: result ? result.layoutHash : null, gen: typesetGen }),
     setText: (t) => { text = String(t != null ? t : ''); editor.setText(text); },

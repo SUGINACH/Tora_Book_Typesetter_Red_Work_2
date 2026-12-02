@@ -1,6 +1,6 @@
 // ui/app.bundle.js — **נוצר אוטומטית** ע"י tools/build-worker-bundle.js (אין לערוך ידנית)
 // חבילת מעטפת ה־UI (המנוע רץ ב־Worker הנפרד)
-// מודולים: 85 · בלי חותמות זמן (דטרמיניזם)
+// מודולים: 88 · בלי חותמות זמן (דטרמיניזם)
 'use strict';
 
 var __crypto = (function () {
@@ -358,6 +358,7 @@ var __paths = {
   "src/ui/browser-entry.js|./settings-persistence": "src/ui/settings-persistence.js",
   "src/ui/browser-entry.js|../engine/output/html-export": "src/engine/output/html-export.js",
   "src/ui/browser-entry.js|../engine/core/settings-registry": "src/engine/core/settings-registry.js",
+  "src/ui/browser-entry.js|./otzaria-bridge": "src/ui/otzaria-bridge.js",
   "src/ui/app-shell.js|../engine/core/settings-registry": "src/engine/core/settings-registry.js",
   "src/ui/app-shell.js|../engine/output/project-io": "src/engine/output/project-io.js",
   "src/ui/app-shell.js|./status-strip": "src/ui/status-strip.js",
@@ -373,6 +374,7 @@ var __paths = {
   "src/ui/app-shell.js|./shaar-box-editor": "src/ui/shaar-box-editor.js",
   "src/ui/app-shell.js|./testing-tab": "src/ui/testing-tab.js",
   "src/ui/app-shell.js|./worker-client": "src/ui/worker-client.js",
+  "src/ui/app-shell.js|./otzaria-importer": "src/ui/otzaria-importer.js",
   "src/ui/app-shell.js|./retypeset-policy": "src/ui/retypeset-policy.js",
   "src/ui/app-shell.js|./page-model-transport": "src/ui/page-model-transport.js",
   "src/ui/app-shell.js|../engine/layout/balancing": "src/engine/layout/balancing.js",
@@ -406,6 +408,7 @@ var __paths = {
   "src/engine/import/docx-import.js|./xml-lite": "src/engine/import/xml-lite.js",
   "src/ui/preview-tab.js|../engine/output/pagemodel-dom-renderer": "src/engine/output/pagemodel-dom-renderer.js",
   "src/ui/preview-tab.js|./appearance-manager": "src/ui/appearance-manager.js",
+  "src/ui/preview-tab.js|./welcome-guide": "src/ui/welcome-guide.js",
   "src/engine/output/pagemodel-dom-renderer.js|../core/pua-text": "src/engine/core/pua-text.js",
   "src/engine/output/pagemodel-dom-renderer.js|../typography/font-keys": "src/engine/typography/font-keys.js",
   "src/engine/output/pagemodel-dom-renderer.js|../decoration/asset-registry": "src/engine/decoration/asset-registry.js",
@@ -512,6 +515,14 @@ const { createImudLibrary } = require('./imud-library');
 const { createSettingsPersistence } = require('./settings-persistence'); // **S6.1 (פער 2):** SRS §17.1
 const { BASE_CSS } = require('../engine/output/html-export');
 const { getDefaultSettings } = require('../engine/core/settings-registry'); // **C-09 / D-131:** ערכת השערים בעלייה
+// **תוסף אוצריא (2026-12-02):** זיהוי המארח (window.Otzaria) והגשר — RPC,
+// אירועים, אחסון, דיאלוגים, ספרייה ותפריט קליק-ימני. מחוץ לאוצריא — null
+// וכל ההתנהגות זהה לחלוטין לקודם.
+const { isOtzariaHost, createOtzariaBridge } = require('./otzaria-bridge');
+
+// הפניות מודול לשיתוף בין ההורדות המודוליות לבין הגשר/האפליקציה שנוצרים ב-boot.
+let otzariaRef = null;
+let appRef = null;
 
 /** **03.11(ג) תיקון קטסטרופת התצוגה:** הזרקת BASE_CSS — מקור הכללים של העמודים
  * (טורים/שורות/פסים/עיטורים/שערים) המשמש את הייצוא העצמאי — גם לתצוגה החיה.
@@ -528,7 +539,19 @@ function injectPageBaseCss() {
 }
 
 function downloadJson(name, json) {
-  const blob = new Blob([json], { type: 'application/json' });
+  return downloadText(name, json, 'application/json');
+}
+
+/** הורדת פלט בינארי (PDF/ZIP) מהייצוא ב-Worker.
+ * **תוסף אוצריא:** שמירה דרך הגשר — דיאלוג שמירה ילידי (showSaveFilePicker)
+ * או הורדת ה-WebView; מחוץ לאוצריא — הורדת Blob כמו קודם בדיוק. */
+async function downloadBytes(name, bytes, mime) {
+  if (otzariaRef) {
+    const r = await otzariaRef.saveFile(name, bytes, mime);
+    if (!r.ok && !r.cancelled) reportSaveFailure(name, r);
+    return;
+  }
+  const blob = new Blob([bytes], { type: mime });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = name;
@@ -536,14 +559,11 @@ function downloadJson(name, json) {
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 
-/** הורדת פלט בינארי (PDF/ZIP) מהייצוא ב-Worker. */
-function downloadBytes(name, bytes, mime) {
-  const blob = new Blob([bytes], { type: mime });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+/** דיווח שגיאת שמירה — הודעה בסטטוס + דיאלוג המארח (בלי לקרוס). */
+function reportSaveFailure(name, r) {
+  const msg = 'שמירת הקובץ נכשלה' + (name ? ` («${name}»)` : '') + (r && r.error && r.error.message ? `: ${r.error.message}` : '');
+  try { if (appRef && appRef.status && appRef.status.setNotice) appRef.status.setNotice(msg); } catch (e) { /* best-effort */ }
+  try { if (otzariaRef) otzariaRef.showError(msg); } catch (e) { /* best-effort */ }
 }
 
 function pickFile(accept, cb) {
@@ -595,6 +615,10 @@ function boot() {
   const mount = document.getElementById('app');
   if (!mount) return;
   injectPageBaseCss();
+  // **תוסף אוצריא:** זיהוי המארח ויצירת הגשר — אך ורק כש-window.Otzaria קיים
+  // עם החוזה המלא (call+on). מחוץ לאוצריא — null: האתר הרגיל, בלי שינוי.
+  const otzaria = isOtzariaHost() ? createOtzariaBridge(document) : null;
+  otzariaRef = otzaria;
   const ASSET_VERSION = '2026-12-02-d20'; // cache-busting: מנע גרסה מיושנת מהמטמון אחרי פריסה
   // **S5.2:** התעבורה מקבלת מפעל () => new Worker(url) במקום מופע קיים —
   // cancel/קריסה (terminate) נטרלו בעבר את המנוע לצמיתות; עכשיו הפוסט הבא
@@ -604,9 +628,28 @@ function boot() {
   const imud = createImudLibrary(engine);
   // **S6.1 (פער 2 — SRS §17.1):** השתמרות הגדרות ב-localStorage — מוגש רק כשיש
   // אחסון אמיתי (בדפדפן). בסביבות בלי אחסון המנגנון כבוי לגמרי (null).
-  const settingsPersistence = (typeof window !== 'undefined' && window.localStorage)
+  // **תוסף אוצריא:** עטיפה כפולה — כל שמירה נכתבת גם לאחסון התוסף
+  // (storage.set תחת 'imudify.settingsDiff'); השחזור ב-boot של אוצריה (להלן)
+  // רק כשאין פרויקט פתוח (BOOT-RACE-01) ואין ערך מקומי.
+  const basePersistence = (typeof window !== 'undefined' && window.localStorage)
     ? createSettingsPersistence(window.localStorage)
     : null;
+  const settingsPersistence = otzaria
+    ? {
+        save(diff) {
+          const res = basePersistence ? basePersistence.save(diff) : { ok: true, keys: Object.keys(diff || {}).length };
+          otzaria.storageSet('imudify.settingsDiff', diff).catch(() => { /* אחסון התוסף חסום — המקומי נשמר */ });
+          return res;
+        },
+        load() { return basePersistence ? basePersistence.load() : null; },
+        clear() {
+          const r = basePersistence ? basePersistence.clear() : false;
+          otzaria.storageRemove('imudify.settingsDiff').catch(() => {});
+          return r;
+        },
+        lastWriteError: basePersistence ? basePersistence.lastWriteError.bind(basePersistence) : null
+      }
+    : basePersistence;
   const buildInfoPromise = fetchBuildInfo();
   // **D-05 (השלמת השער — תצוגה = PDF):** גישה מאוחרת למנהל הגופנים המקומיים
   // (נקשר אחרי יצירת האפליקציה — המנהל חוזר ב-API שלה). דרוש לייצוא PDF:
@@ -615,11 +658,24 @@ function boot() {
   const app = createApp(document, {
     engineClient: engine,
     engineVersion: ASSET_VERSION,
-    branchEngineProfile: BRANCH_ENGINE_PROFILE, // **ענף preview:** unified בנתיב החן; בַּאַתְרוֹ main השורה אינה קיימת
+    // **תוסף אוצריא:** בתוסף אין פרופיל ענף (צ'יפ הפיתוח מוסתר); מחוץ לאוצריא —
+    // unified בנתיב החן כמו קודם.
+    branchEngineProfile: otzaria ? null : BRANCH_ENGINE_PROFILE,
     branchBuildInfoPromise: buildInfoPromise, // **S1-ה/U-2:** מזהה גרסת הנכסים (שתי החבילות נבנות יחד) — מוצג במידע הריצה
     settingsPersistence, // **S6.1 (פער 2):** השתמרות הגדרות (SRS §17.1)
-    // **F-07 (AC-X8):** אישור לפני החלפת ערכה שתדרוס הגדרות שהמשתמש שינה בעצמו
-    confirmAction: (msg) => (typeof window !== 'undefined' && typeof window.confirm === 'function') ? window.confirm(msg) : true,
+    // **F-07 (AC-X8):** אישור לפני החלפת ערכה שתדרוס הגדרות שהמשתמש שינה בעצמו.
+    // **תוסף אוצריא:** דיאלוג ילידי של המארח (ui.showConfirm) עם נפילה ל-window.confirm.
+    confirmAction: otzaria
+      ? (msg) => otzaria.confirm('אישור החלפת הגדרות', msg)
+      : (msg) => (typeof window !== 'undefined' && typeof window.confirm === 'function') ? window.confirm(msg) : true,
+    // **תוסף אוצריא:** מצב התוסף ל-app-shell (הסרת כלי פיתוח, מדריך פתיחה, ייבוא)
+    // + הגשר עצמו + הורדת דוח הבדיקה דרך שמירת הגשר + מתאם אחסון המראה.
+    pluginMode: !!otzaria,
+    otzariaBridge: otzaria,
+    onDownloadReportHtml: otzaria ? (name, html) => downloadText(name, html, 'text/html;charset=utf-8') : null,
+    appearanceStorageAdapter: otzaria
+      ? { save: (cfg) => { otzaria.storageSet('imudify.appearance', cfg).catch(() => {}); } }
+      : null,
     fontStatus: (typeof document !== 'undefined' && document.fonts) ? 'loading' : 'ready',
     // **03.11:** ייצוא PDF/ZIP במנוע ה־Worker + הורדה בפועל בדפדפן
     remoteExport: true,
@@ -649,7 +705,18 @@ function boot() {
         return { name: resolved, bytes: buf };
       }
       const fb = await imud.loadDefaultExportFont();
-      return fb ? { name: fb.family, bytes: fb.bytes, fallbackFor: family } : null;
+      if (fb) return { name: fb.family, bytes: fb.bytes, fallbackFor: family };
+      // **תוסף אוצריא — נפילת גיבוי לגופנים מקומיים בלבד:** התוסף ארוז ללא גופנים
+      // (0 בעיות רישוי); כשאין ספרייה מוטמעת כלל — הגופן המקומי הראשון שנרשם
+      // משמש לייצוא ה-PDF (מדידה והטמעה באותה משפחה).
+      if (localFontsApi && typeof localFontsApi.list === 'function' && localFontsApi.list().length > 0) {
+        const first = localFontsApi.list()[0];
+        if (first && first.family) {
+          const bytes = await localFontsApi.ensureRegistered(first.family);
+          if (bytes && bytes.byteLength) return { name: first.family, bytes, fallbackFor: family };
+        }
+      }
+      return null;
     },
     getExportFontCss: () => imud.exportFontCss(),
     // **03.11:** ספריית העיצובים — לפיקרים בפאנל הבורר
@@ -666,12 +733,21 @@ function boot() {
       try {
         app.loadTemplateJson(json);
       } catch (e) {
-        alert('טעינת התבנית נכשלה: ' + (e && e.message ? e.message : e));
+        // **תוסף אוצריא:** בלי alert — הודעה בסטטוס + דיאלוג המארח כשקיים;
+        // מחוץ לאוצריא נשמר alert כמו קודם.
+        const errMsg = 'טעינת התבנית נכשלה: ' + (e && e.message ? e.message : e);
+        if (otzaria) {
+          app.status.setNotice(errMsg);
+          otzaria.showError(errMsg);
+        } else {
+          alert(errMsg);
+        }
       }
     }),
     // **D-117-ב:** הקובץ הגדול — הורדת _vl.txt מהאתר (לצד הבאנדלים; cache-buster
     // כמו כל נכסי הגרסה). כשל רשת/404 נדחה בהודעה עברית ברורה ב-app-shell.
-    fetchVeryLongDocument: async () => {
+    // **תוסף אוצריא:** הכפתור כלל אינו מוצג (מסמכי דוגמה) — null מספיק.
+    fetchVeryLongDocument: otzaria ? null : async () => {
       const r = await fetch(`_vl.txt?v=${ASSET_VERSION}`);
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       return r.text();
@@ -680,7 +756,34 @@ function boot() {
     onOpenBuilder: () => { /* הבורר חי בפאנל ההגדרות (settings-panel) מאז 03.11 */ }
   });
   localFontsApi = app.localFonts || null; // **D-05:** לייצוא PDF בגופן גוף מקומי
+  appRef = app;
   mount.appendChild(app.root);
+  // **תוסף אוצריא:** הפעלת הגשר — רישום האזנות האירועים (plugin.boot/theme.changed/
+  // permissions/context_menu) אחרי הרכבת האפליקציה; וכן שחזור ההגדרות/המראה
+  // מאחסון התוסף ב-boot (רק כשאין פרויקט פתוח — BOOT-RACE-01 — ואין ערך מקומי).
+  if (otzaria) {
+    otzaria.init();
+    otzaria.onBoot(async () => {
+      try {
+        if (typeof app.hasOpenedProject === 'function' && app.hasOpenedProject()) return; // **BOOT-RACE-01**
+        const stored = await otzaria.storageGet('imudify.settingsDiff');
+        if (stored && typeof stored === 'object' && !Array.isArray(stored) && Object.keys(stored).length) {
+          const local = basePersistence ? basePersistence.load() : null;
+          const hasLocal = !!(local && Object.keys(local).length);
+          if (!hasLocal && basePersistence) {
+            // שחזור: כתיבה ל-localStorage (אותו פורמט) ואז המנגנון הקיים של האפליקציה
+            basePersistence.save(stored);
+            app.restorePersistedSettings && app.restorePersistedSettings();
+          }
+        }
+        const savedAppearance = await otzaria.storageGet('imudify.appearance');
+        if (savedAppearance && typeof savedAppearance === 'object'
+          && app.appearance && typeof app.appearance.hydrateConfig === 'function') {
+          app.appearance.hydrateConfig(savedAppearance);
+        }
+      } catch (e) { /* best-effort — אחסון התוסף לא זמין */ }
+    });
+  }
   // **S5.2:** נתיב כשל טעינה של ה-Worker — בעבר לא היה כלל: הסטטוס היה תקוע
   // ב"עמל…" לנצח בלי הודעה. הלקוח כבר דחה את ההבטחות שבטיסה (reject in-flight);
   // כאן נדווח למשתמש בעברית בפס המצב. ה-respawn מאחורי הקלעים: הפוסט הבא יבנה מופע חדש.
@@ -754,7 +857,9 @@ function boot() {
     if (typeof app.hasOpenedProject === 'function' && app.hasOpenedProject()) return;
     // **D-10 / X-20:** פתיחת העורך — empty (ברירת המחדל, כמו היום) או sample:
     // מסמך הבדיקה הקבוע נטען ומתעמד מיד בעלייה (פעולת מסמך מפורשת — נתיב F-06).
-    if (String(app.getSettings()['editor-startup']) === 'sample' && !(app.getText() || '').trim()) {
+    // **תוסף אוצריא:** מסמכי דוגמה אינם מוזרקים בתוסף — המדריך מוצג עד לעימוד
+    // הראשון של טקסט אמת (וגם ערך ההגדרה אינו מוצג בלוח — סונן).
+    if (!otzaria && String(app.getSettings()['editor-startup']) === 'sample' && !(app.getText() || '').trim()) {
       app.onGenerateTestDocument('fixed');
       return;
     }
@@ -768,6 +873,13 @@ function boot() {
 }
 
 function downloadText(name, text, mime) {
+  // **תוסף אוצריא:** שמירה דרך הגשר (דיאלוג ילידי/הורדת WebView) — בטקסט
+  // וגם בבינארי; מחוץ לאוצריא — הורדת Blob כמו קודם בדיוק.
+  if (otzariaRef) {
+    const p = otzariaRef.saveFile(name, text, mime || 'text/plain');
+    p.then((r) => { if (!r.ok && !r.cancelled) reportSaveFailure(name, r); }).catch(() => {});
+    return;
+  }
   const blob = new Blob([text], { type: mime || 'text/plain' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -814,6 +926,10 @@ const { buildPreviewTab } = require('./preview-tab');
 const { createShaarBoxEditor } = require('./shaar-box-editor');
 const { buildTestingTab } = require('./testing-tab');
 const { WorkerEngineClient, RESTART_ERROR } = require('./worker-client');
+// **תוסף אוצריא (2026-12-02):** ייבוא מספריית אוצריא — ספרים/פרקים/הערות/קטע
+// מהקורא. F-06: הייבוא מוזרם לעורך דרך onDocumentAction('open')/
+// editor.insertAtCursor בלבד — החלונית עצמה אינה נוגעת במנוע.
+const { createOtzariaImporter } = require('./otzaria-importer');
 const { classifyChange, getDebounceMs, policyTable } = require('./retypeset-policy');
 const { receivePageModel } = require('./page-model-transport'); // **שלב 8 פרוסה 2 (§4.3):** קליטת PageModel מעבר לגבול ה-Worker
 // **D-10 / X-07 + X-09:** מקורות האמת של פרופיל האיזון ותבנית הכותרות — המנוע
@@ -858,6 +974,13 @@ function readSavedSplitPct() {
 }
 
 function createApp(doc, opts = {}) {
+  // **תוסף אוצריא (2026-12-02):** מצב תוסף — window.Otzaria זוהה על ידי
+  // browser-entry (isOtzariaHost) והועבר כאן כ-otzariaBridge. במצב זה מוסרים
+  // כלי בדיקת התוכנה ומסמכי הדוגמה (כל בדיקת המסמך נשמרת!), מוצג מדריך הפתיחה
+  // ומשולבים ייבוא/נושא/אחסון/דיאלוגים/תפריט קליק-ימני של אוצריא.
+  // מחוץ לאוצריא (אין גשר) — התנהגות זהה ב-100% לקודם.
+  const pluginMode = !!(opts && (opts.pluginMode || opts.otzariaBridge));
+  let otzariaImporter = null; // נוצר בהמשך (אחרי העורך והסטטוס) כשיש גשר
   const settings = getDefaultSettings();
   // **ענף preview (engine/legacy-parity-preview-20261119):** הענף מוגדר כסביבת
   // המנוע המאוחד. מרגע הפיכת המאוחד למנוע היחיד (הסרת legacy) אין עוד דגל
@@ -1202,7 +1325,9 @@ function createApp(doc, opts = {}) {
     onCancel: () => onCancelTypeset(),
     // **ענף preview:** צ'יפ פרופיל מנוע — מזהה profile + commit + תווית ניסוי.
     branchProfile,
-    branchBuildInfo
+    branchBuildInfo,
+    // **תוסף אוצריא:** במצב תוסף מוצגים רק צ'יפים שימושיים למשתמש.
+    pluginMode
   });
   // **D-05 (U-9 / D-124ד) — גופנים מקומיים:** קובץ/גופן-מערכת ← IndexedDB ← רישום
   // דו-צדדי (מדידה אמיתית לפני העימוד — D-119 — והטמעה בייצוא PDF; ‏FontFace לתצוגה).
@@ -1241,7 +1366,11 @@ function createApp(doc, opts = {}) {
     onRequestImageImport: (file) => onAddImageFile(file),
     // **29.11 (השלמת D-121 — §7.4.1):** פתיחת פרויקט ZIP — הכפתור בעורך,
     // בחירת הקובץ ב-boot (F-06), הפענוח ב-Worker וההחלה — openProjectZipFile.
-    onImportProject: () => opts.onRequestProjectImport && opts.onRequestProjectImport()
+    onImportProject: () => opts.onRequestProjectImport && opts.onRequestProjectImport(),
+    // **תוסף אוצריא:** הסרת מסמכי הדוגמה במצב תוסף + כפתור «ייבוא מאוצריא»
+    // (פותח את החלונית שנבנית בהמשך — otzariaImporter).
+    pluginMode,
+    onOpenOtzariaImport: opts.otzariaBridge ? () => otzariaImporter && otzariaImporter.open() : null
   });
 
   const settingsPanel = buildSettingsTab(doc, {
@@ -1264,7 +1393,9 @@ function createApp(doc, opts = {}) {
     // **03.11 (EXT-14):** ספריית IMUD — בוררי עיצובים + ברירות המקור + הודעות
     imudLibrary: opts.imudLibrary || null,
     onNotice: (msg) => status.setNotice(msg),
-    onApplyLegacyDefaults: (imported) => applyLegacyDefaults(imported, { source: 'panel' })
+    onApplyLegacyDefaults: (imported) => applyLegacyDefaults(imported, { source: 'panel' }),
+    // **תוסף אוצריא:** סינון 6 הגדרות הפיתוח + באנר גופנים מקומיים בלוח.
+    pluginMode
   });
 
   /** טעינת כל הגופנים שההגדרות הנוכחיות דורשות — גם מחסניות (loadFontStack פותר
@@ -1327,7 +1458,7 @@ function createApp(doc, opts = {}) {
         const { BINDINGS } = require('./bindings.generated');
         const labelOf = (k) => { const b = BINDINGS.find(x => x.id === k); return b && b.labelHe ? b.labelHe : k; };
         const names = own.slice(0, 6).map(labelOf).join(', ') + (own.length > 6 ? ` ועוד ${own.length - 6}` : '');
-        const ok = opts.confirmAction(`החלת הערכה תחליף ${own.length === 1 ? 'הגדרה אחת ששינית' : `${own.length} הגדרות ששינית`} בעצמך: ${names}.\nלהמשיך?`);
+        const ok = await opts.confirmAction(`החלת הערכה תחליף ${own.length === 1 ? 'הגדרה אחת ששינית' : `${own.length} הגדרות ששינית`} בעצמך: ${names}.\nלהמשיך?`);
         if (!ok) {
           status.setNotice('החלת הערכה בוטלה — ההגדרות לא שונו.');
           return { applied: false };
@@ -1431,7 +1562,13 @@ function createApp(doc, opts = {}) {
       if (prev.count === 1) {
         status.setNotice(`אבחון תצוגה (עמוד ${pageIndex + 1}): ${d.kind}${detail ? ' — ' + detail : ''}`);
       }
-    }
+    },
+    // **תוסף אוצריא:** הסרת כפתור ה-JSON הפר-עמוד; מדריך הפתיחה בקנבס עד לעימוד
+    // הראשון + כפתור «❓ מדריך» כשכבת-על; קישורי פעולה ללוח הגופנים ולייבוא.
+    pluginMode,
+    welcomeGuide: pluginMode,
+    onOpenLocalFonts: openLocalFontsSection,
+    onOpenOtzariaImport: opts.otzariaBridge ? () => otzariaImporter && otzariaImporter.open() : null
   });
 
   const testing = buildTestingTab(doc, {
@@ -1443,7 +1580,11 @@ function createApp(doc, opts = {}) {
     },
     onApplyRecommendation: (rec) => applyRecommendation(rec), // **S11:** החלה על המקור
     onComputeRecommendations: (o) => runRecommendations({ force: !!(o && o.force), background: false }), // **B-01:** חישוב ידני
-    onCancelRecommendations: () => cancelRecommendations({ userInitiated: true }) // **B-01:** ביטול שיתופי
+    onCancelRecommendations: () => cancelRecommendations({ userInitiated: true }), // **B-01:** ביטול שיתופי
+    // **תוסף אוצריא:** בדיקת מסמך מלאה בפאנל נקי; ההורדה באוצריא עוברת דרך
+    // opts.onDownloadReportHtml (otzaria.saveFile ב-browser-entry).
+    pluginMode,
+    onDownloadReportHtml: opts.onDownloadReportHtml || null
   });
 
   // ================= בניית שלד =================
@@ -1464,8 +1605,68 @@ function createApp(doc, opts = {}) {
         && editor && typeof editor.refreshBreakOverlay === 'function') {
         editor.refreshBreakOverlay();
       }
-    }
+    },
+    // **תוסף אוצריא:** ערכת אוצריא ברירת מחדל + סנכרון מצב בהיר/כהה מהמארח +
+    // שמירת המראה גם באחסון התוסף (storage.set) דרך המתאם.
+    otzariaMode: !!opts.otzariaBridge,
+    storageAdapter: opts.appearanceStorageAdapter || null
   });
+
+  // **תוסף אוצריא:** פתיחת לוח הגופנים המקומיים (מהמדריך ומהבאנר) — מעבר ללשונית
+  // ההגדרות, פתיחת הפאנל וגלילה אליו.
+  function openLocalFontsSection() {
+    switchTab('settings');
+    if (settingsPanel && typeof settingsPanel.openLocalFontsPanel === 'function') {
+      settingsPanel.openLocalFontsPanel();
+    }
+  }
+
+  // ================= תוסף אוצריא: ייבוא + סנכרון נושא + תפריט קליק-ימני =================
+  // החלונית והמאזינים נוצרים רק כשיש גשר (מחוץ לאוצריא — כלום לא קיים). F-06:
+  // הטקסט המיובא מוזרם לעורך בלבד — onDocumentAction('open') / insertAtCursor.
+  if (opts.otzariaBridge) {
+    const otzBridge = opts.otzariaBridge;
+    otzariaImporter = createOtzariaImporter(doc, {
+      bridge: otzBridge,
+      onImportText: (txt, mode) => {
+        if (mode === 'append') {
+          editor.insertAtCursor(txt);
+          text = editor.getText();
+          markHeavyDirty('טקסט נוסף מאוצריא');
+        } else {
+          onDocumentAction('open', txt);
+        }
+      },
+      onNotice: (m) => status.setNotice(m)
+    });
+    // סנכרון צבעי M3 — משתני --otz-* על השורש בלבד (בידוד עמודי הספר) + מצב
+    // בהיר/כהה דרך appearance.syncHostTheme (רק כשה-vibe הוא «אוצריא»).
+    otzBridge.onTheme((theme) => {
+      if (theme) {
+        otzBridge.applyThemeVars(theme, root);
+        if (appearance && typeof appearance.syncHostTheme === 'function') {
+          appearance.syncHostTheme(theme);
+        }
+      }
+    });
+    // תפריט קליק-ימני בקורא של אוצריא — «שלח לעימוד ב-Imudify»: קטע נקי עם
+    // כותרת מקום (כשיש) — לעורך ואז עימוד/סימון כבד לפי מצב העורך.
+    otzBridge.onContextMenu((data) => {
+      const ref = data && data.currentRef ? String(data.currentRef).trim() : '';
+      const body = data && data.selectedText ? String(data.selectedText) : '';
+      if (!body.trim()) return;
+      const snippet = (ref ? `כותרת 2 - ${ref}\n` : '') + body;
+      if (!editor.getText().trim()) {
+        onDocumentAction('open', snippet);
+      } else {
+        editor.insertAtCursor(snippet);
+        text = editor.getText();
+        markHeavyDirty('קטע נוסף מאוצריא');
+        switchTab('editor');
+      }
+      otzBridge.notifyInApp('הקטע הועבר לעורך Imudify', 'success');
+    });
+  }
 
   const title = doc.createElement('h1');
   title.className = 'app-title app-title--brand';
@@ -1515,7 +1716,9 @@ function createApp(doc, opts = {}) {
     ico.classList.add('tab-icon');
     const lbl = doc.createElement('span');
     lbl.className = 'tab-label';
-    lbl.textContent = t.label;
+    // **תוסף אוצריא:** תווית נקייה ללשונית הבדיקה במצב תוסף — «בדיקת מסמך»
+    // (המזהה data-tab="testing" נשאר ללא שינוי!).
+    lbl.textContent = (pluginMode && t.id === 'testing') ? 'בדיקת מסמך' : t.label;
     b.appendChild(ico);
     b.appendChild(lbl);
     b.addEventListener('click', () => switchTab(t.id));
@@ -1570,6 +1773,12 @@ function createApp(doc, opts = {}) {
   root.appendChild(main);
   root.appendChild(appearance.backdrop);
   root.appendChild(appearance.drawer);
+  // **תוסף אוצריא:** חלונית הייבוא — backdrop + modal כילדי השורש (מעל הכל,
+  // כמו מגירת המראה). מחוץ לאוצריא אינם קיימים כלל.
+  if (otzariaImporter) {
+    root.appendChild(otzariaImporter.backdrop);
+    root.appendChild(otzariaImporter.modal);
+  }
 
   // ---- מפריד הגרירה (S75): עכבר + מקלדת, שמירה ב-localStorage ----
   let splitPct = readSavedSplitPct() != null ? readSavedSplitPct() : SPLIT_DEFAULT_PCT;
@@ -1706,7 +1915,15 @@ function createApp(doc, opts = {}) {
           ? result.trace.events : []).find((ev) => ev && ev.label === 'fonts-resolved');
         if (frEv && frEv.payload) {
           const fr = frEv.payload;
-          if (fr.anyRegistered === false) {
+          // **תוסף אוצריא:** הודעות ידידותיות למשתמש קצה — בלי אזכורי D-119/trace
+          // (הפירוט הטכני נשאר מחוץ לאוצריא); ההנחיה — טעינת גופן TTF מקומי.
+          if (pluginMode) {
+            if (fr.anyRegistered === false) {
+              status.setNotice('עימוד בוצע ללא גופן TTF מקומי (מדידת ברירת מחדל). למדידת אמת וייצוא PDF — טענו גופן TTF בהגדרות ← גופנים מקומיים.');
+            } else if (fr.unresolvedCount > 0 || fr.fallbackCount > 0) {
+              status.setNotice(`חלק מהגופנים במסמך אינם טעונים מקומית (${fr.fallbackCount + fr.unresolvedCount}) — ניתן לטעון אותם בהגדרות ← גופנים מקומיים.`);
+            }
+          } else if (fr.anyRegistered === false) {
             status.setNotice('מדידה ללא גופנים רשומים (D-119): כל התפקידים נפלו לברירות מחדל — מדידה בטבלאות מכוילות. פירוט ב-trace של לשונית הבדיקה.');
           } else if (fr.unresolvedCount > 0 || fr.fallbackCount > 0) {
             status.setNotice(`החלטת גופנים (D-119): ${fr.resolvedCount} נפתרו · ${fr.fallbackCount} בנפילה · ${fr.unresolvedCount} בלתי-פתורים — פירוט ב-trace.`);
@@ -1767,7 +1984,14 @@ function createApp(doc, opts = {}) {
       result = null;
       pageModelObj = null; // **פרוסה 2:** ניקוי המודל עם המסמך (engineProfile קבוע — המנוע היחיד הוא המאוחד)
       caretMapObj = null;
-      preview.setResult({ pages: [], report: { findings: [], counts: {} }, trace: { events: [] }, tokens: [], droppedEvents: 0 }, settings);
+      // **תוסף אוצריא:** ניקוי המסמך מחזיר את מסמך ההסבר לקנבס (במקום setResult
+      // עם 0 עמודים) — אין שגיאת פרופיל ריקה ואין קנבס ריק; בפעם הבאה שהמשתמש
+      // מעמד — המדריך מוחלף אוטומטית בעמודים.
+      if (pluginMode && preview && typeof preview.showWelcomeGuide === 'function') {
+        preview.showWelcomeGuide();
+      } else {
+        preview.setResult({ pages: [], report: { findings: [], counts: {} }, trace: { events: [] }, tokens: [], droppedEvents: 0 }, settings);
+      }
       testing.setResult({ pages: [], report: { findings: [], counts: {} }, trace: { events: [] }, tokens: [], droppedEvents: 0 });
       editor.setPageBreaks([]);
       status.setPages(0);
@@ -1942,7 +2166,7 @@ function createApp(doc, opts = {}) {
     for (const k of ROLE_KEYS) updates[k] = next[k] || '';
     const own = ROLE_KEYS.filter(k => (settings[k] || '') !== (prev[k] || '') && (settings[k] || '') !== updates[k]);
     if (own.length && typeof opts.confirmAction === 'function') {
-      const ok = opts.confirmAction(`החלפת ערכת השערים תחליף ${own.length === 1 ? 'עיצוב שער שבחרת' : `${own.length} עיצובי שער שבחרת`} בעצמך: ${own.map(k => ROLE_HE[k]).join(', ')}.\nלהמשיך?`);
+      const ok = await opts.confirmAction(`החלפת ערכת השערים תחליף ${own.length === 1 ? 'עיצוב שער שבחרת' : `${own.length} עיצובי שער שבחרת`} בעצמך: ${own.map(k => ROLE_HE[k]).join(', ')}.\nלהמשיך?`);
       if (!ok) {
         settings['imud-theme-set'] = prevValue;
         settingsPanel.refreshValues();
@@ -2567,13 +2791,29 @@ function createApp(doc, opts = {}) {
   // ================= **D-05:** שחזור גופנים מקומיים בעלייה + מיזוג לבוררים =================
   // הרשימה המקומית נטענת מ-IndexedDB ונרשמת ב-Worker/FontFace (0 בקשות רשת);
   // כל שינוי (קליטה/הסרה) מרענן את בוררי הגופנים בלוח.
+  // **תוסף אוצריא:** סנכרון הבאנר «טעם גופן TTF» — גלוי רק כשאין אף גופן
+  // (לא ארוזים, לא קטלוג, לא מקומיים) — בעורך ובלוח ההגדרות.
+  function syncLocalFontsPrompt() {
+    const noEmbedded = !!(opts.imudLibrary
+      && typeof opts.imudLibrary.hasEmbeddedFonts === 'function'
+      && !opts.imudLibrary.hasEmbeddedFonts());
+    const needPrompt = !!(noEmbedded && catalogFontFamilies.length === 0 && localFonts.list().length === 0);
+    if (editor && typeof editor.setLocalFontsPrompt === 'function') {
+      editor.setLocalFontsPrompt(needPrompt, openLocalFontsSection);
+    }
+    if (settingsPanel && typeof settingsPanel.setLocalFontsPrompt === 'function') {
+      settingsPanel.setLocalFontsPrompt(needPrompt);
+    }
+  }
   localFonts.onChange(() => {
     settingsPanel.refreshFontCatalog && settingsPanel.refreshFontCatalog(catalogFontFamilies.concat(localFonts.entries()));
+    syncLocalFontsPrompt();
   });
   localFonts.restore().then((r) => {
     if (r && r.count > 0) {
       settingsPanel.refreshFontCatalog && settingsPanel.refreshFontCatalog(catalogFontFamilies.concat(localFonts.entries()));
     }
+    syncLocalFontsPrompt();
   }).catch(() => { /* כבר דווח בהודעה — המשך בלי גופנים מקומיים */ });
 
   // ================= מצב התחלתי =================
@@ -2598,9 +2838,12 @@ function createApp(doc, opts = {}) {
     refreshFontCatalog: (families) => { // **03.11 + ‏D-05:** הבוררים מקבלים את הספרייה המוטמעת + הגופנים המקומיים
       catalogFontFamilies = Array.isArray(families) ? families.slice() : [];
       settingsPanel.refreshFontCatalog && settingsPanel.refreshFontCatalog(catalogFontFamilies.concat(localFonts.entries()));
+      syncLocalFontsPrompt(); // **תוסף אוצריא:** סנכרון הבאנר גם כשהקטלוג ריק ([])
     },
     localFonts, // **D-05:** לבדיקות/אבחון ולשחזור בעלייה
     imudLibrary: opts.imudLibrary || null, // **03.11:** ספריית IMUD לניפוי/הרחבות
+    otzariaBridge: opts.otzariaBridge || null, // **תוסף אוצריא:** הגשר (null מחוץ לאוצריא)
+    otzariaImporter, // **תוסף אוצריא:** חלונית הייבוא (null מחוץ לאוצריא)
     applyLegacyDefaults, // **03.11(ד):** נתיב יחיד להחלת ברירות המקור (פאנל + אתחול)
     getState: () => ({ lightDirty, heavyDirty, lastLightRefreshMs, hasResult: !!result, pages: canonicalPages().length, layoutHash: result ? result.layoutHash : null, gen: typesetGen }),
     setText: (t) => { text = String(t != null ? t : ''); editor.setText(text); },
@@ -3839,6 +4082,12 @@ function buildStatusStrip(doc, opts) {
   const root = doc.createElement('div');
   root.className = 'status-strip';
   root.setAttribute('role', 'status');
+  // **תוסף אוצריא (2026-12-02):** במצב תוסף מוצגים למשתמש הקצה רק הצ'יפים
+  // השימושיים; 4 צ'יפי בדיקת התוכנה (פרופיל/נתק/runinfo/אבחון) אינם מוצמדים
+  // ל-root — אך נשארים בזיכרון כדי שכל המתודות (setBranchProfile/setOffline/
+  // setRunInfo/setDiagnostics) ימשיכו להיות בטוחות ולא יזרקו שגיאה.
+  // מחוץ לאוצריא — התנהגות זהה ב-100% לקודם.
+  const pluginMode = !!(opts && opts.pluginMode);
 
   // ---- צ'יפ פרופיל ענף preview (engine/legacy-parity-preview-20261119) ----
   // מזהה בעין אנושית איזה מנוע רץ בענף זה + commit — כדי שאף אחד לא יטעה
@@ -3847,8 +4096,7 @@ function buildStatusStrip(doc, opts) {
   const profileChip = doc.createElement('span');
   profileChip.className = 'chip chip--profile';
   profileChip.style.display = 'none';
-  root.appendChild(profileChip);
-
+  if (!pluginMode) root.appendChild(profileChip);
 
   // ---- מצב מנוע + התקדמות ----
   const engine = doc.createElement('span');
@@ -3929,7 +4177,13 @@ function buildStatusStrip(doc, opts) {
   notice.textContent = '';
   let noticeTimer = null;
 
-  for (const el of [engine, progress, pending, bolt, cancelBtn, offline, fonts, pages, runInfo, diag, notice]) root.appendChild(el);
+  // **תוסף אוצריא:** במצב תוסף מוצמדים ל-root רק הצ'יפים למשתמש. צ'יפי בדיקת
+  // התוכנה (offline/runInfo/diag) נשארים מנותקים — המתודות שלהם בטוחות.
+  if (pluginMode) {
+    for (const el of [engine, progress, pending, bolt, cancelBtn, fonts, pages, notice]) root.appendChild(el);
+  } else {
+    for (const el of [engine, progress, pending, bolt, cancelBtn, offline, fonts, pages, runInfo, diag, notice]) root.appendChild(el);
+  }
 
   return {
     root, bolt, cancelBtn,
@@ -4142,6 +4396,17 @@ const ATTR_MAP = {
   motion: 'data-ui-motion'
 };
 
+/** **תוסף אוצריא (2026-12-02):** פריסט הסנכרון — צבעי M3 ומצב בהיר/כהה
+ * מסונכרנים אוטומטית מאוצריא (plugin.boot + theme.changed). מוצג בראש המגירה
+ * רק במצב תוסף (otzariaMode) — מחוץ לאוצריא הרשימה נשארת כמו שהיא. */
+const OTZARIA_SYNC_PRESET = {
+  id: 'otzaria-sync',
+  label: 'ערכת אוצריא',
+  desc: 'צבעים ומצב בהיר/כהה מסונכרנים אוטומטית מאוצריא',
+  swatch: ['var(--otz-surface, #FFFBFE)', 'var(--otz-primary, #6750A4)', 'var(--otz-secondary, #625B71)'],
+  values: { ...DEFAULT_APPEARANCE, vibe: 'otzaria', mode: 'light' }
+};
+
 const APPEARANCE_PRESETS = [
   {
     id: 'editorial-warm',
@@ -4200,7 +4465,8 @@ const SCHEMA_SECTIONS = [
         ['editorial', 'הוצאה תורנית מודרנית (חמים)'],
         ['linear', 'סטודיו הייטקי מדויק (נקי)'],
         ['indesign', 'תחנת עבודה לדפוס (ניטרלי)'],
-        ['hybrid', 'שילוב (בר מותג חמים + פאנלים נקיים)']
+        ['hybrid', 'שילוב (בר מותג חמים + פאנלים נקיים)'],
+        ['otzaria', 'ערכת אוצריא (מסונכרן אוטומטית)']
       ]},
       { key: 'brand', label: '2. חיבור לצבעי הלוגו', type: 'segmented', options: [
         ['full', 'מלא והרמוני'],
@@ -4478,6 +4744,15 @@ function loadSavedConfig() {
   }
 }
 
+/** **תוסף אוצריא:** האם יש העדפת מראה שמורה אצל המשתמש (localStorage) —
+ * אתחול ראשון בתוסף (אין ערך שמור) ⇒ ברירת המחדל היא ערכת אוצריא. */
+function hasSavedConfig() {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return false;
+    return window.localStorage.getItem(APPEARANCE_STORAGE_KEY) != null;
+  } catch (e) { return false; }
+}
+
 function saveConfig(cfg) {
   try {
     if (typeof window !== 'undefined' && window.localStorage) {
@@ -4494,8 +4769,26 @@ function saveConfig(cfg) {
 function createAppearanceManager(doc, opts = {}) {
   const appRoot = opts.appRoot;
   const onChange = typeof opts.onChange === 'function' ? opts.onChange : null;
+  // **תוסף אוצריא:** otzariaMode — הפריסט וברירת המחדל של אוצריא בראש הרשימה;
+  // מחוץ לאוצריא (!otzariaMode) הכל זהה לחלוטין לקודם (editorial).
+  const otzariaMode = !!opts.otzariaMode;
+  const storageAdapter = (opts.storageAdapter && typeof opts.storageAdapter.save === 'function') ? opts.storageAdapter : null;
   let config = loadSavedConfig();
+  if (otzariaMode && !hasSavedConfig()) {
+    config = { ...config, vibe: 'otzaria' }; // אתחול ראשון בתוסף — ערכת אוצריא
+  }
+  const presetsList = otzariaMode
+    ? [{ ...OTZARIA_SYNC_PRESET, values: { ...DEFAULT_APPEARANCE, vibe: 'otzaria', mode: config.mode } }, ...APPEARANCE_PRESETS]
+    : APPEARANCE_PRESETS;
   let isOpen = false;
+
+  /** שמירה: localStorage + (במצב אוצריא) גם אחסון התוסף דרך המתאם. */
+  const persistCfg = (cfg) => {
+    saveConfig(cfg);
+    if (storageAdapter) {
+      try { storageAdapter.save(cfg); } catch (e) { /* אחסון התוסף חסום — המראה נשמר מקומית */ }
+    }
+  };
 
   // מפת בקרי המגירה לסנכרון דו-כיווני (פריסט / איפוס / ייבוא)
   const controlSyncers = new Map();
@@ -4533,27 +4826,27 @@ function createAppearanceManager(doc, opts = {}) {
     if (config[key] === value) return true;
     config = { ...config, [key]: value };
     applyToDom();
-    saveConfig(config);
+    persistCfg(config);
     syncControls();
     if (onChange) onChange(key, { ...config });
     return true;
   }
 
   function applyPreset(presetId) {
-    const p = APPEARANCE_PRESETS.find((x) => x.id === presetId);
+    const p = presetsList.find((x) => x.id === presetId);
     if (!p) return false;
     config = sanitizeConfig(p.values);
     applyToDom();
-    saveConfig(config);
+    persistCfg(config);
     syncControls();
     if (onChange) onChange(null, { ...config });
     return true;
   }
 
   function reset() {
-    config = { ...DEFAULT_APPEARANCE };
+    config = { ...DEFAULT_APPEARANCE, ...(otzariaMode ? { vibe: 'otzaria' } : {}) };
     applyToDom();
-    saveConfig(config);
+    persistCfg(config);
     syncControls();
     if (onChange) onChange(null, { ...config });
     return true;
@@ -4571,10 +4864,30 @@ function createAppearanceManager(doc, opts = {}) {
     }
     config = sanitizeConfig(raw);
     applyToDom();
-    saveConfig(config);
+    persistCfg(config);
     syncControls();
     if (onChange) onChange(null, { ...config });
     return { ...config };
+  }
+
+  /** **תוסף אוצריא:** החלת ערכים שנטענו א-סינכרונית מאחסון התוסף (storage.get)
+   * — דרך sanitizeConfig (הגנה מקלט לא תקין). החלה טהורה; לא כותבת חזרה. */
+  function hydrateConfig(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return false;
+    config = sanitizeConfig(raw);
+    applyToDom();
+    syncControls();
+    if (onChange) onChange(null, { ...config });
+    return true;
+  }
+
+  /** **תוסף אוצריא:** סנכרון מצב בהיר/כהה מהמארח — רק כשה-vibe הוא 'otzaria'
+   * (בחירה ידנית של המשתמש במצב אחר נשמרת ואינה נדרסת). */
+  function syncHostTheme(theme) {
+    if (!theme || config.vibe !== 'otzaria') return false;
+    const nextMode = theme.mode === 'dark' ? 'dark' : 'light';
+    if (config.mode === nextMode) return true;
+    return setOption('mode', nextMode);
   }
 
   // ---- לחצן הפתיחה בבר העליון ----
@@ -4666,7 +4979,7 @@ function createAppearanceManager(doc, opts = {}) {
 
   const presetsGrid = doc.createElement('div');
   presetsGrid.className = 'appearance-presets';
-  for (const p of APPEARANCE_PRESETS) {
+  for (const p of presetsList) {
     const card = doc.createElement('button');
     card.type = 'button';
     card.className = 'appearance-preset';
@@ -4898,7 +5211,9 @@ function createAppearanceManager(doc, opts = {}) {
     applyPreset,
     reset,
     exportJson,
-    importJson
+    importJson,
+    hydrateConfig,
+    syncHostTheme
   };
 }
 
@@ -5535,9 +5850,43 @@ function buildEditorTab(doc, opts) {
   btnVl.setAttribute('aria-label', 'טעינת הקובץ הגדול — הספר המלא מקום בינה');
   btnVl.addEventListener('click', () => opts.onOpenVeryLongDocument && opts.onOpenVeryLongDocument());
   genBar.appendChild(btnGenFixed); genBar.appendChild(btnGenRandom); genBar.appendChild(btnVl);
-  root.appendChild(genBar);
+  // **Otzaria plugin (2026-12-02):** In plugin mode, the entire sample documents bar
+  // is not attached (fixed test document / random / large file — development tools only);
+  // the buttons remain in memory so that existing references are not broken. Outside of Otzaria —
+  // identical to before.
+  if (!opts.pluginMode) {
+    root.appendChild(genBar);
+  }
 
   // ---- אזור ההדבקה ----
+  // ---- באנר גופנים מקומיים (תוסף אוצריא — D-05: התוסף ללא גופנים ארוזים) ----
+  // מוסתר כברירת מחדל; נחשף דרך setLocalFontsPrompt מ-app-shell כשאין אף גופן
+  // (לא קטלוג, לא מקומי). F-06: הכפתור קורא ל-callback בלבד.
+  const localFontsBanner = doc.createElement('div');
+  localFontsBanner.className = 'local-fonts-banner';
+  localFontsBanner.setAttribute('role', 'status');
+  localFontsBanner.hidden = true;
+  root.appendChild(localFontsBanner);
+
+  /** הצגה/הסתרה של הבאנר + כפתור פעולה (פתיחת לוח הגופנים המקומיים). */
+  function setLocalFontsPrompt(show, onOpenLocalFonts) {
+    localFontsBanner.textContent = '';
+    localFontsBanner.hidden = !show;
+    if (!show) return;
+    const txt = doc.createElement('span');
+    txt.textContent = 'מצב גופנים מקומיים: למדידת אמת וייצוא PDF יש לטעון לפחות קובץ גופן TTF אחד מהמחשב או מגופני המערכת.';
+    localFontsBanner.appendChild(txt);
+    if (typeof onOpenLocalFonts === 'function') {
+      const btn = doc.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn';
+      btn.textContent = '📁 טען גופן TTF';
+      btn.setAttribute('aria-label', 'פתיחת לוח הגופנים המקומיים בלשונית ההגדרות');
+      btn.addEventListener('click', () => onOpenLocalFonts());
+      localFontsBanner.appendChild(btn);
+    }
+  }
+
   const area = doc.createElement('textarea');
   area.className = 'editor-area';
   area.setAttribute('aria-label', 'אזור הדבקת טקסט פשוט');
@@ -5547,6 +5896,19 @@ function buildEditorTab(doc, opts) {
   // ---- סרגל פעולות ----
   const bar = doc.createElement('div');
   bar.className = 'editor-bar';
+  // **תוסף אוצריא:** «📚 ייבוא מאוצריא» — בתחילת הסרגל (לפני TXT). F-06: הכפתור
+  // קורא ל-callback בלבד; חלונית הייבוא (otzaria-importer) והעברת הטקסט לעורך —
+  // ב-app-shell. מחוץ לאוצריא הכפתור לא נוצר כלל.
+  let btnOtzaria = null;
+  if (typeof opts.onOpenOtzariaImport === 'function') {
+    btnOtzaria = doc.createElement('button');
+    btnOtzaria.type = 'button'; btnOtzaria.className = 'btn btn--otzaria-import';
+    btnOtzaria.textContent = '📚 ייבוא מאוצריא';
+    btnOtzaria.setAttribute('aria-label', 'ייבוא טקסט מספרים או הערות באוצריא');
+    btnOtzaria.title = 'ייבוא קטע מהקורא הפעיל, ספר (שלם/פרקים/טווח תווים) או הערות אישיות — מספריית אוצריא';
+    btnOtzaria.addEventListener('click', () => opts.onOpenOtzariaImport());
+    bar.appendChild(btnOtzaria);
+  }
   const btnTxt = doc.createElement('button');
   btnTxt.type = 'button'; btnTxt.className = 'btn'; btnTxt.textContent = '📄 ייבוא TXT';
   btnTxt.setAttribute('aria-label', 'ייבוא קובץ טקסט');
@@ -5771,7 +6133,7 @@ function buildEditorTab(doc, opts) {
   }
 
   setText('');
-  return { root, setText, getText, setPageBreaks, updateCounters, setCaret, insertAtCursor, refreshBreakOverlay: scheduleOverlayRender, textarea: area, docxButton: btnDocx,
+  return { root, setText, getText, setPageBreaks, updateCounters, setCaret, insertAtCursor, refreshBreakOverlay: scheduleOverlayRender, textarea: area, docxButton: btnDocx, setLocalFontsPrompt,
     generateFixedButton: btnGenFixed, generateRandomButton: btnGenRandom };
 }
 
@@ -6412,6 +6774,19 @@ __modules["src/ui/settings-panel.js"] = function (require, module, exports) {
 
 const { BINDINGS, PANELS } = require('./bindings.generated');
 
+/** **תוסף אוצריא (2026-12-02):** 6 הגדרות הפיתוח של פאנל «מתקדם/מנוע» אינן
+ * מרונדרות במצב תוסף (בדיקת תוכנה: trace/אבחון/סנאפשוטים/שומר נתק/מסמך
+ * פתיחה/מימוש מדידה) — הן אינן מופיעות בחיפוש, בספירה וב-refreshValues
+ * (בטוח 100%). מחוץ לאוצריא — כל 328 הפקדים כמו קודם. */
+const PLUGIN_HIDDEN_SETTING_IDS = new Set([
+  'trace-verbosity',
+  'diagnostics-enabled',
+  'audit-stage-snapshots',
+  'offline-guard',
+  'editor-startup',
+  'measure-impl'
+]);
+
 /** **S6.2:** בוררי העיצובים החיים (מיוזרשים ב-refreshValues — כך הבחירה
  * הפעילה אחרי אתחול/טעינת ערכה מוצגת בבוררים גם כשנבנו מוקדם יותר). */
 let imudPickerSelects = []; // [{ pick, sel }]
@@ -6466,7 +6841,9 @@ function buildControl(doc, b, value, onChange) {
     // **03.11:** כשקטלוג IMUD נטען — 443 המשפחות המוטמעות בכל בוררי הגופנים.
     // **EXT-14 (05.11):** הקטלוג המורחב (1,315 משפחות המקור) מוצג אף הוא — עם
     // סימון ברור "(קטלוג — לא מוטמע)": בחירתו תדווח במפורש ותיפול לגופן מערכת.
-    const raw = fontCatalogFamilies || KNOWN_FONTS;
+    // **תוסף אוצריא:** מערך קטלוג (אפילו ריק — רק גופנים מקומיים) גובר על רשימת
+    // הברירות; null (טרם נטען) — רשימת הבסיס כמו קודם.
+    const raw = Array.isArray(fontCatalogFamilies) ? fontCatalogFamilies : KNOWN_FONTS;
     const entries = raw.map((f) => (typeof f === 'string' ? { value: f, label: f } : f));
     const values = entries.map((e) => e.value);
     el = doc.createElement('select');
@@ -6661,7 +7038,12 @@ function buildSettingsTab(doc, opts) {
     header.type = 'button';
     header.className = 'acc-header';
     header.setAttribute('aria-expanded', 'false');
-    const items = p.kind === 'settings' ? (byPanel.get(p.label) || []) : [];
+    // **תוסף אוצריא:** סינון 6 הגדרות הפיתוח במצב תוסף — הן אינן מרונדרות ואינן
+    // נספרות (פאנל מתקדם/מנוע הופך ל-(5) באופן אוטומטי). מחוץ לאוצריא — הכל כמו קודם.
+    const rawItems = p.kind === 'settings' ? (byPanel.get(p.label) || []) : [];
+    const items = (opts.pluginMode && p.kind === 'settings')
+      ? rawItems.filter(b => !PLUGIN_HIDDEN_SETTING_IDS.has(b.id))
+      : rawItems;
     const title = doc.createElement('span');
     title.className = 'acc-title';
     title.textContent = `${p.label}${items.length ? ` (${items.length})` : ''}`;
@@ -6680,9 +7062,15 @@ function buildSettingsTab(doc, opts) {
       // + כפתור ברירות המחדל המקוריות (default_settings.json מלא 264 מפתחות).
       const info = doc.createElement('p');
       info.className = 'action-info';
-      info.textContent = p.key === 'BUILDER'
-        ? 'ספריית הפרויקט המקורי: 32 שערים ראשיים, 27 משנה, 27 אחוריים, 302 עיטורי למעלה-למטה, 302 עיטורי צד, 323 מפרידים וערכות סגנון (תלמוד/פרשנות/קונטרס). הגופנים (427 משפחות מוטמעות) נגישים בבוררי הגופנים בפאנלים "טיפוגרפיה" ו"כותרות 0–7". הבחירה נשמרת כהפניית imud: ומופעלת בעימוד.'
-        : 'ייבוא תוספים — עמודים מותאמים, סגנונות טקסט ותמונות (JSON). מנוע ההרחבות המלא נבנה ב־S11; הכניסה נעולה בהתאם.';
+      // **תוסף אוצריא:** במצב תוסף (או כשאין גופנים מוטמעים כלל) אין לטעון
+      // «427 משפחות מוטמעות» — ההנחיה: לוח הגופנים המקומיים שבראש הלשונית.
+      const noEmbedded = opts.pluginMode
+        || (opts.imudLibrary && typeof opts.imudLibrary.hasEmbeddedFonts === 'function' && !opts.imudLibrary.hasEmbeddedFonts());
+      info.textContent = (p.key === 'BUILDER' && noEmbedded)
+        ? 'לטעינת גופנים עבריים יש להשתמש בלוח «גופנים מקומיים» שבראש לשונית ההגדרות (קובצי TTF מהמחשב או מגופני המערכת).'
+        : p.key === 'BUILDER'
+          ? 'ספריית הפרויקט המקורי: 32 שערים ראשיים, 27 משנה, 27 אחוריים, 302 עיטורי למעלה-למטה, 302 עיטורי צד, 323 מפרידים וערכות סגנון (תלמוד/פרשנות/קונטרס). הגופנים (427 משפחות מוטמעות) נגישים בבוררי הגופנים בפאנלים "טיפוגרפיה" ו"כותרות 0–7". הבחירה נשמרת כהפניית imud: ומופעלת בעימוד.'
+          : 'ייבוא תוספים — עמודים מותאמים, סגנונות טקסט ותמונות (JSON). מנוע ההרחבות המלא נבנה ב־S11; הכניסה נעולה בהתאם.';
       body.appendChild(info);
       if (p.key === 'BUILDER' && opts.imudLibrary) {
         body.appendChild(buildImudPicker(doc, opts));
@@ -6805,9 +7193,10 @@ function buildSettingsTab(doc, opts) {
   }
 
   /** **03.11 (EXT-14):** עדכון קטלוג הפונטים (439 משפחות IMUD) — בוררי הגופנים
-   * נבנים מחדש עם הקטלוג המלא, בשימור הערך הנוכחי. */
+   * נבנים מחדש עם הקטלוג המלא, בשימור הערך הנוכחי.
+   * **תוסף אוצריא:** מערך ריק ([]) תקף — מנקה את הבוררים לגופנים המקומיים בלבד. */
   function refreshFontCatalog(families) {
-    if (!Array.isArray(families) || !families.length) return;
+    if (!Array.isArray(families)) return;
     fontCatalogFamilies = families.slice();
     const settings = getSettings();
     for (const fr of fieldRows) {
@@ -6821,7 +7210,32 @@ function buildSettingsTab(doc, opts) {
     }
   }
 
-  root.appendChild(Object.assign(doc.createElement('div'), { className: 'settings-count', textContent: `${BINDINGS.length} הגדרות ב־${PANELS.length} פאנלים` }));
+  // **תוסף אוצריא:** הספירה מהשורות שרונדרו בפועל (בתוסף 322 — 6 הגדרות הפיתוח
+  // סוננו); מחוץ לאוצריא — כל BINDINGS.length כמו קודם.
+  root.appendChild(Object.assign(doc.createElement('div'), { className: 'settings-count', textContent: `${fieldRows.length} הגדרות ב־${PANELS.length} פאנלים` }));
+
+  // ---- **תוסף אוצריא:** באנר גופנים מקומיים בלוח ההגדרות (סנכרון מ-app-shell) ----
+  let localFontsPromptRow = null;
+  function setLocalFontsPrompt(show) {
+    if (!localFontsPromptRow) {
+      localFontsPromptRow = doc.createElement('div');
+      localFontsPromptRow.className = 'local-fonts-banner';
+      localFontsPromptRow.setAttribute('role', 'status');
+      root.insertBefore(localFontsPromptRow, root.firstChild);
+    }
+    localFontsPromptRow.hidden = !show;
+    localFontsPromptRow.textContent = show
+      ? 'למדידת אמת וייצוא PDF — טענו קובץ גופן TTF בלוח «גופנים מקומיים» שלמטה.'
+      : '';
+  }
+  /** פתיחת לוח הגופנים המקומיים (מהמדריך/מהבאנר) וגלילה אליו. */
+  function openLocalFontsPanel() {
+    const lf = root.querySelector ? root.querySelector('.local-fonts-panel') : null;
+    if (!lf) return false;
+    if (lf.setAttribute) lf.setAttribute('open', 'true');
+    if (typeof lf.scrollIntoView === 'function') lf.scrollIntoView({ block: 'start' });
+    return true;
+  }
 
   // ---- **T8.3 (30.11 — AC-U4):** פאנל מגבלות ידועות — מוצג בממשק לפני כל
   // השמטה/נפילה (מסמך המטרה §8: מגבלה מותרת רק אם מוצגת ומתועדת). מקור
@@ -6861,7 +7275,7 @@ function buildSettingsTab(doc, opts) {
   lim.appendChild(limBody);
   root.appendChild(lim);
 
-  return { root, refreshValues, refreshFontCatalog, searchInput: search, getSearchHits: () => searchHits };
+  return { root, refreshValues, refreshFontCatalog, searchInput: search, getSearchHits: () => searchHits, setLocalFontsPrompt, openLocalFontsPanel };
 }
 
 /** **03.11 (EXT-14):** בורר עיצובי IMUD — שערים/עיטורים/מפרידים + ברירות המקור.
@@ -14070,6 +14484,8 @@ __modules["src/ui/preview-tab.js"] = function (require, module, exports) {
 
 const { renderModelPage } = require('../engine/output/pagemodel-dom-renderer');
 const { createUiIcon } = require('./appearance-manager');
+// **תוסף אוצריא (2026-12-02):** מסמך ההסבר בפתיחה — מוצג בקנבס עד לעימוד הראשון.
+const { buildWelcomeGuide } = require('./welcome-guide');
 
 /** פענוח מספר עברי (גימטריה) — עבור "קפיצה לפי מספר עברי". */
 const GEMATRIA = { 'א': 1, 'ב': 2, 'ג': 3, 'ד': 4, 'ה': 5, 'ו': 6, 'ז': 7, 'ח': 8, 'ט': 9,
@@ -14239,6 +14655,28 @@ function buildPreviewTab(doc, opts) {
   sepZoom.setAttribute('aria-hidden', 'true');
   groupView.appendChild(scrollMode); groupView.appendChild(spreadBtn); groupView.appendChild(sepZoom);
   groupView.appendChild(zoomOut); groupView.appendChild(zoomPct); groupView.appendChild(zoomIn); groupView.appendChild(zoomFit);
+  // **תוסף אוצריא:** כפתור «❓ מדריך» — פתיחה חוזרת של מסמך ההסבר כשכבת-על
+  // בלתי-הרסנית (לא נוגעת בעמודים המעומדים ולא במקום הגלילה). נוצר רק כש-
+  // opts.welcomeGuide — מחוץ לאוצריא הסרגל זהה לחלוטין לקודם.
+  let guideBtn = null;
+  let guideOverlay = null;
+  if (opts.welcomeGuide) {
+    guideBtn = doc.createElement('button');
+    guideBtn.type = 'button';
+    guideBtn.className = 'btn btn--ghost';
+    guideBtn.textContent = '❓ מדריך';
+    guideBtn.setAttribute('aria-label', 'פתח מדריך שימוש');
+    guideBtn.title = 'פתיחת מדריך השימוש (שכבת-על — לא פוגעת בעמודים)';
+    guideBtn.addEventListener('click', () => {
+      if (virtual.pages.length === 0) {
+        // המדריך כבר פתוח בקנבס — רק גלילה לראשו
+        if (canvas.scrollTop) canvas.scrollTop = 0;
+        return;
+      }
+      openGuideOverlay();
+    });
+    groupView.appendChild(guideBtn);
+  }
 
   const groupNav = doc.createElement('div');
   groupNav.className = 'preview-bar-group preview-bar-group--nav';
@@ -14261,6 +14699,59 @@ function buildPreviewTab(doc, opts) {
   canvas.setAttribute('role', 'region');
   canvas.setAttribute('aria-label', 'תצוגה מקדימה של העמודים');
   root.appendChild(canvas);
+
+  // **תוסף אוצריא:** שכבת-על של המדריך — אח של הקנבס (child של root), כך שפתיחה
+  // וסגירה שלה לעולם לא נוגעות ב-canvas, ב-pageEls או במקום הגלילה. נוצרת רק
+  // כש-welcomeGuide — מחוץ לאוצריא אינה קיימת כלל.
+  function closeGuideOverlay() {
+    if (!guideOverlay) return;
+    guideOverlay.classList.remove('open');
+    guideOverlay.setAttribute('aria-hidden', 'true');
+    if (guideBtn && typeof guideBtn.focus === 'function') {
+      try { guideBtn.focus(); } catch (e) { /* shim */ }
+    }
+  }
+  function openGuideOverlay() {
+    if (!guideOverlay) return;
+    guideOverlay.classList.add('open');
+    guideOverlay.setAttribute('aria-hidden', 'false');
+    if (guideOverlay.scrollTop) guideOverlay.scrollTop = 0;
+  }
+  if (opts.welcomeGuide) {
+    guideOverlay = doc.createElement('div');
+    guideOverlay.className = 'welcome-guide-overlay';
+    guideOverlay.setAttribute('role', 'dialog');
+    guideOverlay.setAttribute('aria-modal', 'true');
+    guideOverlay.setAttribute('aria-label', 'מדריך שימוש');
+    guideOverlay.setAttribute('aria-hidden', 'true');
+    const overlayBar = doc.createElement('div');
+    overlayBar.className = 'wg-overlay-bar';
+    const overlayClose = doc.createElement('button');
+    overlayClose.type = 'button';
+    overlayClose.className = 'wg-overlay-close';
+    overlayClose.textContent = '✕ סגור מדריך';
+    overlayClose.setAttribute('aria-label', 'סגירת מדריך השימוש');
+    overlayClose.addEventListener('click', () => closeGuideOverlay());
+    overlayBar.appendChild(overlayClose);
+    guideOverlay.appendChild(overlayBar);
+    guideOverlay.appendChild(buildWelcomeGuide(doc, {
+      onOpenLocalFonts: opts.onOpenLocalFonts,
+      onOpenOtzariaImport: opts.onOpenOtzariaImport
+    }));
+    // לחיצה על הרקע (לא על המדריך עצמו) — סגירה
+    guideOverlay.addEventListener('click', (ev) => {
+      if (ev && ev.target === guideOverlay) closeGuideOverlay();
+    });
+    root.appendChild(guideOverlay);
+    if (typeof doc !== 'undefined' && typeof doc.addEventListener === 'function') {
+      doc.addEventListener('keydown', (ev) => {
+        if (ev && ev.key === 'Escape' && guideOverlay.classList.contains('open')) {
+          if (ev.preventDefault) ev.preventDefault();
+          closeGuideOverlay();
+        }
+      });
+    }
+  }
 
   let zoom = 100;
   let pageEls = new Map(); // pageIndex → element (במצב וירטואלי: רק החלון החי)
@@ -14311,16 +14802,19 @@ function buildPreviewTab(doc, opts) {
       onDiagnostic: (d) => { if (opts.onModelDiagnostic) opts.onModelDiagnostic(page.index, d); }
     });
     el.classList.add('preview-page');
-    // כפתור דיבאג פר־עמוד (V21): גיאומטריה + פרוסת ledger — בלי לגעת ברינדור
-    const dbg = doc.createElement('button');
-    dbg.type = 'button'; dbg.className = 'page-debug-btn'; dbg.textContent = '⏬';
-    dbg.title = 'הורד פרטי עמוד (JSON)';
-    dbg.setAttribute('aria-label', `הורד פרטי עמוד ${page.index + 1}`);
-    dbg.addEventListener('click', (ev) => {
-      if (ev && ev.stopPropagation) ev.stopPropagation();
-      opts.onDebugDownload && opts.onDebugDownload(page.index);
-    });
-    el.appendChild(dbg);
+    // **תוסף אוצריא (2026-12-02):** כפתור הדיבאג הפר־עמוד (V21) אינו נוצר במצב
+    // תוסף (כלי פיתוח); מחוץ לאוצריא — זהה לחלוטין לקודם.
+    if (!opts.pluginMode) {
+      const dbg = doc.createElement('button');
+      dbg.type = 'button'; dbg.className = 'page-debug-btn'; dbg.textContent = '⏬';
+      dbg.title = 'הורד פרטי עמוד (JSON)';
+      dbg.setAttribute('aria-label', `הורד פרטי עמוד ${page.index + 1}`);
+      dbg.addEventListener('click', (ev) => {
+        if (ev && ev.stopPropagation) ev.stopPropagation();
+        opts.onDebugDownload && opts.onDebugDownload(page.index);
+      });
+      el.appendChild(dbg);
+    }
     // לחיצה על עמוד = גלילה אליו + סנכרון סמן (REQ-UI-05)
     el.addEventListener('click', () => {
       lastScrollTarget = page.index;
@@ -14613,6 +15107,23 @@ function buildPreviewTab(doc, opts) {
     return a || 0;
   }
 
+  /** **תוסף אוצריא:** הצגת מסמך ההסבר בקנבס — בפתיחה (עד לעימוד הראשון) ובניקוי
+   * מסמך. השורש הוא .welcome-guide (לעולם לא .preview-page — בידוד מספירת
+   * העמודים/זום/תצוגה כפולה); setResult עם עמודים מנקה את הקנבס ומרנדר את
+   * עמודי הספר באופן רגיל. */
+  function showWelcomeGuide() {
+    canvas.textContent = '';
+    pageEls = new Map();
+    virtual.on = false; virtual.pages = []; virtual.rendered = new Set();
+    folioIndex = new Map();
+    profileError = null;
+    canvas.appendChild(buildWelcomeGuide(doc, {
+      onOpenLocalFonts: opts.onOpenLocalFonts,
+      onOpenOtzariaImport: opts.onOpenOtzariaImport
+    }));
+    pageIndicator.textContent = 'מדריך שימוש';
+  }
+
   function setResult(serializedResult, settings, options) {
     // **S5.2 (7):** keepView — רינדור־קל (רקע/קישוט) שומר זום ויעד גלילה;
     // מסמך חדש באמת (בלי options) ממשיך לאפס תצוגה כמקודם.
@@ -14627,6 +15138,13 @@ function buildPreviewTab(doc, opts) {
     // בלבד (app-shell מעביר 'unified') ואינו משנה התנהגות.
     const modelPages = (options && options.pageModel && Array.isArray(options.pageModel.pages)) ? options.pageModel.pages : null;
     profileError = null;
+    // **תוסף אוצריא:** תוצאה תקינה ללא עמודים (מסמך ריק/נוקה) — הקנבס מחזיר
+    // את מסמך ההסבר במקום להישאר ריק. כשיש עמודים — canvas.textContent = '' שלמעלה
+    // כבר ניקה את המדריך והרינדור הרגיל מופיע במקומו.
+    if (opts.welcomeGuide && modelPages && modelPages.length === 0) {
+      showWelcomeGuide();
+      return;
+    }
     if (!modelPages) {
       profileError = 'פרופיל מאוחד ללא PageModel — שגיאה מפורשת (אין נפילה שקטה לרנדרר הישן)';
       if (opts.onProfileError) opts.onProfileError(profileError);
@@ -14715,6 +15233,10 @@ function buildPreviewTab(doc, opts) {
   }
   jumpBtn.addEventListener('click', () => jumpByHebrew(jumpInput.value));
 
+  // **תוסף אוצריא:** בפתיחה (לפני כל עימוד) — מסמך ההסבר בקנבס. יוחלף
+  // אוטומטית בעמודי הספר עם ה-setResult הראשון עם עמודים.
+  if (opts.welcomeGuide) showWelcomeGuide();
+
   // ---- highlightIssue (כלל 2 — Working_rules) ----
   let highlighted = [];
   function clearHighlights() {
@@ -14768,6 +15290,7 @@ function buildPreviewTab(doc, opts) {
     root, setResult, scrollToPage, jumpByHebrew, highlightIssue, clearHighlights, setCaretHighlight,
     setExportBusy, // **S5.2 (3):** נעילת כפתורי הייצוא בזמן ייצוא מרוחק (מנע לחיצה כפולה)
     getZoom: () => zoom, _lastScrollTarget: () => lastScrollTarget,
+    showWelcomeGuide, // **תוסף אוצריא:** החזרת מסמך ההסבר (ניקוי מסמך / בדיקות)
     // D-84: חשיפה לבדיקות/אבחון של מצב הווירטואליזציה
     isVirtual: () => virtual.on,
     getRenderedCount: () => pageEls.size,
@@ -19396,6 +19919,257 @@ function outlineSourceFor(bytes) {
 module.exports = { createGlyphOutlineSource, outlineSourceFor, contoursToPath };
 
 };
+__modules["src/ui/welcome-guide.js"] = function (require, module, exports) {
+// src/ui/welcome-guide.js — מסמך ההסבר בפתיחה (מדריך שימוש מלא, עברית, RTL)
+'use strict';
+
+/**
+ * **תוסף אוצריא (2026-12-02):** מדריך שימוש שמוצג בתוך חלונית התצוגה המקדימה
+ * עד להפעלת העימוד הראשון (וחוזר בניקוי מסמך, ונפתח חזרה דרך כפתור «❓ מדריך»).
+ *
+ * **כללי ברזל:**
+ * - השורש הוא <article class="welcome-guide" dir="rtl"> — **לעולם לא** המחלקה
+ *   .preview-page (בידוד מספירת עמודים/זום/תצוגה כפולה של עמודי הספר).
+ * - DOM-agnostic: כל אלמנט נוצר דרך doc.createElement עם textContent (לא innerHTML
+ *   עם קלט לא מהימן). מילת קוד מונוספייס נבנית כ-span.wg-code נקי.
+ * - **F-06:** אין בקובץ זה שום אזכור של כלי בדיקת תוכנה או מסמכי דוגמה שהוסרו
+ *   ממצב התוסף; אין כל גישה למנוע העימוד.
+ * - התוכן: חלקי התוכנה, תחבית הסימונים וכל 13 פאנלי לוח ההגדרות — עברית ברורה
+ *   ולא-טכנית, צבעי var(--ui-*) שמסתגלים לבהיר/כהה.
+ */
+
+function buildWelcomeGuide(doc, opts) {
+  opts = opts || {};
+  const root = doc.createElement('article');
+  root.className = 'welcome-guide';
+  root.setAttribute('dir', 'rtl');
+  root.setAttribute('aria-label', 'מדריך שימוש ל-Imudify');
+  root.setAttribute('lang', 'he');
+
+  function el(tag, cls, text) {
+    const n = doc.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+  function h2(text) { return el('h2', null, text); }
+  function h3(text) { return el('h3', null, text); }
+  function p(text) { return el('p', null, text); }
+  function code(text) { return el('span', 'wg-code', text); }
+  function li(parts) {
+    const n = doc.createElement('li');
+    for (const part of (Array.isArray(parts) ? parts : [parts])) {
+      if (typeof part === 'string') n.appendChild(doc.createTextNode(part));
+      else n.appendChild(part);
+    }
+    return n;
+  }
+  function ul(items) {
+    const n = doc.createElement('ul');
+    for (const it of items) n.appendChild(li(it));
+    return n;
+  }
+  function card(title, body) {
+    const c = el('div', 'wg-card');
+    c.appendChild(el('h4', null, title));
+    if (typeof body === 'string') c.appendChild(el('p', null, body));
+    else if (Array.isArray(body)) {
+      const n = doc.createElement('ul');
+      for (const b of body) n.appendChild(li(b));
+      c.appendChild(n);
+    } else c.appendChild(body);
+    return c;
+  }
+  function row2(cells) {
+    const r = doc.createElement('div');
+    for (const c of cells) {
+      const d = el('div', 'wg-card');
+      d.appendChild(el('h4', null, c[0]));
+      d.appendChild(el('p', null, c[1]));
+      r.appendChild(d);
+    }
+    r.className = 'wg-grid';
+    return r;
+  }
+  function syntaxTable(rows) {
+    const t = doc.createElement('table');
+    t.className = 'wg-table';
+    const thead = doc.createElement('thead');
+    const hr = doc.createElement('tr');
+    for (const h of ['תחביר בטקסט', 'משמעות']) {
+      const th = doc.createElement('th');
+      th.textContent = h;
+      hr.appendChild(th);
+    }
+    thead.appendChild(hr);
+    t.appendChild(thead);
+    const tbody = doc.createElement('tbody');
+    for (const [syn, meaning] of rows) {
+      const tr = doc.createElement('tr');
+      const tdSyn = doc.createElement('td');
+      tdSyn.appendChild(code(syn));
+      const tdMean = doc.createElement('td');
+      tdMean.textContent = meaning;
+      tr.appendChild(tdSyn);
+      tr.appendChild(tdMean);
+      tbody.appendChild(tr);
+    }
+    t.appendChild(tbody);
+    return t;
+  }
+
+  // ================= כותרת + התחלה מהירה =================
+  const h1 = el('h1', null, 'ברוכים הבאים ל-Imudify — עימוד תורני לאוצריא');
+  root.appendChild(h1);
+  root.appendChild(el('p', 'wg-sub',
+    'מדריך זה מוצג בתצוגת המסמך עד להפעלת העימוד הראשון. ניתן לפתוח אותו שוב בכל עת מכפתור «❓ מדריך» בסרגל התצוגה.'));
+
+  const steps = el('div', 'wg-steps');
+  const mkStep = (title, body) => {
+    const s = el('div', 'wg-step');
+    s.appendChild(el('div', 'wg-step-title', title));
+    s.appendChild(el('p', null, body));
+    return s;
+  };
+  steps.appendChild(mkStep('שלב 1 — טעינת גופן מקומי (TTF)',
+    'טוענים קובץ גופן TTF מהמחשב או מגופני המערכת (בהגדרות ← גופנים מקומיים) לקבלת מדידה מדויקת וייצוא PDF מלא. הגופנים נשמרים מקומית בלבד.'));
+  steps.appendChild(mkStep('שלב 2 — הזנת או ייבוא טקסט',
+    'מדביקים טקסט בעורך, מייבאים TXT / DOCX / פרויקט ZIP, או מייבאים ישירות מספרים והערות באוצריא (או קליק ימני בקורא אוצריא ← «שלח לעימוד ב-Imudify»).'));
+  steps.appendChild(mkStep('שלב 3 — עימוד וייצוא',
+    'לוחצים «⚡ עדכן ועמד מחדש» בסרגל העליון, סוקרים את העמודים ובודקים ממצאים בלשונית «בדיקת מסמך», ומייצאים ל-PDF, HTML עצמאי או חבילת פרויקט ZIP.'));
+  root.appendChild(steps);
+
+  if (typeof opts.onOpenLocalFonts === 'function' || typeof opts.onOpenOtzariaImport === 'function') {
+    const actions = el('div', 'wg-actions');
+    if (typeof opts.onOpenLocalFonts === 'function') {
+      const b1 = doc.createElement('button');
+      b1.type = 'button';
+      b1.className = 'btn';
+      b1.textContent = '📁 טען גופן TTF מקומי';
+      b1.setAttribute('aria-label', 'פתיחת לוח הגופנים המקומיים בהגדרות');
+      b1.addEventListener('click', () => opts.onOpenLocalFonts());
+      actions.appendChild(b1);
+    }
+    if (typeof opts.onOpenOtzariaImport === 'function') {
+      const b2 = doc.createElement('button');
+      b2.type = 'button';
+      b2.className = 'btn btn--ghost';
+      b2.textContent = '📚 ייבוא מאוצריא';
+      b2.setAttribute('aria-label', 'פתיחת חלונית הייבוא מספריית אוצריא');
+      b2.addEventListener('click', () => opts.onOpenOtzariaImport());
+      actions.appendChild(b2);
+    }
+    root.appendChild(actions);
+  }
+
+  // ================= חלק א׳ — חלקי התוכנה =================
+  root.appendChild(h2('חלק א׳ — חלקי התוכנה'));
+
+  root.appendChild(h3('הסרגל העליון'));
+  root.appendChild(ul([
+    ['הכפתור ', el('strong', null, '«⚡ עדכן ועמד מחדש»'), ' — מריץ עימוד מלא של המסמך. שינויים קלים (כמו צבע ורקע) מתעדכנים בתצוגה אוטומטית; שינויים כבדים (גופן, מספר טורים, גודל עמוד) מסומנים בהבהוב של «⚡» וממתינים ללחיצה — כדי לשמור על מהירות עבודה.'],
+    ['הכפתור ', el('strong', null, '«⏹ בטל»'), ' — קוטע עימוד שרץ (למשל במסמך ענק) ומחזיר את המנוע למצב פנוי.'],
+    'מחווני מצב: מצב המנוע והתקדמות העימוד («עמוד X מתוך Y»), שינויים ממתינים, מצב גופנים ומספר העמודים שהופקו.',
+    ['הכפתור ', el('strong', null, '«מראה»'), ' — התאמת ממשק אישית (32 אפשרויות). בתוך אוצריא הערכה «ערכת אוצריא» מסונכרנת אוטומטית עם צבעי האפליקציה ועם מצב בהיר/כהה.']
+  ]));
+
+  root.appendChild(h3('לשונית «עורך» — הטקסט שלך'));
+  root.appendChild(ul([
+    'כפתורי ייבוא: «📚 ייבוא מאוצריא» (ספרים, פרקים והערות אישיות מהספרייה), «📄 ייבוא TXT», «📝 ייבוא DOCX», «🖼 הוסף תמונה» ו-«📦 פתח פרויקט» (חבילת ZIP שיוצאה מהאפליקציה). «🗑 נקה» מרוקן את המסמך.',
+    'מונים חיים: תווים, מילים, שורות ופסקאות.',
+    'מפת שבירות עמודים: תגי «⏎» ליד כל שבירת עמוד בטקסט — לתצוגה בלבד; הם אינם חלק מהטקסט ואינם מיוצאים לעולם. לחיצה על שבירה מקפיצה לעמוד בתצוגה.',
+    'סנכרון דו-כיווני: מיקום הסמן בעורך מדגיש את העמוד בתצוגה, ולחיצה על עמוד ממקמת את הסמן בעורך.'
+  ]));
+
+  root.appendChild(h3('תחביר הסימונים בטקסט'));
+  root.appendChild(p('המסמך הוא טקסט פשוט עם סימונים קצרים. אלו כל הכללים:'));
+  root.appendChild(syntaxTable([
+    ['כותרת 0 - הקדמה', 'פתיחה או הקדמה לספר.'],
+    ['כותרת 1 - חלק א׳', 'חלק / שער משנה בספר.'],
+    ['כותרת 2 - פרק א׳', 'פרק או סימן ראשי.'],
+    ['כותרת 3 - … עד כותרת 6 - …', 'תתי-כותרות ברמות שונות.'],
+    ['כותרת 7 - …', 'הערות צד / כותרות שוליים.'],
+    ['[תוכן ההערה]', 'הערת שוליים בתוך הטקסט, בסוגריים מרובעים — הערה בטור הצד בעמוד שבו היא מופיעה.'],
+    ['הערת סיום - תוכן ההערה', 'הערת סיום — מרוכזת בסוף הפרק או הספר.'],
+    ['#images/שם.c50#', 'שילוב תמונה: .l שמאל / .c מרכז / .r ימין, והמספר הוא אחוז מרוחב הטור. ניתן להוסיף תמונה גם דרך כפתור «🖼 הוסף תמונה» בעורך.']
+  ]));
+  root.appendChild(p('שורה ריקה מפרידה בין פסקאות. כל השאר — טקסט רגיל.'));
+
+  root.appendChild(h3('חלונית «תצוגה מקדימה» (צד שמאל)'));
+  root.appendChild(ul([
+    'מצבי תצוגה: אנכית, אופקית וכפולה — ספר פתוח בכריכה עברית (עמודים אי-זוגיים משמאל), כמו ספר מודפס.',
+    'זום בכפתורים, ב-«התאם לרוחב» וב-Ctrl+גלגלת העכבר.',
+    'קפיצה לעמוד לפי מספר בגימטריה («א», «כ״ב») או בספרות — לפי הגיליון המוצג בפועל.',
+    'עורך תיבות שער: בעמודי שער מעוצבים אפשר לגרור את התיבות ולשנות את גודלן בעכבר (8 ידיות לכל תיבה) — המיקומים נשמרים עם המסמך.',
+    ['ייצוא: ', el('strong', null, 'PDF'), ' (עם טקסט נבחר, סימניות וקישורי תוכן), ', el('strong', null, 'HTML עצמאי'), ' (קובץ אחד שנפתח בכל דפדפן ללא חיבור) ו-', el('strong', null, 'חבילת פרויקט ZIP'), ' (מסמך + הגדרות + הרחבות + תמונות — לפתיחה חוזרת).']
+  ]));
+
+  root.appendChild(h3('לשונית «בדיקת מסמך»'));
+  root.appendChild(ul([
+    'טבלת ממצאי עימוד — אלמנות ויתומים, שורות שדון, טור ריק, אי-איזון טורים, הערות וסוגריים: לחיצה על ממצא קופצת לעמוד ומדגישה אותו בתצוגה. אפשר לסנן לפי סוג, לחפש ולמיין — ולייצא את הדוח כקובץ HTML.',
+    'מעקב לפי פרק — עמודי הפתיחה של כל פרק וכמות הממצאים בו; לחיצה קופצת לתחילת הפרק.',
+    'סיכום בדיקת המסמך — סה״כ עמודים, עמודי גוף שנבדקו, עמודים מבניים (שער/תוכן/הערות), עמודים נקיים מממצאים, ממצאים וחומרתם ושלמות הטקסט.',
+    'המלצות עריכה — תיקוני ריווח ואיזון שהוכחו בעימוד חוזר (לפני/אחרי) וניתנים להחלה על המקור בלחיצה אחת («✔ החל עריכה במקור»).'
+  ]));
+
+  // ================= חלק ב׳ — לוח ההגדרות =================
+  root.appendChild(h2('חלק ב׳ — מדריך לוח ההגדרות (לשונית «הגדרות»)'));
+  root.appendChild(p('לוח ההגדרות מרוכז באקורדיון של 13 פאנלים. בראש הלוח:'));
+  root.appendChild(ul([
+    ['חיפוש חופשי — ', 'הקלידו שם הגדרה בעברית, מזהה או שם פקד; הפאנלים הרלוונטיים נפתחים אוטומטית.'],
+    ['שמור תבנית / טען תבנית — ', 'שמירת כל עיצוב הספר לקובץ JSON וטעינתו בספרים אחרים או במחשב אחר.'],
+    ['כפתור «↺» לצד כל הגדרה — ', 'איפוס אותה הגדרה לברירת המחדל בנפרד.'],
+    ['לוח «גופנים מקומיים» — ', 'טעינת קובצי TTF מהמחשב או גרירה מגופני המערכת; הגופנים נשמרים בדפדפן בלבד ולעולם לא עולים לרשת. גופן שנטען מופיע בכל בוררי הגופנים, נמדד במדידת אמת ומוטמע בייצוא ה-PDF.']
+  ]));
+
+  const panelsGrid = el('div', 'wg-panels');
+  const addPanel = (name, desc) => {
+    const c = el('div', 'wg-card');
+    c.appendChild(el('h4', null, name));
+    const d = el('div');
+    if (typeof desc === 'string') {
+      d.appendChild(el('p', null, desc));
+    } else {
+      const u = doc.createElement('ul');
+      for (const b of desc) u.appendChild(li(b));
+      d.appendChild(u);
+    }
+    c.appendChild(d);
+    panelsGrid.appendChild(c);
+  };
+  addPanel('1. ערכות נושא, שערים ורקעים', [
+    'פרטי הספר: שם הספר, המחבר, כותרת משנה ושנה — מוצגים בשער ובכותרות העליונות.',
+    'הפעלת שער ראשי, שער משנה ושער אחורי.',
+    'רקעים ל-6 תפקידי עמוד (רגיל, פתיחת פרק, שער ראשי/משנה/אחורי, הערות סיום) — צבע או עיצוב מעוצב מהספרייה.',
+    'מתג עורך תיבות שער בעכבר (עריכת התיבות בתצוגה).'
+  ]);
+  addPanel('2. ספריית העיצובים של המקור', 'בחירה מהירה מתוך עשרות שערים מעוצבים, מאות עיטורי כותרת וסוף פרק, מפרידים וערכות סגנון מוכנות (תלמוד / פרשנות / קונטרס) — כולם מהפרויקט המקורי של Imudify.');
+  addPanel('3. ייבוא תוספים', 'הרחבות מסמך מותאמות: עמודים מיוחדים, סגנונות טקסט ותמונות — קובץ JSON שנטען ללוח ומוזרק למסמך.');
+  addPanel('4. הערות שוליים וסיום', [
+    'מצב תצוגה: שוליים / סיום / משולב.',
+    'סגנון מספור ואיפוס המונה (לפי פרק או ספר).',
+    'מספר טורים לפסת ההערות ופריסה רציפה או בלוקים.',
+    'קו מפריד מעל ההערות והערות צד (כותרת 7).'
+  ]);
+  addPanel('5. איכות עימוד', 'מניעת אלמנות ויתומים, מניעת שורות שדון, איזון טורים ואיזון סוף פרק — ופרופילי איכות מוכנים.');
+  addPanel('6. טיפוגרפיה וגוף הטקסט', 'גופן הגוף, גודל וגובה שורה, מילה ראשונה / מילת חלון, דיבור המתחיל, עיצוב סוגריים, יישור השורה האחרונה וכניסת פסקה.');
+  addPanel('7. כותרות 0–7', 'עיצוב נפרד לכל רמת כותרת: גופן, גודל, צבע, יישור, מרווחים, «סימן» אוטומטי לפי מספר הפרק ופתיחת פרק בעמוד אי-זוגי.');
+  addPanel('8. עיטורים וגרפיקה', 'עיטורים מעל ומתחת לכותרות, עיטורי סוף פרק, מפרידים ומסגרות — מהספרייה או כברירת מחדל.');
+  addPanel('9. כותרות עליונות', 'כותרות לעמוד ימני, לעמוד שמאלי ולעמוד פתיחת פרק — תבניות אוטומטיות (שם הספר / הפרק) וקו מפריד.');
+  addPanel('10. תוכן העניינים', 'הפעלת תוכן כללי ו/או מפורט, עומק רמות הכותרות, נקודות מובילות ומספור עמודים.');
+  addPanel('11. רשת העמוד ומספור', 'גודל עמוד, מספר טורים ורוחב הרווח ביניהם, שוליים ושולי תפירה (כריכה), ופורמט ומיקום מספור העמודים — גימטריה / דף / ספרות.');
+  addPanel('12. ייצוא (HTML/PDF/ZIP) ומדידה', 'כללי עמוד בייצוא HTML העצמאי (רקע, זום פתיחה וכריכה) והגדרות מדידה לייצוא.');
+  addPanel('13. מתקדם/מנוע', 'זמן השהיה לעדכון קל, אופן החלת שינויים (ידני / חי), פתיחת הפאנלים כברירת מחדל, וסימני חיתוך ובליד לדפוס ב-PDF.');
+  root.appendChild(panelsGrid);
+
+  root.appendChild(el('p', 'wg-sub', 'שינויים קלים מופיעים מיד בתצוגה; שינויים כבדים ממתינים ללחיצה על «⚡ עדכן ועמד מחדש». המדריך נסגר אוטומטית כשמתחיל העימוד הראשון.'));
+
+  return root;
+}
+
+module.exports = { buildWelcomeGuide };
+
+};
 __modules["src/ui/shaar-box-editor.js"] = function (require, module, exports) {
 // src/ui/shaar-box-editor.js — עורך תיבות השער בתצוגה (D-03 / G-3 / D-124ד / Q-N9)
 'use strict';
@@ -20028,6 +20802,12 @@ const sevRank = (s) => (s in SEV_ORDER ? SEV_ORDER[s] : 1);
 const sevLabel = (s) => SEVERITY_HE[s] || String(s || '');
 
 function buildTestingTab(doc, opts) {
+  // **תוסף אוצריא (2026-12-02):** הסרת כלי בדיקת-התוכנה בלבד (trace, hash,
+  // דטרמיניסטיות, CP4==CP5, מחזור חיים, עמודות מקור/מזהה, ז'רגון ledger/reflow).
+  // **כל בדיקת המסמך נשמרת במלואה:** טבלת ממצאים + קפיצה והדגשה + ייצוא דוח HTML,
+  // מעקב לפי פרק, 6 כרטיסי סיכום מסמך, והמלצות עריכה מוכחות.
+  // מחוץ לאוצריא — התנהגות זהה ב-100% לקודם.
+  const pluginMode = !!(opts && opts.pluginMode);
   const root = doc.createElement('section');
   root.className = 'tab-panel';
   root.setAttribute('role', 'tabpanel');
@@ -20048,7 +20828,7 @@ function buildTestingTab(doc, opts) {
   filterRow.className = 'testing-filter-row';
   const filterInput = doc.createElement('input');
   filterInput.setAttribute('type', 'search');
-  filterInput.setAttribute('placeholder', 'סינון חופשי לפי סוג/עמוד/מזהה…');
+  filterInput.setAttribute('placeholder', pluginMode ? 'סינון חופשי לפי סוג או עמוד…' : 'סינון חופשי לפי סוג/עמוד/מזהה…');
   filterInput.setAttribute('aria-label', 'סינון ממצאים');
   // **E-02 (V18):** סינון לפי סוג — רשימת כל הסוגים עם ספירות
   const kindSel = doc.createElement('select');
@@ -20066,7 +20846,12 @@ function buildTestingTab(doc, opts) {
   // **E-02 (V18):** מיון בלחיצה על כותרת העמודה — עמוד/סוג/חומרה/מצב (מתחלף בין עולה ליורד)
   let sortKey = 'page', sortDir = 1;
   const sortState = () => ({ key: sortKey, dir: sortDir });
-  for (const [k, h] of [['kind', 'סוג'], ['severity', 'חומרה'], ['page', 'עמוד'], ['status', 'מצב'], ['source', 'מקור'], ['id', 'מזהה']]) {
+  // **תוסף אוצריא:** 4 עמודות נקיות למשתמש (סוג/חומרה/עמוד/מצב) — בלי עמודות
+  // המקור והמזהה של בדיקת התוכנה. מחוץ לאוצריא — 6 העמודות כמו קודם.
+  const headerCols = pluginMode
+    ? [['kind', 'סוג'], ['severity', 'חומרה'], ['page', 'עמוד'], ['status', 'מצב']]
+    : [['kind', 'סוג'], ['severity', 'חומרה'], ['page', 'עמוד'], ['status', 'מצב'], ['source', 'מקור'], ['id', 'מזהה']];
+  for (const [k, h] of headerCols) {
     const th = doc.createElement('th');
     th.textContent = h; th.scope = 'col';
     th.dataset.sortKey = k;
@@ -20097,7 +20882,8 @@ function buildTestingTab(doc, opts) {
   const sourceNote = doc.createElement('div');
   sourceNote.className = 'testing-summary source-note';
   sourceNote.textContent = 'מקור «מנוע» — מה-ledger (עמודי מתכנן; עשויים לחרוק מעט מהאינדקס הסופי אחרי הכנסת שערים ותוכן-עניינים). מקור «פלט» — ניתוח עצמאי של הפלט הסופי (אינדקסים מדויקים).';
-  findingsSec.appendChild(sourceNote);
+  // **תוסף אוצריא:** הערת ה-ledger אינה מוצגת (ז'רגון פיתוח); מחוץ לאוצריא — כמו קודם.
+  if (!pluginMode) findingsSec.appendChild(sourceNote);
   root.appendChild(findingsSec);
 
   // **E-02 (V18):** ייצוא HTML ממורקר של הדוח
@@ -20166,12 +20952,15 @@ function buildTestingTab(doc, opts) {
       const tdStatus = doc.createElement('td');
       tdStatus.textContent = STATUS_HE[f.status] || f.status || '—';
       tr.appendChild(tdStatus);
-      const tdSrc = doc.createElement('td');
-      tdSrc.textContent = f.source === 'output' ? 'פלט' : 'מנוע';
-      tr.appendChild(tdSrc);
-      const tdId = doc.createElement('td');
-      tdId.textContent = f.id;
-      tr.appendChild(tdId);
+      // **תוסף אוצריא:** עמודות מקור/מזהה — רק מחוץ לאוצריא.
+      if (!pluginMode) {
+        const tdSrc = doc.createElement('td');
+        tdSrc.textContent = f.source === 'output' ? 'פלט' : 'מנוע';
+        tr.appendChild(tdSrc);
+        const tdId = doc.createElement('td');
+        tdId.textContent = f.id;
+        tr.appendChild(tdId);
+      }
       // **כלל 2:** כל נתיב פעלה → אותה פונקציית הפעלה אחידה
       tr.addEventListener('click', () => opts.onActivateFinding && opts.onActivateFinding(f));
       tr.addEventListener('keydown', (ev) => {
@@ -20210,7 +20999,8 @@ function buildTestingTab(doc, opts) {
   chaptersTable.className = 'findings-table';
   chaptersTable.setAttribute('aria-label', 'מעקב ממצאים לפי פרק');
   const chHeadRow = doc.createElement('tr');
-  for (const h of ['פרק', 'עמודים', 'חמור (פלט)', 'בינוני (פלט)']) {
+  // **תוסף אוצריא:** כותרות עמודות נקיות (בלי «פלט» — ז'רגון פיתוח).
+  for (const h of (pluginMode ? ['פרק', 'עמודים', 'חמור', 'בינוני'] : ['פרק', 'עמודים', 'חמור (פלט)', 'בינוני (פלט)'])) {
     const th = doc.createElement('th'); th.textContent = h; th.scope = 'col';
     chHeadRow.appendChild(th);
   }
@@ -20222,7 +21012,9 @@ function buildTestingTab(doc, opts) {
   chaptersSec.appendChild(chaptersTable);
   const chaptersNote = doc.createElement('div');
   chaptersNote.className = 'testing-summary';
-  chaptersNote.textContent = 'הספירה לפי פרק מבוססת על ממצאי הפלט העצמאיים (אינדקסים סופיים מדויקים).';
+  chaptersNote.textContent = pluginMode
+    ? 'לחיצה על שורת פרק קופצת לתחילתו בתצוגה.'
+    : 'הספירה לפי פרק מבוססת על ממצאי הפלט העצמאיים (אינדקסים סופיים מדויקים).';
   chaptersSec.appendChild(chaptersNote);
   root.appendChild(chaptersSec);
 
@@ -20282,7 +21074,8 @@ function buildTestingTab(doc, opts) {
   const traceMeta = doc.createElement('div');
   traceMeta.className = 'testing-summary';
   traceSec.appendChild(traceMeta);
-  root.appendChild(traceSec);
+  // **תוסף אוצריא:** מסלול המנוע (trace) — כלי בדיקת תוכנה; אינו מוצג בתוסף.
+  if (!pluginMode) root.appendChild(traceSec);
 
   let traceEvents = [];
   function renderTrace() {
@@ -20313,7 +21106,7 @@ function buildTestingTab(doc, opts) {
   const covSec = doc.createElement('div');
   covSec.className = 'testing-section';
   const covHead = doc.createElement('h3');
-  covHead.textContent = 'לוח כיסוי ואבחון';
+  covHead.textContent = pluginMode ? 'סיכום בדיקת המסמך' : 'לוח כיסוי ואבחון';
   covSec.appendChild(covHead);
   const covGrid = doc.createElement('div');
   covGrid.className = 'coverage-grid';
@@ -20340,21 +21133,23 @@ function buildTestingTab(doc, opts) {
     chapters = deriveChapters(pmPages);
     renderChapters();
 
-    // שלבי המסלול הקיימים → בורר
+    // שלבי המסלול הקיימים → בורר (**תוסף אוצריא:** עדכון ה-trace רק מחוץ לתוסף)
     traceEvents = (serializedResult.trace && serializedResult.trace.events) || [];
-    const stages = [...new Set(traceEvents.map(e => e.stage))];
-    stageSel.textContent = '';
-    {
-      const o = doc.createElement('option');
-      o.setAttribute('value', ''); o.textContent = 'כל השלבים';
-      stageSel.appendChild(o);
+    if (!pluginMode) {
+      const stages = [...new Set(traceEvents.map(e => e.stage))];
+      stageSel.textContent = '';
+      {
+        const o = doc.createElement('option');
+        o.setAttribute('value', ''); o.textContent = 'כל השלבים';
+        stageSel.appendChild(o);
+      }
+      for (const s of stages) {
+        const o = doc.createElement('option');
+        o.setAttribute('value', s); o.textContent = s;
+        stageSel.appendChild(o);
+      }
+      renderTrace();
     }
-    for (const s of stages) {
-      const o = doc.createElement('option');
-      o.setAttribute('value', s); o.textContent = s;
-      stageSel.appendChild(o);
-    }
-    renderTrace();
 
     // ---- לוח הכיסוי: סיווג מפורש לכל עמוד (evaluated / excluded+reason) ----
     // **9c.3:** המקור הקנוני לפי הפרופיל — עמודי ה-PageModel במאוחד
@@ -20389,21 +21184,29 @@ function buildTestingTab(doc, opts) {
     };
     addCard('סה"כ עמודים', String(pages.length));
     addCard('עמודי גוף נבדקו', String(inScope), 'ok');
-    addCard('עמודים מבניים (פטורים בסיבה)', String(structural), 'muted');
+    addCard(pluginMode ? 'עמודים מבניים (שער/תוכן/הערות)' : 'עמודים מבניים (פטורים בסיבה)', String(structural), 'muted');
     addCard('עמודי גוף נקיים ממצאים', String(Math.max(0, cleanInScope)), 'ok');
     const severeCount = findings.filter(f => f.severity === 'severe').length;
     addCard('ממצאים (מתוכם חמורים)', `${findings.length} (${severeCount})`, severeCount ? 'err' : 'ok');
-    addCard('אירועי מסלול שנשמטו', String(serializedResult.droppedEvents != null ? serializedResult.droppedEvents : 0),
-      serializedResult.droppedEvents === 0 ? 'ok' : 'err');
-    addCard('דטרמיניסטיות (hash)', serializedResult.deterministic ? 'אומת' : 'נכשל!', serializedResult.deterministic ? 'ok' : 'err');
-    addCard('שימור תוכן', serializedResult.contentPreserved ? 'שלם' : 'חריגה!', serializedResult.contentPreserved ? 'ok' : 'err');
-    addCard('ניטרליות גיאומטריה (CP4==CP5)', serializedResult.geometryNeutralVerified ? 'אומתה' : 'נכשלה!', serializedResult.geometryNeutralVerified ? 'ok' : 'err');
+    if (pluginMode) {
+      // **תוסף אוצריא:** כרטיס שלמות הטקסט למשתמש הקצה (בלי כרטיסי בדיקת התוכנה:
+      // אירועי מסלול/דטרמיניסטיות/CP4==CP5 ובלי שורת מחזור חיים).
+      addCard('שלמות הטקסט', serializedResult.contentPreserved ? 'שלם' : 'חריגה!', serializedResult.contentPreserved ? 'ok' : 'err');
+    } else {
+      addCard('אירועי מסלול שנשמטו', String(serializedResult.droppedEvents != null ? serializedResult.droppedEvents : 0),
+        serializedResult.droppedEvents === 0 ? 'ok' : 'err');
+      addCard('דטרמיניסטיות (hash)', serializedResult.deterministic ? 'אומת' : 'נכשל!', serializedResult.deterministic ? 'ok' : 'err');
+      addCard('שימור תוכן', serializedResult.contentPreserved ? 'שלם' : 'חריגה!', serializedResult.contentPreserved ? 'ok' : 'err');
+      addCard('ניטרליות גיאומטריה (CP4==CP5)', serializedResult.geometryNeutralVerified ? 'אומתה' : 'נכשלה!', serializedResult.geometryNeutralVerified ? 'ok' : 'err');
+    }
 
-    // מחזור חיים (lifecycle) — ספירה לפי מצב
-    const life = doc.createElement('div');
-    life.className = 'coverage-lifecycle';
-    life.textContent = 'מחזור חיים: ' + (Object.entries(lifecycle).map(([k, v]) => `${STATUS_HE[k] || k}: ${v}`).join(' · ') || 'אין ממצאים');
-    covGrid.appendChild(life);
+    // מחזור חיים (lifecycle) — ספירה לפי מצב (**תוסף אוצריא:** לא מוצג בתוסף)
+    if (!pluginMode) {
+      const life = doc.createElement('div');
+      life.className = 'coverage-lifecycle';
+      life.textContent = 'מחזור חיים: ' + (Object.entries(lifecycle).map(([k, v]) => `${STATUS_HE[k] || k}: ${v}`).join(' · ') || 'אין ממצאים');
+      covGrid.appendChild(life);
+    }
 
     // פירוט פטורים — שקיפות מלאה (שיעור 17/18: אין "כיסוי מלא" בלי הסבר)
     if (structuralReasons.length) {
@@ -20461,18 +21264,26 @@ function buildTestingTab(doc, opts) {
     const severe = all.filter(f => f.severity === 'severe').length;
     const medium = all.filter(f => f.severity === 'medium').length;
     const gen = new Date().toISOString().slice(0, 19).replace('T', ' ');
+    // **תוסף אוצריא:** דוח נקי — בלי hash פריסה, בלי עמודות מקור/מזהה ובלי הערת
+    // ה-ledger; מחוץ לאוצריא — הדוח המלא כמו קודם.
     const rows = all.map(f => `<tr><td>${esc(f.kindHe || f.kind)}</td>` +
       `<td><span class="sev ${esc(f.severity)}">${esc(sevLabel(f.severity))}</span></td>` +
       `<td>${f.page != null ? f.page + 1 : '—'}</td><td>${esc(STATUS_HE[f.status] || f.status || '—')}</td>` +
-      `<td>${esc(f.source === 'output' ? 'פלט' : 'מנוע')}</td><td dir="ltr">${esc(f.id)}</td></tr>`).join('\n');
+      (pluginMode ? '' : `<td>${esc(f.source === 'output' ? 'פלט' : 'מנוע')}</td><td dir="ltr">${esc(f.id)}</td>`) + `</tr>`).join('\n');
     const chRows = chapters.map(ch => {
       const inRange = findings.filter(f => f.source === 'output' && f.page != null && f.page >= ch.startPage && f.page <= ch.endPage);
       return `<tr><td>${esc(ch.title)}</td><td>${ch.startPage + 1}–${ch.endPage + 1}</td>` +
         `<td>${inRange.filter(f => f.severity === 'severe').length}</td><td>${inRange.filter(f => f.severity === 'medium').length}</td></tr>`;
     }).join('\n');
+    const titleTag = pluginMode
+      ? 'דוח בדיקת מסמך'
+      : `דוח ממצאי בדיקה — מעמד ${esc(lastResult && lastResult.layoutHash ? lastResult.layoutHash.slice(0, 8) : '')}`;
+    const findingsHead = pluginMode
+      ? '<tr><th>סוג</th><th>חומרה</th><th>עמוד</th><th>מצב</th></tr>'
+      : '<tr><th>סוג</th><th>חומרה</th><th>עמוד</th><th>מצב</th><th>מקור</th><th>מזהה</th></tr>';
     const html = `<!DOCTYPE html>
 <html lang="he" dir="rtl"><head><meta charset="utf-8">
-<title>דוח ממצאי בדיקה — מעמד ${esc(lastResult && lastResult.layoutHash ? lastResult.layoutHash.slice(0, 8) : '')}</title>
+<title>${titleTag}</title>
 <style>
 body{font-family:'Segoe UI',Arial,sans-serif;direction:rtl;margin:24px;color:#222;background:#fdfcf9}
 h1{font-size:1.2rem} h2{font-size:1rem;margin-top:24px}
@@ -20485,16 +21296,22 @@ th{background:#f2efe9}
 .sev.diagnostic{background:#eee;color:#666}
 .meta{color:#666;font-size:.8rem}
 </style></head><body>
-<h1>דוח ממצאי בדיקה</h1>
+<h1>דוח בדיקת מסמך</h1>
 <p class="meta">נוצר: ${esc(gen)} · עמודים: ${esc(String((lastResult && lastResult.pages ? lastResult.pages.length : (pmPages ? pmPages.length : 0))))} ·
 שימור תוכן: ${esc(lastResult && lastResult.contentPreserved ? 'שלם' : 'חריגה')} ·
 ממצאים מוצגים: ${all.length} (חמור ${severe}, בינוני ${medium})</p>
 <h2>מעקב לפי פרק</h2>
 <table><thead><tr><th>פרק</th><th>עמודים</th><th>חמור (פלט)</th><th>בינוני (פלט)</th></tr></thead><tbody>${chRows}</tbody></table>
 <h2>ממצאים</h2>
-<table><thead><tr><th>סוג</th><th>חומרה</th><th>עמוד</th><th>מצב</th><th>מקור</th><th>מזהה</th></tr></thead><tbody>${rows}</tbody></table>
-<p class="meta">מקור «מנוע» — מה-ledger (עמודי מתכנן). מקור «פלט» — ניתוח עצמאי של הפלט הסופי (אינדקסים מדויקים).</p>
+<table><thead>${findingsHead}</thead><tbody>${rows}</tbody></table>
+${pluginMode ? '' : '<p class="meta">מקור «מנוע» — מה-ledger (עמודי מתכנן). מקור «פלט» — ניתוח עצמאי של הפלט הסופי (אינדקסים מדויקים).</p>'}
 </body></html>`;
+    // **תוסף אוצריא:** ההורדה עוברת דרך opts.onDownloadReportHtml (otzaria.saveFile)
+    // כשקיים; אחרת — הורדת ה-Blob הקיימת ללא שינוי.
+    if (typeof opts.onDownloadReportHtml === 'function') {
+      opts.onDownloadReportHtml(pluginMode ? 'דוח-בדיקת-מסמך.html' : 'דוח-ממצאי-בדיקה.html', html);
+      return;
+    }
     const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = doc.createElement('a');
@@ -20510,7 +21327,9 @@ th{background:#f2efe9}
   recsWrap.className = 'recommendations';
   recsWrap.setAttribute('aria-label', 'המלצות עריכה עם הוכחה');
   const recsTitle = doc.createElement('h3');
-  recsTitle.textContent = 'המלצות עריכה (עם הוכחת reflow חיה — בלי הוכחה לא מוצג)';
+  recsTitle.textContent = pluginMode
+    ? 'המלצות עריכה לשיפור העימוד'
+    : 'המלצות עריכה (עם הוכחת reflow חיה — בלי הוכחה לא מוצג)';
   recsWrap.appendChild(recsTitle);
 
   const recsControls = doc.createElement('div');
@@ -20641,7 +21460,10 @@ th{background:#f2efe9}
 
       const proof = doc.createElement('div');
       proof.className = 'recommendation-proof';
-      proof.textContent = `✓ הוכחה: ${rec.proof.beforeHash.slice(0, 12)}… → ${rec.proof.afterHash.slice(0, 12)}… · הממצא ${rec.proof.removedFinding} הוסר · ממצאים חדשים: 0 · עמודים ${rec.proof.pagesBefore}→${rec.proof.pagesAfter}`;
+      // **תוסף אוצריא:** הוכחה נקייה בלי 12 תווי hash גולמיים (ז'רגון פיתוח).
+      proof.textContent = pluginMode
+        ? `✓ נבדק בעימוד חוזר · הממצא הוסר · ממצאים חדשים: 0 · עמודים ${rec.proof.pagesBefore}→${rec.proof.pagesAfter}`
+        : `✓ הוכחה: ${rec.proof.beforeHash.slice(0, 12)}… → ${rec.proof.afterHash.slice(0, 12)}… · הממצא ${rec.proof.removedFinding} הוסר · ממצאים חדשים: 0 · עמודים ${rec.proof.pagesBefore}→${rec.proof.pagesAfter}`;
       card.appendChild(proof);
 
       const apply = doc.createElement('button');
@@ -28344,6 +29166,707 @@ function workerTransport(factory) {
 module.exports = { WorkerEngineClient, workerTransport, RESTART_ERROR, WORKER_ERROR_PREFIX };
 
 };
+__modules["src/ui/otzaria-importer.js"] = function (require, module, exports) {
+// src/ui/otzaria-importer.js — חלונית ייבוא טקסט מאוצריא (ספרים, פרקים, הערות, קטע מהקורא)
+'use strict';
+
+/**
+ * **תוסף אוצריא (2026-12-02):** חלונית ייבוא טקסט מספריית אוצריא לעורך של Imudify.
+ * שלוש לשוניות: (1) קטע מסומן מהקורא הפעיל; (2) חיפוש ספרים + טעינת TOC + בחירת
+ * פרקים/ספר שלם/טווח תווים בדפדוף של 5,000 תווים לקריאה (מגבלת ה-API); (3) הערות
+ * אישיות (notes.list) כפסקאות או כתחביר הערות שוליים של Imudify.
+ *
+ * **F-06 (כלל ברזל):** הייבוא מועבר לעורך אך ורק דרך callback — opts.onImportText
+ * (ממומש ב-app-shell על ידי onDocumentAction('open') / editor.insertAtCursor).
+ * אין בקובץ זה שום גישה למנוע העימוד.
+ *
+ * **DOM-agnostic:** כל אלמנט נוצר דרך doc.createElement (לא innerHTML עם קלט
+ * לא מהימן); מיקוד מוחזר לכפתור שפתח; נגישות — role=dialog + aria-modal +
+ * Escape + visibility/pointer-events במצב סגור (מניעת מלכודת מיקוד).
+ */
+
+const CHUNK_LIMIT = 5000;   // מגבלת ה-API: library.getBookContent עד 5,000 תווים לקריאה
+const MAX_CHUNKS = 400;     // תקרת בטיחות: 2,000,000 תווים
+
+function createOtzariaImporter(doc, opts) {
+  const bridge = opts && opts.bridge;
+  const onImportText = (opts && typeof opts.onImportText === 'function') ? opts.onImportText : null;
+  const onNotice = (opts && typeof opts.onNotice === 'function') ? opts.onNotice : (() => {});
+  if (!bridge) throw new Error('otzaria-importer: bridge is required');
+
+  let openBtn = null;            // כפתור שפתח — החזרת מיקוד בסגירה
+  let activeTab = 'reader';
+  let loading = false;
+  let cancelled = false;
+
+  // ---- מצב לשונית הספרים ----
+  let selectedBook = null;       // { bookId, title }
+  let toc = [];                  // [{ text, index, level }]
+  let selectedChapters = new Set();
+  let importMode = 'whole';      // whole | chapters | range
+  let loadMode = 'replace';      // replace | append
+  let convertToc = true;
+
+  // ---- מצב לשונית ההערות ----
+  let notesBooks = [];
+  let selectedNotesBook = null;  // { bookId, title }
+  let notesListArr = [];         // רשימת ההערות של הספר שנבחר
+  let notesMode = 'plain';       // plain | brackets
+
+  // ================= שלד החלונית =================
+  const backdrop = doc.createElement('div');
+  backdrop.className = 'otzaria-import-backdrop';
+  backdrop.setAttribute('aria-hidden', 'true');
+
+  const modal = doc.createElement('div');
+  modal.className = 'otzaria-import-modal';
+  modal.setAttribute('role', 'dialog');
+  modal.setAttribute('aria-modal', 'true');
+  modal.setAttribute('aria-label', 'ייבוא טקסט מאוצריא');
+  modal.setAttribute('aria-hidden', 'true');
+  modal.dir = 'rtl';
+
+  const head = doc.createElement('div');
+  head.className = 'otz-imp-head';
+  const title = doc.createElement('h3');
+  title.className = 'otz-imp-title';
+  title.textContent = '📚 ייבוא טקסט מאוצריא';
+  head.appendChild(title);
+  const closeBtn = doc.createElement('button');
+  closeBtn.type = 'button';
+  closeBtn.className = 'btn btn--ghost';
+  closeBtn.textContent = '✕ סגור';
+  closeBtn.setAttribute('aria-label', 'סגירת חלונית הייבוא');
+  closeBtn.addEventListener('click', () => close());
+  head.appendChild(closeBtn);
+  modal.appendChild(head);
+
+  const tabs = doc.createElement('div');
+  tabs.className = 'otz-imp-tabs';
+  tabs.setAttribute('role', 'tablist');
+  tabs.setAttribute('aria-label', 'מקורות ייבוא');
+  const TAB_DEFS = [
+    ['reader', 'מהקורא הפעיל'],
+    ['books', 'ספרים ופרקים'],
+    ['notes', 'הערות אישיות']
+  ];
+  const tabBtns = new Map();
+  for (const [id, label] of TAB_DEFS) {
+    const b = doc.createElement('button');
+    b.type = 'button';
+    b.className = 'otz-imp-tab';
+    b.setAttribute('role', 'tab');
+    b.setAttribute('aria-selected', 'false');
+    b.textContent = label;
+    b.addEventListener('click', () => switchTab(id));
+    tabs.appendChild(b);
+    tabBtns.set(id, b);
+  }
+  modal.appendChild(tabs);
+
+  const body = doc.createElement('div');
+  body.className = 'otz-imp-body';
+  modal.appendChild(body);
+
+  function el(tag, cls, text) {
+    const n = doc.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+
+  function describeError(r) {
+    const code = r && r.error && r.error.code ? String(r.error.code) : '';
+    const message = r && r.error && r.error.message ? String(r.error.message) : '';
+    if (code === 'permission_denied' || /permission/i.test(code) || /הרשאה/.test(message)) {
+      return 'הפעולה נדחתה — ההרשאה הדרושה לא ניתנה לתוסף באוצריא. ניתן לאשר אותה בהגדרות האפליקציה ולנסות שוב.';
+    }
+    return 'הפעולה מול אוצריא נכשלה' + (message ? `: ${message}` : '.');
+  }
+
+  // ================= לשונית 1: מהקורא הפעיל =================
+  const readerPanel = el('div', 'otz-imp-panel');
+  const readerStatus = el('div', 'otz-imp-note', 'בודק את הקורא של אוצריא…');
+  readerPanel.appendChild(readerStatus);
+  const readerPreview = el('div', 'otz-imp-preview');
+  readerPreview.style.display = 'none';
+  readerPanel.appendChild(readerPreview);
+  const readerRef = el('div', 'otz-imp-note');
+  readerPanel.appendChild(readerRef);
+  const readerActions = el('div', 'otz-imp-actions');
+  const btnSelReplace = doc.createElement('button');
+  btnSelReplace.type = 'button';
+  btnSelReplace.className = 'btn';
+  btnSelReplace.textContent = 'החלף בעורך';
+  btnSelReplace.title = 'פתיחת הקטע המסומן כמסמך חדש בעורך';
+  btnSelReplace.addEventListener('click', () => emitSelection('replace'));
+  const btnSelAppend = doc.createElement('button');
+  btnSelAppend.type = 'button';
+  btnSelAppend.className = 'btn btn--ghost';
+  btnSelAppend.textContent = 'הוסף במקום הסמן';
+  btnSelAppend.title = 'הזרקת הקטע המסומן במקום הסמן בעורך';
+  btnSelAppend.addEventListener('click', () => emitSelection('append'));
+  readerActions.appendChild(btnSelReplace);
+  readerActions.appendChild(btnSelAppend);
+  const btnToBooks = doc.createElement('button');
+  btnToBooks.type = 'button';
+  btnToBooks.className = 'btn btn--ghost';
+  btnToBooks.textContent = 'פתח בבורר הספרים';
+  btnToBooks.title = 'מעבר ללשונית הספרים עם הספר הפתוח';
+  btnToBooks.addEventListener('click', () => {
+    if (selectedReaderBook && selectedReaderBook.bookId) {
+      switchTab('books');
+      void selectBook(selectedReaderBook.bookId, selectedReaderBook.title || selectedReaderBook.book);
+    } else {
+      switchTab('books');
+    }
+  });
+  readerActions.appendChild(btnToBooks);
+  readerPanel.appendChild(readerActions);
+  body.appendChild(readerPanel);
+
+  let currentSelection = null;     // { text, currentRef, currentBook, currentBookId }
+  let selectedReaderBook = null;
+
+  async function refreshReaderTab() {
+    readerStatus.textContent = 'בודק את הקורא של אוצריא…';
+    readerPreview.style.display = 'none';
+    readerPreview.textContent = '';
+    readerRef.textContent = '';
+    btnSelReplace.disabled = true;
+    btnSelAppend.disabled = true;
+    btnToBooks.disabled = true;
+    currentSelection = null;
+    selectedReaderBook = null;
+    const sel = await bridge.getReaderSelection();
+    const state = await bridge.getCurrentReaderState();
+    if (sel && sel.ok && sel.data && typeof sel.data.text === 'string' && sel.data.text.trim() !== '') {
+      currentSelection = sel.data;
+      const t = String(sel.data.text);
+      readerPreview.style.display = '';
+      readerPreview.textContent = t.length > 800 ? t.slice(0, 800) + '…' : t;
+      const ref = sel.data.currentRef ? `מקום: ${sel.data.currentRef}` : '';
+      readerRef.textContent = ref || 'קטע מסומן מהקורא.';
+      btnSelReplace.disabled = false;
+      btnSelAppend.disabled = false;
+      readerStatus.textContent = 'יש טקסט מסומן בקורא של אוצריא — ניתן להעביר אותו לעורך:';
+    } else if (sel && !sel.ok && sel.error && sel.error.code === 'permission_denied') {
+      readerStatus.textContent = describeError(sel);
+      return;
+    } else if (state && state.ok && state.data && state.data.currentBookId) {
+      selectedReaderBook = state.data;
+      readerStatus.textContent = 'אין טקסט מסומן בקורא. הספר הפתוח:';
+      readerRef.textContent = `${state.data.currentBook || state.data.currentBookId}`;
+      btnToBooks.disabled = false;
+    } else {
+      readerStatus.textContent = 'אין ספר פתוח ואין טקסט מסומן בקורא של אוצריא. ניתן לייבא מהספרייה בלשונית «ספרים ופרקים».';
+    }
+    if (state && state.ok && state.data && state.data.currentBookId) {
+      selectedReaderBook = state.data;
+      btnToBooks.disabled = false;
+    }
+  }
+
+  function emitSelection(mode) {
+    if (!currentSelection || !onImportText) return;
+    let snippet = String(currentSelection.text || '');
+    const ref = currentSelection.currentRef ? String(currentSelection.currentRef).trim() : '';
+    if (ref) snippet = `כותרת 2 - ${ref}\n${snippet}`;
+    onImportText(snippet, mode);
+    onNotice(mode === 'append'
+      ? 'הקטע מהקורא הוזרק במקום הסמן — לחצו ⚡ לעימוד.'
+      : 'הקטע מהקורא נפתח בעורך — מתבצע עימוד.');
+    close();
+  }
+
+  // ================= לשונית 2: ספרים ופרקים =================
+  const booksPanel = el('div', 'otz-imp-panel');
+  const searchRow = el('div', 'otz-imp-search');
+  const searchInput = doc.createElement('input');
+  searchInput.setAttribute('type', 'search');
+  searchInput.setAttribute('placeholder', 'חיפוש ספר בספריית אוצריא…');
+  searchInput.setAttribute('aria-label', 'חיפוש ספרים');
+  const searchBtn = doc.createElement('button');
+  searchBtn.type = 'button';
+  searchBtn.className = 'btn';
+  searchBtn.textContent = 'חפש';
+  searchBtn.setAttribute('aria-label', 'הרצת החיפוש');
+  searchBtn.addEventListener('click', () => runSearch());
+  searchInput.addEventListener('keydown', (ev) => { if (ev && ev.key === 'Enter') { ev.preventDefault(); runSearch(); } });
+  searchRow.appendChild(searchInput);
+  searchRow.appendChild(searchBtn);
+  booksPanel.appendChild(searchRow);
+
+  const booksList = el('div', 'otz-imp-list');
+  booksList.setAttribute('role', 'listbox');
+  booksList.setAttribute('aria-label', 'תוצאות חיפוש וספרים אחרונים');
+  booksPanel.appendChild(booksList);
+  const booksNote = el('div', 'otz-imp-note', 'בחרו ספר כדי לטעון את תוכן העניינים שלו.');
+  booksPanel.appendChild(booksNote);
+
+  // --- בחירת טווח ---
+  const rangeBox = el('div', 'otz-imp-actions');
+  const rangeLegend = el('div', 'otz-imp-note', 'טעינה: ספר שלם / פרקים נבחרים מתוכן העניינים / טווח תווים מתחילת הספר.');
+  booksPanel.appendChild(rangeLegend);
+  const radioWhole = mkRadio('imp-range', 'whole', 'ספר שלם', true);
+  const radioChapters = mkRadio('imp-range', 'chapters', 'פרקים נבחרים', false);
+  const radioRange = mkRadio('imp-range', 'range', 'טווח תווים', false);
+  rangeBox.appendChild(radioWhole.wrap);
+  rangeBox.appendChild(radioChapters.wrap);
+  rangeBox.appendChild(radioRange.wrap);
+  booksPanel.appendChild(rangeBox);
+
+  const rangeInputs = el('div', 'otz-imp-actions');
+  rangeInputs.style.display = 'none';
+  const startLbl = el('label', null, 'התחלה (תו) ');
+  const startInput = doc.createElement('input');
+  startInput.setAttribute('type', 'number');
+  startInput.setAttribute('min', '0');
+  startInput.setAttribute('value', '0');
+  startInput.style.width = '90px';
+  startInput.setAttribute('aria-label', 'תו התחלה');
+  startLbl.appendChild(startInput);
+  const maxLbl = el('label', null, ' מקסימום תווים (ריק = בלי הגבלה) ');
+  const maxInput = doc.createElement('input');
+  maxInput.setAttribute('type', 'number');
+  maxInput.setAttribute('min', '1');
+  maxInput.style.width = '110px';
+  maxInput.setAttribute('aria-label', 'מקסימום תווים');
+  maxLbl.appendChild(maxInput);
+  rangeInputs.appendChild(startLbl);
+  rangeInputs.appendChild(maxLbl);
+  booksPanel.appendChild(rangeInputs);
+
+  function mkRadio(group, value, label, checked) {
+    const wrap = doc.createElement('label');
+    const r = doc.createElement('input');
+    r.setAttribute('type', 'radio');
+    r.setAttribute('name', group);
+    r.setAttribute('value', value);
+    if (checked) r.checked = true;
+    r.addEventListener('change', () => {
+      if (!r.checked) return;
+      importMode = value;
+      rangeInputs.style.display = value === 'range' ? '' : 'none';
+      tocBoxWrap.style.display = value === 'chapters' ? '' : 'none';
+    });
+    wrap.appendChild(r);
+    wrap.appendChild(doc.createTextNode(' ' + label));
+    return { wrap, input: r };
+  }
+
+  const tocBoxWrap = el('div');
+  tocBoxWrap.style.display = 'none';
+  const tocTitle = el('div', 'otz-imp-note', 'תוכן העניינים — סמנו פרקים לטעינה:');
+  tocBoxWrap.appendChild(tocTitle);
+  const tocBox = el('div', 'otz-imp-toc');
+  tocBoxWrap.appendChild(tocBox);
+  booksPanel.appendChild(tocBoxWrap);
+
+  // --- אפשרויות טעינה ---
+  const optsBox = el('div', 'otz-imp-actions');
+  const convertLbl = doc.createElement('label');
+  const convertChk = doc.createElement('input');
+  convertChk.setAttribute('type', 'checkbox');
+  convertChk.checked = true;
+  convertLbl.appendChild(convertChk);
+  convertLbl.appendChild(doc.createTextNode(' המרת כותרות תוכן-העניינים לתחביר Imudify (כותרת N - …)'));
+  convertChk.addEventListener('change', () => { convertToc = !!convertChk.checked; });
+  optsBox.appendChild(convertLbl);
+  const modeReplace = mkRadio('imp-load', 'replace', 'מסמך חדש', true);
+  const modeAppend = mkRadio('imp-load', 'append', 'הוספה בסמן', false);
+  modeReplace.input.addEventListener('change', () => { if (modeReplace.input.checked) loadMode = 'replace'; });
+  modeAppend.input.addEventListener('change', () => { if (modeAppend.input.checked) loadMode = 'append'; });
+  optsBox.appendChild(el('span', 'otz-imp-note', 'אופן טעינה:'));
+  optsBox.appendChild(modeReplace.wrap);
+  optsBox.appendChild(modeAppend.wrap);
+  booksPanel.appendChild(optsBox);
+
+  // --- התקדמות + כפתורי פעולה ---
+  const progressRow = el('div', 'otz-imp-progress');
+  progressRow.style.display = 'none';
+  const progressBar = doc.createElement('progress');
+  progressBar.setAttribute('max', '100');
+  progressBar.style.display = 'none';
+  const progressText = el('span', null, '');
+  progressRow.appendChild(progressBar);
+  progressRow.appendChild(progressText);
+  booksPanel.appendChild(progressRow);
+
+  const foot = el('div', 'otz-imp-foot');
+  const cancelBtn = doc.createElement('button');
+  cancelBtn.type = 'button';
+  cancelBtn.className = 'btn btn--cancel';
+  cancelBtn.textContent = '⏹ בטל טעינה';
+  cancelBtn.style.display = 'none';
+  cancelBtn.addEventListener('click', () => { cancelled = true; });
+  const importBtn = doc.createElement('button');
+  importBtn.type = 'button';
+  importBtn.className = 'btn btn--export-primary';
+  importBtn.textContent = '⬇ טען טקסט לעורך';
+  importBtn.setAttribute('aria-label', 'טעינת הטקסט הנבחר לעורך של Imudify');
+  importBtn.addEventListener('click', () => void runBookImport());
+  foot.appendChild(cancelBtn);
+  foot.appendChild(importBtn);
+  booksPanel.appendChild(foot);
+  body.appendChild(booksPanel);
+
+  function updateProgress(text, ratio) {
+    if (!text) {
+      progressRow.style.display = 'none';
+      progressBar.style.display = 'none';
+      progressText.textContent = '';
+      return;
+    }
+    progressRow.style.display = '';
+    if (ratio != null && Number.isFinite(ratio)) {
+      progressBar.style.display = '';
+      progressBar.value = Math.max(0, Math.min(100, Math.round(ratio * 100)));
+    } else {
+      progressBar.style.display = 'none';
+    }
+    progressText.textContent = text;
+  }
+
+  function bookRow(b, isRecent) {
+    const row = doc.createElement('button');
+    row.type = 'button';
+    row.className = 'otz-imp-item';
+    row.setAttribute('role', 'option');
+    const bookId = b && b.bookId != null ? String(b.bookId) : '';
+    row.setAttribute('aria-selected', selectedBook && selectedBook.bookId === bookId ? 'true' : 'false');
+    const name = el('span', null, (b && b.title) ? String(b.title) : bookId || '(ללא שם)');
+    row.appendChild(name);
+    const meta = el('span', 'otz-imp-item-meta', isRecent ? 'אחרון' : (b && b.topics && b.topics.length ? String(b.topics.join(', ')) : ''));
+    row.appendChild(meta);
+    row.addEventListener('click', () => {
+      void selectBook(bookId, (b && b.title) ? String(b.title) : bookId);
+    });
+    return row;
+  }
+
+  async function refreshRecentBooks() {
+    booksList.textContent = '';
+    const r = await bridge.listRecentBooks();
+    if (r && r.ok && Array.isArray(r.data) && r.data.length) {
+      for (const b of r.data.slice(0, 12)) booksList.appendChild(bookRow(b, true));
+      booksNote.textContent = 'ספרים אחרונים באוצריא — או חפשו ספר.';
+    } else {
+      booksNote.textContent = (r && !r.ok && r.error)
+        ? describeError(r)
+        : 'אין ספרים אחרונים — השתמשו בחיפוש.';
+    }
+  }
+
+  async function runSearch() {
+    const q = (searchInput.value || '').trim();
+    if (!q) return;
+    booksList.textContent = '';
+    booksNote.textContent = 'מחפש…';
+    const r = await bridge.findBooks(q, 20);
+    if (r && r.ok && Array.isArray(r.data)) {
+      booksList.textContent = '';
+      if (!r.data.length) {
+        booksNote.textContent = `לא נמצאו ספרים עבור «${q}».`;
+        return;
+      }
+      for (const b of r.data) booksList.appendChild(bookRow(b, false));
+      booksNote.textContent = `${r.data.length} תוצאות עבור «${q}» — בחרו ספר.`;
+    } else {
+      booksNote.textContent = describeError(r);
+    }
+  }
+
+  async function selectBook(bookId, titleText) {
+    selectedBook = { bookId: String(bookId), title: titleText || String(bookId) };
+    selectedChapters = new Set();
+    toc = [];
+    tocBox.textContent = '';
+    booksNote.textContent = `טוען תוכן עניינים עבור «${selectedBook.title}»…`;
+    const r = await bridge.getBookToc(selectedBook.bookId);
+    if (r && r.ok && Array.isArray(r.data)) {
+      toc = r.data.slice(0, 400);
+      tocBox.textContent = '';
+      if (!toc.length) {
+        tocTitle.textContent = 'לספר אין תוכן עניינים — ניתן לטעון ספר שלם או טווח תווים.';
+      } else {
+        tocTitle.textContent = `תוכן העניינים של «${selectedBook.title}» — סמנו פרקים לטעינה:`;
+        for (const entry of toc) {
+          const wrap = doc.createElement('label');
+          const chk = doc.createElement('input');
+          chk.setAttribute('type', 'checkbox');
+          chk.dataset.tocIndex = String(entry.index);
+          chk.addEventListener('change', () => {
+            if (chk.checked) selectedChapters.add(entry.index);
+            else selectedChapters.delete(entry.index);
+          });
+          wrap.appendChild(chk);
+          const indent = '   '.repeat(Math.max(0, Math.min(4, (Number(entry.level) || 1) - 1)));
+          wrap.appendChild(doc.createTextNode(`${indent}${entry.text || ('פרק ' + entry.index)}`));
+          tocBox.appendChild(wrap);
+        }
+        if (importMode !== 'chapters') {
+          radioWhole.input.checked = false;
+          radioRange.input.checked = false;
+          radioChapters.input.checked = true;
+        }
+        importMode = 'chapters';
+        tocBoxWrap.style.display = '';
+        rangeInputs.style.display = 'none';
+      }
+      booksNote.textContent = `נבחר: «${selectedBook.title}».`;
+    } else {
+      selectedBook = null;
+      booksNote.textContent = describeError(r);
+    }
+  }
+
+  /**
+   * משיכת טקסט בדפדוף של 5,000 תווים (מגבלת ה-API לקריאה). תקרת בטיחות
+   * MAX_CHUNKS. null = בוטל/נכשל (ההודעה כבר הוצגה).
+   */
+  async function pullBookText(bookId, startOffset, maxChars, section) {
+    let offset = Number(startOffset) || 0;
+    let totalLen = 0;
+    const parts = [];
+    for (let i = 0; i < MAX_CHUNKS; i++) {
+      if (cancelled) return null;
+      const want = maxChars != null ? Math.min(CHUNK_LIMIT, maxChars - totalLen) : CHUNK_LIMIT;
+      if (want <= 0) break;
+      const r = await bridge.getBookContent(bookId, offset, want, section || '');
+      if (!r.ok) {
+        updateProgress('');
+        booksNote.textContent = describeError(r);
+        return null;
+      }
+      const chunk = typeof r.data === 'string' ? r.data : '';
+      if (!chunk.length) break;
+      parts.push(chunk);
+      totalLen += chunk.length;
+      offset += chunk.length;
+      updateProgress(`נטענו ${totalLen.toLocaleString('he-IL')} תווים…`, maxChars != null ? totalLen / maxChars : null);
+      if (chunk.length < want) break;
+    }
+    return parts.join('');
+  }
+
+  async function runBookImport() {
+    if (loading) return;
+    if (!selectedBook) {
+      booksNote.textContent = 'בחרו ספר מהרשימה לפני הטעינה.';
+      return;
+    }
+    if (!onImportText) {
+      booksNote.textContent = 'העורך אינו זמין.';
+      return;
+    }
+    loading = true;
+    cancelled = false;
+    importBtn.disabled = true;
+    cancelBtn.style.display = '';
+    try {
+      let text = null;
+      if (importMode === 'chapters') {
+        const chosen = toc.filter((entry) => selectedChapters.has(entry.index));
+        if (!chosen.length) {
+          booksNote.textContent = 'סמנו לפחות פרק אחד מתוכן העניינים (או בחרו «ספר שלם»).';
+          return;
+        }
+        const parts = [];
+        for (const entry of chosen) {
+          if (cancelled) return;
+          const chunk = await pullBookText(selectedBook.bookId, 0, null, String(entry.index));
+          if (chunk == null) return;
+          if (convertToc) {
+            const lvl = Math.min(6, Math.max(1, Number(entry.level) || 1));
+            parts.push(`כותרת ${lvl} - ${entry.text || ('פרק ' + entry.index)}\n${chunk}`);
+          } else {
+            parts.push(chunk);
+          }
+        }
+        text = parts.join('\n\n');
+      } else if (importMode === 'range') {
+        const start = Math.max(0, Number(startInput.value) || 0);
+        const rawMax = (maxInput.value || '').trim();
+        const max = rawMax === '' ? null : Math.max(1, Number(rawMax) || 1);
+        text = await pullBookText(selectedBook.bookId, start, max, '');
+      } else {
+        text = await pullBookText(selectedBook.bookId, 0, null, '');
+      }
+      if (cancelled) return;
+      if (text == null) return;
+      if (!String(text).trim()) {
+        booksNote.textContent = 'לא נטען טקסט מהספר (הפרק/הטווח ריקים?).';
+        return;
+      }
+      onImportText(String(text), loadMode);
+      onNotice(loadMode === 'append'
+        ? `«${selectedBook.title}» הוזרק במקום הסמן — לחצו ⚡ לעימוד.`
+        : `«${selectedBook.title}» נפתח בעורך — מתבצע עימוד.`);
+      close();
+    } finally {
+      loading = false;
+      cancelled = false;
+      importBtn.disabled = false;
+      cancelBtn.style.display = 'none';
+      updateProgress('');
+    }
+  }
+
+  // ================= לשונית 3: הערות אישיות =================
+  const notesPanel = el('div', 'otz-imp-panel');
+  const notesStatus = el('div', 'otz-imp-note', 'בודק הערות אישיות באוצריא…');
+  notesPanel.appendChild(notesStatus);
+  const notesList = el('div', 'otz-imp-list');
+  notesList.setAttribute('role', 'listbox');
+  notesList.setAttribute('aria-label', 'ספרים עם הערות אישיות');
+  notesPanel.appendChild(notesList);
+  const notesPreview = el('div', 'otz-imp-preview');
+  notesPreview.style.display = 'none';
+  notesPanel.appendChild(notesPreview);
+  const notesOpts = el('div', 'otz-imp-actions');
+  const notePlain = mkRadio('imp-notes', 'plain', 'פסקאות רגילות', true);
+  const noteBrackets = mkRadio('imp-notes', 'brackets', 'הערות שוליים [בסוגריים מרובעים]', false);
+  notePlain.input.addEventListener('change', () => { if (notePlain.input.checked) notesMode = 'plain'; });
+  noteBrackets.input.addEventListener('change', () => { if (noteBrackets.input.checked) notesMode = 'brackets'; });
+  notesOpts.appendChild(notePlain.wrap);
+  notesOpts.appendChild(noteBrackets.wrap);
+  notesPanel.appendChild(notesOpts);
+  const notesFoot = el('div', 'otz-imp-foot');
+  const importNotesBtn = doc.createElement('button');
+  importNotesBtn.type = 'button';
+  importNotesBtn.className = 'btn btn--export-primary';
+  importNotesBtn.textContent = '⬇ טען הערות לעורך';
+  importNotesBtn.disabled = true;
+  importNotesBtn.addEventListener('click', () => void runNotesImport());
+  notesFoot.appendChild(importNotesBtn);
+  notesPanel.appendChild(notesFoot);
+  body.appendChild(notesPanel);
+
+  async function refreshNotesTab() {
+    notesList.textContent = '';
+    notesPreview.style.display = 'none';
+    notesPreview.textContent = '';
+    importNotesBtn.disabled = true;
+    selectedNotesBook = null;
+    notesListArr = [];
+    const r = await bridge.getNotesSummary();
+    if (r && r.ok && Array.isArray(r.data)) {
+      notesBooks = r.data.slice(0, 40);
+      if (!notesBooks.length) {
+        notesStatus.textContent = 'אין הערות אישיות בספריית אוצריא.';
+        return;
+      }
+      notesStatus.textContent = `${notesBooks.length} ספרים עם הערות אישיות — בחרו ספר:`;
+      for (const b of notesBooks) {
+        const row = doc.createElement('button');
+        row.type = 'button';
+        row.className = 'otz-imp-item';
+        row.setAttribute('role', 'option');
+        const bookId = b && b.bookId != null ? String(b.bookId) : '';
+        row.setAttribute('aria-selected', 'false');
+        const name = el('span', null, (b && b.title) ? String(b.title) : bookId);
+        row.appendChild(name);
+        const meta = el('span', 'otz-imp-item-meta', b && b.noteCount != null ? `${b.noteCount} הערות` : '');
+        row.appendChild(meta);
+        row.addEventListener('click', () => void selectNotesBook(bookId, (b && b.title) ? String(b.title) : bookId));
+        notesList.appendChild(row);
+      }
+    } else {
+      notesStatus.textContent = describeError(r);
+    }
+  }
+
+  async function selectNotesBook(bookId, titleText) {
+    selectedNotesBook = { bookId: String(bookId), title: titleText };
+    notesStatus.textContent = `טוען הערות עבור «${titleText}»…`;
+    const r = await bridge.listBookNotes(bookId);
+    if (r && r.ok && Array.isArray(r.data)) {
+      notesListArr = r.data.slice(0, 500);
+      const shown = notesListArr.slice(0, 30).map((n) => {
+        const c = (n && (n.contentPlain || n.content)) ? String(n.contentPlain || n.content) : '';
+        return c.length > 160 ? c.slice(0, 160) + '…' : c;
+      }).join('\n———\n');
+      notesPreview.style.display = '';
+      notesPreview.textContent = shown || '(הערות ריקות)';
+      notesStatus.textContent = `נטענו ${notesListArr.length} הערות מתוך «${titleText}».`;
+      importNotesBtn.disabled = !notesListArr.length;
+    } else {
+      notesListArr = [];
+      importNotesBtn.disabled = true;
+      notesStatus.textContent = describeError(r);
+    }
+  }
+
+  async function runNotesImport() {
+    if (!onImportText || !notesListArr.length || !selectedNotesBook) return;
+    const bookTitle = selectedNotesBook.title || '';
+    const contentOf = (n) => String((n && (n.contentPlain != null ? n.contentPlain : n.content)) || '');
+    const lines = notesListArr.map((n) => (notesMode === 'brackets' ? `[${contentOf(n)}]` : contentOf(n)));
+    const text = `כותרת 2 - הערות אישיות${bookTitle ? ` — ${bookTitle}` : ''}\n\n${lines.join('\n\n')}`;
+    onImportText(text, loadMode);
+    onNotice(`ההערות מ«${bookTitle}» הועברו לעורך (${notesListArr.length} הערות).`);
+    close();
+  }
+
+  // ================= ניהול חלונית =================
+  const panels = new Map([
+    ['reader', readerPanel], ['books', booksPanel], ['notes', notesPanel]
+  ]);
+
+  function switchTab(id) {
+    if (!panels.has(id)) return;
+    activeTab = id;
+    for (const [pid, panel] of panels) panel.classList.toggle('active', pid === id);
+    for (const [bid, b] of tabBtns) b.setAttribute('aria-selected', bid === id ? 'true' : 'false');
+    if (id === 'reader') void refreshReaderTab();
+    if (id === 'books') void refreshRecentBooks();
+    if (id === 'notes') void refreshNotesTab();
+  }
+
+  function open(fromBtn) {
+    openBtn = fromBtn || openBtn || null;
+    backdrop.classList.add('open');
+    modal.classList.add('open');
+    backdrop.setAttribute('aria-hidden', 'false');
+    modal.setAttribute('aria-hidden', 'false');
+    switchTab(activeTab);
+    if (closeBtn && typeof closeBtn.focus === 'function') {
+      try { closeBtn.focus(); } catch (e) { /* shim */ }
+    }
+  }
+
+  function close() {
+    cancelled = true; // עצירת טעינה רצה אם יש
+    backdrop.classList.remove('open');
+    modal.classList.remove('open');
+    backdrop.setAttribute('aria-hidden', 'true');
+    modal.setAttribute('aria-hidden', 'true');
+    if (openBtn && typeof openBtn.focus === 'function') {
+      try { openBtn.focus(); } catch (e) { /* shim */ }
+    }
+  }
+
+  function isOpen() {
+    return modal.classList.contains('open');
+  }
+
+  backdrop.addEventListener('click', () => close());
+  if (typeof doc !== 'undefined' && typeof doc.addEventListener === 'function') {
+    doc.addEventListener('keydown', (ev) => {
+      if (isOpen() && ev && ev.key === 'Escape') {
+        if (ev.preventDefault) ev.preventDefault();
+        close();
+      }
+    });
+  }
+
+  return { backdrop, modal, open, close, isOpen, switchTab };
+}
+
+module.exports = { createOtzariaImporter };
+
+};
 __modules["src/ui/retypeset-policy.js"] = function (require, module, exports) {
 // src/ui/retypeset-policy.js — מדיניות עימוד־מחדש (REQ-UI-02, D-19/D-64; סגירת D-44)
 'use strict';
@@ -31396,6 +32919,17 @@ function createImudLibrary(engine) {
     if (fontCatalog.loading) return fontCatalog.loading;
     const p = (async () => {
       const list = await fetchJson(`${BASE}/imud-fonts.json`);
+      // **תוסף אוצריא (2026-12-02):** קטלוג ריק (החבילה ללא גופנים ארוזים —
+      // imud-fonts.json === []) — סיום נקי במקום ניסיון למשוך את הקטלוג המורחב
+      // (fonts-extended.json) שאינו קיים בחבילה: 0 שגיאות 404 בעלייה.
+      if (!Array.isArray(list) || list.length === 0) {
+        fontCatalog.families = [];
+        fontCatalog.byFamily = new Map();
+        fontCatalog.loaded = true;
+        fontCatalog.extended = [];
+        fontCatalog.extendedByFamily = new Map();
+        return catalogEntries();
+      }
       fontCatalog.families = list.map(e => e.family);
       for (const e of list) fontCatalog.byFamily.set(e.family, e.file);
       fontCatalog.loaded = true;
@@ -31657,6 +33191,10 @@ function createImudLibrary(engine) {
    * הרישום). גופן החלון (S4.15) וגופן הכותרות (S4.26) נרשמים כמו ב-loadLegacyDefaults. */
   async function loadBootFonts() {
     if (!fontCatalog.loaded) await loadFontCatalog().catch(() => {});
+    // **תוסף אוצריא:** קטלוג ריק — אין גופני אתחול (FrankReal/DavidLibre אינם
+    // בחבילה) — יציאה מיידית: 0 שגיאות 404. המדידה נופלת בשקיפות לטבלה
+    // המכוילת עד שהמשתמש יטען גופן TTF מקומי (לוח «גופנים מקומיים», D-05).
+    if (fontCatalog.byFamily.size === 0) return;
     try { await loadWindowFont(); } catch (e) { /* אין FrankReal-Bold — fallback */ }
     try { await loadHeadingFont(); } catch (e) { /* אין DavidLibre-Bold — fallback */ }
   }
@@ -31829,10 +33367,350 @@ function createImudLibrary(engine) {
     return fontCatalog.loaded ? new Set(fontCatalog.byFamily.keys()) : null;
   }
 
-  return { loadFontCatalog, loadFont, loadDefaultExportFont, listDesigns, ensureDesign, ensureThemeSet, loadLegacyDefaults, loadBootFonts, loadHeadingFont, exportFontCss, resolveFamily, loadFontStack, catalogFamilies, listSettingSets, loadSettingSet, fontStatus, catalogEntries, shapedFontProvider };
+  return { loadFontCatalog, loadFont, loadDefaultExportFont, listDesigns, ensureDesign, ensureThemeSet, loadLegacyDefaults, loadBootFonts, loadHeadingFont, exportFontCss, resolveFamily, loadFontStack, catalogFamilies, listSettingSets, loadSettingSet, fontStatus, catalogEntries, shapedFontProvider, hasEmbeddedFonts: () => fontCatalog.families.length > 0 };
 }
 
 module.exports = { createImudLibrary, DESIGN_FILES };
+
+};
+__modules["src/ui/otzaria-bridge.js"] = function (require, module, exports) {
+// src/ui/otzaria-bridge.js — גשר אוצריא (window.Otzaria): RPC, אירועים, נושא M3, אחסון, דיאלוגים
+'use strict';
+
+/**
+ * **תוסף אוצריא (2026-12-02):** שכבת הגשר המנותקת בין ה-UI לבין המארח של אוצריא.
+ * המארח מזריק את `window.Otzaria` ל-WebView; כשהאובייקט אינו קיים (דפדפן רגיל /
+ * GitHub Pages) הגשר אינו נוצר כלל והאפליקציה פועלת כמו תמיד.
+ *
+ * **F-06 (כלל ברזל):** מודול זה אינו נוגע במנוע העימוד — ייבוא טקסט מאוצריא
+ * מועבר לעורך אך ורק דרך callback (onDocumentAction('open') / editor.insertAtCursor)
+ * שמסופקים על ידי app-shell.
+ *
+ * **בידוד מנוע הספר:** הגשר אינו מציב כלום על html/body — אך ורק משתני CSS
+ * `--otz-*` על אלמנט השורש של האפליקציה. עמודי הספר (.preview-page) מבודדים
+ * ונשארים לבנים בדיוק כמו ב-PDF.
+ *
+ * DOM-agnostic: מקבל doc כפרמטר (רק ליצירת <a> בהורדת קבצים בזמן ריצה).
+ */
+
+const CONTEXT_MENU_ITEM_ID = 'imudify-send-to-typeset';
+
+/** זיהוי מארח אוצריא: אמת רק כשהחוזה המלא קיים (call + on). */
+function isOtzariaHost() {
+  try {
+    return typeof window !== 'undefined'
+      && !!window.Otzaria
+      && typeof window.Otzaria.call === 'function'
+      && typeof window.Otzaria.on === 'function'
+      && typeof window.Otzaria.off === 'function';
+  } catch (e) { return false; }
+}
+
+/**
+ * המרת #rrggbb (וגם #rgb באורך 4 תווים — מורחב ל-6 ספרות; וגם #rrggbbaa) ל-rgba().
+ * קלט לא תקין ⇒ null (לא קורס).
+ * @param {string} hex
+ * @param {number} [alpha] 0..1 (מוחלף בערך המובנה ב-hex כשקיים)
+ * @returns {string|null}
+ */
+function hexToRgba(hex, alpha) {
+  if (typeof hex !== 'string') return null;
+  let h = hex.trim();
+  if (h.charAt(0) === '#') h = h.slice(1);
+  if (h.length === 3 || h.length === 4) h = h.split('').map((c) => c + c).join('');
+  if (h.length !== 6 && h.length !== 8) return null;
+  if (!/^[0-9a-fA-F]+$/.test(h)) return null;
+  const r = parseInt(h.slice(0, 2), 16);
+  const g = parseInt(h.slice(2, 4), 16);
+  const b = parseInt(h.slice(4, 6), 16);
+  let a = Number(alpha);
+  if (!(a >= 0 && a <= 1)) a = (h.length === 8) ? parseInt(h.slice(6, 8), 16) / 255 : 1;
+  return `rgba(${r}, ${g}, ${b}, ${Math.round(a * 10000) / 10000})`;
+}
+
+/**
+ * יצירת הגשר. אין לקרוא לחוזה ה-API משום מקום אחר — כל שמות המתודות והפרמטרים
+ * מרוכזים כאן (סעיף 1 בחוזה ה-API המאושר).
+ * @param {Document} doc
+ */
+function createOtzariaBridge(doc) {
+  let booted = false;
+  let theme = null;
+  let permissions = new Set();
+  const themeListeners = [];
+  const contextMenuListeners = [];
+  const bootListeners = [];
+  let inited = false;
+
+  /** קריאת RPC יחידה עטופה ב-try/catch — תוצאה תמיד { ok, data, error }. */
+  async function safeCall(method, payload) {
+    try {
+      const res = await window.Otzaria.call(method, payload || {});
+      return { ok: !!(res && res.success), data: res ? res.data : null, error: res ? res.error : null };
+    } catch (e) {
+      return { ok: false, data: null, error: { code: 'call-failed', message: String(e && e.message ? e.message : e) } };
+    }
+  }
+
+  /** הרשאה: לפני ה-boot אופטימי (המארח עדיין לא דיווח), אחריו — מדויק. */
+  function hasPermission(perm) {
+    if (permissions.size === 0) return true;
+    return permissions.has(perm);
+  }
+
+  function notifyTheme(t) {
+    theme = (t && typeof t === 'object') ? t : null;
+    for (const cb of themeListeners) {
+      try { cb(theme); } catch (e) { /* מאזין חיצוני — לא מפיל */ }
+    }
+  }
+
+  /** רישום פריט התפריט — נרשם מחדש בכל plugin.boot (דרישת החוזה). */
+  function registerContextMenu() {
+    if (!hasPermission('reader.context_menu')) return;
+    safeCall('reader.addContextMenuItem', {
+      id: CONTEXT_MENU_ITEM_ID,
+      label: 'שלח לעימוד ב-Imudify',
+      icon: 'book_24_regular'
+    });
+  }
+
+  function handleBoot(payload) {
+    booted = true;
+    permissions = new Set(Array.isArray(payload && payload.permissions) ? payload.permissions : []);
+    if (payload && payload.theme) notifyTheme(payload.theme);
+    registerContextMenu();
+    for (const cb of bootListeners) {
+      try { cb(payload || {}); } catch (e) { /* מאזין חיצוני — לא מפיל */ }
+    }
+  }
+
+  /**
+   * רישום האזנות האירועים — פעם אחת. מבצעים אותו בסוף העלייה (browser-entry)
+   * אחרי שהאפליקציה הורכבה; גם אם plugin.boot כבר נורה לפני הרישום, init משלים
+   * את המצב באופן יזום (getTheme + getGrantedPermissions — מתודות מאושרות).
+   */
+  function init() {
+    if (inited) return;
+    inited = true;
+    const reg = (name, cb) => {
+      try { window.Otzaria.on(name, cb); } catch (e) { /* המארח אינו תומך — מתועד */ }
+    };
+    reg('plugin.boot', handleBoot);
+    reg('theme.changed', (t) => { notifyTheme(t); });
+    reg('plugin.permissions_changed', (p) => {
+      permissions = new Set(Array.isArray(p && p.permissions) ? p.permissions : []);
+    });
+    reg('reader.context_menu_item_clicked', (data) => {
+      if (data && data.itemId === CONTEXT_MENU_ITEM_ID) {
+        for (const cb of contextMenuListeners) {
+          try { cb(data); } catch (e) { /* מאזין חיצוני — לא מפיל */ }
+        }
+      }
+    });
+    // השלמה יזומה למקרה שה-boot נורה בטרם הרישום: רק אם עדיין לא התקבל boot.
+    if (!booted) {
+      (async () => {
+        try {
+          const granted = await safeCall('app.getGrantedPermissions', {});
+          if (granted.ok && granted.data && Array.isArray(granted.data.permissions) && !booted) {
+            permissions = new Set(granted.data.permissions);
+            registerContextMenu();
+          }
+        } catch (e) { /* best-effort */ }
+        try {
+          if (!theme) {
+            const t = await safeCall('app.getTheme', {});
+            if (t.ok && t.data && !theme) notifyTheme(t.data);
+          }
+        } catch (e) { /* best-effort */ }
+      })();
+    }
+  }
+
+  // ---------- נושא M3 ----------
+  /**
+   * הצבת משתני ה-CSS `--otz-*` על appRoot — **אך ורק** עליו (לעולם לא על
+   * html/body ולעולם לא fontSize/lineHeight של המארח — שמירת בידוד עמודי הספר).
+   * @returns {{ mode: 'light'|'dark' }}
+   */
+  function applyThemeVars(t, appRoot) {
+    if (!t || !appRoot || !appRoot.style || typeof appRoot.style.setProperty !== 'function') {
+      return { mode: 'light' };
+    }
+    const cs = (t.colorScheme && typeof t.colorScheme === 'object') ? t.colorScheme : {};
+    const set = (name, v) => { if (v != null && String(v) !== '') appRoot.style.setProperty(name, String(v)); };
+    set('--otz-primary', cs.primary);
+    set('--otz-on-primary', cs.onPrimary);
+    set('--otz-secondary', cs.secondary);
+    set('--otz-on-secondary', cs.onSecondary);
+    set('--otz-surface', cs.surface);
+    set('--otz-on-surface', cs.onSurface);
+    set('--otz-surface-high', cs.surfaceContainerHighest != null ? cs.surfaceContainerHighest : cs.surface);
+    set('--otz-error', cs.error);
+    set('--otz-on-error', cs.onError);
+    set('--otz-outline', cs.outline);
+    const soft = (name, hex, alpha, fallback) => {
+      const rgba = (hex != null && String(hex) !== '') ? hexToRgba(String(hex), alpha) : null;
+      appRoot.style.setProperty(name, rgba || fallback);
+    };
+    soft('--otz-primary-subtle', cs.primary, 0.12, 'rgba(103, 80, 164, 0.12)');
+    soft('--otz-secondary-subtle', cs.secondary, 0.12, 'rgba(98, 91, 113, 0.12)');
+    soft('--otz-error-subtle', cs.error, 0.14, 'rgba(179, 38, 30, 0.14)');
+    soft('--otz-outline-soft', cs.outline, 0.45, 'rgba(121, 116, 126, 0.45)');
+    if (t.typography && t.typography.fontFamily && String(t.typography.fontFamily).trim() !== '') {
+      const fam = String(t.typography.fontFamily).trim().replace(/'/g, '');
+      appRoot.style.setProperty('--otz-font-family', `'${fam}', system-ui, sans-serif`);
+    }
+    return { mode: t.mode === 'dark' ? 'dark' : 'light' };
+  }
+
+  /** הנושא הנוכחי (מטופל מהאירועים); אם אין — משיכה מ-explicitly getTheme. */
+  async function getTheme() {
+    if (theme) return theme;
+    const r = await safeCall('app.getTheme', {});
+    if (r.ok && r.data) { theme = r.data; }
+    return theme;
+  }
+
+  // ---------- אחסון ----------
+  async function storageGet(key) {
+    const r = await safeCall('storage.get', { key });
+    if (!r.ok) return null;
+    return (r.data === undefined) ? null : r.data;
+  }
+  async function storageSet(key, value) {
+    const r = await safeCall('storage.set', { key, value });
+    return !!r.ok;
+  }
+  async function storageRemove(key) {
+    const r = await safeCall('storage.remove', { key });
+    return !!r.ok;
+  }
+
+  // ---------- דיאלוגים ----------
+  async function confirm(title, content) {
+    const r = await safeCall('ui.showConfirm', { title, content });
+    if (r.ok && r.data && typeof r.data.confirmed === 'boolean') return r.data.confirmed;
+    // כישלון/הרשאה — נפילה לדיאלוג הדפדפן (לא אישור שקט!)
+    try {
+      if (typeof window !== 'undefined' && typeof window.confirm === 'function') {
+        return window.confirm(content || title);
+      }
+    } catch (e) { /* סביבה בלי confirm */ }
+    return true;
+  }
+  async function showSuccess(message) { return (await safeCall('ui.showSuccess', { message })).ok; }
+  async function showError(message) { return (await safeCall('ui.showError', { message })).ok; }
+  async function showMessage(message) { return (await safeCall('ui.showMessage', { message })).ok; }
+  async function notifyInApp(message, type) {
+    const t = (type === 'success' || type === 'error') ? type : 'info';
+    return (await safeCall('notifications.showInApp', { message, type: t })).ok;
+  }
+
+  // ---------- ספרייה (ייבוא) ----------
+  function findBooks(query, limit) { return safeCall('library.findBooks', { query, limit: limit || 20 }); }
+  function listRecentBooks() { return safeCall('library.listRecentBooks', {}); }
+  function getBookToc(bookId) { return safeCall('library.getBookToc', { bookId }); }
+  function getBookContent(bookId, offset, limit, section) {
+    return safeCall('library.getBookContent', { bookId, offset: offset || 0, limit: limit || 5000, section: section || '' });
+  }
+  function getCurrentReaderState() { return safeCall('reader.getCurrentState', {}); }
+  function getReaderSelection() { return safeCall('reader.getSelection', {}); }
+  function getNotesSummary() { return safeCall('notes.getBookNotesSummary', {}); }
+  function listBookNotes(bookId) { return safeCall('notes.list', { bookId }); }
+
+  // ---------- שמירת קבצים ----------
+  /**
+   * שמירת קובץ: File System Access API מקומי (showSaveFilePicker) כשקיים;
+   * ביטול (AbortError) ⇒ { ok: false, cancelled: true }. אחרת — הורדת Blob
+   * רגילה (ה-WebView של אוצריא תופס את ההורדה). טקסט וגם בתים.
+   */
+  async function saveFile(name, data, mime) {
+    const safeMime = mime || 'application/octet-stream';
+    if (typeof window !== 'undefined' && typeof window.showSaveFilePicker === 'function') {
+      try {
+        const handle = await window.showSaveFilePicker({ suggestedName: name });
+        const w = await handle.createWritable();
+        await w.write(data);
+        await w.close();
+        return { ok: true };
+      } catch (e) {
+        if (e && e.name === 'AbortError') return { ok: false, cancelled: true };
+        // שגיאה שאינה ביטול — נפילה להורדת ה-Blob שלהלן
+      }
+    }
+    try {
+      const blob = new Blob([data], { type: safeMime });
+      const url = URL.createObjectURL(blob);
+      const d = doc || (typeof document !== 'undefined' ? document : null);
+      if (!d || !d.createElement) return { ok: false, error: 'no-document' };
+      const a = d.createElement('a');
+      a.href = url;
+      a.download = name;
+      a.style.display = 'none';
+      if (d.body && d.body.appendChild) d.body.appendChild(a);
+      a.click();
+      setTimeout(() => {
+        try { if (a.remove) a.remove(); } catch (e) { /* best-effort */ }
+        try { URL.revokeObjectURL(url); } catch (e) { /* best-effort */ }
+      }, 5000);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: String(e && e.message ? e.message : e) };
+    }
+  }
+
+  // ---------- מאזינים ----------
+  function onTheme(cb) {
+    if (typeof cb !== 'function') return () => {};
+    themeListeners.push(cb);
+    return () => {
+      const i = themeListeners.indexOf(cb);
+      if (i >= 0) themeListeners.splice(i, 1);
+    };
+  }
+  function onContextMenu(cb) {
+    if (typeof cb !== 'function') return () => {};
+    contextMenuListeners.push(cb);
+    return () => {
+      const i = contextMenuListeners.indexOf(cb);
+      if (i >= 0) contextMenuListeners.splice(i, 1);
+    };
+  }
+  function onBoot(cb) {
+    if (typeof cb !== 'function') return () => {};
+    bootListeners.push(cb);
+    return () => {
+      const i = bootListeners.indexOf(cb);
+      if (i >= 0) bootListeners.splice(i, 1);
+    };
+  }
+
+  return {
+    isOtzaria: true,
+    init,
+    // נושא
+    getTheme, applyThemeVars, onTheme,
+    // אירועים נוספים
+    onContextMenu, onBoot,
+    // הרשאות
+    hasPermission,
+    // אחסון
+    storageGet, storageSet, storageRemove,
+    // דיאלוגים
+    confirm, showSuccess, showError, showMessage, notifyInApp,
+    // ספרייה
+    findBooks, listRecentBooks, getBookToc, getBookContent,
+    getCurrentReaderState, getReaderSelection, getNotesSummary, listBookNotes,
+    // קבצים
+    saveFile,
+    // מצב
+    isBooted: () => booted
+  };
+}
+
+module.exports = { isOtzariaHost, createOtzariaBridge, hexToRgba };
 
 };
 

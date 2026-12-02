@@ -30,6 +30,12 @@ const sevRank = (s) => (s in SEV_ORDER ? SEV_ORDER[s] : 1);
 const sevLabel = (s) => SEVERITY_HE[s] || String(s || '');
 
 function buildTestingTab(doc, opts) {
+  // **תוסף אוצריא (2026-12-02):** הסרת כלי בדיקת-התוכנה בלבד (trace, hash,
+  // דטרמיניסטיות, CP4==CP5, מחזור חיים, עמודות מקור/מזהה, ז'רגון ledger/reflow).
+  // **כל בדיקת המסמך נשמרת במלואה:** טבלת ממצאים + קפיצה והדגשה + ייצוא דוח HTML,
+  // מעקב לפי פרק, 6 כרטיסי סיכום מסמך, והמלצות עריכה מוכחות.
+  // מחוץ לאוצריא — התנהגות זהה ב-100% לקודם.
+  const pluginMode = !!(opts && opts.pluginMode);
   const root = doc.createElement('section');
   root.className = 'tab-panel';
   root.setAttribute('role', 'tabpanel');
@@ -50,7 +56,7 @@ function buildTestingTab(doc, opts) {
   filterRow.className = 'testing-filter-row';
   const filterInput = doc.createElement('input');
   filterInput.setAttribute('type', 'search');
-  filterInput.setAttribute('placeholder', 'סינון חופשי לפי סוג/עמוד/מזהה…');
+  filterInput.setAttribute('placeholder', pluginMode ? 'סינון חופשי לפי סוג או עמוד…' : 'סינון חופשי לפי סוג/עמוד/מזהה…');
   filterInput.setAttribute('aria-label', 'סינון ממצאים');
   // **E-02 (V18):** סינון לפי סוג — רשימת כל הסוגים עם ספירות
   const kindSel = doc.createElement('select');
@@ -68,7 +74,12 @@ function buildTestingTab(doc, opts) {
   // **E-02 (V18):** מיון בלחיצה על כותרת העמודה — עמוד/סוג/חומרה/מצב (מתחלף בין עולה ליורד)
   let sortKey = 'page', sortDir = 1;
   const sortState = () => ({ key: sortKey, dir: sortDir });
-  for (const [k, h] of [['kind', 'סוג'], ['severity', 'חומרה'], ['page', 'עמוד'], ['status', 'מצב'], ['source', 'מקור'], ['id', 'מזהה']]) {
+  // **תוסף אוצריא:** 4 עמודות נקיות למשתמש (סוג/חומרה/עמוד/מצב) — בלי עמודות
+  // המקור והמזהה של בדיקת התוכנה. מחוץ לאוצריא — 6 העמודות כמו קודם.
+  const headerCols = pluginMode
+    ? [['kind', 'סוג'], ['severity', 'חומרה'], ['page', 'עמוד'], ['status', 'מצב']]
+    : [['kind', 'סוג'], ['severity', 'חומרה'], ['page', 'עמוד'], ['status', 'מצב'], ['source', 'מקור'], ['id', 'מזהה']];
+  for (const [k, h] of headerCols) {
     const th = doc.createElement('th');
     th.textContent = h; th.scope = 'col';
     th.dataset.sortKey = k;
@@ -99,7 +110,8 @@ function buildTestingTab(doc, opts) {
   const sourceNote = doc.createElement('div');
   sourceNote.className = 'testing-summary source-note';
   sourceNote.textContent = 'מקור «מנוע» — מה-ledger (עמודי מתכנן; עשויים לחרוק מעט מהאינדקס הסופי אחרי הכנסת שערים ותוכן-עניינים). מקור «פלט» — ניתוח עצמאי של הפלט הסופי (אינדקסים מדויקים).';
-  findingsSec.appendChild(sourceNote);
+  // **תוסף אוצריא:** הערת ה-ledger אינה מוצגת (ז'רגון פיתוח); מחוץ לאוצריא — כמו קודם.
+  if (!pluginMode) findingsSec.appendChild(sourceNote);
   root.appendChild(findingsSec);
 
   // **E-02 (V18):** ייצוא HTML ממורקר של הדוח
@@ -168,12 +180,15 @@ function buildTestingTab(doc, opts) {
       const tdStatus = doc.createElement('td');
       tdStatus.textContent = STATUS_HE[f.status] || f.status || '—';
       tr.appendChild(tdStatus);
-      const tdSrc = doc.createElement('td');
-      tdSrc.textContent = f.source === 'output' ? 'פלט' : 'מנוע';
-      tr.appendChild(tdSrc);
-      const tdId = doc.createElement('td');
-      tdId.textContent = f.id;
-      tr.appendChild(tdId);
+      // **תוסף אוצריא:** עמודות מקור/מזהה — רק מחוץ לאוצריא.
+      if (!pluginMode) {
+        const tdSrc = doc.createElement('td');
+        tdSrc.textContent = f.source === 'output' ? 'פלט' : 'מנוע';
+        tr.appendChild(tdSrc);
+        const tdId = doc.createElement('td');
+        tdId.textContent = f.id;
+        tr.appendChild(tdId);
+      }
       // **כלל 2:** כל נתיב פעלה → אותה פונקציית הפעלה אחידה
       tr.addEventListener('click', () => opts.onActivateFinding && opts.onActivateFinding(f));
       tr.addEventListener('keydown', (ev) => {
@@ -212,7 +227,8 @@ function buildTestingTab(doc, opts) {
   chaptersTable.className = 'findings-table';
   chaptersTable.setAttribute('aria-label', 'מעקב ממצאים לפי פרק');
   const chHeadRow = doc.createElement('tr');
-  for (const h of ['פרק', 'עמודים', 'חמור (פלט)', 'בינוני (פלט)']) {
+  // **תוסף אוצריא:** כותרות עמודות נקיות (בלי «פלט» — ז'רגון פיתוח).
+  for (const h of (pluginMode ? ['פרק', 'עמודים', 'חמור', 'בינוני'] : ['פרק', 'עמודים', 'חמור (פלט)', 'בינוני (פלט)'])) {
     const th = doc.createElement('th'); th.textContent = h; th.scope = 'col';
     chHeadRow.appendChild(th);
   }
@@ -224,7 +240,9 @@ function buildTestingTab(doc, opts) {
   chaptersSec.appendChild(chaptersTable);
   const chaptersNote = doc.createElement('div');
   chaptersNote.className = 'testing-summary';
-  chaptersNote.textContent = 'הספירה לפי פרק מבוססת על ממצאי הפלט העצמאיים (אינדקסים סופיים מדויקים).';
+  chaptersNote.textContent = pluginMode
+    ? 'לחיצה על שורת פרק קופצת לתחילתו בתצוגה.'
+    : 'הספירה לפי פרק מבוססת על ממצאי הפלט העצמאיים (אינדקסים סופיים מדויקים).';
   chaptersSec.appendChild(chaptersNote);
   root.appendChild(chaptersSec);
 
@@ -284,7 +302,8 @@ function buildTestingTab(doc, opts) {
   const traceMeta = doc.createElement('div');
   traceMeta.className = 'testing-summary';
   traceSec.appendChild(traceMeta);
-  root.appendChild(traceSec);
+  // **תוסף אוצריא:** מסלול המנוע (trace) — כלי בדיקת תוכנה; אינו מוצג בתוסף.
+  if (!pluginMode) root.appendChild(traceSec);
 
   let traceEvents = [];
   function renderTrace() {
@@ -315,7 +334,7 @@ function buildTestingTab(doc, opts) {
   const covSec = doc.createElement('div');
   covSec.className = 'testing-section';
   const covHead = doc.createElement('h3');
-  covHead.textContent = 'לוח כיסוי ואבחון';
+  covHead.textContent = pluginMode ? 'סיכום בדיקת המסמך' : 'לוח כיסוי ואבחון';
   covSec.appendChild(covHead);
   const covGrid = doc.createElement('div');
   covGrid.className = 'coverage-grid';
@@ -342,21 +361,23 @@ function buildTestingTab(doc, opts) {
     chapters = deriveChapters(pmPages);
     renderChapters();
 
-    // שלבי המסלול הקיימים → בורר
+    // שלבי המסלול הקיימים → בורר (**תוסף אוצריא:** עדכון ה-trace רק מחוץ לתוסף)
     traceEvents = (serializedResult.trace && serializedResult.trace.events) || [];
-    const stages = [...new Set(traceEvents.map(e => e.stage))];
-    stageSel.textContent = '';
-    {
-      const o = doc.createElement('option');
-      o.setAttribute('value', ''); o.textContent = 'כל השלבים';
-      stageSel.appendChild(o);
+    if (!pluginMode) {
+      const stages = [...new Set(traceEvents.map(e => e.stage))];
+      stageSel.textContent = '';
+      {
+        const o = doc.createElement('option');
+        o.setAttribute('value', ''); o.textContent = 'כל השלבים';
+        stageSel.appendChild(o);
+      }
+      for (const s of stages) {
+        const o = doc.createElement('option');
+        o.setAttribute('value', s); o.textContent = s;
+        stageSel.appendChild(o);
+      }
+      renderTrace();
     }
-    for (const s of stages) {
-      const o = doc.createElement('option');
-      o.setAttribute('value', s); o.textContent = s;
-      stageSel.appendChild(o);
-    }
-    renderTrace();
 
     // ---- לוח הכיסוי: סיווג מפורש לכל עמוד (evaluated / excluded+reason) ----
     // **9c.3:** המקור הקנוני לפי הפרופיל — עמודי ה-PageModel במאוחד
@@ -391,21 +412,29 @@ function buildTestingTab(doc, opts) {
     };
     addCard('סה"כ עמודים', String(pages.length));
     addCard('עמודי גוף נבדקו', String(inScope), 'ok');
-    addCard('עמודים מבניים (פטורים בסיבה)', String(structural), 'muted');
+    addCard(pluginMode ? 'עמודים מבניים (שער/תוכן/הערות)' : 'עמודים מבניים (פטורים בסיבה)', String(structural), 'muted');
     addCard('עמודי גוף נקיים ממצאים', String(Math.max(0, cleanInScope)), 'ok');
     const severeCount = findings.filter(f => f.severity === 'severe').length;
     addCard('ממצאים (מתוכם חמורים)', `${findings.length} (${severeCount})`, severeCount ? 'err' : 'ok');
-    addCard('אירועי מסלול שנשמטו', String(serializedResult.droppedEvents != null ? serializedResult.droppedEvents : 0),
-      serializedResult.droppedEvents === 0 ? 'ok' : 'err');
-    addCard('דטרמיניסטיות (hash)', serializedResult.deterministic ? 'אומת' : 'נכשל!', serializedResult.deterministic ? 'ok' : 'err');
-    addCard('שימור תוכן', serializedResult.contentPreserved ? 'שלם' : 'חריגה!', serializedResult.contentPreserved ? 'ok' : 'err');
-    addCard('ניטרליות גיאומטריה (CP4==CP5)', serializedResult.geometryNeutralVerified ? 'אומתה' : 'נכשלה!', serializedResult.geometryNeutralVerified ? 'ok' : 'err');
+    if (pluginMode) {
+      // **תוסף אוצריא:** כרטיס שלמות הטקסט למשתמש הקצה (בלי כרטיסי בדיקת התוכנה:
+      // אירועי מסלול/דטרמיניסטיות/CP4==CP5 ובלי שורת מחזור חיים).
+      addCard('שלמות הטקסט', serializedResult.contentPreserved ? 'שלם' : 'חריגה!', serializedResult.contentPreserved ? 'ok' : 'err');
+    } else {
+      addCard('אירועי מסלול שנשמטו', String(serializedResult.droppedEvents != null ? serializedResult.droppedEvents : 0),
+        serializedResult.droppedEvents === 0 ? 'ok' : 'err');
+      addCard('דטרמיניסטיות (hash)', serializedResult.deterministic ? 'אומת' : 'נכשל!', serializedResult.deterministic ? 'ok' : 'err');
+      addCard('שימור תוכן', serializedResult.contentPreserved ? 'שלם' : 'חריגה!', serializedResult.contentPreserved ? 'ok' : 'err');
+      addCard('ניטרליות גיאומטריה (CP4==CP5)', serializedResult.geometryNeutralVerified ? 'אומתה' : 'נכשלה!', serializedResult.geometryNeutralVerified ? 'ok' : 'err');
+    }
 
-    // מחזור חיים (lifecycle) — ספירה לפי מצב
-    const life = doc.createElement('div');
-    life.className = 'coverage-lifecycle';
-    life.textContent = 'מחזור חיים: ' + (Object.entries(lifecycle).map(([k, v]) => `${STATUS_HE[k] || k}: ${v}`).join(' · ') || 'אין ממצאים');
-    covGrid.appendChild(life);
+    // מחזור חיים (lifecycle) — ספירה לפי מצב (**תוסף אוצריא:** לא מוצג בתוסף)
+    if (!pluginMode) {
+      const life = doc.createElement('div');
+      life.className = 'coverage-lifecycle';
+      life.textContent = 'מחזור חיים: ' + (Object.entries(lifecycle).map(([k, v]) => `${STATUS_HE[k] || k}: ${v}`).join(' · ') || 'אין ממצאים');
+      covGrid.appendChild(life);
+    }
 
     // פירוט פטורים — שקיפות מלאה (שיעור 17/18: אין "כיסוי מלא" בלי הסבר)
     if (structuralReasons.length) {
@@ -463,18 +492,26 @@ function buildTestingTab(doc, opts) {
     const severe = all.filter(f => f.severity === 'severe').length;
     const medium = all.filter(f => f.severity === 'medium').length;
     const gen = new Date().toISOString().slice(0, 19).replace('T', ' ');
+    // **תוסף אוצריא:** דוח נקי — בלי hash פריסה, בלי עמודות מקור/מזהה ובלי הערת
+    // ה-ledger; מחוץ לאוצריא — הדוח המלא כמו קודם.
     const rows = all.map(f => `<tr><td>${esc(f.kindHe || f.kind)}</td>` +
       `<td><span class="sev ${esc(f.severity)}">${esc(sevLabel(f.severity))}</span></td>` +
       `<td>${f.page != null ? f.page + 1 : '—'}</td><td>${esc(STATUS_HE[f.status] || f.status || '—')}</td>` +
-      `<td>${esc(f.source === 'output' ? 'פלט' : 'מנוע')}</td><td dir="ltr">${esc(f.id)}</td></tr>`).join('\n');
+      (pluginMode ? '' : `<td>${esc(f.source === 'output' ? 'פלט' : 'מנוע')}</td><td dir="ltr">${esc(f.id)}</td>`) + `</tr>`).join('\n');
     const chRows = chapters.map(ch => {
       const inRange = findings.filter(f => f.source === 'output' && f.page != null && f.page >= ch.startPage && f.page <= ch.endPage);
       return `<tr><td>${esc(ch.title)}</td><td>${ch.startPage + 1}–${ch.endPage + 1}</td>` +
         `<td>${inRange.filter(f => f.severity === 'severe').length}</td><td>${inRange.filter(f => f.severity === 'medium').length}</td></tr>`;
     }).join('\n');
+    const titleTag = pluginMode
+      ? 'דוח בדיקת מסמך'
+      : `דוח ממצאי בדיקה — מעמד ${esc(lastResult && lastResult.layoutHash ? lastResult.layoutHash.slice(0, 8) : '')}`;
+    const findingsHead = pluginMode
+      ? '<tr><th>סוג</th><th>חומרה</th><th>עמוד</th><th>מצב</th></tr>'
+      : '<tr><th>סוג</th><th>חומרה</th><th>עמוד</th><th>מצב</th><th>מקור</th><th>מזהה</th></tr>';
     const html = `<!DOCTYPE html>
 <html lang="he" dir="rtl"><head><meta charset="utf-8">
-<title>דוח ממצאי בדיקה — מעמד ${esc(lastResult && lastResult.layoutHash ? lastResult.layoutHash.slice(0, 8) : '')}</title>
+<title>${titleTag}</title>
 <style>
 body{font-family:'Segoe UI',Arial,sans-serif;direction:rtl;margin:24px;color:#222;background:#fdfcf9}
 h1{font-size:1.2rem} h2{font-size:1rem;margin-top:24px}
@@ -487,16 +524,22 @@ th{background:#f2efe9}
 .sev.diagnostic{background:#eee;color:#666}
 .meta{color:#666;font-size:.8rem}
 </style></head><body>
-<h1>דוח ממצאי בדיקה</h1>
+<h1>דוח בדיקת מסמך</h1>
 <p class="meta">נוצר: ${esc(gen)} · עמודים: ${esc(String((lastResult && lastResult.pages ? lastResult.pages.length : (pmPages ? pmPages.length : 0))))} ·
 שימור תוכן: ${esc(lastResult && lastResult.contentPreserved ? 'שלם' : 'חריגה')} ·
 ממצאים מוצגים: ${all.length} (חמור ${severe}, בינוני ${medium})</p>
 <h2>מעקב לפי פרק</h2>
 <table><thead><tr><th>פרק</th><th>עמודים</th><th>חמור (פלט)</th><th>בינוני (פלט)</th></tr></thead><tbody>${chRows}</tbody></table>
 <h2>ממצאים</h2>
-<table><thead><tr><th>סוג</th><th>חומרה</th><th>עמוד</th><th>מצב</th><th>מקור</th><th>מזהה</th></tr></thead><tbody>${rows}</tbody></table>
-<p class="meta">מקור «מנוע» — מה-ledger (עמודי מתכנן). מקור «פלט» — ניתוח עצמאי של הפלט הסופי (אינדקסים מדויקים).</p>
+<table><thead>${findingsHead}</thead><tbody>${rows}</tbody></table>
+${pluginMode ? '' : '<p class="meta">מקור «מנוע» — מה-ledger (עמודי מתכנן). מקור «פלט» — ניתוח עצמאי של הפלט הסופי (אינדקסים מדויקים).</p>'}
 </body></html>`;
+    // **תוסף אוצריא:** ההורדה עוברת דרך opts.onDownloadReportHtml (otzaria.saveFile)
+    // כשקיים; אחרת — הורדת ה-Blob הקיימת ללא שינוי.
+    if (typeof opts.onDownloadReportHtml === 'function') {
+      opts.onDownloadReportHtml(pluginMode ? 'דוח-בדיקת-מסמך.html' : 'דוח-ממצאי-בדיקה.html', html);
+      return;
+    }
     const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = doc.createElement('a');
@@ -512,7 +555,9 @@ th{background:#f2efe9}
   recsWrap.className = 'recommendations';
   recsWrap.setAttribute('aria-label', 'המלצות עריכה עם הוכחה');
   const recsTitle = doc.createElement('h3');
-  recsTitle.textContent = 'המלצות עריכה (עם הוכחת reflow חיה — בלי הוכחה לא מוצג)';
+  recsTitle.textContent = pluginMode
+    ? 'המלצות עריכה לשיפור העימוד'
+    : 'המלצות עריכה (עם הוכחת reflow חיה — בלי הוכחה לא מוצג)';
   recsWrap.appendChild(recsTitle);
 
   const recsControls = doc.createElement('div');
@@ -643,7 +688,10 @@ th{background:#f2efe9}
 
       const proof = doc.createElement('div');
       proof.className = 'recommendation-proof';
-      proof.textContent = `✓ הוכחה: ${rec.proof.beforeHash.slice(0, 12)}… → ${rec.proof.afterHash.slice(0, 12)}… · הממצא ${rec.proof.removedFinding} הוסר · ממצאים חדשים: 0 · עמודים ${rec.proof.pagesBefore}→${rec.proof.pagesAfter}`;
+      // **תוסף אוצריא:** הוכחה נקייה בלי 12 תווי hash גולמיים (ז'רגון פיתוח).
+      proof.textContent = pluginMode
+        ? `✓ נבדק בעימוד חוזר · הממצא הוסר · ממצאים חדשים: 0 · עמודים ${rec.proof.pagesBefore}→${rec.proof.pagesAfter}`
+        : `✓ הוכחה: ${rec.proof.beforeHash.slice(0, 12)}… → ${rec.proof.afterHash.slice(0, 12)}… · הממצא ${rec.proof.removedFinding} הוסר · ממצאים חדשים: 0 · עמודים ${rec.proof.pagesBefore}→${rec.proof.pagesAfter}`;
       card.appendChild(proof);
 
       const apply = doc.createElement('button');

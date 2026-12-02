@@ -14,6 +14,12 @@ function buildStatusStrip(doc, opts) {
   const root = doc.createElement('div');
   root.className = 'status-strip';
   root.setAttribute('role', 'status');
+  // **תוסף אוצריא (2026-12-02):** במצב תוסף מוצגים למשתמש הקצה רק הצ'יפים
+  // השימושיים; 4 צ'יפי בדיקת התוכנה (פרופיל/נתק/runinfo/אבחון) אינם מוצמדים
+  // ל-root — אך נשארים בזיכרון כדי שכל המתודות (setBranchProfile/setOffline/
+  // setRunInfo/setDiagnostics) ימשיכו להיות בטוחות ולא יזרקו שגיאה.
+  // מחוץ לאוצריא — התנהגות זהה ב-100% לקודם.
+  const pluginMode = !!(opts && opts.pluginMode);
 
   // ---- צ'יפ פרופיל ענף preview (engine/legacy-parity-preview-20261119) ----
   // מזהה בעין אנושית איזה מנוע רץ בענף זה + commit — כדי שאף אחד לא יטעה
@@ -22,8 +28,7 @@ function buildStatusStrip(doc, opts) {
   const profileChip = doc.createElement('span');
   profileChip.className = 'chip chip--profile';
   profileChip.style.display = 'none';
-  root.appendChild(profileChip);
-
+  if (!pluginMode) root.appendChild(profileChip);
 
   // ---- מצב מנוע + התקדמות ----
   const engine = doc.createElement('span');
@@ -104,7 +109,13 @@ function buildStatusStrip(doc, opts) {
   notice.textContent = '';
   let noticeTimer = null;
 
-  for (const el of [engine, progress, pending, bolt, cancelBtn, offline, fonts, pages, runInfo, diag, notice]) root.appendChild(el);
+  // **תוסף אוצריא:** במצב תוסף מוצמדים ל-root רק הצ'יפים למשתמש. צ'יפי בדיקת
+  // התוכנה (offline/runInfo/diag) נשארים מנותקים — המתודות שלהם בטוחות.
+  if (pluginMode) {
+    for (const el of [engine, progress, pending, bolt, cancelBtn, fonts, pages, notice]) root.appendChild(el);
+  } else {
+    for (const el of [engine, progress, pending, bolt, cancelBtn, offline, fonts, pages, runInfo, diag, notice]) root.appendChild(el);
+  }
 
   return {
     root, bolt, cancelBtn,

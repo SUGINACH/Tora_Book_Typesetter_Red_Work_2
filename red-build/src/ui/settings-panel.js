@@ -12,6 +12,19 @@
 
 const { BINDINGS, PANELS } = require('./bindings.generated');
 
+/** **תוסף אוצריא (2026-12-02):** 6 הגדרות הפיתוח של פאנל «מתקדם/מנוע» אינן
+ * מרונדרות במצב תוסף (בדיקת תוכנה: trace/אבחון/סנאפשוטים/שומר נתק/מסמך
+ * פתיחה/מימוש מדידה) — הן אינן מופיעות בחיפוש, בספירה וב-refreshValues
+ * (בטוח 100%). מחוץ לאוצריא — כל 328 הפקדים כמו קודם. */
+const PLUGIN_HIDDEN_SETTING_IDS = new Set([
+  'trace-verbosity',
+  'diagnostics-enabled',
+  'audit-stage-snapshots',
+  'offline-guard',
+  'editor-startup',
+  'measure-impl'
+]);
+
 /** **S6.2:** בוררי העיצובים החיים (מיוזרשים ב-refreshValues — כך הבחירה
  * הפעילה אחרי אתחול/טעינת ערכה מוצגת בבוררים גם כשנבנו מוקדם יותר). */
 let imudPickerSelects = []; // [{ pick, sel }]
@@ -66,7 +79,9 @@ function buildControl(doc, b, value, onChange) {
     // **03.11:** כשקטלוג IMUD נטען — 443 המשפחות המוטמעות בכל בוררי הגופנים.
     // **EXT-14 (05.11):** הקטלוג המורחב (1,315 משפחות המקור) מוצג אף הוא — עם
     // סימון ברור "(קטלוג — לא מוטמע)": בחירתו תדווח במפורש ותיפול לגופן מערכת.
-    const raw = fontCatalogFamilies || KNOWN_FONTS;
+    // **תוסף אוצריא:** מערך קטלוג (אפילו ריק — רק גופנים מקומיים) גובר על רשימת
+    // הברירות; null (טרם נטען) — רשימת הבסיס כמו קודם.
+    const raw = Array.isArray(fontCatalogFamilies) ? fontCatalogFamilies : KNOWN_FONTS;
     const entries = raw.map((f) => (typeof f === 'string' ? { value: f, label: f } : f));
     const values = entries.map((e) => e.value);
     el = doc.createElement('select');
@@ -261,7 +276,12 @@ function buildSettingsTab(doc, opts) {
     header.type = 'button';
     header.className = 'acc-header';
     header.setAttribute('aria-expanded', 'false');
-    const items = p.kind === 'settings' ? (byPanel.get(p.label) || []) : [];
+    // **תוסף אוצריא:** סינון 6 הגדרות הפיתוח במצב תוסף — הן אינן מרונדרות ואינן
+    // נספרות (פאנל מתקדם/מנוע הופך ל-(5) באופן אוטומטי). מחוץ לאוצריא — הכל כמו קודם.
+    const rawItems = p.kind === 'settings' ? (byPanel.get(p.label) || []) : [];
+    const items = (opts.pluginMode && p.kind === 'settings')
+      ? rawItems.filter(b => !PLUGIN_HIDDEN_SETTING_IDS.has(b.id))
+      : rawItems;
     const title = doc.createElement('span');
     title.className = 'acc-title';
     title.textContent = `${p.label}${items.length ? ` (${items.length})` : ''}`;
@@ -280,9 +300,15 @@ function buildSettingsTab(doc, opts) {
       // + כפתור ברירות המחדל המקוריות (default_settings.json מלא 264 מפתחות).
       const info = doc.createElement('p');
       info.className = 'action-info';
-      info.textContent = p.key === 'BUILDER'
-        ? 'ספריית הפרויקט המקורי: 32 שערים ראשיים, 27 משנה, 27 אחוריים, 302 עיטורי למעלה-למטה, 302 עיטורי צד, 323 מפרידים וערכות סגנון (תלמוד/פרשנות/קונטרס). הגופנים (427 משפחות מוטמעות) נגישים בבוררי הגופנים בפאנלים "טיפוגרפיה" ו"כותרות 0–7". הבחירה נשמרת כהפניית imud: ומופעלת בעימוד.'
-        : 'ייבוא תוספים — עמודים מותאמים, סגנונות טקסט ותמונות (JSON). מנוע ההרחבות המלא נבנה ב־S11; הכניסה נעולה בהתאם.';
+      // **תוסף אוצריא:** במצב תוסף (או כשאין גופנים מוטמעים כלל) אין לטעון
+      // «427 משפחות מוטמעות» — ההנחיה: לוח הגופנים המקומיים שבראש הלשונית.
+      const noEmbedded = opts.pluginMode
+        || (opts.imudLibrary && typeof opts.imudLibrary.hasEmbeddedFonts === 'function' && !opts.imudLibrary.hasEmbeddedFonts());
+      info.textContent = (p.key === 'BUILDER' && noEmbedded)
+        ? 'לטעינת גופנים עבריים יש להשתמש בלוח «גופנים מקומיים» שבראש לשונית ההגדרות (קובצי TTF מהמחשב או מגופני המערכת).'
+        : p.key === 'BUILDER'
+          ? 'ספריית הפרויקט המקורי: 32 שערים ראשיים, 27 משנה, 27 אחוריים, 302 עיטורי למעלה-למטה, 302 עיטורי צד, 323 מפרידים וערכות סגנון (תלמוד/פרשנות/קונטרס). הגופנים (427 משפחות מוטמעות) נגישים בבוררי הגופנים בפאנלים "טיפוגרפיה" ו"כותרות 0–7". הבחירה נשמרת כהפניית imud: ומופעלת בעימוד.'
+          : 'ייבוא תוספים — עמודים מותאמים, סגנונות טקסט ותמונות (JSON). מנוע ההרחבות המלא נבנה ב־S11; הכניסה נעולה בהתאם.';
       body.appendChild(info);
       if (p.key === 'BUILDER' && opts.imudLibrary) {
         body.appendChild(buildImudPicker(doc, opts));
@@ -405,9 +431,10 @@ function buildSettingsTab(doc, opts) {
   }
 
   /** **03.11 (EXT-14):** עדכון קטלוג הפונטים (439 משפחות IMUD) — בוררי הגופנים
-   * נבנים מחדש עם הקטלוג המלא, בשימור הערך הנוכחי. */
+   * נבנים מחדש עם הקטלוג המלא, בשימור הערך הנוכחי.
+   * **תוסף אוצריא:** מערך ריק ([]) תקף — מנקה את הבוררים לגופנים המקומיים בלבד. */
   function refreshFontCatalog(families) {
-    if (!Array.isArray(families) || !families.length) return;
+    if (!Array.isArray(families)) return;
     fontCatalogFamilies = families.slice();
     const settings = getSettings();
     for (const fr of fieldRows) {
@@ -421,7 +448,32 @@ function buildSettingsTab(doc, opts) {
     }
   }
 
-  root.appendChild(Object.assign(doc.createElement('div'), { className: 'settings-count', textContent: `${BINDINGS.length} הגדרות ב־${PANELS.length} פאנלים` }));
+  // **תוסף אוצריא:** הספירה מהשורות שרונדרו בפועל (בתוסף 322 — 6 הגדרות הפיתוח
+  // סוננו); מחוץ לאוצריא — כל BINDINGS.length כמו קודם.
+  root.appendChild(Object.assign(doc.createElement('div'), { className: 'settings-count', textContent: `${fieldRows.length} הגדרות ב־${PANELS.length} פאנלים` }));
+
+  // ---- **תוסף אוצריא:** באנר גופנים מקומיים בלוח ההגדרות (סנכרון מ-app-shell) ----
+  let localFontsPromptRow = null;
+  function setLocalFontsPrompt(show) {
+    if (!localFontsPromptRow) {
+      localFontsPromptRow = doc.createElement('div');
+      localFontsPromptRow.className = 'local-fonts-banner';
+      localFontsPromptRow.setAttribute('role', 'status');
+      root.insertBefore(localFontsPromptRow, root.firstChild);
+    }
+    localFontsPromptRow.hidden = !show;
+    localFontsPromptRow.textContent = show
+      ? 'למדידת אמת וייצוא PDF — טענו קובץ גופן TTF בלוח «גופנים מקומיים» שלמטה.'
+      : '';
+  }
+  /** פתיחת לוח הגופנים המקומיים (מהמדריך/מהבאנר) וגלילה אליו. */
+  function openLocalFontsPanel() {
+    const lf = root.querySelector ? root.querySelector('.local-fonts-panel') : null;
+    if (!lf) return false;
+    if (lf.setAttribute) lf.setAttribute('open', 'true');
+    if (typeof lf.scrollIntoView === 'function') lf.scrollIntoView({ block: 'start' });
+    return true;
+  }
 
   // ---- **T8.3 (30.11 — AC-U4):** פאנל מגבלות ידועות — מוצג בממשק לפני כל
   // השמטה/נפילה (מסמך המטרה §8: מגבלה מותרת רק אם מוצגת ומתועדת). מקור
@@ -461,7 +513,7 @@ function buildSettingsTab(doc, opts) {
   lim.appendChild(limBody);
   root.appendChild(lim);
 
-  return { root, refreshValues, refreshFontCatalog, searchInput: search, getSearchHits: () => searchHits };
+  return { root, refreshValues, refreshFontCatalog, searchInput: search, getSearchHits: () => searchHits, setLocalFontsPrompt, openLocalFontsPanel };
 }
 
 /** **03.11 (EXT-14):** בורר עיצובי IMUD — שערים/עיטורים/מפרידים + ברירות המקור.

@@ -99,6 +99,17 @@ const ATTR_MAP = {
   motion: 'data-ui-motion'
 };
 
+/** **תוסף אוצריא (2026-12-02):** פריסט הסנכרון — צבעי M3 ומצב בהיר/כהה
+ * מסונכרנים אוטומטית מאוצריא (plugin.boot + theme.changed). מוצג בראש המגירה
+ * רק במצב תוסף (otzariaMode) — מחוץ לאוצריא הרשימה נשארת כמו שהיא. */
+const OTZARIA_SYNC_PRESET = {
+  id: 'otzaria-sync',
+  label: 'ערכת אוצריא',
+  desc: 'צבעים ומצב בהיר/כהה מסונכרנים אוטומטית מאוצריא',
+  swatch: ['var(--otz-surface, #FFFBFE)', 'var(--otz-primary, #6750A4)', 'var(--otz-secondary, #625B71)'],
+  values: { ...DEFAULT_APPEARANCE, vibe: 'otzaria', mode: 'light' }
+};
+
 const APPEARANCE_PRESETS = [
   {
     id: 'editorial-warm',
@@ -157,7 +168,8 @@ const SCHEMA_SECTIONS = [
         ['editorial', 'הוצאה תורנית מודרנית (חמים)'],
         ['linear', 'סטודיו הייטקי מדויק (נקי)'],
         ['indesign', 'תחנת עבודה לדפוס (ניטרלי)'],
-        ['hybrid', 'שילוב (בר מותג חמים + פאנלים נקיים)']
+        ['hybrid', 'שילוב (בר מותג חמים + פאנלים נקיים)'],
+        ['otzaria', 'ערכת אוצריא (מסונכרן אוטומטית)']
       ]},
       { key: 'brand', label: '2. חיבור לצבעי הלוגו', type: 'segmented', options: [
         ['full', 'מלא והרמוני'],
@@ -435,6 +447,15 @@ function loadSavedConfig() {
   }
 }
 
+/** **תוסף אוצריא:** האם יש העדפת מראה שמורה אצל המשתמש (localStorage) —
+ * אתחול ראשון בתוסף (אין ערך שמור) ⇒ ברירת המחדל היא ערכת אוצריא. */
+function hasSavedConfig() {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return false;
+    return window.localStorage.getItem(APPEARANCE_STORAGE_KEY) != null;
+  } catch (e) { return false; }
+}
+
 function saveConfig(cfg) {
   try {
     if (typeof window !== 'undefined' && window.localStorage) {
@@ -451,8 +472,26 @@ function saveConfig(cfg) {
 function createAppearanceManager(doc, opts = {}) {
   const appRoot = opts.appRoot;
   const onChange = typeof opts.onChange === 'function' ? opts.onChange : null;
+  // **תוסף אוצריא:** otzariaMode — הפריסט וברירת המחדל של אוצריא בראש הרשימה;
+  // מחוץ לאוצריא (!otzariaMode) הכל זהה לחלוטין לקודם (editorial).
+  const otzariaMode = !!opts.otzariaMode;
+  const storageAdapter = (opts.storageAdapter && typeof opts.storageAdapter.save === 'function') ? opts.storageAdapter : null;
   let config = loadSavedConfig();
+  if (otzariaMode && !hasSavedConfig()) {
+    config = { ...config, vibe: 'otzaria' }; // אתחול ראשון בתוסף — ערכת אוצריא
+  }
+  const presetsList = otzariaMode
+    ? [{ ...OTZARIA_SYNC_PRESET, values: { ...DEFAULT_APPEARANCE, vibe: 'otzaria', mode: config.mode } }, ...APPEARANCE_PRESETS]
+    : APPEARANCE_PRESETS;
   let isOpen = false;
+
+  /** שמירה: localStorage + (במצב אוצריא) גם אחסון התוסף דרך המתאם. */
+  const persistCfg = (cfg) => {
+    saveConfig(cfg);
+    if (storageAdapter) {
+      try { storageAdapter.save(cfg); } catch (e) { /* אחסון התוסף חסום — המראה נשמר מקומית */ }
+    }
+  };
 
   // מפת בקרי המגירה לסנכרון דו-כיווני (פריסט / איפוס / ייבוא)
   const controlSyncers = new Map();
@@ -490,27 +529,27 @@ function createAppearanceManager(doc, opts = {}) {
     if (config[key] === value) return true;
     config = { ...config, [key]: value };
     applyToDom();
-    saveConfig(config);
+    persistCfg(config);
     syncControls();
     if (onChange) onChange(key, { ...config });
     return true;
   }
 
   function applyPreset(presetId) {
-    const p = APPEARANCE_PRESETS.find((x) => x.id === presetId);
+    const p = presetsList.find((x) => x.id === presetId);
     if (!p) return false;
     config = sanitizeConfig(p.values);
     applyToDom();
-    saveConfig(config);
+    persistCfg(config);
     syncControls();
     if (onChange) onChange(null, { ...config });
     return true;
   }
 
   function reset() {
-    config = { ...DEFAULT_APPEARANCE };
+    config = { ...DEFAULT_APPEARANCE, ...(otzariaMode ? { vibe: 'otzaria' } : {}) };
     applyToDom();
-    saveConfig(config);
+    persistCfg(config);
     syncControls();
     if (onChange) onChange(null, { ...config });
     return true;
@@ -528,10 +567,30 @@ function createAppearanceManager(doc, opts = {}) {
     }
     config = sanitizeConfig(raw);
     applyToDom();
-    saveConfig(config);
+    persistCfg(config);
     syncControls();
     if (onChange) onChange(null, { ...config });
     return { ...config };
+  }
+
+  /** **תוסף אוצריא:** החלת ערכים שנטענו א-סינכרונית מאחסון התוסף (storage.get)
+   * — דרך sanitizeConfig (הגנה מקלט לא תקין). החלה טהורה; לא כותבת חזרה. */
+  function hydrateConfig(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return false;
+    config = sanitizeConfig(raw);
+    applyToDom();
+    syncControls();
+    if (onChange) onChange(null, { ...config });
+    return true;
+  }
+
+  /** **תוסף אוצריא:** סנכרון מצב בהיר/כהה מהמארח — רק כשה-vibe הוא 'otzaria'
+   * (בחירה ידנית של המשתמש במצב אחר נשמרת ואינה נדרסת). */
+  function syncHostTheme(theme) {
+    if (!theme || config.vibe !== 'otzaria') return false;
+    const nextMode = theme.mode === 'dark' ? 'dark' : 'light';
+    if (config.mode === nextMode) return true;
+    return setOption('mode', nextMode);
   }
 
   // ---- לחצן הפתיחה בבר העליון ----
@@ -623,7 +682,7 @@ function createAppearanceManager(doc, opts = {}) {
 
   const presetsGrid = doc.createElement('div');
   presetsGrid.className = 'appearance-presets';
-  for (const p of APPEARANCE_PRESETS) {
+  for (const p of presetsList) {
     const card = doc.createElement('button');
     card.type = 'button';
     card.className = 'appearance-preset';
@@ -855,7 +914,9 @@ function createAppearanceManager(doc, opts = {}) {
     applyPreset,
     reset,
     exportJson,
-    importJson
+    importJson,
+    hydrateConfig,
+    syncHostTheme
   };
 }
 

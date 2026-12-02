@@ -7,3 +7,5 @@ package-lock.json
 # נשמרות ב-git רק לקורפוס הקטן (canonical) כדוגמת שחזור; השאר מחוץ לעץ.
 audits/parity-signature/*/signature-*.json
 !audits/parity-signature/canonical_corpus/signature-*.json
+# .otzplugin — תיקיית האריזה והחבילה (tools/build-otzaria-plugin.js) אינן נכנסות ל-git
+dist/

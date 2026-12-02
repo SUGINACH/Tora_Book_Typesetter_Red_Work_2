@@ -2120,6 +2120,382 @@ input.ctl[type="color"] {
 .appearance-status:empty { display: none; }
 
 /* ==========================================================================
+   11ב. תוסף אוצריא (2026-12-02) — ערכת M3, גופנים מקומיים, ייבוא מאוצריא, מדריך
+   מופיעים בסוף הקובץ — אחרי כללי המצב הכהה — כדי שהם לא יידרסו. כל הכללים
+   ממוקדים ל-UI בלבד; עמודי הספר (.preview-page/.page/.pmr-page) מבודדים
+   ולבנים כמו ב-PDF — אף כלל כאן אינו נוגע בהם.
+   ========================================================================== */
+
+/* ---- 11ב-1. ערכת אוצריא Material Design 3 (data-ui-vibe="otzaria") ----
+   מיפוי משתני המארח (--otz-*, מוצבים על .app ע"י otzaria-bridge.applyThemeVars)
+   למשתני ה-UI. נפילות-מחדל = ערכי M3 התקניים (baseline light). */
+.app[data-ui-vibe="otzaria"] {
+  --ui-bg: var(--otz-surface, #FFFBFE);
+  --ui-header-bg: var(--otz-surface-high, #E6E0E9);
+  --ui-panel: var(--otz-surface, #FFFBFE);
+  --ui-panel-2: color-mix(in srgb, var(--otz-secondary, #625B71) 8%, var(--otz-surface, #FFFBFE));
+  --ui-panel-3: var(--otz-surface-high, #E6E0E9);
+  --ui-ink: var(--otz-on-surface, #1C1B1F);
+  --ui-ink-2: color-mix(in srgb, var(--otz-on-surface, #1C1B1F) 82%, var(--otz-surface, #FFFBFE));
+  --ui-ink-dim: color-mix(in srgb, var(--otz-on-surface, #1C1B1F) 62%, var(--otz-surface, #FFFBFE));
+  --ui-border: var(--otz-outline-soft, rgba(121, 116, 126, 0.45));
+  --ui-border-strong: var(--otz-outline, #79747E);
+  --ui-input-bg: var(--otz-surface, #FFFBFE);
+  --ui-input-border: var(--otz-outline, #79747E);
+  --ui-primary: var(--otz-primary, #6750A4);
+  --ui-primary-hover: color-mix(in srgb, var(--otz-primary, #6750A4) 88%, var(--otz-on-primary, #FFFFFF));
+  --ui-primary-ink: var(--otz-on-primary, #FFFFFF);
+  --ui-gold: var(--otz-primary, #6750A4);
+  --ui-gold-ink: var(--otz-primary, #6750A4);
+  --ui-gold-soft: var(--otz-primary-subtle, rgba(103, 80, 164, 0.12));
+  --ui-focus: var(--otz-primary, #6750A4);
+  --ui-err: var(--otz-error, #B3261E);
+  --ui-err-bg: var(--otz-error-subtle, rgba(179, 38, 30, 0.14));
+  --ui-font: var(--otz-font-family, 'Assistant', system-ui, sans-serif);
+  --ui-heading-font: var(--otz-font-family, 'Assistant', system-ui, sans-serif);
+}
+/* מצב כהה של אוצריא: המארח מחליף את הערכים עצמם (--otz-*) — כאן רק כיוונוני
+   בהירות לרקע התצוגה ולצללים, והבטחת הקריאות של שולחן העמודים. */
+.app[data-ui-vibe="otzaria"][data-ui-mode="dark"] {
+  --ui-preview-bg: #141218;
+  --ui-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --ui-shadow-md: 0 4px 14px rgba(0, 0, 0, 0.45);
+  --ui-page-shadow: 0 0 0 1px rgba(255, 255, 255, 0.10), 0 6px 20px rgba(0, 0, 0, 0.55), 0 2px 6px rgba(0, 0, 0, 0.40);
+}
+.app[data-ui-vibe="otzaria"] .policy-row--heavy { border-inline-start-color: var(--ui-primary); }
+
+/* ---- 11ב-2. באנר גופנים מקומיים (D-05 — התוסף ללא גופנים ארוזים) ---- */
+.local-fonts-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 10px 0;
+  padding: 10px 14px;
+  background: var(--ui-gold-soft);
+  border: 1px solid var(--ui-gold);
+  border-radius: var(--ui-radius-sm);
+  color: var(--ui-ink);
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+.local-fonts-banner[hidden] { display: none; }
+.local-fonts-banner .btn { flex: 0 0 auto; }
+
+/* ---- 11ב-3. חלונית ייבוא מאוצריא ---- */
+.otzaria-import-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
+  z-index: 60;
+  visibility: hidden;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--ui-dur, 160ms) ease;
+}
+.otzaria-import-backdrop.open {
+  visibility: visible;
+  pointer-events: auto;
+  opacity: 1;
+}
+.otzaria-import-modal {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(720px, calc(100vw - 32px));
+  height: min(560px, calc(100vh - 48px));
+  background: var(--ui-panel);
+  color: var(--ui-ink);
+  border: 1px solid var(--ui-border-strong);
+  border-radius: var(--ui-radius-lg);
+  box-shadow: var(--ui-shadow-lg);
+  z-index: 61;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  font-family: var(--ui-font);
+  visibility: hidden;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--ui-dur, 160ms) ease;
+}
+.otzaria-import-modal.open {
+  visibility: visible;
+  pointer-events: auto;
+  opacity: 1;
+}
+.otz-imp-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 18px;
+  background: var(--ui-header-bg);
+  border-bottom: 1px solid var(--ui-border);
+}
+.otz-imp-title { font-size: 1rem; font-weight: 700; color: var(--ui-ink); margin: 0; }
+.otz-imp-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 10px 14px 0 14px;
+  border-bottom: 1px solid var(--ui-border);
+}
+.otz-imp-tab {
+  border: 1px solid transparent;
+  border-bottom: none;
+  background: transparent;
+  color: var(--ui-ink-dim);
+  padding: 7px 14px;
+  border-radius: var(--ui-radius-sm) var(--ui-radius-sm) 0 0;
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.otz-imp-tab:hover { color: var(--ui-ink); }
+.otz-imp-tab[aria-selected="true"] {
+  background: var(--ui-panel);
+  color: var(--ui-primary);
+  border-color: var(--ui-border);
+  position: relative;
+  top: 1px;
+}
+.otz-imp-body {
+  flex: 1 1 auto;
+  overflow: auto;
+  padding: 14px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.otz-imp-panel { display: none; flex-direction: column; gap: 12px; }
+.otz-imp-panel.active { display: flex; }
+.otz-imp-note {
+  font-size: 0.78rem;
+  color: var(--ui-ink-dim);
+  line-height: 1.55;
+  padding: 8px 10px;
+  background: var(--ui-panel-2);
+  border-radius: var(--ui-radius-sm);
+}
+.otz-imp-preview {
+  font-size: 0.85rem;
+  line-height: 1.6;
+  padding: 10px 12px;
+  background: var(--ui-input-bg);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-sm);
+  max-height: 180px;
+  overflow: auto;
+  white-space: pre-wrap;
+}
+.otz-imp-search {
+  display: flex;
+  gap: 8px;
+}
+.otz-imp-search input {
+  flex: 1 1 auto;
+  padding: 7px 10px;
+  font-family: inherit;
+  font-size: 0.85rem;
+  background: var(--ui-input-bg);
+  color: var(--ui-ink);
+  border: 1px solid var(--ui-input-border);
+  border-radius: var(--ui-radius-sm);
+}
+.otz-imp-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 220px;
+  overflow: auto;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-sm);
+  padding: 6px;
+}
+.otz-imp-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  text-align: start;
+  padding: 8px 10px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--ui-radius-sm);
+  color: var(--ui-ink);
+  font-family: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+.otz-imp-item:hover { background: var(--ui-panel-2); border-color: var(--ui-border); }
+.otz-imp-item[aria-current="true"] { background: var(--ui-gold-soft); border-color: var(--ui-primary); }
+.otz-imp-item .otz-imp-item-meta { color: var(--ui-ink-dim); font-size: 0.75rem; }
+.otz-imp-toc { padding-inline-start: 18px; display: flex; flex-direction: column; gap: 2px; }
+.otz-imp-toc label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.82rem;
+  color: var(--ui-ink);
+  padding: 3px 4px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.otz-imp-toc label:hover { background: var(--ui-panel-2); }
+.otz-imp-progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.8rem;
+  color: var(--ui-ink-2);
+}
+.otz-imp-progress progress {
+  flex: 1 1 auto;
+  height: 8px;
+  accent-color: var(--ui-primary);
+}
+.otz-imp-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 18px;
+  border-top: 1px solid var(--ui-border);
+  background: var(--ui-panel-2);
+}
+.otz-imp-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.otz-imp-actions label { font-size: 0.8rem; color: var(--ui-ink-2); display: flex; gap: 6px; align-items: center; }
+
+/* ---- 11ב-4. מסמך ההסבר בפתיחה (welcome-guide) ----
+   לעולם ללא המחלקה .preview-page — בידוד מספירת העמודים/זום/תצוגה כפולה. */
+.preview-pane { position: relative; }
+.welcome-guide {
+  direction: rtl;
+  max-width: 780px;
+  margin: 16px auto;
+  background: var(--ui-panel);
+  color: var(--ui-ink);
+  border: 1px solid var(--ui-border);
+  border-radius: 14px;
+  box-shadow: var(--ui-shadow-md);
+  padding: 28px 32px;
+  font-family: var(--ui-font);
+  font-size: 0.9rem;
+  line-height: 1.65;
+}
+.app[data-ui-mode="dark"] .welcome-guide { background: var(--ui-panel); color: var(--ui-ink); }
+.welcome-guide h1 {
+  font-size: 1.25rem;
+  margin: 0 0 6px 0;
+  color: var(--ui-primary);
+}
+.welcome-guide .wg-sub {
+  font-size: 0.8rem;
+  color: var(--ui-ink-dim);
+  margin: 0 0 18px 0;
+  padding-inline-start: 10px;
+  border-inline-start: 3px solid var(--ui-gold);
+}
+.welcome-guide h2 {
+  font-size: 1.02rem;
+  margin: 22px 0 8px 0;
+  color: var(--ui-ink);
+  border-bottom: 1px solid var(--ui-border);
+  padding-bottom: 4px;
+}
+.welcome-guide h3 { font-size: 0.92rem; margin: 14px 0 6px 0; color: var(--ui-ink-2); }
+.welcome-guide p { margin: 6px 0; }
+.welcome-guide ul { margin: 6px 0; padding-inline-start: 20px; }
+.welcome-guide li { margin: 3px 0; }
+.wg-steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+  margin: 12px 0;
+}
+.wg-step {
+  background: var(--ui-panel-2);
+  border: 1px solid var(--ui-border);
+  border-radius: 10px;
+  padding: 12px 14px;
+}
+.wg-step-title { font-weight: 700; color: var(--ui-primary); margin: 0 0 6px 0; font-size: 0.88rem; }
+.wg-step p { margin: 0; font-size: 0.8rem; color: var(--ui-ink-2); }
+.wg-actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0 4px 0; }
+.wg-actions .btn { font-size: 0.85rem; }
+.wg-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 10px;
+  margin: 10px 0;
+}
+.wg-card {
+  background: var(--ui-panel-2);
+  border: 1px solid var(--ui-border);
+  border-radius: 10px;
+  padding: 10px 14px;
+}
+.wg-card h4 { margin: 0 0 5px 0; font-size: 0.86rem; color: var(--ui-ink); }
+.wg-card p, .wg-card li { font-size: 0.78rem; color: var(--ui-ink-2); margin: 2px 0; }
+.wg-panels { display: grid; grid-template-columns: 1fr; gap: 8px; margin: 10px 0; }
+.wg-panels .wg-card { display: grid; grid-template-columns: 210px 1fr; gap: 10px; align-items: start; }
+.wg-panels .wg-card h4 { margin: 0; }
+@media (max-width: 640px) { .wg-panels .wg-card { grid-template-columns: 1fr; } }
+.wg-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.76rem;
+  direction: ltr;
+  display: inline-block;
+  background: var(--ui-panel-3);
+  border: 1px solid var(--ui-border);
+  border-radius: 5px;
+  padding: 1px 7px;
+  color: var(--ui-ink);
+}
+.wg-table { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 0.78rem; }
+.wg-table th, .wg-table td {
+  border: 1px solid var(--ui-border);
+  padding: 5px 9px;
+  text-align: start;
+  vertical-align: top;
+}
+.wg-table th { background: var(--ui-panel-2); font-weight: 700; }
+.welcome-guide-overlay {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  background: rgba(0, 0, 0, 0.55);
+  padding: 16px;
+  z-index: 40;
+  display: none;
+}
+.welcome-guide-overlay.open { display: block; }
+.wg-overlay-bar {
+  position: sticky;
+  top: 0;
+  display: flex;
+  justify-content: flex-start;
+  margin: 0 auto 8px auto;
+  max-width: 780px;
+  z-index: 1;
+}
+.wg-overlay-close {
+  background: var(--ui-panel);
+  color: var(--ui-ink);
+  border: 1px solid var(--ui-border-strong);
+  border-radius: var(--ui-radius-pill);
+  padding: 6px 16px;
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: var(--ui-shadow-md);
+}
+.wg-overlay-close:hover { background: var(--ui-panel-2); }
+
+/* ==========================================================================
    12. נגישות מיקוד מקלדת (ACCESSIBILITY.md)
    ========================================================================== */
 :focus-visible {

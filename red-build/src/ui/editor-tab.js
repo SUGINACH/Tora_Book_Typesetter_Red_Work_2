@@ -46,9 +46,43 @@ function buildEditorTab(doc, opts) {
   btnVl.setAttribute('aria-label', 'טעינת הקובץ הגדול — הספר המלא מקום בינה');
   btnVl.addEventListener('click', () => opts.onOpenVeryLongDocument && opts.onOpenVeryLongDocument());
   genBar.appendChild(btnGenFixed); genBar.appendChild(btnGenRandom); genBar.appendChild(btnVl);
-  root.appendChild(genBar);
+  // **Otzaria plugin (2026-12-02):** In plugin mode, the entire sample documents bar
+  // is not attached (fixed test document / random / large file — development tools only);
+  // the buttons remain in memory so that existing references are not broken. Outside of Otzaria —
+  // identical to before.
+  if (!opts.pluginMode) {
+    root.appendChild(genBar);
+  }
 
   // ---- אזור ההדבקה ----
+  // ---- באנר גופנים מקומיים (תוסף אוצריא — D-05: התוסף ללא גופנים ארוזים) ----
+  // מוסתר כברירת מחדל; נחשף דרך setLocalFontsPrompt מ-app-shell כשאין אף גופן
+  // (לא קטלוג, לא מקומי). F-06: הכפתור קורא ל-callback בלבד.
+  const localFontsBanner = doc.createElement('div');
+  localFontsBanner.className = 'local-fonts-banner';
+  localFontsBanner.setAttribute('role', 'status');
+  localFontsBanner.hidden = true;
+  root.appendChild(localFontsBanner);
+
+  /** הצגה/הסתרה של הבאנר + כפתור פעולה (פתיחת לוח הגופנים המקומיים). */
+  function setLocalFontsPrompt(show, onOpenLocalFonts) {
+    localFontsBanner.textContent = '';
+    localFontsBanner.hidden = !show;
+    if (!show) return;
+    const txt = doc.createElement('span');
+    txt.textContent = 'מצב גופנים מקומיים: למדידת אמת וייצוא PDF יש לטעון לפחות קובץ גופן TTF אחד מהמחשב או מגופני המערכת.';
+    localFontsBanner.appendChild(txt);
+    if (typeof onOpenLocalFonts === 'function') {
+      const btn = doc.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn';
+      btn.textContent = '📁 טען גופן TTF';
+      btn.setAttribute('aria-label', 'פתיחת לוח הגופנים המקומיים בלשונית ההגדרות');
+      btn.addEventListener('click', () => onOpenLocalFonts());
+      localFontsBanner.appendChild(btn);
+    }
+  }
+
   const area = doc.createElement('textarea');
   area.className = 'editor-area';
   area.setAttribute('aria-label', 'אזור הדבקת טקסט פשוט');
@@ -58,6 +92,19 @@ function buildEditorTab(doc, opts) {
   // ---- סרגל פעולות ----
   const bar = doc.createElement('div');
   bar.className = 'editor-bar';
+  // **תוסף אוצריא:** «📚 ייבוא מאוצריא» — בתחילת הסרגל (לפני TXT). F-06: הכפתור
+  // קורא ל-callback בלבד; חלונית הייבוא (otzaria-importer) והעברת הטקסט לעורך —
+  // ב-app-shell. מחוץ לאוצריא הכפתור לא נוצר כלל.
+  let btnOtzaria = null;
+  if (typeof opts.onOpenOtzariaImport === 'function') {
+    btnOtzaria = doc.createElement('button');
+    btnOtzaria.type = 'button'; btnOtzaria.className = 'btn btn--otzaria-import';
+    btnOtzaria.textContent = '📚 ייבוא מאוצריא';
+    btnOtzaria.setAttribute('aria-label', 'ייבוא טקסט מספרים או הערות באוצריא');
+    btnOtzaria.title = 'ייבוא קטע מהקורא הפעיל, ספר (שלם/פרקים/טווח תווים) או הערות אישיות — מספריית אוצריא';
+    btnOtzaria.addEventListener('click', () => opts.onOpenOtzariaImport());
+    bar.appendChild(btnOtzaria);
+  }
   const btnTxt = doc.createElement('button');
   btnTxt.type = 'button'; btnTxt.className = 'btn'; btnTxt.textContent = '📄 ייבוא TXT';
   btnTxt.setAttribute('aria-label', 'ייבוא קובץ טקסט');
@@ -282,7 +329,7 @@ function buildEditorTab(doc, opts) {
   }
 
   setText('');
-  return { root, setText, getText, setPageBreaks, updateCounters, setCaret, insertAtCursor, refreshBreakOverlay: scheduleOverlayRender, textarea: area, docxButton: btnDocx,
+  return { root, setText, getText, setPageBreaks, updateCounters, setCaret, insertAtCursor, refreshBreakOverlay: scheduleOverlayRender, textarea: area, docxButton: btnDocx, setLocalFontsPrompt,
     generateFixedButton: btnGenFixed, generateRandomButton: btnGenRandom };
 }
 
