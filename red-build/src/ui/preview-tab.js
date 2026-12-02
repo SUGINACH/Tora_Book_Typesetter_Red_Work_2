@@ -567,11 +567,13 @@ function buildPreviewTab(doc, opts) {
     pageIndicator.textContent = virtual.pages.length
       ? `עמוד 1 מתוך ${virtual.pages.length}${virtual.on ? ' (תצוגת חלון)' : ''}` : 'אין עמודים';
     if (keepView) {
-      // **S5.2 (7):** שחזור הזום והיעד שנשמרו לפני פינוי הקנבס (scrollToPage
-      // מעדכן גם את מחוון העמוד); רק מסמך חדש באמת מאפס ל-100% ולראש.
+      // **S5.2 (7) + D-184:** שחזור הזום והיעד שנשמרו לפני פינוי הקנבס (scrollToPage
+      // מעדכן גם את מחוון העמוד; קיטום לטווח העמודים החדש אם המסמך התקצר);
+      // רק מסמך חדש באמת מאפס ל-100% ולראש.
       setZoom(prevZoom != null ? prevZoom : 100);
-      if (anchor != null && anchor <= virtual.pages.length - 1) scrollToPage(anchor);
+      if (anchor != null && virtual.pages.length > 0) scrollToPage(Math.min(anchor, virtual.pages.length - 1));
     } else {
+      lastScrollTarget = null;
       setZoom(100);
     }
   }

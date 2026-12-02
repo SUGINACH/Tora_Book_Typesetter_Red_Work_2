@@ -258,6 +258,10 @@ function createApp(doc, opts = {}) {
       }
       // נכסי התמונה קודם — העימוד שאחרי ההחלה צריך אותם ב-resolver
       const assetsRes = setDocumentAssets(res.docAssets || []);
+      // **D-176 (BOOT-RACE-01):** סימון שפרויקט נפתח במפורש — מונע מברירות האתחול
+      // המאוחרות או משחזור localStorage לדרוס את הגדרות הפרויקט שנפתח.
+      userOpenedProject = true;
+      pendingResetView = true;
       // הגדרות: מיזוג מלא דרך project-io כבר בוצע ב-Worker; כאן החלה ישירה
       // (settings שהתקבלו כבר merged+migrated — mergeWithDefaults רץ שם)
       for (const [k, v] of Object.entries(res.settings || {})) settings[k] = v;
@@ -304,6 +308,8 @@ function createApp(doc, opts = {}) {
       return false;
     }
   }
+  let userOpenedProject = false; // **D-176 (BOOT-RACE-01)**
+  let pendingResetView = true;   // **D-184 (E-07-ZOOM-RESET):** איפוס זום/גלילה רק במסמך חדש באמת
   let caretMapObj = null;
   let lightDirty = false, heavyDirty = false;
   let typesetGen = 0; // **S5.2 (5):** דור עימוד — מונה תוצאות שהושלמו; חוזה: st.gen (אודיט חי בוחן שינוי)
@@ -344,6 +350,7 @@ function createApp(doc, opts = {}) {
    * גרסה ישנה או פורמט שהשתנה) מושמט **לבדו** ואינו מגיע למנוע; אין דחיית
    * המטען כולו ואין החלה שקטה של ערך פגום. ההשמטות מדווחות בגלוי (פס המצב). */
   function restorePersistedSettings() {
+    if (userOpenedProject) return { restored: 0, skipped: [], reason: 'project-already-opened' };
     if (!persist) return { restored: 0, skipped: [] };
     const diff = persist.load();
     if (!diff) return { restored: 0, skipped: [] };
@@ -513,6 +520,13 @@ function createApp(doc, opts = {}) {
    * @param {{source?:string, retypeset?:boolean}} [opts2] - panel: כן עימוד; boot: עימוד רק אם יש טקסט
    */
   async function applyLegacyDefaults(imported, opts2 = {}) {
+    // **D-176 (BOOT-RACE-01):** אם פרויקט נפתח כבר לפני סיום העלייה, אין לדרוס
+    // את הגדרותיו בברירות העלייה — נלכד רק בסיס האתחול ונטענים גופני הפרויקט.
+    if (opts2.source === 'boot' && userOpenedProject) {
+      if (settingsBaseline == null) settingsBaseline = { ...getDefaultSettings(), ...(imported || {}) };
+      await loadFontsForCurrentSettings();
+      return { applied: false, reason: 'project-already-opened' };
+    }
     // **F-07 (AC-X8 — «השינוי מוצהר לפני שהוא קורה»):** החלפת ערכת סגנון / ברירות
     // המקור מהלוח דורסת עד ~250 הגדרות. הגדרות שהמשתמש שינה בעצמו (שונות מבסיס
     // האתחול) ושהערכה תחליף — נמנות לפני ההחלה, ונדרש אישור (opts.confirmAction;
@@ -922,6 +936,7 @@ function createApp(doc, opts = {}) {
   /** פעולות מסמך מפורשות — הדבקה / ייבוא TXT / פתיחה. פעולה שלמה ⇒ עימוד מיידי. */
   function onDocumentAction(action, payload) {
     if (action === 'clear') {
+      pendingResetView = true;
       // **S6.0 (R8-M1 — ספר רפאים):** ביטול עימוד ממריץ לפני הניקוי —
       // בעבר תוצאה שהגיעה אחרי הניקוי "החייתה" את המסמך שנמחק (עמודים
       // מוצגים מול עורך ריק; ייצוא רץ על טקסט ריק).
@@ -947,6 +962,7 @@ function createApp(doc, opts = {}) {
       return;
     }
     if (action === 'paste' || action === 'import-txt' || action === 'open' || action === 'insert-text') {
+      if (action === 'open' || action === 'import-txt') pendingResetView = true;
       text = String(payload != null ? payload : '');
       // insert-text (D-121): הטקסט כבר הוזרק לעורך במקום הסמן — רק סנכרון.
       if (action !== 'insert-text') editor.setText(text);
@@ -1539,10 +1555,11 @@ function createApp(doc, opts = {}) {
     // זהות מקור (DocumentModel) — לא גיאומטריה; אין עימוד ואין מדידה כאן.
     const pages = canonicalPages();
     caretMapObj = buildCaretMap(text, result.tokens, pages);
-    // **פרוסה 3 (§2.1–§2.3):** התצוגה מחוברת ל-PageModel בפרופיל המאוחד —
-    // profile=unified כשהתוצאה ממנוע ה-DP ומודל קיים; legacy ממשיך ברנדרר
-    // הישן (מצב תעבור מפורש עד שלב 9). ברירת המחדל החיה אינה משתנה.
-    preview.setResult(result, settings, { pageModel: pageModelObj, profile: engineProfile });
+    // **פרוסה 3 (§2.1–§2.3) + D-184 (E-07-ZOOM-RESET):** התצוגה מחוברת ל-PageModel;
+    // שמירת זום ועוגן גלילה בעימוד חוזר (⚡) של אותו מסמך — איפוס ל-100% רק במסמך חדש באמת.
+    const keepView = !pendingResetView;
+    pendingResetView = false;
+    preview.setResult(result, settings, { keepView, pageModel: pageModelObj, profile: engineProfile });
     testing.setResult(result, { pageModel: pageModelObj, profile: engineProfile });
     scheduleBackgroundRecommendations(); // **B-01 (D-134):** תצוגה מיידית + חישוב ברקע/ידני בלי לחסום עימוד
     // מפת שבירות עמודים לעורך (⏎ — תצוגה בלבד, F-01) — מהמקור הקנוני (9c.3)
@@ -1760,6 +1777,7 @@ function createApp(doc, opts = {}) {
     scheduleLightRefresh, activateFinding, saveTemplateJson, loadTemplateJson, buildDebugJson,
     importDocxFile, applyRecommendation, // **S11:** ייבוא DOCX + החלת המלצות
     openProjectZipFile, // **29.11 (§7.4.1):** פתיחת פרויקט ZIP (מסמך+הגדרות+הרחבות+תמונות)
+    hasOpenedProject: () => userOpenedProject, // **D-176 (BOOT-RACE-01)**
     exportRequest: onExportRequest, // **S12:** ייצוא (html/pdf/zip) — קריאה בלבד
     refreshFontCatalog: (families) => { // **03.11 + ‏D-05:** הבוררים מקבלים את הספרייה המוטמעת + הגופנים המקומיים
       catalogFontFamilies = Array.isArray(families) ? families.slice() : [];

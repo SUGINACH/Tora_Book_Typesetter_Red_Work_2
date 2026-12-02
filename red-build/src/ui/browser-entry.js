@@ -236,11 +236,15 @@ function boot() {
       }
     } catch (e) { /* ספריית השערים לא זמינה — שערים טקסטואליים, מתועד */ }
     return app.applyLegacyDefaults(imported, { source: 'boot', retypeset: false })
-      .then(() => {
+      .then((res) => {
+        if (res && res.applied === false && res.reason === 'project-already-opened') return;
         // אישור גלוי שהאתחול הושלם (S6.2 תיקון D).
         app.status.setNotice('ברירות המחדל הוחלו — גופנים, שערים וכותרות.');
       });
   }).then(() => {
+    // **D-176 (BOOT-RACE-01):** אם המשתמש כבר פתח פרויקט ZIP לפני סיום העלייה,
+    // אין לדרוס את הגדרות הפרויקט בשחזור localStorage או בעימוד כפול.
+    if (typeof app.hasOpenedProject === 'function' && app.hasOpenedProject()) return;
     // **S6.1 (פער 2 — SRS §17.1):** אחרי החלת ברירות המחדל (הבסיס) — שחזור
     // ההפרש השמור של המשתמש (אם קיים) לפני עימוד האתחול. כך ברירות המחדל
     // מוחלות תמיד (כלל הברזל) ובחירות המשתמש שורדות ריענון (SRS §17.1).
@@ -249,6 +253,7 @@ function boot() {
       app.status.setNotice(`הוחלו ${restored.restored} הגדרות שמורות מהסשן הקודם.`);
     }
   }).then(() => {
+    if (typeof app.hasOpenedProject === 'function' && app.hasOpenedProject()) return;
     // **D-10 / X-20:** פתיחת העורך — empty (ברירת המחדל, כמו היום) או sample:
     // מסמך הבדיקה הקבוע נטען ומתעמד מיד בעלייה (פעולת מסמך מפורשת — נתיב F-06).
     if (String(app.getSettings()['editor-startup']) === 'sample' && !(app.getText() || '').trim()) {

@@ -223,7 +223,18 @@ function resolveFontForGrapheme(alias, requiredCodePoints, opts = {}) {
   // (font-unavailable-for-grapheme) — לא נפילה שקטה ולא השלמה חלקית.
   {
     const triedFontIds = new Set(fallbackChain.filter((e) => e.fontId != null).map((e) => String(e.fontId)));
-    for (const [sweepFontId, record] of _fonts) {
+    // **D-176 (LATIN-FALLBACK-DIV-01):** סריקת הרישום חייבת להיות בלתי-תלויה
+    // בסדר הטעינה (Node מול דפדפן) ובסדר הכינויים — מיון דטרמיניסטי לפי
+    // content-hash של הבתים (sourceHash) ושובר-שוויון לפי fontId (קוד-פוינט, ללא localeCompare).
+    const sortedEntries = [..._fonts.entries()].sort((a, b) => {
+      const ha = String((a[1] && a[1].sourceHash) || '');
+      const hb = String((b[1] && b[1].sourceHash) || '');
+      if (ha !== hb) return ha < hb ? -1 : 1;
+      const ia = String(a[0]);
+      const ib = String(b[0]);
+      return ia < ib ? -1 : (ia > ib ? 1 : 0);
+    });
+    for (const [sweepFontId, record] of sortedEntries) {
       if (triedFontIds.has(String(sweepFontId))) continue;
       const cmap = record.font && record.font.charToGlyph;
       const missing = codePoints.filter((codePoint) => {

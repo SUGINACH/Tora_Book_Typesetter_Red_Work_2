@@ -215,6 +215,13 @@ function appendShapedWord(span, wd, ml, doc, sctx) {
         const s6 = Math.round(scale * 1e6) / 1e6;
         path.setAttribute('transform', `translate(${px2(originX)} ${px2(originY)}) scale(${s6} ${-s6})`);
         path.setAttribute('fill', 'currentColor'); // צבע המילה מה-CSS של ה-span
+        if (wd.bold || ml.bold) {
+          const boldSizePt = wd.sizePt != null ? wd.sizePt : (ml.sizePt != null ? ml.sizePt : 12);
+          path.setAttribute('stroke', 'currentColor');
+          path.setAttribute('stroke-width', String(px2(boldSizePt * 0.025 * PT_TO_PX)));
+          path.setAttribute('stroke-linejoin', 'round');
+          path.setAttribute('vector-effect', 'non-scaling-stroke');
+        }
         svg.appendChild(path);
         painted++;
       }
@@ -295,6 +302,7 @@ function renderModelLine(ml, doc, relX, relY, sctx) {
     if (wd.mk && !wd.sg && wd.baselineY != null && ml.baselineY != null) span.style.top = `${px2(wd.baselineY - ml.baselineY)}px`;
     span.style.whiteSpace = 'pre';
     if (wd.sizePt != null) span.style.fontSize = `${px2(wd.sizePt * PT_TO_PX)}px`;
+    if (wd.bold) span.style.fontWeight = '700';
     const fam = familyOf(wd.fontKey);
     if (fam) span.style.fontFamily = fam;
     const col = nonBlack(wd.color);

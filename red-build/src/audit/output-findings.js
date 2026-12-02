@@ -126,7 +126,120 @@ function analyzeOutputFindings(plannerPages, pmPages) {
     if (marker) add('leftover-brackets', p.index, `p${p.index}:marker`, { markerPlaceholder: marker });
   }
 
+  // ---- 6. אימות גאומטרי עצמאי על ה-PageModel הסופי (D-171 / E-06-STALE-SEVERE) ----
+  for (const gf of analyzePageModelGeometry(pmPages)) {
+    findings.push(gf);
+  }
+
   return findings;
 }
 
-module.exports = { analyzeOutputFindings };
+/**
+ * **D-171 (E-06-STALE-SEVERE):** אימות גאומטרי עצמאי של ה-PageModel הסופי (סובלנות 1.5px —
+ * זהה ל-BOUNDS_TOLERANCE_PX ב-page-model.js):
+ * - containment: חריגת שורת טור מ-contentBox (אנכית), מגבולות הטור (אופקית), או פלישה למרזב ההערות.
+ * - fn-tail-overflow: גלישת הערת שוליים מחוץ לתחתית/ראשית contentBox.
+ * - fn-anchor-compromise: הערה (לא-המשך) המופיעה בעמוד מוקדם מעמוד תחילת פסקת העוגן שלה.
+ */
+function analyzePageModelGeometry(pmPages, tolPx = 1.5) {
+  const findings = [];
+  if (!Array.isArray(pmPages) || !pmPages.length) return findings;
+  const TOL = Number.isFinite(tolPx) ? tolPx : 1.5;
+  let n = 0;
+  const add = (kind, page, target, evidence) => {
+    const sev = severityOf(kind);
+    findings.push({
+      id: `out:${kind}@${target || ('p' + page)}#${++n}`,
+      kind, kindHe: GEOM_KIND_NAMES[kind] || kind,
+      severity: sev, severityHe: SEVERITY_HE[sev] || sev,
+      page: page != null ? page : null, target: target || null,
+      evidence: evidence || null, source: 'output'
+    });
+  };
+
+  // מיפוי העמוד הראשון של כל פסקת גוף (לזיהוי הערה שהקדימה את פסקת העוגן שלה)
+  const firstPageOfToken = new Map();
+  for (const p of pmPages) {
+    if (!p || !Array.isArray(p.lines)) continue;
+    for (const ln of p.lines) {
+      if (ln && ln.sourceTokenId != null) {
+        const k = String(ln.sourceTokenId);
+        if (!firstPageOfToken.has(k) || p.index < firstPageOfToken.get(k)) {
+          firstPageOfToken.set(k, p.index);
+        }
+      }
+    }
+  }
+
+  for (const p of pmPages) {
+    const cb = p && p.geometry && p.geometry.contentBox;
+    if (!cb) continue;
+    const cols = (p.geometry && p.geometry.columns) || [];
+    const bodyToks = new Set();
+    let minFnY = Infinity;
+    for (const fn of (p.footnotes || [])) {
+      if (fn && fn.area === 'footnote-gutter' && fn.y != null) {
+        if (fn.y < minFnY) minFnY = fn.y;
+      }
+    }
+    const reportedColCont = new Set();
+    for (const ln of (p.lines || [])) {
+      if (!ln) continue;
+      if (ln.sourceTokenId != null) bodyToks.add(String(ln.sourceTokenId));
+      if (ln.area !== 'column' || ln.projected === false) continue;
+      const colKey = `p${p.index}c${ln.col != null ? ln.col : 0}`;
+      if (reportedColCont.has(colKey)) continue;
+      let breach = null;
+      if (ln.y < cb.top - TOL || ln.y + ln.h > cb.bottom + TOL) {
+        breach = { axis: 'vertical', y: ln.y, h: ln.h, top: cb.top, bottom: cb.bottom };
+      } else if (Number.isFinite(minFnY) && ln.y + ln.h > minFnY + TOL) {
+        breach = { axis: 'footnote-collision', y: ln.y, h: ln.h, minFnY };
+      } else {
+        const c = (ln.col != null && ln.col >= 0 && cols[ln.col]) ? cols[ln.col] : null;
+        const isBand = ln.kind === 'heading' && c && ln.w > c.w + TOL;
+        if (isBand) {
+          if (ln.x < cb.left - TOL || ln.x + ln.w > cb.right + TOL) {
+            breach = { axis: 'horizontal-band', x: ln.x, w: ln.w, left: cb.left, right: cb.right };
+          }
+        } else if (c) {
+          if (ln.x < c.x - TOL || ln.x + ln.w > c.x + c.w + TOL) {
+            breach = { axis: 'horizontal-col', x: ln.x, w: ln.w, colX: c.x, colW: c.w };
+          }
+        }
+      }
+      if (breach) {
+        reportedColCont.add(colKey);
+        add('containment', p.index, colKey, breach);
+      }
+    }
+
+    for (const fn of (p.footnotes || [])) {
+      if (!fn || fn.area !== 'footnote-gutter') continue;
+      let fnOver = false;
+      if ((fn.y != null && fn.heightPx != null && fn.y + fn.heightPx > cb.bottom + TOL) || (fn.y != null && fn.y < cb.top - TOL)) {
+        fnOver = true;
+      } else if (Array.isArray(fn.words)) {
+        for (const w of fn.words) {
+          const yBot = (w.baselineY != null ? w.baselineY : fn.y) + (w.sizePt || 8.5) * (96 / 72) * 0.25;
+          if (yBot > cb.bottom + TOL) { fnOver = true; break; }
+        }
+      }
+      if (fnOver) {
+        add('fn-tail-overflow', p.index, `${fn.noteId || fn.marker || 'fn'}@p${p.index}`, { y: fn.y, heightPx: fn.heightPx, bottom: cb.bottom });
+      }
+      if (!fn.continuationOf && fn.anchorId != null) {
+        const ak = String(fn.anchorId);
+        if (!bodyToks.has(ak)) {
+          const firstAnchorPage = firstPageOfToken.get(ak);
+          if (firstAnchorPage != null && firstAnchorPage > p.index) {
+            add('fn-anchor-compromise', p.index, `${fn.noteId || ak}@p${p.index}`, { anchorId: ak, notePage: p.index, anchorPage: firstAnchorPage });
+          }
+        }
+      }
+    }
+  }
+  return findings;
+}
+
+module.exports = { analyzeOutputFindings, analyzePageModelGeometry };
+

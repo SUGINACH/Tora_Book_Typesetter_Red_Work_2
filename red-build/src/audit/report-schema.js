@@ -146,6 +146,17 @@ function buildReport(result, opts = {}) {
   // ההקשר מתעד את מצבם של הרכיבים ה**אחרים** בעמוד הממצא מאז הופעתו —
   // נדרש במפורש בתוכנית האב §2.4; במצב compact (diagnostics-enabled=false)
   // מצומצם למונים בלבד כדי לשמר נפח.
+  // **D-171 (E-06-STALE-SEVERE):** רשומות persists של שלבי ביניים במתכנן
+  // (containment / fn-tail-overflow / fn-anchor-compromise) שנפתרו בפועל
+  // ב-PageModel הסופי (אימות גאומטרי עצמאי, סובלנות 1.5px) מועברות ל«אבחון»
+  // בלבד — אינן מדווחות כ«חמור» שקרי, ועדיין נשמרות ב-ledger לשקיפות מלאה.
+  const PLANNER_GEOM_STALE_KINDS = new Set(['containment', 'fn-tail-overflow', 'fn-anchor-compromise']);
+  let activeFinalGeomKinds = null;
+  if (result && result.pageModel && Array.isArray(result.pageModel.pages)) {
+    const { analyzePageModelGeometry } = require('./output-findings');
+    const geomFindings = analyzePageModelGeometry(result.pageModel.pages);
+    activeFinalGeomKinds = new Set(geomFindings.map(g => g.kind));
+  }
   const snapCtx = result.stageSnapshots && result.stageSnapshots.findingsContext ? result.stageSnapshots.findingsContext : null;
   for (const rec of result.ledger.issues.values()) {
     if (NON_FINDINGS.has(rec.kind)) continue;
@@ -153,10 +164,16 @@ function buildReport(result, opts = {}) {
     // בלי predicate — חומרת המודל. info (מוסבר, D-148) = אבחון.
     const PRED_SEV = { high: 'severe', medium: 'medium', low: 'medium', info: 'diagnostic' };
     const sevRaw = rec.predicate_before && rec.predicate_before.severity;
-    const sev = sevRaw ? (PRED_SEV[sevRaw] || sevRaw) : severityOf(rec.kind);
+    let sev = sevRaw ? (PRED_SEV[sevRaw] || sevRaw) : severityOf(rec.kind);
+    let stale = false;
+    if (activeFinalGeomKinds && PLANNER_GEOM_STALE_KINDS.has(rec.kind) && sev === 'severe' && !activeFinalGeomKinds.has(rec.kind)) {
+      sev = 'diagnostic';
+      stale = true;
+    }
     const f = {
       id: rec.issue_id, kind: rec.kind, kindHe: GEOM_KIND_NAMES[rec.kind] || rec.kind,
       severity: sev,
+      ...(stale ? { stale: true, staleReason: 'verified-clean-on-final-pagemodel' } : {}),
       target: rec.target, page: rec.page, status: rec.status,
       predicate_before: rec.predicate_before, predicate_after: rec.predicate_after,
       capacity_before: rec.capacity_before, capacity_after: rec.capacity_after,
