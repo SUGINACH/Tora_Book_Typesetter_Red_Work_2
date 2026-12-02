@@ -114,6 +114,14 @@ function analyzeOutputFindings(plannerPages, pmPages) {
         add('heading-escort', p.index, `p${p.index}c${c}`, { what: 'heading+1line', text: (col[col.length - 2].words || []).join(' ').slice(0, 40) });
       }
     }
+    const rawC0 = p.columns[0] || [];
+    if (rawC0.length && isBand(rawC0[rawC0.length - 1])) {
+      let bTxt = '';
+      for (let i = rawC0.length - 1; i >= 0 && isBand(rawC0[i]); i--) {
+        if (rawC0[i].h3Band && rawC0[i].words) { bTxt = rawC0[i].words.join(' ').slice(0, 40); break; }
+      }
+      add('heading-escort', p.index, `p${p.index}:band-bottom`, { what: 'band-at-bottom', text: bTxt });
+    }
   }
 
   // ---- 5. סוגריים מרובעים שנותרו (כמו gate.js) — על טקסט המודל הסופי ----

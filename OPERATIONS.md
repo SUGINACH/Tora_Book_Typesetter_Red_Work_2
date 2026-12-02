@@ -47,9 +47,25 @@
 | `very_long` | `shaped` (ברירת מחדל) | 658 | `b4f5159faf435eb630cab481fa358d4e55b2ac12de6afdb43895d9585d3c47a1` | `2e0b29b843758a5af71efc00e9cf82c21c9818982dc4a0282a424dc7c1afe27e` | `815d4c01346f1adf0cb58658aa747200872fcf3e90c16a0e89ec9fe488c89692` |
 | `very_long` | `table` | 658 | `bf890192c84ab99f83598df571226a6e473192806174dc3fc1737e7672c9d6cb` | `bd924f11ebb40b846063a3bb75ade78dd17d84eb496f80efb729459afd3109b8` | `5ea08cbce8f3dea6188d7090b40b6884b78035a353c321383ca5137ec8c4ac68` |
 
-### טבלת בסיס נוכחית — אחרי D-161 שלב 1 (01.12.2026; הבסיס להשוואת V-3 מכאן והלאה)
+### טבלת בסיס נוכחית — אחרי D-174 (שלב 2 של D-161 ו-D-162; 02.12.2026; הבסיס להשוואת V-3 מכאן והלאה)
 
-שינוי מכוון: D-161 — אין שורה בודדת של פסקה בתחילת/סוף טור (מעבר עמוד: 2 שורות לפחות בכל צד, לפי המתגים prevent-orphans-bottom / prevent-widows-top; תפר טורים בתוך העמוד ומעבר עמוד בתוך ההצבה — העברת השורה/השורות לטור/לעמוד הבא). **no_long: 51 עמודים (+1)**; mid_long ו-very_long — מספר העמודים ללא שינוי; ‏cp=true. שורות בודדות (ספירה עצמאית): no_long 13→0, ‏mid_long 20→3, ‏very_long 101→10. **ממתין לאישור V-7** (`work/v7/d161/`).
+שינוי מכוון בהכרעת המשתמש (D-174 — השלמת שלב 2 של `WIDOW-ORPHAN-01` ו-`EMPTY-COL-RULE-01`):
+- בדיקת מקום של 2+2 שורות ותקציב הערות לפני הצבת פס H3 באמצע עמוד (`dp-planner.js`) + זיהוי פס H3 יתום בגלאי הפלט (`output-findings.js`), ביטול `blockGapPx` רפאים (`candidate-generator.js`), הדמיית התאמה מכומתת-טורים (`simulatePageFit`) ואימות-מחדש של נקודת הפיצול אחרי `reserveNotes`, ותיקון העברת שורה בודדת בתפר טורים (`pushLines`) ולפני סמן הערה (`reserveAtMarker`).
+- הרחבת `chapterEndPushForward` לחיפוש גבול נקי רב-שורתי (`minNeed..minNeed+4`) ולסדר ההרחבה המלא על העמוד הקודם: (1) ריווח פסקאות וכותרות ← (2) ריווח מילים עם פתיחת שורה (`+1` שורה ב-DP שמכבד חלון פתיחה ודיו=מדידה) ← (3) ריווח שורות (עד `1.05`).
+- **תוצאות על כל 6 הצירופים (837 עמודים):** `no_long` **50 עמ׳** (−1 מול D-161 שלב 1), `mid_long` **129 עמ׳**, `very_long` **658 עמ׳**; **`cp=true`, `geometryNeutralVerified=true`, `droppedEvents=0`, `0` שורות בודדות (`widow-top`/`orphan-bottom`), `0` טורים ריקים (`empty-column`/`empty-column-seg`), `0` פסי H3 יתומים (`heading-escort`), `0` `chapter-end-residual`, `0` ממצאים חמורים בדוח**; דטרמיניזם V-2 ×2 (`verify-kit-v2`) מאומת 64/64 ו-V-4/V-5 נקיים (`0` שגיאות, `missing=0`).
+
+| קורפוס | מדידה | עמודים | `layoutHash` | `modelSha` | `modelHash` |
+| --- | --- | --- | --- | --- | --- |
+| no_long | shaped | 50 | `2fb3a46aa71ae1b81077bbf843da55e975139eb32ced01d47f75db13effe795c` | `77d493deb041e8a1650fc5b9136a40a8e21f4623a29fe3b716cdf6fb0d39dcf5` | `9359bfd9cf7f371e5f742829aee4b2bdb8b6ef7b49ea96a9e71a49e0ca55da19` |
+| no_long | table | 50 | `c94f0356c640797b08b57ce3e34b085269abdacff7e5daef19e9d8d1fbc61c01` | `02f2309d3b98006cb3262c73f9147e380fdcb7010ee1348b9f2de0d01d49b09b` | `3461ba06ad5a72bda5dba877bc807de4514f2527234fc023ff516ba33c98331c` |
+| mid_long | shaped | 129 | `76a68771dec6a3419ff4b70f64a32d9a0ab6a77ba71b5b8cf24aff0172ced708` | `0ca0c66bd30afab88bd543afa0bbf8df09aa6ad44f75d4c51b8195a19b5c3949` | `a3573ede6615a1ef8a03b0f15a8724ea94e01c1ad5785d698523eb17f67b143c` |
+| mid_long | table | 129 | `0de95d2b9cfd2ad635fb1badd77cc5e326ce3d48de6e7deca49080ec4cac19a3` | `e67024457ced957d4bec447bf32ba077e45a3b3302965e26f92c8611b43f6f3d` | `c03d8dc89f24e31a4e21e09cb25a35a289d802ed51b816142f67e08017ad44d4` |
+| very_long | shaped | 658 | `fe0e0a0fa7ce2f1a535226808e84dfe883b3a6972b200e80a982fa47b12e358b` | `97499eb241210608b8502dee232a9bd7eac91dc0a0604de56dd804d235eb5061` | `d7b1d340fa812302cb613b22b81d58b3100a1f500a1dc7b3b6c5385b015d64b0` |
+| very_long | table | 658 | `d2a87cdbf969e44f153f6798470485fe3bf3d684ec93e7662b07345a60fd9c00` | `d72162113d6f4155f49048fe2c8ec76b7cd934335672c28e91b3dfe274be3978` | `07817a82e7bffe895595f9b8afbd9081d1dddfac26fb2dd0f9118a0521e2d2f0` |
+
+### טבלת בסיס קודמת — אחרי D-161 שלב 1 (01.12.2026; אושרה ב-D-178)
+
+שינוי מכוון: D-161 — אין שורה בודדת של פסקה בתחילת/סוף טור (מעבר עמוד: 2 שורות לפחות בכל צד, לפי המתגים prevent-orphans-bottom / prevent-widows-top; תפר טורים בתוך העמוד ומעבר עמוד בתוך ההצבה — העברת השורה/השורות לטור/לעמוד הבא). **no_long: 51 עמודים (+1)**; mid_long ו-very_long — מספר העמודים ללא שינוי; ‏cp=true. שורות בודדות (ספירה עצמאית): no_long 13→0, ‏mid_long 20→3, ‏very_long 101→10. **אושר ב-D-178** (`work/v7/d161/`).
 
 | קורפוס | מדידה | עמודים | `layoutHash` | `modelSha` | `modelHash` |
 | --- | --- | --- | --- | --- | --- |

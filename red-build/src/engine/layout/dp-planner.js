@@ -879,28 +879,318 @@ function planPages(blocks, settings, eventLog, ledger = new Ledger(), env = {}) 
     prev.columns[1] = pre1.concat(apply(B));
     return { k: best.k, needPx: [Math.round(A.need * 10) / 10, Math.round(B.need * 10) / 10], factor: [A.factor, B.factor].map(f => Number(f.toFixed(4))) };
   }
+  /**
+   * **D-162 / D-174 (שלב 2) — עימוד מחדש של פסקה (+1 שורה) בריווח מילים בגבולות האיכות:**
+   * לוקח רצף שורות של פסקה שלמה בטור (מה-LineModel הקיים — בלי מדידה חוזרת ובלי
+   * עיצוב מחדש; שומר על fragments, flow, glue, shaped.words ו-spans 1:1) ומפזר את
+   * המילים ל-L+1 שורות ב-DP הממזער את יחס הרווח המקסימלי, בכפוף לתקרת איכות
+   * (maxSpaceRatio ≤ 1.75 כדי לא ליצור שורות דלילות) ולפחות 2 מילים בשורת הסיום.
+   * @returns {{lines:Array, maxRatio:number}|null}
+   */
+  const CHAPTER_END_WORD_RATIO_MAX = 1.75;
+  function rewrapParagraphPlusOneLine(run, maxRatioLimit = CHAPTER_END_WORD_RATIO_MAX) {
+    // בפרופיל IMUD לשתי השורות הראשונות של פסקה יש חלון מילה ראשונה (ln.window) —
+    // שומרים את רישת החלון ללא שינוי ומעמדים מחדש רק את שורות הגוף הרגילות שאחריה.
+    let winPrefixLen = 0;
+    while (winPrefixLen < run.length && run[winPrefixLen] && run[winPrefixLen].window) winPrefixLen++;
+    const prefixLines = run.slice(0, winPrefixLen);
+    const workRun = run.slice(winPrefixLen);
+    const L = workRun.length;
+    if (L < 2) return null;
+    const colW = Number(workRun[0].measureW) || 0;
+    if (!(colW > 20)) return null;
+    // חילוץ יחידות-מילה אטומיות מכל שורה ב-workRun (זהה ל-lineWidthsFromModel ב-materialize)
+    const units = [];
+    let spaceW = 0;
+    let hasShaped = false;
+    for (let li = 0; li < L; li++) {
+      const ln = workRun[li];
+      const lm = ln && ln.lineModel;
+      if (!lm || !Array.isArray(lm.flow) || !Array.isArray(lm.fragments)) return null;
+      if (ln.window || (lm.floatBox != null) || (lm.floatAreas && lm.floatAreas.length)) return null;
+      if (Array.isArray(lm.glue) && lm.glue.length && lm.glue[0].naturalPx > 0) spaceW = lm.glue[0].naturalPx;
+      const fragById = new Map(lm.fragments.map(f => [f.itemId, f]));
+      const shapedById = (lm.shaped && Array.isArray(lm.shaped.words))
+        ? new Map(lm.shaped.words.filter(Boolean).map(w => [w.itemId, w])) : null;
+      if (shapedById) hasShaped = true;
+      const parenSet = ln.parenSpans ? new Set(ln.parenSpans) : null;
+      const customByWi = ln.customSpans ? new Map(ln.customSpans.map(c => [c.wi, c.styleId])) : null;
+      const inlineByWi = ln.inlineStyleSpans ? new Map(ln.inlineStyleSpans.map(s => [s.wi, s])) : null;
+      const lineUnits = [];
+      let curSteps = null, curFrags = null, curShaped = null, curW = 0;
+      const flushU = () => {
+        if (!curSteps || !curSteps.length) return;
+        const wi = lineUnits.length;
+        const text = (ln.words || [])[wi];
+        if (text == null) { curSteps = null; return; }
+        const inl = inlineByWi && inlineByWi.get(wi);
+        lineUnits.push({
+          text, flowSteps: curSteps, fragments: curFrags, shapedWords: curShaped, widthPx: curW,
+          paren: !!(parenSet && parenSet.has(wi)),
+          customStyleId: customByWi ? (customByWi.get(wi) || null) : null,
+          inlineStyle: inl ? (() => { const c = { ...inl }; delete c.wi; return c; })() : null
+        });
+        curSteps = null; curFrags = null; curShaped = null; curW = 0;
+      };
+      for (const step of lm.flow) {
+        if (step.type === 'glue') {
+          if (step.internal) { if (curSteps) curSteps.push(step); continue; }
+          if (step.breakGlue) continue;
+          flushU();
+          continue;
+        }
+        const f = fragById.get(step.itemId);
+        if (!f) continue; // תיבת סיום בלוק סינתטית (#end) שאינה ב-fragments — כמו lineWidthsFromModel
+        if (!curSteps) { curSteps = []; curFrags = []; curShaped = []; curW = 0; }
+        curSteps.push(step);
+        curFrags.push(f);
+        if (shapedById) {
+          const sw = shapedById.get(step.itemId);
+          if (sw) curShaped.push(sw);
+        }
+        curW += Number(f.measuredAdvance) || 0;
+      }
+      flushU();
+      if (lineUnits.length !== (ln.words || []).length) return null;
+      for (const u of lineUnits) units.push(u);
+    }
+    const W = units.length;
+    const targetL = L + 1;
+    if (!(spaceW > 0) || W < targetL * 2) return null;
+    // תקרת איכות רווח-מילים תואמת שורות מיושרות בטור דו-טורי צר (269px):
+    // מחשבים את ממוצע הרווחים המיושרים של הפסקה עצמה (בלי שורת הסיום), ומתירים
+    // עד max(2.5×spaceW, 1.45×origAvgGap) בתקרה קשיחה של 3.5×spaceW (כדי לא ליצור שורות דלילות).
+    let origGapSum = 0, origGapCnt = 0, origMaxGap = 0;
+    for (let li = 0; li < L - 1; li++) {
+      const ln = workRun[li];
+      const nW = (ln.words || []).length;
+      if (nW >= 2 && ln.widthPx > 0) {
+        const sumWordsW = ln.widthPx - (nW - 1) * spaceW;
+        const g = (colW - sumWordsW) / (nW - 1);
+        if (g > 0) { origGapSum += g; origGapCnt++; if (g > origMaxGap) origMaxGap = g; }
+      }
+    }
+    const origAvgGap = origGapCnt > 0 ? origGapSum / origGapCnt : spaceW * 1.5;
+    const maxGapPx = Math.min(Math.max(spaceW * 4.5, origMaxGap * 1.35), Math.max(spaceW * 2.5, origAvgGap * 1.45, origMaxGap * 1.25));
+    // DP ב-O(W * targetL * k): חלוקת W מילים ל-targetL שורות במזעור יחס הרווח המקסימלי
+    const prefW = new Float64Array(W + 1);
+    for (let i = 0; i < W; i++) prefW[i + 1] = prefW[i] + units[i].widthPx;
+    const INF = 1e9;
+    const dp = Array.from({ length: targetL + 1 }, () => new Float64Array(W + 1).fill(INF));
+    const prevIdx = Array.from({ length: targetL + 1 }, () => new Int32Array(W + 1).fill(-1));
+    dp[0][0] = 0;
+    for (let k = 1; k <= targetL; k++) {
+      const isLastRow = (k === targetL);
+      const minEnd = k * 2;
+      const maxEnd = isLastRow ? W : (W - (targetL - k) * 2);
+      for (let j = minEnd; j <= maxEnd; j++) {
+        if (isLastRow && j !== W) continue;
+        const minStart = (k - 1) * 2;
+        const maxStart = j - 2; // לפחות 2 מילים בשורה (מונע שורת-מילה-בודדת / runt)
+        for (let i = maxStart; i >= minStart; i--) {
+          if (dp[k - 1][i] >= INF) continue;
+          const cnt = j - i;
+          const sumW = prefW[j] - prefW[i];
+          const natW = sumW + (cnt - 1) * spaceW;
+          if (natW > colW + 0.01) break; // חריגת רוחב — הוספת מילים רק תגדיל
+          let cost;
+          if (isLastRow) {
+            if (natW < colW * 0.25) continue; // לא ליצור שורת סיום דלה מדי
+            cost = dp[k - 1][i];
+          } else {
+            const gapW = (colW - sumW) / (cnt - 1);
+            if (gapW > maxGapPx) continue;
+            const ratio = gapW / spaceW;
+            cost = Math.max(dp[k - 1][i], ratio);
+          }
+          if (cost < dp[k][j] - 1e-9) {
+            dp[k][j] = cost;
+            prevIdx[k][j] = i;
+          }
+        }
+      }
+    }
+    if (dp[targetL][W] >= INF) return null;
+    // שחזור גבולות השורות החדשות
+    const ranges = new Array(targetL);
+    let curJ = W;
+    for (let k = targetL; k >= 1; k--) {
+      const i = prevIdx[k][curJ];
+      if (i < 0) return null;
+      ranges[k - 1] = [i, curJ];
+      curJ = i;
+    }
+    const baseSeq = workRun[0].seq != null ? workRun[0].seq : 0;
+    const endSeq = workRun[L - 1].seq != null ? workRun[L - 1].seq : baseSeq;
+    const seqSpan = Math.max(0.5, (endSeq - baseSeq) + 0.9);
+    const tpl = workRun[0];
+    const newLines = ranges.map(([a, b], li) => {
+      const seg = units.slice(a, b);
+      const words = [], flow = [], fragments = [], shapedWords = [];
+      const parenSpans = [], customSpans = [], inlineStyleSpans = [];
+      let sumW = 0;
+      for (let wi = 0; wi < seg.length; wi++) {
+        const u = seg[wi];
+        if (wi > 0) flow.push({ type: 'glue' });
+        words.push(u.text);
+        for (const st of u.flowSteps) flow.push(st);
+        for (const fr of u.fragments) fragments.push(fr);
+        if (hasShaped && u.shapedWords) for (const sw of u.shapedWords) shapedWords.push(sw);
+        sumW += u.widthPx;
+        if (u.paren) parenSpans.push(wi);
+        if (u.customStyleId) customSpans.push({ wi, styleId: u.customStyleId });
+        if (u.inlineStyle) inlineStyleSpans.push({ wi, ...u.inlineStyle });
+      }
+      const natW = sumW + Math.max(0, seg.length - 1) * spaceW;
+      const newLm = {
+        ...tpl.lineModel,
+        fragments,
+        flow,
+        glue: seg.length > 1 ? [{ naturalPx: spaceW }] : [],
+        naturalWidthPx: natW,
+        isLast: li === targetL - 1,
+        ...(hasShaped ? { shaped: { words: shapedWords } } : {})
+      };
+      const out = {
+        ...tpl,
+        words,
+        widthPx: natW,
+        isLast: li === targetL - 1,
+        lineModel: newLm,
+        gapBeforePx: (li === 0 && !prefixLines.length) ? (tpl.gapBeforePx || 0) : 0,
+        seq: Math.round((baseSeq + (li / targetL) * seqSpan) * 10000) / 10000
+      };
+      delete out.aqStretch;
+      if (parenSpans.length) out.parenSpans = parenSpans; else delete out.parenSpans;
+      if (customSpans.length) out.customSpans = customSpans; else delete out.customSpans;
+      if (inlineStyleSpans.length) out.inlineStyleSpans = inlineStyleSpans; else delete out.inlineStyleSpans;
+      return out;
+    });
+    const outPrefix = prefixLines.map(ln => { const c = { ...ln }; delete c.aqStretch; return c; });
+    return { lines: outPrefix.concat(newLines), maxRatio: Number(dp[targetL][W].toFixed(3)) };
+  }
+
+  /**
+   * **D-162 / D-174 (שלב 2) — שלב 2 בסולם ההרחבה (ריווח מילים):** מחפש פסקאות שלמות
+   * בפלח-הזנב של `prev` שניתן להגדילן בשורה אחת בגבולות איכות ריווח המילים, ובוחר
+   * את הטובות ביותר (יחס רווח מינימלי) עד כיסוי הגירעון, עם איזון מחדש נקי בגבולות `capP`.
+   */
+  function tryExpandPrevByWordWrap(prev, capP, maxExtraLines) {
+    if (!maxExtraLines || maxExtraLines <= 0) return 0;
+    const s0 = tailStartOf(prev.columns[0]), s1 = tailStartOf(prev.columns[1]);
+    const pre0 = prev.columns[0].slice(0, s0), pre1 = prev.columns[1].slice(0, s1);
+    const preMax = Math.max(planningUsedHeight(pre0), planningUsedHeight(pre1));
+    const capT = capP - preMax;
+    if (!(capT > 0)) return 0;
+    let seq = [...prev.columns[0].slice(s0), ...prev.columns[1].slice(s1)];
+    // איתור כל טוקנים שהופיעו לפני הזנב (כדי לא לעבד חצאי-פסקה מפוצלים)
+    const preToks = new Set();
+    for (const l of pre0) { const t = lineTokenId(l); if (t) preToks.add(t); }
+    for (const l of pre1) { const t = lineTokenId(l); if (t) preToks.add(t); }
+    let expanded = 0;
+    for (let step = 0; step < maxExtraLines; step++) {
+      // איסוף מועמדי פסקאות שלמות בזנב
+      const cands = [];
+      let i = 0;
+      while (i < seq.length) {
+        const tok = lineTokenId(seq[i]);
+        let j = i + 1;
+        while (j < seq.length && lineTokenId(seq[j]) === tok) j++;
+        const run = seq.slice(i, j);
+        const isComplete = tok && !preToks.has(tok) && run.length >= 2
+          && run[run.length - 1].isLast === true
+          && run[0].kind !== 'heading' && !isBandRec(run[0])
+          && (i > 0 || (run[0].meta && run[0].meta.firstOfBlock === true));
+        if (isComplete) {
+          const rw = rewrapParagraphPlusOneLine(run);
+          if (rw) cands.push({ i, j, tok, rw });
+        }
+        i = j;
+      }
+      if (!cands.length) break;
+      cands.sort((a, b) => (a.rw.maxRatio - b.rw.maxRatio) || (a.i - b.i));
+      let applied = false;
+      for (const c of cands) {
+        const trialSeq = seq.slice(0, c.i).concat(c.rw.lines, seq.slice(c.j));
+        const b = optimalSplit([trialSeq, []], { cap: capT });
+        if (!b || !b.clean || b.k === 0 || b.k === trialSeq.length) continue;
+        const nt0 = trialSeq.slice(0, b.k), nt1 = trialSeq.slice(b.k);
+        normalizeColumnGaps(nt0);
+        normalizeColumnGaps(nt1);
+        if (planningUsedHeight(nt0) > capT + CM.CAPACITY_EPS || planningUsedHeight(nt1) > capT + CM.CAPACITY_EPS) continue;
+        seq = [...nt0, ...nt1];
+        prev.columns[0] = pre0.concat(nt0);
+        prev.columns[1] = pre1.concat(nt1);
+        expanded++;
+        applied = true;
+        break;
+      }
+      if (!applied) break;
+    }
+    return expanded;
+  }
+
   function chapterEndPushForward(prev, body) {
-    const need = 4 - body.length;
-    if (need <= 0) return null;
+    const minNeed = Math.max(1, 4 - body.length);
     const lastCol = prev.columns[1].length ? 1 : 0;
     const col = prev.columns[lastCol];
     const ts = tailStartOf(col);
-    if (col.length - ts < need + 2) return null;
-    const moved = col.slice(col.length - need);
-    if (moved.some(ln => isBandRec(ln) || ln.kind === 'heading' || hasNoteAnchor(ln))) return null;
-    const tok = lineTokenId(moved[0]);
-    if (!tok || moved.some(ln => lineTokenId(ln) !== tok)) return null;
-    let keep = 0;
-    for (let i = col.length - need - 1; i >= ts && lineTokenId(col[i]) === tok; i--) keep++;
-    if (keep === 1) return null; // יתום בתחתית העמוד הקודם
-    let run = moved.length;
-    for (const ln of body) { if (lineTokenId(ln) === tok) run++; else break; }
-    if (run < 2) return null; // אלמנה בראש העמוד האחרון
-    prev.columns[lastCol] = col.slice(0, col.length - need);
+    const maxTake = Math.min(col.length - ts - 2, minNeed + 4);
+    if (maxTake < minNeed) return null;
+    const capCur = colCapacity(cur.template, cur);
+    const capPrev = colCapacity(prev.template, prev);
+    // **D-174 / D-162 (שלב 2):** חיפוש מספר השורות המינימלי הנקי להעברה (take >= minNeed) —
+    // אם העברת minNeed שורות לבדה הייתה מפצלת פסקה בת 2 שורות (keep=1, כמו p650→p651),
+    // מעבירים את הפסקה בשלמותה (take=2 ⇒ keep=0, נקי משני הצדדים, 2+3 ב-cur).
+    let chosen = null;
+    for (let take = minNeed; take <= maxTake; take++) {
+      const moved = col.slice(col.length - take);
+      if (moved.some(ln => isBandRec(ln) || ln.kind === 'heading' || hasNoteAnchor(ln))) break; // כל take גדול יותר יכלול שורה זו
+      // שמירה על עוגני הערות-צד ב-prev: אסור לנתק עוגן של הערת-צד שבעמוד prev
+      if (prev.sideNotes && prev.sideNotes.length) {
+        const movedToks = new Set(moved.map(lineTokenId).filter(Boolean));
+        let detachesSide = false;
+        for (const mt of movedToks) {
+          if (!prev.sideNotes.some(sn => sn && sn.anchorId != null && String(sn.anchorId) === String(mt))) continue;
+          const remInPrev = prev.columns.reduce((acc, cArr, ci) => {
+            const slice = ci === lastCol ? cArr.slice(0, cArr.length - take) : cArr;
+            return acc + slice.filter(l => lineTokenId(l) === mt).length;
+          }, 0);
+          if (remInPrev === 0) { detachesSide = true; break; }
+        }
+        if (detachesSide) continue;
+      }
+      const tokFirst = lineTokenId(moved[0]);
+      if (!tokFirst) continue;
+      let keep = 0;
+      for (let i = col.length - take - 1; i >= ts && lineTokenId(col[i]) === tokFirst; i--) keep++;
+      if (keep === 1) continue; // יתום בתחתית העמוד הקודם
+      // בדיקת ליווי כותרת בתחתית prev (אין להשאיר כותרת עם <2 שורות ליווי)
+      const remColTail = col.slice(ts, col.length - take);
+      if (!CM.escortCleanBoundary(remColTail, remColTail.length)) continue;
+      const all = [...moved, ...body];
+      if (keep > 0) {
+        // הפסקה פוצלה בין prev ל-cur — חייבות להיות ≥2 שורות שלה בראש cur
+        let runInAll = 0;
+        for (const ln of all) { if (lineTokenId(ln) === tokFirst) runInAll++; else break; }
+        if (runInAll < 2) continue;
+      }
+      // בדיקה ש-cur מתפצל נקי ל-2 טורים (≥2 שורות בכל טור) בתוך קיבולת cur (כולל הערותיו)
+      const bestCur = optimalSplit([all, []], { cap: capCur });
+      if (!bestCur || !bestCur.clean || bestCur.k < 2 || all.length - bestCur.k < 2) continue;
+      const c0Trial = all.slice(0, bestCur.k), c1Trial = all.slice(bestCur.k);
+      normalizeColumnGaps(c0Trial);
+      normalizeColumnGaps(c1Trial);
+      if (planningUsedHeight(c0Trial) > capCur + CM.CAPACITY_EPS || planningUsedHeight(c1Trial) > capCur + CM.CAPACITY_EPS) continue;
+      chosen = { take, moved, all, bestCur };
+      break;
+    }
+    if (!chosen) return null;
+    const { take, moved, all, bestCur } = chosen;
+    prev.columns[lastCol] = col.slice(0, col.length - take);
     if (pageHasMidBands(prev)) resplitTailSegments(prev);
     else {
-      const capB = colCapacity(prev.template, prev);
-      const b = optimalSplit(prev.columns, { cap: capB });
+      const b = optimalSplit(prev.columns, { cap: capPrev });
       if (b && b.clean && b.k !== prev.columns[0].length) {
         const s = [...prev.columns[0], ...prev.columns[1]];
         prev.columns[0] = s.slice(0, b.k);
@@ -909,7 +1199,55 @@ function planPages(blocks, settings, eventLog, ledger = new Ledger(), env = {}) 
         normalizeColumnGaps(prev.columns[1]);
       }
     }
-    const capP = colCapacity(prev.template, prev);
+    // **D-162 / D-174 (שלב 2) — סדר הרחבה מלא על prev: (1) פסקאות/כותרות ← (2) מילים ← (3) שורות**
+    const expandGapsOnPrev = () => {
+      let totalAdded = 0;
+      for (let c = 0; c < prev.columns.length; c++) {
+        const cc = prev.columns[c];
+        const ts2 = tailStartOf(cc);
+        const preH = planningUsedHeight(cc.slice(0, ts2));
+        const tail = cc.slice(ts2);
+        const deficit = capPrev - (preH + planningUsedHeight(tail));
+        if (deficit <= 1) continue;
+        const rooms = tail.map((ln) => {
+          const g = ln.gapBeforePx || 0;
+          if (!(g > 0)) return 0;
+          return ln.kind === 'heading' ? g * 0.5 : Math.max(g * 0.5, Math.max(0, 9 - g));
+        });
+        const totalRoom = rooms.reduce((s, r) => s + r, 0);
+        if (!(totalRoom > 0.5)) continue;
+        const takeGap = Math.min(deficit, totalRoom);
+        const ratio = takeGap / totalRoom;
+        prev.columns[c] = cc.slice(0, ts2).concat(tail.map((ln, idx) => (
+          rooms[idx] > 0 ? { ...ln, gapBeforePx: (ln.gapBeforePx || 0) + rooms[idx] * ratio } : ln
+        )));
+        totalAdded += takeGap;
+      }
+      return totalAdded;
+    };
+    // שלב 1: הרחבת ריווח פסקאות וכותרות (gapBeforePx)
+    const preGapCols = prev.columns.map(c => c.slice());
+    let gapExpandedTotal = expandGapsOnPrev();
+    // שלב 2: אם עדיין יש גירעון של ≥0.75 שורה — שחזור פערים טבעיים, עימוד מחדש של פסקה (+1 שורה)
+    // בגבולות ריווח המילים כדי שיהיה מקום מלא לשורה הנוספת, ואז השלמה חוזרת בשלב 1 (פערים).
+    let maxDeficitAfterGaps = 0;
+    for (let c = 0; c < prev.columns.length; c++) {
+      const def = capPrev - planningUsedHeight(prev.columns[c]);
+      if (def > maxDeficitAfterGaps) maxDeficitAfterGaps = def;
+    }
+    let wordWrapped = 0;
+    if (maxDeficitAfterGaps >= lineH * 0.75) {
+      const gapColsSnap = prev.columns.map(c => c.slice());
+      prev.columns = preGapCols.map(c => c.slice());
+      const maxExtraLines = Math.min(take, Math.max(1, Math.floor((maxDeficitAfterGaps * 2) / lineH)));
+      wordWrapped = tryExpandPrevByWordWrap(prev, capPrev, maxExtraLines);
+      if (wordWrapped > 0) {
+        gapExpandedTotal = expandGapsOnPrev();
+      } else {
+        prev.columns = gapColsSnap;
+      }
+    }
+    // שלב 3: השלמת יתרת הגירעון בריווח שורות (aqStretch ≤ CHAPTER_END_SPREAD_MAX = 1.05)
     const factors = [];
     for (let c = 0; c < prev.columns.length; c++) {
       const cc = prev.columns[c];
@@ -918,17 +1256,20 @@ function planPages(blocks, settings, eventLog, ledger = new Ledger(), env = {}) 
       const tail = cc.slice(ts2);
       let R = 0, G = 0;
       for (const ln of tail) { R += ln.heightPx || 0; G += ln.gapBeforePx || 0; }
-      const f = R > 0 ? Math.min(CHAPTER_END_SPREAD_MAX, (capP - preH - G) / R) : 1;
+      const f = R > 0 ? Math.min(CHAPTER_END_SPREAD_MAX, (capPrev - preH - G) / R) : 1;
       factors.push(Number(f.toFixed(4)));
       if (f > 1 + 1e-4) prev.columns[c] = cc.slice(0, ts2).concat(tail.map((ln) => ({ ...ln, aqStretch: f })));
     }
-    const all = [...moved, ...body];
-    const k = Math.ceil(all.length / 2);
-    cur.columns[0] = all.slice(0, k);
-    cur.columns[1] = all.slice(k);
+    cur.columns[0] = all.slice(0, bestCur.k);
+    cur.columns[1] = all.slice(bestCur.k);
     normalizeColumnGaps(cur.columns[0]);
     normalizeColumnGaps(cur.columns[1]);
-    return { moved: need, prevFactors: factors };
+    return {
+      moved: take,
+      gapExpandedPx: Math.round(gapExpandedTotal * 10) / 10,
+      wordWrapped,
+      prevFactors: factors
+    };
   }
   function resolveChapterEndResidual(at) {
     if (!cur || cur.type !== PAGE_TYPES.REGULAR || cur.columns.length !== 2) return;
@@ -1299,22 +1640,37 @@ function planPages(blocks, settings, eventLog, ledger = new Ledger(), env = {}) 
         // בתחתית העמוד או בראש העמוד הבא — השורות עוברות איתה (בלי סמן הערה,
         // בלי הערת-צד מעוגנת בעמוד הזה; העמוד מתמלא אחר כך בריווח — AQ).
         let carry = [];
+        let carrySideNotes = [];
         if (meta.tokenId != null && cur.columns.length) {
           let lc = cur.columns.length - 1;
           while (lc > 0 && !cur.columns[lc].length) lc--;
           const colArr = cur.columns[lc];
           const mv = seamMoveCount(colArr, meta.tokenId, ln);
-          const anchoredHere = (cur.sideNotes || []).some(sn => sn && sn.anchorId != null && String(sn.anchorId) === String(meta.tokenId));
-          if (mv > 0 && !anchoredHere) {
+          const tokStr = String(meta.tokenId);
+          const totalTokOnCur = cur.columns.reduce((s, col) => s + col.filter(m => m.meta && String(m.meta.tokenId) === tokStr).length, 0);
+          const anchoredHere = (cur.sideNotes || []).some(sn => sn && sn.anchorId != null && String(sn.anchorId) === tokStr);
+          // **D-174 (WIDOW-ORPHAN-01):** הערת-צד מעוגנת לעמוד רק אם שורות הפסקה
+          // נותרו בו; כשיש שורות מוקדמות של הפסקה על העמוד (totalTokOnCur > mv),
+          // העברת שורות-סיום לטור/עמוד הבא אינה מנתקת את העוגן. כשכל שורות הפסקה
+          // עוברות (totalTokOnCur === mv) — מעבירים עמן גם את הערות הצד המעוגנות אליה.
+          if (mv > 0 && (!anchoredHere || totalTokOnCur > mv)) {
             carry = colArr.slice(colArr.length - mv);
             cur.columns[lc] = colArr.slice(0, colArr.length - mv);
             eventLog.emit('page-plan', 'seam-widow-orphan-fix', { token: meta.tokenId, moved: mv, at: 'page', page: cur.index }, cur.index);
             trace.emit(cur.index, 'seam-fix-page', { token: meta.tokenId, moved: mv });
+          } else if (mv > 0 && anchoredHere && totalTokOnCur === mv) {
+            carry = colArr.slice(colArr.length - mv);
+            cur.columns[lc] = colArr.slice(0, colArr.length - mv);
+            carrySideNotes = (cur.sideNotes || []).filter(sn => sn && sn.anchorId != null && String(sn.anchorId) === tokStr);
+            cur.sideNotes = (cur.sideNotes || []).filter(sn => !(sn && sn.anchorId != null && String(sn.anchorId) === tokStr));
+            eventLog.emit('page-plan', 'seam-widow-orphan-fix', { token: meta.tokenId, moved: mv, at: 'page', page: cur.index, movedSideNotes: carrySideNotes.length }, cur.index);
+            trace.emit(cur.index, 'seam-fix-page', { token: meta.tokenId, moved: mv, movedSideNotes: carrySideNotes.length });
           }
         }
         flushPage();
         cur = newPage(meta.forceType || PAGE_TYPES.REGULAR);
         cur.openedBy = meta.tokenId != null ? meta.tokenId : null; // מעבר עמוד — מי פתח
+        if (carrySideNotes.length) cur.sideNotes.push(...carrySideNotes);
         carry.forEach((m, mi) => {
           const copy = { ...m };
           if (mi === 0 && copy.gapBeforePx) delete copy.gapBeforePx; // ראש עמוד — בלי פער
@@ -1563,7 +1919,39 @@ function planPages(blocks, settings, eventLog, ledger = new Ledger(), env = {}) 
     // the budget-first push S75 removed) — only a natural marker-line misfit does.
     if (snap.clean && (ensureRoomFor(stack) === -1 || (!fnBodyFirst && !pageFitsNoteBudget()))) {
       uncommitNotes(cur, snap);
+      // **D-174 (WIDOW-ORPHAN-01):** אם שורות הפתיחה של הפסקה (לפני הסמן) הוצבו זה עתה
+      // והותירו שורה בודדת בתחתית העמוד לפני שהסמן דחק לעמוד הבא — מעבירים אותה עם הסמן.
+      let carry = [];
+      let carrySideNotes = [];
+      if (markerLine && blk.tokenId != null && cur.columns.length) {
+        let lc = cur.columns.length - 1;
+        while (lc > 0 && !cur.columns[lc].length) lc--;
+        const colArr = cur.columns[lc];
+        const mv = seamMoveCount(colArr, blk.tokenId, markerLine);
+        if (mv > 0) {
+          const tokStr = String(blk.tokenId);
+          const totalTokOnCur = cur.columns.reduce((s, col) => s + col.filter(m => m.meta && String(m.meta.tokenId) === tokStr).length, 0);
+          const anchoredHere = (cur.sideNotes || []).some(sn => sn && sn.anchorId != null && String(sn.anchorId) === tokStr);
+          if (!anchoredHere || totalTokOnCur > mv) {
+            carry = colArr.slice(colArr.length - mv);
+            cur.columns[lc] = colArr.slice(0, colArr.length - mv);
+            eventLog.emit('page-plan', 'seam-widow-orphan-fix', { token: blk.tokenId, moved: mv, at: 'fn-marker-page', page: cur.index }, cur.index);
+          } else if (totalTokOnCur === mv) {
+            carry = colArr.slice(colArr.length - mv);
+            cur.columns[lc] = colArr.slice(0, colArr.length - mv);
+            carrySideNotes = (cur.sideNotes || []).filter(sn => sn && sn.anchorId != null && String(sn.anchorId) === tokStr);
+            cur.sideNotes = (cur.sideNotes || []).filter(sn => !(sn && sn.anchorId != null && String(sn.anchorId) === tokStr));
+            eventLog.emit('page-plan', 'seam-widow-orphan-fix', { token: blk.tokenId, moved: mv, at: 'fn-marker-page', page: cur.index, movedSideNotes: carrySideNotes.length }, cur.index);
+          }
+        }
+      }
       flushPage(); cur = newPage(PAGE_TYPES.REGULAR);
+      if (carrySideNotes.length) cur.sideNotes.push(...carrySideNotes);
+      carry.forEach((m, mi) => {
+        const copy = { ...m };
+        if (mi === 0 && copy.gapBeforePx) delete copy.gapBeforePx;
+        cur.columns[0].push(copy);
+      });
       reserveNotes(blk);
       if (ensureRoomFor(stack) === -1 || (!fnBodyFirst && !pageFitsNoteBudget())) {
         // מצב פתולוגי (הערה בגודל עמוד): מתועד, לא שקט
@@ -1837,7 +2225,67 @@ function planPages(blocks, settings, eventLog, ledger = new Ledger(), env = {}) 
         // curY של המקור (blockBottom כולל מרווח הפסקה העוקב) — אחרת הפס
         // נכנס ב-4px שאינם קיימים ושוקע לתוך תקרית הקיבולת.
         const bandGap = cur.columns[0].length ? blockGapPx(settings, lineH) : 0;
-        if (cap - usedMax - bandGap >= roomNeeded - CM.CAPACITY_EPS) {
+        // **D-174 (WIDOW-ORPHAN-01 / EMPTY-COL-RULE-01 שלב 2):** פס H3 באמצע עמוד דו-טורי
+        // חייב להותיר מתחתיו מקום ל-2 שורות לפחות בכל טור (2+2, בלי יתומות ובלי פלח ריק),
+        // תוך התחשבות בבלוק העוקב האמיתי (כותרת+ליווי / פסקה בת 2–3 שורות / הערות שוליים
+        // שמתחייבות בשורות הפתיחה ומקצצות את הקיבולת). אחרת הפס עובר נקי לראש העמוד הבא.
+        let followMinPx = H3_FOLLOW_MIN_PX;
+        let follower = null, followerIdx = -1;
+        for (let fj = bi + 1; fj < blocks.length; fj++) {
+          const cand = blocks[fj];
+          const isSide = cand.asSideNote === true || (cand.kind === 'heading' && cand.level === 7);
+          if (!isSide && cand.lines && cand.lines.length) { follower = cand; followerIdx = fj; break; }
+        }
+        if (settings['prevent-orphans-bottom'] !== false) {
+          followMinPx = Math.max(followMinPx, 2 * lineH);
+          if (follower) {
+            if (follower.kind === 'heading' && !follower.fullWidth) {
+              let nextBody = null;
+              for (let fj2 = followerIdx + 1; fj2 < blocks.length; fj2++) {
+                const c2 = blocks[fj2];
+                const isSide2 = c2.asSideNote === true || (c2.kind === 'heading' && c2.level === 7);
+                if (!isSide2 && c2.lines && c2.lines.length) { nextBody = c2; break; }
+              }
+              const hStack = CM.escortStackHeightPx(follower, nextBody, () => blockGapPx(settings, lineH)) - blockGapPx(settings, lineH);
+              followMinPx = Math.max(followMinPx, hStack);
+            } else if (follower.kind === 'paragraph') {
+              const fl = follower.lines;
+              if (fl.length >= 4) {
+                const c0Need = (fl[0].heightPx || lineH) + (fl[1].heightPx || lineH);
+                const c1Need = (fl[2].heightPx || lineH) + (fl[3].heightPx || lineH);
+                followMinPx = Math.max(followMinPx, c0Need, c1Need);
+              } else if (fl.length === 3) {
+                followMinPx = Math.max(followMinPx, (fl[0].heightPx || lineH) + (fl[1].heightPx || lineH) + (fl[2].heightPx || lineH));
+              } else if (fl.length === 2) {
+                followMinPx = Math.max(followMinPx, (fl[0].heightPx || lineH) + (fl[1].heightPx || lineH));
+              }
+            }
+          }
+        }
+        const muAfterBand = usedMax + bandGap + bandTotal;
+        let effCapAfterBand = cap;
+        if (follower && follower.kind === 'paragraph' && settings['footnotes-enabled'] && (follower.notes || []).length) {
+          const fm = firstMarkerLineOf(follower);
+          if (fm >= 0 && fm < Math.min(4, follower.lines.length)) {
+            const combinedNotes = [...cur.footnotes, ...pendingBarNotes, ...follower.notes];
+            if (fnBodyFirst) {
+              const uh = usableHeightOf(cur);
+              const caps = bodyFirstCaps(settings, uh, lineH);
+              const clampAfter = Math.min(
+                cur.fnBodyFirstClampPx != null ? cur.fnBodyFirstClampPx : Number.POSITIVE_INFINITY,
+                Math.max(caps.lineH, uh - muAfterBand - lineH)
+              );
+              const estBudget = bodyFirstBudgetPx(combinedNotes, settings, measureFn, uh, lineH, muAfterBand, clampAfter);
+              effCapAfterBand = colCapacityOf(cur, { fnBudget: false }) - estBudget;
+            } else {
+              const estBudget = getFootnotesReservedHeight(combinedNotes, settings, measureFn);
+              effCapAfterBand = colCapacityOf(cur, { fnBudget: false }) - estBudget;
+            }
+          }
+        }
+        const minBandRoom = Math.max(roomNeeded, bandTotal + followMinPx);
+        if (cap - usedMax - bandGap >= minBandRoom - CM.CAPACITY_EPS
+          && effCapAfterBand - muAfterBand >= followMinPx - CM.CAPACITY_EPS) {
           pushH3BandRecords(blk, bandTotal);
           placedMidPage = true;
         }
@@ -2010,11 +2458,11 @@ function planPages(blocks, settings, eventLog, ledger = new Ledger(), env = {}) 
       // "אין פיצול חוקי" (flush+הזזה מלאה) — ההפך מכוונת התיקון; נמדד:
       // very_long 1021→1111 עמודים. המבנה כאן מבטיח ש-fitsPageTotal אינו
       // עובר כלל דרך ענף ההזזה.
-      let totalFree = 0;
-      for (let c = Math.max(0, flowCol); c < cur.columns.length; c++) {
-        totalFree += Math.max(0, colCapacity(cur.template, cur) - usedHeight(cur.columns[c], cur));
-      }
-      const fitsPageTotal = needStack <= totalFree + CM.CAPACITY_EPS;
+      // **D-174 (WIDOW-ORPHAN-01):** בדיקת התאמה מדויקת פר-טור (לפי שורות שלמות
+      // ובלי פער רפאים אחרי פס H3) — מונעת ממצב שבו סכום השאריות של שני טורים
+      // מטעה את fitsPageTotal והשורה האחרונה של הפסקה גולשת לבדה (אלמנה) ב-pushLines.
+      const simBefore = simulatePageFit(blk, cur, colCapacity(cur.template, cur), usedHeight, lineH, settings, flowCol);
+      const fitsPageTotal = simBefore.totalFit >= blk.lines.length;
       if (!fitsPageTotal) {
         let splitAt = findSplit(blk, cur, colCapacity, usedHeight, lineH, ledger, eventLog, settings, generateCandidates, trace, flowCol);
         if (splitAt > 0) {
@@ -2022,18 +2470,32 @@ function planPages(blocks, settings, eventLog, ledger = new Ledger(), env = {}) 
           // הסמן בחלק הראשון ⇒ כאן; הסמן בהמשך ⇒ בעמוד החדש (לאחר ה-flush).
           const splitMIdx = (blk.kind === 'paragraph' && (blk.notes || []).length && settings['footnotes-enabled'])
             ? firstMarkerLineOf(blk) : -1;
-          // **RC-F1c (i005 — שעת הכלה בהתחייבות הסמן של נתיב הפיצול):** עד כאן
-          // התחייבות ההערות כאן רצה **בלי שעת הכלה של U-8** (בניגוד ל-reserveAtMarker)
-          // — נמדד ב-very_long/IMUD: p600, טור 0 ב-630px קיבל תקציב 112px ⇒
-          // חריגת טור 34–63px שנתפסה רק באודיט ההקרנה. כעת: אם התקציב אינו
-          // נכנס — הסמן וההערה עוברים יחד לעמוד הבא (F-17): החיתוך נסוג
-          // לפני שורת הסמן; סמן בשורה 0 ⇒ אין חיתוך חוקי — נפילה לנתיב
-          // "אין פיצול" (שטיפה + התחייבות מבוקרת בעמוד החדש דרך reserveAtMarker).
+          const minFirstEff = settings['prevent-orphans-bottom'] === false ? 1 : (simBefore.freshTwoColSeg ? 4 : 2);
+          const minLastEff = settings['prevent-widows-top'] === false ? 1 : 2;
+          // **RC-F1c (i005) + D-174 (שלב 2):** התחייבות ההערות עשויה לכווץ את
+          // הקיבולת הזמינה בעמוד (גם ב-body-first וגם ב-legacy). אם החיתוך הקודם
+          // אינו נכנס עוד במלואו (או חורג ב-legacy) — מחשבים חיתוך חוקי מחדש
+          // בקיבולת המכווצת; אם אין חיתוך חוקי שבו הסמן נשאר בחלק הראשון (ובלי
+          // להשאיר יתומה < minFirstEff) — מבטלים את ההתחייבות ומעבירים את הסמן
+          // והערתו לעמוד הבא (או את הפסקה כולה אם splitMIdx < minFirstEff).
           if (blk.kind === 'paragraph' && splitMIdx >= 0 && splitMIdx < splitAt) {
             const snap = reserveNotes(blk);
-            if (snap && snap.clean && !fnBodyFirst && !pageFitsNoteBudget()) {
-              uncommitNotes(cur, snap);
-              splitAt = splitMIdx > 0 ? splitMIdx : 0;
+            if (snap && snap.clean) {
+              if (!fnBodyFirst && !pageFitsNoteBudget()) {
+                uncommitNotes(cur, snap);
+                splitAt = (splitMIdx >= minFirstEff && blk.lines.length - splitMIdx >= minLastEff) ? splitMIdx : 0;
+              } else {
+                const simAfter = simulatePageFit(blk, cur, colCapacity(cur.template, cur), usedHeight, lineH, settings, flowCol);
+                if (splitAt > simAfter.totalFit) {
+                  const splitAt2 = findSplit(blk, cur, colCapacity, usedHeight, lineH, ledger, eventLog, settings, generateCandidates, trace, flowCol);
+                  if (splitAt2 > splitMIdx) {
+                    splitAt = splitAt2;
+                  } else {
+                    uncommitNotes(cur, snap);
+                    splitAt = (splitMIdx >= minFirstEff && blk.lines.length - splitMIdx >= minLastEff) ? splitMIdx : 0;
+                  }
+                }
+              }
             }
           }
           if (splitAt > 0) {
@@ -2445,43 +2907,68 @@ function balancePageSafe(page, settings, ledger) {
   return true;
 }
 
+/**
+ * **D-174 (WIDOW-ORPHAN-01 / EMPTY-COL-RULE-01 שלב 2) — הדמיית התאמה מדויקת פר-טור:**
+ * סופר כמה שורות של `blk` באמת נכנסות בטורים הפתוחים לזרימה (`fromCol..`),
+ * באותה גיאומטריה בדיוק כמו `pushLines` (שורה שלמה פר-טור, דיכוי פער-כניסה בראש
+ * טור ריק או מיד אחרי פס H3). מחליף את סכום-הנוזל הרציף שגרם לפער רפאים אחרי
+ * פסים ולעקיפת `findSplit` כששורה אחרונה אחת גלשה לעמוד הבא.
+ */
+function simulatePageFit(blk, cur, cap, usedHeight, lineH, settings, fromCol = 0) {
+  const isBand = (ln) => Boolean(ln && (ln.h3Band || ln.h3BandShadow || ln.h3BandTail));
+  const tailEmpty = (arr) => !arr || !arr.length || isBand(arr[arr.length - 1]);
+  const gap0 = blockGapPx(settings, lineH);
+  const startC = Math.max(0, fromCol);
+  const perCol = new Array(cur.columns.length).fill(0);
+  let idx = 0;
+  let firstGap = 0;
+  let fitHeightPx = 0;
+  let placedFirst = false;
+  for (let c = startC; c < cur.columns.length && idx < blk.lines.length; c++) {
+    const col = cur.columns[c];
+    let avail = Math.max(0, cap - usedHeight(col, cur));
+    const lastRec = col.length ? col[col.length - 1] : null;
+    const afterBand = Boolean(lastRec && isBand(lastRec));
+    while (idx < blk.lines.length) {
+      const gapHere = (!placedFirst && gap0 > 0 && col.length > 0 && !afterBand) ? gap0 : 0;
+      const need = (blk.lines[idx].heightPx || 0) + gapHere;
+      if (avail < need - CM.CAPACITY_EPS) break;
+      if (!placedFirst) { firstGap = gapHere; placedFirst = true; }
+      avail -= need;
+      fitHeightPx += need;
+      perCol[c]++;
+      idx++;
+    }
+  }
+  const freshTwoColSeg = cur.columns.length === 2 && startC === 0
+    && tailEmpty(cur.columns[0]) && tailEmpty(cur.columns[1]);
+  return { totalFit: idx, perCol, firstGap, fitHeightPx, freshTwoColSeg };
+}
+
 /** בחירת נקודת פיצול עם הגנות widow/orphan (≥2 שורות לכל צד). */
 function findSplit(blk, cur, colCapacity, usedHeight, lineH, ledger, eventLog, settings = {}, candidatesFn = null, trace = null, fromCol = 0) {
   const cap = colCapacity(cur.template, cur);
-  // **RC-5c (i004) — המקום הפנוי הוא של כל הטורים שהזרימה עוד יכולה למלא:**
-  // עד כאן נספר רק הטור האחרון — part1 נמדד לשטח של טור אחד אך pushLines
-  // הציב אותו מהטור הראשון של הזרימה ⇒ הטור השני לא מולא מעולם, ואיזון
-  // ה-flush משך את העמוק לחצי הסך — עמודים שלמים עצרו ~5 שורות מעל התחתית
-  // (הוכח: NEW p136 עוצר ב-y649 מול OLD p140 שממלא שני טוריו עד y769
-  // באותו תוכן; מקור הדומיננטי של עמודי גוף שאינם מגיעים לתחתית). המורשת
-  // ממלאת את שארית שני הטורים בטרם עוברת עמוד (breakPara זורם טור-אחר-טור).
+  // **RC-5c (i004) + D-174 (שלב 2):** ההתאמה נספרת פר-טור בגבהים אמיתיים ובלי
+  // פער-כניסה רפאים אחרי פס H3 או בראש טור ריק (simulatePageFit — מקור יחיד).
+  const sim = simulatePageFit(blk, cur, cap, usedHeight, lineH, settings, fromCol);
   let free = 0;
   for (let c = Math.max(0, fromCol); c < cur.columns.length; c++) {
     free += Math.max(0, cap - usedHeight(cur.columns[c], cur));
   }
-  // **FX-5 (פרוסה 2 — השלמת תיקון השורש):** maxFit נספר מהגבהים האמיתיים
-  // (heightPx מצטבר + פער הכניסה של הבלוק) מול המקום הפנוי — לא מהמרת
-  // lineH. ההמרה ההיסטורית (floor(free/lineH)) פסלה פיצולים חוקיים בכל בלוק
-  // שאינו אחיד-גבהים (כותרות/פסקאות-גוף גבוהות): maxFit נמוך מהאמת ⇒ החלון
-  // התכווץ ⇒ הזזה מלאה על פיצול שהיה נכנס.
-  const gap0 = blockGapPx(settings, lineH);
-  let maxFit = 0, acc = 0;
-  for (let i = 0; i < blk.lines.length; i++) {
-    const add = (i === 0 ? gap0 : 0) + (blk.lines[i].heightPx || 0);
-    if (acc + add > free + CM.CAPACITY_EPS) break;
-    acc += add; maxFit = i + 1;
+  let maxFit = sim.totalFit;
+  // **D-161 + D-174:** בגבול העמוד — לפחות 2 שורות בכל צד כברירת מחדל.
+  // בפלח דו-טורי חדש לגמרי (מיד מתחת לפס H3 או בראש עמוד ריק) — פיצול של 1–3
+  // שורות אינו יכול להתחלק ל-2 טורים בלי טור ריק או יתומה בודדת, ולכן המינימום
+  // הוא 4 שורות (≥2 בכל טור).
+  const minFirstBase = settings['prevent-orphans-bottom'] === false ? 1 : 2;
+  const minFirst = (sim.freshTwoColSeg && minFirstBase >= 2) ? 4 : minFirstBase;
+  if (sim.freshTwoColSeg && minFirstBase >= 2 && (sim.perCol[0] < 2 || sim.perCol[1] < 2)) {
+    maxFit = 0;
   }
-  // **שלב 5 (#16) + פרוסה 2 (מקור יחיד):** חלון הפיצול החוקי —
-  // constraint-matrix.legalSplitWindow: **RC-5b (i004):** בגבול העמוד המינימום
-  // הוא שורה אחת לכל צד (זרימה גרידית כמו המורשת — זנבות 1-2 שורות בראש
-  // העמוד הבא קיימים בייחוס, 43 עמודים; S4.18). המינימום 2-לכל-צד נשאר
-  // לפיצולים הפנימיים בין טורים. null ⇒ אין פיצול חוקי → הזזה מלאה.
-  // **D-161:** בגבול העמוד — לפחות 2 שורות בכל צד כברירת מחדל (בוטל ההיתר של
-  // שורה אחת, RC-5b). המתגים הקיימים קובעים: prevent-orphans-bottom ⇒ 2 שורות
-  // נשארות בתחתית; prevent-widows-top ⇒ 2 שורות עוברות לראש העמוד הבא.
   const splitMins = {
-    minFirst: settings['prevent-orphans-bottom'] === false ? 1 : 2,
-    minLast: settings['prevent-widows-top'] === false ? 1 : 2
+    minFirst,
+    minLast: settings['prevent-widows-top'] === false ? 1 : 2,
+    admissionGapPx: sim.firstGap
   };
   const win = CM.legalSplitWindow(blk.lines.length, maxFit, splitMins);
   if (!win) {
@@ -2490,11 +2977,10 @@ function findSplit(blk, cur, colCapacity, usedHeight, lineH, ledger, eventLog, s
   }
 
   if (candidatesFn) {
-    // **RC-5a (i004):** המועמדים מקבלים את **המקום הפנוי בפועל** של הטור
-    // היעד (cap−used) — לא את הקיבולת המלאה. הניקוד ממזער את השארית
-    // בטור הנוכחי (מילוי גרידי כמו המורשת); עם הקיבולת המלאה הוא
-    // התנהג כאילו הטור ריק ואיזן את גובה שני חלקי הבלוק (חצי-חצי).
-    const cands = candidatesFn(blk, maxFit, free, settings, ledger, splitMins); // D-161
+    // **RC-5a (i004):** המועמדים מקבלים את **המקום הפנוי האפקטיבי** לשורות שנכנסו
+    // (ללא שטח מבוזבז בתחתית טור 0 וללא פער רפאים אחרי פס) — מועמד עמוק יותר מנצח.
+    const candCap = Math.max(free, sim.fitHeightPx + CM.CAPACITY_EPS);
+    const cands = candidatesFn(blk, maxFit, candCap, settings, ledger, splitMins); // D-161 / D-174
     if (cands.length) {
       eventLog.emit('protections', 'candidate-split', { token: blk.tokenId, at: cands[0].cut, score: cands[0].score });
       if (trace) trace.emit(cur.index, 'split-candidate', {

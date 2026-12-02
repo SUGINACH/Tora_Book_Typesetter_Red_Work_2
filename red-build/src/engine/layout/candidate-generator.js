@@ -42,7 +42,7 @@ function generateCandidates(blk, cur, colCapacityPx, settings, ledger, opts = {}
   const out = [];
   out.rejections = [];
   const lineH = blk.lineHeightPx || 20;
-  const gap = blockGapPx(settings, lineH);
+  const gap = (opts && opts.admissionGapPx != null) ? Number(opts.admissionGapPx) : blockGapPx(settings, lineH);
   // **פרוסה 2:** החלון החוקי — מקור יחיד. null ⇒ אין פיצול חוקי כלל.
   // **RC-5b (i004):** גבול עמוד מעביר minPerSide=1 (זרימה גרידית כמו המורשת).
   const win = legalSplitWindow(blk.lines.length, maxFit, opts);
