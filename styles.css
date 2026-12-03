@@ -1138,7 +1138,8 @@ details.acc-panel[open] > .acc-body { display: block; }
 /* שורות ההגדרות */
 .field-row {
   display: grid;
-  grid-template-columns: minmax(135px, 1.05fr) minmax(150px, 1.85fr) auto;
+  grid-template-columns: minmax(135px, 1.05fr) minmax(150px, 1.85fr) auto auto; /* **D-192:** טור 4 = כפתור העזרה */
+  position: relative; /* **D-192:** עוגן הטוליפ */
   gap: 8px;
   align-items: center;
   padding: var(--ui-row-py) 4px;
@@ -1153,7 +1154,7 @@ details.acc-panel[open] > .acc-body { display: block; }
 
 /* 21ג: תווית מעל פקד רחב */
 .app[data-ui-field-layout="stacked"] .field-row {
-  grid-template-columns: 1fr auto;
+  grid-template-columns: 1fr auto auto;
   row-gap: 4px;
 }
 .app[data-ui-field-layout="stacked"] .field-label {
@@ -2410,4 +2411,140 @@ input.ctl[type="color"] {
 :focus-visible {
   outline: 2px solid var(--ui-focus);
   outline-offset: 2px;
+}
+
+/* ============================================================
+   **D-192 (04.12 — בקשת משתמש):** סמל עזרה (?) לכל הגדרה +
+   טוליפ עשיר — הסבר נרחב להגדרה ולאפשרויות הבחירה.
+   **D-193:** שורת שפה במגירת המראה. **D-194:** התקדמות טעינת גופנים.
+   הפתקים מתחת לשורות ההגדרה (‎.field-note בתוך ‎.field-row) הוסרו —
+   התוכן עבר לטוליפ.
+   ============================================================ */
+
+/* כפתור העזרה — קטן, שקט, עגול; מרוכז (D-187) */
+.field-help {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--ui-border) 80%, transparent);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ui-ink-3);
+  cursor: help;
+  transition: color var(--ui-dur), border-color var(--ui-dur), background var(--ui-dur);
+}
+.field-help:hover,
+.field-help:focus-visible {
+  color: var(--ui-focus);
+  border-color: var(--ui-focus);
+  background: color-mix(in srgb, var(--ui-focus) 10%, transparent);
+  outline: none;
+}
+
+/* הטוליפ — נבנה בעצלתיות בהצגה ראשונה; מוצמד לשורה (position:relative) */
+.help-tip {
+  display: none;
+  position: absolute;
+  top: calc(100% - 2px);
+  inset-inline-end: 34px;
+  z-index: 60;
+  width: min(430px, calc(100% - 12px));
+  max-height: 62vh;
+  overflow-y: auto;
+  padding: 12px 14px;
+  background: var(--ui-panel);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-md);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.16);
+  font-size: calc(var(--ui-font-size) * 0.86);
+  line-height: 1.5;
+  color: var(--ui-ink-2);
+  text-align: start;
+  direction: rtl;
+}
+.help-tip.open { display: block; }
+
+.help-tip-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+.help-tip-title strong { color: var(--ui-ink); font-size: calc(var(--ui-font-size) * 0.95); }
+.help-tip-badge {
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ui-focus) 14%, transparent);
+  color: var(--ui-focus);
+  white-space: nowrap;
+}
+.help-tip-what { color: var(--ui-ink); margin-bottom: 6px; }
+.help-tip-body { margin-bottom: 8px; }
+.help-tip-opts-title {
+  font-weight: 700;
+  color: var(--ui-ink);
+  margin: 6px 0 4px;
+  border-top: 1px dashed var(--ui-border);
+  padding-top: 6px;
+}
+.help-tip-opt {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  padding: 2px 0;
+}
+.help-tip-opt code {
+  direction: ltr;
+  unicode-bidi: embed;
+  font-size: 0.78rem;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--ui-panel-2) 80%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ui-border) 70%, transparent);
+  white-space: nowrap;
+}
+.help-tip-opt.active code { border-color: var(--ui-focus); color: var(--ui-focus); }
+.help-tip-facts {
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--ui-border);
+  font-size: 0.74rem;
+  color: var(--ui-ink-3);
+  direction: rtl;
+}
+
+/* **D-193:** שורת השפה בראש מגירת המראה */
+.appearance-lang-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  margin-bottom: 14px;
+  border: 1px solid color-mix(in srgb, var(--ui-border) 85%, transparent);
+  border-radius: var(--ui-radius-md);
+  background: color-mix(in srgb, var(--ui-focus) 6%, var(--ui-panel));
+}
+.appearance-lang-label { font-weight: 700; color: var(--ui-ink); }
+.appearance-lang-row .appearance-select { min-width: 170px; }
+.appearance-lang-note {
+  flex-basis: 100%;
+  font-size: 0.72rem;
+  color: var(--ui-ink-3);
+}
+
+/* **D-194:** שורת התקדמות טעינת כל גופני המערכת */
+.local-fonts-progress {
+  flex-basis: 100%;
+  font-size: 0.74rem;
+  color: var(--ui-ink-3);
+  min-height: 1.2em;
+  padding: 2px 0;
 }
