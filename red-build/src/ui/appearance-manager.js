@@ -274,14 +274,14 @@ const SCHEMA_SECTIONS = [
   },
   {
     id: 'header',
-    title: '3. לוגו, ⚡ ופס מצב (D-186: אין בר עליון)',
+    title: '3. לוגו, כפתור עימוד (bolt) ופס מצב (D-186: אין בר עליון)',
     controls: [
       { key: 'logoStyle', label: '11. תצוגת הלוגו (בשורת הכרטיסיות)', type: 'segmented', options: [
         ['full', 'מלא נוכח'],
         ['compact', 'קומפקטי'],
         ['icon-text', 'אייקון + שם']
       ]},
-      { key: 'boltStyle', label: '12. כפתור עימוד ⚡', type: 'select', options: [
+      { key: 'boltStyle', label: '12. כפתור עימוד (bolt)', type: 'select', options: [
         ['brand-gold', 'כחול-מותג רגיל / זהב פועם בהמתנה'],
         ['quiet-wake', 'שקט רגיל / מתעורר בצבע חד בהמתנה'],
         ['hero-cta', 'CTA מובלט תמיד + מסגרת פועמת']
@@ -328,7 +328,7 @@ const SCHEMA_SECTIONS = [
         ['slim', 'פס כלים דק'],
         ['card', 'כרטיס מובחן']
       ]},
-      { key: 'breakBadges', label: '19. פסי שבירות עמוד ⏎', type: 'segmented', options: [
+      { key: 'breakBadges', label: '19. תגי שבירות עמוד (⏎ — תו טיפוגרפי במפה בלבד)', type: 'segmented', options: [
         ['subtle', 'עדינים'],
         ['bold', 'בולטים וחדים']
       ]}
@@ -354,7 +354,7 @@ const SCHEMA_SECTIONS = [
         ['inline', 'שורה אחת'],
         ['stacked', 'תווית מעל פקד']
       ]},
-      { key: 'resetBtnStyle', label: '22. כפתור איפוס ↺', type: 'segmented', options: [
+      { key: 'resetBtnStyle', label: '22. כפתור איפוס (reset)', type: 'segmented', options: [
         ['muted', 'שקט תמיד'],
         ['hover', 'במעבר עכבר'],
         ['framed', 'מסגרת ברורה']
@@ -479,7 +479,32 @@ const ICON_PATHS = {
   exportAll: '<path d="M12 13.5V4M8.5 7.5 12 4l3.5 3.5"/><path d="M4 14v4.5A2.5 2.5 0 0 0 6.5 21h11a2.5 2.5 0 0 0 2.5-2.5V14"/><path d="M8 17.5h3.2"/>',
   cpu: '<rect x="7" y="7" width="10" height="10" rx="2"/><rect x="10" y="10" width="4" height="4" rx="1" class="ico-fill"/><path d="M9 2.5v3M15 2.5v3M9 18.5v3M15 18.5v3M2.5 9h3M2.5 15h3M18.5 9h3M18.5 15h3"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle cx="12" cy="7.6" r="0.8" fill="currentColor" stroke="none"/>',
-  puzzle: '<path d="M10 3.5a1.9 1.9 0 0 1 3.8 0c0 1.2 1 1.5 2.1 1.5h1.6a1.5 1.5 0 0 1 1.5 1.5v2.1c0 1.1.3 2.1 1.5 2.1a1.9 1.9 0 0 1 0 3.8c-1.2 0-1.5 1-1.5 2.1v1.8a1.5 1.5 0 0 1-1.5 1.5h-2.1c-1.1 0-2.1.3-2.1 1.5a1.9 1.9 0 0 1-3.8 0c0-1.2-1-1.5-2.1-1.5H5.5A1.5 1.5 0 0 1 4 18.1V16c0-1.1-.3-2.1-1.5-2.1a1.9 1.9 0 0 1 0-3.8c1.2 0 1.5-1 1.5-2.1V6A1.5 1.5 0 0 1 5.5 4.5h2.4c1.1 0 2.1-.3 2.1-1Z"/>'
+  puzzle: '<path d="M10 3.5a1.9 1.9 0 0 1 3.8 0c0 1.2 1 1.5 2.1 1.5h1.6a1.5 1.5 0 0 1 1.5 1.5v2.1c0 1.1.3 2.1 1.5 2.1a1.9 1.9 0 0 1 0 3.8c-1.2 0-1.5 1-1.5 2.1v1.8a1.5 1.5 0 0 1-1.5 1.5h-2.1c-1.1 0-2.1.3-2.1 1.5a1.9 1.9 0 0 1-3.8 0c0-1.2-1-1.5-2.1-1.5H5.5A1.5 1.5 0 0 1 4 18.1V16c0-1.1-.3-2.1-1.5-2.1a1.9 1.9 0 0 1 0-3.8c1.2 0 1.5-1 1.5-2.1V6A1.5 1.5 0 0 1 5.5 4.5h2.4c1.1 0 2.1-.3 2.1-1Z"/>',
+  // ---- **D-191 (04.12 — אימוץ מלאי-הסמלים, בקשת משתמש):** החלפת כל
+  // האימוג'י בסמלי SVG מקומיים באותה שפה — קווי-מתאר בלבד (לא-צבעוניים),
+  // stroke=currentColor, viewBox 24×24, מותאמים אוטומטית למצב כהה/בהיר
+  // ולאפשרות 9 (thin/medium/duotone). pageBreak נדחה עם D-188 (ביצוע עתידי). ----
+  textFile: '<path d="M6 2h12v20H6Z" class="ico-fill"/><path d="M9 7h6M9 11h6M9 15h4"/>',
+  docx: '<path d="M6 2h8l4 4v16H6Z" class="ico-fill"/><path d="M14 2v4h4"/><path d="M8.5 11l.9 5 1.6-4 1.6 4 .9-5"/><path d="M9 18h6"/>',
+  image: '<rect x="3" y="4" width="18" height="16" rx="2" class="ico-fill"/><circle cx="8.8" cy="9.4" r="1.8"/><path d="m5.2 18.5 4.3-4.8 3.2 3.6 2.6-2.9 3.7 4.1"/>',
+  trash: '<path d="M4 7h16"/><path d="M9.5 7V5.5A1.5 1.5 0 0 1 11 4h2a1.5 1.5 0 0 1 1.5 1.5V7"/><path d="m6.5 7 .9 13h9.2l.9-13"/><path d="M10 11v5.5M14 11v5.5"/>',
+  save: '<path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2Z" class="ico-fill"/><path d="M8 3v5h7V3"/><path d="M8 21v-6h8v6"/>',
+  folderOpen: '<path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/>',
+  folder: '<path d="M4 20a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h4.5l2 2H18a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2Z" class="ico-fill"/>',
+  monitor: '<rect x="3" y="4" width="18" height="12" rx="2" class="ico-fill"/><path d="M8 20h8M12 16v4"/>',
+  book: '<path d="M12 6.5C10.5 5 8.5 4.5 4 4.5v14c4.5 0 6.5.5 8 2 1.5-1.5 3.5-2 8-2v-14c-4.5 0-6.5.5-8 2Z"/><path d="M12 6.5v14"/>',
+  link: '<path d="m10 13.5 4-4"/><path d="m8 16-1.6 1.6a3.4 3.4 0 0 1-4.8-4.8l3.2-3.2a3.4 3.4 0 0 1 4.8 0"/><path d="m16 8 1.6-1.6a3.4 3.4 0 0 1 4.8 4.8l-3.2 3.2a3.4 3.4 0 0 1-4.8 0"/>',
+  stop: '<rect x="7" y="7" width="10" height="10" rx="1.5" class="ico-fill"/>',
+  plug: '<path d="M9 2v5M15 2v5"/><path d="M6 7h12v4a6 6 0 0 1-12 0Z"/><path d="M12 17v5"/>',
+  warning: '<path d="M12 3.5 21.5 19.5H2.5Z" class="ico-fill"/><path d="M12 10v4.5"/><circle cx="12" cy="17.2" r="0.9" fill="currentColor" stroke="none"/>',
+  pages: '<rect x="9" y="9" width="11" height="11" rx="2" class="ico-fill"/><path d="M5 15c-1.1 0-2-.9-2-2V5c0-1.1.9-2 2-2h8c1.1 0 2 .9 2 2"/>',
+  hash: '<path d="M9 3 7 21M17 3l-2 18M4.5 8.5h16M3 15.5h16"/>',
+  model: '<circle cx="6" cy="6" r="2.3" class="ico-fill"/><circle cx="18" cy="7" r="2.3" class="ico-fill"/><circle cx="12" cy="18" r="2.3" class="ico-fill"/><path d="M8.2 6.7 15.7 6.9M7 8 11 16M17 9.2 13.2 16.2"/>',
+  bolt: '<path d="M13 2 5 13.5h5L11 22l8-11.5h-5Z" class="ico-fill"/>',
+  debug: '<path d="M9 4.5c-2.2 0-2.5 1.8-2.5 3.2 0 2.6-.8 3.3-2.3 4.3 1.5 1 2.3 1.7 2.3 4.3 0 1.4.3 3.2 2.5 3.2"/><path d="M15 4.5c2.2 0 2.5 1.8 2.5 3.2 0 2.6.8 3.3 2.3 4.3-1.5 1-2.3 1.7-2.3 4.3 0 1.4-.3 3.2-2.5 3.2"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/>',
+  check: '<circle cx="12" cy="12" r="9" class="ico-fill"/><path d="m8 12.2 2.7 2.7L16.2 9.5"/>',
+  chevron: '<path d="m6 9 6 6 6-6"/>',
+  clock: '<circle cx="12" cy="12" r="9" class="ico-fill"/><path d="M12 7v5.2l3.4 2"/>'
 };
 
 /** יוצר אלמנט span עם אייקון SVG מקומי (תואם גם Node DOM-shim). */
@@ -949,7 +974,7 @@ function createAppearanceManager(doc, opts = {}) {
       const del = doc.createElement('button');
       del.type = 'button';
       del.className = 'appearance-custom-del';
-      del.textContent = '✕';
+      del.appendChild(createUiIcon(doc, 'close', 13)); // **D-191:** ✕ → close (הקיים)
       del.setAttribute('aria-label', `מחק את הסט האישי «${s.label}»`);
       del.title = 'מחיקת הסט האישי';
       del.addEventListener('click', (ev) => {

@@ -466,6 +466,35 @@ html[data-ui-mode="light"] { color-scheme: light; }
 .chip--notice:empty,
 .chip--runinfo:empty { display: none; }
 
+/* ==========================================================================
+   **D-191 (04.12 — אימוץ מלאי-הסמלים, בקשת משתמש):** האימוג'י בכל הממשק
+   הוחלף בסמלי SVG מקומיים (stroke=currentColor — לא-צבעוניים, אחידים
+   חוצת-פלטפורמות, מותאמים למצב כהה/בהיר ולאפשרות 9). צ'יפ = סמל+טקסט;
+   כפתור סמל+כיתוב = .btn--icon-label; צבע כ-accent סמנטי בלבד (שגיאה=אדום).
+   ========================================================================== */
+.chip .ui-ico { flex: 0 0 auto; }
+.chip .chip-txt { white-space: nowrap; }
+.status-strip .chip .ui-ico { opacity: 0.9; }
+
+/* מצבי המנוע בצ'יפ: עמל — פעימה עדינה; שגיאה — accent אדום סמנטי בלבד */
+.chip--engine[data-state="working"] .ui-ico { animation: chip-engine-pulse 1.1s ease-in-out infinite; }
+@keyframes chip-engine-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+.chip--engine[data-state="error"] .ui-ico { color: var(--ui-err); }
+
+/* כפתור סמל+כיתוב (אחיד עם btn--icon; המרכוז מ-D-187) */
+.btn--icon-label { gap: 7px; }
+.btn--icon-label .ui-ico { flex: 0 0 auto; }
+
+/* chevron האקורדיון — SVG קווי במקום התו ▾ (הסיבוב בפתיחה קיים) */
+.acc-chevron { display: inline-flex; align-items: center; }
+
+/* הצ'יפ של שינויים ממתינים — הסמל מונמך כשאין ממתינים */
+.chip--pending .ui-ico { opacity: 0.6; }
+.chip--pending { font-weight: 500; }
+
 /* 13. סגנון הצ׳יפים (minimal / badges / ide) */
 .chip {
   background: transparent;
@@ -875,137 +904,28 @@ html[data-ui-mode="light"] { color-scheme: light; }
 }
 .editor-break-badges { position: absolute; inset: 0; pointer-events: none; }
 
-/* 19. פסי שבירות עמוד ⏎ — **D-188 (04.12):** פס מפריד לכל רוחב הטקסט בין עמוד
-   לעמוד + תג מספר-עמוד סופי (קליקביל — קפיצה). המספר מחושב בסוף העימוד
-   (אחרי שערים/תוכן-עניינים/עמודים ריקים). לתצוגה בלבד — F-01. */
-.brk-rule {
+/* 19. תגי שבירות עמוד ⏎ (subtle / bold) — **D-190 (04.12):** D-188 בוטל במלואו; חזרנו לתגי ⏎ של AC-X7. */
+.brk-badge {
   position: absolute;
-  left: 0;
-  right: 0;
-  height: 0;
-  border-top: 2px solid color-mix(in srgb, var(--ui-gold) 62%, transparent);
   pointer-events: none;
-  z-index: 3;
-  font-family: var(--ui-font);
-}
-/* שני סימני קצה אנכיים — הפס «תפור» לשני צידי שטח הטקסט */
-.brk-rule::before,
-.brk-rule::after {
-  content: '';
-  position: absolute;
-  top: -5px;
-  width: 2px;
-  height: 10px;
-  background: color-mix(in srgb, var(--ui-gold) 62%, transparent);
-}
-.brk-rule::before { left: 0; }
-.brk-rule::after { right: 0; }
-.brk-rule-label {
-  position: absolute;
-  top: -10px;
-  inset-inline-start: 8px;
-  pointer-events: auto;
-  cursor: pointer;
+  z-index: 2;
   background: var(--ui-gold-soft);
   color: var(--ui-gold-ink);
   border: 1px solid color-mix(in srgb, var(--ui-gold) 55%, transparent);
   border-radius: var(--ui-radius-pill);
-  padding: 0 8px;
-  font-size: 0.66rem;
+  padding: 0 6px;
+  font-size: 0.64rem;
   font-weight: 600;
   line-height: 1.5;
+  font-family: var(--ui-font);
   white-space: nowrap;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  transition: background var(--ui-dur), border-color var(--ui-dur);
 }
-.brk-rule-label:hover {
-  background: var(--ui-gold);
-  color: #fff;
-  border-color: var(--ui-gold);
-}
-.app[data-ui-break-badges="bold"] .brk-rule {
-  border-top: 3px solid var(--ui-err);
-}
-.app[data-ui-break-badges="bold"] .brk-rule::before,
-.app[data-ui-break-badges="bold"] .brk-rule::after {
-  background: var(--ui-err);
-  height: 12px;
-  top: -6px;
-}
-.app[data-ui-break-badges="bold"] .brk-rule-label {
+.app[data-ui-break-badges="bold"] .brk-badge {
   background: var(--ui-err-bg);
   color: var(--ui-err);
   border-color: var(--ui-err);
   font-weight: 700;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14);
-}
-
-/* 19ב. **D-188:** מרקרי סוג-טקסט צבעוניים — צבע נפרד לכל סוג (שער ראשי /
-   שער אחורי / שער משנה / כותרת N / הערת שוליים / הערת סיום). תצוגה בלבד,
-   מחוץ לטקסט (F-01); הסיווג לפי כללי המנוע (dfa-lexer). */
-.editor-type-layer {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  z-index: 1;
-}
-.tmark {
-  --tmark-c: var(--ui-gold);
-  position: absolute;
-  pointer-events: none;
-  border-radius: 3px;
-  background: color-mix(in srgb, var(--tmark-c) 13%, transparent);
-}
-.tmark--linehead {
-  border-inline-start: 4px solid var(--tmark-c);
-}
-.tmark--shaar-main { --tmark-c: #D9544A; }
-.tmark--shaar-back { --tmark-c: #9B6FD0; }
-.tmark--shaar-sub  { --tmark-c: #E39A2D; }
-.tmark--heading    { --tmark-c: #4A86D8; }
-.tmark--fn         { --tmark-c: #2FA792; }
-.tmark--endnote    { --tmark-c: #D4558F; }
-.app[data-ui-mode="dark"] .tmark { background: color-mix(in srgb, var(--tmark-c) 22%, transparent); }
-
-/* מקרא סוגי הטקסט — בתוך פאנל מפת השבירות */
-.type-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px 14px;
-  margin-top: 8px;
-  font-size: 0.73rem;
-  color: var(--ui-ink-dim);
-}
-.type-legend-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  cursor: help;
-}
-.type-legend-swatch {
-  --tmark-c: var(--ui-gold);
-  width: 11px;
-  height: 11px;
-  border-radius: 3px;
-  background: color-mix(in srgb, var(--tmark-c) 32%, transparent);
-  border: 1px solid var(--tmark-c);
-  flex: 0 0 auto;
-}
-.type-legend-swatch.tmark--shaar-main { --tmark-c: #D9544A; }
-.type-legend-swatch.tmark--shaar-back { --tmark-c: #9B6FD0; }
-.type-legend-swatch.tmark--shaar-sub  { --tmark-c: #E39A2D; }
-.type-legend-swatch.tmark--heading    { --tmark-c: #4A86D8; }
-.type-legend-swatch.tmark--fn         { --tmark-c: #2FA792; }
-.type-legend-swatch.tmark--endnote    { --tmark-c: #D4558F; }
-.type-legend-label { white-space: nowrap; }
-
-/* עמודים מבניים במפת השבירות (שער/תוכן/ריק — בלי טוקן מקור) */
-.marker-item--structural {
-  color: var(--ui-ink-dim);
-  background: var(--ui-panel-2);
-  border-style: dashed;
 }
 
 .editor-counters {

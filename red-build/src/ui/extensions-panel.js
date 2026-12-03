@@ -8,6 +8,9 @@
  */
 
 const { importExtensions, exportExtensions, shareSummary } = require('../engine/extensions/extensions-io');
+// **D-191 (04.12 — אימוץ החלפות הסמלים):** ⬆→import, ⬇→exportAll, 🔗→link,
+// 🗑→trash — סמלי SVG מקומיים (שפה אחידה, לא-צבעוניים).
+const { createUiIcon } = require('./appearance-manager');
 
 function buildExtensionsPanel(doc, opts) {
   const root = doc.createElement('section');
@@ -28,23 +31,23 @@ function buildExtensionsPanel(doc, opts) {
   const bar = doc.createElement('div');
   bar.className = 'extensions-bar';
   const btnImport = doc.createElement('button');
-  btnImport.type = 'button'; btnImport.className = 'btn';
-  btnImport.textContent = '⬆ ייבוא חבילה';
+  btnImport.type = 'button'; btnImport.className = 'btn btn--icon-label';
+  btnImport.appendChild(createUiIcon(doc, 'import', 14)); btnImport.appendChild(doc.createTextNode(' ייבוא חבילה'));
   btnImport.setAttribute('aria-label', 'ייבוא חבילת הרחבות מקובץ JSON');
   btnImport.addEventListener('click', () => opts.onRequestImport && opts.onRequestImport());
   const btnExport = doc.createElement('button');
-  btnExport.type = 'button'; btnExport.className = 'btn';
-  btnExport.textContent = '⬇ ייצוא חבילה';
+  btnExport.type = 'button'; btnExport.className = 'btn btn--icon-label';
+  btnExport.appendChild(createUiIcon(doc, 'exportAll', 14)); btnExport.appendChild(doc.createTextNode(' ייצוא חבילה'));
   btnExport.setAttribute('aria-label', 'ייצוא חבילת ההרחבות הפעילה');
   btnExport.addEventListener('click', () => opts.onExport && opts.onExport());
   const btnShare = doc.createElement('button');
-  btnShare.type = 'button'; btnShare.className = 'btn btn--ghost';
-  btnShare.textContent = '🔗 תקציר לשיתוף';
+  btnShare.type = 'button'; btnShare.className = 'btn btn--ghost btn--icon-label';
+  btnShare.appendChild(createUiIcon(doc, 'link', 14)); btnShare.appendChild(doc.createTextNode(' תקציר לשיתוף'));
   btnShare.setAttribute('aria-label', 'תקציר קריא של החבילה הפעילה');
   btnShare.addEventListener('click', () => opts.onShare && opts.onShare());
   const btnClear = doc.createElement('button');
-  btnClear.type = 'button'; btnClear.className = 'btn btn--ghost';
-  btnClear.textContent = '🗑 נקה הרחבות';
+  btnClear.type = 'button'; btnClear.className = 'btn btn--ghost btn--icon-label';
+  btnClear.appendChild(createUiIcon(doc, 'trash', 14)); btnClear.appendChild(doc.createTextNode(' נקה הרחבות'));
   btnClear.addEventListener('click', () => setBundle(null, 'ההרחבות הוסרו. עימוד מחדש דורש ⚡.'));
   bar.appendChild(btnImport); bar.appendChild(btnExport); bar.appendChild(btnShare); bar.appendChild(btnClear);
   root.appendChild(bar);
