@@ -128,7 +128,7 @@ const DISPOSITIONS = {
   // ============ מילה ראשונה ============
   'drop-word-mode': { kind: 'mapped', to: 'first-word-mode', transform: (v) => ({ 'window': 'drop', 'drop': 'drop', 'inline': 'inline', 'bold': 'bold', 'none': 'none' }[v] || 'drop'), reason: 'window ⇒ drop (אותו מנגנון חלון)' },
   'drop-word-count': { kind: 'mapped', to: 'first-word-length', transform: parseInt },
-  'drop-word-min-lines': { kind: 'mapped', to: 'first-word-threshold-lines', transform: parseInt, reason: 'המקור 2; RED 3 — הייבוא משחזר את המקור' },
+  'drop-word-min-lines': { kind: 'ui-state', reason: 'D-160: הסף נקבע בהכרעת משתמש (ברירת מחדל 4, בלוח: first-word-threshold-lines) — ערך המקור (2) אינו מיובא, כדי ששכבת ברירות המחדל תישאר אחת (D-131)' },
   'font-first-word': { kind: 'mapped', to: 'first-word-font', transform: firstFamily, reason: 'S4.5: מפתח חדש ב-RED (היה חסר)' },
   'size-first-word': { kind: 'mapped', to: 'first-word-size-em', transform: parseFloat, reason: 'S4.5: מפתח חדש ב-RED (היה כפול 2 מוקשה)' },
 

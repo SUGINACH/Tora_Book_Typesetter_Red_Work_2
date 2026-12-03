@@ -215,6 +215,13 @@ function appendShapedWord(span, wd, ml, doc, sctx) {
         const s6 = Math.round(scale * 1e6) / 1e6;
         path.setAttribute('transform', `translate(${px2(originX)} ${px2(originY)}) scale(${s6} ${-s6})`);
         path.setAttribute('fill', 'currentColor'); // צבע המילה מה-CSS של ה-span
+        if (wd.bold || ml.bold) {
+          const boldSizePt = wd.sizePt != null ? wd.sizePt : (ml.sizePt != null ? ml.sizePt : 12);
+          path.setAttribute('stroke', 'currentColor');
+          path.setAttribute('stroke-width', String(px2(boldSizePt * 0.025 * PT_TO_PX)));
+          path.setAttribute('stroke-linejoin', 'round');
+          path.setAttribute('vector-effect', 'non-scaling-stroke');
+        }
         svg.appendChild(path);
         painted++;
       }
@@ -290,11 +297,15 @@ function renderModelLine(ml, doc, relX, relY, sctx) {
     span.style.position = 'absolute';
     span.style.left = `${px2(wd.x - ml.x)}px`;
     span.style.top = '0';
-    // **D-02 (N-6):** סמן בכתב עילי — אותה הגבהה כמו ב-PDF (בסיס המילה מעל בסיס השורה).
-    // נתיב הגליפים (wd.sg) כבר קורא את baselineY של המילה.
-    if (wd.mk && !wd.sg && wd.baselineY != null && ml.baselineY != null) span.style.top = `${px2(wd.baselineY - ml.baselineY)}px`;
+    // **D-02 (N-6) + D-173:** סמן בכתב עילי או מילת חלון עם יישור בסיס מותאם
+    // (first-word-align-cap-top=false) — נתיב הגליפים (wd.sg) כבר קורא את baselineY של המילה.
+    if (!wd.sg && wd.baselineY != null && ml.baselineY != null) {
+      if (wd.mk) span.style.top = `${px2(wd.baselineY - ml.baselineY)}px`;
+      else if (wd.fontKey === 'window' && wd.baselineY !== ml.baselineY + 2) span.style.top = `${px2(wd.baselineY - ml.baselineY)}px`;
+    }
     span.style.whiteSpace = 'pre';
     if (wd.sizePt != null) span.style.fontSize = `${px2(wd.sizePt * PT_TO_PX)}px`;
+    if (wd.bold) span.style.fontWeight = '700';
     const fam = familyOf(wd.fontKey);
     if (fam) span.style.fontFamily = fam;
     const col = nonBlack(wd.color);

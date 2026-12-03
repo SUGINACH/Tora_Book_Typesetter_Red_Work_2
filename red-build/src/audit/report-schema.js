@@ -58,10 +58,73 @@ const GEOM_KIND_NAMES = {
   'dead-control': 'פקד ללא צורך',
   'phantom-key': 'מפתח ללא צורך/פקד',
   'orphan-mechanism': 'מנגנון ללא דלת',
-  'rollback-compromise': 'פשרת נסיגה (ledger)'
+  'rollback-compromise': 'פשרת נסיגה (ledger)',
+  // **E-02 (01.12, על בסיס E-01):** 18 סוגי ledger שנפלטו ולא היה להם שם עברי — עד עכשיו הוצג מזהה הקוד בלבד.
+  'binding-parity-shift': 'הפרש כריכה בין מסלולים',
+  'candidate-rejected': 'מועמד שנדחה (אבחון מתכנן)',
+  'endnote-duplicate-marker': 'סמן endnote כפול',
+  'fn-anchor-compromise': 'פשרת עיגון הערה',
+  'fn-degenerate': 'הערה מנוונת (גודל עמוד)',
+  'fn-tail-overflow': 'גלישת זנב הערות מהמרזב',
+  'h7-host-not-placed': 'מארח H7 לא הוצב',
+  'h7-without-host': 'H7 ללא מארח',
+  'line-engine': 'כשל מנוע שורות',
+  'margin-item-without-host': 'פריט שוליים ללא מארח',
+  'ornament-ink-missing': 'דיו עיטור חסר',
+  'ornament-rejected': 'עיטור שנדחה (אבחון)',
+  'page-item-contract': 'הפרת חוזה פריט-עמוד',
+  'page-model-invalid': 'מודל עמוד לא חוקי',
+  'page-plan-invalid': 'אבחון חוזה תוכנית (4px)',
+  'settings-verification': 'אימות הגדרות נכשל',
+  'toc-budget-exceeded': 'תקציב תוכן-עניינים חורג',
+  'toc-overflow': 'גלישת שורות תוכן-עניינים',
+  // **E-02 — ממצאי פלט עצמאיים** (audit/output-findings.js; חוזרים על חתימות הסוגים הקיימים מעלה במידת הצורך)
+  'empty-column-seg': 'טור ריק בפלח (מהפלט)',
+  'leftover-brackets': 'סוגריים מרובעים [] שנותרו (מהפלט)'
 };
 
 const NON_FINDINGS = new Set(['terminal-residual', 'containment-rounding']);
+
+/** **E-02 / E-01 (01.12):** מודל חומרה אחיד לכל סוגי הממצא — על בסיס מסמך
+ * ‏`audits/E01_FINDINGS_MODEL_MAPPING_2026-12-01.md` (§4): עוגני התכנית (חמור:
+ * טור ריק, מילה שאבדה, [] שנותרו, טקסט באזור הערות/פוליו, הפרת חוזה,
+ * chapter-end-residual; בינוני: עמוד דליל, שורה דלילה, metadata-missing) +
+ * השלמה מוצעת שאושרה להצגה בסטטוס «דווח». אבחון = פלט ספר-דחיות שאינו ממצא פלט. */
+const SEVERITY_ORDER = { severe: 0, medium: 1, diagnostic: 2 };
+const SEVERITY_HE = { severe: 'חמור', medium: 'בינוני', diagnostic: 'אבחון' };
+const SEVERITY_OF = {
+  // חמור — נכונות תוכן וחוזה
+  'text-completeness': 'severe', 'page-model-invalid': 'severe', 'page-item-contract': 'severe',
+  'line-engine': 'severe', 'settings-verification': 'severe', 'containment': 'severe',
+  'fn-tail-overflow': 'severe', 'pn-overflow': 'severe', 'reading-order-break': 'severe',
+  'chapter-end-residual': 'severe', 'h7-conversion-missing': 'severe', 'h7-without-host': 'severe',
+  'h7-host-not-placed': 'severe', 'fn-anchor-compromise': 'severe', 'fn-degenerate': 'severe',
+  'fn-out-of-order': 'severe', 'endnote-duplicate-marker': 'severe', 'endnote-pagination': 'severe',
+  'margin-item-without-host': 'severe', 'ornament-ink-missing': 'severe',
+  'empty-column-seg': 'severe', 'leftover-brackets': 'severe', 'empty-column': 'severe',
+  'structural-fallback': 'severe', 'fn-overflow': 'severe', 'fn-page-overflow': 'severe',
+  'fn-pn-overflow': 'severe', 'fn-containment': 'severe', 'fn-line-overflow': 'severe',
+  'square-bracket-unmatched': 'severe', 'square-bracket-scope': 'severe',
+  'chain-broken': 'severe', 'container-overlap': 'severe', 'page-overflow': 'severe',
+  'overlap': 'severe', 'puat-leak': 'severe',
+  // בינוני — מראה וטיפוגרפיה
+  'page-underfill': 'medium', 'sparse-line': 'medium', 'sparse-page': 'medium',
+  'widow-top': 'medium', 'widow-bottom': 'medium', 'orphan-top': 'medium', 'orphan-bottom': 'medium',
+  'column-imbalance': 'medium', 'imbalance': 'medium', 'runt-line': 'medium',
+  'note-marker-line-break': 'medium', 'heading-escort': 'medium', 'heading-at-bottom': 'medium',
+  'side-note-overflow': 'medium', 'paren-cross-boundary': 'medium', 'pn-sequence': 'medium',
+  'ornament-asymmetry': 'medium', 'ornament-overflow': 'medium', 'ornament-overlap': 'medium',
+  'metadata-missing': 'medium', 'toc-overflow': 'medium', 'toc-budget-exceeded': 'medium',
+  'binding-parity-shift': 'medium', 'page-plan-invalid': 'medium', 'rollback-compromise': 'medium',
+  'container-gap': 'medium', 'block-gap': 'medium', 'divider-height': 'medium',
+  'hdr-stale': 'medium', 'pn-duplicate': 'medium', 'unmatched-closer': 'medium',
+  'first-word-cap-align': 'medium', 'stretch-overshoot': 'medium',
+  // אבחון בלבד — אינו ממצא פלט
+  'candidate-rejected': 'diagnostic', 'ornament-rejected': 'diagnostic',
+  'terminal-residual': 'diagnostic', 'containment-rounding': 'diagnostic',
+  'tolerated-containment-rounding': 'diagnostic'
+};
+function severityOf(kind) { return SEVERITY_OF[kind] || 'medium'; }
 
 /** buildReport(resultTypeset, ledgerSummary) → JSON ע"פ schema v2.
  * תיקון P1-6: deterministic נמדד (hash שחזור) — לא קבוע מחרוזתי.
@@ -83,13 +146,34 @@ function buildReport(result, opts = {}) {
   // ההקשר מתעד את מצבם של הרכיבים ה**אחרים** בעמוד הממצא מאז הופעתו —
   // נדרש במפורש בתוכנית האב §2.4; במצב compact (diagnostics-enabled=false)
   // מצומצם למונים בלבד כדי לשמר נפח.
+  // **D-171 (E-06-STALE-SEVERE):** רשומות persists של שלבי ביניים במתכנן
+  // (containment / fn-tail-overflow / fn-anchor-compromise) שנפתרו בפועל
+  // ב-PageModel הסופי (אימות גאומטרי עצמאי, סובלנות 1.5px) מועברות ל«אבחון»
+  // בלבד — אינן מדווחות כ«חמור» שקרי, ועדיין נשמרות ב-ledger לשקיפות מלאה.
+  const PLANNER_GEOM_STALE_KINDS = new Set(['containment', 'fn-tail-overflow', 'fn-anchor-compromise']);
+  let activeFinalGeomKinds = null;
+  if (result && result.pageModel && Array.isArray(result.pageModel.pages)) {
+    const { analyzePageModelGeometry } = require('./output-findings');
+    const geomFindings = analyzePageModelGeometry(result.pageModel.pages);
+    activeFinalGeomKinds = new Set(geomFindings.map(g => g.kind));
+  }
   const snapCtx = result.stageSnapshots && result.stageSnapshots.findingsContext ? result.stageSnapshots.findingsContext : null;
   for (const rec of result.ledger.issues.values()) {
     if (NON_FINDINGS.has(rec.kind)) continue;
-    const sev = rec.predicate_before && rec.predicate_before.severity ? rec.predicate_before.severity : undefined;
+    // **E-02:** נרמול חומרת ה-predicate (high/medium/info במנוע) לאוצר-המילים של מודל E-01;
+    // בלי predicate — חומרת המודל. info (מוסבר, D-148) = אבחון.
+    const PRED_SEV = { high: 'severe', medium: 'medium', low: 'medium', info: 'diagnostic' };
+    const sevRaw = rec.predicate_before && rec.predicate_before.severity;
+    let sev = sevRaw ? (PRED_SEV[sevRaw] || sevRaw) : severityOf(rec.kind);
+    let stale = false;
+    if (activeFinalGeomKinds && PLANNER_GEOM_STALE_KINDS.has(rec.kind) && sev === 'severe' && !activeFinalGeomKinds.has(rec.kind)) {
+      sev = 'diagnostic';
+      stale = true;
+    }
     const f = {
       id: rec.issue_id, kind: rec.kind, kindHe: GEOM_KIND_NAMES[rec.kind] || rec.kind,
-      ...(sev ? { severity: sev } : {}),
+      severity: sev,
+      ...(stale ? { stale: true, staleReason: 'verified-clean-on-final-pagemodel' } : {}),
       target: rec.target, page: rec.page, status: rec.status,
       predicate_before: rec.predicate_before, predicate_after: rec.predicate_after,
       capacity_before: rec.capacity_before, capacity_after: rec.capacity_after,
@@ -130,4 +214,4 @@ function tally(findings) {
   return t;
 }
 
-module.exports = { GEOM_KIND_NAMES, NON_FINDINGS, buildReport, tally };
+module.exports = { GEOM_KIND_NAMES, NON_FINDINGS, SEVERITY_OF, SEVERITY_ORDER, SEVERITY_HE, severityOf, buildReport, tally };

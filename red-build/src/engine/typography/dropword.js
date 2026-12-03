@@ -30,7 +30,7 @@ function applyDropWord(block, settings, api = {}) {
     return { applied: false, mode, words: [], reason: 'no-lines' };
   }
 
-  const threshold = Math.max(1, Number(settings['first-word-threshold-lines']) || 3);
+  const threshold = Math.max(1, Number(settings['first-word-threshold-lines']) || 4); // D-160: ברירת המחדל 4
   if (block.lines.length < threshold) {
     return { applied: false, mode, words: [], reason: `below-threshold(${block.lines.length}<${threshold})` };
   }

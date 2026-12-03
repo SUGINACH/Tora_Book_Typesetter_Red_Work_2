@@ -11,6 +11,7 @@
  */
 
 const { renderModelPage } = require('../engine/output/pagemodel-dom-renderer');
+const { createUiIcon } = require('./appearance-manager');
 
 /** פענוח מספר עברי (גימטריה) — עבור "קפיצה לפי מספר עברי". */
 const GEMATRIA = { 'א': 1, 'ב': 2, 'ג': 3, 'ד': 4, 'ה': 5, 'ו': 6, 'ז': 7, 'ח': 8, 'ט': 9,
@@ -49,9 +50,22 @@ function buildPreviewTab(doc, opts) {
   root.setAttribute('role', 'tabpanel');
   root.dataset.tab = 'preview';
 
-  // ---- סרגל כלים ----
+  // ---- סרגל כלים (מחולק ל-3 קבוצות: תצוגה וזום | ניווט | ייצוא) ----
   const bar = doc.createElement('div');
   bar.className = 'preview-bar';
+
+  // **D-186:** הכיתוב ירד מהכפתורים — הסמל בלבד + טוליפ (title) בריחוף.
+  // setBtnContent(btn, icon, '') — אייקון בלבד; text שאינו ריק עדיין נתמך.
+  function setBtnContent(btn, iconName, text) {
+    btn.textContent = '';
+    if (iconName) btn.appendChild(createUiIcon(doc, iconName, 14));
+    if (text) {
+      const span = doc.createElement('span');
+      span.className = 'btn-label';
+      span.textContent = text;
+      btn.appendChild(span);
+    }
+  }
 
   // **D-04 (U-11/D-124ד/D-158): תצוגת כפולה לפי כיוון כריכה עברי.**
   // כמו ספר עברי כרוך (כריכה מימין): עמודים אי-זוגיים בצד **שמאל**, זוגיים
@@ -61,48 +75,68 @@ function buildPreviewTab(doc, opts) {
   // מצב ממשק בלבד (כמו גלילה אנכית/אופקית) — אינו נוגע למנוע/לייצוא.
   let spread = false;
   const spreadBtn = doc.createElement('button');
-  spreadBtn.type = 'button'; spreadBtn.className = 'btn btn--toggle';
-  spreadBtn.textContent = '📖 כפולה';
+  spreadBtn.type = 'button'; spreadBtn.className = 'btn btn--toggle btn--icon';
+  setBtnContent(spreadBtn, 'spread', '');
   spreadBtn.setAttribute('aria-label', 'תצוגת כפולה — ספר פתוח, אי-זוגיים משמאל');
+  spreadBtn.setAttribute('aria-pressed', 'false');
+  spreadBtn.title = 'תצוגת כפולה — ספר פתוח (לחץ לעמודים בודדים)';
   spreadBtn.addEventListener('click', () => {
     spread = !spread;
     canvas.classList.toggle('canvas--spread', spread);
-    spreadBtn.textContent = spread ? '📄 בודדים' : '📖 כפולה';
+    spreadBtn.classList.toggle('active', spread);
+    spreadBtn.setAttribute('aria-pressed', spread ? 'true' : 'false');
+    setBtnContent(spreadBtn, spread ? 'singlePage' : 'spread', '');
+    spreadBtn.title = spread ? 'עמודים בודדים (לחץ לתצוגת כפולה)' : 'תצוגת כפולה — ספר פתוח (לחץ לעמודים בודדים)';
     if (spread && horizontal) { // המצבים מוכרים הדדית — הכפולה היא אנכית
       horizontal = false;
       canvas.classList.remove('canvas--horizontal');
-      scrollMode.textContent = '↕ גלילה אנכית';
+      scrollMode.classList.remove('active');
+      scrollMode.setAttribute('aria-pressed', 'false');
+      setBtnContent(scrollMode, 'scrollV', '');
+      scrollMode.title = 'גלילה אנכית (לחץ לגלילה אופקית)';
     }
     onVirtualScroll(); // חישוב טווח הרינדור מחדש לפריסה החדשה
   });
 
   const scrollMode = doc.createElement('button');
-  scrollMode.type = 'button'; scrollMode.className = 'btn btn--toggle';
-  scrollMode.textContent = '↕ גלילה אנכית';
+  scrollMode.type = 'button'; scrollMode.className = 'btn btn--toggle btn--icon';
+  setBtnContent(scrollMode, 'scrollV', '');
   scrollMode.setAttribute('aria-label', 'החלף מצב גלילה (אנכית/אופקית)');
+  scrollMode.setAttribute('aria-pressed', 'false');
+  scrollMode.title = 'גלילה אנכית (לחץ לגלילה אופקית)';
   let horizontal = false;
   scrollMode.addEventListener('click', () => {
     horizontal = !horizontal;
     canvas.classList.toggle('canvas--horizontal', horizontal);
-    scrollMode.textContent = horizontal ? '↔ גלילה אופקית' : '↕ גלילה אנכית';
+    scrollMode.classList.toggle('active', horizontal);
+    scrollMode.setAttribute('aria-pressed', horizontal ? 'true' : 'false');
+    setBtnContent(scrollMode, horizontal ? 'scrollH' : 'scrollV', '');
+    scrollMode.title = horizontal ? 'גלילה אופקית (לחץ לגלילה אנכית)' : 'גלילה אנכית (לחץ לגלילה אופקית)';
     if (horizontal && spread) { // אופקי מכבה כפולה — המצבים מוכרים הדדית
       spread = false;
       canvas.classList.remove('canvas--spread');
-      spreadBtn.textContent = '📖 כפולה';
+      spreadBtn.classList.remove('active');
+      spreadBtn.setAttribute('aria-pressed', 'false');
+      setBtnContent(spreadBtn, 'spread', '');
+      spreadBtn.title = 'תצוגת כפולה — ספר פתוח (לחץ לעמודים בודדים)';
     }
   });
 
   const zoomOut = doc.createElement('button');
-  zoomOut.type = 'button'; zoomOut.className = 'btn btn--icon'; zoomOut.textContent = '➖';
+  zoomOut.type = 'button'; zoomOut.className = 'btn btn--icon';
+  setBtnContent(zoomOut, 'zoomOut', '');
   zoomOut.setAttribute('aria-label', 'הקטן תצוגה');
   const zoomPct = doc.createElement('span');
   zoomPct.className = 'zoom-pct'; zoomPct.textContent = '100%';
   const zoomIn = doc.createElement('button');
-  zoomIn.type = 'button'; zoomIn.className = 'btn btn--icon'; zoomIn.textContent = '➕';
+  zoomIn.type = 'button'; zoomIn.className = 'btn btn--icon';
+  setBtnContent(zoomIn, 'zoomIn', '');
   zoomIn.setAttribute('aria-label', 'הגדל תצוגה');
   const zoomFit = doc.createElement('button');
-  zoomFit.type = 'button'; zoomFit.className = 'btn'; zoomFit.textContent = '⟷ התאם לרוחב';
+  zoomFit.type = 'button'; zoomFit.className = 'btn btn--icon';
+  setBtnContent(zoomFit, 'fitWidth', '');
   zoomFit.setAttribute('aria-label', 'התאם תצוגה לרוחב החלון');
+  zoomFit.title = 'התאם לרוחב';
 
   const jumpInput = doc.createElement('input');
   jumpInput.setAttribute('type', 'text');
@@ -110,8 +144,10 @@ function buildPreviewTab(doc, opts) {
   jumpInput.setAttribute('aria-label', 'קפיצה לעמוד לפי מספר עברי');
   jumpInput.className = 'jump-input';
   const jumpBtn = doc.createElement('button');
-  jumpBtn.type = 'button'; jumpBtn.className = 'btn'; jumpBtn.textContent = '➜ עבור';
+  jumpBtn.type = 'button'; jumpBtn.className = 'btn btn--icon';
+  setBtnContent(jumpBtn, 'jump', '');
   jumpBtn.setAttribute('aria-label', 'עבור לעמוד');
+  jumpBtn.title = 'עבור לעמוד (לפי מספר עברי או רגיל)';
 
   const pageIndicator = doc.createElement('span');
   pageIndicator.className = 'page-indicator';
@@ -125,10 +161,15 @@ function buildPreviewTab(doc, opts) {
   exportBar.className = 'export-bar';
   exportBar.setAttribute('role', 'group');
   exportBar.setAttribute('aria-label', 'ייצוא מסמך');
-  const mkExport = (id, label, aria) => {
+  const mkExport = (id, iconName, label, aria) => {
+    // **D-186:** אייקון בלבד — הכיתוב (label) עבר לטוליפ לצד ההסבר המלא (aria).
     const b = doc.createElement('button');
-    b.type = 'button'; b.className = 'btn btn--ghost'; b.textContent = label;
+    b.type = 'button';
+    b.className = (id === 'pdf' ? 'btn btn--export-primary' : 'btn btn--ghost') + ' btn--icon';
+    b.dataset.exportKind = id;
+    setBtnContent(b, iconName, '');
     b.setAttribute('aria-label', aria);
+    b.title = `${label} — ${aria}`;
     b.addEventListener('click', () => opts.onExport && opts.onExport(id));
     exportBtns.push(b);
     return b;
@@ -139,13 +180,43 @@ function buildPreviewTab(doc, opts) {
   function setExportBusy(busy) {
     for (const b of exportBtns) b.disabled = !!busy;
   }
-  exportBar.appendChild(mkExport('html', '🌐 HTML עצמאי', 'ייצוא HTML עצמאי חד־קובץ'));
-  exportBar.appendChild(mkExport('pdf', '📄 PDF', 'ייצוא PDF עם טקסט נבחר, סימניות וקישורי תוכן'));
-  exportBar.appendChild(mkExport('zip', '🗜 חבילת פרויקט', 'ייצוא חבילת פרויקט ZIP (מסמך+הגדרות+הרחבות)'));
+  exportBar.appendChild(mkExport('html', 'html', 'HTML עצמאי', 'ייצוא HTML עצמאי חד־קובץ'));
+  exportBar.appendChild(mkExport('pdf', 'pdf', 'PDF', 'ייצוא PDF עם טקסט נבחר, סימניות וקישורי תוכן'));
+  exportBar.appendChild(mkExport('zip', 'zip', 'חבילת פרויקט', 'ייצוא חבילת פרויקט ZIP (מסמך+הגדרות+הרחבות)'));
 
-  bar.appendChild(scrollMode); bar.appendChild(spreadBtn); bar.appendChild(zoomOut); bar.appendChild(zoomPct); bar.appendChild(zoomIn); bar.appendChild(zoomFit);
-  bar.appendChild(jumpInput); bar.appendChild(jumpBtn); bar.appendChild(pageIndicator);
-  bar.appendChild(exportBar);
+  // **D-186 (פירוק השורה העליונה):** כפתור ⚡ «עדקן ועמד מחדש» עבר מהבר
+  // העליון לקצה הימני של השורה המרחפת — הקבוצה הראשונה ב-RTL.
+  const groupBolt = doc.createElement('div');
+  groupBolt.className = 'preview-bar-group preview-bar-group--bolt';
+  if (opts.retypesetButton) {
+    opts.retypesetButton.classList.add('preview-bolt');
+    groupBolt.appendChild(opts.retypesetButton);
+  }
+
+  const groupView = doc.createElement('div');
+  groupView.className = 'preview-bar-group preview-bar-group--view';
+  groupView.setAttribute('role', 'group');
+  groupView.setAttribute('aria-label', 'תצוגה וזום');
+  const sepZoom = doc.createElement('span');
+  sepZoom.className = 'preview-bar-sep';
+  sepZoom.setAttribute('aria-hidden', 'true');
+  groupView.appendChild(scrollMode); groupView.appendChild(spreadBtn); groupView.appendChild(sepZoom);
+  groupView.appendChild(zoomOut); groupView.appendChild(zoomPct); groupView.appendChild(zoomIn); groupView.appendChild(zoomFit);
+
+  const groupNav = doc.createElement('div');
+  groupNav.className = 'preview-bar-group preview-bar-group--nav';
+  groupNav.setAttribute('role', 'group');
+  groupNav.setAttribute('aria-label', 'ניווט עמודים');
+  groupNav.appendChild(jumpInput); groupNav.appendChild(jumpBtn); groupNav.appendChild(pageIndicator);
+
+  const groupExport = doc.createElement('div');
+  groupExport.className = 'preview-bar-group preview-bar-group--export';
+  groupExport.appendChild(exportBar);
+
+  bar.appendChild(groupBolt); // **D-186:** ⚡ בקצה הימני של השורה המרחפת
+  bar.appendChild(groupView);
+  bar.appendChild(groupNav);
+  bar.appendChild(groupExport);
   root.appendChild(bar);
 
   // ---- קנבס העמודים (רקע כהה) ----
@@ -567,11 +638,13 @@ function buildPreviewTab(doc, opts) {
     pageIndicator.textContent = virtual.pages.length
       ? `עמוד 1 מתוך ${virtual.pages.length}${virtual.on ? ' (תצוגת חלון)' : ''}` : 'אין עמודים';
     if (keepView) {
-      // **S5.2 (7):** שחזור הזום והיעד שנשמרו לפני פינוי הקנבס (scrollToPage
-      // מעדכן גם את מחוון העמוד); רק מסמך חדש באמת מאפס ל-100% ולראש.
+      // **S5.2 (7) + D-184:** שחזור הזום והיעד שנשמרו לפני פינוי הקנבס (scrollToPage
+      // מעדכן גם את מחוון העמוד; קיטום לטווח העמודים החדש אם המסמך התקצר);
+      // רק מסמך חדש באמת מאפס ל-100% ולראש.
       setZoom(prevZoom != null ? prevZoom : 100);
-      if (anchor != null && anchor <= virtual.pages.length - 1) scrollToPage(anchor);
+      if (anchor != null && virtual.pages.length > 0) scrollToPage(Math.min(anchor, virtual.pages.length - 1));
     } else {
+      lastScrollTarget = null;
       setZoom(100);
     }
   }

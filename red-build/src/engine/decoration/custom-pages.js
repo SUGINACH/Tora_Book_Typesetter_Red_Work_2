@@ -95,8 +95,9 @@ function parseCustomPageTypes(json) {
       background: typeof d.background === 'string' ? d.background : null,
       boxes: normBoxes.map(b => ({
         text: String(b.text || ''), x: Number(b.x), y: Number(b.y), w: Number(b.w), h: Number(b.h),
-        // **D-14:** צבע ומסגרת + גודל בנקודות — עוברים להקרנה בשלמותם
-        sizePt: b.sizePt, color: b.color, fill: b.fill, frame: b.frame
+        // **D-14 / D-184 (E-07-METAKEY-BOX):** צבע ומסגרת + גודל בנקודות + metaKey — עוברים להקרנה בשלמותם
+        sizePt: b.sizePt, color: b.color, fill: b.fill, frame: b.frame,
+        ...(typeof b.metaKey === 'string' && b.metaKey.trim() ? { metaKey: b.metaKey.trim() } : {})
       })),
       images: images.map(im => ({ src: String(im.src), x: Number(im.x), y: Number(im.y), w: Number(im.w), h: Number(im.h) }))
     });
@@ -161,7 +162,8 @@ function buildCustomPageGeometry(def, settings) {
       fill: (typeof b.fill === 'string' && HEX_COLOR.test(b.fill)) ? b.fill : null,
       frame: (b.frame && typeof b.frame === 'object' && typeof b.frame.color === 'string' && HEX_COLOR.test(b.frame.color))
         ? { color: b.frame.color, widthPx: Number.isFinite(Number(b.frame.widthPx)) && Number(b.frame.widthPx) > 0 ? Number(b.frame.widthPx) : 1 }
-        : (typeof b.frame === 'string' && HEX_COLOR.test(b.frame) ? { color: b.frame, widthPx: 1 } : null)
+        : (typeof b.frame === 'string' && HEX_COLOR.test(b.frame) ? { color: b.frame, widthPx: 1 } : null),
+      ...(typeof b.metaKey === 'string' && b.metaKey.trim() ? { metaKey: b.metaKey.trim() } : {})
     })),
     images: (def.images || []).map(im => ({
       src: im.src, x: Math.round(im.x * MM_TO_PX), y: Math.round(im.y * MM_TO_PX),

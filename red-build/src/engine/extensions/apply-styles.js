@@ -73,7 +73,88 @@ function inlineRanges(line, marker) {
 }
 
 /**
+ * **D-184 (E-07-MARKER-LEAK):** טווחי inlineMarker כולל גבולות התוחמים עצמם
+ * (`outerFrom`/`outerTo`), ממוינים ולא חופפים (חיצוניים בלבד) — לצורך הסרת
+ * התוחמים ובידוד הטקסט המסומן בלבד להערה או לטווח inline.
+ */
+function inlineRangesWithDelims(line, marker) {
+  if (!marker || typeof marker.open !== 'string' || typeof marker.close !== 'string' || !marker.open || !marker.close) return [];
+  const raw = [];
+  const stack = [];
+  const symmetric = marker.open === marker.close;
+  for (let i = 0; i < line.length; i++) {
+    if (line.startsWith(marker.open, i)) {
+      if (symmetric) {
+        if (stack.length) {
+          const outerFrom = stack.pop();
+          const from = outerFrom + marker.open.length;
+          const to = i;
+          const outerTo = i + marker.close.length;
+          raw.push({ outerFrom, outerTo, from, to, innerText: line.slice(from, to) });
+        } else {
+          stack.push(i);
+        }
+        i += marker.open.length - 1;
+        continue;
+      }
+      stack.push(i); i += marker.open.length - 1;
+    } else if (line.startsWith(marker.close, i)) {
+      const outerFrom = stack.pop();
+      if (outerFrom !== undefined) {
+        const from = outerFrom + marker.open.length;
+        const to = i;
+        const outerTo = i + marker.close.length;
+        raw.push({ outerFrom, outerTo, from, to, innerText: line.slice(from, to) });
+      }
+      i += marker.close.length - 1;
+    }
+  }
+  raw.sort((a, b) => a.outerFrom - b.outerFrom || b.outerTo - a.outerTo);
+  const out = [];
+  let cursor = 0;
+  for (const r of raw) {
+    if (r.outerFrom < cursor) continue;
+    out.push(r);
+    cursor = r.outerTo;
+  }
+  return out;
+}
+
+/** האם זהו סגנון בין-סימונים טהור (ללא combinator/prefix/pattern). */
+function isPureInlineMarkerStyle(st) {
+  return Boolean(
+    st && st.trigger &&
+    ('inlineMarker' in st.trigger) &&
+    !('combinator' in st.trigger) &&
+    !('linePrefix' in st.trigger) &&
+    !('pattern' in st.trigger)
+  );
+}
+
+/**
+ * איסוף כל זוגות התוחמים הלא-חופפים בטקסט מתוך סגנונות בין-סימונים טהורים
+ * (עדיפות first-match-wins לפי סדר הצהרת הסגנונות, פלט ממוין לפי outerFrom).
+ */
+function findNonOverlappingInlineMarkers(text, pureStyles) {
+  const matches = [];
+  const taken = [];
+  for (const st of (pureStyles || [])) {
+    if (!isPureInlineMarkerStyle(st)) continue;
+    const ranges = inlineRangesWithDelims(text, st.trigger.inlineMarker);
+    for (const r of ranges) {
+      if (taken.some(t => r.outerFrom < t.outerTo && t.outerFrom < r.outerTo)) continue;
+      taken.push(r);
+      matches.push({ ...r, style: st });
+    }
+  }
+  matches.sort((a, b) => a.outerFrom - b.outerFrom);
+  return matches;
+}
+
+/**
  * התאמת סגנון ברמת פסקה. first-match-wins לפי סדר ההצהרה (דטרמיניסטי).
+ * **D-184 (E-07-MARKER-LEAK):** סגנון בין-סימונים טהור (inlineMarker) במצבי
+ * regular/footnote/endnote פועל על הטווח שבין התוחמים בלבד — אינו חוטף את הפסקה כולה.
  * @param {string} line — הטקסט השטוח של הפסקה (בלי הערות)
  * @param {Array} styles — רשימה מנורמלת מ־parseCustomStyles
  * @returns {{style, ranges}|null}
@@ -81,6 +162,9 @@ function inlineRanges(line, marker) {
 function matchBlockStyle(line, styles) {
   for (const st of styles || []) {
     if (!st || !st.trigger) continue;
+    if (isPureInlineMarkerStyle(st) && (st.layoutMode === 'regular' || st.layoutMode === 'footnote' || st.layoutMode === 'endnote')) {
+      continue;
+    }
     if (matchTriggerSpec(st.trigger, line)) {
       return { style: st };
     }
@@ -147,5 +231,6 @@ function inlineSizeFactor(styleSpec, bodySizePt) {
 
 module.exports = {
   matchBlockStyle, matchInlineStyles, matchTriggerSpec, inlineRanges,
+  inlineRangesWithDelims, isPureInlineMarkerStyle, findNonOverlappingInlineMarkers,
   CustomStyleCounters, inlineSizeFactor
 };

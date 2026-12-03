@@ -43,7 +43,7 @@ const L = {
   'footnote-marker-superscript': 'סמן הערה בגוף — כתב עילי', 'footnote-marker-body-size-pt': 'גודל סמן ההערה בגוף (pt)', 'footnote-marker-list-size-pt': 'גודל סמן ההערה ברשימה (pt; 0 = כמו גוף ההערה)',
   'first-word-mode': 'אופן מילה ראשונה', 'first-word-length': 'אורך מילה ראשונה (מילים)',
   'first-word-font': 'גופן מילה ראשונה',
-  'first-word-threshold-lines': 'סף שורות למילה ראשונה', 'first-word-align-cap-top': 'יישור מילה ראשונה לקו בסיס גוף',
+  'first-word-threshold-lines': 'מספר שורות מזערי לפסקה עם חלון', 'first-word-size-em': 'גודל מילה ראשונה (em)', 'first-word-align-cap-top': 'יישור מילה ראשונה לקו בסיס גוף',
   'dh-auto-detect': 'זיהוי אוטומטי של דיבור־המתחיל', 'dh-font': 'גופן דיבור־המתחיל',
   'heading-0-body-font': 'גופן גוף ההקדמה (f-h0-body)',
   'endnote-title-font': 'גופן כותרת עמודי ההערות (f-note-title)',

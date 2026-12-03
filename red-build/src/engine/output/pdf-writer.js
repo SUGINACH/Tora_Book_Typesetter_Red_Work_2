@@ -486,7 +486,7 @@ function writePdf(opts) {
      * סדר ציור: שמאל→ימין לפי הסדר החזותי שנקבע בשלב E (UAX#9 L2) ופלט
      * HarfBuzz (שכבר פולט סדר חזותי שמאל→ימין בריצת RTL — בלי היפוך נוסף).
      * מיקום פר-גליף אבסולוטי דרך התקנות TJ/Ts — אין סחיפה של עיגולים. */
-    const emitShapedWord = (sg, lnShapedFonts, xPx, yPx, color) => {
+    const emitShapedWord = (sg, lnShapedFonts, xPx, yPx, color, bold) => {
       // **C-01 (TXT-LAYER-01 — תיקון שורש):**
       // 1. HarfBuzz פולט את גליפי ריצת RTL כבר בסדר חזותי (שמאל→ימין) — אסור להפוך
       //    את seg.g (ההיפוך הכפול הפך גם את הדיו וגם את שכבת הטקסט).
@@ -501,6 +501,9 @@ function writePdf(opts) {
         ops.push(`/Span << /ActualText ${pdfActualTextHex(sg.t != null ? sg.t : '')} >> BDC`);
       }
       emitFill(color);
+      const strokeRgb = bold
+        ? (Array.isArray(color) && color.length === 3 ? `${round2(color[0])} ${round2(color[1])} ${round2(color[2])}` : '0 0 0')
+        : null;
       const baselinePt = hPt - yPx * PX_TO_PT;
       for (const seg of sg.segs) {
         const fnt = lnShapedFonts[seg.f];
@@ -516,6 +519,9 @@ function writePdf(opts) {
         if (!(totalUnits > 0) || !(seg.w > 0)) continue; // פרוסה של תווי-בקרה — אפס דיו
         const scale = seg.w / totalUnits;             // px ליחידת גופן (מהמודל)
         const sizePtOut = Math.round(scale * fnt.unitsPerEm * PX_TO_PT * 10000) / 10000;
+        // **D-175 (BOLD-PDF-01):** הדגשה סינתטית ב-PDF (fill+stroke 2 Tr בתוך q/Q)
+        // לשורות/מילים עם bold=true — תואם font-weight:700 / stroke בתצוגת DOM.
+        if (bold) ops.push(`q ${strokeRgb} RG ${round2(sizePtOut * 0.025)} w 1 j 2 Tr`);
         let modelFlowPx = seg.o;
         let penPt = null;
         const tj = [];
@@ -559,16 +565,17 @@ function writePdf(opts) {
         }
         flushTj();
         ops.push('ET');
+        if (bold) ops.push('Q');
       }
       if (useActualText) ops.push('EMC');
     };
-    const emitWord = (text, xPx, yPx, sizePt, fontKey, color, sg, lnShapedFonts) => {
+    const emitWord = (text, xPx, yPx, sizePt, fontKey, color, sg, lnShapedFonts, bold) => {
       // **TYP-SHAPING-01 שלב F (אופט-אין):** מילה עם רשומת glyph מעוצבת
       // מצוירת מהגליפים/המיקומים שבמודל — ציור GID מפורש (Identity-H,
       // CID=GID של תת-הגופן), התקדמויות/היסטים מה-shaping, ActualText
       // לנאמנות החילוץ. אין פילבק שקט: גופן מעוצב חסר = שגיאה מקודדת.
       if (sg && sg.v === 1 && Array.isArray(sg.segs) && sg.segs.length && Array.isArray(lnShapedFonts)) {
-        emitShapedWord(sg, lnShapedFonts, xPx, yPx, color);
+        emitShapedWord(sg, lnShapedFonts, xPx, yPx, color, bold);
         return;
       }
       // **S4.15:** מילת-חלון בגופן המשני (FrankReal-Bold) — כמו המקור;
@@ -619,18 +626,27 @@ function writePdf(opts) {
       // **S6.0 (R5-M2):** הצבע נפלט פעם אחת לפני המסלולים — עם איפוס
       // מפורש כשהמילה אינה צבועה והקודם היה צבוע (בעבר: הצבע נדבק).
       emitFill(color);
+      const emitBoldOpen = () => {
+        if (!bold) return;
+        const rgb = Array.isArray(color) && color.length === 3
+          ? `${round2(color[0])} ${round2(color[1])} ${round2(color[2])}` : '0 0 0';
+        ops.push(`q ${rgb} RG ${round2(sizePt * 0.025)} w 1 j 2 Tr`);
+      };
       if (runs.length === 1) {
-        // מסלוק יחיד — פורמט ה-bytes של המסלול הפשוט הקודם (ללא שינוי)
+        // מסלוק יחיד — פורמט ה-bytes של המסלול הפשוט הקודם (ללא שינוי כש-!bold)
         let out = '';
         for (const ch of runs[0].chars) {
           const g = runs[0].font.cidOf(ch);
           if (g) out += g.toString(16).padStart(4, '0');
         }
         if (!out) return;
+        emitBoldOpen();
         ops.push(`BT /${runs[0].name} ${round2(sizePt)} Tf ${round2(xPx * PX_TO_PT)} ${round2(hPt - yPx * PX_TO_PT)} Td <${out}> Tj ET`);
+        if (bold) ops.push('Q');
         return;
       }
       // מסלוק מרובה — פורמט ה-F4 הקודם (BT x y Td; פר-ריצה /Fn sz Tf <hex> Tj; ET)
+      emitBoldOpen();
       ops.push(`BT ${round2(xPx * PX_TO_PT)} ${round2(hPt - yPx * PX_TO_PT)} Td`);
       for (const run of runs) {
         let hex = '';
@@ -641,11 +657,13 @@ function writePdf(opts) {
         if (hex) ops.push(`/${run.name} ${round2(sizePt)} Tf <${hex}> Tj`);
       }
       ops.push('ET');
+      if (bold) ops.push('Q');
     };
     const emitLines = (lines) => {
       for (const ln of lines) {
         // **S12 (parity):** בסיס השורה מהמקרן (מודל תיבת שורה CSS — half-leading+ascent)
         const baselineY = ln.baselineY != null ? ln.baselineY : ln.y + ln.h - ln.sizePt * (96 / 72) * 0.78;
+        const lineBold = ln.bold === true;
         // **S4.9 (legacy IMUD):** מילים עם גודל/בסיס משלהן (מילת-חלון 1.5×, סמני הערות)
         // **P1 (D-107ג — מילות-תמונה אינן דיו):** מילת-תמונה (img=true) אינה
         // נכתבת כטקסט — הדיו הוא XObject התמונה ממלאי העמוד (כמו ה-DOM).
@@ -653,6 +671,7 @@ function writePdf(opts) {
           if (w.img) continue;
           const wy = w.baselineY != null ? w.baselineY : baselineY;
           const ws = w.sizePt || ln.sizePt;
+          const wBold = lineBold || w.bold === true;
           if (!w.sg && Array.isArray(w.parts) && w.parts.length) {
             // **C-02 (INLINE-TABLE-01 / S1-ARCH3):** ציור קטעי גופן מעורבים במילה אחת
             // באותו סדר וקואורדינטות כמו pagemodel-dom-renderer (V-10 תצוגה=ייצוא).
@@ -662,11 +681,11 @@ function writePdf(opts) {
               const pw = Number(pt.w) || 0;
               const px = hasRtl ? (w.x + offPx - pw) : (w.x + offPx);
               offPx = hasRtl ? (offPx - pw) : (offPx + pw);
-              emitWord(pt.text, px, wy, ws, pt.fontKey != null ? pt.fontKey : w.fontKey, w.color, null, null);
+              emitWord(pt.text, px, wy, ws, pt.fontKey != null ? pt.fontKey : w.fontKey, w.color, null, null, wBold);
             }
             continue;
           }
-          emitWord(w.text, w.x, wy, ws, w.fontKey, w.color, w.sg, ln.shapedFonts);
+          emitWord(w.text, w.x, wy, ws, w.fontKey, w.color, w.sg, ln.shapedFonts, wBold);
         }
       }
     };

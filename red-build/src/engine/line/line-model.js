@@ -143,15 +143,20 @@ function layoutSequence(sequence, opts = {}) {
     // שילוב שניהם — מחוץ ל-v1, מגבלה מתועדת).
     const hasBandFloat = ex.floats.some((fl) => fl && fl.side === 'band');
     if (opts.window && !windowDone && !hasBandFloat && ex.kept.length && ex.kept[0].role === 'box') {
-      let wEnd = 1;
-      while (wEnd + 1 < ex.kept.length && ex.kept[wEnd].role === 'glue' && ex.kept[wEnd].internal && ex.kept[wEnd + 1].role === 'box') wEnd += 2;
-      const winBoxes = ex.kept.slice(0, wEnd);
-      const winText = winBoxes.map(b => (b.fragments || []).map(f => f.text).join('')).join('');
-      let after = wEnd;
-      if (ex.kept[after] && ex.kept[after].role === 'glue' && !ex.kept[after].internal) after++;
-      ex.kept.splice(0, after);
+      const targetWords = Math.min(2, Math.max(1, Number(opts.window.count) || 1));
+      const winTexts = [];
+      let scan = 0;
+      for (let wi = 0; wi < targetWords && scan < ex.kept.length && ex.kept[scan].role === 'box'; wi++) {
+        let wEnd = scan + 1;
+        while (wEnd + 1 < ex.kept.length && ex.kept[wEnd].role === 'glue' && ex.kept[wEnd].internal && ex.kept[wEnd + 1].role === 'box') wEnd += 2;
+        const winBoxes = ex.kept.slice(scan, wEnd);
+        winTexts.push(winBoxes.map(b => (b.fragments || []).map(f => f.text).join('')).join(''));
+        scan = wEnd;
+        if (ex.kept[scan] && ex.kept[scan].role === 'glue' && !ex.kept[scan].internal) scan++;
+      }
+      ex.kept.splice(0, scan);
       windowDone = true;
-      windowMark = { words: [winText], widthPx: opts.window.widthPx };
+      windowMark = { words: winTexts, widthPx: opts.window.widthPx };
       if (!ex.kept.length) continue;
       // **Iteration-003 (מילוי גרידי כמו limitOf של המורשת):** שורות 0–1
       // ממולאות גרידית ברוחב המוקטן (colW−חלון) — לא ע"י ה-DP. ה-DP ממטב

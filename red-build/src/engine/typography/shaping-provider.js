@@ -301,6 +301,27 @@ function createShapingProvider(options = {}) {
     return { impl: SHAPED_REF_IMPL, runs: runsOut };
   }
 
+  /** **F-08 (מילה בשני גופנים — «ב-PDF», «abc—1»):** מיקומי המסמך שבהם הגליפים
+   *  בטווח [docStart, docEnd) עוברים מגופן לגופן (ממוינים; תמיד גבול גרפמה —
+   *  ריצות ה-shaping נחתכות רק בין EGC-ים). ריק ⇒ הטווח בגופן אחד — המקרה הכללי,
+   *  ואז שום דבר לא משתנה. הצרכן (line-items) מפצל את פרגמנטי המילה בנקודות
+   *  האלה, כך שכל פרגמנט נמדד ומוקרן בגופן אחד (חוזה shapedRefForFragments). */
+  function fontSplitPoints(record, docStart, docEnd) {
+    const out = [];
+    if (!record || !record.shaped || !Array.isArray(record.shaped.shapedRuns)) return out;
+    let prevKey = null;
+    for (const run of record.shaped.shapedRuns) {
+      const gs = run.gStarts, ge = run.gEnds;
+      if (!gs || !gs.length) continue;
+      const runStart = gs[0], runEnd = ge[ge.length - 1];
+      if (runEnd <= docStart || runStart >= docEnd) continue;
+      const key = run.font.fontId + '|' + run.font.sourceHash;
+      if (prevKey !== null && key !== prevKey && runStart > docStart && runStart < docEnd) out.push(runStart);
+      prevKey = key;
+    }
+    return out;
+  }
+
   /** רשומת ה-shaping שכבר חושבה לפריט (null אם לא עוצב — **T3.1:** גם
    *  אם הפריט הוצא ממסלול ה-shaping בגלל גרפמה בלתי-מכוסה) — לשימוש
    *  boxItemFor: בלי רשומה לא מוצמד shapedRef והמילה נשארת במסלול הטקסט. */
@@ -357,6 +378,7 @@ function createShapingProvider(options = {}) {
     shapedRecordFor,
     shapedRecordById,
     shapedRefForFragments,
+    fontSplitPoints, // **F-08**
     reshapeRun,
     noteLineShaped,
     noteWordAdjusted,

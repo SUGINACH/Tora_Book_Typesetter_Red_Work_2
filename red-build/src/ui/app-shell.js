@@ -14,6 +14,7 @@
 const { getDefaultSettings, findKey, getSettingDefs, PANELS: REG_PANELS } = require('../engine/core/settings-registry');
 const { migrate, mergeWithDefaults } = require('../engine/output/project-io');
 const { buildStatusStrip } = require('./status-strip');
+const { createAppearanceManager, createUiIcon } = require('./appearance-manager');
 const { generateTestDocument } = require('./test-doc-generator'); // **פער 1 (S6.1):** מסמכי בדיקה קבוע/רנדומלי — נושא 16 + SRS §16.1/§20.1
 const { diffSettings } = require('./settings-persistence'); // **פער 2 (S6.1):** השתמרות הגדרות — SRS §17.1
 const { buildEditorTab } = require('./editor-tab');
@@ -26,7 +27,7 @@ const { buildPreviewTab } = require('./preview-tab');
 const { createShaarBoxEditor } = require('./shaar-box-editor');
 const { buildTestingTab } = require('./testing-tab');
 const { WorkerEngineClient, RESTART_ERROR } = require('./worker-client');
-const { classifyChange, getDebounceMs, policyTable } = require('./retypeset-policy');
+const { classifyChange, getDebounceMs } = require('./retypeset-policy'); // **D-186:** policyTable ירד — עזרת «מדיניות עדכון» נמחקה מהממשק
 const { receivePageModel } = require('./page-model-transport'); // **שלב 8 פרוסה 2 (§4.3):** קליטת PageModel מעבר לגבול ה-Worker
 // **D-10 / X-07 + X-09:** מקורות האמת של פרופיל האיזון ותבנית הכותרות — המנוע
 // (stageBounds/buildHeader) והמילוי בלוח קוראים מאותן טבלאות (אין עותק שני).
@@ -39,11 +40,12 @@ const { buildCaretMap } = require('./caret-map');
 // חיים בתהליך הראשי (מקור בתים אחד) ומועברים לעימוד/ייצוא דרך ה-resolver
 // הקנוני (transport מאומת זהות-תוכן; זהה נכס = אותו assetId במודל וב-PDF).
 const { AssetResolver } = require('../engine/assets/asset-resolver');
+const { admitDocumentImage } = require('../engine/assets/document-image-admission'); // **F-04:** שער קבלה אחד לתמונות המסמך
 
 const TABS = [
-  { id: 'editor', label: '✍️ עורך' },
-  { id: 'settings', label: '⚙️ הגדרות' },
-  { id: 'testing', label: '🔍 בדיקה' }
+  { id: 'editor', label: 'עורך', icon: 'editor' },
+  { id: 'settings', label: 'הגדרות', icon: 'settings' },
+  { id: 'testing', label: 'בדיקה', icon: 'testing' }
 ];
 
 // **S75 (בקשה 3 — 12.11, פיצול ה-UI 40/60 כמראה GREEN):** התצוגה ירדה ממערכת
@@ -93,19 +95,61 @@ function createApp(doc, opts = {}) {
   // והתצוגה/ייצוא ה-HTML פותרים אותם ל-data:URI מאותו מקור — מקור בתים אחד.
   const docAssetBytes = new Map(); // resourcePath → Uint8Array
   let docAssetResolver = new AssetResolver();
+  // **F-04:** מטמון data:URI לפי זהות מערך הבתים — בעבר כל הקרנת עמוד קידדה
+  // מחדש את התמונה ל-base64 (תמונה של 30MB ⇒ מחרוזת 40MB בכל ציור). WeakMap:
+  // בתים שהוחלפו/נמחקו משתחררים יחד עם ה-URI שלהם.
+  const docAssetUriCache = new WeakMap();
+  /** סוג MIME לפי חתימת התוכן (לא לפי הסיומת) — אותו מקור כמו המדידה. */
+  function imageMimeOf(u8, ref) {
+    if (u8.length >= 4 && u8[0] === 0x89 && u8[1] === 0x50 && u8[2] === 0x4E && u8[3] === 0x47) return 'image/png';
+    if (u8.length >= 3 && u8[0] === 0xFF && u8[1] === 0xD8 && u8[2] === 0xFF) return 'image/jpeg';
+    if (u8.length >= 4 && u8[0] === 0x47 && u8[1] === 0x49 && u8[2] === 0x46) return 'image/gif';
+    if (u8.length >= 2 && u8[0] === 0x42 && u8[1] === 0x4D) return 'image/bmp';
+    if (u8.length >= 12 && u8[8] === 0x57 && u8[9] === 0x45 && u8[10] === 0x42 && u8[11] === 0x50) return 'image/webp';
+    const m = /\.([a-z0-9]+)$/i.exec(String(ref));
+    const ext = m ? m[1].toLowerCase() : '';
+    return ext === 'png' ? 'image/png' : (ext === 'jpg' || ext === 'jpeg') ? 'image/jpeg' : 'application/octet-stream';
+  }
   function resolveDocumentAssetUri(ref) {
     try {
       const b = docAssetBytes.get(String(ref));
       if (!b || !b.length) return null;
-      const m = /\.([a-z0-9]+)$/i.exec(String(ref));
-      const ext = m ? m[1].toLowerCase() : '';
-      const mime = ext === 'png' ? 'image/png' : (ext === 'jpg' || ext === 'jpeg') ? 'image/jpeg' : 'application/octet-stream';
-      let bin = '';
       const u8 = b instanceof Uint8Array ? b : new Uint8Array(b);
+      const cached = docAssetUriCache.get(b);
+      if (cached) return cached;
+      let bin = '';
       const CH = 0x8000;
       for (let i = 0; i < u8.length; i += CH) bin += String.fromCharCode.apply(null, u8.subarray(i, i + CH));
-      return `data:${mime};base64,${btoa(bin)}`;
+      const uri = `data:${imageMimeOf(u8, ref)};base64,${btoa(bin)}`;
+      docAssetUriCache.set(b, uri);
+      return uri;
     } catch (e) { return null; }
+  }
+  // **F-02 (D-05):** הפניות לגופנים מקומיים מהפרויקט האחרון שנפתח — נשמרות כל עוד
+  // המשפחה בשימוש בהגדרות, גם אם אינה מותקנת בדפדפן הזה (הלוך-חזור זהה בבתים
+  // בין מחשבים; הגופן עצמו לעולם לא נכנס לחבילה).
+  let projectLocalFontRefs = [];
+  /** משפחות הגופן המקומיות שבשימוש ההגדרות הנוכחיות — {family, subfamily?} (ללא בתים). */
+  function computeLocalFontRefs() {
+    const used = new Set();
+    for (const d of getSettingDefs()) {
+      const v = d && d.type === 'font' ? settings[d.id] : null;
+      if (typeof v === 'string' && v.trim()) used.add(v.trim());
+    }
+    const out = [];
+    for (const r of localFonts.list()) {
+      if (used.has(r.family)) out.push(r.subfamily ? { family: r.family, subfamily: r.subfamily } : { family: r.family });
+    }
+    for (const r of projectLocalFontRefs) {
+      if (r && used.has(r.family) && !localFonts.has(r.family)) out.push(r);
+    }
+    return out; // הנרמול והמיון — במנוע (normalizeLocalFontRefs)
+  }
+  /** **F-04:** סך הבתים של תמונות המסמך הרשומות (לתקרת ההעברה ל-Worker). */
+  function documentAssetBytesTotal() {
+    let n = 0;
+    for (const b of docAssetBytes.values()) n += (b && b.length) || 0;
+    return n;
   }
   /** שם בטוח וייחודי תחת images/ (שימור שם המשתמש; מניעת התנגשות ודריסה). */
   function uniqueImageResourcePath(fileName) {
@@ -138,6 +182,9 @@ function createApp(doc, opts = {}) {
       const bytes = new Uint8Array(await file.arrayBuffer());
       if (!bytes.length) { status.setNotice('הוספת תמונה נכשלה: הקובץ ריק'); return; }
       const resourcePath = uniqueImageResourcePath(name);
+      // **F-04:** שער הקבלה (פורמט לפי תוכן, ממדים, סך הבתים) — לפני הרישום
+      const adm = admitDocumentImage(resourcePath, bytes, documentAssetBytesTotal());
+      if (!adm.ok) { status.setNotice(`הוספת תמונה נכשלה: ${adm.reason}.`); return; }
       const added = docAssetResolver.addBytes(resourcePath, bytes);
       if (!added || added.ok === false) {
         status.setNotice('הוספת תמונה נכשלה: ' + (added && added.message ? added.message : 'נכס לא חוקי'));
@@ -162,7 +209,9 @@ function createApp(doc, opts = {}) {
    */
   function setDocumentAssets(assets) {
     const skipped = [];
+    const rejected = []; // **F-04:** {path, code, message} — נדחו בשער הקבלה (מוצהר למשתמש)
     let registered = 0;
+    let usedBytes = 0;
     try { docAssetBytes.clear(); docAssetResolver = new AssetResolver(); } catch (e) { /* best-effort */ }
     for (const a of (Array.isArray(assets) ? assets : [])) {
       try {
@@ -170,13 +219,21 @@ function createApp(doc, opts = {}) {
         const b = a && a.bytes;
         const u8 = b instanceof Uint8Array ? b : (b && b.byteLength != null ? new Uint8Array(b) : null);
         if (!p || !u8 || !u8.length || !/^images\/[A-Za-z0-9א-ת._-]+$/.test(p)) { skipped.push(p || '(ריק)'); continue; }
+        const adm = admitDocumentImage(p, u8, usedBytes);
+        if (!adm.ok) { skipped.push(p); rejected.push({ path: p, code: adm.code, message: adm.message }); continue; }
         const added = docAssetResolver.addBytes(p, u8);
         if (!added || added.ok === false) { skipped.push(p); continue; }
         docAssetBytes.set(p, u8);
+        usedBytes += u8.length;
         registered++;
       } catch (e) { skipped.push(String(a && a.path || '(שגיאה)')); }
     }
-    return { registered, skipped };
+    return { registered, skipped, rejected };
+  }
+  /** **F-04:** תקציר עברי לתמונות שנדחו — ההודעה המלאה של הראשונה + מספר השאר. */
+  function rejectedImagesNote(rejected) {
+    if (!rejected || !rejected.length) return '';
+    return ` · ${rejected[0].message}${rejected.length > 1 ? ` (ועוד ${rejected.length - 1} תמונות לא נטענו)` : ''}`;
   }
 
   /**
@@ -197,11 +254,15 @@ function createApp(doc, opts = {}) {
       const res = await engine.requestImportProject({ bytes });
       if (!res || res.ok !== true) {
         status.setEngineState('idle');
-        status.setNotice('פתיחת הפרויקט נכשלה: ' + (res && res.error ? res.error : 'חבילה לא מוכרת'));
+        status.setNotice(`${(res && res.message) || 'פתיחת הפרויקט נכשלה: החבילה אינה מוכרת.'} המסמך הנוכחי לא שונה.`);
         return false;
       }
       // נכסי התמונה קודם — העימוד שאחרי ההחלה צריך אותם ב-resolver
       const assetsRes = setDocumentAssets(res.docAssets || []);
+      // **D-176 (BOOT-RACE-01):** סימון שפרויקט נפתח במפורש — מונע מברירות האתחול
+      // המאוחרות או משחזור localStorage לדרוס את הגדרות הפרויקט שנפתח.
+      userOpenedProject = true;
+      pendingResetView = true;
       // הגדרות: מיזוג מלא דרך project-io כבר בוצע ב-Worker; כאן החלה ישירה
       // (settings שהתקבלו כבר merged+migrated — mergeWithDefaults רץ שם)
       for (const [k, v] of Object.entries(res.settings || {})) settings[k] = v;
@@ -213,6 +274,12 @@ function createApp(doc, opts = {}) {
       if (res.extensions && res.extensions.ok) {
         extensions.setBundle(res.extensions, `ההרחבות מהפרויקט נטענו${fileName ? ` («${fileName}»)` : ''}.`);
       }
+      // **F-02 (D-05):** הפניות הגופנים המקומיים של הפרויקט — חסר בדפדפן הזה ⇒ מוצהר
+      projectLocalFontRefs = Array.isArray(res.localFonts) ? res.localFonts.slice() : [];
+      const missingLocal = projectLocalFontRefs.filter(r => r && r.family && !localFonts.has(r.family)).map(r => `«${r.family}»`);
+      const fontNote = missingLocal.length
+        ? ` · גופנים מקומיים שאינם מותקנים בדפדפן זה: ${missingLocal.join(', ')} — יוצגו בגופן חלופי עד שיתווספו (הגדרות ← 📁 גופנים מקומיים)`
+        : '';
       // מסמך — נתיב מפורש
       text = String(res.text != null ? res.text : '');
       editor.setText(text);
@@ -220,15 +287,30 @@ function createApp(doc, opts = {}) {
         ? ` · תמונות: ${assetsRes.registered} נטענו${assetsRes.skipped.length ? `, ${assetsRes.skipped.length} דולגו` : ''}`
         : (assetsRes.skipped.length ? ` · תמונות: ${assetsRes.skipped.length} דולגו` : '');
       const issueNote = (res.assetIssues && res.assetIssues.length) ? ` · אזהרות נכסים: ${res.assetIssues.length}` : '';
-      status.setNotice(`הפרויקט נפתח${fileName ? ` («${fileName}»)` : ''}${assetNote}${issueNote} — מעומד כעת.`);
+      // **F-04/F-07:** הרחבות פגומות וערכי הגדרות שהוחזרו לברירת מחדל — מוצהרים, לא שקטים
+      const extErr = res.extensions && res.extensions.ok === false
+        ? ` · ההרחבות שבחבילה לא נטענו${res.extensions.errors && res.extensions.errors[0] && res.extensions.errors[0].message ? ` (${res.extensions.errors[0].message})` : ''}`
+        : '';
+      const reverted = Array.isArray(res.issues) ? res.issues.filter(i => i && i.action === 'reverted-to-default') : [];
+      const setIssues = reverted.length
+        ? ` · ${reverted.length} ערכי הגדרות לא חוקיים הוחזרו לברירת המחדל (${reverted.slice(0, 3).map(i => i.key).join(', ')}${reverted.length > 3 ? '…' : ''})`
+        : '';
+      status.setNotice(`הפרויקט נפתח${fileName ? ` («${fileName}»)` : ''}${assetNote}${issueNote}${rejectedImagesNote(assetsRes.rejected)}${extErr}${setIssues}${fontNote} — מעומד כעת.`);
       onExplicitRetypeset(); // הצג מיידית
       return true;
     } catch (e) {
       status.setEngineState('idle');
-      status.setNotice('פתיחת הפרויקט נכשלה: ' + (e && e.message ? e.message : String(e)));
+      // **F-04:** כשל מהעובד מגיע כדחייה עם ההודעה העברית (userMessage) — היא
+      // נאמרת לפני כל החלה, ולכן המסמך הנוכחי לא שונה. כשל אחר — הודעה עברית
+      // והקוד הטכני בסוגריים (לאבחון).
+      status.setNotice(e && e.userMessage
+        ? `${e.userMessage} המסמך הנוכחי לא שונה.`
+        : `פתיחת הפרויקט נכשלה: שגיאה פנימית (${e && e.message ? e.message : String(e)}).`);
       return false;
     }
   }
+  let userOpenedProject = false; // **D-176 (BOOT-RACE-01)**
+  let pendingResetView = true;   // **D-184 (E-07-ZOOM-RESET):** איפוס זום/גלילה רק במסמך חדש באמת
   let caretMapObj = null;
   let lightDirty = false, heavyDirty = false;
   let typesetGen = 0; // **S5.2 (5):** דור עימוד — מונה תוצאות שהושלמו; חוזה: st.gen (אודיט חי בוחן שינוי)
@@ -269,6 +351,7 @@ function createApp(doc, opts = {}) {
    * גרסה ישנה או פורמט שהשתנה) מושמט **לבדו** ואינו מגיע למנוע; אין דחיית
    * המטען כולו ואין החלה שקטה של ערך פגום. ההשמטות מדווחות בגלוי (פס המצב). */
   function restorePersistedSettings() {
+    if (userOpenedProject) return { restored: 0, skipped: [], reason: 'project-already-opened' };
     if (!persist) return { restored: 0, skipped: [] };
     const diff = persist.load();
     if (!diff) return { restored: 0, skipped: [] };
@@ -329,11 +412,8 @@ function createApp(doc, opts = {}) {
   const engineVersion = opts.engineVersion || null;
   const status = buildStatusStrip(doc, {
     onExplicitRetypeset: () => onExplicitRetypeset(),
-    onCancel: () => onCancelTypeset(),
-    // **ענף preview:** צ'יפ פרופיל מנוע — מזהה profile + commit + תווית ניסוי.
-    branchProfile,
-    branchBuildInfo
-  });
+    onCancel: () => onCancelTypeset()
+  }); // **D-186:** צ'יפ פרופיל «⚙ מנוע» הוסר; branchProfile נותר לנתיבי המנוע בלבד
   // **D-05 (U-9 / D-124ד) — גופנים מקומיים:** קובץ/גופן-מערכת ← IndexedDB ← רישום
   // דו-צדדי (מדידה אמיתית לפני העימוד — D-119 — והטמעה בייצוא PDF; ‏FontFace לתצוגה).
   // הקובץ לעולם לא עולה לרשת ולא נשמר בפרויקט (הפניה בשם המשפחה בלבד).
@@ -345,14 +425,7 @@ function createApp(doc, opts = {}) {
   });
   // רשימת המשפחות המוטמעות (מתעדכנת ב-refreshFontCatalog) — למיזוג עם המקומיות בבוררים
   let catalogFontFamilies = [];
-  // **ענף preview:** הצ'יפ מוצג מיד בעליה — מחוור חייבת לראות את הפרופיל בענף הניסיון.
-  if (branchProfile) {
-    status.setBranchProfile(branchProfile, branchBuildInfo);
-    // build-info.json נטען בַּאַסִינקְצִיה מהַשֶרת (fetch) — כשמגיע מעדכנים את הצ'יפ עם commit/חותמת זמן.
-    if (opts.branchBuildInfoPromise && typeof opts.branchBuildInfoPromise.then === 'function') {
-      opts.branchBuildInfoPromise.then((info) => { status.setBranchProfile(branchProfile, info || branchBuildInfo); }).catch(() => {});
-    }
-  }
+  // **ענף preview:** הצ'יפ מוצג מיד בעליה —   }
 
   const editor = buildEditorTab(doc, {
     onTextChange: (t) => { text = t; markHeavyDirty('טקסט השתנה'); },
@@ -438,6 +511,32 @@ function createApp(doc, opts = {}) {
    * @param {{source?:string, retypeset?:boolean}} [opts2] - panel: כן עימוד; boot: עימוד רק אם יש טקסט
    */
   async function applyLegacyDefaults(imported, opts2 = {}) {
+    // **D-176 (BOOT-RACE-01):** אם פרויקט נפתח כבר לפני סיום העלייה, אין לדרוס
+    // את הגדרותיו בברירות העלייה — נלכד רק בסיס האתחול ונטענים גופני הפרויקט.
+    if (opts2.source === 'boot' && userOpenedProject) {
+      if (settingsBaseline == null) settingsBaseline = { ...getDefaultSettings(), ...(imported || {}) };
+      await loadFontsForCurrentSettings();
+      return { applied: false, reason: 'project-already-opened' };
+    }
+    // **F-07 (AC-X8 — «השינוי מוצהר לפני שהוא קורה»):** החלפת ערכת סגנון / ברירות
+    // המקור מהלוח דורסת עד ~250 הגדרות. הגדרות שהמשתמש שינה בעצמו (שונות מבסיס
+    // האתחול) ושהערכה תחליף — נמנות לפני ההחלה, ונדרש אישור (opts.confirmAction;
+    // בדפדפן window.confirm). ביטול ⇒ שום הגדרה לא משתנה. בעלייה אין שאלה.
+    if (opts2.source !== 'boot' && settingsBaseline && typeof opts.confirmAction === 'function') {
+      const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+      const own = Object.keys(imported || {}).filter(k => !k.startsWith('_')
+        && !same(settings[k], settingsBaseline[k]) && !same(imported[k], settings[k]));
+      if (own.length) {
+        const { BINDINGS } = require('./bindings.generated');
+        const labelOf = (k) => { const b = BINDINGS.find(x => x.id === k); return b && b.labelHe ? b.labelHe : k; };
+        const names = own.slice(0, 6).map(labelOf).join(', ') + (own.length > 6 ? ` ועוד ${own.length - 6}` : '');
+        const ok = opts.confirmAction(`החלת הערכה תחליף ${own.length === 1 ? 'הגדרה אחת ששינית' : `${own.length} הגדרות ששינית`} בעצמך: ${names}.\nלהמשיך?`);
+        if (!ok) {
+          status.setNotice('החלת הערכה בוטלה — ההגדרות לא שונו.');
+          return { applied: false };
+        }
+      }
+    }
     Object.assign(settings, imported);
     settingsPanel.refreshValues();
     await loadFontsForCurrentSettings();
@@ -452,6 +551,7 @@ function createApp(doc, opts = {}) {
     // "preset toggles"; בלי debounce — המשתמש לחץ והלך).
     if (opts2.source === 'boot') { if (settingsBaseline == null) captureSettingsBaseline(); }
     else persistSettingsNow();
+    return { applied: true };
   }
 
   // **S11:** סקציית הרחבות מסמך — בתחתית לשונית ההגדרות (מנותק מ־12 פאנלי הרישום).
@@ -494,6 +594,9 @@ function createApp(doc, opts = {}) {
     onNotice: (msg) => status.setNotice(msg)
   });
   const preview = buildPreviewTab(doc, {
+    // **D-186 (פירוק השורה העליונה):** כפתור ⚡ «עדקן ועמד מחדש» — ירד
+    // מהבר העליון ומוצג בקצה הימני של השורה המרחפת של התצוגה (אייקון בלבד).
+    retypesetButton: status.bolt,
     // **D-03:** העורך נקשר לכל עמוד שנרנדר (מלא/וירטואלי כאחד)
     onPageElement: (el, pageIndex) => shaarBoxEditor.attach(el, pageIndex),
     onActivatePage: (pageIndex) => onActivatePage(pageIndex),
@@ -539,6 +642,11 @@ function createApp(doc, opts = {}) {
 
   const testing = buildTestingTab(doc, {
     onActivateFinding: (f) => activateFinding(f), // כלל 2: נתיב ההפעלה האחיד
+    onJumpPage: (pageIndex) => { // **E-02 (V18):** מעקב לפי פרק — קפיצה לעמוד פתיחת הפרק
+      if (pageIndex == null || !Number.isFinite(Number(pageIndex))) return;
+      switchTab('preview');
+      preview.scrollToPage(Number(pageIndex));
+    },
     onApplyRecommendation: (rec) => applyRecommendation(rec), // **S11:** החלה על המקור
     onComputeRecommendations: (o) => runRecommendations({ force: !!(o && o.force), background: false }), // **B-01:** חישוב ידני
     onCancelRecommendations: () => cancelRecommendations({ userInitiated: true }) // **B-01:** ביטול שיתופי
@@ -549,37 +657,61 @@ function createApp(doc, opts = {}) {
   root.className = 'app';
   root.dir = 'rtl';
 
-  const header = doc.createElement('header');
-  header.className = 'app-header';
-  // **S75 (בקשה 3):** הבר העליון מצטמצם לשורה אחת בלבד (app-title + פס המצב +
-  // policy-help) ברוחב כל הדף — מעל הכרטיסיות והתצוגה. תוכן העזרה נפתח
-  // כתפריט צף מתחת לשורה ואינו מרחיב אותה.
+  // **D-186 (04.12 — בקשת משתמש, פירוק השורה העליונה):** אין עוד בר עליון.
+  // הלוגו עבר לשורת הכרטיסיות (מימין לתוויות הטאבים), כפתור «מראה» הפך
+  // לכרטיסייה לצד שלוש הכרטיסיות, כפתור ⚡ עבר לשורה המרחפת של התצוגה,
+  // פס המצב ירד לשורה דקה בתחתית חלונית התצוגה, ו«מדיניות עדכון (קל/כבד)»
+  // וצ'יפ «⚙ מנוע» נמחקו מהממשק כליל (מזהה הבנייה נותר ב-build-info.json).
+  const appearance = createAppearanceManager(doc, {
+    appRoot: root,
+    onChange: (key, cfg) => {
+      // סנכרון תגי שבירת העמוד בעורך (AC-X7) בעת שינוי גופן עורך או צפיפות
+      if ((!key || key === 'editorFont' || key === 'density' || key === 'editorFrame')
+        && editor && typeof editor.refreshBreakOverlay === 'function') {
+        editor.refreshBreakOverlay();
+      }
+      // **D-185 (panelForm):** החלפת צורת לוח ההגדרות — סנכרון הפאנל (מצב
+      // כרטיסיות בלעדי) ורענון הפעלת הלשוניות (מצב חלון צף: העורך נשאר
+      // גלוי מתחת ללוח ההגדרות).
+      if (!key || key === 'panelForm') {
+        if (settingsPanel && typeof settingsPanel.setPanelForm === 'function') {
+          settingsPanel.setPanelForm(cfg && cfg.panelForm);
+        }
+        if (activeTab) switchTab(activeTab);
+      }
+    }
+  });
+
+  // **D-186:** הלוגו — נבנה כאן; מוצמד לשורת הכרטיסיות מימין לתוויות (ראה טאבבר).
   const title = doc.createElement('h1');
   title.className = 'app-title app-title--brand';
-  title.textContent = 'Imudify';
   title.setAttribute('aria-label', 'Imudify — תוכנת עימוד תורנית');
-  header.appendChild(title);
-  header.appendChild(status.root);
-  // טבלת המדיניות מוצגת בעזרה (REQ-UI-02: policy table rendered in UI help)
-  const help = doc.createElement('details');
-  help.className = 'policy-help';
-  const helpSum = doc.createElement('summary');
-  helpSum.textContent = 'מדיניות עדכון (קל/כבד)';
-  help.appendChild(helpSum);
-  const helpBody = doc.createElement('div');
-  helpBody.className = 'policy-help__body';
-  for (const row of policyTable()) {
-    const d = doc.createElement('div');
-    d.className = `policy-row policy-row--${row.cls}`;
-    const b = doc.createElement('strong'); b.textContent = row.labelHe;
-    const keys = doc.createElement('div'); keys.className = 'policy-keys'; keys.textContent = row.keys.join(' · ');
-    const beh = doc.createElement('div'); beh.className = 'policy-beh'; beh.textContent = row.behaviorHe;
-    d.appendChild(b); d.appendChild(keys); d.appendChild(beh);
-    helpBody.appendChild(d);
+  const brandWord = doc.createElement('span');
+  brandWord.className = 'app-brand-wordmark';
+  brandWord.setAttribute('aria-hidden', 'true');
+  brandWord.textContent = 'Imudify';
+  title.appendChild(brandWord);
+
+  // **D-185 (חלון צף):** פס כותרת ללוח ההגדרות במצב חלון — כותרת + כפתור
+  // סגירה (חזרה לעורך). מוזרק ראשון בשורש הפאנל; מוצג ב-CSS רק כאשר
+  // data-ui-panel-form="window" פעיל. לא נוגע בחוזה הפקדים/החיפוש.
+  const settingsWinBar = doc.createElement('div');
+  settingsWinBar.className = 'settings-window-bar';
+  const settingsWinTitle = doc.createElement('span');
+  settingsWinTitle.className = 'settings-window-title';
+  settingsWinTitle.textContent = 'הגדרות — חלון צף';
+  const settingsWinClose = doc.createElement('button');
+  settingsWinClose.type = 'button';
+  settingsWinClose.className = 'btn btn--ghost btn--icon settings-window-close';
+  settingsWinClose.textContent = '✕';
+  settingsWinClose.setAttribute('aria-label', 'סגור את חלון ההגדרות וחזור לעורך');
+  settingsWinClose.title = 'סגירת החלון (חזרה לעורך)';
+  settingsWinClose.addEventListener('click', () => switchTab('editor'));
+  settingsWinBar.appendChild(settingsWinTitle);
+  settingsWinBar.appendChild(settingsWinClose);
+  if (settingsPanel.root && typeof settingsPanel.root.insertBefore === 'function' && settingsPanel.root.children) {
+    settingsPanel.root.insertBefore(settingsWinBar, settingsPanel.root.children[0] || null);
   }
-  help.appendChild(helpBody);
-  header.appendChild(help);
-  root.appendChild(header);
 
   const tabbar = doc.createElement('nav');
   tabbar.className = 'tabbar';
@@ -593,11 +725,22 @@ function createApp(doc, opts = {}) {
     b.setAttribute('role', 'tab');
     b.setAttribute('aria-selected', t.id === 'editor' ? 'true' : 'false');
     b.dataset.tab = t.id;
-    b.textContent = t.label;
+    const ico = createUiIcon(doc, t.icon || t.id, 15);
+    ico.classList.add('tab-icon');
+    const lbl = doc.createElement('span');
+    lbl.className = 'tab-label';
+    lbl.textContent = t.label;
+    b.appendChild(ico);
+    b.appendChild(lbl);
     b.addEventListener('click', () => switchTab(t.id));
     tabbar.appendChild(b);
     tabBtns.set(t.id, b);
   }
+  // **D-186:** הלוגו בראש שורת הכרטיסיות (מימין לתוויות — הילד הראשון ב-RTL),
+  // וכפתור «מראה» מומר לכרטיסייה לצד שלוש הכרטיסיות (פותח את מגירת המראה).
+  tabbar.insertBefore(title, tabbar.firstChild);
+  appearance.button.classList.add('tabbtn--appearance');
+  tabbar.appendChild(appearance.button);
 
   // **S75 (בקשה 3):** מבנה חדש — סביבת עבודה מפוצלת: ימין = מערכת הכרטיסיות
   // (עורך/הגדרות/בדיקה, מתחלפות כרגיל); מפריד גרירה; שמאל = התצוגה, חלונית
@@ -629,17 +772,25 @@ function createApp(doc, opts = {}) {
   resizer.setAttribute('aria-label', 'שינוי חלוקת האזורים — גרירה או חצים');
   resizer.tabIndex = 0;
   resizer.title = 'גרירה משנה את החלוקה בין הכרטיסיות לתצוגה';
+  const resizerGrip = doc.createElement('span');
+  resizerGrip.className = 'pane-resizer__grip';
+  resizerGrip.setAttribute('aria-hidden', 'true');
+  resizer.appendChild(resizerGrip);
   const previewPane = doc.createElement('section');
   previewPane.className = 'preview-pane-wrap';
   previewPane.setAttribute('aria-label', 'תצוגה');
   preview.root.classList.remove('tab-panel');
   preview.root.classList.add('preview-pane');
   previewPane.appendChild(preview.root);
+  // **D-186:** פס המצב — שורה דקה בתחתית תצוגת המסמך (מנוע/ממתינים/שומר-נתק/גופנים).
+  previewPane.appendChild(status.root);
   workspace.appendChild(workPane);
   workspace.appendChild(resizer);
   workspace.appendChild(previewPane);
   main.appendChild(workspace);
   root.appendChild(main);
+  root.appendChild(appearance.backdrop);
+  root.appendChild(appearance.drawer);
 
   // ---- מפריד הגרירה (S75): עכבר + מקלדת, שמירה ב-localStorage ----
   let splitPct = readSavedSplitPct() != null ? readSavedSplitPct() : SPLIT_DEFAULT_PCT;
@@ -687,10 +838,29 @@ function createApp(doc, opts = {}) {
     });
   }
 
+  let activeTab = 'editor'; // **D-185:** הלשונית הפעילה — לרענון פריסת החלון הצף בעת החלפת צורת הלוח
   function switchTab(id) {
     if (id === 'preview') return; // **S75:** התצוגה תמיד גלויה — אין לשונית להחליף
-    for (const [pid, el] of panels) el.classList.toggle('active', pid === id);
+    activeTab = id;
+    // **D-185 (panelForm="window"):** במצב חלון צף לוח ההגדרות נפתח מעל
+    // העורך — העורך נשאר גלוי מתחתיו (הפאנלים ממשיכים להתחלף כרגיל בשאר המצבים).
+    const floating = appearance && appearance.getConfig && appearance.getConfig().panelForm === 'window';
+    const winOpen = floating && id === 'settings';
+    for (const [pid, el] of panels) {
+      let on = pid === id;
+      if (winOpen && pid === 'editor') on = true;
+      el.classList.toggle('active', on);
+    }
+    if (workPanels && workPanels.classList) {
+      workPanels.classList.toggle('settings-window-open', winOpen); // **D-185:** מסמן שהחלון פתוח (עמעום העורך ב-CSS)
+    }
     for (const [bid, b] of tabBtns) b.setAttribute('aria-selected', bid === id ? 'true' : 'false');
+  }
+
+  // **D-185:** החלה ראשונית של צורת הלוח מההגדרה השמורה (אקורדיון/כרטיסיות/חלון)
+  if (settingsPanel && typeof settingsPanel.setPanelForm === 'function' && appearance && appearance.getConfig) {
+    settingsPanel.setPanelForm(appearance.getConfig().panelForm);
+    switchTab(activeTab); // מצב חלון שמור + הגדרות פתוחות בעלייה — הפריסה תואמת מיד
   }
 
   // ================= נתיבי המנוע המפורשים (F-06) =================
@@ -803,14 +973,26 @@ function createApp(doc, opts = {}) {
    * — כאן רק הקריאה והחזרת המצב לפנוי. התוצאה המבוטלת אינה מיושמת (ההבטחה
    * נדחית ב-RESTART_ERROR או נפרדת כ-cancelled — שני הנתיבים שקטים ב-S5.2). */
   function onCancelTypeset() {
+    const wasTypesetting = !!(engine && engine.busy);
     cancelRecommendations({ userInitiated: false });
     try { if (engine && typeof engine.cancel === 'function') engine.cancel(); } catch (e) { /* best-effort */ }
     status.setEngineState('idle');
+    // **F-05 (אין תוצאה ישנה על המסך):** onExplicitRetypeset איפס את הדגלים בתחילת
+    // העימוד; ביטול באמצע השאיר «אין שינויים ממתינים» מול טקסט שלא עומד — והייצוא
+    // היה מוציא בשקט את העימוד הקודם. כעת התוצאה המוצגת מסומנת מיושנת (⚡ חוזר,
+    // הייצוא נחסם עד עימוד מלא) והמצב מוצהר — כמו בכישלון עימוד.
+    if (wasTypesetting) {
+      markHeavyDirty();
+      status.setNotice(result
+        ? 'העימוד בוטל — בתצוגה העימוד הקודם, שאינו תואם את הטקסט וההגדרות הנוכחיים. ⚡ לעימוד מחדש.'
+        : 'העימוד בוטל. ⚡ לעימוד.');
+    }
   }
 
   /** פעולות מסמך מפורשות — הדבקה / ייבוא TXT / פתיחה. פעולה שלמה ⇒ עימוד מיידי. */
   function onDocumentAction(action, payload) {
     if (action === 'clear') {
+      pendingResetView = true;
       // **S6.0 (R8-M1 — ספר רפאים):** ביטול עימוד ממריץ לפני הניקוי —
       // בעבר תוצאה שהגיעה אחרי הניקוי "החייתה" את המסמך שנמחק (עמודים
       // מוצגים מול עורך ריק; ייצוא רץ על טקסט ריק).
@@ -836,6 +1018,7 @@ function createApp(doc, opts = {}) {
       return;
     }
     if (action === 'paste' || action === 'import-txt' || action === 'open' || action === 'insert-text') {
+      if (action === 'open' || action === 'import-txt') pendingResetView = true;
       text = String(payload != null ? payload : '');
       // insert-text (D-121): הטקסט כבר הוזרק לעורך במקום הסמן — רק סנכרון.
       if (action !== 'insert-text') editor.setText(text);
@@ -899,7 +1082,13 @@ function createApp(doc, opts = {}) {
       status.setNotice(`ההגדרה «${key}» עדיין אינה מחוברת למודל המאוחד; השינוי לא הוחל ולא ישנה את הפלט.`);
       return;
     }
+    const prevValue = settings[key];
     settings[key] = value;
+    // **F-07b (ערכת שערים — אושר לתיקון 02.12):** בחירת ערכה בלוח לא השפיעה כלל
+    // (העלייה טענה תמיד את ברירת המחדל 40). כעת הערכה מוחלת מיד — שלושת השערים.
+    if (key === 'imud-theme-set' && Number(value) !== Number(prevValue)) {
+      applyThemeSetChange(prevValue, value).catch(() => { /* הודעה בתוך הפונקציה */ });
+    }
     // **D-05 — גופן מקומי:** הגדרת גופן שמשפחתה מקומית נטענת מ-IndexedDB
     // (רישום דו-צדדי מיד — מדידה אמיתית לפני העימוד, D-119); אין פנייה לספרייה.
     const isLocalFontValue = /-(font)$/.test(key) && value && localFonts.has(value);
@@ -963,6 +1152,54 @@ function createApp(doc, opts = {}) {
     if (classifyChange(key) === 'light') scheduleLightRefresh();
     else { markHeavyDirty(); scheduleApplyRefresh(key); }
     schedulePersistSettings(); // **פער 2 (S6.1):** כל שינוי הגדרה נשמר (SRS §17.1)
+  }
+
+  /**
+   * **F-07b (ערכת שערים):** החלת ערכת השערים n על שלושת תפקידי השער (ראשי/משנה/
+   * אחורי) — אותו ensureThemeSet של העלייה (העיצובים נרשמים לתצוגה ול-Worker).
+   * תפקיד שאין בערכה ⇒ בלי עיצוב (לא נשארת שארית מהערכה הקודמת). עיצוב שהמשתמש
+   * בחר בעצמו (שונה מעיצוב הערכה הקודמת) — מוצג לאישור לפני ההחלפה (F-07);
+   * ביטול ⇒ הערכה הקודמת חוזרת ושום שער לא משתנה.
+   */
+  async function applyThemeSetChange(prevValue, nextValue) {
+    const lib = opts.imudLibrary;
+    if (!lib || typeof lib.ensureThemeSet !== 'function') return;
+    const ROLE_KEYS = ['imud-shaar-main', 'imud-shaar-sub', 'imud-shaar-back'];
+    const ROLE_HE = { 'imud-shaar-main': 'שער ראשי', 'imud-shaar-sub': 'שער משנה', 'imud-shaar-back': 'שער אחורי' };
+    const n = Number(nextValue) || 0;
+    const p = Number(prevValue) || 0;
+    let next = {};
+    let prev = {};
+    try {
+      next = n > 0 ? await lib.ensureThemeSet(n) : {};
+      prev = p > 0 ? await lib.ensureThemeSet(p) : {};
+    } catch (e) {
+      status.setNotice(`טעינת ערכת השערים ${n} נכשלה — השערים לא שונו.`);
+      return;
+    }
+    if ((Number(settings['imud-theme-set']) || 0) !== n) return; // הוחלפה שוב בינתיים — הבקשה האחרונה קובעת
+    const updates = {};
+    for (const k of ROLE_KEYS) updates[k] = next[k] || '';
+    const own = ROLE_KEYS.filter(k => (settings[k] || '') !== (prev[k] || '') && (settings[k] || '') !== updates[k]);
+    if (own.length && typeof opts.confirmAction === 'function') {
+      const ok = opts.confirmAction(`החלפת ערכת השערים תחליף ${own.length === 1 ? 'עיצוב שער שבחרת' : `${own.length} עיצובי שער שבחרת`} בעצמך: ${own.map(k => ROLE_HE[k]).join(', ')}.\nלהמשיך?`);
+      if (!ok) {
+        settings['imud-theme-set'] = prevValue;
+        settingsPanel.refreshValues();
+        schedulePersistSettings();
+        status.setNotice('החלפת ערכת השערים בוטלה — השערים לא שונו.');
+        return;
+      }
+    }
+    Object.assign(settings, updates);
+    settingsPanel.refreshValues();
+    markHeavyDirty();
+    scheduleApplyRefresh('imud-shaar-main');
+    schedulePersistSettings();
+    const missing = n > 0 ? ROLE_KEYS.filter(k => !next[k]).map(k => ROLE_HE[k]) : [];
+    status.setNotice(n > 0
+      ? `ערכת השערים ${n} הוחלה${missing.length === ROLE_KEYS.length ? ' — אך לא נמצאו בה עיצובים (השערים בלי רקע)' : (missing.length ? ` (בערכה אין: ${missing.join(', ')})` : '')}. ⚡ לעימוד.`
+      : 'ערכת השערים הוסרה — השערים בלי רקע מעוצב. ⚡ לעימוד.');
   }
 
   /** **D-10 / X-18 — אופן החלה (apply-mode):** manual (ברירת המחדל, כמו היום —
@@ -1029,16 +1266,23 @@ function createApp(doc, opts = {}) {
    * העימוד המיידי של 'open' רואה אותם. פתיחת ייבוא חדשה מחליפה את נכסי המסמך
    * (אין השארות מהמסמך הקודם) — אותו דפוס כמו openProjectZipFile. */
   function importDocxFile(bytes, fileName) {
-    const res = importDocx(bytes, fileName);
+    // **F-04:** קלט עוין שגרם לחריגה לא צפויה — הודעה עברית, והמסמך הנוכחי נשאר
+    // (הפענוח קודם לכל החלה).
+    let res;
+    try { res = importDocx(bytes, fileName); } catch (e) {
+      status.setNotice(`ייבוא הקובץ נכשל: שגיאה פנימית (${e && e.message ? e.message : String(e)}). המסמך הנוכחי לא שונה.`);
+      return false;
+    }
     if (res.ok) {
+      let rejNote = '';
       if (Array.isArray(res.assets) && res.assets.length) {
-        setDocumentAssets(res.assets);
+        rejNote = rejectedImagesNote(setDocumentAssets(res.assets).rejected); // **F-04:** תמונות שנדחו — מוצהרות
       } else {
         // ייבוא ללא תמונות — ניקוי נכסי המסמך הקודם (המסמך מוחלף כולו)
         try { docAssetBytes.clear(); docAssetResolver = new AssetResolver(); } catch (e) { /* best-effort */ }
       }
       onDocumentAction('open', res.text); // נתיב מיידי (progress מוצג)
-      status.setNotice(res.message);
+      status.setNotice(res.message + rejNote);
     } else {
       status.setNotice(res.message); // «פורמט לא נתמך» — לא נטען, לא קורס
     }
@@ -1243,7 +1487,8 @@ function createApp(doc, opts = {}) {
       // {path,bytes} — structured-clone ל-Worker, בלי מצב משותף.
       const docAssets = [];
       for (const [p, b] of docAssetBytes) docAssets.push({ path: p, bytes: b });
-      const res = await engine.requestExport({ kind: 'zip', text, settings, extensions: extensions.getBundle ? extensions.getBundle() : null, ...(docAssets.length ? { docAssets } : {}) });
+      const localFontRefs = computeLocalFontRefs(); // **F-02 (D-05)**
+      const res = await engine.requestExport({ kind: 'zip', text, settings, extensions: extensions.getBundle ? extensions.getBundle() : null, ...(docAssets.length ? { docAssets } : {}), ...(localFontRefs.length ? { localFonts: localFontRefs } : {}) });
       if (opts.onExportFile) opts.onExportFile('zip', res.bytes, 'book-project.zip');
       status.setNotice(docAssets.length
         ? `יוצאה חבילת פרויקט ZIP (מסמך+הגדרות+הרחבות+ערכה+${docAssets.length} תמונות).`
@@ -1335,6 +1580,7 @@ function createApp(doc, opts = {}) {
         }
         const bytes = exportProjectZip(text, settings, {
           extensions: extensions.getBundle ? extensions.getBundle() : null,
+          localFonts: computeLocalFontRefs(), // **F-02 (D-05)**
           // **29.11 (§7.4.1):** נכסי התמונות בחבילה — גם בנתיב ה-Node הישיר
           docAssets: (() => { const out = []; for (const [p, b] of docAssetBytes) out.push({ path: p, bytes: b }); return out; })()
         });
@@ -1365,10 +1611,11 @@ function createApp(doc, opts = {}) {
     // זהות מקור (DocumentModel) — לא גיאומטריה; אין עימוד ואין מדידה כאן.
     const pages = canonicalPages();
     caretMapObj = buildCaretMap(text, result.tokens, pages);
-    // **פרוסה 3 (§2.1–§2.3):** התצוגה מחוברת ל-PageModel בפרופיל המאוחד —
-    // profile=unified כשהתוצאה ממנוע ה-DP ומודל קיים; legacy ממשיך ברנדרר
-    // הישן (מצב תעבור מפורש עד שלב 9). ברירת המחדל החיה אינה משתנה.
-    preview.setResult(result, settings, { pageModel: pageModelObj, profile: engineProfile });
+    // **פרוסה 3 (§2.1–§2.3) + D-184 (E-07-ZOOM-RESET):** התצוגה מחוברת ל-PageModel;
+    // שמירת זום ועוגן גלילה בעימוד חוזר (⚡) של אותו מסמך — איפוס ל-100% רק במסמך חדש באמת.
+    const keepView = !pendingResetView;
+    pendingResetView = false;
+    preview.setResult(result, settings, { keepView, pageModel: pageModelObj, profile: engineProfile });
     testing.setResult(result, { pageModel: pageModelObj, profile: engineProfile });
     scheduleBackgroundRecommendations(); // **B-01 (D-134):** תצוגה מיידית + חישוב ברקע/ידני בלי לחסום עימוד
     // מפת שבירות עמודים לעורך (⏎ — תצוגה בלבד, F-01) — מהמקור הקנוני (9c.3)
@@ -1574,7 +1821,7 @@ function createApp(doc, opts = {}) {
   status.setFonts(opts.fontStatus || 'ready');
 
   return {
-    root, switchTab, editor, settingsPanel, preview, testing, status, engine, extensions,
+    root, switchTab, editor, settingsPanel, preview, testing, status, engine, extensions, appearance,
     // **שלב 8 פרוסה 2 (§4.4 — המודל בצרכן ה-UI):** גישה ל-PageModel שהתקבל
     // מה-Worker (מאומת + קפוא מחדש). פרוסה 3 תעביר את ה-DOM לצריכתו הבלעדית.
     pageModel: () => pageModelObj,
@@ -1586,6 +1833,7 @@ function createApp(doc, opts = {}) {
     scheduleLightRefresh, activateFinding, saveTemplateJson, loadTemplateJson, buildDebugJson,
     importDocxFile, applyRecommendation, // **S11:** ייבוא DOCX + החלת המלצות
     openProjectZipFile, // **29.11 (§7.4.1):** פתיחת פרויקט ZIP (מסמך+הגדרות+הרחבות+תמונות)
+    hasOpenedProject: () => userOpenedProject, // **D-176 (BOOT-RACE-01)**
     exportRequest: onExportRequest, // **S12:** ייצוא (html/pdf/zip) — קריאה בלבד
     refreshFontCatalog: (families) => { // **03.11 + ‏D-05:** הבוררים מקבלים את הספרייה המוטמעת + הגופנים המקומיים
       catalogFontFamilies = Array.isArray(families) ? families.slice() : [];

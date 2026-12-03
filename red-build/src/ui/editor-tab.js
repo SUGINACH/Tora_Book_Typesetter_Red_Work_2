@@ -18,35 +18,10 @@ function buildEditorTab(doc, opts) {
   root.setAttribute('role', 'tabpanel');
   root.dataset.tab = 'editor';
 
-  // ---- סרגל מסמכי בדיקה (פער 1 — נושא 16 ב"סיכום בקשות מAI": "לחצן בחלק
-  // העליון של אזור הדבקת הטקסט מעל לחצני העידכון ועימוד ולחצן הייבוא";
-  // פוצל לשניים: "מסמך בדיקה קבוע" + "מסמך בדיקה רנדומלי") ----
-  // F-06: הכפתורים קוראים ל-callback בלבד — ההזרקה והעימוד ב-app-shell
-  // (onGenerateTestDocument → onDocumentAction('open') — נתיב מפורש).
-  const genBar = doc.createElement('div');
-  genBar.className = 'editor-bar editor-genbar';
-  genBar.setAttribute('role', 'group');
-  genBar.setAttribute('aria-label', 'מסמכי בדיקה');
-  const btnGenFixed = doc.createElement('button');
-  btnGenFixed.type = 'button'; btnGenFixed.className = 'btn'; btnGenFixed.textContent = '🧪 מסמך בדיקה קבוע';
-  btnGenFixed.title = 'הזרקת מסמך בדיקה דטרמיניסטי מלא (~300+ עמודים, חמשת צירי העקה) — אותו מסמך בדיוק בכל לחיצה';
-  btnGenFixed.setAttribute('aria-label', 'הזרקת מסמך בדיקה קבוע (דטרמיניסטי)');
-  btnGenFixed.addEventListener('click', () => opts.onGenerateTestDocument && opts.onGenerateTestDocument('fixed'));
-  const btnGenRandom = doc.createElement('button');
-  btnGenRandom.type = 'button'; btnGenRandom.className = 'btn'; btnGenRandom.textContent = '🎲 מסמך בדיקה רנדומלי';
-  btnGenRandom.title = 'הזרקת מסמך בדיקה חדש (~300+ עמודים) — טקסט שונה בכל לחיצה';
-  btnGenRandom.setAttribute('aria-label', 'הזרקת מסמך בדיקה רנדומלי');
-  btnGenRandom.addEventListener('click', () => opts.onGenerateTestDocument && opts.onGenerateTestDocument('random'));
-  // **D-117-ב (29.11 — "העמד את הקובץ הגדול מאוד", בקשת משתמש):** טעינת
-  // הקורפוס הראשי (very_long — "מקום בינה", ~363K מילים, D-98) בלחיצה אחת —
-  // הקובץ מוגש מהאתר (_vl.txt לצד הבאנדלים); ההורדה והפתיחה ב-app-shell.
-  const btnVl = doc.createElement('button');
-  btnVl.type = 'button'; btnVl.className = 'btn btn--ghost'; btnVl.textContent = '📚 הקובץ הגדול (מקום בינה)';
-  btnVl.title = 'טעינת הקורפוס הראשי — הספר המלא "מקום בינה" (~363 אלף מילים, עימוד של מאות עמודים)';
-  btnVl.setAttribute('aria-label', 'טעינת הקובץ הגדול — הספר המלא מקום בינה');
-  btnVl.addEventListener('click', () => opts.onOpenVeryLongDocument && opts.onOpenVeryLongDocument());
-  genBar.appendChild(btnGenFixed); genBar.appendChild(btnGenRandom); genBar.appendChild(btnVl);
-  root.appendChild(genBar);
+  // **D-186 (04.12 — בקשת משתמש):** סרגל מסמכי הבדיקה (🧪 קבוע / 🎲 רנדומלי /
+  // 📚 הקובץ הגדול) הוסר מהממשק כליל. הפונקציות נותרו ב-app-shell — מסמך
+  // הבדיקה הקבוע עדיין נטען בעלייה כש-editor-startup=sample (browser-entry),
+  // ונתיב onDocumentAction('open') לא נפגע.
 
   // ---- אזור ההדבקה ----
   const area = doc.createElement('textarea');
@@ -58,12 +33,15 @@ function buildEditorTab(doc, opts) {
   // ---- סרגל פעולות ----
   const bar = doc.createElement('div');
   bar.className = 'editor-bar';
+  // **D-186:** כפתורי הפעולות — אייקון בלבד; הכיתוב עבר לטוליפ (title) ול-aria-label.
   const btnTxt = doc.createElement('button');
-  btnTxt.type = 'button'; btnTxt.className = 'btn'; btnTxt.textContent = '📄 ייבוא TXT';
+  btnTxt.type = 'button'; btnTxt.className = 'btn btn--icon'; btnTxt.textContent = '📄';
+  btnTxt.title = 'ייבוא TXT — פתיחת קובץ טקסט לעורך';
   btnTxt.setAttribute('aria-label', 'ייבוא קובץ טקסט');
   btnTxt.addEventListener('click', () => opts.onImportTxt && opts.onImportTxt());
   const btnDocx = doc.createElement('button');
-  btnDocx.type = 'button'; btnDocx.className = 'btn'; btnDocx.textContent = '📝 ייבוא DOCX';
+  btnDocx.type = 'button'; btnDocx.className = 'btn btn--icon'; btnDocx.textContent = '📝';
+  btnDocx.title = 'ייבוא DOCX — כותרות וורד → כותרות המנוע; הערות וורד → הערות סוגריים; פסקאות → טקסט';
   btnDocx.setAttribute('aria-label', 'ייבוא מסמך וורד');
   btnDocx.title = 'ייבוא DOCX: כותרות וורד → כותרות המנוע; הערות וורד → הערות סוגריים; פסקאות → טקסט';
   btnDocx.addEventListener('click', () => opts.onImportDocx && opts.onImportDocx()); // **S11:** נפתח — המנוע נבנה
@@ -71,8 +49,8 @@ function buildEditorTab(doc, opts) {
   // (PNG/JPG/JPEG). F-06: הכפתור קורא ל-callback בלבד; הלוגיקה — קריאת
   // הבתים, נתיב בטוח, רישום נכס והזרקת התחביר `#images/<name>.c50#` — ב-app-shell.
   const btnImg = doc.createElement('button');
-  btnImg.type = 'button'; btnImg.className = 'btn'; btnImg.textContent = '🖼 הוסף תמונה';
-  btnImg.title = 'הוספת תמונה למסמך (PNG/JPG) — מוזרקת במקום הסמן: ממורכזת ברוחב 50% מרוחב הטור. תחביר ידני: #images/שם.r80# (צד ימין, 80%), .l/.c/.r = שמאל/מרכז/ימין';
+  btnImg.type = 'button'; btnImg.className = 'btn btn--icon'; btnImg.textContent = '🖼';
+  btnImg.title = 'הוסף תמונה — הוספת תמונה למסמך (PNG/JPG) במקום הסמן: ממורכזת ברוחב 50% מרוחב הטור. תחביר ידני: #images/שם.r80# (צד ימין, 80%), .l/.c/.r = שמאל/מרכז/ימין';
   btnImg.setAttribute('aria-label', 'הוספת תמונה למסמך');
   const fileImg = doc.createElement('input');
   fileImg.type = 'file'; fileImg.accept = 'image/png,image/jpeg';
@@ -88,12 +66,13 @@ function buildEditorTab(doc, opts) {
   // (מסמך+הגדרות+הרחבות+ערכה+תמונות המסמך). F-06: הכפתור קורא callback
   // בלבד; בחירת הקובץ ב-boot, הפענוח ב-Worker וההחלה ב-app-shell.
   const btnProj = doc.createElement('button');
-  btnProj.type = 'button'; btnProj.className = 'btn'; btnProj.textContent = '📦 פתח פרויקט';
-  btnProj.title = 'פתיחת חבילת פרויקט ZIP שיוצאה מהאפליקציה — משוחזרים המסמך, ההגדרות, ההרחבות, הערכה ותמונות המסמך';
+  btnProj.type = 'button'; btnProj.className = 'btn btn--icon'; btnProj.textContent = '📦';
+  btnProj.title = 'פתח פרויקט — פתיחת חבילת ZIP שיוצאה מהאפליקציה: משוחזרים המסמך, ההגדרות, ההרחבות, הערכה ותמונות המסמך';
   btnProj.setAttribute('aria-label', 'פתיחת פרויקט ZIP');
   btnProj.addEventListener('click', () => opts.onImportProject && opts.onImportProject());
   const btnClear = doc.createElement('button');
-  btnClear.type = 'button'; btnClear.className = 'btn btn--ghost'; btnClear.textContent = '🗑 נקה';
+  btnClear.type = 'button'; btnClear.className = 'btn btn--ghost btn--icon'; btnClear.textContent = '🗑';
+  btnClear.title = 'נקה — ניקוי העורך';
   btnClear.setAttribute('aria-label', 'ניקוי העורך');
   btnClear.addEventListener('click', () => opts.onClearDocument && opts.onClearDocument());
   bar.appendChild(btnTxt); bar.appendChild(btnDocx); bar.appendChild(btnImg); bar.appendChild(btnProj); bar.appendChild(btnClear);
@@ -282,8 +261,7 @@ function buildEditorTab(doc, opts) {
   }
 
   setText('');
-  return { root, setText, getText, setPageBreaks, updateCounters, setCaret, insertAtCursor, textarea: area, docxButton: btnDocx,
-    generateFixedButton: btnGenFixed, generateRandomButton: btnGenRandom };
+  return { root, setText, getText, setPageBreaks, updateCounters, setCaret, insertAtCursor, refreshBreakOverlay: scheduleOverlayRender, textarea: area, docxButton: btnDocx }; // **D-186:** generateFixed/RandomButton הוסרו עם סרגל מסמכי הבדיקה
 }
 
 module.exports = { buildEditorTab };

@@ -175,7 +175,7 @@ async function handleExportRequest(msg, post) {
       // בחבילת הפרויקט (assets/<path> — בתים גולמיים, אותו מקור שהועבר
       // לעימוד). מערך {path,bytes} עובר כאן כלאחר-heap (structured-clone) —
       // אין מצב משותף עם התהליך הראשי.
-      const bytes = exportProjectZip(msg.text, msg.settings, { extensions: msg.extensions || null, docAssets: msg.docAssets || null });
+      const bytes = exportProjectZip(msg.text, msg.settings, { extensions: msg.extensions || null, docAssets: msg.docAssets || null, localFonts: msg.localFonts || null }); // **F-02:** + הפניות לגופנים מקומיים
       post({ type: 'export-result', jobId: msg.jobId, kind: 'zip', ok: true, bytes: new Uint8Array(bytes) });
       return;
     }
@@ -195,20 +195,23 @@ function handleImportProjectZip(msg, post) {
     const u8 = msg.bytes instanceof ArrayBuffer ? new Uint8Array(msg.bytes) : (msg.bytes && msg.bytes.byteLength != null
       ? new Uint8Array(msg.bytes.buffer, msg.bytes.byteOffset, msg.bytes.length) : null);
     if (!u8 || !u8.length) {
-      post({ type: 'import-project-zip-result', jobId: msg.jobId, ok: false, error: 'no-bytes' });
+      post({ type: 'import-project-zip-result', jobId: msg.jobId, ok: false, error: 'no-bytes', message: 'פתיחת הפרויקט נכשלה: הקובץ ריק.' });
       return;
     }
     const res = importProjectZip(u8);
     if (!res || res.ok !== true) {
-      post({ type: 'import-project-zip-result', jobId: msg.jobId, ok: false, error: res && res.error ? res.error : 'unknown' });
+      // **F-04:** הקוד הטכני (error) לאבחון + המשפט העברי (message) למשתמש
+      post({ type: 'import-project-zip-result', jobId: msg.jobId, ok: false, error: res && res.error ? res.error : 'unknown',
+        message: res && res.message ? res.message : 'פתיחת הפרויקט נכשלה: החבילה אינה קריאה.' });
       return;
     }
     // docAssets: מערך {path,bytes} — הבתים מועתקים ל-Uint8Array טהור לפני
     // ה-post (בלי byteOffset — structured-clone בטוח), כמו bytes של הייצוא.
     const docAssets = (res.docAssets || []).map(a => ({ path: String(a.path), bytes: new Uint8Array(a.bytes) }));
-    post({ type: 'import-project-zip-result', jobId: msg.jobId, ok: true, text: res.text, settings: res.settings, extensions: res.extensions || null, theme: res.theme || null, docAssets, ...(res.assetIssues && res.assetIssues.length ? { assetIssues: res.assetIssues } : {}), unknownKeys: res.unknownKeys || [], issues: res.issues || [] });
+    post({ type: 'import-project-zip-result', jobId: msg.jobId, ok: true, text: res.text, settings: res.settings, extensions: res.extensions || null, theme: res.theme || null, docAssets, ...(res.assetIssues && res.assetIssues.length ? { assetIssues: res.assetIssues } : {}), unknownKeys: res.unknownKeys || [], issues: res.issues || [], localFonts: res.localFonts || [] });
   } catch (e) {
-    post({ type: 'import-project-zip-result', jobId: msg.jobId, ok: false, error: e && e.message ? e.message : String(e) });
+    post({ type: 'import-project-zip-result', jobId: msg.jobId, ok: false, error: e && e.message ? e.message : String(e),
+      message: 'פתיחת הפרויקט נכשלה: שגיאה פנימית בפענוח החבילה.' });
   }
 }
 

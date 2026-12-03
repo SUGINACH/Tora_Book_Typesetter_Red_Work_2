@@ -118,7 +118,14 @@ class WorkerEngineClient {
       // **S6.0 (R8-L1):** כשל של עבודת צד (register-font-result וכו') נדחה
       // כעת — בעבר נפתר בהצלחה עם {ok:false} ואיש לא בדק (רישום גופן
       // שנכשל נחשב "הצלחה" ⇒ מדידה בפולבק בלי דיווח).
-      else if (m.ok === false) p.reject(new Error(`side-job: ${m.error || m.message || 'failed'}`));
+      else if (m.ok === false) {
+        // **F-04:** ההודעה העברית של העובד (message) מוצמדת לשגיאה — הצרכן מציג
+        // אותה במקום הקוד הטכני; הקוד נשאר ב-message/code לאבחון (תאימות).
+        const err = new Error(`side-job: ${m.error || m.message || 'failed'}`);
+        if (m.message) err.userMessage = String(m.message);
+        if (m.error) err.code = String(m.error);
+        p.reject(err);
+      }
       else p.resolve(m);
       return;
     }
@@ -194,10 +201,10 @@ class WorkerEngineClient {
    * **29.11 (השלמת D-121 — §7.4.1):** docAssets — מערך {path,bytes} של
    * נכסי תמונות המסמך, לשמירה בחבילת הפרויקט (ZIP בלבד; PDF מוסיף
    * לשלם דרך המודל+resolver). */
-  requestExport({ kind, text, settings, fontBytes, fontName, extensions, svgRasters, docAssets }) {
+  requestExport({ kind, text, settings, fontBytes, fontName, extensions, svgRasters, docAssets, localFonts }) {
     this._maybeReplayRegistrations(); // **S70 (R8-M2):** הייצוא מודד כמו העימוד — גופנים חייבים להיות רשומים
     const { jobId, promise } = this._newPendingJob('export');
-    this.transport.post({ type: 'export-request', jobId, kind, text, settings, fontBytes: fontBytes || null, fontName: fontName || null, extensions: extensions || null, svgRasters: svgRasters || null, docAssets: docAssets || null });
+    this.transport.post({ type: 'export-request', jobId, kind, text, settings, fontBytes: fontBytes || null, fontName: fontName || null, extensions: extensions || null, svgRasters: svgRasters || null, docAssets: docAssets || null, localFonts: localFonts || null });
     return promise;
   }
 

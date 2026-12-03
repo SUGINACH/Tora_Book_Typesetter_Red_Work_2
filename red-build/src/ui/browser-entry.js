@@ -97,7 +97,7 @@ function boot() {
   const mount = document.getElementById('app');
   if (!mount) return;
   injectPageBaseCss();
-  const ASSET_VERSION = '2026-12-02-d14'; // cache-busting: מנע גרסה מיושנת מהמטמון אחרי פריסה
+  const ASSET_VERSION = '2026-12-04-d22'; // cache-busting: מנע גרסה מיושנת מהמטמון אחרי פריסה
   // **S5.2:** התעבורה מקבלת מפעל () => new Worker(url) במקום מופע קיים —
   // cancel/קריסה (terminate) נטרלו בעבר את המנוע לצמיתות; עכשיו הפוסט הבא
   // בונה מופע חדש מאותו URL (כולל ?v=). בלי זה כל בקשה אחרי ביטול הוחברה
@@ -120,6 +120,8 @@ function boot() {
     branchEngineProfile: BRANCH_ENGINE_PROFILE, // **ענף preview:** unified בנתיב החן; בַּאַתְרוֹ main השורה אינה קיימת
     branchBuildInfoPromise: buildInfoPromise, // **S1-ה/U-2:** מזהה גרסת הנכסים (שתי החבילות נבנות יחד) — מוצג במידע הריצה
     settingsPersistence, // **S6.1 (פער 2):** השתמרות הגדרות (SRS §17.1)
+    // **F-07 (AC-X8):** אישור לפני החלפת ערכה שתדרוס הגדרות שהמשתמש שינה בעצמו
+    confirmAction: (msg) => (typeof window !== 'undefined' && typeof window.confirm === 'function') ? window.confirm(msg) : true,
     fontStatus: (typeof document !== 'undefined' && document.fonts) ? 'loading' : 'ready',
     // **03.11:** ייצוא PDF/ZIP במנוע ה־Worker + הורדה בפועל בדפדפן
     remoteExport: true,
@@ -221,18 +223,28 @@ function boot() {
   (auditUnified ? Promise.resolve() : bootDefaults).then(async () => {
     const imported = {};
     try {
-      const setNo = auditUnified ? 0 : Number(getDefaultSettings()['imud-theme-set']);
+      // **F-07b:** ערכת השערים שהמשתמש בחר (נשמרה) — לא תמיד ברירת המחדל 40.
+      // הבסיס (ברירות העלייה) נלכד עם שערי הערכה שנבחרה, וההפרש השמור יושב מעליו.
+      const persistedTheme = (() => {
+        try { const d = settingsPersistence && settingsPersistence.load(); return d && d['imud-theme-set'] != null ? Number(d['imud-theme-set']) : null; }
+        catch (e) { return null; }
+      })();
+      const setNo = auditUnified ? 0 : (Number.isFinite(persistedTheme) ? persistedTheme : Number(getDefaultSettings()['imud-theme-set']));
       if (setNo > 0 && typeof imud.ensureThemeSet === 'function') {
         const refs = await imud.ensureThemeSet(setNo);
         if (refs && Object.keys(refs).length) Object.assign(imported, refs);
       }
     } catch (e) { /* ספריית השערים לא זמינה — שערים טקסטואליים, מתועד */ }
     return app.applyLegacyDefaults(imported, { source: 'boot', retypeset: false })
-      .then(() => {
+      .then((res) => {
+        if (res && res.applied === false && res.reason === 'project-already-opened') return;
         // אישור גלוי שהאתחול הושלם (S6.2 תיקון D).
         app.status.setNotice('ברירות המחדל הוחלו — גופנים, שערים וכותרות.');
       });
   }).then(() => {
+    // **D-176 (BOOT-RACE-01):** אם המשתמש כבר פתח פרויקט ZIP לפני סיום העלייה,
+    // אין לדרוס את הגדרות הפרויקט בשחזור localStorage או בעימוד כפול.
+    if (typeof app.hasOpenedProject === 'function' && app.hasOpenedProject()) return;
     // **S6.1 (פער 2 — SRS §17.1):** אחרי החלת ברירות המחדל (הבסיס) — שחזור
     // ההפרש השמור של המשתמש (אם קיים) לפני עימוד האתחול. כך ברירות המחדל
     // מוחלות תמיד (כלל הברזל) ובחירות המשתמש שורדות ריענון (SRS §17.1).
@@ -241,6 +253,7 @@ function boot() {
       app.status.setNotice(`הוחלו ${restored.restored} הגדרות שמורות מהסשן הקודם.`);
     }
   }).then(() => {
+    if (typeof app.hasOpenedProject === 'function' && app.hasOpenedProject()) return;
     // **D-10 / X-20:** פתיחת העורך — empty (ברירת המחדל, כמו היום) או sample:
     // מסמך הבדיקה הקבוע נטען ומתעמד מיד בעלייה (פעולת מסמך מפורשת — נתיב F-06).
     if (String(app.getSettings()['editor-startup']) === 'sample' && !(app.getText() || '').trim()) {

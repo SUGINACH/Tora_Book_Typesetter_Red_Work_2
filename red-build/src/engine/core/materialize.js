@@ -583,7 +583,11 @@ function projectPage(page, settings, apiOrOpts) {
   for (const ln of (out.lines || [])) {
     if (!ln.words) continue;
     for (const w of ln.words) {
-      if (w.__window && ln.baselineY != null) w.baselineY = ln.baselineY + 2;
+      if (w.__window && ln.baselineY != null) {
+        w.baselineY = settings['first-word-align-cap-top'] === false
+          ? Math.round((ln.baselineY - Math.max(2, ((w.sizePt || ln.sizePt) - ln.sizePt) * 0.35)) * 1000) / 1000
+          : ln.baselineY + 2;
+      }
       if (w.__sup) { if (ln.baselineY != null && supRisePx > 0) w.baselineY = Math.round((ln.baselineY - supRisePx) * 1000) / 1000; delete w.__sup; }
     }
   }
@@ -654,6 +658,11 @@ function projectStampedRows(n, x, w, yTop, opts) {
   const gx = x + pad, gw = Math.max(4, w - 2 * pad); // תיבת מידע: הטקסט בתוך הריפוד
   const glyph = (v) => Math.max(0, (Number(v) || 0) - spaceW); // חותמת נושאת גליף+רווח
   const isCont = n.isContinuation === true || n.mode === 'split-rest';
+  // **D-163 (בקשת משתמש 01.12):** חלק ראשון של הערה שממשיכה לעמוד הבא
+  // (split-first) — השורה האחרונה שלו בעמוד היא שורה חתוכה, ולכן היא מיושרת
+  // לשני הצדדים, אותו חוק כמו בגוף הטקסט. השורה האחרונה האמיתית של הערה
+  // (וכן של חלק ההמשך) נשארת מיושרת לימין כמו היום.
+  const continuesNext = n.mode === 'split-first';
   const prefix = [];
   if (isCont && Number(n.contMarkW) > 0) prefix.push({ text: NM.CONTINUATION_MARK, w: glyph(n.contMarkW) });
   const mkTxt = noteMarkerOf(n, { 'footnote-marker-style': null });
@@ -711,7 +720,7 @@ function projectStampedRows(n, x, w, yTop, opts) {
       });
       return { y, h: rowH, baselineY: y + rowH, words: [], image: im };
     }
-    const isLast = li === rows.length - 1;
+    const isLast = li === rows.length - 1 && !continuesNext; // D-163: שורה חתוכה אינה «אחרונה»
     const toks = [];
     if (li === 0) for (const p of prefix) toks.push(p);
     for (let i = row.wFrom; i < row.wTo; i++) {
@@ -1018,9 +1027,17 @@ function projectSideNotes(page, settings, measure, out) {
         });
       }
     }
+    const effSideFam = (sn.stampCtx && sn.stampCtx.fontName && sn.stampCtx.fontName !== 'Hadassah Friedlaender')
+      ? sn.stampCtx.fontName : null;
+    const sideFontKey = effSideFam ? (familyFontKeyOf(effSideFam) || effSideFam) : 'margin';
+    const isNonBlackHex = (hex) => { const s = String(hex || '').trim().toLowerCase(); return Boolean(s && s !== '#000000' && s !== '#000'); };
+    const sideColorHex = isNonBlackHex(settings['heading-7-color'])
+      ? settings['heading-7-color']
+      : (isNonBlackHex(settings['s-note-body-color']) ? settings['s-note-body-color'] : null);
+    const sideColor = sideColorHex ? colorOfSetting(sideColorHex) : null;
     const rec = projectStampedRows(sn, sn.x, boxW, sn.yTop, {
-      sizePt, fontKey: 'margin',
-      color: colorOfSetting(settings['s-note-body-color']), measure,
+      sizePt, fontKey: sideFontKey,
+      color: sideColor, measure,
       padPx: isBox ? chrome.pad + chrome.border : 0,
       align: alignPolicy // **G4/RC-4d:** ממורכז כברירת מחדל; 'column' ⇒ לפי הטור (P1 29.11)
     });
@@ -1028,7 +1045,10 @@ function projectSideNotes(page, settings, measure, out) {
     rec.lines.forEach((line) => {
       out.lines.push({
         x: sn.x, y: line.y, w: boxW, h: sn.lineH,
-        words: line.words.map(wd => ({ text: wd.text, x: wd.x, w: wd.w, sizePt: wd.sizePt, fontKey: wd.fontKey })),
+        words: line.words.map(wd => ({
+          text: wd.text, x: wd.x, w: wd.w, sizePt: wd.sizePt, fontKey: wd.fontKey,
+          ...(wd.color ? { color: wd.color } : {})
+        })),
         align: alignPolicy, kind: isBox ? 'info-box' : 'side-note', level: sn.level != null ? sn.level : null,
         isLast: true, sizePt, baselineY: null,
         tokenId: sn.anchorToken != null ? sn.anchorToken : (sn.ownToken != null ? sn.ownToken : null)
@@ -1279,6 +1299,7 @@ function projectLine(ln, colX, y, colW, settings, measure, align, production, re
   // וכן צבע גוף (body-color; שחור ⇒ אפס אופרטורי rg).
   const isHeadingLine = ln.kind === 'heading' && ln.level != null;
   const hFontKey = isHeadingLine ? familyFontKeyOf(settings[`heading-${ln.level}-font`]) : null;
+  const lineFontKey = hFontKey || (!isHeadingLine && ln.font ? (familyFontKeyOf(ln.font) || ln.font) : null);
   const hColor = isHeadingLine ? colorOfSetting(settings[`heading-${ln.level}-color`]) : null;
   const bodyColor = colorOfSetting(settings['body-color']);
   // **S68 (R2-M6 — סגירת פער PDF↔DOM):** גודל אפקטיבי פר-מילה. המודל נמדד
@@ -1296,9 +1317,15 @@ function projectLine(ln, colX, y, colW, settings, measure, align, production, re
     ? (Number(settings['body-font-size-pt']) || 12) * parenScale
     : null;
   const csFactors = (ln.customSpans && ln.customSpans.length) ? customFactorMapOf(settings) : null;
+  const inlineStyleMap = (ln.inlineStyleSpans && ln.inlineStyleSpans.length)
+    ? new Map(ln.inlineStyleSpans.map((sp) => [sp.wi, sp])) : null;
   const parenSet = (ln.parenSpans && ln.parenSpans.length && parenScale !== 1) ? new Set(ln.parenSpans) : null;
   const effSizeOf = (i) => {
     let s = sizePt;
+    if (inlineStyleMap) {
+      const isp = inlineStyleMap.get(i);
+      if (isp && Number.isFinite(isp.factor) && isp.factor > 0 && isp.factor !== 1) s *= isp.factor;
+    }
     if (csFactors) {
       const cs = ln.customSpans.find((c) => c.wi === i);
       if (cs) { const f = csFactors.get(cs.styleId); if (f != null) s *= f; }
@@ -1563,11 +1590,25 @@ function projectLine(ln, colX, y, colW, settings, measure, align, production, re
     wordPos.push({
       text, x: cursor, w,
       ...(eff !== sizePt ? { sizePt: eff } : {}),
-      ...(hFontKey ? { fontKey: hFontKey } : {}),
+      ...(lineFontKey ? { fontKey: lineFontKey } : {}),
       ...(hColor ? { color: hColor } : {}),
       ...(!hColor && bodyColor ? { color: bodyColor } : {}),
       ...(extra || {})
     });
+  };
+  const inlineOvExtraOf = (idx, sgObj, inlEx) => {
+    if (!inlineStyleMap) return null;
+    const isp = inlineStyleMap.get(idx);
+    if (!isp) return null;
+    const colRgb = isp.color ? colorOfSetting(isp.color) : null;
+    const hasFont = !sgObj && !(inlEx && (inlEx.fontKey || inlEx.parts)) && isp.fontFamily;
+    const fk = hasFont ? (familyFontKeyOf(isp.fontFamily) || isp.fontFamily) : null;
+    if (!colRgb && !isp.bold && !fk) return null;
+    return {
+      ...(fk ? { fontKey: fk } : {}),
+      ...(colRgb ? { color: colRgb } : {}),
+      ...(isp.bold ? { bold: true } : {})
+    };
   };
   for (let i = 0; i < words.length; i++) {
     // **T2.5 (band):** הגעה לתת-השורה השמאלית — העט קופץ לתיבה השמאלית
@@ -1608,7 +1649,11 @@ function projectLine(ln, colX, y, colW, settings, measure, align, production, re
             emitWord(pieces[j], f.advance, fnSizePt, sgPiece ? { ...mkExtra, sg: sgPiece } : mkExtra);
           } else {
             const inlEx = inlineFontExtraOf([f], sgPiece);
-            emitWord(pieces[j], f.advance, eff, sgPiece ? { sg: sgPiece } : inlEx);
+            const ovEx = inlineOvExtraOf(i, sgPiece, inlEx);
+            emitWord(pieces[j], f.advance, eff, {
+              ...(sgPiece ? { sg: sgPiece } : (inlEx || {})),
+              ...(ovEx || {})
+            });
           }
         }
         handled = true;
@@ -1628,7 +1673,11 @@ function projectLine(ln, colX, y, colW, settings, measure, align, production, re
         const textFrags = frags.slice(0, -1);
         const sgSplit = shapedOfBoxes(textFrags.map((f2) => f2.itemId));
         const inlSplit = inlineFontExtraOf(textFrags, sgSplit);
-        emitWord(txtTxt, txtW, eff, sgSplit ? { sg: sgSplit } : inlSplit);
+        const ovSplit = inlineOvExtraOf(i, sgSplit, inlSplit);
+        emitWord(txtTxt, txtW, eff, {
+          ...(sgSplit ? { sg: sgSplit } : (inlSplit || {})),
+          ...(ovSplit || {})
+        });
         cursor -= mkW;
         emitWord(mkTxt, mkW, fnSizePt, mkExtra);
       } else {
@@ -1638,10 +1687,12 @@ function projectLine(ln, colX, y, colW, settings, measure, align, production, re
         const textFrags = (frags || []).filter((f2) => (f2.kind || 'text') === 'text');
         const sgWhole = shapedOfBoxes(textFrags.map((f2) => f2.itemId));
         const inlWhole = inlineFontExtraOf(textFrags, sgWhole);
+        const ovWhole = inlineOvExtraOf(i, sgWhole, inlWhole);
         // **P1 (D-107ג):** מילת-תמונה — מסומנת img; לא מצוירת (הדיו = התמונה)
         emitWord(words[i], widths[i], eff, {
           ...(sgWhole ? { sg: sgWhole } : {}),
           ...(inlWhole || {}),
+          ...(ovWhole || {}),
           ...(imgWordTexts.has(words[i]) ? { img: true } : {})
         });
       }
@@ -1810,9 +1861,41 @@ function stampCustomContent(out, page, settings, measure) {
       });
     }
     // (2) הטקסט: מדידה + שבירה ברוחב התיבה — שורות ממוקמות מימין (RTL)
+    // **D-184 (E-07-METAKEY-BOX):** צריכת metaKey ממטא-דאטה של המסמך (עם גיבוי הגדרות ו-b.text)
+    let boxText = String(b.text || '');
+    if (b.metaKey) {
+      const meta = (page && page._metadata) || {};
+      const mk = String(b.metaKey).trim();
+      const lower = mk.toLowerCase();
+      let resolved = meta[mk] != null ? String(meta[mk]) : '';
+      if (!resolved) {
+        if (mk === 'שם הספר' || mk === 'ספר' || lower === 'title' || lower === 'booktitle') {
+          resolved = meta['שם הספר'] || meta['ספר'] || meta['title'] || (settings && settings['imud-book-title']) || '';
+        } else if (mk === 'נושא' || lower === 'subtitle' || lower === 'subject') {
+          resolved = meta['נושא'] || (settings && settings['imud-book-subtitle']) || '';
+        } else if (mk === 'נושא מפורט' || lower === 'desc' || lower === 'description') {
+          resolved = meta['נושא מפורט'] || (settings && settings['imud-book-desc']) || '';
+        } else if (mk === 'פרטי מהדורא' || lower === 'edition' || lower === 'sections') {
+          resolved = meta['פרטי מהדורא'] || (settings && settings['imud-book-sections']) || '';
+        } else if (mk === 'שם המחבר' || mk === 'מחבר' || lower === 'author') {
+          resolved = meta['שם המחבר'] || meta['מחבר'] || (settings && settings['imud-book-author']) || '';
+        } else if (mk === 'מקום ושנת הוצאה' || lower === 'year') {
+          resolved = meta['מקום ושנת הוצאה'] || (settings && settings['imud-book-year']) || '';
+        } else if (mk === 'שמירת זכויות' || lower === 'copyright') {
+          resolved = meta['שמירת זכויות'] || (settings && settings['imud-book-back-copyright']) || '';
+        } else if (mk === 'פרטי הוצאה לאור' || lower === 'publishing') {
+          resolved = meta['פרטי הוצאה לאור'] || (settings && settings['imud-book-back-publishing']) || '';
+        } else if (mk === 'פרטי קשר' || lower === 'contact') {
+          resolved = meta['פרטי קשר'] || (settings && settings['imud-book-back-contact']) || '';
+        } else if (mk === 'פרטים נוספים' || lower === 'extra') {
+          resolved = meta['פרטים נוספים'] || (settings && settings['imud-book-back-extra']) || '';
+        }
+      }
+      if (resolved) boxText = String(resolved);
+    }
     const pt = Number.isFinite(Number(b.sizePt)) && Number(b.sizePt) > 0 ? Number(b.sizePt) : 12;
     const text01 = b.color ? hexTo01(b.color) : null;
-    const words = String(b.text || '').split(/\s+/).filter(Boolean).map(scrubPUAText);
+    const words = boxText.split(/\s+/).filter(Boolean).map(scrubPUAText);
     if (words.length) {
       const widths = words.map((w2) => measure.measureTextWidth(w2, pt, 0));
       const spaceW = measure.measureTextWidth(' ', pt, 0);

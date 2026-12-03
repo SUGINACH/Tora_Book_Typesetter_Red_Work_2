@@ -638,11 +638,16 @@ function exportProjectZip(text, settings, extras = {}) {
     assetList.push({ path: p, bytes: u8.length });
   }
   const parts = ['document.txt', 'settings.json', 'extensions.json', 'theme.json', ...(assetEntries.length ? ['assets/*'] : [])];
+  // **F-02 (D-05 — הפניות לגופנים מקומיים):** שמות המשפחה בלבד (לעולם לא בתי
+  // הגופן — D-05), ממוינים ומנורמלים ⇒ הלוך-חזור זהה בבתים. בלי גופנים מקומיים
+  // השדה אינו נכתב — חבילות קיימות זהות בבתים לפני ואחרי.
+  const localFonts = normalizeLocalFontRefs(extras.localFonts);
   const manifest = JSON.stringify({
     format: 'tora-typesetter-project-zip',
     format_version: 2,
     parts,
     ...(assetList.length ? { assets: assetList } : {}),
+    ...(localFonts.length ? { local_fonts: localFonts } : {}),
     settings_version: 2
   }, null, 2);
   const entries = [
@@ -662,21 +667,65 @@ function exportProjectZip(text, settings, extras = {}) {
  * מערך {path,bytes} גולמי; חבילות v1 ללא נכסים ⇒ מערך ריק (תאימות מלאה).
  * @returns {{ok:boolean, error?:string, text?:string, settings?:object, extensions?:object, theme?:object, docAssets?:Array<{path:string,bytes:Uint8Array}>, unknownKeys?:Array, issues?:Array}}
  */
+/**
+ * **F-02 (D-05):** נרמול רשימת ההפניות לגופנים מקומיים — {family, subfamily?}
+ * בלבד (מחרוזות קצרות, בלי בתים), ייחודי לפי family, ממוין. אותה פונקציה
+ * בייצוא ובייבוא — קלט זר/פגום מסונן ולא מפיל את הפתיחה.
+ */
+function normalizeLocalFontRefs(list) {
+  if (!Array.isArray(list)) return [];
+  const byFamily = new Map();
+  for (const r of list) {
+    const family = r && typeof r.family === 'string' ? r.family.trim().slice(0, 200) : '';
+    if (!family || byFamily.has(family)) continue;
+    const sub = r && typeof r.subfamily === 'string' && r.subfamily.trim() ? r.subfamily.trim().slice(0, 100) : null;
+    byFamily.set(family, sub ? { family, subfamily: sub } : { family });
+  }
+  return Array.from(byFamily.values()).sort((a, b) => (a.family < b.family ? -1 : a.family > b.family ? 1 : 0));
+}
+
+/**
+ * **F-04 (קלט פגום — הודעה בעברית):** כשל פתיחת חבילה = קוד טכני (error, לאבחון)
+ * + משפט עברי למשתמש (message). התוכן הקודם אינו נגוע — הפונקציה טהורה, וה-UI
+ * מחיל רק תוצאה מוצלחת (openProjectZipFile).
+ */
+function projectZipFailure(code, detail) {
+  const c = String(code || 'unknown');
+  let why;
+  if (c.startsWith('zip:')) {
+    /* node-only */ const { zipErrorHe } = require('../import/zip-reader');
+    why = zipErrorHe(c.slice(4));
+  } else if (c === 'missing-parts') why = `בחבילה חסרים חלקי חובה של פרויקט${detail ? ` (${detail})` : ''}`;
+  else if (c === 'unknown-format') why = 'החבילה אינה פרויקט של תוכנת העימוד';
+  else if (c.startsWith('manifest:')) why = 'קובץ התיאור (manifest.json) בחבילה פגום';
+  else if (c.startsWith('settings:')) why = 'קובץ ההגדרות (settings.json) בחבילה פגום';
+  else if (c.startsWith('theme:')) why = 'קובץ ערכת העיצוב (theme.json) בחבילה פגום';
+  else if (c === 'no-buffer') why = 'הסביבה אינה תומכת בפענוח חבילות';
+  else why = 'החבילה אינה קריאה';
+  return { ok: false, error: c, message: `פתיחת הפרויקט נכשלה: ${why}.` };
+}
+
 function importProjectZip(bytes) {
-  if (typeof Buffer === 'undefined') return { ok: false, error: 'no-buffer' };
+  if (typeof Buffer === 'undefined') return projectZipFailure('no-buffer');
   /* node-only */ const { readZip } = require('../import/zip-reader');
   /* node-only */ const { importProject } = require('./project-io');
   const zip = readZip(bytes);
-  if (!zip.ok) return { ok: false, error: `zip:${zip.error}` };
+  if (!zip.ok) return projectZipFailure(`zip:${zip.error}`);
   const entry = (name) => zip.entries.find(e => e.name === name);
   const manifestE = entry('manifest.json');
   const docE = entry('document.txt');
   const setE = entry('settings.json');
-  if (!manifestE || !docE || !setE) return { ok: false, error: 'missing-parts' };
+  if (!manifestE || !docE || !setE) {
+    const missing = [['manifest.json', manifestE], ['document.txt', docE], ['settings.json', setE]].filter(x => !x[1]).map(x => x[0]);
+    return projectZipFailure('missing-parts', missing.join(', '));
+  }
   let manifest;
-  try { manifest = JSON.parse(utf8Decode(manifestE.data)); } catch (e) { return { ok: false, error: `manifest:${e.message}` }; }
-  if (manifest.format !== 'tora-typesetter-project-zip') return { ok: false, error: 'unknown-format' };
-  const proj = importProject(utf8Decode(setE.data));
+  try { manifest = JSON.parse(utf8Decode(manifestE.data)); } catch (e) { return projectZipFailure(`manifest:${e.message}`); }
+  if (!manifest || manifest.format !== 'tora-typesetter-project-zip') return projectZipFailure('unknown-format');
+  // **F-04:** settings.json פגום (JSON שבור/פורמט זר) — importProject זורק; בעבר
+  // השגיאה האנגלית הגיעה כמו שהיא למשתמש. כעת כשל מוצהר בעברית.
+  let proj;
+  try { proj = importProject(utf8Decode(setE.data)); } catch (e) { return projectZipFailure(`settings:${e && e.message ? e.message : String(e)}`); }
   let extensions = null;
   const extE = entry('extensions.json');
   if (extE) {
@@ -686,7 +735,7 @@ function importProjectZip(bytes) {
   }
   let theme = null;
   const themeE = entry('theme.json');
-  if (themeE) { try { theme = JSON.parse(utf8Decode(themeE.data)); } catch (e) { return { ok: false, error: `theme:${e.message}` }; } }
+  if (themeE) { try { theme = JSON.parse(utf8Decode(themeE.data)); } catch (e) { return projectZipFailure(`theme:${e.message}`); } }
   // **נכסי תמונה (v2):** כל רשומה שמתחילה ב-assets/ — המסלול חייב להיות
   // תחת images/ ובטוח; רשומה חריגה מדווחת ומדולגת (לא נפילת כל הייבוא,
   // לא הזרקת נתיב שרירותי למאגר הנכסים). הסופרים מדווחים ב-issues.
@@ -706,6 +755,7 @@ function importProjectZip(bytes) {
     settings: proj.settings,
     extensions, theme,
     docAssets,
+    localFonts: normalizeLocalFontRefs(manifest.local_fonts), // **F-02 (D-05)**
     ...(assetIssues.length ? { assetIssues } : {}),
     unknownKeys: proj.unknownKeys,
     issues: proj.issues

@@ -245,6 +245,8 @@ function buildSettingsTab(doc, opts) {
   const accordion = doc.createElement('div');
   accordion.className = 'accordion';
   const fieldRows = []; // לסינון חיפוש: {row, label, id, control, panelBody, header}
+  let panelForm = 'accordion'; // **D-185:** accordion | tabs | window (מוגדר ממנהל המראה)
+  const panelSections = []; // סדר המדורים לניווט הכרטיסיות ולפתיחה הבלעדית (D-185)
 
   const byPanel = new Map();
   for (const b of BINDINGS) {
@@ -331,14 +333,78 @@ function buildSettingsTab(doc, opts) {
     }
 
     header.addEventListener('click', () => {
+      // **D-185 (panelForm="tabs"):** מצב כרטיסיות — פתיחה בלעדית: לחיצה על
+      // כותרת מדור פותחת אותו וסוגרת את השאר (כותרות המדורים עצמן נשארות
+      // גלויות תמיד — שום פאנל לא מוסתר; אין שינוי בחוזה החיפוש/בפקדים).
+      if (panelForm === 'tabs') { openPanelExclusive(section); return; }
       const open = section.classList.toggle('open');
       header.setAttribute('aria-expanded', open ? 'true' : 'false');
     });
     section.appendChild(header);
     section.appendChild(body);
     accordion.appendChild(section);
+    panelSections.push(section);
   }
   root.appendChild(accordion);
+
+  // ---- **D-185 (panelForm):** סרגל כרטיסיות ניווט מהיר למדורי ההגדרות ----
+  // נבנה תמיד (מוצג ב-CSS רק במצב data-ui-panel-form="tabs"); לחיצה פותחת
+  // את המדור המבוקש בלעדי. אין כאן role=tablist — הלשוניות הראשיות של
+  // האפליקציה כבר משתמשות בתפקיד הזה; זהו סרגל ניווט פנימי (toolbar).
+  const tabsStrip = doc.createElement('nav');
+  tabsStrip.className = 'settings-tabs';
+  tabsStrip.setAttribute('aria-label', 'מדורי ההגדרות — ניווט מהיר');
+  const tabStripBtns = new Map();
+  for (const p of PANELS) {
+    const tb = doc.createElement('button');
+    tb.type = 'button';
+    tb.className = 'settings-tab';
+    tb.textContent = p.label;
+    tb.setAttribute('aria-pressed', 'false');
+    tb.addEventListener('click', () => {
+      const sec = panelSections.find((s) => s.dataset.panelKey === p.key);
+      if (sec) openPanelExclusive(sec, true);
+    });
+    tabsStrip.appendChild(tb);
+    tabStripBtns.set(p.key, tb);
+  }
+  root.insertBefore(tabsStrip, accordion);
+
+  /** פתיחת מדור אחד בלעדית + סנכרון סרגל הכרטיסיות (D-185). */
+  function openPanelExclusive(target, scrollIntoView) {
+    for (const sec of panelSections) {
+      const on = sec === target;
+      sec.classList.toggle('open', on);
+      const h = sec.querySelector('.acc-header');
+      if (h) h.setAttribute('aria-expanded', on ? 'true' : 'false');
+    }
+    for (const [key, tb] of tabStripBtns) {
+      const on = target && target.dataset.panelKey === key;
+      tb.classList.toggle('active', on);
+      tb.setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+    if (scrollIntoView && target && typeof target.scrollIntoView === 'function') {
+      try { target.scrollIntoView({ block: 'start' }); } catch (e) { /* Node shim */ }
+    }
+  }
+
+  /** **D-185:** החלפת צורת הלוח ממנהל המראה (accordion | tabs | window). */
+  function setPanelForm(mode) {
+    const prev = panelForm;
+    panelForm = (mode === 'tabs' || mode === 'window') ? mode : 'accordion';
+    if (panelForm === 'tabs' && prev !== 'tabs') {
+      // כניסה למצב כרטיסיות: פותחים את המדור הראשון כדי שהמצב ייראה מיידי
+      const firstOpen = panelSections.find((s) => s.classList.contains('open')) || panelSections[0];
+      if (firstOpen) openPanelExclusive(firstOpen);
+    } else if (panelForm !== 'tabs' && prev === 'tabs') {
+      // יציאה ממצב כרטיסיות: מנקים את הסימון בסרגל; מצב המדורים נשאר כפי שהוא
+      for (const tb of tabStripBtns.values()) {
+        tb.classList.remove('active');
+        tb.setAttribute('aria-pressed', 'false');
+      }
+    }
+  }
+
   let panelsDefaultLast = null;
   function applyPanelsDefault() {
     const v = String(getSettings()['ui-panels-default'] || 'collapsed');
@@ -461,7 +527,7 @@ function buildSettingsTab(doc, opts) {
   lim.appendChild(limBody);
   root.appendChild(lim);
 
-  return { root, refreshValues, refreshFontCatalog, searchInput: search, getSearchHits: () => searchHits };
+  return { root, refreshValues, refreshFontCatalog, searchInput: search, getSearchHits: () => searchHits, setPanelForm };
 }
 
 /** **03.11 (EXT-14):** בורר עיצובי IMUD — שערים/עיטורים/מפרידים + ברירות המקור.
@@ -534,7 +600,9 @@ function buildImudPicker(doc, opts) {
     if (!name) return; // ברירת המחדל המלאה — דרך הכפתור הייעודי למעלה
     try {
       const { settings, report } = await opts.imudLibrary.loadSettingSet(name);
-      if (opts.onApplyLegacyDefaults) opts.onApplyLegacyDefaults(settings);
+      // **F-07:** ההחלה עשויה להיבטל באישור (הגדרות של המשתמש שיוחלפו) — ההודעה רק אם הוחלה
+      const r = opts.onApplyLegacyDefaults ? await opts.onApplyLegacyDefaults(settings) : null;
+      if (r && r.applied === false) { setsSel.value = ''; return; }
       if (opts.onNotice) opts.onNotice(`ערכת «${name}» הוחלה — ${report.mapped} הגדרות מופו, ${report.uiState} ערכי UI נשמרו.`);
     } catch (e) {
       setsSel.value = '';
@@ -552,7 +620,8 @@ function buildImudPicker(doc, opts) {
   defaultsBtn.addEventListener('click', async () => {
     try {
       const { settings, report } = await opts.imudLibrary.loadLegacyDefaults();
-      if (opts.onApplyLegacyDefaults) opts.onApplyLegacyDefaults(settings);
+      const r = opts.onApplyLegacyDefaults ? await opts.onApplyLegacyDefaults(settings) : null; // **F-07**
+      if (r && r.applied === false) return;
       if (opts.onNotice) opts.onNotice(`ברירות המקור הוחלו — ${report.mapped} הגדרות מופו, ${report.merged} אוחדו, ${report.removed} במעקב מתועד.`);
     } catch (e) {
       if (opts.onNotice) opts.onNotice('טעינת ברירות המקור נכשלה: ' + (e && e.message ? e.message : e));

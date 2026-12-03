@@ -42,7 +42,7 @@ const { applyDropWord } = require('../typography/dropword');
 // (DocumentModel → LineItems → מדידה יחידה → LineModel → תצוגה נגזרת). ארבע
 // נקודות השבירה של ה-pipeline (כותרות/הערות-סיום בגוף/פסקאות-הערה מוסגנות/
 // פסקאות) עוברות כולן דרכו; אין עוד words[] שמחליט שבירה במסלול ה-DP.
-const { layoutModelBlock, flatTextOf, withParenFamily } = require('../line/pipeline-bridge');
+const { layoutModelBlock, flatTextOf, withParenFamily, withInlineRangeFamily } = require('../line/pipeline-bridge');
 const { baseStyleOf } = require('../line/line-items');
 const { planPages, layoutHash, bodyGeometryHash } = require('../layout/dp-planner');
 const { buildPageTemplate, PAGE_TYPES, isImudProfile } = require('../layout/page-templates');
@@ -63,6 +63,8 @@ const { markerFor, markerForSettings, makeCounter, MARK_TAG } = require('../note
 // **מקטע ב׳:** רווח אטומי (E000) — מפריד placeholder סמן טקסט בחשבונאות שימור התוכן (D-30). במנוע השורות הקינוני ה-placeholder
 // סונזז בגשר עם אותו מפריד — התוכן זהה לביט.
 const ATOMIC = '\uE000';
+/** **D-160:** מרווח הביטחון של האומדן — יחס רוחב-טקסט/רוחב-טור מעל (N−1)×1.05 ודאי ≥ N שורות גם בכיווץ רווחים/אותיות. */
+const WIN_SURE_FACTOR = 1.05;
 const Ledger = require('./ledger').Ledger;
 const EventLog = require('./events').EventLog;
 const { computeEditingRecommendations } = require('../audit/editing-recommendations');
@@ -212,12 +214,35 @@ function _typesetCore(rawText, settingsIn, env = {}) {
   const customStylesRes = settings._customStyles
     ? require('../extensions/style-schema').parseCustomStyles(settings._customStyles)
     : { ok: true, styles: [], errors: [] };
-  const customStyles = customStylesRes.styles;
-  const { CustomStyleCounters, matchBlockStyle, matchInlineStyles, inlineSizeFactor } = require('../extensions/apply-styles');
+  const {
+    CustomStyleCounters, matchBlockStyle, matchInlineStyles, inlineSizeFactor,
+    isPureInlineMarkerStyle, findNonOverlappingInlineMarkers
+  } = require('../extensions/apply-styles');
+  // **D-169 (EXT-ENDNOTE-CP-01):** סגנון מותאם במצב endnote אינו נתמך כאשר
+  // מצב מיקום ההערות בספר אינו 'endnotes' — נדחה בהודעה עברית ברורה והתוכן
+  // נשאר במקומו בגוף (0 אובדן תוכן).
+  const customStyles = [];
+  for (const st of (customStylesRes.styles || [])) {
+    if (st && st.layoutMode === 'endnote' && notesMode !== 'endnotes') {
+      const modeHeb = notesMode === 'inline' ? 'בגוף הטקסט' : 'הערות שוליים';
+      customStylesRes.errors.push({
+        code: 'endnote-style-requires-endnotes-mode',
+        path: st.id || 'custom-style',
+        message: `סגנון מותאם «${st.name || st.id}» במצב הערת סיום (endnote) אינו נתמך כאשר מצב מיקום ההערות בספר הוא «${modeHeb}» — יש להעביר את מצב ההערות ל«סיום» או לשנות את מצב הפריסה של הסגנון.`
+      });
+      customStylesRes.ok = false;
+      continue;
+    }
+    customStyles.push(st);
+  }
+  const pureInlineMarkerStyles = customStyles.filter(st =>
+    isPureInlineMarkerStyle(st) &&
+    (st.layoutMode === 'regular' || st.layoutMode === 'footnote' || st.layoutMode === 'endnote')
+  );
   const counters = new CustomStyleCounters();
   for (const err of customStylesRes.errors) {
     const rec = ledger.create('settings-verification', `custom-styles:${err.code}`, null, { path: err.path, message: err.message }, 'parse');
-    ledger.transition(rec.issue_id, 'persists', 'parse', `custom style rejected: ${err.code}`);
+    ledger.transition(rec.issue_id, 'persists', 'parse', err.message || `custom style rejected: ${err.code}`);
   }
   // **S11:** עוגני תוכן לפסקאות — לזיהוי ממצאים בין הרצות (בפרט הוכחות המלצות־עריכה):
   // tail = 40 התווים האחרונים של שורת המקור; head = 40 הראשונים. העברת מילה בין
@@ -577,7 +602,146 @@ function _typesetCore(rawText, settingsIn, env = {}) {
 
     // ---- paragraph ----
     // (colW נקבע לאחר התאמת הסגנון המותאם — full-width נמדד ברוחב מלא; S11)
-    const mBlk = blockById.get(t.blockId);
+    let mBlk = blockById.get(t.blockId);
+    // **D-184 (E-07-MARKER-LEAK):** עיבוד סגנונות בין-סימונים טהורים (inlineMarker,
+    // כגון {{ }}) לפני המדידה: הסרת התוחמים מהפלט; ובמצבי footnote/endnote —
+    // בידוד הטקסט שבין הסימנים בלבד להערה (במקום הפסקה המקיפה כולה).
+    if (pureInlineMarkerStyles.length && mBlk && Array.isArray(mBlk.items)) {
+      let hasAnyMarkerMatch = false;
+      for (const it of mBlk.items) {
+        if (it.kind === 'text' && it.payload && Array.isArray(it.payload.runs)) {
+          for (const r of it.payload.runs) {
+            if (findNonOverlappingInlineMarkers(String(r.text || ''), pureInlineMarkerStyles).length) {
+              hasAnyMarkerMatch = true; break;
+            }
+          }
+          if (hasAnyMarkerMatch) break;
+        }
+      }
+      if (hasAnyMarkerMatch) {
+        const newItems = [];
+        const newNotes = Array.isArray(t.notes) ? [...t.notes] : [];
+        const origNoteRefs = (t.parts || []).filter(p => p.kind === 'note-ref');
+        let origRefCursor = 0;
+        const newParts = [];
+        const strippedSpans = []; // { from, to, styleId, styleSpec } בקואורדינטות flat החדשות
+        let flatCursor = 0;
+        let docCursor = 0;
+        let csNoteSeq = 0;
+        let extractedAnyNote = false;
+        const pushTextItem = (runsAcc, origIt) => {
+          if (!runsAcc.length) return;
+          const base = docCursor;
+          let rel = 0;
+          const builtRuns = runsAcc.map((ra) => {
+            const txt = String(ra.text || '');
+            const start = rel;
+            rel += txt.length;
+            return { ...ra.run, text: txt, sourceStart: start, sourceEnd: rel };
+          });
+          docCursor += rel + 1;
+          newItems.push({
+            ...origIt,
+            id: `${origIt.id}#cs${newItems.length}`,
+            payload: { ...origIt.payload, runs: builtRuns },
+            sourceRange: { start: base, end: base + rel }
+          });
+        };
+        for (const it of mBlk.items) {
+          if (it.kind === 'noteMarker') {
+            newItems.push(it);
+            if (origRefCursor < origNoteRefs.length) newParts.push(origNoteRefs[origRefCursor++]);
+            continue;
+          }
+          if (it.kind !== 'text' || !it.payload || !Array.isArray(it.payload.runs)) {
+            if ((it.kind === 'image' || (it.kind && it.kind.startsWith('custom:'))) && it.sourceText != null) {
+              if (flatCursor > 0) flatCursor += 1;
+              const sr = it.sourceRange;
+              const len = it.sourceText.length;
+              const base = docCursor;
+              docCursor += len + 1;
+              flatCursor += len;
+              newItems.push({ ...it, sourceRange: sr ? { start: base, end: base + len } : it.sourceRange });
+            } else {
+              newItems.push(it);
+            }
+            continue;
+          }
+          let runsAcc = [];
+          const flushRuns = () => {
+            if (!runsAcc.length) return;
+            pushTextItem(runsAcc, it);
+            runsAcc = [];
+          };
+          for (const r of it.payload.runs) {
+            const rawStr = String(r.text == null ? '' : r.text);
+            const matches = findNonOverlappingInlineMarkers(rawStr, pureInlineMarkerStyles);
+            if (!matches.length) {
+              if (rawStr.length) {
+                if (runsAcc.length === 0 && flatCursor > 0) flatCursor += 1;
+                flatCursor += rawStr.length;
+                runsAcc.push({ run: r, text: rawStr });
+              }
+              continue;
+            }
+            let pos = 0;
+            for (const m of matches) {
+              const before = rawStr.slice(pos, m.outerFrom);
+              if (before.length) {
+                if (runsAcc.length === 0 && flatCursor > 0) flatCursor += 1;
+                flatCursor += before.length;
+                runsAcc.push({ run: r, text: before });
+              }
+              const st = m.style;
+              const asFn = st.layoutMode === 'footnote' && notesMode === 'footnotes' && settings['footnotes-enabled'];
+              const asEn = st.layoutMode === 'endnote' && notesMode === 'endnotes';
+              if (asFn || asEn) {
+                flushRuns();
+                const noteIdx = newNotes.length;
+                newNotes.push(m.innerText);
+                const noteRefId = `csinline:${t.id}:${csNoteSeq++}`;
+                newItems.push({
+                  id: `${it.id}#csm${csNoteSeq}`,
+                  kind: 'noteMarker',
+                  payload: { noteRef: noteRefId },
+                  constraints: { atomic: true, participates: 'inline', splittable: 'never', bindToNeighbor: true }
+                });
+                newParts.push({ kind: 'note-ref', noteIndex: noteIdx, _csStyle: st });
+                extractedAnyNote = true;
+              } else {
+                // מצב regular (או גיבוי כשאין מרזב פעיל — לעולם לא מאבדים תוכן):
+                // הסרת התוחמים בלבד ושמירת טווח הסגנון בקואורדינטות שאחרי ההסרה.
+                if (m.innerText.length) {
+                  if (runsAcc.length === 0 && flatCursor > 0) flatCursor += 1;
+                  const spanFrom = flatCursor;
+                  flatCursor += m.innerText.length;
+                  const spanTo = flatCursor;
+                  runsAcc.push({ run: r, text: m.innerText });
+                  strippedSpans.push({ from: spanFrom, to: spanTo, styleId: st.id, styleSpec: st.style });
+                }
+              }
+              pos = m.outerTo;
+            }
+            const tail = rawStr.slice(pos);
+            if (tail.length) {
+              if (runsAcc.length === 0 && flatCursor > 0) flatCursor += 1;
+              flatCursor += tail.length;
+              runsAcc.push({ run: r, text: tail });
+            }
+          }
+          flushRuns();
+        }
+        while (origRefCursor < origNoteRefs.length) newParts.push(origNoteRefs[origRefCursor++]);
+        mBlk = { ...mBlk, items: newItems, _strippedInlineCustomSpans: strippedSpans };
+        blockById.set(t.blockId, mBlk);
+        const newFlat = flatTextOf(mBlk).flat;
+        modelFlatByToken.set(t.blockId, newFlat);
+        if (extractedAnyNote) {
+          t.notes = newNotes;
+          t.parts = [{ kind: 'text', value: newFlat }, ...newParts];
+        }
+      }
+    }
     let dh = null;
     // **מקטע ב׳:** הטקסט השטוח להחלטות ברמת הבלוק (dh, סגנונות מותאמים) — מהמודל
     // הקנוני: פריטי הטקסט שלו (תחביר סמנים/תמונות אינו תוכן — המודל כבר הסיר אותו).
@@ -603,17 +767,65 @@ function _typesetCore(rawText, settingsIn, env = {}) {
     // הסגנון נקבע לפני שבירת השורות, לא אחרי — דפוס D-42).
     const csBlock = customStyles.length ? matchBlockStyle(flatBody, customStyles) : null;
     const csInlineSpans = [];
-    if (customStyles.length) {
+    if (mBlk && Array.isArray(mBlk._strippedInlineCustomSpans)) {
+      for (const sp of mBlk._strippedInlineCustomSpans) {
+        csInlineSpans.push({ from: sp.from, to: sp.to, styleId: sp.styleId, factor: inlineSizeFactor(sp.styleSpec, settings['body-font-size-pt']) });
+      }
+    } else if (customStyles.length) {
       for (const im of matchInlineStyles(flatBody, customStyles)) {
         for (const r of im.ranges) {
           csInlineSpans.push({ from: r.from, to: r.to, styleId: im.styleId, factor: inlineSizeFactor(im.style.style, settings['body-font-size-pt']) });
         }
       }
     }
-    // endnote-mode: הפסקה כולה זורמת לעמודי ההערות של החלק (סמן הסגנון אם הוגדר מונה)
-    if (csBlock && csBlock.style.layoutMode === 'endnote') {
+    // endnote-mode: הפסקה כולה זורמת לעמודי ההערות של החלק (סמן הסגנון אם הוגדר מונה).
+    // **D-169 (EXT-ENDNOTE-CP-01):** נשמרות גם הערות inline ([...]) שהיו בתוך הפסקה —
+    // הסמן שלהן מוטמע בטקסט הערת הסיום והן מצורפות כהערות סיום עוקבות (0 אובדן תוכן).
+    if (csBlock && csBlock.style.layoutMode === 'endnote' && notesMode === 'endnotes') {
       const mark = counters.nextMark(csBlock.style, { part: currentPart || 1, page: null });
-      endnoteTokens.push({ tokenId: t.id, text: flatBody, part: currentPart || 1, customStyle: csBlock.style.id, ...(mark ? { marker: mark } : {}), lines: [] });
+      const embeddedRefs = (t.parts || []).filter(p => p.kind === 'note-ref');
+      if (embeddedRefs.length === 0) {
+        endnoteTokens.push({ tokenId: t.id, text: flatBody, part: currentPart || 1, customStyle: csBlock.style.id, ...(mark ? { marker: mark } : {}), lines: [] });
+      } else {
+        const inlineAssigns = [];
+        const companionNotes = [];
+        let refIdx = 0;
+        const pieces = [];
+        if (mBlk && Array.isArray(mBlk.items)) {
+          for (const it of mBlk.items) {
+            if (it.kind === 'text' && it.payload && Array.isArray(it.payload.runs)) {
+              const txt = it.payload.runs.map(r => String(r.text == null ? '' : r.text)).join('');
+              if (txt) pieces.push(txt);
+            } else if ((it.kind === 'image' || (it.kind && it.kind.startsWith('custom:'))) && it.sourceText != null) {
+              pieces.push(it.sourceText);
+            } else if (it.kind === 'noteMarker' && refIdx < embeddedRefs.length) {
+              const p = embeddedRefs[refIdx++];
+              const refMark = markerForSettings(nextMarkerNum({ page: null, part: currentPart || 1 }), settings);
+              inlineAssigns.push({ noteIndex: p.noteIndex, marker: refMark });
+              pieces.push(refMark);
+              companionNotes.push({
+                tokenId: t.id, noteIndex: p.noteIndex,
+                text: String(t.notes[p.noteIndex] || '').replace(/\uE000/g, ' '),
+                part: currentPart || 1, marker: refMark, fromInline: true, fromCustomEndnote: true, lines: []
+              });
+            }
+          }
+        }
+        while (refIdx < embeddedRefs.length) {
+          const p = embeddedRefs[refIdx++];
+          const refMark = markerForSettings(nextMarkerNum({ page: null, part: currentPart || 1 }), settings);
+          inlineAssigns.push({ noteIndex: p.noteIndex, marker: refMark });
+          pieces.push(refMark);
+          companionNotes.push({
+            tokenId: t.id, noteIndex: p.noteIndex,
+            text: String(t.notes[p.noteIndex] || '').replace(/\uE000/g, ' '),
+            part: currentPart || 1, marker: refMark, fromInline: true, fromCustomEndnote: true, lines: []
+          });
+        }
+        markersByToken.set(t.id, inlineAssigns);
+        endnoteTokens.push({ tokenId: t.id, text: pieces.join(' '), part: currentPart || 1, customStyle: csBlock.style.id, ...(mark ? { marker: mark } : {}), lines: [] });
+        for (const cn of companionNotes) endnoteTokens.push(cn);
+      }
       customEndnoteTokens.add(t.id); // הסמן (מוקצה בבניית עמודי ההערות) נספר במקור
       continue;
     }
@@ -622,8 +834,20 @@ function _typesetCore(rawText, settingsIn, env = {}) {
     if (csBlock && csBlock.style.layoutMode === 'footnote' && notesMode === 'footnotes' && settings['footnotes-enabled']) {
       const mark = counters.nextMark(csBlock.style, { part: currentPart || 1, page: null });
       const fnMark = mark || markerForSettings(nextMarkerNum({ page: null, part: currentPart || 1 }), settings);
+      const embeddedRefs = (t.parts || []).filter(p => p.kind === 'note-ref');
       const fnNotes = [{ text: flatBody, marker: fnMark, tokenId: t.id, part: currentPart || 1, customStyle: csBlock.style.id }];
       const fnBodyMarkers = [fnMark];
+      const fnNoteAssigns = [{ noteIndex: 0, marker: fnMark }];
+      if (embeddedRefs.length > 0) {
+        const inlineAssigns = [];
+        for (const p of embeddedRefs) {
+          const refMark = markerForSettings(nextMarkerNum({ page: null, part: currentPart || 1 }), settings);
+          inlineAssigns.push({ noteIndex: p.noteIndex, marker: refMark });
+          fnNotes[0].text += ' ' + refMark;
+          fnNotes.push({ text: String(t.notes[p.noteIndex] || '').replace(/\uE000/g, ' '), marker: refMark, tokenId: t.id, noteIndex: p.noteIndex, part: currentPart || 1 });
+        }
+        markersByToken.set(t.id, inlineAssigns);
+      }
       // הסמן בגוף מתויג (D-53) — תיבת סמן של מנוע השורות הקנוני (מקטע ב׳)
       // **מקטע ב׳:** הסמן בגוף — תיבת סמן יחידה במנוע השורות הקנוני:
       // מודד בגודל הרישום (חוזה שלב 3) — הרחבה מתועדפת בדוח ההשוואה.
@@ -645,7 +869,7 @@ function _typesetCore(rawText, settingsIn, env = {}) {
         kind: 'paragraph', tokenId: t.id, parts: t.parts, notes: fnNotes, bodyMarkers: fnBodyMarkers,
         lines: fnLines, unmatchedClosers: t.unmatchedClosers || [], part: currentPart, dh: null,
         // **S11:** הקצאת הסמן נרשמת כמו note-ref — עקביות סמנים גוף/מרזב (P1-3, D-30)
-        noteAssignments: [{ noteIndex: 0, marker: fnMark }],
+        noteAssignments: fnNoteAssigns,
         customStyle: { id: csBlock.style.id, name: csBlock.style.name, layoutMode: 'footnote', styleSpec: csBlock.style.style, counterMark: fnMark, linkedOrnaments: csBlock.style.linkedOrnaments }
       };
       for (const ln of fnBlk.lines) ln.customStyle = fnBlk.customStyle;
@@ -685,9 +909,13 @@ function _typesetCore(rawText, settingsIn, env = {}) {
     // כאן: גוף ההקדמה בגופן הגוף — ההיבט היחיד שהמקור מימש מ-f-h0-body
     // הוא הגודל (11.5pt).
     const h0BodySizePt = Number(settings['heading-0-body-size-pt']) || 11.5;
-    const h0BodyFamily = null; // גוף הגוף — כמו הייחוס (ההוכחה לעיל)
+    const h0FontSetting = String(settings['heading-0-body-font'] || '').trim();
+    // **D-173:** ברירת המחדל 'Frank Ruhl Libre' משמרת את גופן הגוף כמו הייחוס (RC-M2);
+    // שינוי מפורש לכל גופן אחר מופעל במדידה וברינדור של גוף ההקדמה.
+    const h0BodyFamily = (inH0Section && h0FontSetting && h0FontSetting !== 'Frank Ruhl Libre' && h0FontSetting !== settings['body-font'])
+      ? h0FontSetting : null;
     const h0BaseStyle = inH0Section
-      ? baseStyleOf({ ...settings, 'body-font-size-pt': h0BodySizePt }, 'paragraph')
+      ? baseStyleOf({ ...settings, 'body-font-size-pt': h0BodySizePt, ...(h0BodyFamily ? { 'body-font': h0BodyFamily } : {}) }, 'paragraph')
       : null;
     const paraLineHeightPx = inH0Section ? api.lineHeightPx(h0BodySizePt) : api.lineHeightPx(null);
     const customFactorById = new Map(csInlineSpans.map(s => [s.styleId, s.factor]));
@@ -703,7 +931,10 @@ function _typesetCore(rawText, settingsIn, env = {}) {
     for (const p of t.parts) {
       if (p.kind !== 'note-ref') continue;
       const noteRaw = t.notes[p.noteIndex];
-      const marker = markerForSettings(nextMarkerNum({ page: null, part: currentPart || 1 }), settings);
+      const csMark = (p._csStyle && p._csStyle.counter && p._csStyle.counter.enabled)
+        ? counters.nextMark(p._csStyle, { part: currentPart || 1, page: null })
+        : null;
+      const marker = csMark || markerForSettings(nextMarkerNum({ page: null, part: currentPart || 1 }), settings);
       noteAssignments.push({ noteIndex: p.noteIndex, marker });
       const mItem = markerItems[markerItemIdx++];
       if (mItem && mItem.payload && mItem.payload.noteRef) {
@@ -712,16 +943,12 @@ function _typesetCore(rawText, settingsIn, env = {}) {
           : { marker }); // רק הסמן בגוף; הטקסט זורם למקום ההצגה
       }
       if (!inlineNoteMode) {
-        // **פרוסה 2 (§2.3 — מדידה אחת לכל פריט):** הערה נולדת עם חותמת מדדים
-        // מלאה (גובה/פיץ'/שורות מעוטפות) — מדידתה הראשונה והאחרונה; מכאן
-        // התקציב, ההצבה, הפיצול וההקרנה קוראים את החותמת ואינם מודדים שוב.
-        // **שלב 6 פרוסה 2 (§7):** הרשומה נולדת בזהות מודל-ההערות המאוחד
-        // (noteId/sourceId/anchorId + מדיניות מספור/פיצול). במצב endnotes אין
-        // מרזב — החותמה נדחית לבונה עמודי ההערות (הקשר היעד האמיתי); שם
-        // היא מדידתה היחידה (בעבר נמדדה פעמיים: פעם ברוחב המרזב שאינו קיים
-        // במצב זה, ופעם באומדן עמודי-ההערות).
         const noteRec = makeNoteRecord(
-          { text: String(noteRaw).replace(/\uE000/g, ' '), marker, tokenId: t.id, noteIndex: p.noteIndex, part: currentPart || 1 },
+          {
+            text: String(noteRaw).replace(/\uE000/g, ' '), marker, tokenId: t.id,
+            noteIndex: p.noteIndex, part: currentPart || 1,
+            ...(p._csStyle ? { customStyle: p._csStyle.id } : {})
+          },
           {
             kind: notesMode === 'endnotes' ? NOTE_KINDS.ENDNOTE : NOTE_KINDS.FOOTNOTE,
             numberingScope: resetPolicy,
@@ -736,58 +963,127 @@ function _typesetCore(rawText, settingsIn, env = {}) {
     }
     markersByToken.set(t.id, noteAssignments);
 
-    // **שלב 4 מקטע ב׳ (הוראה §10):** השבירה הקנונית של הפסקה — פריטי המודל
-    // (כולל תיבות סמן מסונזזות עם ההקצאות, תמונות אטומיות) → מדידה יחידה →
-    // LineModel → תצוגה נגזרת. שכבות-על של סוגריים/סגנון inline מוחלות בתוך הגשר בקואורדינטות
-    // מקור; אין סנטינלים ואין ניקוי סנטינלים — המידע נוסע על הפרגמנטים
-    // (לינאריות הרוחב בלבד — הגובה/הבסיס נשארים של השורה, כמו הנתיב החי).
-    // **Iteration-003 (legacy parity — מילת-חלון):** בפרופיל IMUD, מילת-החלון
-    // של המקור (createDropWord: המילה הראשונה של פסקה רבת-שורות מוצאת
-    // מהזרימה ומוצגת בשפה הימנית ב-1.5× בגופן FrankReal; שתי השורות
-    // הראשונות ברוחב מוקטן). תנאי המקור: estLines ≥ drop-word-min-lines,
-    // לא מתחילה בסוגריים, המילה הראשונה בלי סמן הערה (S4.13/S6.0/F1).
-    // **היקף:** IMUD בלבד — ב-DP מנגנון ה-drop הגיאומטרי-ניטרלי של RED
-    // (applyDropWord) נשאר כפי שננעל.
-    const imudWin = isImudProfile(settings)
-      && String(settings['first-word-mode'] || '') === 'drop';
+    // **שלב 4 מקטע ב׳ (הוראה §10) + D-182 + D-173:** מילה ראשונה (drop / inline / bold,
+    // 1–2 מילים) ודיבור-המתחיל (dh-auto-detect) — עוברים דרך שכבות ה-inline הקנוניות
+    // לפני המדידה (מדידה = דיו). ברירת המחדל (drop, length=1, dh=false) זהה-ביטים.
+    const fwMode = String(settings['first-word-mode'] || '');
+    const fwLen = Math.min(2, Math.max(1, Number(settings['first-word-length']) || 1));
+    const imudWin = isImudProfile(settings) && fwMode === 'drop';
+    const fwInlineOrBold = (fwMode === 'inline' || fwMode === 'bold');
     let winSpec = null;
-    if (imudWin) {
-      // flatTextOf מחזיר { flat, segs } — הטקסט השטוח בשדה flat
+    let winCountMin = 0; // D-160: >0 ⇒ החלון מותנה בספירת השורות בפועל (בלי חלון)
+    let fwInlineSpan = null;
+    let fwInlineCountMin = 0;
+    if (imudWin || fwInlineOrBold) {
       const flatPara = flatTextOf(mBlk);
-      const txt = String((flatPara && flatPara.flat) || '').trim();
-      const minLines = Math.max(1, Number(settings['first-word-threshold-lines']) || 2);
-      const firstWord = txt.split(/\s+/)[0] || '';
+      const rawFlat = String((flatPara && flatPara.flat) || '');
+      const txt = rawFlat.trim();
+      const minLines = Math.max(1, Number(settings['first-word-threshold-lines']) || 4);
+      const firstWordsList = txt.split(/\s+/).filter(Boolean).slice(0, fwLen);
+      const firstWord = firstWordsList.join(' ');
       const startsWithParen = txt.startsWith('(');
       const firstHasNote = !!(mBlk.items && mBlk.items[0] && mBlk.items[0].kind === 'noteMarker')
         || firstWord.includes(String(settings['fn-delim-open'] || '['));
-      // RC-2a (i004): בסעיף h0 האמדן ומילת-החלון לפי גודל גוף ההקדמה (11.5) —
-      // הייחוס: 'כהקדמה'/'והנה'/'וכן' נמדדו 17.2pt = 11.5×1.5 (לא 18=12×1.5)
       const bodySzForWin = inH0Section ? h0BodySizePt : settings['body-font-size-pt'];
       const estW = txt ? api.measureTextWidth(txt, bodySzForWin) : 0;
-      // כמו המקור: עיגול כלפי מעלה (נמדע: הפסקה הראשונה 1.96→2 — בלי ceil
-      // נפסלה בניגוד לייחוס שמציג לה חלון)
-      const estLines = colW > 0 ? Math.max(1, Math.ceil(estW / colW)) : 0;
-      if (txt && firstWord && !startsWithParen && !firstHasNote && estLines >= minLines && firstWord.length <= 24) {
-        const winFam = settings['first-word-font'] || null;
-        const MeasureAPICls = require('../typography/measure-api').MeasureAPI;
-        const wApi = (winFam && MeasureAPICls.forFamily(winFam, settings)) || api;
-        const winSizePt = bodySzForWin * (Number(settings['first-word-size-em']) || 1.5);
-        const wW = wApi.measureTextWidth(firstWord, winSizePt)
-          + wApi.measureTextWidth(' ', winSizePt) + 0.5; // D-92: רווח החלון + ביטחון
-        if (wW < colW * 0.5) winSpec = { widthPx: wW };
+      const ratio = colW > 0 ? estW / colW : 0;
+      const maxLen = fwLen > 1 ? 48 : 24;
+      const winOk = Boolean(txt && firstWord && !startsWithParen && !firstHasNote && firstWord.length <= maxLen);
+      if (imudWin) {
+        const winSure = winOk && ratio > (minLines - 1) * WIN_SURE_FACTOR;
+        const winBorder = winOk && !winSure && ratio > minLines - 2;
+        if (winSure || winBorder) {
+          const winFam = settings['first-word-font'] || null;
+          const MeasureAPICls = require('../typography/measure-api').MeasureAPI;
+          const wApi = (winFam && MeasureAPICls.forFamily(winFam, settings)) || api;
+          const winSizePt = bodySzForWin * (Number(settings['first-word-size-em']) || 1.5);
+          const wW = wApi.measureTextWidth(firstWord, winSizePt)
+            + wApi.measureTextWidth(' ', winSizePt) + 0.5; // D-92: רווח החלון + ביטחון
+          if (wW < colW * 0.5) winSpec = { widthPx: wW, ...(fwLen > 1 ? { count: fwLen } : {}) };
+          if (winSpec && winBorder) winCountMin = minLines; // D-160: ספירה מדויקת לפני ההחלטה
+        }
+      } else if (fwInlineOrBold && winOk) {
+        // **D-182 (E-07-FWMODES):** חישוב טווח התווים של 1–2 המילים הראשונות ב-flat
+        const reW = /\S+/g;
+        let mW, seenW = 0, fwFrom = 0, fwTo = 0;
+        while ((mW = reW.exec(rawFlat)) && seenW < fwLen) {
+          if (seenW === 0) fwFrom = mW.index;
+          fwTo = mW.index + mW[0].length;
+          seenW++;
+        }
+        if (fwTo > fwFrom) {
+          const fwFam = String(settings['first-word-font'] || '').trim() || null;
+          const fwColor = (settings['first-word-color'] && settings['first-word-color'] !== '#000000')
+            ? settings['first-word-color'] : null;
+          const fwFactor = fwMode === 'inline' ? (Number(settings['first-word-size-em']) || 1.5) : 1;
+          fwInlineSpan = {
+            from: fwFrom, to: fwTo,
+            fontFamily: fwFam, color: fwColor,
+            advanceFactor: fwFactor,
+            bold: fwMode === 'bold'
+          };
+          fwInlineCountMin = minLines;
+        }
       }
     }
+    // **D-173 (dh-auto-detect / dh-font / dh-color):** הצמדת שכבת דיבור-המתחיל
+    // לטווח [0..dhEnd) לפני המדידה — מדידה = דיו ב-table וב-shaped כאחד.
+    let dhInlineSpan = null;
+    if (dh && dh.dh) {
+      const flatParaDh = flatTextOf(mBlk);
+      const rawDh = String((flatParaDh && flatParaDh.flat) || '');
+      const idxDh = rawDh.indexOf(dh.dh);
+      if (idxDh >= 0) {
+        dhInlineSpan = {
+          from: idxDh, to: idxDh + dh.dh.length,
+          fontFamily: String(dh.font || '').trim() || null,
+          color: (dh.color && dh.color !== '#000000') ? dh.color : null,
+          advanceFactor: 1,
+          bold: false
+        };
+      }
+    }
+    const baseInlineStyles = dhInlineSpan ? [dhInlineSpan] : null;
+    const applyBlockFamilies = (blkIn, extraStyles) => {
+      const b1 = extraStyles && extraStyles.length ? withInlineRangeFamily(blkIn, extraStyles) : blkIn;
+      return withParenFamily(b1, settings);
+    };
     // **D-08 (F-4):** משפחת הסוגריים מפוצלת לריצות לפני המדידה (עותק; ריק ⇒ אותו בלוק).
-    const built = layoutModelBlock(withParenFamily(mBlk, settings), {
+    const paraSpec = {
       settings, kind: 'paragraph', widthPx: colW,
       lineHeightPx: paraLineHeightPx,
       ...(h0BaseStyle ? { baseStyle: h0BaseStyle, parenContextSizePt: h0BodySizePt } : {}),
       runts: settings['runt-min-width-pct'],
       notesByRef, customStyles,
+      ...(baseInlineStyles ? { inlineStyles: baseInlineStyles } : {}),
       compactLineModel: true,
-      measureCtx: { assetResolver: docAssets, measure: api, shapingProvider },
-      ...(winSpec ? { window: winSpec } : {})
-    });
+      measureCtx: { assetResolver: docAssets, measure: api, shapingProvider }
+    };
+    let built;
+    if (winSpec && winCountMin > 0) {
+      // **D-160:** פסקה גבולית — עימוד בלי חלון; פחות מ-minLines שורות ⇒ זה
+      // העימוד הסופי (אין חלון); אחרת עימוד מחדש עם החלון.
+      const plainBlk = applyBlockFamilies(mBlk, baseInlineStyles);
+      const plain = layoutModelBlock(plainBlk, paraSpec);
+      const plainLines = (plain.view || []).length;
+      built = plainLines >= winCountMin
+        ? layoutModelBlock(plainBlk, { ...paraSpec, window: winSpec })
+        : plain;
+    } else if (fwInlineSpan) {
+      // **D-182 (E-07-FWMODES):** בדיקת סף השורות בפועל (D-160) ואז מדידה עם
+      // first-word-mode='inline'|'bold' (מדידה = דיו).
+      const plainBlk = applyBlockFamilies(mBlk, baseInlineStyles);
+      const plain = layoutModelBlock(plainBlk, paraSpec);
+      const plainLines = (plain.view || []).length;
+      if (plainLines >= fwInlineCountMin) {
+        const allInline = baseInlineStyles ? [fwInlineSpan, ...baseInlineStyles] : [fwInlineSpan];
+        built = layoutModelBlock(applyBlockFamilies(mBlk, allInline), { ...paraSpec, inlineStyles: allInline });
+      } else {
+        built = plain;
+      }
+    } else {
+      built = layoutModelBlock(applyBlockFamilies(mBlk, baseInlineStyles), { ...paraSpec, ...(winSpec ? { window: winSpec } : {}) });
+    }
     const lines = built.view;
     // **RC-2a (i004):** התצוגה נושאת את גודל/גופן גוף ההקדמה — line-font.js
     // (S6.3) קורא ln.sizePt/ln.font בהקרנת PDF וב-DOM כאחד; בלי זה נפלו
@@ -1004,7 +1300,10 @@ function _typesetCore(rawText, settingsIn, env = {}) {
         tokenId: b.tokenId, pageRef,
       });
     }
-    headingsAll.sort((a, b) => (a.pageRef.index - b.pageRef.index) || String(a.tokenId).localeCompare(String(b.tokenId)));
+    // **F-06 (D-113 — זהות Node = דפדפן):** השוואה ערכית במקום localeCompare,
+    // שתלוי בסביבה (ICU/שפת הדפדפן). מזהי הטוקנים ASCII ("t123") — הסדר זהה.
+    const cmpStr = (x, y) => (x < y ? -1 : x > y ? 1 : 0);
+    headingsAll.sort((a, b) => (a.pageRef.index - b.pageRef.index) || cmpStr(String(a.tokenId), String(b.tokenId)));
 
     const measureToc = (t, sz) => api.measureTextWidth(t, sz);
     const lineHToc = (sz) => api.lineHeightPx(sz);
@@ -1135,7 +1434,7 @@ function _typesetCore(rawText, settingsIn, env = {}) {
   // S7.1.3 + **9b.3 §3.3:** אימות H7 מורחב — זהות ownToken, יחידות פריט,
   // שימור טקסט, עוגן מארחת צפוי (hostByH7 מהמתכנן), אין הצבה לפני עוגן,
   // אין פריט חסר-מקור, דחויים נסגרו. מחובר לצינור (בעבר פונקציה יתומה).
-  const h7Mismatches = verifyH7Conversion(tokens, pages, sideNotePlacement, { hostByH7: planned.hostByH7 });
+  const h7Mismatches = verifyH7Conversion(tokens, pages, sideNotePlacement, { hostByH7: planned.hostByH7, settings });
   for (const m of h7Mismatches) {
     const rec = ledger.create(m.kind || 'h7-conversion-missing', m.token, null, m, 'decorations');
     ledger.transition(rec.issue_id, 'persists', 'decorations',
@@ -1529,7 +1828,7 @@ function _typesetCore(rawText, settingsIn, env = {}) {
     }
     if (notesMode === 'endnotes') {
       for (const ep of (endnotePagesInfo.pages || [])) for (const n of ep.notes) {
-        if (n.fromInline && n.marker) displayMarkers.push(n.marker);
+        if (n.fromInline && !n.fromCustomEndnote && n.marker) displayMarkers.push(n.marker);
       }
     }
     const cnt = (a) => a.reduce((m, w) => (m[w] = (m[w] || 0) + 1, m), {});

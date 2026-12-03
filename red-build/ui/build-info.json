@@ -1,8 +1,8 @@
 {
  "profile": "unified",
- "branch": "fix/pdf-header-baseline-20261127",
- "commit": "7eff06b",
- "builtAt": "2026-12-01T18:03:00Z",
- "mode": "manual-gh-pages-deploy-no-workflows",
- "note": "deploy (ASSET_VERSION 2026-12-02-d14, D-146): Stage D batch 14: D-14 additions editor completion — custom pages now in PDF (boxes measured+chrome+images; display=export), box color/frame/sizePt, style sizeDeltaPt, position-string parsing fix. Defaults identical (6/6). Code commit 7eff06b."
+ "branch": "feature/ui-style-sets-20261203",
+ "commit": "f5b6a48",
+ "builtAt": "2026-12-03T17:57:53Z",
+ "mode": "manual-deploy-no-workflows",
+ "note": "D-186 top-bar teardown (ASSET_VERSION 2026-12-04-d22): logo moved to tabbar (right of labels), appearance button converted to 4th tab, bolt ⚡ moved to floating preview bar (icon-only), status strip as thin bottom row of preview, policy help + engine chip deleted, editor genbar removed, icon-only+tooltip buttons, fixed 40px no-wrap preview bar; headerLayout option removed from all 7 sets; engine-worker bit-identical to 2026-12-03-d21. Code commit f5b6a48."
 }

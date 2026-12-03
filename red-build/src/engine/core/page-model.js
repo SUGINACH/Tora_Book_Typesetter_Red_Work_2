@@ -636,7 +636,8 @@ function placeLine(pl, srcLine, where) {
       } : {}),
       // **TYP-SHAPING-01 שלב E:** רשומת ה-glyph המעוצבת של המילה (אופט-אין —
       // נוכחת רק תחת measure-impl='shaped'; נצרכת ע"י כותב ה-PDF, שלב F)
-      ...(wd.sg ? { sg: wd.sg } : {})
+      ...(wd.sg ? { sg: wd.sg } : {}),
+      ...(wd.bold ? { bold: true } : {})
     })),
     projected: true,
     ...where,

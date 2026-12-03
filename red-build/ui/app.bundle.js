@@ -1,6 +1,6 @@
 // ui/app.bundle.js — **נוצר אוטומטית** ע"י tools/build-worker-bundle.js (אין לערוך ידנית)
 // חבילת מעטפת ה־UI (המנוע רץ ב־Worker הנפרד)
-// מודולים: 82 · בלי חותמות זמן (דטרמיניזם)
+// מודולים: 85 · בלי חותמות זמן (דטרמיניזם)
 'use strict';
 
 var __crypto = (function () {
@@ -361,6 +361,7 @@ var __paths = {
   "src/ui/app-shell.js|../engine/core/settings-registry": "src/engine/core/settings-registry.js",
   "src/ui/app-shell.js|../engine/output/project-io": "src/engine/output/project-io.js",
   "src/ui/app-shell.js|./status-strip": "src/ui/status-strip.js",
+  "src/ui/app-shell.js|./appearance-manager": "src/ui/appearance-manager.js",
   "src/ui/app-shell.js|./test-doc-generator": "src/ui/test-doc-generator.js",
   "src/ui/app-shell.js|./settings-persistence": "src/ui/settings-persistence.js",
   "src/ui/app-shell.js|./editor-tab": "src/ui/editor-tab.js",
@@ -379,8 +380,10 @@ var __paths = {
   "src/ui/app-shell.js|./local-fonts": "src/ui/local-fonts.js",
   "src/ui/app-shell.js|./caret-map": "src/ui/caret-map.js",
   "src/ui/app-shell.js|../engine/assets/asset-resolver": "src/engine/assets/asset-resolver.js",
+  "src/ui/app-shell.js|../engine/assets/document-image-admission": "src/engine/assets/document-image-admission.js",
   "src/ui/app-shell.js|../engine/core/settings-registry": "src/engine/core/settings-registry.js",
   "src/ui/app-shell.js|./inline-transport": "src/ui/inline-transport.js",
+  "src/ui/app-shell.js|./bindings.generated": "src/ui/bindings.generated.js",
   "src/ui/app-shell.js|../engine/output/svg-raster": "src/engine/output/svg-raster.js",
   "src/ui/app-shell.js|../engine/output/export-api": "src/engine/output/export-api.js",
   "src/ui/app-shell.js|../engine/output/export-api": "src/engine/output/export-api.js",
@@ -402,6 +405,7 @@ var __paths = {
   "src/engine/import/docx-import.js|./zip-reader": "src/engine/import/zip-reader.js",
   "src/engine/import/docx-import.js|./xml-lite": "src/engine/import/xml-lite.js",
   "src/ui/preview-tab.js|../engine/output/pagemodel-dom-renderer": "src/engine/output/pagemodel-dom-renderer.js",
+  "src/ui/preview-tab.js|./appearance-manager": "src/ui/appearance-manager.js",
   "src/engine/output/pagemodel-dom-renderer.js|../core/pua-text": "src/engine/core/pua-text.js",
   "src/engine/output/pagemodel-dom-renderer.js|../typography/font-keys": "src/engine/typography/font-keys.js",
   "src/engine/output/pagemodel-dom-renderer.js|../decoration/asset-registry": "src/engine/decoration/asset-registry.js",
@@ -427,8 +431,10 @@ var __paths = {
   "src/engine/output/shaar-content.js|../layout/page-templates": "src/engine/layout/page-templates.js",
   "src/engine/output/shaar-content.js|../decoration/shaar-boxes": "src/engine/decoration/shaar-boxes.js",
   "src/ui/testing-tab.js|../audit/report-schema": "src/audit/report-schema.js",
+  "src/ui/testing-tab.js|../audit/output-findings": "src/audit/output-findings.js",
   "src/ui/testing-tab.js|../engine/core/ledger": "src/engine/core/ledger.js",
   "src/audit/report-schema.js|../engine/layout/dp-planner": "src/engine/layout/dp-planner.js",
+  "src/audit/report-schema.js|./output-findings": "src/audit/output-findings.js",
   "src/engine/layout/dp-planner.js|../core/canonical-hash": "src/engine/core/canonical-hash.js",
   "src/engine/layout/dp-planner.js|../core/gematria": "src/engine/core/gematria.js",
   "src/engine/layout/dp-planner.js|../core/h3-contract": "src/engine/core/h3-contract.js",
@@ -470,10 +476,12 @@ var __paths = {
   "src/engine/layout/notes-model.js|../parser/inline-content": "src/engine/parser/inline-content.js",
   "src/engine/parser/inline-content.js|../model/registry": "src/engine/model/registry.js",
   "src/engine/model/registry.js|./kinds": "src/engine/model/kinds.js",
+  "src/audit/output-findings.js|./report-schema": "src/audit/report-schema.js",
   "src/ui/caret-map.js|../engine/parser/dfa-lexer": "src/engine/parser/dfa-lexer.js",
   "src/engine/assets/asset-resolver.js|./hash256": "src/engine/assets/hash256.js",
   "src/engine/assets/asset-resolver.js|./image-meta": "src/engine/assets/image-meta.js",
   "src/engine/assets/asset-resolver.js|../import/zip-reader": "src/engine/import/zip-reader.js",
+  "src/engine/assets/document-image-admission.js|./image-meta": "src/engine/assets/image-meta.js",
   "src/engine/output/export-api.js|../core/settings-registry": "src/engine/core/settings-registry.js",
   "src/engine/output/export-api.js|./html-export": "src/engine/output/html-export.js",
   "src/engine/output/export-api.js|./pagemodel-dom-renderer": "src/engine/output/pagemodel-dom-renderer.js",
@@ -587,7 +595,7 @@ function boot() {
   const mount = document.getElementById('app');
   if (!mount) return;
   injectPageBaseCss();
-  const ASSET_VERSION = '2026-12-02-d14'; // cache-busting: מנע גרסה מיושנת מהמטמון אחרי פריסה
+  const ASSET_VERSION = '2026-12-04-d22'; // cache-busting: מנע גרסה מיושנת מהמטמון אחרי פריסה
   // **S5.2:** התעבורה מקבלת מפעל () => new Worker(url) במקום מופע קיים —
   // cancel/קריסה (terminate) נטרלו בעבר את המנוע לצמיתות; עכשיו הפוסט הבא
   // בונה מופע חדש מאותו URL (כולל ?v=). בלי זה כל בקשה אחרי ביטול הוחברה
@@ -610,6 +618,8 @@ function boot() {
     branchEngineProfile: BRANCH_ENGINE_PROFILE, // **ענף preview:** unified בנתיב החן; בַּאַתְרוֹ main השורה אינה קיימת
     branchBuildInfoPromise: buildInfoPromise, // **S1-ה/U-2:** מזהה גרסת הנכסים (שתי החבילות נבנות יחד) — מוצג במידע הריצה
     settingsPersistence, // **S6.1 (פער 2):** השתמרות הגדרות (SRS §17.1)
+    // **F-07 (AC-X8):** אישור לפני החלפת ערכה שתדרוס הגדרות שהמשתמש שינה בעצמו
+    confirmAction: (msg) => (typeof window !== 'undefined' && typeof window.confirm === 'function') ? window.confirm(msg) : true,
     fontStatus: (typeof document !== 'undefined' && document.fonts) ? 'loading' : 'ready',
     // **03.11:** ייצוא PDF/ZIP במנוע ה־Worker + הורדה בפועל בדפדפן
     remoteExport: true,
@@ -711,18 +721,28 @@ function boot() {
   (auditUnified ? Promise.resolve() : bootDefaults).then(async () => {
     const imported = {};
     try {
-      const setNo = auditUnified ? 0 : Number(getDefaultSettings()['imud-theme-set']);
+      // **F-07b:** ערכת השערים שהמשתמש בחר (נשמרה) — לא תמיד ברירת המחדל 40.
+      // הבסיס (ברירות העלייה) נלכד עם שערי הערכה שנבחרה, וההפרש השמור יושב מעליו.
+      const persistedTheme = (() => {
+        try { const d = settingsPersistence && settingsPersistence.load(); return d && d['imud-theme-set'] != null ? Number(d['imud-theme-set']) : null; }
+        catch (e) { return null; }
+      })();
+      const setNo = auditUnified ? 0 : (Number.isFinite(persistedTheme) ? persistedTheme : Number(getDefaultSettings()['imud-theme-set']));
       if (setNo > 0 && typeof imud.ensureThemeSet === 'function') {
         const refs = await imud.ensureThemeSet(setNo);
         if (refs && Object.keys(refs).length) Object.assign(imported, refs);
       }
     } catch (e) { /* ספריית השערים לא זמינה — שערים טקסטואליים, מתועד */ }
     return app.applyLegacyDefaults(imported, { source: 'boot', retypeset: false })
-      .then(() => {
+      .then((res) => {
+        if (res && res.applied === false && res.reason === 'project-already-opened') return;
         // אישור גלוי שהאתחול הושלם (S6.2 תיקון D).
         app.status.setNotice('ברירות המחדל הוחלו — גופנים, שערים וכותרות.');
       });
   }).then(() => {
+    // **D-176 (BOOT-RACE-01):** אם המשתמש כבר פתח פרויקט ZIP לפני סיום העלייה,
+    // אין לדרוס את הגדרות הפרויקט בשחזור localStorage או בעימוד כפול.
+    if (typeof app.hasOpenedProject === 'function' && app.hasOpenedProject()) return;
     // **S6.1 (פער 2 — SRS §17.1):** אחרי החלת ברירות המחדל (הבסיס) — שחזור
     // ההפרש השמור של המשתמש (אם קיים) לפני עימוד האתחול. כך ברירות המחדל
     // מוחלות תמיד (כלל הברזל) ובחירות המשתמש שורדות ריענון (SRS §17.1).
@@ -731,6 +751,7 @@ function boot() {
       app.status.setNotice(`הוחלו ${restored.restored} הגדרות שמורות מהסשן הקודם.`);
     }
   }).then(() => {
+    if (typeof app.hasOpenedProject === 'function' && app.hasOpenedProject()) return;
     // **D-10 / X-20:** פתיחת העורך — empty (ברירת המחדל, כמו היום) או sample:
     // מסמך הבדיקה הקבוע נטען ומתעמד מיד בעלייה (פעולת מסמך מפורשת — נתיב F-06).
     if (String(app.getSettings()['editor-startup']) === 'sample' && !(app.getText() || '').trim()) {
@@ -780,6 +801,7 @@ __modules["src/ui/app-shell.js"] = function (require, module, exports) {
 const { getDefaultSettings, findKey, getSettingDefs, PANELS: REG_PANELS } = require('../engine/core/settings-registry');
 const { migrate, mergeWithDefaults } = require('../engine/output/project-io');
 const { buildStatusStrip } = require('./status-strip');
+const { createAppearanceManager, createUiIcon } = require('./appearance-manager');
 const { generateTestDocument } = require('./test-doc-generator'); // **פער 1 (S6.1):** מסמכי בדיקה קבוע/רנדומלי — נושא 16 + SRS §16.1/§20.1
 const { diffSettings } = require('./settings-persistence'); // **פער 2 (S6.1):** השתמרות הגדרות — SRS §17.1
 const { buildEditorTab } = require('./editor-tab');
@@ -792,7 +814,7 @@ const { buildPreviewTab } = require('./preview-tab');
 const { createShaarBoxEditor } = require('./shaar-box-editor');
 const { buildTestingTab } = require('./testing-tab');
 const { WorkerEngineClient, RESTART_ERROR } = require('./worker-client');
-const { classifyChange, getDebounceMs, policyTable } = require('./retypeset-policy');
+const { classifyChange, getDebounceMs } = require('./retypeset-policy'); // **D-186:** policyTable ירד — עזרת «מדיניות עדכון» נמחקה מהממשק
 const { receivePageModel } = require('./page-model-transport'); // **שלב 8 פרוסה 2 (§4.3):** קליטת PageModel מעבר לגבול ה-Worker
 // **D-10 / X-07 + X-09:** מקורות האמת של פרופיל האיזון ותבנית הכותרות — המנוע
 // (stageBounds/buildHeader) והמילוי בלוח קוראים מאותן טבלאות (אין עותק שני).
@@ -805,11 +827,12 @@ const { buildCaretMap } = require('./caret-map');
 // חיים בתהליך הראשי (מקור בתים אחד) ומועברים לעימוד/ייצוא דרך ה-resolver
 // הקנוני (transport מאומת זהות-תוכן; זהה נכס = אותו assetId במודל וב-PDF).
 const { AssetResolver } = require('../engine/assets/asset-resolver');
+const { admitDocumentImage } = require('../engine/assets/document-image-admission'); // **F-04:** שער קבלה אחד לתמונות המסמך
 
 const TABS = [
-  { id: 'editor', label: '✍️ עורך' },
-  { id: 'settings', label: '⚙️ הגדרות' },
-  { id: 'testing', label: '🔍 בדיקה' }
+  { id: 'editor', label: 'עורך', icon: 'editor' },
+  { id: 'settings', label: 'הגדרות', icon: 'settings' },
+  { id: 'testing', label: 'בדיקה', icon: 'testing' }
 ];
 
 // **S75 (בקשה 3 — 12.11, פיצול ה-UI 40/60 כמראה GREEN):** התצוגה ירדה ממערכת
@@ -859,19 +882,61 @@ function createApp(doc, opts = {}) {
   // והתצוגה/ייצוא ה-HTML פותרים אותם ל-data:URI מאותו מקור — מקור בתים אחד.
   const docAssetBytes = new Map(); // resourcePath → Uint8Array
   let docAssetResolver = new AssetResolver();
+  // **F-04:** מטמון data:URI לפי זהות מערך הבתים — בעבר כל הקרנת עמוד קידדה
+  // מחדש את התמונה ל-base64 (תמונה של 30MB ⇒ מחרוזת 40MB בכל ציור). WeakMap:
+  // בתים שהוחלפו/נמחקו משתחררים יחד עם ה-URI שלהם.
+  const docAssetUriCache = new WeakMap();
+  /** סוג MIME לפי חתימת התוכן (לא לפי הסיומת) — אותו מקור כמו המדידה. */
+  function imageMimeOf(u8, ref) {
+    if (u8.length >= 4 && u8[0] === 0x89 && u8[1] === 0x50 && u8[2] === 0x4E && u8[3] === 0x47) return 'image/png';
+    if (u8.length >= 3 && u8[0] === 0xFF && u8[1] === 0xD8 && u8[2] === 0xFF) return 'image/jpeg';
+    if (u8.length >= 4 && u8[0] === 0x47 && u8[1] === 0x49 && u8[2] === 0x46) return 'image/gif';
+    if (u8.length >= 2 && u8[0] === 0x42 && u8[1] === 0x4D) return 'image/bmp';
+    if (u8.length >= 12 && u8[8] === 0x57 && u8[9] === 0x45 && u8[10] === 0x42 && u8[11] === 0x50) return 'image/webp';
+    const m = /\.([a-z0-9]+)$/i.exec(String(ref));
+    const ext = m ? m[1].toLowerCase() : '';
+    return ext === 'png' ? 'image/png' : (ext === 'jpg' || ext === 'jpeg') ? 'image/jpeg' : 'application/octet-stream';
+  }
   function resolveDocumentAssetUri(ref) {
     try {
       const b = docAssetBytes.get(String(ref));
       if (!b || !b.length) return null;
-      const m = /\.([a-z0-9]+)$/i.exec(String(ref));
-      const ext = m ? m[1].toLowerCase() : '';
-      const mime = ext === 'png' ? 'image/png' : (ext === 'jpg' || ext === 'jpeg') ? 'image/jpeg' : 'application/octet-stream';
-      let bin = '';
       const u8 = b instanceof Uint8Array ? b : new Uint8Array(b);
+      const cached = docAssetUriCache.get(b);
+      if (cached) return cached;
+      let bin = '';
       const CH = 0x8000;
       for (let i = 0; i < u8.length; i += CH) bin += String.fromCharCode.apply(null, u8.subarray(i, i + CH));
-      return `data:${mime};base64,${btoa(bin)}`;
+      const uri = `data:${imageMimeOf(u8, ref)};base64,${btoa(bin)}`;
+      docAssetUriCache.set(b, uri);
+      return uri;
     } catch (e) { return null; }
+  }
+  // **F-02 (D-05):** הפניות לגופנים מקומיים מהפרויקט האחרון שנפתח — נשמרות כל עוד
+  // המשפחה בשימוש בהגדרות, גם אם אינה מותקנת בדפדפן הזה (הלוך-חזור זהה בבתים
+  // בין מחשבים; הגופן עצמו לעולם לא נכנס לחבילה).
+  let projectLocalFontRefs = [];
+  /** משפחות הגופן המקומיות שבשימוש ההגדרות הנוכחיות — {family, subfamily?} (ללא בתים). */
+  function computeLocalFontRefs() {
+    const used = new Set();
+    for (const d of getSettingDefs()) {
+      const v = d && d.type === 'font' ? settings[d.id] : null;
+      if (typeof v === 'string' && v.trim()) used.add(v.trim());
+    }
+    const out = [];
+    for (const r of localFonts.list()) {
+      if (used.has(r.family)) out.push(r.subfamily ? { family: r.family, subfamily: r.subfamily } : { family: r.family });
+    }
+    for (const r of projectLocalFontRefs) {
+      if (r && used.has(r.family) && !localFonts.has(r.family)) out.push(r);
+    }
+    return out; // הנרמול והמיון — במנוע (normalizeLocalFontRefs)
+  }
+  /** **F-04:** סך הבתים של תמונות המסמך הרשומות (לתקרת ההעברה ל-Worker). */
+  function documentAssetBytesTotal() {
+    let n = 0;
+    for (const b of docAssetBytes.values()) n += (b && b.length) || 0;
+    return n;
   }
   /** שם בטוח וייחודי תחת images/ (שימור שם המשתמש; מניעת התנגשות ודריסה). */
   function uniqueImageResourcePath(fileName) {
@@ -904,6 +969,9 @@ function createApp(doc, opts = {}) {
       const bytes = new Uint8Array(await file.arrayBuffer());
       if (!bytes.length) { status.setNotice('הוספת תמונה נכשלה: הקובץ ריק'); return; }
       const resourcePath = uniqueImageResourcePath(name);
+      // **F-04:** שער הקבלה (פורמט לפי תוכן, ממדים, סך הבתים) — לפני הרישום
+      const adm = admitDocumentImage(resourcePath, bytes, documentAssetBytesTotal());
+      if (!adm.ok) { status.setNotice(`הוספת תמונה נכשלה: ${adm.reason}.`); return; }
       const added = docAssetResolver.addBytes(resourcePath, bytes);
       if (!added || added.ok === false) {
         status.setNotice('הוספת תמונה נכשלה: ' + (added && added.message ? added.message : 'נכס לא חוקי'));
@@ -928,7 +996,9 @@ function createApp(doc, opts = {}) {
    */
   function setDocumentAssets(assets) {
     const skipped = [];
+    const rejected = []; // **F-04:** {path, code, message} — נדחו בשער הקבלה (מוצהר למשתמש)
     let registered = 0;
+    let usedBytes = 0;
     try { docAssetBytes.clear(); docAssetResolver = new AssetResolver(); } catch (e) { /* best-effort */ }
     for (const a of (Array.isArray(assets) ? assets : [])) {
       try {
@@ -936,13 +1006,21 @@ function createApp(doc, opts = {}) {
         const b = a && a.bytes;
         const u8 = b instanceof Uint8Array ? b : (b && b.byteLength != null ? new Uint8Array(b) : null);
         if (!p || !u8 || !u8.length || !/^images\/[A-Za-z0-9א-ת._-]+$/.test(p)) { skipped.push(p || '(ריק)'); continue; }
+        const adm = admitDocumentImage(p, u8, usedBytes);
+        if (!adm.ok) { skipped.push(p); rejected.push({ path: p, code: adm.code, message: adm.message }); continue; }
         const added = docAssetResolver.addBytes(p, u8);
         if (!added || added.ok === false) { skipped.push(p); continue; }
         docAssetBytes.set(p, u8);
+        usedBytes += u8.length;
         registered++;
       } catch (e) { skipped.push(String(a && a.path || '(שגיאה)')); }
     }
-    return { registered, skipped };
+    return { registered, skipped, rejected };
+  }
+  /** **F-04:** תקציר עברי לתמונות שנדחו — ההודעה המלאה של הראשונה + מספר השאר. */
+  function rejectedImagesNote(rejected) {
+    if (!rejected || !rejected.length) return '';
+    return ` · ${rejected[0].message}${rejected.length > 1 ? ` (ועוד ${rejected.length - 1} תמונות לא נטענו)` : ''}`;
   }
 
   /**
@@ -963,11 +1041,15 @@ function createApp(doc, opts = {}) {
       const res = await engine.requestImportProject({ bytes });
       if (!res || res.ok !== true) {
         status.setEngineState('idle');
-        status.setNotice('פתיחת הפרויקט נכשלה: ' + (res && res.error ? res.error : 'חבילה לא מוכרת'));
+        status.setNotice(`${(res && res.message) || 'פתיחת הפרויקט נכשלה: החבילה אינה מוכרת.'} המסמך הנוכחי לא שונה.`);
         return false;
       }
       // נכסי התמונה קודם — העימוד שאחרי ההחלה צריך אותם ב-resolver
       const assetsRes = setDocumentAssets(res.docAssets || []);
+      // **D-176 (BOOT-RACE-01):** סימון שפרויקט נפתח במפורש — מונע מברירות האתחול
+      // המאוחרות או משחזור localStorage לדרוס את הגדרות הפרויקט שנפתח.
+      userOpenedProject = true;
+      pendingResetView = true;
       // הגדרות: מיזוג מלא דרך project-io כבר בוצע ב-Worker; כאן החלה ישירה
       // (settings שהתקבלו כבר merged+migrated — mergeWithDefaults רץ שם)
       for (const [k, v] of Object.entries(res.settings || {})) settings[k] = v;
@@ -979,6 +1061,12 @@ function createApp(doc, opts = {}) {
       if (res.extensions && res.extensions.ok) {
         extensions.setBundle(res.extensions, `ההרחבות מהפרויקט נטענו${fileName ? ` («${fileName}»)` : ''}.`);
       }
+      // **F-02 (D-05):** הפניות הגופנים המקומיים של הפרויקט — חסר בדפדפן הזה ⇒ מוצהר
+      projectLocalFontRefs = Array.isArray(res.localFonts) ? res.localFonts.slice() : [];
+      const missingLocal = projectLocalFontRefs.filter(r => r && r.family && !localFonts.has(r.family)).map(r => `«${r.family}»`);
+      const fontNote = missingLocal.length
+        ? ` · גופנים מקומיים שאינם מותקנים בדפדפן זה: ${missingLocal.join(', ')} — יוצגו בגופן חלופי עד שיתווספו (הגדרות ← 📁 גופנים מקומיים)`
+        : '';
       // מסמך — נתיב מפורש
       text = String(res.text != null ? res.text : '');
       editor.setText(text);
@@ -986,15 +1074,30 @@ function createApp(doc, opts = {}) {
         ? ` · תמונות: ${assetsRes.registered} נטענו${assetsRes.skipped.length ? `, ${assetsRes.skipped.length} דולגו` : ''}`
         : (assetsRes.skipped.length ? ` · תמונות: ${assetsRes.skipped.length} דולגו` : '');
       const issueNote = (res.assetIssues && res.assetIssues.length) ? ` · אזהרות נכסים: ${res.assetIssues.length}` : '';
-      status.setNotice(`הפרויקט נפתח${fileName ? ` («${fileName}»)` : ''}${assetNote}${issueNote} — מעומד כעת.`);
+      // **F-04/F-07:** הרחבות פגומות וערכי הגדרות שהוחזרו לברירת מחדל — מוצהרים, לא שקטים
+      const extErr = res.extensions && res.extensions.ok === false
+        ? ` · ההרחבות שבחבילה לא נטענו${res.extensions.errors && res.extensions.errors[0] && res.extensions.errors[0].message ? ` (${res.extensions.errors[0].message})` : ''}`
+        : '';
+      const reverted = Array.isArray(res.issues) ? res.issues.filter(i => i && i.action === 'reverted-to-default') : [];
+      const setIssues = reverted.length
+        ? ` · ${reverted.length} ערכי הגדרות לא חוקיים הוחזרו לברירת המחדל (${reverted.slice(0, 3).map(i => i.key).join(', ')}${reverted.length > 3 ? '…' : ''})`
+        : '';
+      status.setNotice(`הפרויקט נפתח${fileName ? ` («${fileName}»)` : ''}${assetNote}${issueNote}${rejectedImagesNote(assetsRes.rejected)}${extErr}${setIssues}${fontNote} — מעומד כעת.`);
       onExplicitRetypeset(); // הצג מיידית
       return true;
     } catch (e) {
       status.setEngineState('idle');
-      status.setNotice('פתיחת הפרויקט נכשלה: ' + (e && e.message ? e.message : String(e)));
+      // **F-04:** כשל מהעובד מגיע כדחייה עם ההודעה העברית (userMessage) — היא
+      // נאמרת לפני כל החלה, ולכן המסמך הנוכחי לא שונה. כשל אחר — הודעה עברית
+      // והקוד הטכני בסוגריים (לאבחון).
+      status.setNotice(e && e.userMessage
+        ? `${e.userMessage} המסמך הנוכחי לא שונה.`
+        : `פתיחת הפרויקט נכשלה: שגיאה פנימית (${e && e.message ? e.message : String(e)}).`);
       return false;
     }
   }
+  let userOpenedProject = false; // **D-176 (BOOT-RACE-01)**
+  let pendingResetView = true;   // **D-184 (E-07-ZOOM-RESET):** איפוס זום/גלילה רק במסמך חדש באמת
   let caretMapObj = null;
   let lightDirty = false, heavyDirty = false;
   let typesetGen = 0; // **S5.2 (5):** דור עימוד — מונה תוצאות שהושלמו; חוזה: st.gen (אודיט חי בוחן שינוי)
@@ -1035,6 +1138,7 @@ function createApp(doc, opts = {}) {
    * גרסה ישנה או פורמט שהשתנה) מושמט **לבדו** ואינו מגיע למנוע; אין דחיית
    * המטען כולו ואין החלה שקטה של ערך פגום. ההשמטות מדווחות בגלוי (פס המצב). */
   function restorePersistedSettings() {
+    if (userOpenedProject) return { restored: 0, skipped: [], reason: 'project-already-opened' };
     if (!persist) return { restored: 0, skipped: [] };
     const diff = persist.load();
     if (!diff) return { restored: 0, skipped: [] };
@@ -1095,11 +1199,8 @@ function createApp(doc, opts = {}) {
   const engineVersion = opts.engineVersion || null;
   const status = buildStatusStrip(doc, {
     onExplicitRetypeset: () => onExplicitRetypeset(),
-    onCancel: () => onCancelTypeset(),
-    // **ענף preview:** צ'יפ פרופיל מנוע — מזהה profile + commit + תווית ניסוי.
-    branchProfile,
-    branchBuildInfo
-  });
+    onCancel: () => onCancelTypeset()
+  }); // **D-186:** צ'יפ פרופיל «⚙ מנוע» הוסר; branchProfile נותר לנתיבי המנוע בלבד
   // **D-05 (U-9 / D-124ד) — גופנים מקומיים:** קובץ/גופן-מערכת ← IndexedDB ← רישום
   // דו-צדדי (מדידה אמיתית לפני העימוד — D-119 — והטמעה בייצוא PDF; ‏FontFace לתצוגה).
   // הקובץ לעולם לא עולה לרשת ולא נשמר בפרויקט (הפניה בשם המשפחה בלבד).
@@ -1111,14 +1212,7 @@ function createApp(doc, opts = {}) {
   });
   // רשימת המשפחות המוטמעות (מתעדכנת ב-refreshFontCatalog) — למיזוג עם המקומיות בבוררים
   let catalogFontFamilies = [];
-  // **ענף preview:** הצ'יפ מוצג מיד בעליה — מחוור חייבת לראות את הפרופיל בענף הניסיון.
-  if (branchProfile) {
-    status.setBranchProfile(branchProfile, branchBuildInfo);
-    // build-info.json נטען בַּאַסִינקְצִיה מהַשֶרת (fetch) — כשמגיע מעדכנים את הצ'יפ עם commit/חותמת זמן.
-    if (opts.branchBuildInfoPromise && typeof opts.branchBuildInfoPromise.then === 'function') {
-      opts.branchBuildInfoPromise.then((info) => { status.setBranchProfile(branchProfile, info || branchBuildInfo); }).catch(() => {});
-    }
-  }
+  // **ענף preview:** הצ'יפ מוצג מיד בעליה —   }
 
   const editor = buildEditorTab(doc, {
     onTextChange: (t) => { text = t; markHeavyDirty('טקסט השתנה'); },
@@ -1204,6 +1298,32 @@ function createApp(doc, opts = {}) {
    * @param {{source?:string, retypeset?:boolean}} [opts2] - panel: כן עימוד; boot: עימוד רק אם יש טקסט
    */
   async function applyLegacyDefaults(imported, opts2 = {}) {
+    // **D-176 (BOOT-RACE-01):** אם פרויקט נפתח כבר לפני סיום העלייה, אין לדרוס
+    // את הגדרותיו בברירות העלייה — נלכד רק בסיס האתחול ונטענים גופני הפרויקט.
+    if (opts2.source === 'boot' && userOpenedProject) {
+      if (settingsBaseline == null) settingsBaseline = { ...getDefaultSettings(), ...(imported || {}) };
+      await loadFontsForCurrentSettings();
+      return { applied: false, reason: 'project-already-opened' };
+    }
+    // **F-07 (AC-X8 — «השינוי מוצהר לפני שהוא קורה»):** החלפת ערכת סגנון / ברירות
+    // המקור מהלוח דורסת עד ~250 הגדרות. הגדרות שהמשתמש שינה בעצמו (שונות מבסיס
+    // האתחול) ושהערכה תחליף — נמנות לפני ההחלה, ונדרש אישור (opts.confirmAction;
+    // בדפדפן window.confirm). ביטול ⇒ שום הגדרה לא משתנה. בעלייה אין שאלה.
+    if (opts2.source !== 'boot' && settingsBaseline && typeof opts.confirmAction === 'function') {
+      const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+      const own = Object.keys(imported || {}).filter(k => !k.startsWith('_')
+        && !same(settings[k], settingsBaseline[k]) && !same(imported[k], settings[k]));
+      if (own.length) {
+        const { BINDINGS } = require('./bindings.generated');
+        const labelOf = (k) => { const b = BINDINGS.find(x => x.id === k); return b && b.labelHe ? b.labelHe : k; };
+        const names = own.slice(0, 6).map(labelOf).join(', ') + (own.length > 6 ? ` ועוד ${own.length - 6}` : '');
+        const ok = opts.confirmAction(`החלת הערכה תחליף ${own.length === 1 ? 'הגדרה אחת ששינית' : `${own.length} הגדרות ששינית`} בעצמך: ${names}.\nלהמשיך?`);
+        if (!ok) {
+          status.setNotice('החלת הערכה בוטלה — ההגדרות לא שונו.');
+          return { applied: false };
+        }
+      }
+    }
     Object.assign(settings, imported);
     settingsPanel.refreshValues();
     await loadFontsForCurrentSettings();
@@ -1218,6 +1338,7 @@ function createApp(doc, opts = {}) {
     // "preset toggles"; בלי debounce — המשתמש לחץ והלך).
     if (opts2.source === 'boot') { if (settingsBaseline == null) captureSettingsBaseline(); }
     else persistSettingsNow();
+    return { applied: true };
   }
 
   // **S11:** סקציית הרחבות מסמך — בתחתית לשונית ההגדרות (מנותק מ־12 פאנלי הרישום).
@@ -1260,6 +1381,9 @@ function createApp(doc, opts = {}) {
     onNotice: (msg) => status.setNotice(msg)
   });
   const preview = buildPreviewTab(doc, {
+    // **D-186 (פירוק השורה העליונה):** כפתור ⚡ «עדקן ועמד מחדש» — ירד
+    // מהבר העליון ומוצג בקצה הימני של השורה המרחפת של התצוגה (אייקון בלבד).
+    retypesetButton: status.bolt,
     // **D-03:** העורך נקשר לכל עמוד שנרנדר (מלא/וירטואלי כאחד)
     onPageElement: (el, pageIndex) => shaarBoxEditor.attach(el, pageIndex),
     onActivatePage: (pageIndex) => onActivatePage(pageIndex),
@@ -1305,6 +1429,11 @@ function createApp(doc, opts = {}) {
 
   const testing = buildTestingTab(doc, {
     onActivateFinding: (f) => activateFinding(f), // כלל 2: נתיב ההפעלה האחיד
+    onJumpPage: (pageIndex) => { // **E-02 (V18):** מעקב לפי פרק — קפיצה לעמוד פתיחת הפרק
+      if (pageIndex == null || !Number.isFinite(Number(pageIndex))) return;
+      switchTab('preview');
+      preview.scrollToPage(Number(pageIndex));
+    },
     onApplyRecommendation: (rec) => applyRecommendation(rec), // **S11:** החלה על המקור
     onComputeRecommendations: (o) => runRecommendations({ force: !!(o && o.force), background: false }), // **B-01:** חישוב ידני
     onCancelRecommendations: () => cancelRecommendations({ userInitiated: true }) // **B-01:** ביטול שיתופי
@@ -1315,37 +1444,61 @@ function createApp(doc, opts = {}) {
   root.className = 'app';
   root.dir = 'rtl';
 
-  const header = doc.createElement('header');
-  header.className = 'app-header';
-  // **S75 (בקשה 3):** הבר העליון מצטמצם לשורה אחת בלבד (app-title + פס המצב +
-  // policy-help) ברוחב כל הדף — מעל הכרטיסיות והתצוגה. תוכן העזרה נפתח
-  // כתפריט צף מתחת לשורה ואינו מרחיב אותה.
+  // **D-186 (04.12 — בקשת משתמש, פירוק השורה העליונה):** אין עוד בר עליון.
+  // הלוגו עבר לשורת הכרטיסיות (מימין לתוויות הטאבים), כפתור «מראה» הפך
+  // לכרטיסייה לצד שלוש הכרטיסיות, כפתור ⚡ עבר לשורה המרחפת של התצוגה,
+  // פס המצב ירד לשורה דקה בתחתית חלונית התצוגה, ו«מדיניות עדכון (קל/כבד)»
+  // וצ'יפ «⚙ מנוע» נמחקו מהממשק כליל (מזהה הבנייה נותר ב-build-info.json).
+  const appearance = createAppearanceManager(doc, {
+    appRoot: root,
+    onChange: (key, cfg) => {
+      // סנכרון תגי שבירת העמוד בעורך (AC-X7) בעת שינוי גופן עורך או צפיפות
+      if ((!key || key === 'editorFont' || key === 'density' || key === 'editorFrame')
+        && editor && typeof editor.refreshBreakOverlay === 'function') {
+        editor.refreshBreakOverlay();
+      }
+      // **D-185 (panelForm):** החלפת צורת לוח ההגדרות — סנכרון הפאנל (מצב
+      // כרטיסיות בלעדי) ורענון הפעלת הלשוניות (מצב חלון צף: העורך נשאר
+      // גלוי מתחת ללוח ההגדרות).
+      if (!key || key === 'panelForm') {
+        if (settingsPanel && typeof settingsPanel.setPanelForm === 'function') {
+          settingsPanel.setPanelForm(cfg && cfg.panelForm);
+        }
+        if (activeTab) switchTab(activeTab);
+      }
+    }
+  });
+
+  // **D-186:** הלוגו — נבנה כאן; מוצמד לשורת הכרטיסיות מימין לתוויות (ראה טאבבר).
   const title = doc.createElement('h1');
   title.className = 'app-title app-title--brand';
-  title.textContent = 'Imudify';
   title.setAttribute('aria-label', 'Imudify — תוכנת עימוד תורנית');
-  header.appendChild(title);
-  header.appendChild(status.root);
-  // טבלת המדיניות מוצגת בעזרה (REQ-UI-02: policy table rendered in UI help)
-  const help = doc.createElement('details');
-  help.className = 'policy-help';
-  const helpSum = doc.createElement('summary');
-  helpSum.textContent = 'מדיניות עדכון (קל/כבד)';
-  help.appendChild(helpSum);
-  const helpBody = doc.createElement('div');
-  helpBody.className = 'policy-help__body';
-  for (const row of policyTable()) {
-    const d = doc.createElement('div');
-    d.className = `policy-row policy-row--${row.cls}`;
-    const b = doc.createElement('strong'); b.textContent = row.labelHe;
-    const keys = doc.createElement('div'); keys.className = 'policy-keys'; keys.textContent = row.keys.join(' · ');
-    const beh = doc.createElement('div'); beh.className = 'policy-beh'; beh.textContent = row.behaviorHe;
-    d.appendChild(b); d.appendChild(keys); d.appendChild(beh);
-    helpBody.appendChild(d);
+  const brandWord = doc.createElement('span');
+  brandWord.className = 'app-brand-wordmark';
+  brandWord.setAttribute('aria-hidden', 'true');
+  brandWord.textContent = 'Imudify';
+  title.appendChild(brandWord);
+
+  // **D-185 (חלון צף):** פס כותרת ללוח ההגדרות במצב חלון — כותרת + כפתור
+  // סגירה (חזרה לעורך). מוזרק ראשון בשורש הפאנל; מוצג ב-CSS רק כאשר
+  // data-ui-panel-form="window" פעיל. לא נוגע בחוזה הפקדים/החיפוש.
+  const settingsWinBar = doc.createElement('div');
+  settingsWinBar.className = 'settings-window-bar';
+  const settingsWinTitle = doc.createElement('span');
+  settingsWinTitle.className = 'settings-window-title';
+  settingsWinTitle.textContent = 'הגדרות — חלון צף';
+  const settingsWinClose = doc.createElement('button');
+  settingsWinClose.type = 'button';
+  settingsWinClose.className = 'btn btn--ghost btn--icon settings-window-close';
+  settingsWinClose.textContent = '✕';
+  settingsWinClose.setAttribute('aria-label', 'סגור את חלון ההגדרות וחזור לעורך');
+  settingsWinClose.title = 'סגירת החלון (חזרה לעורך)';
+  settingsWinClose.addEventListener('click', () => switchTab('editor'));
+  settingsWinBar.appendChild(settingsWinTitle);
+  settingsWinBar.appendChild(settingsWinClose);
+  if (settingsPanel.root && typeof settingsPanel.root.insertBefore === 'function' && settingsPanel.root.children) {
+    settingsPanel.root.insertBefore(settingsWinBar, settingsPanel.root.children[0] || null);
   }
-  help.appendChild(helpBody);
-  header.appendChild(help);
-  root.appendChild(header);
 
   const tabbar = doc.createElement('nav');
   tabbar.className = 'tabbar';
@@ -1359,11 +1512,22 @@ function createApp(doc, opts = {}) {
     b.setAttribute('role', 'tab');
     b.setAttribute('aria-selected', t.id === 'editor' ? 'true' : 'false');
     b.dataset.tab = t.id;
-    b.textContent = t.label;
+    const ico = createUiIcon(doc, t.icon || t.id, 15);
+    ico.classList.add('tab-icon');
+    const lbl = doc.createElement('span');
+    lbl.className = 'tab-label';
+    lbl.textContent = t.label;
+    b.appendChild(ico);
+    b.appendChild(lbl);
     b.addEventListener('click', () => switchTab(t.id));
     tabbar.appendChild(b);
     tabBtns.set(t.id, b);
   }
+  // **D-186:** הלוגו בראש שורת הכרטיסיות (מימין לתוויות — הילד הראשון ב-RTL),
+  // וכפתור «מראה» מומר לכרטיסייה לצד שלוש הכרטיסיות (פותח את מגירת המראה).
+  tabbar.insertBefore(title, tabbar.firstChild);
+  appearance.button.classList.add('tabbtn--appearance');
+  tabbar.appendChild(appearance.button);
 
   // **S75 (בקשה 3):** מבנה חדש — סביבת עבודה מפוצלת: ימין = מערכת הכרטיסיות
   // (עורך/הגדרות/בדיקה, מתחלפות כרגיל); מפריד גרירה; שמאל = התצוגה, חלונית
@@ -1395,17 +1559,25 @@ function createApp(doc, opts = {}) {
   resizer.setAttribute('aria-label', 'שינוי חלוקת האזורים — גרירה או חצים');
   resizer.tabIndex = 0;
   resizer.title = 'גרירה משנה את החלוקה בין הכרטיסיות לתצוגה';
+  const resizerGrip = doc.createElement('span');
+  resizerGrip.className = 'pane-resizer__grip';
+  resizerGrip.setAttribute('aria-hidden', 'true');
+  resizer.appendChild(resizerGrip);
   const previewPane = doc.createElement('section');
   previewPane.className = 'preview-pane-wrap';
   previewPane.setAttribute('aria-label', 'תצוגה');
   preview.root.classList.remove('tab-panel');
   preview.root.classList.add('preview-pane');
   previewPane.appendChild(preview.root);
+  // **D-186:** פס המצב — שורה דקה בתחתית תצוגת המסמך (מנוע/ממתינים/שומר-נתק/גופנים).
+  previewPane.appendChild(status.root);
   workspace.appendChild(workPane);
   workspace.appendChild(resizer);
   workspace.appendChild(previewPane);
   main.appendChild(workspace);
   root.appendChild(main);
+  root.appendChild(appearance.backdrop);
+  root.appendChild(appearance.drawer);
 
   // ---- מפריד הגרירה (S75): עכבר + מקלדת, שמירה ב-localStorage ----
   let splitPct = readSavedSplitPct() != null ? readSavedSplitPct() : SPLIT_DEFAULT_PCT;
@@ -1453,10 +1625,29 @@ function createApp(doc, opts = {}) {
     });
   }
 
+  let activeTab = 'editor'; // **D-185:** הלשונית הפעילה — לרענון פריסת החלון הצף בעת החלפת צורת הלוח
   function switchTab(id) {
     if (id === 'preview') return; // **S75:** התצוגה תמיד גלויה — אין לשונית להחליף
-    for (const [pid, el] of panels) el.classList.toggle('active', pid === id);
+    activeTab = id;
+    // **D-185 (panelForm="window"):** במצב חלון צף לוח ההגדרות נפתח מעל
+    // העורך — העורך נשאר גלוי מתחתיו (הפאנלים ממשיכים להתחלף כרגיל בשאר המצבים).
+    const floating = appearance && appearance.getConfig && appearance.getConfig().panelForm === 'window';
+    const winOpen = floating && id === 'settings';
+    for (const [pid, el] of panels) {
+      let on = pid === id;
+      if (winOpen && pid === 'editor') on = true;
+      el.classList.toggle('active', on);
+    }
+    if (workPanels && workPanels.classList) {
+      workPanels.classList.toggle('settings-window-open', winOpen); // **D-185:** מסמן שהחלון פתוח (עמעום העורך ב-CSS)
+    }
     for (const [bid, b] of tabBtns) b.setAttribute('aria-selected', bid === id ? 'true' : 'false');
+  }
+
+  // **D-185:** החלה ראשונית של צורת הלוח מההגדרה השמורה (אקורדיון/כרטיסיות/חלון)
+  if (settingsPanel && typeof settingsPanel.setPanelForm === 'function' && appearance && appearance.getConfig) {
+    settingsPanel.setPanelForm(appearance.getConfig().panelForm);
+    switchTab(activeTab); // מצב חלון שמור + הגדרות פתוחות בעלייה — הפריסה תואמת מיד
   }
 
   // ================= נתיבי המנוע המפורשים (F-06) =================
@@ -1569,14 +1760,26 @@ function createApp(doc, opts = {}) {
    * — כאן רק הקריאה והחזרת המצב לפנוי. התוצאה המבוטלת אינה מיושמת (ההבטחה
    * נדחית ב-RESTART_ERROR או נפרדת כ-cancelled — שני הנתיבים שקטים ב-S5.2). */
   function onCancelTypeset() {
+    const wasTypesetting = !!(engine && engine.busy);
     cancelRecommendations({ userInitiated: false });
     try { if (engine && typeof engine.cancel === 'function') engine.cancel(); } catch (e) { /* best-effort */ }
     status.setEngineState('idle');
+    // **F-05 (אין תוצאה ישנה על המסך):** onExplicitRetypeset איפס את הדגלים בתחילת
+    // העימוד; ביטול באמצע השאיר «אין שינויים ממתינים» מול טקסט שלא עומד — והייצוא
+    // היה מוציא בשקט את העימוד הקודם. כעת התוצאה המוצגת מסומנת מיושנת (⚡ חוזר,
+    // הייצוא נחסם עד עימוד מלא) והמצב מוצהר — כמו בכישלון עימוד.
+    if (wasTypesetting) {
+      markHeavyDirty();
+      status.setNotice(result
+        ? 'העימוד בוטל — בתצוגה העימוד הקודם, שאינו תואם את הטקסט וההגדרות הנוכחיים. ⚡ לעימוד מחדש.'
+        : 'העימוד בוטל. ⚡ לעימוד.');
+    }
   }
 
   /** פעולות מסמך מפורשות — הדבקה / ייבוא TXT / פתיחה. פעולה שלמה ⇒ עימוד מיידי. */
   function onDocumentAction(action, payload) {
     if (action === 'clear') {
+      pendingResetView = true;
       // **S6.0 (R8-M1 — ספר רפאים):** ביטול עימוד ממריץ לפני הניקוי —
       // בעבר תוצאה שהגיעה אחרי הניקוי "החייתה" את המסמך שנמחק (עמודים
       // מוצגים מול עורך ריק; ייצוא רץ על טקסט ריק).
@@ -1602,6 +1805,7 @@ function createApp(doc, opts = {}) {
       return;
     }
     if (action === 'paste' || action === 'import-txt' || action === 'open' || action === 'insert-text') {
+      if (action === 'open' || action === 'import-txt') pendingResetView = true;
       text = String(payload != null ? payload : '');
       // insert-text (D-121): הטקסט כבר הוזרק לעורך במקום הסמן — רק סנכרון.
       if (action !== 'insert-text') editor.setText(text);
@@ -1665,7 +1869,13 @@ function createApp(doc, opts = {}) {
       status.setNotice(`ההגדרה «${key}» עדיין אינה מחוברת למודל המאוחד; השינוי לא הוחל ולא ישנה את הפלט.`);
       return;
     }
+    const prevValue = settings[key];
     settings[key] = value;
+    // **F-07b (ערכת שערים — אושר לתיקון 02.12):** בחירת ערכה בלוח לא השפיעה כלל
+    // (העלייה טענה תמיד את ברירת המחדל 40). כעת הערכה מוחלת מיד — שלושת השערים.
+    if (key === 'imud-theme-set' && Number(value) !== Number(prevValue)) {
+      applyThemeSetChange(prevValue, value).catch(() => { /* הודעה בתוך הפונקציה */ });
+    }
     // **D-05 — גופן מקומי:** הגדרת גופן שמשפחתה מקומית נטענת מ-IndexedDB
     // (רישום דו-צדדי מיד — מדידה אמיתית לפני העימוד, D-119); אין פנייה לספרייה.
     const isLocalFontValue = /-(font)$/.test(key) && value && localFonts.has(value);
@@ -1729,6 +1939,54 @@ function createApp(doc, opts = {}) {
     if (classifyChange(key) === 'light') scheduleLightRefresh();
     else { markHeavyDirty(); scheduleApplyRefresh(key); }
     schedulePersistSettings(); // **פער 2 (S6.1):** כל שינוי הגדרה נשמר (SRS §17.1)
+  }
+
+  /**
+   * **F-07b (ערכת שערים):** החלת ערכת השערים n על שלושת תפקידי השער (ראשי/משנה/
+   * אחורי) — אותו ensureThemeSet של העלייה (העיצובים נרשמים לתצוגה ול-Worker).
+   * תפקיד שאין בערכה ⇒ בלי עיצוב (לא נשארת שארית מהערכה הקודמת). עיצוב שהמשתמש
+   * בחר בעצמו (שונה מעיצוב הערכה הקודמת) — מוצג לאישור לפני ההחלפה (F-07);
+   * ביטול ⇒ הערכה הקודמת חוזרת ושום שער לא משתנה.
+   */
+  async function applyThemeSetChange(prevValue, nextValue) {
+    const lib = opts.imudLibrary;
+    if (!lib || typeof lib.ensureThemeSet !== 'function') return;
+    const ROLE_KEYS = ['imud-shaar-main', 'imud-shaar-sub', 'imud-shaar-back'];
+    const ROLE_HE = { 'imud-shaar-main': 'שער ראשי', 'imud-shaar-sub': 'שער משנה', 'imud-shaar-back': 'שער אחורי' };
+    const n = Number(nextValue) || 0;
+    const p = Number(prevValue) || 0;
+    let next = {};
+    let prev = {};
+    try {
+      next = n > 0 ? await lib.ensureThemeSet(n) : {};
+      prev = p > 0 ? await lib.ensureThemeSet(p) : {};
+    } catch (e) {
+      status.setNotice(`טעינת ערכת השערים ${n} נכשלה — השערים לא שונו.`);
+      return;
+    }
+    if ((Number(settings['imud-theme-set']) || 0) !== n) return; // הוחלפה שוב בינתיים — הבקשה האחרונה קובעת
+    const updates = {};
+    for (const k of ROLE_KEYS) updates[k] = next[k] || '';
+    const own = ROLE_KEYS.filter(k => (settings[k] || '') !== (prev[k] || '') && (settings[k] || '') !== updates[k]);
+    if (own.length && typeof opts.confirmAction === 'function') {
+      const ok = opts.confirmAction(`החלפת ערכת השערים תחליף ${own.length === 1 ? 'עיצוב שער שבחרת' : `${own.length} עיצובי שער שבחרת`} בעצמך: ${own.map(k => ROLE_HE[k]).join(', ')}.\nלהמשיך?`);
+      if (!ok) {
+        settings['imud-theme-set'] = prevValue;
+        settingsPanel.refreshValues();
+        schedulePersistSettings();
+        status.setNotice('החלפת ערכת השערים בוטלה — השערים לא שונו.');
+        return;
+      }
+    }
+    Object.assign(settings, updates);
+    settingsPanel.refreshValues();
+    markHeavyDirty();
+    scheduleApplyRefresh('imud-shaar-main');
+    schedulePersistSettings();
+    const missing = n > 0 ? ROLE_KEYS.filter(k => !next[k]).map(k => ROLE_HE[k]) : [];
+    status.setNotice(n > 0
+      ? `ערכת השערים ${n} הוחלה${missing.length === ROLE_KEYS.length ? ' — אך לא נמצאו בה עיצובים (השערים בלי רקע)' : (missing.length ? ` (בערכה אין: ${missing.join(', ')})` : '')}. ⚡ לעימוד.`
+      : 'ערכת השערים הוסרה — השערים בלי רקע מעוצב. ⚡ לעימוד.');
   }
 
   /** **D-10 / X-18 — אופן החלה (apply-mode):** manual (ברירת המחדל, כמו היום —
@@ -1795,16 +2053,23 @@ function createApp(doc, opts = {}) {
    * העימוד המיידי של 'open' רואה אותם. פתיחת ייבוא חדשה מחליפה את נכסי המסמך
    * (אין השארות מהמסמך הקודם) — אותו דפוס כמו openProjectZipFile. */
   function importDocxFile(bytes, fileName) {
-    const res = importDocx(bytes, fileName);
+    // **F-04:** קלט עוין שגרם לחריגה לא צפויה — הודעה עברית, והמסמך הנוכחי נשאר
+    // (הפענוח קודם לכל החלה).
+    let res;
+    try { res = importDocx(bytes, fileName); } catch (e) {
+      status.setNotice(`ייבוא הקובץ נכשל: שגיאה פנימית (${e && e.message ? e.message : String(e)}). המסמך הנוכחי לא שונה.`);
+      return false;
+    }
     if (res.ok) {
+      let rejNote = '';
       if (Array.isArray(res.assets) && res.assets.length) {
-        setDocumentAssets(res.assets);
+        rejNote = rejectedImagesNote(setDocumentAssets(res.assets).rejected); // **F-04:** תמונות שנדחו — מוצהרות
       } else {
         // ייבוא ללא תמונות — ניקוי נכסי המסמך הקודם (המסמך מוחלף כולו)
         try { docAssetBytes.clear(); docAssetResolver = new AssetResolver(); } catch (e) { /* best-effort */ }
       }
       onDocumentAction('open', res.text); // נתיב מיידי (progress מוצג)
-      status.setNotice(res.message);
+      status.setNotice(res.message + rejNote);
     } else {
       status.setNotice(res.message); // «פורמט לא נתמך» — לא נטען, לא קורס
     }
@@ -2009,7 +2274,8 @@ function createApp(doc, opts = {}) {
       // {path,bytes} — structured-clone ל-Worker, בלי מצב משותף.
       const docAssets = [];
       for (const [p, b] of docAssetBytes) docAssets.push({ path: p, bytes: b });
-      const res = await engine.requestExport({ kind: 'zip', text, settings, extensions: extensions.getBundle ? extensions.getBundle() : null, ...(docAssets.length ? { docAssets } : {}) });
+      const localFontRefs = computeLocalFontRefs(); // **F-02 (D-05)**
+      const res = await engine.requestExport({ kind: 'zip', text, settings, extensions: extensions.getBundle ? extensions.getBundle() : null, ...(docAssets.length ? { docAssets } : {}), ...(localFontRefs.length ? { localFonts: localFontRefs } : {}) });
       if (opts.onExportFile) opts.onExportFile('zip', res.bytes, 'book-project.zip');
       status.setNotice(docAssets.length
         ? `יוצאה חבילת פרויקט ZIP (מסמך+הגדרות+הרחבות+ערכה+${docAssets.length} תמונות).`
@@ -2101,6 +2367,7 @@ function createApp(doc, opts = {}) {
         }
         const bytes = exportProjectZip(text, settings, {
           extensions: extensions.getBundle ? extensions.getBundle() : null,
+          localFonts: computeLocalFontRefs(), // **F-02 (D-05)**
           // **29.11 (§7.4.1):** נכסי התמונות בחבילה — גם בנתיב ה-Node הישיר
           docAssets: (() => { const out = []; for (const [p, b] of docAssetBytes) out.push({ path: p, bytes: b }); return out; })()
         });
@@ -2131,10 +2398,11 @@ function createApp(doc, opts = {}) {
     // זהות מקור (DocumentModel) — לא גיאומטריה; אין עימוד ואין מדידה כאן.
     const pages = canonicalPages();
     caretMapObj = buildCaretMap(text, result.tokens, pages);
-    // **פרוסה 3 (§2.1–§2.3):** התצוגה מחוברת ל-PageModel בפרופיל המאוחד —
-    // profile=unified כשהתוצאה ממנוע ה-DP ומודל קיים; legacy ממשיך ברנדרר
-    // הישן (מצב תעבור מפורש עד שלב 9). ברירת המחדל החיה אינה משתנה.
-    preview.setResult(result, settings, { pageModel: pageModelObj, profile: engineProfile });
+    // **פרוסה 3 (§2.1–§2.3) + D-184 (E-07-ZOOM-RESET):** התצוגה מחוברת ל-PageModel;
+    // שמירת זום ועוגן גלילה בעימוד חוזר (⚡) של אותו מסמך — איפוס ל-100% רק במסמך חדש באמת.
+    const keepView = !pendingResetView;
+    pendingResetView = false;
+    preview.setResult(result, settings, { keepView, pageModel: pageModelObj, profile: engineProfile });
     testing.setResult(result, { pageModel: pageModelObj, profile: engineProfile });
     scheduleBackgroundRecommendations(); // **B-01 (D-134):** תצוגה מיידית + חישוב ברקע/ידני בלי לחסום עימוד
     // מפת שבירות עמודים לעורך (⏎ — תצוגה בלבד, F-01) — מהמקור הקנוני (9c.3)
@@ -2340,7 +2608,7 @@ function createApp(doc, opts = {}) {
   status.setFonts(opts.fontStatus || 'ready');
 
   return {
-    root, switchTab, editor, settingsPanel, preview, testing, status, engine, extensions,
+    root, switchTab, editor, settingsPanel, preview, testing, status, engine, extensions, appearance,
     // **שלב 8 פרוסה 2 (§4.4 — המודל בצרכן ה-UI):** גישה ל-PageModel שהתקבל
     // מה-Worker (מאומת + קפוא מחדש). פרוסה 3 תעביר את ה-DOM לצריכתו הבלעדית.
     pageModel: () => pageModelObj,
@@ -2352,6 +2620,7 @@ function createApp(doc, opts = {}) {
     scheduleLightRefresh, activateFinding, saveTemplateJson, loadTemplateJson, buildDebugJson,
     importDocxFile, applyRecommendation, // **S11:** ייבוא DOCX + החלת המלצות
     openProjectZipFile, // **29.11 (§7.4.1):** פתיחת פרויקט ZIP (מסמך+הגדרות+הרחבות+תמונות)
+    hasOpenedProject: () => userOpenedProject, // **D-176 (BOOT-RACE-01)**
     exportRequest: onExportRequest, // **S12:** ייצוא (html/pdf/zip) — קריאה בלבד
     refreshFontCatalog: (families) => { // **03.11 + ‏D-05:** הבוררים מקבלים את הספרייה המוטמעת + הגופנים המקומיים
       catalogFontFamilies = Array.isArray(families) ? families.slice() : [];
@@ -2483,7 +2752,7 @@ const registry = [
   K('paren-font', 'font', '', P.TYPO, 'sel-paren-font', ['line/pipeline-bridge', 'core/pipeline'], 'fx:paren-font', { note: 'D-08 (F-4): ריק = גופן הגוף, כמו היום; מילה שנוגעת בסוגריים (כמו סקאלת הסוגריים) נמדדת ומצוירת במשפחה זו; סימון גופן בתוך הטקסט גובר' }),
   K('first-word-mode', 'enum', 'drop', P.TYPO, 'sel-first-word-mode', ['typography/dropword'], 'fx:fw-mode', { enum: ['drop', 'inline', 'bold', 'none'] }),
   K('first-word-length', 'number', 1, P.TYPO, 'sel-first-word-len', ['typography/dropword'], 'fx:fw-len', { enum: [1, 2] }),
-  K('first-word-threshold-lines', 'number', 2, P.TYPO, 'rng-fw-threshold', ['typography/dropword'], 'fx:fw-threshold', { min: 2, max: 6 }),
+  K('first-word-threshold-lines', 'number', 4, P.TYPO, 'rng-fw-threshold', ['typography/dropword', 'core/pipeline'], 'fx:fw-threshold', { min: 2, max: 8, step: 1, note: 'D-160: חלון מילה ראשונה רק לפסקה של לפחות מספר זה של שורות (נספר בלי החלון); ברירת מחדל 4 — פסקאות של 2–3 שורות בלי חלון' }),
   K('first-word-align-cap-top', 'bool', true, P.TYPO, 'chk-fw-cap-align', ['typography/dropword'], 'fx:fw-cap', { note: 'REQ-LB-05: קצה עליון לקו בסיס גוף — לא baseline' }),
   K('first-word-size-em', 'number', 1.5, P.TYPO, 'rng-fw-size-em', ['typography/dropword'], 'fx:fw-size-em', { min: 1, max: 4, step: 0.1, note: 'S4.5: גודל המילה הראשונה ב-em (המקור: size-first-word=1.5; בעבר היה כפול 2 מוקשה)' }),
   K('first-word-font', 'font', 'FrankReal', P.TYPO, 'sel-fw-font', ['typography/dropword'], 'fx:fw-font', { note: 'S4.5: גופן נפרד למילה הראשונה (המקור: font-first-word=FrankReal); ריק = גופן הגוף' }),
@@ -2504,12 +2773,11 @@ const registry = [
   // הצד והמפרידים), h7=side_note ⇒ side-note. בעבר כולן full-width — ואז כותרת
   // שנמדדה ב-674px הוצבה בטור 270px (גלישה/חפיפה — דיווח משתמש 3).
   ...[0, 1, 2, 3, 4, 5, 6, 7].flatMap(h => [
-    K(`heading-${h}-mode`, 'enum', h === 7 ? 'side-note' : h >= 4 ? 'regular' : h === 3 ? 'full-width' : 'new-page', P.HEADINGS, `sel-h${h}-mode`, ['layout/headings-escort'], `fx:h${h}-mode`, { enum: ['full-width', 'regular', 'side-note', 'new-page', 'sub-shaar'], note: 'D-07 (X-14): sub-shaar = «שער משנה נפרד» — עמוד שער לפני הכותרת, והכותרת עצמה אינה זורמת לגוף (כמו שער החלק של H1)' }),
-    K(`heading-${h}-font`, 'font', ['AlphaBlack', 'Lia Sgula', 'AlphaBlack', 'Alpha', 'Alpha', 'AlphaLight', 'Noto Serif Hebrew', 'Hadassah Friedlaender'][h], P.HEADINGS, `sel-h${h}-font`, ['typography/measure-api'], `fx:h${h}-font`),
-    // **S73 (צבע פר-גופן):** צבע כל רמת כותרת — ברירת מחדל שחורה ללא יוצא
-    // מן הכלל (בקשת משתמש). נצרך בשני המקרנים וב-dom-renderer (תצוגה=ייצוא).
-    K(`heading-${h}-color`, 'color', '#000000', P.HEADINGS, `inp-h${h}-color`, ['core/materialize', 'output/dom-renderer'], `fx:h${h}-color`),
-    K(`heading-${h}-size-pt`, 'number', [26, 50, 17, 13.5, 12.5, 11.5, 10.5, 6][h], P.HEADINGS, `rng-h${h}-size`, ['typography/measure-api'], `fx:h${h}-size`, { min: 5, max: 72 }),
+    K(`heading-${h}-mode`, 'enum', h === 7 ? 'side-note' : h >= 4 ? 'regular' : h === 3 ? 'full-width' : 'new-page', P.HEADINGS, `sel-h${h}-mode`, ['layout/headings-escort'], `fx:h${h}-mode`, { enum: ['full-width', 'regular', 'side-note', 'new-page', 'sub-shaar'], note: h === 7 ? 'D-181 (E-07-H7-INLINE): ברירת המחדל side-note (הערת-צד); בחירה ב-regular מציבה את H7 ככותרת בתוך הטור' : 'D-07 (X-14): sub-shaar = «שער משנה נפרד» — עמוד שער לפני הכותרת, והכותרת עצמה אינה זורמת לגוף (כמו שער החלק של H1)' }),
+    K(`heading-${h}-font`, 'font', ['AlphaBlack', 'Lia Sgula', 'AlphaBlack', 'Alpha', 'Alpha', 'AlphaLight', 'Noto Serif Hebrew', 'Hadassah Friedlaender'][h], P.HEADINGS, `sel-h${h}-font`, ['typography/measure-api', 'layout/notes-model'], `fx:h${h}-font`),
+    // **S73 (צבע פר-גופן) + D-173:** H1 הוא שער-חלק בלבד (אין שורת כותרת H1 בגוף) ⇒ control=null.
+    K(`heading-${h}-color`, 'color', '#000000', P.HEADINGS, h === 1 ? null : `inp-h${h}-color`, ['core/materialize', 'output/dom-renderer'], h === 1 ? null : `fx:h${h}-color`, h === 1 ? { internal: true, note: 'D-173: מוסתר בלוח — H1 מוצג כשער-חלק בלבד (ללא שורת כותרת בגוף); המפתח נשמר לתאימות ייבוא' } : {}),
+    K(`heading-${h}-size-pt`, 'number', [26, 50, 17, 13.5, 12.5, 11.5, 10.5, 6][h], P.HEADINGS, `rng-h${h}-size`, ['typography/measure-api', 'layout/notes-model'], `fx:h${h}-size`, { min: 5, max: 72 }),
   ]),
   // **D-09 (H-2, G-5):** «סימן» — הפעלה, איפוס, גופן וגודל נפרדים. עד כאן נקראו
   // מ-_imudRaw בלבד (h2-auto-siman, h2-reset-siman, f-siman, s-siman); ברירות המחדל
@@ -2523,7 +2791,7 @@ const registry = [
   K('siman-orn-position', 'enum', 'above', P.ORNAMENTS, 'sel-siman-orn-pos', ['layout/structural-stamps', 'layout/dp-planner', 'layout/page-templates'], 'fx:siman-orn-pos', { enum: ['above', 'sides', 'above-below'], note: 'D-152: מעל השורה / משני צדיה / מעל ומתחת (מתחת מוריד את הכותרת ואת ראש הטורים בגובה העיטור)' }),
   K('siman-size-pt', 'number', 20, P.HEADINGS, 'rng-siman-size', ['layout/structural-stamps'], 'fx:siman-size', { min: 8, max: 40, note: 'D-09 / H-2: גודל «סימן» (pt) — s-siman של המקור; הפס בגובה קבוע 36px' }),
   // D-45→D-54: h2-orn-scope חזר בסעיף העיטורים להלן עם מנגנום חי (S8).
-  K('hdr-h1-title-mode', 'enum', 'main', P.HEADERS, 'sel-hdr-h1-mode', ['decoration/headers-builder'], 'fx:hdr-h1-mode', { enum: ['main', 'full'], note: 'K-8: main כברירת מחדל + toggle' }),
+  K('hdr-h1-title-mode', 'enum', 'main', P.HEADERS, null, ['decoration/headers-builder'], null, { internal: true, enum: ['main', 'full'], note: 'D-173: מוסתר בלוח — H1 מוצג כשער-חלק בלבד (ctx.h1 ריק בכותרת העליונה); המפתח נשמר לתאימות ייבוא' }),
 
   // ---- כותרות עליונות (HEADERS) ----
   // **S9 (D-61):** עצמאות מלאה 3×2 (REQ-HDR-01) — לכל סלוט: מקור/יישור/גופן/גודל/רוחב%/טקסט־מותאם.
@@ -2643,14 +2911,14 @@ const registry = [
   K('balance-profile', 'enum', 'current', P.QUALITY, 'sel-balance-profile', ['layout/balancing', 'ui/app-shell'], 'fx:balance-profile', { enum: ['current', 'spec-85-120', 'custom'], note: 'D-10 / X-07: פרופיל טווחי האיזון. current = מפתחות aq-* כמו היום (95–105/97–103); spec-85-120 = טווחי המפרט — מילים 85–120%, אותיות 98–102%, כותרות 80–150% (חירום 125% ממומש בהכלה הקיימת: clamp+כיווץ); custom = מפתחות aq-* כפי שהוגדרו ידנית' }),
   K('aq-word-spacing-min', 'number', 0.95, P.QUALITY, 'rng-aq-ws-min', ['layout/balancing'], 'fx:aq-ws-min', { min: 0.8, max: 1 }),
   K('aq-word-spacing-max', 'number', 1.05, P.QUALITY, 'rng-aq-ws-max', ['layout/balancing'], 'fx:aq-ws-max', { min: 1, max: 1.2 }),
-  K('aq-letter-spacing-min', 'number', 0.97, P.QUALITY, 'rng-aq-ls-min', ['layout/balancing'], 'fx:aq-ls-min'),
-  K('aq-letter-spacing-max', 'number', 1.03, P.QUALITY, 'rng-aq-ls-max', ['layout/balancing'], 'fx:aq-ls-max'),
-  K('aq-heading-spacing-min', 'number', 0.95, P.QUALITY, 'rng-aq-hs-min', ['layout/balancing'], 'fx:aq-hs-min'),
-  K('aq-heading-spacing-max', 'number', 1.05, P.QUALITY, 'rng-aq-hs-max', ['layout/balancing'], 'fx:aq-hs-max'),
-  K('aq-shared-load', 'bool', true, P.QUALITY, 'chk-aq-shared', ['layout/balancing'], 'fx:aq-shared'),
-  K('aq-stretch-to-bottom', 'bool', true, P.QUALITY, 'chk-aq-stretch', ['layout/balancing'], 'fx:aq-stretch', { note: 'clamp overshoot 20px (REQ-BAL-07)' }),
-  K('aq-overshoot-clamp-px', 'number', 20, P.QUALITY, 'rng-aq-clamp', ['layout/balancing'], 'fx:aq-clamp', { min: 0, max: 60 }),
-  K('aq-compress-first', 'bool', true, P.QUALITY, 'chk-aq-compress', ['layout/balancing'], 'fx:aq-compress'),
+  K('aq-letter-spacing-min', 'number', 0.97, P.QUALITY, null, ['layout/balancing'], null, { internal: true, note: 'D-173: מוסתר בלוח — מסלול AQ הרב-שכבתי אינו פעיל בפרופיל IMUD המאוחד (balancing.js:389); נשמר לתאימות ייבוא' }),
+  K('aq-letter-spacing-max', 'number', 1.03, P.QUALITY, null, ['layout/balancing'], null, { internal: true, note: 'D-173: מוסתר בלוח — מסלול AQ הרב-שכבתי אינו פעיל בפרופיל IMUD המאוחד; נשמר לתאימות ייבוא' }),
+  K('aq-heading-spacing-min', 'number', 0.95, P.QUALITY, null, ['layout/balancing'], null, { internal: true, note: 'D-173: מוסתר בלוח — מסלול AQ הרב-שכבתי אינו פעיל בפרופיל IMUD המאוחד; נשמר לתאימות ייבוא' }),
+  K('aq-heading-spacing-max', 'number', 1.05, P.QUALITY, null, ['layout/balancing'], null, { internal: true, note: 'D-173: מוסתר בלוח — מסלול AQ הרב-שכבתי אינו פעיל בפרופיל IMUD המאוחד; נשמר לתאימות ייבוא' }),
+  K('aq-shared-load', 'bool', true, P.QUALITY, null, ['layout/balancing'], null, { internal: true, note: 'D-173: מוסתר בלוח — מסלול AQ הרב-שכבתי אינו פעיל בפרופיל IMUD המאוחד; נשמר לתאימות ייבוא' }),
+  K('aq-stretch-to-bottom', 'bool', true, P.QUALITY, 'chk-aq-stretch', ['layout/balancing'], 'fx:aq-stretch', { note: 'מתיחת זנב הטור עד תחתית העמוד (REQ-BAL-07)' }),
+  K('aq-overshoot-clamp-px', 'number', 20, P.QUALITY, null, ['layout/balancing'], null, { internal: true, min: 0, max: 60, note: 'D-173: מוסתר בלוח — מסלול AQ הרב-שכבתי אינו פעיל בפרופיל IMUD המאוחד; נשמר לתאימות ייבוא' }),
+  K('aq-compress-first', 'bool', true, P.QUALITY, 'chk-aq-compress', ['layout/balancing'], 'fx:aq-compress', { note: 'כיווץ בטיחות כשטור חורג מהקיבולת (balancing.js:438)' }),
 
   // ---- עיטורים (ORNAMENTS) ---- **S8 (D-54): מפתחות העיטורים חוזרים עם מנגנון חי + בדיקת אפקט**
   // (D-45 הסיר אותם עד שיהיה מנגנום; כעת כל אחד נצרך בפועל בפאס העיטורים L5).
@@ -2684,20 +2952,19 @@ const registry = [
   // רמות 3–6 זורמות אינליין מתחת לכותרת ההורה («כותרת – עמוד» מופרדות במקצוע)
   // — כמו הייחוס. רמות 1–2 (חלק/פרק) שומרות שורה משלהן. רמה 7 מוסתרת.
   ...[1, 2, 3, 4, 5, 6, 7].flatMap(lvl => [
-    K(`toc-level-${lvl}-show`, 'bool', lvl <= 6, P.TOC, `chk-toc-l${lvl}`, ['decoration/toc-builder'], `fx:toc-l${lvl}`),
-    K(`toc-level-${lvl}-inline`, 'bool', lvl >= 3 && lvl <= 6, P.TOC, `chk-toc-l${lvl}-inline`, ['decoration/toc-builder'], `fx:toc-l${lvl}-inline`),
+    K(`toc-level-${lvl}-show`, 'bool', lvl <= 6, P.TOC, lvl === 7 ? null : `chk-toc-l${lvl}`, ['decoration/toc-builder'], lvl === 7 ? null : `fx:toc-l${lvl}`, lvl === 7 ? { internal: true, note: 'D-173: מוסתר בלוח — תוכן-עניינים כללי 1–6 ומפורט 2–6 (רמה 7 מסוננת תמידית); נשמר לתאימות ייבוא' } : {}),
+    K(`toc-level-${lvl}-inline`, 'bool', lvl >= 3 && lvl <= 6, P.TOC, lvl === 7 ? null : `chk-toc-l${lvl}-inline`, ['decoration/toc-builder'], lvl === 7 ? null : `fx:toc-l${lvl}-inline`, lvl === 7 ? { internal: true, note: 'D-173: מוסתר בלוח — רמה 7 מסוננת תמידית מתוכן העניינים; נשמר לתאימות ייבוא' } : {}),
     // **C-09 / D-131:** גודל שורת התוכן לפי רמה (s-gtoc-N / s-dtoc-N של המקור) — עד כאן מ-_imudRaw בלבד
-    K(`toc-general-level-${lvl}-size-pt`, 'number', [12, 11, 10.5, 10.5, 10.5, 10.5, 8.8][lvl - 1], P.TOC, `rng-gtoc-l${lvl}-size`, ['decoration/toc-builder', 'layout/dp-planner'], `fx:gtoc-l${lvl}-size`, { min: 6, max: 24 }),
-    K(`toc-detail-level-${lvl}-size-pt`, 'number', [12, 11, 10.5, 10.5, 10.5, 10.5, 8.8][lvl - 1], P.TOC, `rng-dtoc-l${lvl}-size`, ['decoration/toc-builder', 'layout/dp-planner'], `fx:dtoc-l${lvl}-size`, { min: 6, max: 24 }),
+    K(`toc-general-level-${lvl}-size-pt`, 'number', [12, 11, 10.5, 10.5, 10.5, 10.5, 8.8][lvl - 1], P.TOC, lvl === 7 ? null : `rng-gtoc-l${lvl}-size`, ['decoration/toc-builder', 'layout/dp-planner'], lvl === 7 ? null : `fx:gtoc-l${lvl}-size`, { min: 6, max: 24, ...(lvl === 7 ? { internal: true, note: 'D-173: מוסתר בלוח — תוכן כללי כולל רמות 1–6 בלבד; נשמר לתאימות ייבוא' } : {}) }),
+    K(`toc-detail-level-${lvl}-size-pt`, 'number', [12, 11, 10.5, 10.5, 10.5, 10.5, 8.8][lvl - 1], P.TOC, (lvl === 1 || lvl === 7) ? null : `rng-dtoc-l${lvl}-size`, ['decoration/toc-builder', 'layout/dp-planner'], (lvl === 1 || lvl === 7) ? null : `fx:dtoc-l${lvl}-size`, { min: 6, max: 24, ...((lvl === 1 || lvl === 7) ? { internal: true, note: `D-173: מוסתר בלוח — תוכן מפורט כולל רמות 2–6 בלבד (רמה ${lvl} מסוננת); נשמר לתאימות ייבוא` } : {}) }),
     // **D-11 (T-5):** גופן שורת התוכן לכל רמה — הגדרה נפרדת מגופן הכותרת. ריק = ירושה
     // מכוונת (D-119) מ-heading-N-font, כמו היום ⇒ ברירת המחדל זהה-פלט. נצרך דרך
     // tocLevelFamily (decoration/toc-builder) — מקור יחיד לבונה ולמחתים.
-    K(`toc-general-level-${lvl}-font`, 'font', '', P.TOC, `sel-gtoc-l${lvl}-font`, ['decoration/toc-builder'], `fx:gtoc-l${lvl}-font`, { note: `D-11 / T-5: ריק = גופן הכותרת ברמה ${lvl} (heading-${lvl}-font), כמו היום` }),
-    K(`toc-detail-level-${lvl}-font`, 'font', '', P.TOC, `sel-dtoc-l${lvl}-font`, ['decoration/toc-builder'], `fx:dtoc-l${lvl}-font`, { note: `D-11 / T-5: ריק = גופן הכותרת ברמה ${lvl} (heading-${lvl}-font), כמו היום` }),
+    K(`toc-general-level-${lvl}-font`, 'font', '', P.TOC, lvl === 7 ? null : `sel-gtoc-l${lvl}-font`, ['decoration/toc-builder'], lvl === 7 ? null : `fx:gtoc-l${lvl}-font`, { ...(lvl === 7 ? { internal: true } : {}), note: lvl === 7 ? 'D-173: מוסתר בלוח — תוכן כללי כולל רמות 1–6 בלבד; נשמר לתאימות ייבוא' : `D-11 / T-5: ריק = גופן הכותרת ברמה ${lvl} (heading-${lvl}-font), כמו היום` }),
+    K(`toc-detail-level-${lvl}-font`, 'font', '', P.TOC, (lvl === 1 || lvl === 7) ? null : `sel-dtoc-l${lvl}-font`, ['decoration/toc-builder'], (lvl === 1 || lvl === 7) ? null : `fx:dtoc-l${lvl}-font`, { ...((lvl === 1 || lvl === 7) ? { internal: true } : {}), note: (lvl === 1 || lvl === 7) ? `D-173: מוסתר בלוח — תוכן מפורט כולל רמות 2–6 בלבד (רמה ${lvl} מסוננת); נשמר לתאימות ייבוא` : `D-11 / T-5: ריק = גופן הכותרת ברמה ${lvl} (heading-${lvl}-font), כמו היום` }),
   ]),
   // **D-11 (T-5) + D-154:** סגנון כותרת עמודי התוכן («תוכן עניינים כללי/מפורט») — «כמו H2»
-  // כברירת מחדל: גופן ריק = גופן ה-H2, ‏17pt. הדגשה — אין מפתח: מקרין ה-PDF אינו מצייר
-  // bold (BOLD-PDF-01, E-08); הדגשה נבחרת דרך משפחה מודגשת.
+  // כברירת מחדל: גופן ריק = גופן ה-H2, ‏17pt.
   K('toc-title-font', 'font', '', P.TOC, 'sel-toc-title-font', ['decoration/toc-builder'], 'fx:toc-title-font', { note: 'D-11 / D-154: ריק = כמו H2 (heading-2-font). עד D-154 — גופן הגוף' }),
   K('toc-title-size-pt', 'number', 17, P.TOC, 'rng-toc-title-size', ['decoration/toc-builder'], 'fx:toc-title-size', { min: 8, max: 48, note: 'D-11 / D-154: גודל כותרת עמודי התוכן (pt); 17 = גודל ה-H2' }),
 
@@ -2706,7 +2973,7 @@ const registry = [
   K('background-opacity', 'number', 1, P.THEMES, 'rng-bg-opacity', ['output/dom-renderer'], 'fx:bg-opacity', { min: 0, max: 1, step: 0.05, note: 'נצרך בפועל: rgba() על background-color (תיקון P0-5 — בעבר נכתב לתכונת CSS בלתי קיימת)' }),
   K('theme-set-id', 'string', 'default', P.THEMES, 'sel-theme-set', ['decoration/page-decorations', 'decoration/shaar-pages'], 'fx:theme-set', { note: 'REQ-ORN-06: הפעלת ערכה מפעילה את שלושת השערים (F-10) דרך theme-sets.activateThemeSet' }),
   K('imud-theme-set', 'number', 40, P.THEMES, 'rng-imud-theme-set', ['ui/browser-entry'], 'fx:imud-theme-set', { min: 0, max: 99, note: 'C-09/D-131: מספר ערכת השערים שנטענת בעלייה (active-theme-select של המקור = json_theme_40). 0 = בלי ערכה. עד כאן נקרא מ-_imudRaw בייבוא שבכל עלייה' }),
-  K('show-shaar-sub', 'bool', true, P.THEMES, 'chk-show-shaar-sub', ['decoration/shaar-pages', 'decoration/theme-sets'], 'fx:show-shaar-sub', { note: 'U-C2: "הצג שער משנה" — עמודי שער־משנה לפני כל פתיחת חלק' }),
+  K('show-shaar-sub', 'bool', true, P.THEMES, null, ['decoration/shaar-pages', 'decoration/theme-sets'], null, { internal: true, note: 'D-173: מוסתר בלוח — כפיל של shaar-sub-enabled (קצר-מעגל ב-shaar-pages.js:45); נשמר לתאימות ייבוא' }),
   K('shaar-main-image', 'string', '', P.THEMES, 'inp-shaar-main-img', ['decoration/page-decorations', 'decoration/shaar-pages'], 'fx:shaar-main-img'),
   K('shaar-sub-image', 'string', '', P.THEMES, 'inp-shaar-sub-img', ['decoration/page-decorations'], 'fx:shaar-sub-img'),
   K('shaar-back-enabled', 'bool', true, P.THEMES, 'chk-shaar-back', ['decoration/page-decorations', 'decoration/shaar-pages'], 'fx:shaar-back', { note: 'PT-03: 4 מקטעים עצמאיים; כיבוי ראשי מבטל את כולם' }),
@@ -2755,7 +3022,7 @@ const registry = [
   K('imud-orn-bottom', 'string', '', P.ORNAMENTS, 'inp-imud-orn-bottom', ['decoration/ornament-plan'], 'fx:imud-orn-bottom', { note: 'עיטור תחתון לסימן H2 — עיצוב IMUD; דורש h2-orn-bottom=image' }),
   K('imud-orn-side', 'string', '', P.ORNAMENTS, 'inp-imud-orn-side', ['decoration/ornament-plan'], 'fx:imud-orn-side', { note: 'עיטור צדדי (H2/H3) — עיצורי IMUD; דורש h2-orn-side/h3-side-orn=image' }),
   K('imud-chapter-end', 'string', '', P.ORNAMENTS, 'inp-imud-chapter-end', ['decoration/ornament-plan'], 'fx:imud-chapter-end', { note: 'עיטור סיום־פרק — עיצוב IMUD; דורש chapter-end-ornament=image' }),
-  K('imud-divider', 'string', 'spear', P.ORNAMENTS, 'inp-imud-divider', ['decoration/ornament-plan'], 'fx:imud-divider', { note: 'מפריד סעיפים מעוצב (323 עיצובים) — משמש מפרידי שער/כותרות במצב תמונה' }),
+  K('imud-divider', 'string', 'spear', P.ORNAMENTS, null, ['decoration/ornament-plan'], null, { internal: true, note: 'D-173: מוסתר בלוח — מפרידי כותרות/שער נוצרים תמיד כקו וקטורי (ornament-plan.js:344/382); נשמר לתאימות ייבוא' }),
   K('imud-book-title', 'string', '', P.THEMES, 'inp-imud-book-title', ['output/dom-renderer'], 'fx:imud-book-title', { note: 'כותרת הספר בשער (עקיפת מטא-נתוני המסמך אם הוגדר)' }),
   K('imud-book-subtitle', 'string', '', P.THEMES, 'inp-imud-book-subtitle', ['output/dom-renderer'], 'fx:imud-book-subtitle', { note: 'כותרת־משנה בשער' }),
   // **9b.5 (D-107 + F-9a-8):** ארבעת מקטעי השער האחורי — שדות בעלי משמעות עם
@@ -2855,8 +3122,11 @@ const registry = [
   const ids = new Set(), controls = new Set();
   for (const r of registry) {
     if (ids.has(r.id)) throw new Error(`duplicate key ${r.id}`);
-    if (controls.has(r.control)) throw new Error(`duplicate control ${r.control}`);
-    ids.add(r.id); controls.add(r.control);
+    ids.add(r.id);
+    if (r.control != null) {
+      if (controls.has(r.control)) throw new Error(`duplicate control ${r.control}`);
+      controls.add(r.control);
+    }
   }
 })();
 
@@ -3135,7 +3405,7 @@ const DISPOSITIONS = {
   // ============ מילה ראשונה ============
   'drop-word-mode': { kind: 'mapped', to: 'first-word-mode', transform: (v) => ({ 'window': 'drop', 'drop': 'drop', 'inline': 'inline', 'bold': 'bold', 'none': 'none' }[v] || 'drop'), reason: 'window ⇒ drop (אותו מנגנון חלון)' },
   'drop-word-count': { kind: 'mapped', to: 'first-word-length', transform: parseInt },
-  'drop-word-min-lines': { kind: 'mapped', to: 'first-word-threshold-lines', transform: parseInt, reason: 'המקור 2; RED 3 — הייבוא משחזר את המקור' },
+  'drop-word-min-lines': { kind: 'ui-state', reason: 'D-160: הסף נקבע בהכרעת משתמש (ברירת מחדל 4, בלוח: first-word-threshold-lines) — ערך המקור (2) אינו מיובא, כדי ששכבת ברירות המחדל תישאר אחת (D-131)' },
   'font-first-word': { kind: 'mapped', to: 'first-word-font', transform: firstFamily, reason: 'S4.5: מפתח חדש ב-RED (היה חסר)' },
   'size-first-word': { kind: 'mapped', to: 'first-word-size-em', transform: parseFloat, reason: 'S4.5: מפתח חדש ב-RED (היה כפול 2 מוקשה)' },
 
@@ -3584,11 +3854,16 @@ __modules["src/ui/status-strip.js"] = function (require, module, exports) {
 'use strict';
 
 /**
- * רצועת מצב עליונה: מצב מנוע + התקדמות ("עמוד X מתוך Y"), מחוון שינויים
- * ממתינים (קלים/כבדים), כפתור ⚡ מהבהב (כבדים — F-06), כפתור ⏹ ביטול העבודה
- * הפעילה (אודיט תפעולי S1-ה/U-1: המנגנון קיים ב-worker-client אך לא היה
- * נגיש למשתמש כפעולה מפורשת), צ'יפ מידע ריצה (S1-ה/U-2: hash פריסה/קלט,
- * מזהה ריצה, זמן ריצה — תכנית אב §7.1), שומר נתק־מהרשת, מצב טעינת גופנים.
+ * **D-186 (04.12 — פירוק השורה העליונה):** פס המצב ירד מהבר העליון והפך
+ * לשורה דקה בתחתית חלונית התצוגה (DOM: .preview-pane-wrap > .status-strip).
+ * כפתור ⚡ «עדקן ועמד מחדש» אינו חלק מהפס עוד — הוא נבנה כאן (אותו API:
+ * bolt/setBlink/getBlink) אך מוצג בשורה המרחפת של התצוגה (preview-bar)
+ * ומתווסף אליה דרך buildPreviewTab({retypesetButton}). צ'יפ פרופיל הענף
+ * (⚙ מנוע: unified) ועזרת המדיניות (קל/כבד) נמחקו מהממשק כליל.
+ * רצועת מצב: מצב מנוע + התקדמות ("עמוד X מתוך Y"), מחוון שינויים
+ * ממתינים (קלים/כבדים), כפתור ⏹ ביטול העבודה הפעילה (אודיט תפעולי
+ * S1-ה/U-1), צ'יפ מידע ריצה (S1-ה/U-2: hash פריסה/קלט, מזהה ריצה,
+ * זמן ריצה — תכנית אב §7.1), שומר נתק־מהרשת, מצב טעינת גופנים.
  * נגישות: aria-live להתקדמות; הכפתורים עם תווית מלאה.
  */
 
@@ -3596,16 +3871,6 @@ function buildStatusStrip(doc, opts) {
   const root = doc.createElement('div');
   root.className = 'status-strip';
   root.setAttribute('role', 'status');
-
-  // ---- צ'יפ פרופיל ענף preview (engine/legacy-parity-preview-20261119) ----
-  // מזהה בעין אנושית איזה מנוע רץ בענף זה + commit — כדי שאף אחד לא יטעה
-  // בין האתר הציבורי (legacy) לבין סביבת הניסוי (unified). תווית הניסוי
-  // מפורשת: preview אינו אישור לנכונות המנוע ואינו אישור cutover.
-  const profileChip = doc.createElement('span');
-  profileChip.className = 'chip chip--profile';
-  profileChip.style.display = 'none';
-  root.appendChild(profileChip);
-
 
   // ---- מצב מנוע + התקדמות ----
   const engine = doc.createElement('span');
@@ -3623,12 +3888,14 @@ function buildStatusStrip(doc, opts) {
   pending.className = 'chip chip--pending';
   pending.textContent = 'אין שינויים ממתינים';
 
+  // **D-186:** ⚡ אייקון-בלבד; אינו נצמד לפס המצב — הוא מוצג בשורה המרחפת
+  // של התצוגה (buildPreviewTab מקבל אותו דרך retypesetButton ב-app-shell).
   const bolt = doc.createElement('button');
   bolt.type = 'button';
-  bolt.className = 'btn btn--bolt';
-  bolt.textContent = '⚡ עדכן ועמד מחדש';
+  bolt.className = 'btn btn--bolt btn--icon';
+  bolt.textContent = '⚡';
   bolt.setAttribute('aria-label', 'עדכן ועמד מחדש — נתיב מיידי בלי השהיה');
-  bolt.title = 'שינויים כבדים ממתינים — לחיצה מריצה עימוד מלא מיידי (בלי debounce)';
+  bolt.title = 'עדכן ועמד מחדש — שינויים כבדים ממתינים; לחיצה מריצה עימוד מלא מיידי (בלי debounce)';
   bolt.addEventListener('click', () => opts.onExplicitRetypeset && opts.onExplicitRetypeset());
   let blinking = false;
 
@@ -3686,7 +3953,8 @@ function buildStatusStrip(doc, opts) {
   notice.textContent = '';
   let noticeTimer = null;
 
-  for (const el of [engine, progress, pending, bolt, cancelBtn, offline, fonts, pages, runInfo, diag, notice]) root.appendChild(el);
+  // **D-186:** ה-bolt אינו חלק מהפס — app-shell מעביר אותו לשורה המרחפת.
+  for (const el of [engine, progress, pending, cancelBtn, offline, fonts, pages, runInfo, diag, notice]) root.appendChild(el);
 
   return {
     root, bolt, cancelBtn,
@@ -3758,22 +4026,6 @@ function buildStatusStrip(doc, opts) {
       runInfo.title = tip.join('\n');
     },
     /** הודעה חולפת (8 שניות) — ייבוא, סירוב פורמט, החלת המלצה. */
-    /** **ענף preview:** צ'יפ פרופיל מנוע ומידע בריאה — מוצג רק בענף הניסיון. */
-    setBranchProfile(profile, buildInfo) {
-      if (!profile) { profileChip.style.display = 'none'; return; }
-      const commit = buildInfo && buildInfo.commit ? String(buildInfo.commit).slice(0, 7) : null;
-      const builtAt = buildInfo && buildInfo.builtAt ? String(buildInfo.builtAt) : null;
-      profileChip.style.display = '';
-      profileChip.textContent = commit
-        ? `⚙ מנוע: unified (ניסיון) · ${commit}`
-        : '⚙ מנוע: unified (ניסיון)';
-      profileChip.title = [
-        'סביבת ניסיון — ענף engine/legacy-parity-preview',
-        'אינה אישור לנכונות המנוע ולא אישור cutover.',
-        commit ? `מקור: ${commit}` : null,
-        builtAt ? `נבנה: ${builtAt}` : null
-      ].filter(Boolean).join('\n');
-    },
     /** **T1.2 (30.11):** מונה אבחוני הקרנה גלוי — pmr-* מהעמודים שרוכמו
      * בעימוד הנוכחי (דה-דופליקציה לפי kind+זהות). count=0 ⇒ הצ'יפ מוסתר.
      * detail — סיכום ל-tooltip (סוגים ופירוט מקוצר). */
@@ -3795,6 +4047,1169 @@ function buildStatusStrip(doc, opts) {
 }
 
 module.exports = { buildStatusStrip };
+
+};
+__modules["src/ui/appearance-manager.js"] = function (require, module, exports) {
+// src/ui/appearance-manager.js — מנהל הגדרות מראה ועיצוב הממשק (אופליין מלא, ללא תלויות, אפס הפעלת מנוע)
+// **D-186 (04.12 — פירוק השורה העליונה):** אפשרות headerLayout נמחקה (אין בר
+// עליון); הלוגו חי בשורת הכרטיסיות, ⚡ בשורה המרחפת של התצוגה, הצ'יפים
+// בשורה דקה בתחתיתה. כפתור «מראה» הומר לכרטיסייה לצד שלוש הכרטיסיות.
+'use strict';
+
+/**
+ * מודול עצמאי לניהול 35 אפשרויות עיצוב ומראה הממשק בזמן אמת דרך תכונות data-ui-*
+ * על אלמנט השורש (.app). השינויים חזותיים בלבד (CSS), נשמרים ב-localStorage
+ * בלבד ואינם נוגעים בהגדרות העימוד או במנוע (תאימות מלאה לכלל F-06).
+ * 2026-12-03 (D-185): 7 סטים מוכנים + יצירת "הסטים שלי" (סטים אישיים
+ * שמורים בדפדפן, החלה/מחיקה) + 3 אפשרויות חדשות: panelForm (אקורדיון /
+ * כרטיסיות / חלון צף — צורת לוח ההגדרות), fieldCols (טור/שניים לשורות
+ * ההגדרה), testingFlow (מדורים/כרטיסים בלוח הבדיקה). ייצוא/ייבוא JSON v2
+ * כולל את הסטים האישיים.
+ * DOM-agnostic: מקבל doc כפרמטר ופועל גם בסביבת בדיקות Node.
+ */
+
+const APPEARANCE_STORAGE_KEY = 'imudify-ui-appearance-v1';
+const CUSTOM_SETS_STORAGE_KEY = 'imudify-ui-custom-sets-v1';
+const CUSTOM_SETS_MAX = 24;
+
+const DEFAULT_APPEARANCE = {
+  // 1. שפה חזותית, אווירה ופלטת צבעים
+  vibe: 'editorial',          // editorial | linear | indesign | hybrid
+  brand: 'full',              // full | restrained | cool
+  mode: 'light',              // light | dark
+  surface: 'layered',         // flat | layered | elevated
+  radius: 'balanced',         // sharp | balanced | soft
+  // 2. טיפוגרפיה, אייקונים וצפיפות
+  uiFont: 'assistant',        // assistant | heebo | rubik | noto | mixed
+  editorFont: 'frank',        // frank | david | sans
+  density: 'balanced',        // compact | balanced | spacious
+  icons: 'thin',              // thin | medium | duotone
+  // 3. לוגו, ⚡ ופס המצב (**D-186:** headerLayout נמחק — הבר העליון פורק;
+  // הלוגו חי בשורת הכרטיסיות, ⚡ בשורה המרחפת, הצ'יפים בתחתית התצוגה)
+  logoStyle: 'compact',       // full | compact | icon-text
+  boltStyle: 'brand-gold',    // brand-gold | quiet-wake | hero-cta
+  chipStyle: 'minimal',       // minimal | badges | ide
+  // 4. מבנה המסך, לשוניות ומפריד
+  tabsStyle: 'folder',        // underline | segmented | folder
+  tabIcons: 'show',           // show | hide
+  resizerStyle: 'handle',     // subtle | handle
+  splitContrast: 'dark-preview', // dark-preview | soft-both
+  // 5. לשונית העורך
+  editorFrame: 'card',        // card | edge
+  editorToolbar: 'slim',      // slim | card
+  breakBadges: 'subtle',      // subtle | bold
+  // 6. פאנל ההגדרות
+  settingsStyle: 'cards',     // cards | inspector
+  stickySearch: 'on',         // on | off
+  checkboxStyle: 'toggle',    // toggle | square
+  fieldLayout: 'inline',      // inline | stacked
+  resetBtnStyle: 'muted',     // muted | hover | framed
+  imudPickerStyle: 'featured', // featured | compact
+  subpanelsStyle: 'distinct', // distinct | unified
+  // 6ג. צורת לוח ההגדרות וטורי השורות (D-185)
+  panelForm: 'accordion',    // accordion | tabs | window
+  fieldCols: 'one',          // one | two
+  // 7. תצוגה מקדימה ועורך תיבות שער
+  previewBarStyle: 'grouped', // grouped | floating-zoom | clean-row
+  canvasBg: 'studio-gray',    // studio-gray | warm-dots | navy-lightbox | soft-light
+  pageShadow: 'realistic',    // realistic | minimal
+  placeholderStyle: 'shimmer', // shimmer | quiet
+  highlightStyle: 'pulse',    // pulse | sharp
+  shaarEditorStyle: 'cad',    // cad | brand-gold
+  // 8. לשונית הבדיקה והמלצות
+  tableStyle: 'airy',         // airy | dense-zebra
+  severityStyle: 'pastel',    // pastel | dot | solid
+  diffLayout: 'side-by-side', // side-by-side | stacked
+  testingFlow: 'stack',       // stack | cards (D-185 — פריסת לוח הבדיקה)
+  // 9. אנימציות
+  motion: 'snappy'            // snappy | smooth | minimal
+};
+
+const ATTR_MAP = {
+  vibe: 'data-ui-vibe',
+  brand: 'data-ui-brand',
+  mode: 'data-ui-mode',
+  surface: 'data-ui-surface',
+  radius: 'data-ui-radius',
+  uiFont: 'data-ui-font',
+  editorFont: 'data-ui-editor-font',
+  density: 'data-ui-density',
+  icons: 'data-ui-icons',
+  logoStyle: 'data-ui-logo',
+  boltStyle: 'data-ui-bolt',
+  chipStyle: 'data-ui-chips',
+  tabsStyle: 'data-ui-tabs',
+  tabIcons: 'data-ui-tab-icons',
+  resizerStyle: 'data-ui-resizer',
+  splitContrast: 'data-ui-split-contrast',
+  editorFrame: 'data-ui-editor-frame',
+  editorToolbar: 'data-ui-editor-toolbar',
+  breakBadges: 'data-ui-break-badges',
+  settingsStyle: 'data-ui-settings-style',
+  stickySearch: 'data-ui-sticky-search',
+  checkboxStyle: 'data-ui-checkbox',
+  fieldLayout: 'data-ui-field-layout',
+  resetBtnStyle: 'data-ui-reset-btn',
+  imudPickerStyle: 'data-ui-imud-picker',
+  subpanelsStyle: 'data-ui-subpanels',
+  panelForm: 'data-ui-panel-form',
+  fieldCols: 'data-ui-field-cols',
+  testingFlow: 'data-ui-testing-flow',
+  previewBarStyle: 'data-ui-preview-bar',
+  canvasBg: 'data-ui-canvas-bg',
+  pageShadow: 'data-ui-page-shadow',
+  placeholderStyle: 'data-ui-placeholder',
+  highlightStyle: 'data-ui-highlight',
+  shaarEditorStyle: 'data-ui-shaar-editor',
+  tableStyle: 'data-ui-table',
+  severityStyle: 'data-ui-severity',
+  diffLayout: 'data-ui-diff',
+  motion: 'data-ui-motion'
+};
+
+const APPEARANCE_PRESETS = [
+  {
+    id: 'editorial-warm',
+    label: 'הוצאה תורנית',
+    desc: 'שמנת, כחול-דיו וזהב בהרמוניה עם הלוגו',
+    swatch: ['#FAF8F3', '#1B2A41', '#C5A467'],
+    values: { ...DEFAULT_APPEARANCE }
+  },
+  {
+    id: 'studio-clean',
+    label: 'סטודיו הייטקי',
+    desc: 'נקי, חד, מונוכרומטי עם הדגשת מותג ממוקדת',
+    swatch: ['#FFFFFF', '#1B2A41', '#E2E8F0'],
+    values: {
+      ...DEFAULT_APPEARANCE,
+      vibe: 'linear', brand: 'restrained', mode: 'light', surface: 'flat', radius: 'balanced',
+      uiFont: 'heebo', tabsStyle: 'segmented', chipStyle: 'minimal', settingsStyle: 'inspector',
+      previewBarStyle: 'floating-zoom', canvasBg: 'soft-light', splitContrast: 'soft-both',
+      resetBtnStyle: 'hover', pageShadow: 'minimal'
+    }
+  },
+  {
+    id: 'print-pro',
+    label: 'תחנת דפוס',
+    desc: 'קומפקטי, ניטרלי ותכליתי לעבודה ממושכת',
+    swatch: ['#F1F3F5', '#2B3A4E', '#64748B'],
+    values: {
+      ...DEFAULT_APPEARANCE,
+      vibe: 'indesign', brand: 'cool', mode: 'light', surface: 'flat', radius: 'sharp',
+      uiFont: 'assistant', density: 'compact', chipStyle: 'ide',
+      tabsStyle: 'underline', settingsStyle: 'inspector', checkboxStyle: 'square',
+      tableStyle: 'dense-zebra', canvasBg: 'studio-gray', motion: 'minimal'
+    }
+  },
+  {
+    id: 'dark-lightbox',
+    label: 'שולחן אור כהה',
+    desc: 'ממשק נייבי-פחם שמבליט את עמודי הספר הלבנים',
+    swatch: ['#0F172A', '#1E293B', '#D4B373'],
+    values: {
+      ...DEFAULT_APPEARANCE,
+      vibe: 'editorial', brand: 'full', mode: 'dark', surface: 'layered', radius: 'balanced',
+      uiFont: 'assistant', boltStyle: 'brand-gold', canvasBg: 'navy-lightbox',
+      splitContrast: 'dark-preview', shaarEditorStyle: 'brand-gold'
+    }
+  },
+  {
+    id: 'tabwork-studio',
+    label: 'כרטיסיות עבודה',
+    desc: 'לוח ההגדרות ככרטיסיות בלעדיות + שורות בשני טורים',
+    swatch: ['#F6F7FB', '#1B2A41', '#4C6EF5'],
+    values: {
+      ...DEFAULT_APPEARANCE,
+      vibe: 'linear', brand: 'restrained', mode: 'light', surface: 'flat', radius: 'balanced',
+      uiFont: 'heebo', density: 'balanced', tabsStyle: 'segmented',
+      chipStyle: 'minimal', settingsStyle: 'cards', panelForm: 'tabs', fieldCols: 'two',
+      fieldLayout: 'inline', previewBarStyle: 'clean-row', canvasBg: 'soft-light',
+      splitContrast: 'soft-both', pageShadow: 'minimal', resetBtnStyle: 'hover',
+      testingFlow: 'cards', motion: 'snappy'
+    }
+  },
+  {
+    id: 'floating-focus',
+    label: 'חלון ממוקד',
+    desc: 'ההגדרות בחלון צף מעל העורך — שטח כתיבה מורחב',
+    swatch: ['#F2EFE9', '#2E2A24', '#8A6D2F'],
+    values: {
+      ...DEFAULT_APPEARANCE,
+      vibe: 'hybrid', brand: 'full', mode: 'light', surface: 'layered', radius: 'soft',
+      uiFont: 'assistant', density: 'balanced', panelForm: 'window', fieldLayout: 'stacked',
+      fieldCols: 'one', editorFrame: 'edge', resizerStyle: 'subtle', tabsStyle: 'folder',
+      canvasBg: 'warm-dots', pageShadow: 'realistic', placeholderStyle: 'quiet',
+      breakBadges: 'bold', motion: 'smooth'
+    }
+  },
+  {
+    id: 'reading-room',
+    label: 'חדר קריאה',
+    desc: 'חם, מרווח ורך — לקריאה והגהה ארוכות (Rubik)',
+    swatch: ['#F8F3E7', '#4A3B28', '#B8860B'],
+    values: {
+      ...DEFAULT_APPEARANCE,
+      vibe: 'editorial', brand: 'full', mode: 'light', surface: 'layered', radius: 'soft',
+      uiFont: 'rubik', density: 'spacious', tabsStyle: 'underline',
+      settingsStyle: 'cards', panelForm: 'accordion', fieldLayout: 'stacked', fieldCols: 'one',
+      checkboxStyle: 'toggle', subpanelsStyle: 'distinct', previewBarStyle: 'clean-row',
+      canvasBg: 'warm-dots', pageShadow: 'realistic', placeholderStyle: 'quiet',
+      highlightStyle: 'pulse', tableStyle: 'airy', severityStyle: 'pastel',
+      diffLayout: 'stacked', motion: 'smooth'
+    }
+  }
+];
+
+const SCHEMA_SECTIONS = [
+  {
+    id: 'palette',
+    title: '1. שפה חזותית, אווירה וצבעים',
+    open: true,
+    controls: [
+      { key: 'vibe', label: '1. אופי כללי', type: 'select', options: [
+        ['editorial', 'הוצאה תורנית מודרנית (חמים)'],
+        ['linear', 'סטודיו הייטקי מדויק (נקי)'],
+        ['indesign', 'תחנת עבודה לדפוס (ניטרלי)'],
+        ['hybrid', 'שילוב (בר מותג חמים + פאנלים נקיים)']
+      ]},
+      { key: 'brand', label: '2. חיבור לצבעי הלוגו', type: 'segmented', options: [
+        ['full', 'מלא והרמוני'],
+        ['restrained', 'מאופק'],
+        ['cool', 'קר-מודרני']
+      ]},
+      { key: 'mode', label: '3. מצב תאורה', type: 'segmented', options: [
+        ['light', 'בהיר'],
+        ['dark', 'כהה']
+      ]},
+      { key: 'surface', label: '4. סגנון משטחים ועומק', type: 'segmented', options: [
+        ['flat', 'שטוח וחד'],
+        ['layered', 'שכבות רכות'],
+        ['elevated', 'כרטיסים בולטים']
+      ]},
+      { key: 'radius', label: '5. עיגול פינות', type: 'segmented', options: [
+        ['sharp', 'חד (3px)'],
+        ['balanced', 'מאוזן (7px)'],
+        ['soft', 'רך (11px)']
+      ]}
+    ]
+  },
+  {
+    id: 'typography',
+    title: '2. טיפוגרפיה, אייקונים וצפיפות',
+    controls: [
+      { key: 'uiFont', label: '6. גופן ממשק (מקומי)', type: 'select', options: [
+        ['assistant', 'Assistant — נקי וחסכוני'],
+        ['heebo', 'Heebo — גיאומטרי יציב'],
+        ['rubik', 'Rubik — מעוגל וחם'],
+        ['noto', 'Noto Sans Hebrew — קלאסי'],
+        ['mixed', 'שילוב (Heebo כותרות + Assistant שדות)']
+      ]},
+      { key: 'editorFont', label: '7. גופן עורך הטקסט', type: 'segmented', options: [
+        ['frank', 'Frank Ruhl'],
+        ['david', 'David Libre'],
+        ['sans', 'גופן ממשק']
+      ]},
+      { key: 'density', label: '8. צפיפות מידע וריווח', type: 'segmented', options: [
+        ['compact', 'קומפקטי'],
+        ['balanced', 'מאוזן'],
+        ['spacious', 'מרווח']
+      ]},
+      { key: 'icons', label: '9. סגנון אייקוני SVG', type: 'segmented', options: [
+        ['thin', 'קו דק'],
+        ['medium', 'קו בינוני'],
+        ['duotone', 'דו-גווני']
+      ]}
+    ]
+  },
+  {
+    id: 'header',
+    title: '3. לוגו, ⚡ ופס מצב (D-186: אין בר עליון)',
+    controls: [
+      { key: 'logoStyle', label: '11. תצוגת הלוגו (בשורת הכרטיסיות)', type: 'segmented', options: [
+        ['full', 'מלא נוכח'],
+        ['compact', 'קומפקטי'],
+        ['icon-text', 'אייקון + שם']
+      ]},
+      { key: 'boltStyle', label: '12. כפתור עימוד ⚡', type: 'select', options: [
+        ['brand-gold', 'כחול-מותג רגיל / זהב פועם בהמתנה'],
+        ['quiet-wake', 'שקט רגיל / מתעורר בצבע חד בהמתנה'],
+        ['hero-cta', 'CTA מובלט תמיד + מסגרת פועמת']
+      ]},
+      { key: 'chipStyle', label: '13. סגנון הצ׳יפים', type: 'segmented', options: [
+        ['minimal', 'שקטים'],
+        ['badges', 'תגיות פסטל'],
+        ['ide', 'פס IDE']
+      ]}
+    ]
+  },
+  {
+    id: 'workspace',
+    title: '4. לשוניות, מפריד וחלוקת מסך',
+    controls: [
+      { key: 'tabsStyle', label: '14. סגנון סרגל הלשוניות', type: 'segmented', options: [
+        ['underline', 'קו תחתון'],
+        ['segmented', 'מקוטע'],
+        ['folder', 'תיקייה']
+      ]},
+      { key: 'tabIcons', label: '14ד. אייקונים בלשוניות', type: 'segmented', options: [
+        ['show', 'מוצגים'],
+        ['hide', 'טקסט בלבד']
+      ]},
+      { key: 'resizerStyle', label: '15. מפריד הגרירה', type: 'segmented', options: [
+        ['subtle', 'קו דקיק'],
+        ['handle', 'פס + ידית אחיזה']
+      ]},
+      { key: 'splitContrast', label: '16. הבחנה עבודה ↔ תצוגה', type: 'segmented', options: [
+        ['dark-preview', 'תצוגה כהה'],
+        ['soft-both', 'שני הצדדים בהירים']
+      ]}
+    ]
+  },
+  {
+    id: 'editor',
+    title: '5. לשונית העורך',
+    controls: [
+      { key: 'editorFrame', label: '17. שטח הכתיבה', type: 'segmented', options: [
+        ['card', 'דף ממוסגר'],
+        ['edge', 'שטח מלא']
+      ]},
+      { key: 'editorToolbar', label: '18. סרגל כלי העורך', type: 'segmented', options: [
+        ['slim', 'פס כלים דק'],
+        ['card', 'כרטיס מובחן']
+      ]},
+      { key: 'breakBadges', label: '19. תגי שבירות עמוד ⏎', type: 'segmented', options: [
+        ['subtle', 'עדינים'],
+        ['bold', 'בולטים וחדים']
+      ]}
+    ]
+  },
+  {
+    id: 'settings',
+    title: '6. פאנל ההגדרות (328 פקדים)',
+    controls: [
+      { key: 'settingsStyle', label: '20. מבנה האקורדיון', type: 'segmented', options: [
+        ['cards', 'כרטיסים נפרדים'],
+        ['inspector', 'רשימת Inspector']
+      ]},
+      { key: 'stickySearch', label: '20ג. שורת חיפוש דבוקה', type: 'segmented', options: [
+        ['on', 'דבוקה לראש'],
+        ['off', 'נגללת']
+      ]},
+      { key: 'checkboxStyle', label: '21. סגנון תיבות סימון', type: 'segmented', options: [
+        ['toggle', 'מתג החלקה'],
+        ['square', 'ריבוע V חד']
+      ]},
+      { key: 'fieldLayout', label: '21ג. פריסת שורת הגדרה', type: 'segmented', options: [
+        ['inline', 'שורה אחת'],
+        ['stacked', 'תווית מעל פקד']
+      ]},
+      { key: 'resetBtnStyle', label: '22. כפתור איפוס ↺', type: 'segmented', options: [
+        ['muted', 'שקט תמיד'],
+        ['hover', 'במעבר עכבר'],
+        ['framed', 'מסגרת ברורה']
+      ]},
+      { key: 'imudPickerStyle', label: '23. בורר IMUD וסגנונות', type: 'segmented', options: [
+        ['featured', 'כרטיס בולט'],
+        ['compact', 'פס קומפקטי']
+      ]},
+      { key: 'subpanelsStyle', label: '24. הרחבות, גופנים ומגבלות', type: 'segmented', options: [
+        ['distinct', 'כרטיסים מובחנים'],
+        ['unified', 'אחיד עם האקורדיון']
+      ]},
+      { key: 'panelForm', label: '24ה. צורת לוח ההגדרות', type: 'segmented', options: [
+        ['accordion', 'אקורדיון'],
+        ['tabs', 'כרטיסיות'],
+        ['window', 'חלון צף']
+      ]},
+      { key: 'fieldCols', label: '24ו. טורי שורות ההגדרה', type: 'segmented', options: [
+        ['one', 'טור אחד'],
+        ['two', 'שני טורים']
+      ]}
+    ]
+  },
+  {
+    id: 'preview',
+    title: '7. התצוגה המקדימה ותיבות השער',
+    controls: [
+      { key: 'previewBarStyle', label: '25. סרגל התצוגה', type: 'select', options: [
+        ['grouped', '3 קבוצות מופרדות (תצוגה | ניווט | ייצוא)'],
+        ['floating-zoom', 'סרגל כמוסות צף (Floating Dock)'],
+        ['clean-row', 'שורה אחת אוורירית']
+      ]},
+      { key: 'canvasBg', label: '26. רקע שולחן העמודים', type: 'select', options: [
+        ['studio-gray', 'אפור-סטודיו חלק'],
+        ['warm-dots', 'אפור-אבן חם + נקודות עדינות'],
+        ['navy-lightbox', 'נייבי-פחם עמוק (שולחן אור)'],
+        ['soft-light', 'אפור בהיר מאוד']
+      ]},
+      { key: 'pageShadow', label: '27. צל עמודי הספר', type: 'segmented', options: [
+        ['realistic', 'צל נייר עשיר'],
+        ['minimal', 'צל נקי מינימלי']
+      ]},
+      { key: 'placeholderStyle', label: '27ג. עמודי טעינה וירטואליים', type: 'segmented', options: [
+        ['shimmer', 'הנצנצות עדינה'],
+        ['quiet', 'מסגרת שקטה']
+      ]},
+      { key: 'highlightStyle', label: '27ד. הדגשות איתור/סמן', type: 'segmented', options: [
+        ['pulse', 'פעימה עדינה'],
+        ['sharp', 'הדגשה חדה']
+      ]},
+      { key: 'shaarEditorStyle', label: '28. עורך תיבות שער', type: 'segmented', options: [
+        ['cad', 'כחול CAD + ריבוע'],
+        ['brand-gold', 'זהב מותג + עגול']
+      ]}
+    ]
+  },
+  {
+    id: 'testing-motion',
+    title: '8. לשונית הבדיקה ואנימציות',
+    controls: [
+      { key: 'tableStyle', label: '29. טבלאות ממצאים ופרקים', type: 'segmented', options: [
+        ['airy', 'אוורירית + דבוקה'],
+        ['dense-zebra', 'דחוסה + פסי זברה']
+      ]},
+      { key: 'severityStyle', label: '30. תגי חומרה', type: 'segmented', options: [
+        ['pastel', 'פסטל רך'],
+        ['dot', 'נקודה + טקסט'],
+        ['solid', 'מלא ובולט']
+      ]},
+      { key: 'diffLayout', label: '31. תצוגת Diff בהמלצות', type: 'segmented', options: [
+        ['side-by-side', 'צד-לצד'],
+        ['stacked', 'לפני מעל אחרי']
+      ]},
+      { key: 'testingFlow', label: '31ה. פריסת לוח הבדיקה', type: 'segmented', options: [
+        ['stack', 'מדורים בעמוד'],
+        ['cards', 'כרטיסים בטורים']
+      ]},
+      { key: 'motion', label: '32. קצב אנימציות', type: 'segmented', options: [
+        ['snappy', 'זריז (120ms)'],
+        ['smooth', 'חלק (200ms)'],
+        ['minimal', 'מינימלי']
+      ]}
+    ]
+  }
+];
+
+// ---- אייקוני SVG מקומיים בלבד (HTML5 inline SVG ללא URL חיצוני — K-9 / F-03) ----
+const ICON_PATHS = {
+  palette: '<circle cx="12" cy="12" r="9" class="ico-fill"/><circle cx="8.5" cy="10" r="1.2" fill="currentColor" stroke="none"/><circle cx="12" cy="7.5" r="1.2" fill="currentColor" stroke="none"/><circle cx="15.5" cy="10" r="1.2" fill="currentColor" stroke="none"/><path d="M12 21a9 9 0 1 1 9-9c0 1.8-1.2 3-3 3h-1.8a1.7 1.7 0 0 0-1.2 2.9c.7.7.3 2.1-1 2.6-.6.3-1.3.5-2 .5Z"/>',
+  editor: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" class="ico-fill"/>',
+  settings: '<circle cx="12" cy="12" r="3" class="ico-fill"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>',
+  testing: '<circle cx="11" cy="11" r="7" class="ico-fill"/><path d="m21 21-4.3-4.3"/><path d="m8.5 11 1.7 1.7 3.3-3.4"/>',
+  sun: '<circle cx="12" cy="12" r="4" class="ico-fill"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  moon: '<path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8Z" class="ico-fill"/>',
+  close: '<path d="M18 6 6 18M6 6l12 12"/>',
+  reset: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>',
+  scrollV: '<path d="M12 3v18M8 7l4-4 4 4M8 17l4 4 4-4"/>',
+  scrollH: '<path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4"/>',
+  spread: '<path d="M2 5.5A2.5 2.5 0 0 1 4.5 3H12v18H4.5A2.5 2.5 0 0 1 2 18.5Z" class="ico-fill"/><path d="M22 5.5A2.5 2.5 0 0 0 19.5 3H12v18h7.5a2.5 2.5 0 0 0 2.5-2.5Z" class="ico-fill"/>',
+  singlePage: '<rect x="5" y="3" width="14" height="18" rx="2" class="ico-fill"/><path d="M9 8h6M9 12h6M9 16h4"/>',
+  zoomIn: '<circle cx="11" cy="11" r="7" class="ico-fill"/><path d="m21 21-4.3-4.3M11 8v6M8 11h6"/>',
+  zoomOut: '<circle cx="11" cy="11" r="7" class="ico-fill"/><path d="m21 21-4.3-4.3M8 11h6"/>',
+  fitWidth: '<path d="M4 12h16M8 8l-4 4 4 4M16 8l4 4-4 4M3 5v14M21 5v14"/>',
+  jump: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+  html: '<path d="m8 8-4 4 4 4M16 8l4 4-4 4M14 4l-4 16"/>',
+  pdf: '<path d="M6 2h8l5 5v15H6Z" class="ico-fill"/><path d="M14 2v5h5M9 13h6M9 17h4"/>',
+  zip: '<rect x="4" y="4" width="16" height="16" rx="2" class="ico-fill"/><path d="M12 4v16M10 8h4M10 12h4M10 16h4"/>'
+};
+
+/** יוצר אלמנט span עם אייקון SVG מקומי (תואם גם Node DOM-shim). */
+function createUiIcon(doc, name, size) {
+  const span = doc.createElement('span');
+  span.className = `ui-ico ui-ico--${name}`;
+  span.setAttribute('aria-hidden', 'true');
+  const px = size || 15;
+  const inner = ICON_PATHS[name] || '';
+  if (inner && 'innerHTML' in span) {
+    span.innerHTML = `<svg viewBox="0 0 24 24" width="${px}" height="${px}" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
+  }
+  return span;
+}
+
+const VALID_VALUES = {};
+for (const sec of SCHEMA_SECTIONS) {
+  for (const ctl of sec.controls) {
+    VALID_VALUES[ctl.key] = new Set(ctl.options.map((o) => o[0]));
+  }
+}
+
+function sanitizeConfig(raw) {
+  const out = { ...DEFAULT_APPEARANCE };
+  if (!raw || typeof raw !== 'object') return out;
+  for (const key of Object.keys(DEFAULT_APPEARANCE)) {
+    const val = raw[key];
+    if (typeof val === 'string' && VALID_VALUES[key] && VALID_VALUES[key].has(val)) {
+      out[key] = val;
+    }
+  }
+  return out;
+}
+
+function loadSavedConfig() {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return { ...DEFAULT_APPEARANCE };
+    const raw = window.localStorage.getItem(APPEARANCE_STORAGE_KEY);
+    if (!raw) return { ...DEFAULT_APPEARANCE };
+    return sanitizeConfig(JSON.parse(raw));
+  } catch (e) {
+    return { ...DEFAULT_APPEARANCE };
+  }
+}
+
+function saveConfig(cfg) {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.setItem(APPEARANCE_STORAGE_KEY, JSON.stringify(cfg));
+    }
+  } catch (e) { /* אחסון חסום — המראה נשמר לסשן הנוכחי */ }
+}
+
+// ---- "הסטים שלי" (D-185): סטים אישיים שנוצרים במגירה ונשמרים בדפדפן ----
+
+/** סוואץ' אוטומטי לפי אווירת הקונפיגורציה (מוצג בכרטיס הסט האישי). */
+function deriveSwatch(cfg) {
+  if (cfg.mode === 'dark') return ['#141A24', '#222B38', '#D4B373'];
+  if (cfg.vibe === 'linear') return ['#FFFFFF', '#1B2A41', '#E2E8F0'];
+  if (cfg.vibe === 'indesign') return ['#F1F3F5', '#2B3A4E', '#64748B'];
+  if (cfg.vibe === 'hybrid') return ['#F2EFE9', '#1B2A41', '#C5A467'];
+  return ['#FAF8F3', '#1B2A41', '#C5A467'];
+}
+
+/** תיאור אוטומטי קצר לסט אישי (אווירה · מצב · צורת לוח). */
+function deriveDesc(cfg) {
+  const vibeHe = { editorial: 'הוצאה תורנית', linear: 'סטודיו הייטקי', indesign: 'תחנת דפוס', hybrid: 'שילוב' }[cfg.vibe] || 'מראה';
+  const modeHe = cfg.mode === 'dark' ? 'כהה' : 'בהיר';
+  const formHe = { accordion: 'אקורדיון', tabs: 'כרטיסיות', window: 'חלון צף' }[cfg.panelForm] || 'אקורדיון';
+  return `סט אישי · ${vibeHe} · ${modeHe} · לוח: ${formHe}`;
+}
+
+/** ולידציה של רשימת סטים אישיים מהאחסון (מבנה וגודל). */
+function sanitizeCustomSets(raw) {
+  if (!Array.isArray(raw)) return [];
+  const out = [];
+  for (const it of raw.slice(0, CUSTOM_SETS_MAX)) {
+    if (!it || typeof it !== 'object') continue;
+    const label = typeof it.label === 'string' && it.label.trim() ? it.label.trim().slice(0, 40) : '';
+    if (!label) continue;
+    out.push({
+      id: typeof it.id === 'string' && it.id ? it.id.slice(0, 64) : `custom-${Date.now()}-${out.length}`,
+      label,
+      desc: typeof it.desc === 'string' ? it.desc.slice(0, 90) : deriveDesc(sanitizeConfig(it.values)),
+      swatch: Array.isArray(it.swatch) && it.swatch.length >= 3 ? it.swatch.slice(0, 3) : null,
+      values: sanitizeConfig(it.values),
+      savedAt: Number.isFinite(it.savedAt) ? it.savedAt : 0
+    });
+  }
+  return out;
+}
+
+function loadCustomSets() {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return [];
+    const raw = window.localStorage.getItem(CUSTOM_SETS_STORAGE_KEY);
+    if (!raw) return [];
+    return sanitizeCustomSets(JSON.parse(raw));
+  } catch (e) {
+    return [];
+  }
+}
+
+function persistCustomSets(sets) {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.setItem(CUSTOM_SETS_STORAGE_KEY, JSON.stringify(sets));
+    }
+  } catch (e) { /* אחסון חסום — הסטים נשמרים לסשן הנוכחי */ }
+}
+
+/**
+ * יצירת מנהל המראה (לחצן עליון + מגירה צדדית עם כל 35 האפשרויות, 7 סטים מוכנים,
+ * "הסטים שלי" הנוצרים במקום, איפוס וייצוא/ייבוא JSON v2).
+ * @param {Document} doc
+ * @param {{ appRoot: HTMLElement, onChange?: (key: string|null, cfg: object) => void }} opts
+ */
+function createAppearanceManager(doc, opts = {}) {
+  const appRoot = opts.appRoot;
+  const onChange = typeof opts.onChange === 'function' ? opts.onChange : null;
+  let config = loadSavedConfig();
+  let customSets = loadCustomSets();
+  let isOpen = false;
+
+  // מפת בקרי המגירה לסנכרון דו-כיווני (פריסט / איפוס / ייבוא)
+  const controlSyncers = new Map();
+  let modeQuickBtn = null;
+
+  function applyToDom() {
+    if (!appRoot || !appRoot.setAttribute) return;
+    for (const [key, attr] of Object.entries(ATTR_MAP)) {
+      appRoot.setAttribute(attr, config[key]);
+    }
+    try {
+      if (doc && doc.documentElement && doc.documentElement.setAttribute) {
+        doc.documentElement.setAttribute('data-ui-mode', config.mode);
+      }
+    } catch (e) { /* Node shim */ }
+  }
+
+  function syncControls() {
+    for (const [key, fn] of controlSyncers) fn(config[key]);
+    if (modeQuickBtn) {
+      const dark = config.mode === 'dark';
+      modeQuickBtn.setAttribute('aria-label', dark ? 'מעבר למצב בהיר' : 'מעבר למצב כהה');
+      modeQuickBtn.title = dark ? 'מעבר למצב בהיר' : 'מעבר למצב כהה';
+      modeQuickBtn.textContent = '';
+      modeQuickBtn.appendChild(createUiIcon(doc, dark ? 'sun' : 'moon', 15));
+      const lbl = doc.createElement('span');
+      lbl.className = 'btn-label';
+      lbl.textContent = dark ? 'בהיר' : 'כהה';
+      modeQuickBtn.appendChild(lbl);
+    }
+  }
+
+  function setOption(key, value) {
+    if (!VALID_VALUES[key] || !VALID_VALUES[key].has(value)) return false;
+    if (config[key] === value) return true;
+    config = { ...config, [key]: value };
+    applyToDom();
+    saveConfig(config);
+    syncControls();
+    if (onChange) onChange(key, { ...config });
+    return true;
+  }
+
+  function applyPreset(presetId) {
+    const p = APPEARANCE_PRESETS.find((x) => x.id === presetId);
+    if (!p) return false;
+    config = sanitizeConfig(p.values);
+    applyToDom();
+    saveConfig(config);
+    syncControls();
+    if (onChange) onChange(null, { ...config });
+    return true;
+  }
+
+  /** D-185: החלת ערכי מראה גולמיים (סט אישי או ייבוא) — אותו נתיב כמו פריסט. */
+  function applyValues(values) {
+    config = sanitizeConfig(values);
+    applyToDom();
+    saveConfig(config);
+    syncControls();
+    if (onChange) onChange(null, { ...config });
+    return true;
+  }
+
+  function reset() {
+    config = { ...DEFAULT_APPEARANCE };
+    applyToDom();
+    saveConfig(config);
+    syncControls();
+    if (onChange) onChange(null, { ...config });
+    return true;
+  }
+
+  function exportJson() {
+    return JSON.stringify({ format: 'imudify-ui-appearance', version: 2, appearance: config, customSets }, null, 2);
+  }
+
+  function importJson(jsonText) {
+    const parsed = typeof jsonText === 'string' ? JSON.parse(jsonText) : jsonText;
+    const raw = (parsed && parsed.appearance && typeof parsed.appearance === 'object') ? parsed.appearance : parsed;
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+      throw new Error('מבנה JSON לא תקין');
+    }
+    config = sanitizeConfig(raw);
+    applyToDom();
+    saveConfig(config);
+    // **v2 (D-185):** ייבוא "הסטים שלי" יחד עם ההגדרות (v1 ישן — ללא סטים, ממשיך לעבוד)
+    if (parsed && Array.isArray(parsed.customSets)) {
+      customSets = sanitizeCustomSets(parsed.customSets);
+      persistCustomSets(customSets);
+      renderCustomSets();
+    }
+    syncControls();
+    if (onChange) onChange(null, { ...config });
+    return { ...config };
+  }
+
+  // ---- "הסטים שלי" (D-185): שמירת המצב הנוכחי כסט חדש, החלה ומחיקה ----
+  function saveCurrentAsCustomSet(label) {
+    const name = String(label || '').trim().slice(0, 40);
+    if (!name) return null;
+    let final = name;
+    let n = 2;
+    while (customSets.some((s) => s.label === final)) final = `${name} (${n++})`;
+    const set = {
+      id: `custom-${Date.now()}-${Math.floor(Math.random() * 1e6).toString(36)}`,
+      label: final,
+      desc: deriveDesc(config),
+      swatch: deriveSwatch(config),
+      values: { ...config },
+      savedAt: Date.now()
+    };
+    customSets.unshift(set);
+    if (customSets.length > CUSTOM_SETS_MAX) customSets.length = CUSTOM_SETS_MAX;
+    persistCustomSets(customSets);
+    renderCustomSets();
+    return set;
+  }
+
+  function applyCustomSet(setId) {
+    const s = customSets.find((x) => x.id === setId);
+    if (!s) return false;
+    return applyValues(s.values);
+  }
+
+  function deleteCustomSet(setId) {
+    const before = customSets.length;
+    customSets = customSets.filter((x) => x.id !== setId);
+    if (customSets.length === before) return false;
+    persistCustomSets(customSets);
+    renderCustomSets();
+    return true;
+  }
+
+  // ---- **D-186:** כרטיסיית «מראה» בשורת הכרטיסיות (לצד עורך/הגדרות/בדיקה) ----
+  // מראה של tabbtn; פותח את מגירת המראה (דיאלוג) — aria-expanded מסמן פתיחה.
+  const button = doc.createElement('button');
+  button.type = 'button';
+  button.className = 'tabbtn tabbtn--appearance';
+  button.dataset.action = 'open-appearance';
+  button.setAttribute('role', 'tab');
+  button.setAttribute('aria-label', 'הגדרות מראה ועיצוב הממשק');
+  button.setAttribute('aria-haspopup', 'dialog');
+  button.setAttribute('aria-expanded', 'false');
+  button.title = 'מראה — התאמת מראה הממשק (צבעים, גופנים, צפיפות, פריסה ועוד)';
+  const btnIco = createUiIcon(doc, 'palette', 15);
+  btnIco.classList.add('tab-icon');
+  button.appendChild(btnIco);
+  const btnLbl = doc.createElement('span');
+  btnLbl.className = 'tab-label';
+  btnLbl.textContent = 'מראה';
+  button.appendChild(btnLbl);
+
+  // ---- רקע הצללה + מגירה צדדית ----
+  const backdrop = doc.createElement('div');
+  backdrop.className = 'appearance-backdrop';
+  backdrop.setAttribute('aria-hidden', 'true');
+
+  const drawer = doc.createElement('aside');
+  drawer.className = 'appearance-drawer';
+  drawer.setAttribute('role', 'dialog');
+  drawer.setAttribute('aria-label', 'הגדרות מראה ועיצוב הממשק');
+  drawer.setAttribute('aria-hidden', 'true');
+  drawer.dir = 'rtl';
+
+  // כותרת המגירה
+  const head = doc.createElement('div');
+  head.className = 'appearance-head';
+  const headTitleWrap = doc.createElement('div');
+  headTitleWrap.className = 'appearance-title-wrap';
+  const headTitle = doc.createElement('h2');
+  headTitle.className = 'appearance-title';
+  headTitle.textContent = 'הגדרות מראה הממשק';
+  const headSub = doc.createElement('div');
+  headSub.className = 'appearance-sub';
+  headSub.textContent = '39 אפשרויות בזמן אמת · 7 סטים מוכנים + "הסטים שלי" · נשמר בדפדפן (לא משנה עימוד)';
+  headTitleWrap.appendChild(headTitle);
+  headTitleWrap.appendChild(headSub);
+
+  const headActions = doc.createElement('div');
+  headActions.className = 'appearance-head-actions';
+
+  modeQuickBtn = doc.createElement('button');
+  modeQuickBtn.type = 'button';
+  modeQuickBtn.className = 'btn btn--ghost appearance-quick-mode';
+  modeQuickBtn.addEventListener('click', () => setOption('mode', config.mode === 'dark' ? 'light' : 'dark'));
+
+  const resetBtn = doc.createElement('button');
+  resetBtn.type = 'button';
+  resetBtn.className = 'btn btn--ghost btn--icon';
+  resetBtn.setAttribute('aria-label', 'איפוס מראה לברירת המחדל');
+  resetBtn.title = 'איפוס כל הגדרות המראה לברירת המחדל';
+  resetBtn.appendChild(createUiIcon(doc, 'reset', 15));
+  resetBtn.addEventListener('click', () => {
+    reset();
+    setDrawerStatus('כל הגדרות המראה אופסו לברירת המחדל.');
+  });
+
+  const closeBtn = doc.createElement('button');
+  closeBtn.type = 'button';
+  closeBtn.className = 'btn btn--ghost btn--icon';
+  closeBtn.setAttribute('aria-label', 'סגור הגדרות מראה');
+  closeBtn.title = 'סגירה (Escape)';
+  closeBtn.appendChild(createUiIcon(doc, 'close', 15));
+  closeBtn.addEventListener('click', () => close());
+
+  headActions.appendChild(modeQuickBtn);
+  headActions.appendChild(resetBtn);
+  headActions.appendChild(closeBtn);
+  head.appendChild(headTitleWrap);
+  head.appendChild(headActions);
+  drawer.appendChild(head);
+
+  // גוף גליל של המגירה
+  const body = doc.createElement('div');
+  body.className = 'appearance-body';
+
+  // ---- פריסטים מהירים ----
+  const presetsWrap = doc.createElement('div');
+  presetsWrap.className = 'appearance-presets-wrap';
+  const presetsLabel = doc.createElement('div');
+  presetsLabel.className = 'appearance-section-label';
+  presetsLabel.textContent = 'ערכות עיצוב מוכנות (לחיצה אחת)';
+  presetsWrap.appendChild(presetsLabel);
+
+  const presetsGrid = doc.createElement('div');
+  presetsGrid.className = 'appearance-presets';
+  for (const p of APPEARANCE_PRESETS) {
+    const card = doc.createElement('button');
+    card.type = 'button';
+    card.className = 'appearance-preset';
+    card.dataset.preset = p.id;
+    card.setAttribute('aria-label', `החל ערכת מראה: ${p.label} — ${p.desc}`);
+    const dots = doc.createElement('span');
+    dots.className = 'appearance-swatches';
+    dots.setAttribute('aria-hidden', 'true');
+    for (const hex of p.swatch) {
+      const dot = doc.createElement('span');
+      dot.className = 'appearance-swatch';
+      if (dot.style) dot.style.background = hex;
+      dots.appendChild(dot);
+    }
+    const name = doc.createElement('span');
+    name.className = 'appearance-preset-name';
+    name.textContent = p.label;
+    const desc = doc.createElement('span');
+    desc.className = 'appearance-preset-desc';
+    desc.textContent = p.desc;
+    card.appendChild(dots);
+    card.appendChild(name);
+    card.appendChild(desc);
+    card.addEventListener('click', () => {
+      applyPreset(p.id);
+      setDrawerStatus(`הוחלה ערכת «${p.label}».`);
+    });
+    presetsGrid.appendChild(card);
+  }
+  presetsWrap.appendChild(presetsGrid);
+  body.appendChild(presetsWrap);
+
+  // ---- "הסטים שלי" (D-185): יצירת סטים חדשים מהמצב הנוכחי + החלה/מחיקה ----
+  const customWrap = doc.createElement('div');
+  customWrap.className = 'appearance-custom-wrap';
+  const customLabel = doc.createElement('div');
+  customLabel.className = 'appearance-section-label';
+  customLabel.textContent = 'הסטים שלי — יצירת סטים חדשים מהמראה הנוכחי';
+  customWrap.appendChild(customLabel);
+
+  const saveRow = doc.createElement('div');
+  saveRow.className = 'appearance-save-row';
+  const saveInput = doc.createElement('input');
+  saveInput.setAttribute('type', 'text');
+  saveInput.setAttribute('maxlength', '40');
+  saveInput.className = 'appearance-save-input';
+  saveInput.setAttribute('aria-label', 'שם לסט האישי החדש');
+  saveInput.setAttribute('placeholder', 'שם הסט החדש (למשל: סט מגיה)…');
+  const saveBtn = doc.createElement('button');
+  saveBtn.type = 'button';
+  saveBtn.className = 'btn';
+  saveBtn.textContent = 'שמור כסט חדש';
+  saveBtn.setAttribute('aria-label', 'שמור את המראה הנוכחי כסט אישי חדש');
+  saveBtn.addEventListener('click', () => {
+    const s = saveCurrentAsCustomSet(saveInput.value);
+    if (!s) { setDrawerStatus('יש להזין שם לסט החדש כדי לשמור.'); return; }
+    saveInput.value = '';
+    setDrawerStatus(`הסט «${s.label}» נשמר והתווסף לרשימה (נשמר בדפדפן).`);
+  });
+  saveInput.addEventListener('keydown', (ev) => {
+    if (ev && ev.key === 'Enter') { if (ev.preventDefault) ev.preventDefault(); saveBtn.click(); }
+  });
+  saveRow.appendChild(saveInput);
+  saveRow.appendChild(saveBtn);
+  customWrap.appendChild(saveRow);
+
+  const customGrid = doc.createElement('div');
+  customGrid.className = 'appearance-custom-grid';
+  customWrap.appendChild(customGrid);
+  const customEmpty = doc.createElement('div');
+  customEmpty.className = 'appearance-custom-empty';
+  customEmpty.textContent = 'טרם נשמרו סטים אישיים — כוונו את המראה, תנו שם ושמרו.';
+  customWrap.appendChild(customEmpty);
+  body.appendChild(customWrap);
+
+  /** בניית/רינדור כרטיסי הסטים האישיים (מחדש לאחר שמירה/מחיקה/ייבוא). */
+  function renderCustomSets() {
+    if (!customGrid || typeof customGrid.querySelectorAll !== 'function') return;
+    for (const old of Array.from(customGrid.children)) old.remove();
+    if (customEmpty && customEmpty.style) {
+      customEmpty.style.display = customSets.length ? 'none' : 'block';
+    }
+    for (const s of customSets) {
+      const card = doc.createElement('div');
+      card.className = 'appearance-custom';
+      const main = doc.createElement('button');
+      main.type = 'button';
+      main.className = 'appearance-custom-main';
+      main.setAttribute('aria-label', `החל סט אישי: ${s.label} — ${s.desc}`);
+      const dots = doc.createElement('span');
+      dots.className = 'appearance-swatches';
+      dots.setAttribute('aria-hidden', 'true');
+      const sw = s.swatch || deriveSwatch(s.values);
+      for (const hex of sw) {
+        const dot = doc.createElement('span');
+        dot.className = 'appearance-swatch';
+        if (dot.style) dot.style.background = hex;
+        dots.appendChild(dot);
+      }
+      const name = doc.createElement('span');
+      name.className = 'appearance-preset-name';
+      name.textContent = s.label;
+      const badge = doc.createElement('span');
+      badge.className = 'appearance-custom-badge';
+      badge.textContent = 'שלי';
+      const desc = doc.createElement('span');
+      desc.className = 'appearance-preset-desc';
+      desc.textContent = s.desc;
+      main.appendChild(dots);
+      main.appendChild(name);
+      main.appendChild(badge);
+      main.appendChild(desc);
+      main.addEventListener('click', () => {
+        if (applyCustomSet(s.id)) setDrawerStatus(`הוחל הסט האישי «${s.label}».`);
+      });
+      const del = doc.createElement('button');
+      del.type = 'button';
+      del.className = 'appearance-custom-del';
+      del.textContent = '✕';
+      del.setAttribute('aria-label', `מחק את הסט האישי «${s.label}»`);
+      del.title = 'מחיקת הסט האישי';
+      del.addEventListener('click', (ev) => {
+        if (ev && ev.stopPropagation) ev.stopPropagation();
+        if (deleteCustomSet(s.id)) setDrawerStatus(`הסט «${s.label}» נמחק.`);
+      });
+      card.appendChild(main);
+      card.appendChild(del);
+      customGrid.appendChild(card);
+    }
+  }
+  renderCustomSets();
+
+  // ---- 8 קבוצות האפשרויות (כל 35 סעיפי השאלון) ----
+  const groupsWrap = doc.createElement('div');
+  groupsWrap.className = 'appearance-groups';
+
+  for (const sec of SCHEMA_SECTIONS) {
+    const det = doc.createElement('details');
+    det.className = 'appearance-group';
+    if (sec.open) det.open = true;
+    const sum = doc.createElement('summary');
+    sum.className = 'appearance-group-head';
+    sum.textContent = sec.title;
+    det.appendChild(sum);
+
+    const list = doc.createElement('div');
+    list.className = 'appearance-group-body';
+
+    for (const ctl of sec.controls) {
+      const row = doc.createElement('div');
+      row.className = 'appearance-field';
+
+      const lbl = doc.createElement('label');
+      lbl.className = 'appearance-field-label';
+      lbl.textContent = ctl.label;
+      const inputId = `ui-opt-${ctl.key}`;
+
+      if (ctl.type === 'select') {
+        lbl.setAttribute('for', inputId);
+        row.appendChild(lbl);
+        const sel = doc.createElement('select');
+        sel.className = 'appearance-select';
+        sel.setAttribute('id', inputId);
+        sel.setAttribute('aria-label', ctl.label);
+        for (const [val, txt] of ctl.options) {
+          const o = doc.createElement('option');
+          o.setAttribute('value', val);
+          o.textContent = txt;
+          sel.appendChild(o);
+        }
+        sel.value = config[ctl.key];
+        sel.addEventListener('change', () => setOption(ctl.key, sel.value));
+        row.appendChild(sel);
+        controlSyncers.set(ctl.key, (v) => { sel.value = v; });
+      } else {
+        row.appendChild(lbl);
+        const seg = doc.createElement('div');
+        seg.className = 'appearance-seg';
+        seg.setAttribute('role', 'group');
+        seg.setAttribute('aria-label', ctl.label);
+        const segBtns = [];
+        for (const [val, txt] of ctl.options) {
+          const b = doc.createElement('button');
+          b.type = 'button';
+          b.className = 'appearance-seg-btn';
+          b.dataset.value = val;
+          b.textContent = txt;
+          b.setAttribute('aria-label', `${ctl.label}: ${txt}`);
+          b.setAttribute('aria-pressed', config[ctl.key] === val ? 'true' : 'false');
+          b.addEventListener('click', () => setOption(ctl.key, val));
+          seg.appendChild(b);
+          segBtns.push(b);
+        }
+        row.appendChild(seg);
+        controlSyncers.set(ctl.key, (v) => {
+          for (const b of segBtns) {
+            const on = b.dataset.value === v;
+            b.classList.toggle('active', on);
+            b.setAttribute('aria-pressed', on ? 'true' : 'false');
+          }
+        });
+      }
+
+      list.appendChild(row);
+    }
+
+    det.appendChild(list);
+    groupsWrap.appendChild(det);
+  }
+  body.appendChild(groupsWrap);
+
+  // ---- ייצוא / ייבוא JSON של הגדרות מראה (אופליין מלא) ----
+  const ioDet = doc.createElement('details');
+  ioDet.className = 'appearance-group appearance-io';
+  const ioSum = doc.createElement('summary');
+  ioSum.className = 'appearance-group-head';
+  ioSum.textContent = 'העתקה / העברה בין מחשבים (JSON)';
+  ioDet.appendChild(ioSum);
+
+  const ioBody = doc.createElement('div');
+  ioBody.className = 'appearance-group-body';
+  const ioArea = doc.createElement('textarea');
+  ioArea.className = 'appearance-json';
+  ioArea.setAttribute('aria-label', 'הגדרות מראה בפורמט JSON');
+  ioArea.setAttribute('placeholder', 'לחץ «ייצא נוכחי» כדי להציג JSON, או הדבק כאן JSON ולחץ «החל»');
+  ioArea.dir = 'ltr';
+
+  const ioBar = doc.createElement('div');
+  ioBar.className = 'appearance-io-bar';
+  const btnDump = doc.createElement('button');
+  btnDump.type = 'button';
+  btnDump.className = 'btn btn--ghost';
+  btnDump.textContent = 'ייצא נוכחי';
+  btnDump.setAttribute('aria-label', 'הצג והעתק JSON של הגדרות המראה הנוכחיות');
+  btnDump.addEventListener('click', () => {
+    const json = exportJson();
+    ioArea.value = json;
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        navigator.clipboard.writeText(json).catch(() => {});
+      }
+    } catch (e) { /* clipboard אופציונלי */ }
+    setDrawerStatus('הגדרות המראה יוצאו לתיבה (והועתקו אם הדפדפן מתיר).');
+  });
+
+  const btnApplyJson = doc.createElement('button');
+  btnApplyJson.type = 'button';
+  btnApplyJson.className = 'btn';
+  btnApplyJson.textContent = 'החל JSON';
+  btnApplyJson.setAttribute('aria-label', 'החל הגדרות מראה מה-JSON שבתיבה');
+  btnApplyJson.addEventListener('click', () => {
+    try {
+      importJson(ioArea.value);
+      setDrawerStatus('הגדרות המראה מה-JSON הוחלו ונשמרו.');
+    } catch (e) {
+      setDrawerStatus('ייבוא JSON נכשל: ' + (e && e.message ? e.message : 'טקסט לא תקין'));
+    }
+  });
+
+  ioBar.appendChild(btnDump);
+  ioBar.appendChild(btnApplyJson);
+  ioBody.appendChild(ioArea);
+  ioBody.appendChild(ioBar);
+  ioDet.appendChild(ioBody);
+  body.appendChild(ioDet);
+
+  drawer.appendChild(body);
+
+  // סטטוס בתחתית המגירה
+  const drawerStatus = doc.createElement('div');
+  drawerStatus.className = 'appearance-status';
+  drawerStatus.setAttribute('role', 'status');
+  drawerStatus.setAttribute('aria-live', 'polite');
+  drawer.appendChild(drawerStatus);
+
+  function setDrawerStatus(msg) {
+    drawerStatus.textContent = String(msg || '');
+  }
+
+  function open() {
+    if (isOpen) return;
+    isOpen = true;
+    drawer.classList.add('open');
+    backdrop.classList.add('open');
+    drawer.setAttribute('aria-hidden', 'false');
+    button.setAttribute('aria-expanded', 'true');
+    if (closeBtn && typeof closeBtn.focus === 'function') closeBtn.focus();
+  }
+
+  function close() {
+    if (!isOpen) return;
+    isOpen = false;
+    drawer.classList.remove('open');
+    backdrop.classList.remove('open');
+    drawer.setAttribute('aria-hidden', 'true');
+    button.setAttribute('aria-expanded', 'false');
+    if (button && typeof button.focus === 'function') button.focus();
+  }
+
+  function toggle() {
+    if (isOpen) close(); else open();
+  }
+
+  button.addEventListener('click', toggle);
+  backdrop.addEventListener('click', close);
+  if (typeof doc !== 'undefined' && typeof doc.addEventListener === 'function') {
+    doc.addEventListener('keydown', (ev) => {
+      if (isOpen && ev && ev.key === 'Escape') {
+        if (ev.preventDefault) ev.preventDefault();
+        close();
+      }
+    });
+  }
+
+  // החלה ראשונית
+  applyToDom();
+  syncControls();
+
+  return {
+    button,
+    drawer,
+    backdrop,
+    open,
+    close,
+    toggle,
+    isOpen: () => isOpen,
+    getConfig: () => ({ ...config }),
+    setOption,
+    applyPreset,
+    reset,
+    exportJson,
+    importJson,
+    // **D-185 — "הסטים שלי":**
+    getCustomSets: () => customSets.map((s) => ({ ...s, values: { ...s.values } })),
+    saveCustomSet: saveCurrentAsCustomSet,
+    applyCustomSet,
+    deleteCustomSet
+  };
+}
+
+module.exports = {
+  createAppearanceManager,
+  createUiIcon,
+  DEFAULT_APPEARANCE,
+  APPEARANCE_PRESETS,
+  APPEARANCE_STORAGE_KEY,
+  CUSTOM_SETS_STORAGE_KEY
+};
 
 };
 __modules["src/ui/test-doc-generator.js"] = function (require, module, exports) {
@@ -4393,35 +5808,10 @@ function buildEditorTab(doc, opts) {
   root.setAttribute('role', 'tabpanel');
   root.dataset.tab = 'editor';
 
-  // ---- סרגל מסמכי בדיקה (פער 1 — נושא 16 ב"סיכום בקשות מAI": "לחצן בחלק
-  // העליון של אזור הדבקת הטקסט מעל לחצני העידכון ועימוד ולחצן הייבוא";
-  // פוצל לשניים: "מסמך בדיקה קבוע" + "מסמך בדיקה רנדומלי") ----
-  // F-06: הכפתורים קוראים ל-callback בלבד — ההזרקה והעימוד ב-app-shell
-  // (onGenerateTestDocument → onDocumentAction('open') — נתיב מפורש).
-  const genBar = doc.createElement('div');
-  genBar.className = 'editor-bar editor-genbar';
-  genBar.setAttribute('role', 'group');
-  genBar.setAttribute('aria-label', 'מסמכי בדיקה');
-  const btnGenFixed = doc.createElement('button');
-  btnGenFixed.type = 'button'; btnGenFixed.className = 'btn'; btnGenFixed.textContent = '🧪 מסמך בדיקה קבוע';
-  btnGenFixed.title = 'הזרקת מסמך בדיקה דטרמיניסטי מלא (~300+ עמודים, חמשת צירי העקה) — אותו מסמך בדיוק בכל לחיצה';
-  btnGenFixed.setAttribute('aria-label', 'הזרקת מסמך בדיקה קבוע (דטרמיניסטי)');
-  btnGenFixed.addEventListener('click', () => opts.onGenerateTestDocument && opts.onGenerateTestDocument('fixed'));
-  const btnGenRandom = doc.createElement('button');
-  btnGenRandom.type = 'button'; btnGenRandom.className = 'btn'; btnGenRandom.textContent = '🎲 מסמך בדיקה רנדומלי';
-  btnGenRandom.title = 'הזרקת מסמך בדיקה חדש (~300+ עמודים) — טקסט שונה בכל לחיצה';
-  btnGenRandom.setAttribute('aria-label', 'הזרקת מסמך בדיקה רנדומלי');
-  btnGenRandom.addEventListener('click', () => opts.onGenerateTestDocument && opts.onGenerateTestDocument('random'));
-  // **D-117-ב (29.11 — "העמד את הקובץ הגדול מאוד", בקשת משתמש):** טעינת
-  // הקורפוס הראשי (very_long — "מקום בינה", ~363K מילים, D-98) בלחיצה אחת —
-  // הקובץ מוגש מהאתר (_vl.txt לצד הבאנדלים); ההורדה והפתיחה ב-app-shell.
-  const btnVl = doc.createElement('button');
-  btnVl.type = 'button'; btnVl.className = 'btn btn--ghost'; btnVl.textContent = '📚 הקובץ הגדול (מקום בינה)';
-  btnVl.title = 'טעינת הקורפוס הראשי — הספר המלא "מקום בינה" (~363 אלף מילים, עימוד של מאות עמודים)';
-  btnVl.setAttribute('aria-label', 'טעינת הקובץ הגדול — הספר המלא מקום בינה');
-  btnVl.addEventListener('click', () => opts.onOpenVeryLongDocument && opts.onOpenVeryLongDocument());
-  genBar.appendChild(btnGenFixed); genBar.appendChild(btnGenRandom); genBar.appendChild(btnVl);
-  root.appendChild(genBar);
+  // **D-186 (04.12 — בקשת משתמש):** סרגל מסמכי הבדיקה (🧪 קבוע / 🎲 רנדומלי /
+  // 📚 הקובץ הגדול) הוסר מהממשק כליל. הפונקציות נותרו ב-app-shell — מסמך
+  // הבדיקה הקבוע עדיין נטען בעלייה כש-editor-startup=sample (browser-entry),
+  // ונתיב onDocumentAction('open') לא נפגע.
 
   // ---- אזור ההדבקה ----
   const area = doc.createElement('textarea');
@@ -4433,12 +5823,15 @@ function buildEditorTab(doc, opts) {
   // ---- סרגל פעולות ----
   const bar = doc.createElement('div');
   bar.className = 'editor-bar';
+  // **D-186:** כפתורי הפעולות — אייקון בלבד; הכיתוב עבר לטוליפ (title) ול-aria-label.
   const btnTxt = doc.createElement('button');
-  btnTxt.type = 'button'; btnTxt.className = 'btn'; btnTxt.textContent = '📄 ייבוא TXT';
+  btnTxt.type = 'button'; btnTxt.className = 'btn btn--icon'; btnTxt.textContent = '📄';
+  btnTxt.title = 'ייבוא TXT — פתיחת קובץ טקסט לעורך';
   btnTxt.setAttribute('aria-label', 'ייבוא קובץ טקסט');
   btnTxt.addEventListener('click', () => opts.onImportTxt && opts.onImportTxt());
   const btnDocx = doc.createElement('button');
-  btnDocx.type = 'button'; btnDocx.className = 'btn'; btnDocx.textContent = '📝 ייבוא DOCX';
+  btnDocx.type = 'button'; btnDocx.className = 'btn btn--icon'; btnDocx.textContent = '📝';
+  btnDocx.title = 'ייבוא DOCX — כותרות וורד → כותרות המנוע; הערות וורד → הערות סוגריים; פסקאות → טקסט';
   btnDocx.setAttribute('aria-label', 'ייבוא מסמך וורד');
   btnDocx.title = 'ייבוא DOCX: כותרות וורד → כותרות המנוע; הערות וורד → הערות סוגריים; פסקאות → טקסט';
   btnDocx.addEventListener('click', () => opts.onImportDocx && opts.onImportDocx()); // **S11:** נפתח — המנוע נבנה
@@ -4446,8 +5839,8 @@ function buildEditorTab(doc, opts) {
   // (PNG/JPG/JPEG). F-06: הכפתור קורא ל-callback בלבד; הלוגיקה — קריאת
   // הבתים, נתיב בטוח, רישום נכס והזרקת התחביר `#images/<name>.c50#` — ב-app-shell.
   const btnImg = doc.createElement('button');
-  btnImg.type = 'button'; btnImg.className = 'btn'; btnImg.textContent = '🖼 הוסף תמונה';
-  btnImg.title = 'הוספת תמונה למסמך (PNG/JPG) — מוזרקת במקום הסמן: ממורכזת ברוחב 50% מרוחב הטור. תחביר ידני: #images/שם.r80# (צד ימין, 80%), .l/.c/.r = שמאל/מרכז/ימין';
+  btnImg.type = 'button'; btnImg.className = 'btn btn--icon'; btnImg.textContent = '🖼';
+  btnImg.title = 'הוסף תמונה — הוספת תמונה למסמך (PNG/JPG) במקום הסמן: ממורכזת ברוחב 50% מרוחב הטור. תחביר ידני: #images/שם.r80# (צד ימין, 80%), .l/.c/.r = שמאל/מרכז/ימין';
   btnImg.setAttribute('aria-label', 'הוספת תמונה למסמך');
   const fileImg = doc.createElement('input');
   fileImg.type = 'file'; fileImg.accept = 'image/png,image/jpeg';
@@ -4463,12 +5856,13 @@ function buildEditorTab(doc, opts) {
   // (מסמך+הגדרות+הרחבות+ערכה+תמונות המסמך). F-06: הכפתור קורא callback
   // בלבד; בחירת הקובץ ב-boot, הפענוח ב-Worker וההחלה ב-app-shell.
   const btnProj = doc.createElement('button');
-  btnProj.type = 'button'; btnProj.className = 'btn'; btnProj.textContent = '📦 פתח פרויקט';
-  btnProj.title = 'פתיחת חבילת פרויקט ZIP שיוצאה מהאפליקציה — משוחזרים המסמך, ההגדרות, ההרחבות, הערכה ותמונות המסמך';
+  btnProj.type = 'button'; btnProj.className = 'btn btn--icon'; btnProj.textContent = '📦';
+  btnProj.title = 'פתח פרויקט — פתיחת חבילת ZIP שיוצאה מהאפליקציה: משוחזרים המסמך, ההגדרות, ההרחבות, הערכה ותמונות המסמך';
   btnProj.setAttribute('aria-label', 'פתיחת פרויקט ZIP');
   btnProj.addEventListener('click', () => opts.onImportProject && opts.onImportProject());
   const btnClear = doc.createElement('button');
-  btnClear.type = 'button'; btnClear.className = 'btn btn--ghost'; btnClear.textContent = '🗑 נקה';
+  btnClear.type = 'button'; btnClear.className = 'btn btn--ghost btn--icon'; btnClear.textContent = '🗑';
+  btnClear.title = 'נקה — ניקוי העורך';
   btnClear.setAttribute('aria-label', 'ניקוי העורך');
   btnClear.addEventListener('click', () => opts.onClearDocument && opts.onClearDocument());
   bar.appendChild(btnTxt); bar.appendChild(btnDocx); bar.appendChild(btnImg); bar.appendChild(btnProj); bar.appendChild(btnClear);
@@ -4657,8 +6051,7 @@ function buildEditorTab(doc, opts) {
   }
 
   setText('');
-  return { root, setText, getText, setPageBreaks, updateCounters, setCaret, insertAtCursor, textarea: area, docxButton: btnDocx,
-    generateFixedButton: btnGenFixed, generateRandomButton: btnGenRandom };
+  return { root, setText, getText, setPageBreaks, updateCounters, setCaret, insertAtCursor, refreshBreakOverlay: scheduleOverlayRender, textarea: area, docxButton: btnDocx }; // **D-186:** generateFixed/RandomButton הוסרו עם סרגל מסמכי הבדיקה
 }
 
 module.exports = { buildEditorTab };
@@ -5531,6 +6924,8 @@ function buildSettingsTab(doc, opts) {
   const accordion = doc.createElement('div');
   accordion.className = 'accordion';
   const fieldRows = []; // לסינון חיפוש: {row, label, id, control, panelBody, header}
+  let panelForm = 'accordion'; // **D-185:** accordion | tabs | window (מוגדר ממנהל המראה)
+  const panelSections = []; // סדר המדורים לניווט הכרטיסיות ולפתיחה הבלעדית (D-185)
 
   const byPanel = new Map();
   for (const b of BINDINGS) {
@@ -5617,14 +7012,78 @@ function buildSettingsTab(doc, opts) {
     }
 
     header.addEventListener('click', () => {
+      // **D-185 (panelForm="tabs"):** מצב כרטיסיות — פתיחה בלעדית: לחיצה על
+      // כותרת מדור פותחת אותו וסוגרת את השאר (כותרות המדורים עצמן נשארות
+      // גלויות תמיד — שום פאנל לא מוסתר; אין שינוי בחוזה החיפוש/בפקדים).
+      if (panelForm === 'tabs') { openPanelExclusive(section); return; }
       const open = section.classList.toggle('open');
       header.setAttribute('aria-expanded', open ? 'true' : 'false');
     });
     section.appendChild(header);
     section.appendChild(body);
     accordion.appendChild(section);
+    panelSections.push(section);
   }
   root.appendChild(accordion);
+
+  // ---- **D-185 (panelForm):** סרגל כרטיסיות ניווט מהיר למדורי ההגדרות ----
+  // נבנה תמיד (מוצג ב-CSS רק במצב data-ui-panel-form="tabs"); לחיצה פותחת
+  // את המדור המבוקש בלעדי. אין כאן role=tablist — הלשוניות הראשיות של
+  // האפליקציה כבר משתמשות בתפקיד הזה; זהו סרגל ניווט פנימי (toolbar).
+  const tabsStrip = doc.createElement('nav');
+  tabsStrip.className = 'settings-tabs';
+  tabsStrip.setAttribute('aria-label', 'מדורי ההגדרות — ניווט מהיר');
+  const tabStripBtns = new Map();
+  for (const p of PANELS) {
+    const tb = doc.createElement('button');
+    tb.type = 'button';
+    tb.className = 'settings-tab';
+    tb.textContent = p.label;
+    tb.setAttribute('aria-pressed', 'false');
+    tb.addEventListener('click', () => {
+      const sec = panelSections.find((s) => s.dataset.panelKey === p.key);
+      if (sec) openPanelExclusive(sec, true);
+    });
+    tabsStrip.appendChild(tb);
+    tabStripBtns.set(p.key, tb);
+  }
+  root.insertBefore(tabsStrip, accordion);
+
+  /** פתיחת מדור אחד בלעדית + סנכרון סרגל הכרטיסיות (D-185). */
+  function openPanelExclusive(target, scrollIntoView) {
+    for (const sec of panelSections) {
+      const on = sec === target;
+      sec.classList.toggle('open', on);
+      const h = sec.querySelector('.acc-header');
+      if (h) h.setAttribute('aria-expanded', on ? 'true' : 'false');
+    }
+    for (const [key, tb] of tabStripBtns) {
+      const on = target && target.dataset.panelKey === key;
+      tb.classList.toggle('active', on);
+      tb.setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+    if (scrollIntoView && target && typeof target.scrollIntoView === 'function') {
+      try { target.scrollIntoView({ block: 'start' }); } catch (e) { /* Node shim */ }
+    }
+  }
+
+  /** **D-185:** החלפת צורת הלוח ממנהל המראה (accordion | tabs | window). */
+  function setPanelForm(mode) {
+    const prev = panelForm;
+    panelForm = (mode === 'tabs' || mode === 'window') ? mode : 'accordion';
+    if (panelForm === 'tabs' && prev !== 'tabs') {
+      // כניסה למצב כרטיסיות: פותחים את המדור הראשון כדי שהמצב ייראה מיידי
+      const firstOpen = panelSections.find((s) => s.classList.contains('open')) || panelSections[0];
+      if (firstOpen) openPanelExclusive(firstOpen);
+    } else if (panelForm !== 'tabs' && prev === 'tabs') {
+      // יציאה ממצב כרטיסיות: מנקים את הסימון בסרגל; מצב המדורים נשאר כפי שהוא
+      for (const tb of tabStripBtns.values()) {
+        tb.classList.remove('active');
+        tb.setAttribute('aria-pressed', 'false');
+      }
+    }
+  }
+
   let panelsDefaultLast = null;
   function applyPanelsDefault() {
     const v = String(getSettings()['ui-panels-default'] || 'collapsed');
@@ -5747,7 +7206,7 @@ function buildSettingsTab(doc, opts) {
   lim.appendChild(limBody);
   root.appendChild(lim);
 
-  return { root, refreshValues, refreshFontCatalog, searchInput: search, getSearchHits: () => searchHits };
+  return { root, refreshValues, refreshFontCatalog, searchInput: search, getSearchHits: () => searchHits, setPanelForm };
 }
 
 /** **03.11 (EXT-14):** בורר עיצובי IMUD — שערים/עיטורים/מפרידים + ברירות המקור.
@@ -5820,7 +7279,9 @@ function buildImudPicker(doc, opts) {
     if (!name) return; // ברירת המחדל המלאה — דרך הכפתור הייעודי למעלה
     try {
       const { settings, report } = await opts.imudLibrary.loadSettingSet(name);
-      if (opts.onApplyLegacyDefaults) opts.onApplyLegacyDefaults(settings);
+      // **F-07:** ההחלה עשויה להיבטל באישור (הגדרות של המשתמש שיוחלפו) — ההודעה רק אם הוחלה
+      const r = opts.onApplyLegacyDefaults ? await opts.onApplyLegacyDefaults(settings) : null;
+      if (r && r.applied === false) { setsSel.value = ''; return; }
       if (opts.onNotice) opts.onNotice(`ערכת «${name}» הוחלה — ${report.mapped} הגדרות מופו, ${report.uiState} ערכי UI נשמרו.`);
     } catch (e) {
       setsSel.value = '';
@@ -5838,7 +7299,8 @@ function buildImudPicker(doc, opts) {
   defaultsBtn.addEventListener('click', async () => {
     try {
       const { settings, report } = await opts.imudLibrary.loadLegacyDefaults();
-      if (opts.onApplyLegacyDefaults) opts.onApplyLegacyDefaults(settings);
+      const r = opts.onApplyLegacyDefaults ? await opts.onApplyLegacyDefaults(settings) : null; // **F-07**
+      if (r && r.applied === false) return;
       if (opts.onNotice) opts.onNotice(`ברירות המקור הוחלו — ${report.mapped} הגדרות מופו, ${report.merged} אוחדו, ${report.removed} במעקב מתועד.`);
     } catch (e) {
       if (opts.onNotice) opts.onNotice('טעינת ברירות המקור נכשלה: ' + (e && e.message ? e.message : e));
@@ -6518,14 +7980,14 @@ const BINDINGS = [
     "control": "rng-fw-threshold",
     "panel": "טיפוגרפיה וגוף הטקסט",
     "panelKey": "TYPO",
-    "labelHe": "סף שורות למילה ראשונה",
+    "labelHe": "מספר שורות מזערי לפסקה עם חלון",
     "type": "number",
-    "def": 2,
+    "def": 4,
     "enum": null,
     "min": 2,
-    "max": 6,
-    "step": null,
-    "note": null
+    "max": 8,
+    "step": 1,
+    "note": "D-160: חלון מילה ראשונה רק לפסקה של לפחות מספר זה של שורות (נספר בלי החלון); ברירת מחדל 4 — פסקאות של 2–3 שורות בלי חלון"
   },
   {
     "id": "first-word-align-cap-top",
@@ -6546,7 +8008,7 @@ const BINDINGS = [
     "control": "rng-fw-size-em",
     "panel": "טיפוגרפיה וגוף הטקסט",
     "panelKey": "TYPO",
-    "labelHe": "first-word-size-em",
+    "labelHe": "גודל מילה ראשונה (em)",
     "type": "number",
     "def": 1.5,
     "enum": null,
@@ -6775,20 +8237,6 @@ const BINDINGS = [
     "labelHe": "כותרת 1 — גופן",
     "type": "font",
     "def": "Lia Sgula",
-    "enum": null,
-    "min": null,
-    "max": null,
-    "step": null,
-    "note": null
-  },
-  {
-    "id": "heading-1-color",
-    "control": "inp-h1-color",
-    "panel": "כותרות 0–7",
-    "panelKey": "HEADINGS",
-    "labelHe": "כותרת 1 — צבע",
-    "type": "color",
-    "def": "#000000",
     "enum": null,
     "min": null,
     "max": null,
@@ -7137,7 +8585,7 @@ const BINDINGS = [
     "min": null,
     "max": null,
     "step": null,
-    "note": "D-07 (X-14): sub-shaar = «שער משנה נפרד» — עמוד שער לפני הכותרת, והכותרת עצמה אינה זורמת לגוף (כמו שער החלק של H1)"
+    "note": "D-181 (E-07-H7-INLINE): ברירת המחדל side-note (הערת-צד); בחירה ב-regular מציבה את H7 ככותרת בתוך הטור"
   },
   {
     "id": "heading-7-font",
@@ -7274,23 +8722,6 @@ const BINDINGS = [
     "max": 40,
     "step": null,
     "note": "D-09 / H-2: גודל «סימן» (pt) — s-siman של המקור; הפס בגובה קבוע 36px"
-  },
-  {
-    "id": "hdr-h1-title-mode",
-    "control": "sel-hdr-h1-mode",
-    "panel": "כותרות עליונות",
-    "panelKey": "HEADERS",
-    "labelHe": "אופן כותרת H1 בכותרת עליונה",
-    "type": "enum",
-    "def": "main",
-    "enum": [
-      "main",
-      "full"
-    ],
-    "min": null,
-    "max": null,
-    "step": null,
-    "note": "K-8: main כברירת מחדל + toggle"
   },
   {
     "id": "header-enabled",
@@ -8730,76 +10161,6 @@ const BINDINGS = [
     "note": null
   },
   {
-    "id": "aq-letter-spacing-min",
-    "control": "rng-aq-ls-min",
-    "panel": "איכות עימוד",
-    "panelKey": "QUALITY",
-    "labelHe": "AQ — ריווח אותיות מזערי",
-    "type": "number",
-    "def": 0.97,
-    "enum": null,
-    "min": null,
-    "max": null,
-    "step": null,
-    "note": null
-  },
-  {
-    "id": "aq-letter-spacing-max",
-    "control": "rng-aq-ls-max",
-    "panel": "איכות עימוד",
-    "panelKey": "QUALITY",
-    "labelHe": "AQ — ריווח אותיות מקסימלי",
-    "type": "number",
-    "def": 1.03,
-    "enum": null,
-    "min": null,
-    "max": null,
-    "step": null,
-    "note": null
-  },
-  {
-    "id": "aq-heading-spacing-min",
-    "control": "rng-aq-hs-min",
-    "panel": "איכות עימוד",
-    "panelKey": "QUALITY",
-    "labelHe": "AQ — ריווח כותרות מזערי",
-    "type": "number",
-    "def": 0.95,
-    "enum": null,
-    "min": null,
-    "max": null,
-    "step": null,
-    "note": null
-  },
-  {
-    "id": "aq-heading-spacing-max",
-    "control": "rng-aq-hs-max",
-    "panel": "איכות עימוד",
-    "panelKey": "QUALITY",
-    "labelHe": "AQ — ריווח כותרות מקסימלי",
-    "type": "number",
-    "def": 1.05,
-    "enum": null,
-    "min": null,
-    "max": null,
-    "step": null,
-    "note": null
-  },
-  {
-    "id": "aq-shared-load",
-    "control": "chk-aq-shared",
-    "panel": "איכות עימוד",
-    "panelKey": "QUALITY",
-    "labelHe": "AQ — עומס משותף",
-    "type": "bool",
-    "def": true,
-    "enum": null,
-    "min": null,
-    "max": null,
-    "step": null,
-    "note": null
-  },
-  {
     "id": "aq-stretch-to-bottom",
     "control": "chk-aq-stretch",
     "panel": "איכות עימוד",
@@ -8811,21 +10172,7 @@ const BINDINGS = [
     "min": null,
     "max": null,
     "step": null,
-    "note": "clamp overshoot 20px (REQ-BAL-07)"
-  },
-  {
-    "id": "aq-overshoot-clamp-px",
-    "control": "rng-aq-clamp",
-    "panel": "איכות עימוד",
-    "panelKey": "QUALITY",
-    "labelHe": "AQ — תקרת חריגה (px)",
-    "type": "number",
-    "def": 20,
-    "enum": null,
-    "min": 0,
-    "max": 60,
-    "step": null,
-    "note": null
+    "note": "מתיחת זנב הטור עד תחתית העמוד (REQ-BAL-07)"
   },
   {
     "id": "aq-compress-first",
@@ -8839,7 +10186,7 @@ const BINDINGS = [
     "min": null,
     "max": null,
     "step": null,
-    "note": null
+    "note": "כיווץ בטיחות כשטור חורג מהקיבולת (balancing.js:438)"
   },
   {
     "id": "h2-orn-scope",
@@ -9213,39 +10560,11 @@ const BINDINGS = [
     "note": null
   },
   {
-    "id": "toc-detail-level-1-size-pt",
-    "control": "rng-dtoc-l1-size",
-    "panel": "תוכן העניינים",
-    "panelKey": "TOC",
-    "labelHe": "תוכן מפורט — רמה 1 — גודל שורה (pt)",
-    "type": "number",
-    "def": 12,
-    "enum": null,
-    "min": 6,
-    "max": 24,
-    "step": null,
-    "note": null
-  },
-  {
     "id": "toc-general-level-1-font",
     "control": "sel-gtoc-l1-font",
     "panel": "תוכן העניינים",
     "panelKey": "TOC",
     "labelHe": "תוכן כללי — רמה 1 — גופן שורה (ריק = גופן הכותרת)",
-    "type": "font",
-    "def": "",
-    "enum": null,
-    "min": null,
-    "max": null,
-    "step": null,
-    "note": "D-11 / T-5: ריק = גופן הכותרת ברמה 1 (heading-1-font), כמו היום"
-  },
-  {
-    "id": "toc-detail-level-1-font",
-    "control": "sel-dtoc-l1-font",
-    "panel": "תוכן העניינים",
-    "panelKey": "TOC",
-    "labelHe": "תוכן מפורט — רמה 1 — גופן שורה (ריק = גופן הכותרת)",
     "type": "font",
     "def": "",
     "enum": null,
@@ -9675,90 +10994,6 @@ const BINDINGS = [
     "note": "D-11 / T-5: ריק = גופן הכותרת ברמה 6 (heading-6-font), כמו היום"
   },
   {
-    "id": "toc-level-7-show",
-    "control": "chk-toc-l7",
-    "panel": "תוכן העניינים",
-    "panelKey": "TOC",
-    "labelHe": "רמת תוכן 7 — הצגה",
-    "type": "bool",
-    "def": false,
-    "enum": null,
-    "min": null,
-    "max": null,
-    "step": null,
-    "note": null
-  },
-  {
-    "id": "toc-level-7-inline",
-    "control": "chk-toc-l7-inline",
-    "panel": "תוכן העניינים",
-    "panelKey": "TOC",
-    "labelHe": "רמת תוכן 7 — שורה משורטטת (inline)",
-    "type": "bool",
-    "def": false,
-    "enum": null,
-    "min": null,
-    "max": null,
-    "step": null,
-    "note": null
-  },
-  {
-    "id": "toc-general-level-7-size-pt",
-    "control": "rng-gtoc-l7-size",
-    "panel": "תוכן העניינים",
-    "panelKey": "TOC",
-    "labelHe": "תוכן כללי — רמה 7 — גודל שורה (pt)",
-    "type": "number",
-    "def": 8.8,
-    "enum": null,
-    "min": 6,
-    "max": 24,
-    "step": null,
-    "note": null
-  },
-  {
-    "id": "toc-detail-level-7-size-pt",
-    "control": "rng-dtoc-l7-size",
-    "panel": "תוכן העניינים",
-    "panelKey": "TOC",
-    "labelHe": "תוכן מפורט — רמה 7 — גודל שורה (pt)",
-    "type": "number",
-    "def": 8.8,
-    "enum": null,
-    "min": 6,
-    "max": 24,
-    "step": null,
-    "note": null
-  },
-  {
-    "id": "toc-general-level-7-font",
-    "control": "sel-gtoc-l7-font",
-    "panel": "תוכן העניינים",
-    "panelKey": "TOC",
-    "labelHe": "תוכן כללי — רמה 7 — גופן שורה (ריק = גופן הכותרת)",
-    "type": "font",
-    "def": "",
-    "enum": null,
-    "min": null,
-    "max": null,
-    "step": null,
-    "note": "D-11 / T-5: ריק = גופן הכותרת ברמה 7 (heading-7-font), כמו היום"
-  },
-  {
-    "id": "toc-detail-level-7-font",
-    "control": "sel-dtoc-l7-font",
-    "panel": "תוכן העניינים",
-    "panelKey": "TOC",
-    "labelHe": "תוכן מפורט — רמה 7 — גופן שורה (ריק = גופן הכותרת)",
-    "type": "font",
-    "def": "",
-    "enum": null,
-    "min": null,
-    "max": null,
-    "step": null,
-    "note": "D-11 / T-5: ריק = גופן הכותרת ברמה 7 (heading-7-font), כמו היום"
-  },
-  {
     "id": "toc-title-font",
     "control": "sel-toc-title-font",
     "panel": "תוכן העניינים",
@@ -9841,20 +11076,6 @@ const BINDINGS = [
     "max": 99,
     "step": null,
     "note": "C-09/D-131: מספר ערכת השערים שנטענת בעלייה (active-theme-select של המקור = json_theme_40). 0 = בלי ערכה. עד כאן נקרא מ-_imudRaw בייבוא שבכל עלייה"
-  },
-  {
-    "id": "show-shaar-sub",
-    "control": "chk-show-shaar-sub",
-    "panel": "ערכות נושא, שערים ורקעים",
-    "panelKey": "THEMES",
-    "labelHe": "הצג שער משנה",
-    "type": "bool",
-    "def": true,
-    "enum": null,
-    "min": null,
-    "max": null,
-    "step": null,
-    "note": "U-C2: \"הצג שער משנה\" — עמודי שער־משנה לפני כל פתיחת חלק"
   },
   {
     "id": "shaar-main-image",
@@ -10421,20 +11642,6 @@ const BINDINGS = [
     "max": null,
     "step": null,
     "note": "עיטור סיום־פרק — עיצוב IMUD; דורש chapter-end-ornament=image"
-  },
-  {
-    "id": "imud-divider",
-    "control": "inp-imud-divider",
-    "panel": "עיטורים וגרפיקה",
-    "panelKey": "ORNAMENTS",
-    "labelHe": "מפריד מעוצב (IMUD)",
-    "type": "string",
-    "def": "spear",
-    "enum": null,
-    "min": null,
-    "max": null,
-    "step": null,
-    "note": "מפריד סעיפים מעוצב (323 עיצובים) — משמש מפרידי שער/כותרות במצב תמונה"
   },
   {
     "id": "imud-book-title",
@@ -11922,8 +13129,9 @@ function parseCustomPageTypes(json) {
       background: typeof d.background === 'string' ? d.background : null,
       boxes: normBoxes.map(b => ({
         text: String(b.text || ''), x: Number(b.x), y: Number(b.y), w: Number(b.w), h: Number(b.h),
-        // **D-14:** צבע ומסגרת + גודל בנקודות — עוברים להקרנה בשלמותם
-        sizePt: b.sizePt, color: b.color, fill: b.fill, frame: b.frame
+        // **D-14 / D-184 (E-07-METAKEY-BOX):** צבע ומסגרת + גודל בנקודות + metaKey — עוברים להקרנה בשלמותם
+        sizePt: b.sizePt, color: b.color, fill: b.fill, frame: b.frame,
+        ...(typeof b.metaKey === 'string' && b.metaKey.trim() ? { metaKey: b.metaKey.trim() } : {})
       })),
       images: images.map(im => ({ src: String(im.src), x: Number(im.x), y: Number(im.y), w: Number(im.w), h: Number(im.h) }))
     });
@@ -11988,7 +13196,8 @@ function buildCustomPageGeometry(def, settings) {
       fill: (typeof b.fill === 'string' && HEX_COLOR.test(b.fill)) ? b.fill : null,
       frame: (b.frame && typeof b.frame === 'object' && typeof b.frame.color === 'string' && HEX_COLOR.test(b.frame.color))
         ? { color: b.frame.color, widthPx: Number.isFinite(Number(b.frame.widthPx)) && Number(b.frame.widthPx) > 0 ? Number(b.frame.widthPx) : 1 }
-        : (typeof b.frame === 'string' && HEX_COLOR.test(b.frame) ? { color: b.frame, widthPx: 1 } : null)
+        : (typeof b.frame === 'string' && HEX_COLOR.test(b.frame) ? { color: b.frame, widthPx: 1 } : null),
+      ...(typeof b.metaKey === 'string' && b.metaKey.trim() ? { metaKey: b.metaKey.trim() } : {})
     })),
     images: (def.images || []).map(im => ({
       src: im.src, x: Math.round(im.x * MM_TO_PX), y: Math.round(im.y * MM_TO_PX),
@@ -12026,7 +13235,7 @@ __modules["src/engine/import/docx-import.js"] = function (require, module, expor
  * {ok:false, reason, message} והקובץ אינו נטען.
  */
 
-const { readZip, utf8Decode } = require('./zip-reader');
+const { readZip, utf8Decode, zipErrorHe } = require('./zip-reader');
 const { parseXml } = require('./xml-lite');
 
 /** מיפוי סגנונות Word → רמות כותרת של המנוע. */
@@ -12048,6 +13257,70 @@ function headingLevelOf(styleVal) {
   m = styleVal.match(ALT_HEADING_RE);
   if (m) return Number(m[1]);
   return null;
+}
+
+/**
+ * **F-01 / C-7 (אושר בידי המשתמש 02.12):** מפת הסגנונות של המסמך (word/styles.xml)
+ * — styleId → {name, outlineLvl, basedOn}. בוורד בעברית מזהי סגנונות הכותרת הם
+ * «1», «2»… (מזהה מקומי), אבל השם הפנימי תמיד באנגלית («heading 1», «Title»)
+ * ורמת המתאר (w:outlineLvl) מוגדרת בסגנון. בלי styles.xml — מפה ריקה.
+ * @param {string|null} stylesXml
+ * @returns {Map<string,{name:string|null, outlineLvl:number|null, basedOn:string|null}>}
+ */
+function parseStyles(stylesXml) {
+  const map = new Map();
+  if (!stylesXml) return map;
+  const res = parseXml(stylesXml);
+  if (res.error && res.error !== 'truncated') return map;
+  let cur = null;
+  for (const ev of res.events) {
+    if (ev.type === 'start' && ev.tag === 'w:style') {
+      const id = ev.attrs && ev.attrs['w:styleId'] != null ? String(ev.attrs['w:styleId']) : null;
+      const type = ev.attrs && ev.attrs['w:type'] != null ? String(ev.attrs['w:type']) : 'paragraph';
+      cur = id && type === 'paragraph' ? { id, name: null, outlineLvl: null, basedOn: null } : null;
+      if (cur) map.set(id, cur);
+      continue;
+    }
+    if (ev.type === 'end' && ev.tag === 'w:style') { cur = null; continue; }
+    if (!cur || ev.type !== 'start' || !ev.attrs || ev.attrs['w:val'] == null) continue;
+    const val = String(ev.attrs['w:val']);
+    if (ev.tag === 'w:name') cur.name = val;
+    else if (ev.tag === 'w:basedOn') cur.basedOn = val;
+    else if (ev.tag === 'w:outlineLvl' && /^\d+$/.test(val)) cur.outlineLvl = Number(val);
+  }
+  return map;
+}
+
+/** רמת מתאר (0-based) → רמת כותרת: 0–6 ⇒ 1–7; 7–8 ⇒ 'too-deep' (כותרת 8–9); 9 = גוף. */
+function levelOfOutline(lvl) {
+  if (!Number.isInteger(lvl) || lvl < 0 || lvl >= 9) return null;
+  return lvl <= 6 ? lvl + 1 : 'too-deep';
+}
+
+/**
+ * **F-01 / C-7:** רמת הכותרת של פסקה — לפי הסדר: (1) המזהה עצמו (Heading1–7 /
+ * «כותרת N» — ההתנהגות הקיימת); (2) שם הסגנון: «Title» ⇒ 0, «heading N» ⇒ N
+ * (גם בשמות מותאמים «כותרת N»); (3) רמת המתאר של הסגנון או של הסגנונות שהוא
+ * מבוסס עליהם; (4) רמת מתאר ישירה בפסקה. כותרת 8–9 ⇒ 'too-deep' (פסקה + אזהרה).
+ * @returns {number|'too-deep'|null}
+ */
+function headingLevelForPara(styleVal, paraOutlineLvl, styles) {
+  const direct = headingLevelOf(styleVal);
+  if (direct != null) return direct;
+  if (styleVal != null && styles && styles.size) {
+    let st = styles.get(String(styleVal));
+    for (let hops = 0; st && hops < 12; hops++) {
+      const name = st.name ? String(st.name).trim() : '';
+      if (/^title$/i.test(name)) return 0;
+      let m = name.match(/^heading\s*([1-9])$/i);
+      if (m) return Number(m[1]) <= 7 ? Number(m[1]) : 'too-deep';
+      const alt = headingLevelOf(name.replace(/\s+/g, ' '));
+      if (alt != null) return alt;
+      if (st.outlineLvl != null) return levelOfOutline(st.outlineLvl);
+      st = st.basedOn ? styles.get(st.basedOn) : null;
+    }
+  }
+  return paraOutlineLvl != null ? levelOfOutline(paraOutlineLvl) : null;
 }
 
 /** נתיב מדיה מ-target של relationship: target יחסי ל-word/ או אבסולוטי בחבילה. */
@@ -12321,14 +13594,17 @@ function convert(docXml, fnXml, opts) {
 
   // 2) המרת הפסקאות — הערות וורד מוכנסות **במקום ההפניה** (בסדר הופעתן): footnotes→[...]
   const lines = [];
-  let headings = 0, paragraphs = 0, footnotes = 0, skipped = 0;
+  let headings = 0, paragraphs = 0, footnotes = 0, skipped = 0, tooDeep = 0;
+  const styleMap = opts && opts.styles instanceof Map ? opts.styles : new Map();
   const evs = docRes.events;
   for (let i = 0; i < evs.length; i++) {
     const ev = evs[i];
     if (ev.type !== 'start' || ev.tag !== 'w:p') continue;
     const paraEnd = paraEndIndex(evs, i);
-    const { styleVal, seq } = paraParts(evs, i, paraEnd, !!imgCtx);
-    const lvl = headingLevelOf(styleVal);
+    const { styleVal, outlineLvl, seq } = paraParts(evs, i, paraEnd, !!imgCtx);
+    // **F-01 / C-7:** מזהה הסגנון, שמו ורמת המתאר (styles.xml) — גם בוורד בעברית
+    let lvl = headingLevelForPara(styleVal, outlineLvl, styleMap);
+    if (lvl === 'too-deep') { tooDeep++; lvl = null; }
     // בניית השורה: רצף מסודר של טקסט, הפניות ותמונות — ההערה/התמונה נכנסת במקומה (לא בסוף)
     let flat = '';
     const refIds = [];
@@ -12362,7 +13638,7 @@ function convert(docXml, fnXml, opts) {
     }
     lines.push(line);
   }
-  const stats = { headings, paragraphs, footnotes, skipped, footnoteDefs: fnStats, warnings };
+  const stats = { headings, paragraphs, footnotes, skipped, footnoteDefs: fnStats, warnings, headingsTooDeep: tooDeep };
   if (imgCtx) stats.images = imgCtx.imageStats;
   return {
     ok: true,
@@ -12389,7 +13665,7 @@ function paraEndIndex(evs, startIdx) {
 function paraParts(evs, startIdx, endIdx, withImages) {
   const d0 = evs[startIdx].depth;
   void d0;
-  const out = { styleVal: null, seq: [] };
+  const out = { styleVal: null, outlineLvl: null, seq: [] };
   let inR = false, inT = false;
   let i = startIdx + 1;
   while (i <= endIdx) {
@@ -12408,6 +13684,10 @@ function paraParts(evs, startIdx, endIdx, withImages) {
       if (ev.tag === 'w:t' && inR) inT = true;
       if (ev.tag === 'w:pStyle' && ev.attrs && ev.attrs['w:val'] != null) {
         out.styleVal = String(ev.attrs['w:val']);
+      }
+      // **F-01 / C-7:** רמת מתאר ישירה (w:pPr/w:outlineLvl) — כמו בחלונית הניווט של וורד
+      if (ev.tag === 'w:outlineLvl' && !inR && ev.attrs && /^\d+$/.test(String(ev.attrs['w:val']))) {
+        out.outlineLvl = Number(ev.attrs['w:val']);
       }
       if (ev.tag === 'w:footnoteReference' && inR) {
         out.seq.push({ kind: 'ref', id: ev.attrs && ev.attrs['w:id'] != null ? String(ev.attrs['w:id']) : null });
@@ -12484,7 +13764,8 @@ function importDocx(bytes, fileName) {
   }
   const zip = readZip(bytes);
   if (!zip.ok) {
-    return { ok: false, text: '', stats: {}, assets: [], message: `פורמט לא נתמך: «${name}» אינו ארכיון תקין (${zip.error}). הקובץ לא נטען.` };
+    // **F-04:** תיאור עברי במקום הקוד הטכני (הקוד נשאר בשדה error לאבחון)
+    return { ok: false, error: `zip:${zip.error}`, text: '', stats: {}, assets: [], message: `לא ניתן לפתוח את «${name}»: ${zipErrorHe(zip.error)}. הקובץ לא נטען.` };
   }
   if (zip.denied.length) {
     // רשומות מסוכנות נדחו — מדווח; לא חוסם אם המסמך עצמו תקין (path traversal לא מגיע לדיסק)
@@ -12512,7 +13793,10 @@ function importDocx(bytes, fileName) {
       return usableWidthPxOf(pre);
     } catch (e) { return null; }
   })();
-  const res = convert(docXml, fn ? utf8Decode(fn.data) : null, { rels, media, usablePx });
+  // **F-01 / C-7:** מפת הסגנונות (styleId → שם/רמת מתאר) — מיפוי כותרות גם בוורד בעברית
+  const stylesEntry = zip.entries.find(e => e.name === 'word/styles.xml');
+  const styles = parseStyles(stylesEntry ? utf8Decode(stylesEntry.data) : null);
+  const res = convert(docXml, fn ? utf8Decode(fn.data) : null, { rels, media, usablePx, styles });
   if (!res.ok) {
     if (res.error === 'not-wordml') {
       return { ok: false, text: '', stats: {}, assets: [], message: `פורמט לא נתמך: «${name}» אינו מסמך Word תקין (document.xml אינו WordML). הקובץ לא נטען.` };
@@ -12523,6 +13807,10 @@ function importDocx(bytes, fileName) {
   const truncWarn = (res.stats && res.stats.warnings && res.stats.warnings.length)
     ? `  ⚠ אזהרה: הקובץ קטוע — ייתכן שתוכן בסופו אבד (${res.stats.warnings.join(', ')}).`
     : '';
+  // **F-01 / C-7:** כותרות ברמה 8–9 — המנוע תומך ברמות 0–7; נכנסות כפסקה רגילה, מוצהר
+  const deepWarn = res.stats.headingsTooDeep
+    ? `  ⚠ ${res.stats.headingsTooDeep} כותרות ברמה 8–9 נכנסו כפסקאות רגילות (המנוע תומך ברמות 0–7).`
+    : '';
   const imgs = res.stats.images;
   const imgSummary = imgs
     ? (imgs.embedded ? `, ${imgs.embedded} תמונות שולבו (גודל יחסי לטור המקור)` : '')
@@ -12532,11 +13820,11 @@ function importDocx(bytes, fileName) {
     text: res.text,
     stats: res.stats,
     assets: res.assets,
-    message: `הקובץ «${name}» נטען: ${res.stats.headings} כותרות, ${res.stats.paragraphs} פסקאות, ${res.stats.footnotes} הערות Word הומרו להערות סוגריים${imgSummary}.${truncWarn}${imageWarningsText(imgs)}`
+    message: `הקובץ «${name}» נטען: ${res.stats.headings} כותרות, ${res.stats.paragraphs} פסקאות, ${res.stats.footnotes} הערות Word הומרו להערות סוגריים${imgSummary}.${truncWarn}${deepWarn}${imageWarningsText(imgs)}`
   };
 }
 
-module.exports = { importDocx, convert, headingLevelOf };
+module.exports = { importDocx, convert, headingLevelOf, headingLevelForPara, parseStyles };
 
 };
 __modules["src/engine/import/zip-reader.js"] = function (require, module, exports) {
@@ -12583,6 +13871,22 @@ function utf8Decode(bytes) {
 const zlib = (() => {
   try { return require('zlib'); } catch (e) { return null; } // בדפדפן אין zlib — מנפח טהור
 })();
+
+/**
+ * **F-04 (פצצת ZIP — השלמת S6.0/R9):** תקרת פריסה לרשומה אחת (64MB). נאכפת
+ * **לפני** הניפוח (הגודל המוצהר במדריך המרכזי) ו**בזמן** הניפוח (zlib:
+ * maxOutputLength; המנפח הטהור: עצירה בחריגה) — לא אחריו. בעבר הרשומה נופחה
+ * עד סופה ורק אז נבדקה: 1MB דחוס → 1GB אפסים → ~2GB זיכרון ב-Node, וב-Worker
+ * של הדפדפן מערך JS של מיליארד איברים (קריסת הלשונית/ה-Worker).
+ */
+const MAX_ENTRY_BYTES = 64 * 1024 * 1024;
+
+/** שגיאת חריגת פלט מסומנת — readZip ממפה אותה ל-entry-too-large. */
+function outputTooLarge() {
+  const e = new Error('deflate: output-too-large');
+  e.code = 'output-too-large';
+  return e;
+}
 
 // =====================================================================
 // מנפח raw-DEFLATE טהור (BTYPE 00/01/10) — גיבוי לסביבות בלי zlib (דפדפן).
@@ -12652,11 +13956,27 @@ function fixedLitHuff() {
 }
 function fixedDistHuff() { return buildHuffman(new Array(30).fill(5)); }
 
-/** מנפח raw DEFLATE טהור. הפלט כולו במערך אחד עד הסוף (backref ≤32K תקין תמיד). @returns {Uint8Array} */
-function inflateRawPure(buf, startByte = 0, expectedSize = -1) {
+/** מנפח raw DEFLATE טהור. הפלט כולו במאגר אחד עד הסוף (backref ≤32K תקין תמיד).
+ * **F-04:** maxOut ≥ 0 — תקרת פלט; חריגה ⇒ שגיאה מסומנת (output-too-large) לפני
+ * שהמאגר גדל מעבר לתקרה. ברירת המחדל (-1) — ללא תקרה (התנהגות קודמת).
+ * **F-04 (זיכרון):** המאגר הוא Uint8Array שמוכפל לפי הצורך — בעבר מערך JS של
+ * מספרים (8 בתים לבית פלט ועוד העתקות הגדילה: 64MB פלט ⇒ ~1.4GB זיכרון).
+ * @returns {Uint8Array} */
+function inflateRawPure(buf, startByte = 0, expectedSize = -1, maxOut = -1) {
   const br = new BitReader(buf, startByte);
-  const out = [];
-  const pushByte = (b) => { out.push(b); };
+  let out = new Uint8Array(expectedSize > 0 ? expectedSize : Math.max(1024, Math.min(buf.length * 4, 16 * 1024 * 1024)));
+  let outLen = 0;
+  /** מקום ל-n בתים נוספים: אכיפת התקרה, ואז הכפלת המאגר לפי הצורך. */
+  const ensure = (n) => {
+    const want = outLen + n;
+    if (maxOut >= 0 && want > maxOut) throw outputTooLarge();
+    if (want <= out.length) return;
+    let cap = out.length * 2;
+    while (cap < want) cap *= 2;
+    const grown = new Uint8Array(cap);
+    grown.set(out.subarray(0, outLen));
+    out = grown;
+  };
 
   for (;;) {
     const final = br.read(1);
@@ -12670,7 +13990,9 @@ function inflateRawPure(buf, startByte = 0, expectedSize = -1) {
       if ((len ^ 0xFFFF) !== nlen) throw new Error('deflate: stored-nlen-mismatch');
       const dataStart = lenPos + 4;
       if (dataStart + len > buf.length) throw new Error('deflate: stored-oob');
-      for (let i = 0; i < len; i++) pushByte(buf[dataStart + i]);
+      ensure(len);
+      out.set(buf.subarray ? buf.subarray(dataStart, dataStart + len) : buf.slice(dataStart, dataStart + len), outLen);
+      outLen += len;
       br.pos = (dataStart + len) << 3;
     } else if (btype === 1 || btype === 2) {
       let litHuff, distHuff;
@@ -12701,7 +14023,8 @@ function inflateRawPure(buf, startByte = 0, expectedSize = -1) {
       for (;;) {
         const sym = decodeSymbol(br, litHuff);
         if (sym < 256) {
-          pushByte(sym);
+          ensure(1);
+          out[outLen++] = sym;
         } else if (sym === 256) {
           break;
         } else {
@@ -12711,27 +14034,36 @@ function inflateRawPure(buf, startByte = 0, expectedSize = -1) {
           const dsym = decodeSymbol(br, distHuff);
           if (dsym >= DIST_BASE.length) throw new Error('deflate: bad-dist-symbol');
           const dist = DIST_BASE[dsym] + (DIST_EXTRA[dsym] ? br.read(DIST_EXTRA[dsym]) : 0);
-          if (dist > out.length) throw new Error('deflate: dist-too-far');
-          const srcPos = out.length - dist;
-          for (let i = 0; i < len; i++) pushByte(out[srcPos + i]);
+          if (dist > outLen) throw new Error('deflate: dist-too-far');
+          ensure(len);
+          // העתקה קדימה בית־בית — חפיפה (dist < len) חוזרת על הדפוס, כמו ב-DEFLATE
+          let src = outLen - dist;
+          for (let i = 0; i < len; i++) out[outLen++] = out[src++];
         }
       }
     } else {
       throw new Error('deflate: bad-btype');
     }
     if (final) break;
-    if (expectedSize >= 0 && out.length >= expectedSize) break;
+    if (expectedSize >= 0 && outLen >= expectedSize) break;
   }
-  return Uint8Array.from(out);
+  return out.slice(0, outLen);
 }
 
-/** מנפח: zlib אם קיים (Node), אחרת המנפח הטהור (דפדפן). @returns {Uint8Array} */
-function inflateRaw(data) {
+/** מנפח: zlib אם קיים (Node), אחרת המנפח הטהור (דפדפן). @returns {Uint8Array}
+ * **F-04:** maxOut ≥ 0 — תקרת פלט בזמן הניפוח בשני הנתיבים (zlib: maxOutputLength,
+ * שגיאת ERR_BUFFER_TOO_LARGE מתורגמת לאותה שגיאה מסומנת של המנפח הטהור). */
+function inflateRaw(data, maxOut = -1) {
   if (zlib) {
-    const out = zlib.inflateRawSync(data); // Node: מחזיר Buffer (Uint8Array) — זהה פונקציונלית
-    return out;
+    if (!(maxOut >= 0)) return zlib.inflateRawSync(data); // Node: מחזיר Buffer (Uint8Array) — זהה פונקציונלית
+    try {
+      return zlib.inflateRawSync(data, { maxOutputLength: maxOut });
+    } catch (e) {
+      if (e && (e.code === 'ERR_BUFFER_TOO_LARGE' || e instanceof RangeError)) throw outputTooLarge();
+      throw e;
+    }
   }
-  return inflateRawPure(data, 0, -1);
+  return inflateRawPure(data, 0, -1, maxOut);
 }
 
 /** CRC32 של ZIP — לאימות שלמות רשומות (optional check; לא חוסם). */
@@ -12808,19 +14140,25 @@ function readZip(bytes) {
     if (dataStart + compSize > buf.length) {
       return { ok: false, entries, denied, error: `truncated-entry:${name}` };
     }
+    // **F-04:** גודל מוצהר מעל התקרה — דחייה לפני כל הקצאה (רשומת ZIP64
+    // מצהירה 0xFFFFFFFF ⇒ נדחית כאן; הקורא ממילא אינו תומך ב-ZIP64).
+    if (u32le(buf, p + 24) > MAX_ENTRY_BYTES || (method === 0 && compSize > MAX_ENTRY_BYTES)) {
+      return { ok: false, entries, denied, error: `entry-too-large:${name}` };
+    }
     const raw = u8sub(buf, dataStart, dataStart + compSize);
     let data;
     try {
       if (method === 0) data = Uint8Array.from(raw);
-      else if (method === 8) data = inflateRaw(raw);
+      else if (method === 8) data = inflateRaw(raw, MAX_ENTRY_BYTES); // **F-04:** תקרה בזמן הניפוח (גודל מוצהר עלול לשקר)
       else return { ok: false, entries, denied, error: `unsupported-method:${method}:${name}` };
     } catch (e) {
+      if (e && e.code === 'output-too-large') return { ok: false, entries, denied, error: `entry-too-large:${name}` };
       return { ok: false, entries, denied, error: `inflate-failed:${name}` };
     }
-    // **S6.0 (R9 — פצצת ZIP):** תקרת פריסה לרשומה (64MB) — מנע הקפאת
-    // לשונית של 42KB→4GB; ו-CRC מהמדריך המרכזי נשמר לאימות (verifyCrc
-    // היה מת — storedCrc מעולם לא אוכלס).
-    if (data.length > 64 * 1024 * 1024) {
+    // **S6.0 (R9 — פצצת ZIP):** תקרת פריסה לרשומה (64MB); ו-CRC מהמדריך
+    // המרכזי נשמר לאימות (verifyCrc היה מת — storedCrc מעולם לא אוכלס).
+    // **F-04:** הבדיקה כאן היא רשת ביטחון בלבד — האכיפה עצמה קודמת לניפוח ובתוכו.
+    if (data.length > MAX_ENTRY_BYTES) {
       return { ok: false, entries, denied, error: `entry-too-large:${name}` };
     }
     const entry = { name, data, method, size: data.length, storedCrc: u32le(buf, p + 16) };
@@ -12838,7 +14176,34 @@ function verifyCrc(entry) {
   return crc32(entry.data) === entry.storedCrc;
 }
 
-module.exports = { readZip, safeName, crc32, verifyCrc, inflateRaw, inflateRawPure, utf8Decode };
+/**
+ * **F-04 (קלט פגום — הודעה בעברית):** תיאור עברי לקוד השגיאה של readZip —
+ * מקור יחיד לכל צרכן (פתיחת פרויקט ZIP, ייבוא DOCX). שם הרשומה, כשיש,
+ * מצוטט כפי שהוא (מזהה טכני — עוזר לאתר את הקובץ הבעייתי בחבילה).
+ * @param {string} code — למשל 'truncated-entry:document.txt'
+ * @returns {string}
+ */
+function zipErrorHe(code) {
+  const c = String(code || '');
+  const at = c.indexOf(':');
+  const kind = (at >= 0 ? c.slice(0, at) : c).replace(/@\d+$/, '');
+  let entry = at >= 0 ? c.slice(at + 1) : '';
+  if (kind === 'unsupported-method') entry = entry.replace(/^\d+:/, '');
+  const inEntry = entry ? ` (ברשומה «${entry}»)` : '';
+  switch (kind) {
+    case 'not-a-zip': return 'הקובץ אינו ארכיון ZIP, או שהוא קטוע';
+    case 'bad-central-directory':
+    case 'bad-local-header':
+    case 'truncated-entry': return `הארכיון פגום או קטוע${inEntry}`;
+    case 'crc-mismatch':
+    case 'inflate-failed': return `נתוני הארכיון משובשים${inEntry}`;
+    case 'unsupported-method': return `שיטת הדחיסה אינה נתמכת${inEntry}`;
+    case 'entry-too-large': return `קובץ בתוך הארכיון גדול מ-${MAX_ENTRY_BYTES / (1024 * 1024)}MB${inEntry}`;
+    default: return `הארכיון אינו קריא${c ? ` (${c})` : ''}`;
+  }
+}
+
+module.exports = { readZip, safeName, crc32, verifyCrc, inflateRaw, inflateRawPure, utf8Decode, zipErrorHe, MAX_ENTRY_BYTES };
 
 };
 __modules["src/engine/import/xml-lite.js"] = function (require, module, exports) {
@@ -13049,6 +14414,7 @@ __modules["src/ui/preview-tab.js"] = function (require, module, exports) {
  */
 
 const { renderModelPage } = require('../engine/output/pagemodel-dom-renderer');
+const { createUiIcon } = require('./appearance-manager');
 
 /** פענוח מספר עברי (גימטריה) — עבור "קפיצה לפי מספר עברי". */
 const GEMATRIA = { 'א': 1, 'ב': 2, 'ג': 3, 'ד': 4, 'ה': 5, 'ו': 6, 'ז': 7, 'ח': 8, 'ט': 9,
@@ -13087,9 +14453,22 @@ function buildPreviewTab(doc, opts) {
   root.setAttribute('role', 'tabpanel');
   root.dataset.tab = 'preview';
 
-  // ---- סרגל כלים ----
+  // ---- סרגל כלים (מחולק ל-3 קבוצות: תצוגה וזום | ניווט | ייצוא) ----
   const bar = doc.createElement('div');
   bar.className = 'preview-bar';
+
+  // **D-186:** הכיתוב ירד מהכפתורים — הסמל בלבד + טוליפ (title) בריחוף.
+  // setBtnContent(btn, icon, '') — אייקון בלבד; text שאינו ריק עדיין נתמך.
+  function setBtnContent(btn, iconName, text) {
+    btn.textContent = '';
+    if (iconName) btn.appendChild(createUiIcon(doc, iconName, 14));
+    if (text) {
+      const span = doc.createElement('span');
+      span.className = 'btn-label';
+      span.textContent = text;
+      btn.appendChild(span);
+    }
+  }
 
   // **D-04 (U-11/D-124ד/D-158): תצוגת כפולה לפי כיוון כריכה עברי.**
   // כמו ספר עברי כרוך (כריכה מימין): עמודים אי-זוגיים בצד **שמאל**, זוגיים
@@ -13099,48 +14478,68 @@ function buildPreviewTab(doc, opts) {
   // מצב ממשק בלבד (כמו גלילה אנכית/אופקית) — אינו נוגע למנוע/לייצוא.
   let spread = false;
   const spreadBtn = doc.createElement('button');
-  spreadBtn.type = 'button'; spreadBtn.className = 'btn btn--toggle';
-  spreadBtn.textContent = '📖 כפולה';
+  spreadBtn.type = 'button'; spreadBtn.className = 'btn btn--toggle btn--icon';
+  setBtnContent(spreadBtn, 'spread', '');
   spreadBtn.setAttribute('aria-label', 'תצוגת כפולה — ספר פתוח, אי-זוגיים משמאל');
+  spreadBtn.setAttribute('aria-pressed', 'false');
+  spreadBtn.title = 'תצוגת כפולה — ספר פתוח (לחץ לעמודים בודדים)';
   spreadBtn.addEventListener('click', () => {
     spread = !spread;
     canvas.classList.toggle('canvas--spread', spread);
-    spreadBtn.textContent = spread ? '📄 בודדים' : '📖 כפולה';
+    spreadBtn.classList.toggle('active', spread);
+    spreadBtn.setAttribute('aria-pressed', spread ? 'true' : 'false');
+    setBtnContent(spreadBtn, spread ? 'singlePage' : 'spread', '');
+    spreadBtn.title = spread ? 'עמודים בודדים (לחץ לתצוגת כפולה)' : 'תצוגת כפולה — ספר פתוח (לחץ לעמודים בודדים)';
     if (spread && horizontal) { // המצבים מוכרים הדדית — הכפולה היא אנכית
       horizontal = false;
       canvas.classList.remove('canvas--horizontal');
-      scrollMode.textContent = '↕ גלילה אנכית';
+      scrollMode.classList.remove('active');
+      scrollMode.setAttribute('aria-pressed', 'false');
+      setBtnContent(scrollMode, 'scrollV', '');
+      scrollMode.title = 'גלילה אנכית (לחץ לגלילה אופקית)';
     }
     onVirtualScroll(); // חישוב טווח הרינדור מחדש לפריסה החדשה
   });
 
   const scrollMode = doc.createElement('button');
-  scrollMode.type = 'button'; scrollMode.className = 'btn btn--toggle';
-  scrollMode.textContent = '↕ גלילה אנכית';
+  scrollMode.type = 'button'; scrollMode.className = 'btn btn--toggle btn--icon';
+  setBtnContent(scrollMode, 'scrollV', '');
   scrollMode.setAttribute('aria-label', 'החלף מצב גלילה (אנכית/אופקית)');
+  scrollMode.setAttribute('aria-pressed', 'false');
+  scrollMode.title = 'גלילה אנכית (לחץ לגלילה אופקית)';
   let horizontal = false;
   scrollMode.addEventListener('click', () => {
     horizontal = !horizontal;
     canvas.classList.toggle('canvas--horizontal', horizontal);
-    scrollMode.textContent = horizontal ? '↔ גלילה אופקית' : '↕ גלילה אנכית';
+    scrollMode.classList.toggle('active', horizontal);
+    scrollMode.setAttribute('aria-pressed', horizontal ? 'true' : 'false');
+    setBtnContent(scrollMode, horizontal ? 'scrollH' : 'scrollV', '');
+    scrollMode.title = horizontal ? 'גלילה אופקית (לחץ לגלילה אנכית)' : 'גלילה אנכית (לחץ לגלילה אופקית)';
     if (horizontal && spread) { // אופקי מכבה כפולה — המצבים מוכרים הדדית
       spread = false;
       canvas.classList.remove('canvas--spread');
-      spreadBtn.textContent = '📖 כפולה';
+      spreadBtn.classList.remove('active');
+      spreadBtn.setAttribute('aria-pressed', 'false');
+      setBtnContent(spreadBtn, 'spread', '');
+      spreadBtn.title = 'תצוגת כפולה — ספר פתוח (לחץ לעמודים בודדים)';
     }
   });
 
   const zoomOut = doc.createElement('button');
-  zoomOut.type = 'button'; zoomOut.className = 'btn btn--icon'; zoomOut.textContent = '➖';
+  zoomOut.type = 'button'; zoomOut.className = 'btn btn--icon';
+  setBtnContent(zoomOut, 'zoomOut', '');
   zoomOut.setAttribute('aria-label', 'הקטן תצוגה');
   const zoomPct = doc.createElement('span');
   zoomPct.className = 'zoom-pct'; zoomPct.textContent = '100%';
   const zoomIn = doc.createElement('button');
-  zoomIn.type = 'button'; zoomIn.className = 'btn btn--icon'; zoomIn.textContent = '➕';
+  zoomIn.type = 'button'; zoomIn.className = 'btn btn--icon';
+  setBtnContent(zoomIn, 'zoomIn', '');
   zoomIn.setAttribute('aria-label', 'הגדל תצוגה');
   const zoomFit = doc.createElement('button');
-  zoomFit.type = 'button'; zoomFit.className = 'btn'; zoomFit.textContent = '⟷ התאם לרוחב';
+  zoomFit.type = 'button'; zoomFit.className = 'btn btn--icon';
+  setBtnContent(zoomFit, 'fitWidth', '');
   zoomFit.setAttribute('aria-label', 'התאם תצוגה לרוחב החלון');
+  zoomFit.title = 'התאם לרוחב';
 
   const jumpInput = doc.createElement('input');
   jumpInput.setAttribute('type', 'text');
@@ -13148,8 +14547,10 @@ function buildPreviewTab(doc, opts) {
   jumpInput.setAttribute('aria-label', 'קפיצה לעמוד לפי מספר עברי');
   jumpInput.className = 'jump-input';
   const jumpBtn = doc.createElement('button');
-  jumpBtn.type = 'button'; jumpBtn.className = 'btn'; jumpBtn.textContent = '➜ עבור';
+  jumpBtn.type = 'button'; jumpBtn.className = 'btn btn--icon';
+  setBtnContent(jumpBtn, 'jump', '');
   jumpBtn.setAttribute('aria-label', 'עבור לעמוד');
+  jumpBtn.title = 'עבור לעמוד (לפי מספר עברי או רגיל)';
 
   const pageIndicator = doc.createElement('span');
   pageIndicator.className = 'page-indicator';
@@ -13163,10 +14564,15 @@ function buildPreviewTab(doc, opts) {
   exportBar.className = 'export-bar';
   exportBar.setAttribute('role', 'group');
   exportBar.setAttribute('aria-label', 'ייצוא מסמך');
-  const mkExport = (id, label, aria) => {
+  const mkExport = (id, iconName, label, aria) => {
+    // **D-186:** אייקון בלבד — הכיתוב (label) עבר לטוליפ לצד ההסבר המלא (aria).
     const b = doc.createElement('button');
-    b.type = 'button'; b.className = 'btn btn--ghost'; b.textContent = label;
+    b.type = 'button';
+    b.className = (id === 'pdf' ? 'btn btn--export-primary' : 'btn btn--ghost') + ' btn--icon';
+    b.dataset.exportKind = id;
+    setBtnContent(b, iconName, '');
     b.setAttribute('aria-label', aria);
+    b.title = `${label} — ${aria}`;
     b.addEventListener('click', () => opts.onExport && opts.onExport(id));
     exportBtns.push(b);
     return b;
@@ -13177,13 +14583,43 @@ function buildPreviewTab(doc, opts) {
   function setExportBusy(busy) {
     for (const b of exportBtns) b.disabled = !!busy;
   }
-  exportBar.appendChild(mkExport('html', '🌐 HTML עצמאי', 'ייצוא HTML עצמאי חד־קובץ'));
-  exportBar.appendChild(mkExport('pdf', '📄 PDF', 'ייצוא PDF עם טקסט נבחר, סימניות וקישורי תוכן'));
-  exportBar.appendChild(mkExport('zip', '🗜 חבילת פרויקט', 'ייצוא חבילת פרויקט ZIP (מסמך+הגדרות+הרחבות)'));
+  exportBar.appendChild(mkExport('html', 'html', 'HTML עצמאי', 'ייצוא HTML עצמאי חד־קובץ'));
+  exportBar.appendChild(mkExport('pdf', 'pdf', 'PDF', 'ייצוא PDF עם טקסט נבחר, סימניות וקישורי תוכן'));
+  exportBar.appendChild(mkExport('zip', 'zip', 'חבילת פרויקט', 'ייצוא חבילת פרויקט ZIP (מסמך+הגדרות+הרחבות)'));
 
-  bar.appendChild(scrollMode); bar.appendChild(spreadBtn); bar.appendChild(zoomOut); bar.appendChild(zoomPct); bar.appendChild(zoomIn); bar.appendChild(zoomFit);
-  bar.appendChild(jumpInput); bar.appendChild(jumpBtn); bar.appendChild(pageIndicator);
-  bar.appendChild(exportBar);
+  // **D-186 (פירוק השורה העליונה):** כפתור ⚡ «עדקן ועמד מחדש» עבר מהבר
+  // העליון לקצה הימני של השורה המרחפת — הקבוצה הראשונה ב-RTL.
+  const groupBolt = doc.createElement('div');
+  groupBolt.className = 'preview-bar-group preview-bar-group--bolt';
+  if (opts.retypesetButton) {
+    opts.retypesetButton.classList.add('preview-bolt');
+    groupBolt.appendChild(opts.retypesetButton);
+  }
+
+  const groupView = doc.createElement('div');
+  groupView.className = 'preview-bar-group preview-bar-group--view';
+  groupView.setAttribute('role', 'group');
+  groupView.setAttribute('aria-label', 'תצוגה וזום');
+  const sepZoom = doc.createElement('span');
+  sepZoom.className = 'preview-bar-sep';
+  sepZoom.setAttribute('aria-hidden', 'true');
+  groupView.appendChild(scrollMode); groupView.appendChild(spreadBtn); groupView.appendChild(sepZoom);
+  groupView.appendChild(zoomOut); groupView.appendChild(zoomPct); groupView.appendChild(zoomIn); groupView.appendChild(zoomFit);
+
+  const groupNav = doc.createElement('div');
+  groupNav.className = 'preview-bar-group preview-bar-group--nav';
+  groupNav.setAttribute('role', 'group');
+  groupNav.setAttribute('aria-label', 'ניווט עמודים');
+  groupNav.appendChild(jumpInput); groupNav.appendChild(jumpBtn); groupNav.appendChild(pageIndicator);
+
+  const groupExport = doc.createElement('div');
+  groupExport.className = 'preview-bar-group preview-bar-group--export';
+  groupExport.appendChild(exportBar);
+
+  bar.appendChild(groupBolt); // **D-186:** ⚡ בקצה הימני של השורה המרחפת
+  bar.appendChild(groupView);
+  bar.appendChild(groupNav);
+  bar.appendChild(groupExport);
   root.appendChild(bar);
 
   // ---- קנבס העמודים (רקע כהה) ----
@@ -13605,11 +15041,13 @@ function buildPreviewTab(doc, opts) {
     pageIndicator.textContent = virtual.pages.length
       ? `עמוד 1 מתוך ${virtual.pages.length}${virtual.on ? ' (תצוגת חלון)' : ''}` : 'אין עמודים';
     if (keepView) {
-      // **S5.2 (7):** שחזור הזום והיעד שנשמרו לפני פינוי הקנבס (scrollToPage
-      // מעדכן גם את מחוון העמוד); רק מסמך חדש באמת מאפס ל-100% ולראש.
+      // **S5.2 (7) + D-184:** שחזור הזום והיעד שנשמרו לפני פינוי הקנבס (scrollToPage
+      // מעדכן גם את מחוון העמוד; קיטום לטווח העמודים החדש אם המסמך התקצר);
+      // רק מסמך חדש באמת מאפס ל-100% ולראש.
       setZoom(prevZoom != null ? prevZoom : 100);
-      if (anchor != null && anchor <= virtual.pages.length - 1) scrollToPage(anchor);
+      if (anchor != null && virtual.pages.length > 0) scrollToPage(Math.min(anchor, virtual.pages.length - 1));
     } else {
+      lastScrollTarget = null;
       setZoom(100);
     }
   }
@@ -13925,6 +15363,13 @@ function appendShapedWord(span, wd, ml, doc, sctx) {
         const s6 = Math.round(scale * 1e6) / 1e6;
         path.setAttribute('transform', `translate(${px2(originX)} ${px2(originY)}) scale(${s6} ${-s6})`);
         path.setAttribute('fill', 'currentColor'); // צבע המילה מה-CSS של ה-span
+        if (wd.bold || ml.bold) {
+          const boldSizePt = wd.sizePt != null ? wd.sizePt : (ml.sizePt != null ? ml.sizePt : 12);
+          path.setAttribute('stroke', 'currentColor');
+          path.setAttribute('stroke-width', String(px2(boldSizePt * 0.025 * PT_TO_PX)));
+          path.setAttribute('stroke-linejoin', 'round');
+          path.setAttribute('vector-effect', 'non-scaling-stroke');
+        }
         svg.appendChild(path);
         painted++;
       }
@@ -14000,11 +15445,15 @@ function renderModelLine(ml, doc, relX, relY, sctx) {
     span.style.position = 'absolute';
     span.style.left = `${px2(wd.x - ml.x)}px`;
     span.style.top = '0';
-    // **D-02 (N-6):** סמן בכתב עילי — אותה הגבהה כמו ב-PDF (בסיס המילה מעל בסיס השורה).
-    // נתיב הגליפים (wd.sg) כבר קורא את baselineY של המילה.
-    if (wd.mk && !wd.sg && wd.baselineY != null && ml.baselineY != null) span.style.top = `${px2(wd.baselineY - ml.baselineY)}px`;
+    // **D-02 (N-6) + D-173:** סמן בכתב עילי או מילת חלון עם יישור בסיס מותאם
+    // (first-word-align-cap-top=false) — נתיב הגליפים (wd.sg) כבר קורא את baselineY של המילה.
+    if (!wd.sg && wd.baselineY != null && ml.baselineY != null) {
+      if (wd.mk) span.style.top = `${px2(wd.baselineY - ml.baselineY)}px`;
+      else if (wd.fontKey === 'window' && wd.baselineY !== ml.baselineY + 2) span.style.top = `${px2(wd.baselineY - ml.baselineY)}px`;
+    }
     span.style.whiteSpace = 'pre';
     if (wd.sizePt != null) span.style.fontSize = `${px2(wd.sizePt * PT_TO_PX)}px`;
+    if (wd.bold) span.style.fontWeight = '700';
     const fam = familyOf(wd.fontKey);
     if (fam) span.style.fontFamily = fam;
     const col = nonBlack(wd.color);
@@ -17604,7 +19053,18 @@ function resolveFontForGrapheme(alias, requiredCodePoints, opts = {}) {
   // (font-unavailable-for-grapheme) — לא נפילה שקטה ולא השלמה חלקית.
   {
     const triedFontIds = new Set(fallbackChain.filter((e) => e.fontId != null).map((e) => String(e.fontId)));
-    for (const [sweepFontId, record] of _fonts) {
+    // **D-176 (LATIN-FALLBACK-DIV-01):** סריקת הרישום חייבת להיות בלתי-תלויה
+    // בסדר הטעינה (Node מול דפדפן) ובסדר הכינויים — מיון דטרמיניסטי לפי
+    // content-hash של הבתים (sourceHash) ושובר-שוויון לפי fontId (קוד-פוינט, ללא localeCompare).
+    const sortedEntries = [..._fonts.entries()].sort((a, b) => {
+      const ha = String((a[1] && a[1].sourceHash) || '');
+      const hb = String((b[1] && b[1].sourceHash) || '');
+      if (ha !== hb) return ha < hb ? -1 : 1;
+      const ia = String(a[0]);
+      const ib = String(b[0]);
+      return ia < ib ? -1 : (ia > ib ? 1 : 0);
+    });
+    for (const [sweepFontId, record] of sortedEntries) {
       if (triedFontIds.has(String(sweepFontId))) continue;
       const cmap = record.font && record.font.charToGlyph;
       const missing = codePoints.filter((codePoint) => {
@@ -18904,6 +20364,11 @@ module.exports = { buildShaarBlocks, shaarBoxOf, shaarIdOf, shaarFontOf, crownSv
 };
 __modules["src/ui/testing-tab.js"] = function (require, module, exports) {
 // src/ui/testing-tab.js — לשונית הבדיקה (REQ-UI-06: ממצאים, trace, כיסוי, highlightIssue)
+// **E-02 (01.12, V18/U-7):** סינון לפי סוג, מיון בלחיצה על כותרות העמודות
+// (עמוד/סוג/חומרה/מצב), עמודת חומרה עם צבע, מקור ממצא (מנוע/פלט), מעקב לפי פרק
+// וייצוא HTML ממורקר של הדוח. ממצאי הפלט מחושבים מה-PageModel/עמודי התוצאה
+// ב-audit/output-findings.js — בלי להסתמך על ה-ledger בלבד.
+
 'use strict';
 
 /**
@@ -18912,7 +20377,8 @@ __modules["src/ui/testing-tab.js"] = function (require, module, exports) {
  * הממצאים בעברית מ־GEOM_KIND_NAMES (כלל 1 — מקור יחיד).
  */
 
-const { GEOM_KIND_NAMES } = require('../audit/report-schema');
+const { GEOM_KIND_NAMES, SEVERITY_HE, SEVERITY_ORDER, severityOf } = require('../audit/report-schema');
+const { analyzeOutputFindings } = require('../audit/output-findings');
 const { LIFECYCLE_STATES } = require('../engine/core/ledger');
 
 const STATUS_HE = {
@@ -18924,6 +20390,10 @@ const STATUS_HE = {
 
 const STRUCTURAL_TYPES = new Set(['shaar-main', 'shaar-sub', 'shaar-back', 'toc-general', 'toc-detail', 'custom', 'filler', 'endnotes']);
 
+const SEV_ORDER = { severe: 0, medium: 1, diagnostic: 2 };
+const sevRank = (s) => (s in SEV_ORDER ? SEV_ORDER[s] : 1);
+const sevLabel = (s) => SEVERITY_HE[s] || String(s || '');
+
 function buildTestingTab(doc, opts) {
   const root = doc.createElement('section');
   root.className = 'tab-panel';
@@ -18931,8 +20401,10 @@ function buildTestingTab(doc, opts) {
   root.dataset.tab = 'testing';
 
   let lastResult = null;
+  let pmPages = null;          // עמודי ה-PageModel (אינדקסים סופיים) — למעקב לפי פרק
+  let chapters = [];           // [{title, startPage, endPage}] — מ-E-02
 
-  // ============ סעיף 1: טבלת ממצאים ============
+  // ============ סעיף 1: טבלת ממצאים (E-02: מיון בכותרות + חומרה + מקור) ============
   const findingsSec = doc.createElement('div');
   findingsSec.className = 'testing-section';
   const findingsHead = doc.createElement('h3');
@@ -18943,25 +20415,41 @@ function buildTestingTab(doc, opts) {
   filterRow.className = 'testing-filter-row';
   const filterInput = doc.createElement('input');
   filterInput.setAttribute('type', 'search');
-  filterInput.setAttribute('placeholder', 'סינון לפי סוג/עמוד/מזהה…');
+  filterInput.setAttribute('placeholder', 'סינון חופשי לפי סוג/עמוד/מזהה…');
   filterInput.setAttribute('aria-label', 'סינון ממצאים');
-  const sortSel = doc.createElement('select');
-  sortSel.setAttribute('aria-label', 'מיון ממצאים');
-  for (const [v, l] of [['page', 'מיון לפי עמוד'], ['kind', 'מיון לפי סוג'], ['status', 'מיון לפי מצב']]) {
-    const o = doc.createElement('option');
-    o.setAttribute('value', v); o.textContent = l;
-    sortSel.appendChild(o);
-  }
-  filterRow.appendChild(filterInput); filterRow.appendChild(sortSel);
+  // **E-02 (V18):** סינון לפי סוג — רשימת כל הסוגים עם ספירות
+  const kindSel = doc.createElement('select');
+  kindSel.setAttribute('aria-label', 'סינון לפי סוג ממצא');
+  filterRow.appendChild(kindSel);
+  filterRow.appendChild(filterInput);
   findingsSec.appendChild(filterRow);
+  kindSel.addEventListener('change', renderFindings);
 
   const findingsTable = doc.createElement('table');
   findingsTable.className = 'findings-table';
   findingsTable.setAttribute('aria-label', 'טבלת ממצאים');
   const thead = doc.createElement('thead');
   const headRow = doc.createElement('tr');
-  for (const h of ['סוג', 'עמוד', 'מצב', 'מזהה']) {
-    const th = doc.createElement('th'); th.textContent = h; th.scope = 'col';
+  // **E-02 (V18):** מיון בלחיצה על כותרת העמודה — עמוד/סוג/חומרה/מצב (מתחלף בין עולה ליורד)
+  let sortKey = 'page', sortDir = 1;
+  const sortState = () => ({ key: sortKey, dir: sortDir });
+  for (const [k, h] of [['kind', 'סוג'], ['severity', 'חומרה'], ['page', 'עמוד'], ['status', 'מצב'], ['source', 'מקור'], ['id', 'מזהה']]) {
+    const th = doc.createElement('th');
+    th.textContent = h; th.scope = 'col';
+    th.dataset.sortKey = k;
+    th.setAttribute('aria-sort', (k === sortKey) ? (sortDir > 0 ? 'ascending' : 'descending') : 'none');
+    if (k !== 'source' && k !== 'id') {
+      th.className = 'th-sortable';
+      th.setAttribute('tabindex', '0');
+      th.setAttribute('role', 'button');
+      th.setAttribute('aria-label', `מיון לפי ${h}`);
+      const applySort = () => {
+        if (sortKey === k) sortDir = -sortDir; else { sortKey = k; sortDir = 1; }
+        renderFindings();
+      };
+      th.addEventListener('click', applySort);
+      th.addEventListener('keydown', (ev) => { if (ev && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); applySort(); } });
+    }
     headRow.appendChild(th);
   }
   thead.appendChild(headRow);
@@ -18973,36 +20461,84 @@ function buildTestingTab(doc, opts) {
   findingsSummary.className = 'testing-summary';
   findingsSummary.setAttribute('aria-live', 'polite');
   findingsSec.appendChild(findingsSummary);
+  const sourceNote = doc.createElement('div');
+  sourceNote.className = 'testing-summary source-note';
+  sourceNote.textContent = 'מקור «מנוע» — מה-ledger (עמודי מתכנן; עשויים לחרוק מעט מהאינדקס הסופי אחרי הכנסת שערים ותוכן-עניינים). מקור «פלט» — ניתוח עצמאי של הפלט הסופי (אינדקסים מדויקים).';
+  findingsSec.appendChild(sourceNote);
   root.appendChild(findingsSec);
 
+  // **E-02 (V18):** ייצוא HTML ממורקר של הדוח
+  const exportBtn = doc.createElement('button');
+  exportBtn.type = 'button';
+  exportBtn.className = 'btn btn--ghost';
+  exportBtn.dataset.action = 'export-findings-report';
+  exportBtn.textContent = '⬇ ייצוא דוח HTML';
+  exportBtn.setAttribute('aria-label', 'ייצוא דוח הממצאים כקובץ HTML מסומן');
+  exportBtn.addEventListener('click', exportHtmlReport);
+  findingsSec.appendChild(exportBtn);
+
   let findings = [];
-  function renderFindings() {
+  function currentFindings() {
+    const kind = kindSel.value;
     const q = (filterInput.value || '').trim().toLowerCase();
-    const sorted = findings.slice().sort((a, b) => {
-      if (sortSel.value === 'kind') return String(a.kindHe).localeCompare(String(b.kindHe), 'he');
-      if (sortSel.value === 'status') return String(a.status).localeCompare(String(b.status));
-      return (a.page != null ? a.page : -1) - (b.page != null ? b.page : -1);
-    });
+    const out = [];
+    for (const f of findings) {
+      if (kind && f.kind !== kind) continue;
+      if (q) {
+        const hay = `${f.kindHe || ''} ${f.kind} ${f.page != null ? f.page + 1 : ''} ${f.id}`.toLowerCase();
+        if (!hay.includes(q)) continue;
+      }
+      out.push(f);
+    }
+    return out;
+  }
+  function cmpFindings(a, b) {
+    let d = 0;
+    if (sortKey === 'kind') d = String(a.kindHe || a.kind).localeCompare(String(b.kindHe || b.kind), 'he');
+    else if (sortKey === 'severity') d = sevRank(a.severity) - sevRank(b.severity);
+    else if (sortKey === 'status') d = String(a.status).localeCompare(String(b.status));
+    else if (sortKey === 'id') d = String(a.id).localeCompare(String(b.id));
+    else d = (a.page != null ? a.page : -1) - (b.page != null ? b.page : -1);
+    if (d === 0) d = String(a.id).localeCompare(String(b.id));
+    return d * sortDir;
+  }
+  function renderFindings() {
+    // מחוון כיוון המיון בכותרות
+    for (const th of headRow.children) {
+      const k = th.dataset.sortKey;
+      th.setAttribute('aria-sort', (k === sortKey) ? (sortDir > 0 ? 'ascending' : 'descending') : 'none');
+      th.textContent = th.textContent.replace(/\s*[▲▼]$/, '') + (k === sortKey ? (sortDir > 0 ? ' ▲' : ' ▼') : '');
+    }
+    const shown = currentFindings().sort(cmpFindings);
     tbody.textContent = '';
-    let shown = 0;
-    for (const f of sorted) {
-      // **S5.2 (8):** החיפוש לפי מספר עמוד תואם לתצוגה (1-based) — כמו שאר הממשק
-      const hay = `${f.kindHe || ''} ${f.kind} ${f.page != null ? f.page + 1 : ''} ${f.id}`.toLowerCase();
-      if (q && !hay.includes(q)) continue;
-      shown++;
+    for (const f of shown) {
       const tr = doc.createElement('tr');
       tr.className = 'finding-row';
       tr.dataset.issueId = f.id;
       tr.setAttribute('tabindex', '0');
-      const cells = [
-        f.kindHe || GEOM_KIND_NAMES[f.kind] || f.kind,
-        f.page != null ? String(f.page + 1) : '—', // **S5.2 (8):** תצוגה 1-based — כמו ההמלצות/הפטורים/הגיליונות
-        STATUS_HE[f.status] || f.status,
-        f.id
-      ];
-      for (const c of cells) {
-        const td = doc.createElement('td'); td.textContent = c; tr.appendChild(td);
-      }
+      const tdKind = doc.createElement('td');
+      tdKind.textContent = f.kindHe || GEOM_KIND_NAMES[f.kind] || f.kind;
+      tr.appendChild(tdKind);
+      // **E-02:** חומרה עם צבע (חומור/בינוני/אבחון — מודל E-01)
+      const tdSev = doc.createElement('td');
+      const sevBadge = doc.createElement('span');
+      const sevCls = f.severity === 'severe' ? 'sev-severe' : (f.severity === 'diagnostic' ? 'sev-diagnostic' : 'sev-medium');
+      sevBadge.className = `sev-badge ${sevCls}`;
+      sevBadge.textContent = sevLabel(f.severity);
+      tdSev.appendChild(sevBadge);
+      tr.appendChild(tdSev);
+      const tdPage = doc.createElement('td');
+      tdPage.textContent = f.page != null ? String(f.page + 1) : '—'; // **S5.2 (8):** תצוגה 1-based — כמו שאר הממשק
+      tr.appendChild(tdPage);
+      const tdStatus = doc.createElement('td');
+      tdStatus.textContent = STATUS_HE[f.status] || f.status || '—';
+      tr.appendChild(tdStatus);
+      const tdSrc = doc.createElement('td');
+      tdSrc.textContent = f.source === 'output' ? 'פלט' : 'מנוע';
+      tr.appendChild(tdSrc);
+      const tdId = doc.createElement('td');
+      tdId.textContent = f.id;
+      tr.appendChild(tdId);
       // **כלל 2:** כל נתיב פעלה → אותה פונקציית הפעלה אחידה
       tr.addEventListener('click', () => opts.onActivateFinding && opts.onActivateFinding(f));
       tr.addEventListener('keydown', (ev) => {
@@ -19010,10 +20546,78 @@ function buildTestingTab(doc, opts) {
       });
       tbody.appendChild(tr);
     }
-    findingsSummary.textContent = `${shown} ממצאים מוצגים מתוך ${findings.length}`;
+    findingsSummary.textContent = `${shown.length} ממצאים מוצגים מתוך ${findings.length}`;
   }
   filterInput.addEventListener('input', renderFindings);
-  sortSel.addEventListener('change', renderFindings);
+
+  function rebuildKindFilter() {
+    const counts = new Map();
+    for (const f of findings) counts.set(f.kind, (counts.get(f.kind) || 0) + 1);
+    const sortedKinds = [...counts.entries()].sort((a, b) => String(GEOM_KIND_NAMES[a[0]] || a[0]).localeCompare(String(GEOM_KIND_NAMES[b[0]] || b[0]), 'he'));
+    const prev = kindSel.value || '';
+    kindSel.textContent = '';
+    const all = doc.createElement('option');
+    all.setAttribute('value', ''); all.textContent = `כל הסוגים (${findings.length})`;
+    kindSel.appendChild(all);
+    for (const [k, c] of sortedKinds) {
+      const o = doc.createElement('option');
+      o.setAttribute('value', k); o.textContent = `${GEOM_KIND_NAMES[k] || k} (${c})`;
+      kindSel.appendChild(o);
+    }
+    if (prev && counts.has(prev)) kindSel.value = prev; else kindSel.value = '';
+  }
+
+  // ============ סעיף 1ב: מעקב לפי פרק (E-02, V18) ============
+  const chaptersSec = doc.createElement('div');
+  chaptersSec.className = 'testing-section';
+  const chaptersHead = doc.createElement('h3');
+  chaptersHead.textContent = 'מעקב לפי פרק';
+  chaptersSec.appendChild(chaptersHead);
+  const chaptersTable = doc.createElement('table');
+  chaptersTable.className = 'findings-table';
+  chaptersTable.setAttribute('aria-label', 'מעקב ממצאים לפי פרק');
+  const chHeadRow = doc.createElement('tr');
+  for (const h of ['פרק', 'עמודים', 'חמור (פלט)', 'בינוני (פלט)']) {
+    const th = doc.createElement('th'); th.textContent = h; th.scope = 'col';
+    chHeadRow.appendChild(th);
+  }
+  const chThead = doc.createElement('thead');
+  chThead.appendChild(chHeadRow);
+  chaptersTable.appendChild(chThead);
+  const chTbody = doc.createElement('tbody');
+  chaptersTable.appendChild(chTbody);
+  chaptersSec.appendChild(chaptersTable);
+  const chaptersNote = doc.createElement('div');
+  chaptersNote.className = 'testing-summary';
+  chaptersNote.textContent = 'הספירה לפי פרק מבוססת על ממצאי הפלט העצמאיים (אינדקסים סופיים מדויקים).';
+  chaptersSec.appendChild(chaptersNote);
+  root.appendChild(chaptersSec);
+
+  function renderChapters() {
+    chTbody.textContent = '';
+    const outFindings = findings.filter(f => f.source === 'output' && f.page != null);
+    for (const ch of chapters) {
+      const inRange = outFindings.filter(f => f.page >= ch.startPage && f.page <= ch.endPage);
+      const severe = inRange.filter(f => f.severity === 'severe').length;
+      const medium = inRange.filter(f => f.severity === 'medium').length;
+      const tr = doc.createElement('tr');
+      tr.className = 'chapter-row';
+      tr.setAttribute('tabindex', '0');
+      tr.dataset.startPage = ch.startPage;
+      const cells = [
+        ch.title || '—',
+        `${ch.startPage + 1}–${ch.endPage + 1}`,
+        String(severe), String(medium)
+      ];
+      for (const c of cells) {
+        const td = doc.createElement('td'); td.textContent = c; tr.appendChild(td);
+      }
+      const jump = () => opts.onJumpPage && opts.onJumpPage(ch.startPage);
+      tr.addEventListener('click', jump);
+      tr.addEventListener('keydown', (ev) => { if (ev && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); jump(); } });
+      chTbody.appendChild(tr);
+    }
+  }
 
   // ============ סעיף 2: מציג המסלול (trace viewer) ============
   const traceSec = doc.createElement('div');
@@ -19042,7 +20646,6 @@ function buildTestingTab(doc, opts) {
   traceTable.appendChild(ttHead);
   const ttBody = doc.createElement('tbody');
   traceTable.appendChild(ttBody);
-  traceSec.appendChild(traceTable);
   const traceMeta = doc.createElement('div');
   traceMeta.className = 'testing-summary';
   traceSec.appendChild(traceMeta);
@@ -19087,8 +20690,22 @@ function buildTestingTab(doc, opts) {
   function setResult(serializedResult, options) {
     lastResult = serializedResult;
     const report = serializedResult.report;
-    findings = (report && report.findings) || [];
+    // **E-02:** ממצאי המנוע (ledger) + ממצאי פלט עצמאיים (מנותחים מהמודל הסופי)
+    const unifiedPages = (options && options.profile === 'unified' && options.pageModel && Array.isArray(options.pageModel.pages)) ? options.pageModel.pages : null;
+    pmPages = unifiedPages || (serializedResult.pageModel && Array.isArray(serializedResult.pageModel.pages) ? serializedResult.pageModel.pages : null) || serializedResult.pages || [];
+    const ledgerFindings = ((report && report.findings) || []).map(f => ({
+      ...f, source: 'ledger',
+      severity: f.severity || severityOf(f.kind),
+      kindHe: f.kindHe || GEOM_KIND_NAMES[f.kind] || f.kind
+    }));
+    const outputFindings = analyzeOutputFindings(serializedResult.pages || [], pmPages);
+    findings = [...ledgerFindings, ...outputFindings];
+    rebuildKindFilter();
     renderFindings();
+
+    // **E-02 (V18):** מעקב לפי פרק — גבולות פרקים מכותרות המודל (H0/H1; אם אין — H2)
+    chapters = deriveChapters(pmPages);
+    renderChapters();
 
     // שלבי המסלול הקיימים → בורר
     traceEvents = (serializedResult.trace && serializedResult.trace.events) || [];
@@ -19110,7 +20727,6 @@ function buildTestingTab(doc, opts) {
     // **9c.3:** המקור הקנוני לפי הפרופיל — עמודי ה-PageModel במאוחד
     // (type/index בכל עמוד מודל), עמודי התוצאה במורשת. אין תלות ב-result.pages
     // כשהפרופיל המאוחד פעיל.
-    const unifiedPages = (options && options.profile === 'unified' && options.pageModel && Array.isArray(options.pageModel.pages)) ? options.pageModel.pages : null;
     const pages = unifiedPages || serializedResult.pages || [];
     const byType = {};
     let inScope = 0, structural = 0;
@@ -19138,12 +20754,12 @@ function buildTestingTab(doc, opts) {
       card.appendChild(v); card.appendChild(l);
       covGrid.appendChild(card);
     };
-    addCard('סה\"כ עמודים', String(pages.length));
+    addCard('סה"כ עמודים', String(pages.length));
     addCard('עמודי גוף נבדקו', String(inScope), 'ok');
     addCard('עמודים מבניים (פטורים בסיבה)', String(structural), 'muted');
     addCard('עמודי גוף נקיים ממצאים', String(Math.max(0, cleanInScope)), 'ok');
-    addCard('ממצאים פתוחים', String((report.counts && Object.values(report.counts).reduce((a, b) => a + b, 0)) || 0),
-      (report.counts && Object.keys(report.counts).length) ? 'warn' : 'ok');
+    const severeCount = findings.filter(f => f.severity === 'severe').length;
+    addCard('ממצאים (מתוכם חמורים)', `${findings.length} (${severeCount})`, severeCount ? 'err' : 'ok');
     addCard('אירועי מסלול שנשמטו', String(serializedResult.droppedEvents != null ? serializedResult.droppedEvents : 0),
       serializedResult.droppedEvents === 0 ? 'ok' : 'err');
     addCard('דטרמיניסטיות (hash)', serializedResult.deterministic ? 'אומת' : 'נכשל!', serializedResult.deterministic ? 'ok' : 'err');
@@ -19171,6 +20787,89 @@ function buildTestingTab(doc, opts) {
       }
       covGrid.appendChild(det);
     }
+  }
+
+  /** **E-02 (V18):** גבולות פרקים מכותרות המודל — H0/H1 (ספר/פרק); אם אין כאלה — H2 (סימן). */
+  function deriveChapters(pages) {
+    if (!pages || !pages.length) return [];
+    let h01 = 0, h2 = 0;
+    for (const p of pages) {
+      for (const ln of (p.lines || [])) {
+        if (ln.kind !== 'heading') continue;
+        if ((ln.level != null && ln.level <= 1)) h01++;
+        else if (ln.level === 2) h2++;
+      }
+    }
+    const useH01 = h01 > 0;
+    const out = [];
+    for (const p of pages) {
+      for (const ln of (p.lines || [])) {
+        if (ln.kind !== 'heading') continue;
+        const lvl = ln.level != null ? ln.level : 9;
+        if (useH01 ? (lvl <= 1) : (lvl === 2)) {
+          out.push({
+            title: ((ln.words || []).map(w => w.text).join(' ') || '').trim().slice(0, 60) || ('עמוד ' + (p.index + 1)),
+            startPage: p.index
+          });
+        }
+      }
+    }
+    const last = pages.length - 1;
+    if (!out.length) return [{ title: 'הספר כולו', startPage: 0, endPage: last }];
+    for (let i = 0; i < out.length; i++) out[i].endPage = (i + 1 < out.length) ? out[i + 1].startPage : last;
+    return out;
+  }
+
+  // ============ **E-02 (V18):** ייצוא דוח HTML ממורקר ============
+  function exportHtmlReport() {
+    const esc = (s) => String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const all = currentFindings().slice().sort(cmpFindings);
+    const severe = all.filter(f => f.severity === 'severe').length;
+    const medium = all.filter(f => f.severity === 'medium').length;
+    const gen = new Date().toISOString().slice(0, 19).replace('T', ' ');
+    const rows = all.map(f => `<tr><td>${esc(f.kindHe || f.kind)}</td>` +
+      `<td><span class="sev ${esc(f.severity)}">${esc(sevLabel(f.severity))}</span></td>` +
+      `<td>${f.page != null ? f.page + 1 : '—'}</td><td>${esc(STATUS_HE[f.status] || f.status || '—')}</td>` +
+      `<td>${esc(f.source === 'output' ? 'פלט' : 'מנוע')}</td><td dir="ltr">${esc(f.id)}</td></tr>`).join('\n');
+    const chRows = chapters.map(ch => {
+      const inRange = findings.filter(f => f.source === 'output' && f.page != null && f.page >= ch.startPage && f.page <= ch.endPage);
+      return `<tr><td>${esc(ch.title)}</td><td>${ch.startPage + 1}–${ch.endPage + 1}</td>` +
+        `<td>${inRange.filter(f => f.severity === 'severe').length}</td><td>${inRange.filter(f => f.severity === 'medium').length}</td></tr>`;
+    }).join('\n');
+    const html = `<!DOCTYPE html>
+<html lang="he" dir="rtl"><head><meta charset="utf-8">
+<title>דוח ממצאי בדיקה — מעמד ${esc(lastResult && lastResult.layoutHash ? lastResult.layoutHash.slice(0, 8) : '')}</title>
+<style>
+body{font-family:'Segoe UI',Arial,sans-serif;direction:rtl;margin:24px;color:#222;background:#fdfcf9}
+h1{font-size:1.2rem} h2{font-size:1rem;margin-top:24px}
+table{border-collapse:collapse;width:100%;font-size:.85rem;margin-top:8px}
+th,td{border:1px solid #ddd;padding:4px 8px;text-align:right}
+th{background:#f2efe9}
+.sev{padding:1px 8px;border-radius:10px;font-size:.75rem}
+.sev.severe{background:#ffd9d9;color:#a00;font-weight:700}
+.sev.medium{background:#fff1cc;color:#7a5200}
+.sev.diagnostic{background:#eee;color:#666}
+.meta{color:#666;font-size:.8rem}
+</style></head><body>
+<h1>דוח ממצאי בדיקה</h1>
+<p class="meta">נוצר: ${esc(gen)} · עמודים: ${esc(String((lastResult && lastResult.pages ? lastResult.pages.length : (pmPages ? pmPages.length : 0))))} ·
+שימור תוכן: ${esc(lastResult && lastResult.contentPreserved ? 'שלם' : 'חריגה')} ·
+ממצאים מוצגים: ${all.length} (חמור ${severe}, בינוני ${medium})</p>
+<h2>מעקב לפי פרק</h2>
+<table><thead><tr><th>פרק</th><th>עמודים</th><th>חמור (פלט)</th><th>בינוני (פלט)</th></tr></thead><tbody>${chRows}</tbody></table>
+<h2>ממצאים</h2>
+<table><thead><tr><th>סוג</th><th>חומרה</th><th>עמוד</th><th>מצב</th><th>מקור</th><th>מזהה</th></tr></thead><tbody>${rows}</tbody></table>
+<p class="meta">מקור «מנוע» — מה-ledger (עמודי מתכנן). מקור «פלט» — ניתוח עצמאי של הפלט הסופי (אינדקסים מדויקים).</p>
+</body></html>`;
+    const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = doc.createElement('a');
+    a.href = url;
+    a.download = 'דוח-ממצאי-בדיקה.html';
+    doc.body.appendChild(a);
+    a.click();
+    setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 0);
   }
 
   // ================= S11 + B-01 (D-134): המלצות עריכה עם הוכחה =================
@@ -19389,10 +21088,73 @@ const GEOM_KIND_NAMES = {
   'dead-control': 'פקד ללא צורך',
   'phantom-key': 'מפתח ללא צורך/פקד',
   'orphan-mechanism': 'מנגנון ללא דלת',
-  'rollback-compromise': 'פשרת נסיגה (ledger)'
+  'rollback-compromise': 'פשרת נסיגה (ledger)',
+  // **E-02 (01.12, על בסיס E-01):** 18 סוגי ledger שנפלטו ולא היה להם שם עברי — עד עכשיו הוצג מזהה הקוד בלבד.
+  'binding-parity-shift': 'הפרש כריכה בין מסלולים',
+  'candidate-rejected': 'מועמד שנדחה (אבחון מתכנן)',
+  'endnote-duplicate-marker': 'סמן endnote כפול',
+  'fn-anchor-compromise': 'פשרת עיגון הערה',
+  'fn-degenerate': 'הערה מנוונת (גודל עמוד)',
+  'fn-tail-overflow': 'גלישת זנב הערות מהמרזב',
+  'h7-host-not-placed': 'מארח H7 לא הוצב',
+  'h7-without-host': 'H7 ללא מארח',
+  'line-engine': 'כשל מנוע שורות',
+  'margin-item-without-host': 'פריט שוליים ללא מארח',
+  'ornament-ink-missing': 'דיו עיטור חסר',
+  'ornament-rejected': 'עיטור שנדחה (אבחון)',
+  'page-item-contract': 'הפרת חוזה פריט-עמוד',
+  'page-model-invalid': 'מודל עמוד לא חוקי',
+  'page-plan-invalid': 'אבחון חוזה תוכנית (4px)',
+  'settings-verification': 'אימות הגדרות נכשל',
+  'toc-budget-exceeded': 'תקציב תוכן-עניינים חורג',
+  'toc-overflow': 'גלישת שורות תוכן-עניינים',
+  // **E-02 — ממצאי פלט עצמאיים** (audit/output-findings.js; חוזרים על חתימות הסוגים הקיימים מעלה במידת הצורך)
+  'empty-column-seg': 'טור ריק בפלח (מהפלט)',
+  'leftover-brackets': 'סוגריים מרובעים [] שנותרו (מהפלט)'
 };
 
 const NON_FINDINGS = new Set(['terminal-residual', 'containment-rounding']);
+
+/** **E-02 / E-01 (01.12):** מודל חומרה אחיד לכל סוגי הממצא — על בסיס מסמך
+ * ‏`audits/E01_FINDINGS_MODEL_MAPPING_2026-12-01.md` (§4): עוגני התכנית (חמור:
+ * טור ריק, מילה שאבדה, [] שנותרו, טקסט באזור הערות/פוליו, הפרת חוזה,
+ * chapter-end-residual; בינוני: עמוד דליל, שורה דלילה, metadata-missing) +
+ * השלמה מוצעת שאושרה להצגה בסטטוס «דווח». אבחון = פלט ספר-דחיות שאינו ממצא פלט. */
+const SEVERITY_ORDER = { severe: 0, medium: 1, diagnostic: 2 };
+const SEVERITY_HE = { severe: 'חמור', medium: 'בינוני', diagnostic: 'אבחון' };
+const SEVERITY_OF = {
+  // חמור — נכונות תוכן וחוזה
+  'text-completeness': 'severe', 'page-model-invalid': 'severe', 'page-item-contract': 'severe',
+  'line-engine': 'severe', 'settings-verification': 'severe', 'containment': 'severe',
+  'fn-tail-overflow': 'severe', 'pn-overflow': 'severe', 'reading-order-break': 'severe',
+  'chapter-end-residual': 'severe', 'h7-conversion-missing': 'severe', 'h7-without-host': 'severe',
+  'h7-host-not-placed': 'severe', 'fn-anchor-compromise': 'severe', 'fn-degenerate': 'severe',
+  'fn-out-of-order': 'severe', 'endnote-duplicate-marker': 'severe', 'endnote-pagination': 'severe',
+  'margin-item-without-host': 'severe', 'ornament-ink-missing': 'severe',
+  'empty-column-seg': 'severe', 'leftover-brackets': 'severe', 'empty-column': 'severe',
+  'structural-fallback': 'severe', 'fn-overflow': 'severe', 'fn-page-overflow': 'severe',
+  'fn-pn-overflow': 'severe', 'fn-containment': 'severe', 'fn-line-overflow': 'severe',
+  'square-bracket-unmatched': 'severe', 'square-bracket-scope': 'severe',
+  'chain-broken': 'severe', 'container-overlap': 'severe', 'page-overflow': 'severe',
+  'overlap': 'severe', 'puat-leak': 'severe',
+  // בינוני — מראה וטיפוגרפיה
+  'page-underfill': 'medium', 'sparse-line': 'medium', 'sparse-page': 'medium',
+  'widow-top': 'medium', 'widow-bottom': 'medium', 'orphan-top': 'medium', 'orphan-bottom': 'medium',
+  'column-imbalance': 'medium', 'imbalance': 'medium', 'runt-line': 'medium',
+  'note-marker-line-break': 'medium', 'heading-escort': 'medium', 'heading-at-bottom': 'medium',
+  'side-note-overflow': 'medium', 'paren-cross-boundary': 'medium', 'pn-sequence': 'medium',
+  'ornament-asymmetry': 'medium', 'ornament-overflow': 'medium', 'ornament-overlap': 'medium',
+  'metadata-missing': 'medium', 'toc-overflow': 'medium', 'toc-budget-exceeded': 'medium',
+  'binding-parity-shift': 'medium', 'page-plan-invalid': 'medium', 'rollback-compromise': 'medium',
+  'container-gap': 'medium', 'block-gap': 'medium', 'divider-height': 'medium',
+  'hdr-stale': 'medium', 'pn-duplicate': 'medium', 'unmatched-closer': 'medium',
+  'first-word-cap-align': 'medium', 'stretch-overshoot': 'medium',
+  // אבחון בלבד — אינו ממצא פלט
+  'candidate-rejected': 'diagnostic', 'ornament-rejected': 'diagnostic',
+  'terminal-residual': 'diagnostic', 'containment-rounding': 'diagnostic',
+  'tolerated-containment-rounding': 'diagnostic'
+};
+function severityOf(kind) { return SEVERITY_OF[kind] || 'medium'; }
 
 /** buildReport(resultTypeset, ledgerSummary) → JSON ע"פ schema v2.
  * תיקון P1-6: deterministic נמדד (hash שחזור) — לא קבוע מחרוזתי.
@@ -19414,13 +21176,34 @@ function buildReport(result, opts = {}) {
   // ההקשר מתעד את מצבם של הרכיבים ה**אחרים** בעמוד הממצא מאז הופעתו —
   // נדרש במפורש בתוכנית האב §2.4; במצב compact (diagnostics-enabled=false)
   // מצומצם למונים בלבד כדי לשמר נפח.
+  // **D-171 (E-06-STALE-SEVERE):** רשומות persists של שלבי ביניים במתכנן
+  // (containment / fn-tail-overflow / fn-anchor-compromise) שנפתרו בפועל
+  // ב-PageModel הסופי (אימות גאומטרי עצמאי, סובלנות 1.5px) מועברות ל«אבחון»
+  // בלבד — אינן מדווחות כ«חמור» שקרי, ועדיין נשמרות ב-ledger לשקיפות מלאה.
+  const PLANNER_GEOM_STALE_KINDS = new Set(['containment', 'fn-tail-overflow', 'fn-anchor-compromise']);
+  let activeFinalGeomKinds = null;
+  if (result && result.pageModel && Array.isArray(result.pageModel.pages)) {
+    const { analyzePageModelGeometry } = require('./output-findings');
+    const geomFindings = analyzePageModelGeometry(result.pageModel.pages);
+    activeFinalGeomKinds = new Set(geomFindings.map(g => g.kind));
+  }
   const snapCtx = result.stageSnapshots && result.stageSnapshots.findingsContext ? result.stageSnapshots.findingsContext : null;
   for (const rec of result.ledger.issues.values()) {
     if (NON_FINDINGS.has(rec.kind)) continue;
-    const sev = rec.predicate_before && rec.predicate_before.severity ? rec.predicate_before.severity : undefined;
+    // **E-02:** נרמול חומרת ה-predicate (high/medium/info במנוע) לאוצר-המילים של מודל E-01;
+    // בלי predicate — חומרת המודל. info (מוסבר, D-148) = אבחון.
+    const PRED_SEV = { high: 'severe', medium: 'medium', low: 'medium', info: 'diagnostic' };
+    const sevRaw = rec.predicate_before && rec.predicate_before.severity;
+    let sev = sevRaw ? (PRED_SEV[sevRaw] || sevRaw) : severityOf(rec.kind);
+    let stale = false;
+    if (activeFinalGeomKinds && PLANNER_GEOM_STALE_KINDS.has(rec.kind) && sev === 'severe' && !activeFinalGeomKinds.has(rec.kind)) {
+      sev = 'diagnostic';
+      stale = true;
+    }
     const f = {
       id: rec.issue_id, kind: rec.kind, kindHe: GEOM_KIND_NAMES[rec.kind] || rec.kind,
-      ...(sev ? { severity: sev } : {}),
+      severity: sev,
+      ...(stale ? { stale: true, staleReason: 'verified-clean-on-final-pagemodel' } : {}),
       target: rec.target, page: rec.page, status: rec.status,
       predicate_before: rec.predicate_before, predicate_after: rec.predicate_after,
       capacity_before: rec.capacity_before, capacity_after: rec.capacity_after,
@@ -19461,7 +21244,7 @@ function tally(findings) {
   return t;
 }
 
-module.exports = { GEOM_KIND_NAMES, NON_FINDINGS, buildReport, tally };
+module.exports = { GEOM_KIND_NAMES, NON_FINDINGS, SEVERITY_OF, SEVERITY_ORDER, SEVERITY_HE, severityOf, buildReport, tally };
 
 };
 __modules["src/engine/layout/dp-planner.js"] = function (require, module, exports) {
@@ -19653,7 +21436,7 @@ class LineBreaker {
     let windowWords = null;
     const dropWordMode = cfg.dropWordMode || 'window';
     const dropWordCount = cfg.dropWordCount || 1;
-    const dropWordMinLines = cfg.dropWordMinLines || 2;
+    const dropWordMinLines = cfg.dropWordMinLines || 4; // D-160
     while (i < out.length) {
       let w = 0;
       let lineWords = [];
@@ -19899,7 +21682,7 @@ function readConfig(imudRaw, settings) {
     endPrefix: String(g('en-line-prefix', 'הערת סיום -')),
     dropWordMode: String(g('drop-word-mode', 'window')),
     dropWordCount: n('drop-word-count', 1),
-    dropWordMinLines: n('drop-word-min-lines', 2),
+    dropWordMinLines: n('drop-word-min-lines', 4), // D-160: ברירת המחדל 4 (נקרא מ-first-word-threshold-lines)
     avoidRunt: b('avoid-runt-word', true),
     autoSimanH2: b('h2-auto-siman', true),
     resetSimanOnH1: b('h2-reset-siman', true),
@@ -20346,28 +22129,318 @@ function planPages(blocks, settings, eventLog, ledger = new Ledger(), env = {}) 
     prev.columns[1] = pre1.concat(apply(B));
     return { k: best.k, needPx: [Math.round(A.need * 10) / 10, Math.round(B.need * 10) / 10], factor: [A.factor, B.factor].map(f => Number(f.toFixed(4))) };
   }
+  /**
+   * **D-162 / D-174 (שלב 2) — עימוד מחדש של פסקה (+1 שורה) בריווח מילים בגבולות האיכות:**
+   * לוקח רצף שורות של פסקה שלמה בטור (מה-LineModel הקיים — בלי מדידה חוזרת ובלי
+   * עיצוב מחדש; שומר על fragments, flow, glue, shaped.words ו-spans 1:1) ומפזר את
+   * המילים ל-L+1 שורות ב-DP הממזער את יחס הרווח המקסימלי, בכפוף לתקרת איכות
+   * (maxSpaceRatio ≤ 1.75 כדי לא ליצור שורות דלילות) ולפחות 2 מילים בשורת הסיום.
+   * @returns {{lines:Array, maxRatio:number}|null}
+   */
+  const CHAPTER_END_WORD_RATIO_MAX = 1.75;
+  function rewrapParagraphPlusOneLine(run, maxRatioLimit = CHAPTER_END_WORD_RATIO_MAX) {
+    // בפרופיל IMUD לשתי השורות הראשונות של פסקה יש חלון מילה ראשונה (ln.window) —
+    // שומרים את רישת החלון ללא שינוי ומעמדים מחדש רק את שורות הגוף הרגילות שאחריה.
+    let winPrefixLen = 0;
+    while (winPrefixLen < run.length && run[winPrefixLen] && run[winPrefixLen].window) winPrefixLen++;
+    const prefixLines = run.slice(0, winPrefixLen);
+    const workRun = run.slice(winPrefixLen);
+    const L = workRun.length;
+    if (L < 2) return null;
+    const colW = Number(workRun[0].measureW) || 0;
+    if (!(colW > 20)) return null;
+    // חילוץ יחידות-מילה אטומיות מכל שורה ב-workRun (זהה ל-lineWidthsFromModel ב-materialize)
+    const units = [];
+    let spaceW = 0;
+    let hasShaped = false;
+    for (let li = 0; li < L; li++) {
+      const ln = workRun[li];
+      const lm = ln && ln.lineModel;
+      if (!lm || !Array.isArray(lm.flow) || !Array.isArray(lm.fragments)) return null;
+      if (ln.window || (lm.floatBox != null) || (lm.floatAreas && lm.floatAreas.length)) return null;
+      if (Array.isArray(lm.glue) && lm.glue.length && lm.glue[0].naturalPx > 0) spaceW = lm.glue[0].naturalPx;
+      const fragById = new Map(lm.fragments.map(f => [f.itemId, f]));
+      const shapedById = (lm.shaped && Array.isArray(lm.shaped.words))
+        ? new Map(lm.shaped.words.filter(Boolean).map(w => [w.itemId, w])) : null;
+      if (shapedById) hasShaped = true;
+      const parenSet = ln.parenSpans ? new Set(ln.parenSpans) : null;
+      const customByWi = ln.customSpans ? new Map(ln.customSpans.map(c => [c.wi, c.styleId])) : null;
+      const inlineByWi = ln.inlineStyleSpans ? new Map(ln.inlineStyleSpans.map(s => [s.wi, s])) : null;
+      const lineUnits = [];
+      let curSteps = null, curFrags = null, curShaped = null, curW = 0;
+      const flushU = () => {
+        if (!curSteps || !curSteps.length) return;
+        const wi = lineUnits.length;
+        const text = (ln.words || [])[wi];
+        if (text == null) { curSteps = null; return; }
+        const inl = inlineByWi && inlineByWi.get(wi);
+        lineUnits.push({
+          text, flowSteps: curSteps, fragments: curFrags, shapedWords: curShaped, widthPx: curW,
+          paren: !!(parenSet && parenSet.has(wi)),
+          customStyleId: customByWi ? (customByWi.get(wi) || null) : null,
+          inlineStyle: inl ? (() => { const c = { ...inl }; delete c.wi; return c; })() : null
+        });
+        curSteps = null; curFrags = null; curShaped = null; curW = 0;
+      };
+      for (const step of lm.flow) {
+        if (step.type === 'glue') {
+          if (step.internal) { if (curSteps) curSteps.push(step); continue; }
+          if (step.breakGlue) continue;
+          flushU();
+          continue;
+        }
+        const f = fragById.get(step.itemId);
+        if (!f) continue; // תיבת סיום בלוק סינתטית (#end) שאינה ב-fragments — כמו lineWidthsFromModel
+        if (!curSteps) { curSteps = []; curFrags = []; curShaped = []; curW = 0; }
+        curSteps.push(step);
+        curFrags.push(f);
+        if (shapedById) {
+          const sw = shapedById.get(step.itemId);
+          if (sw) curShaped.push(sw);
+        }
+        curW += Number(f.measuredAdvance) || 0;
+      }
+      flushU();
+      if (lineUnits.length !== (ln.words || []).length) return null;
+      for (const u of lineUnits) units.push(u);
+    }
+    const W = units.length;
+    const targetL = L + 1;
+    if (!(spaceW > 0) || W < targetL * 2) return null;
+    // תקרת איכות רווח-מילים תואמת שורות מיושרות בטור דו-טורי צר (269px):
+    // מחשבים את ממוצע הרווחים המיושרים של הפסקה עצמה (בלי שורת הסיום), ומתירים
+    // עד max(2.5×spaceW, 1.45×origAvgGap) בתקרה קשיחה של 3.5×spaceW (כדי לא ליצור שורות דלילות).
+    let origGapSum = 0, origGapCnt = 0, origMaxGap = 0;
+    for (let li = 0; li < L - 1; li++) {
+      const ln = workRun[li];
+      const nW = (ln.words || []).length;
+      if (nW >= 2 && ln.widthPx > 0) {
+        const sumWordsW = ln.widthPx - (nW - 1) * spaceW;
+        const g = (colW - sumWordsW) / (nW - 1);
+        if (g > 0) { origGapSum += g; origGapCnt++; if (g > origMaxGap) origMaxGap = g; }
+      }
+    }
+    const origAvgGap = origGapCnt > 0 ? origGapSum / origGapCnt : spaceW * 1.5;
+    const maxGapPx = Math.min(Math.max(spaceW * 4.5, origMaxGap * 1.35), Math.max(spaceW * 2.5, origAvgGap * 1.45, origMaxGap * 1.25));
+    // DP ב-O(W * targetL * k): חלוקת W מילים ל-targetL שורות במזעור יחס הרווח המקסימלי
+    const prefW = new Float64Array(W + 1);
+    for (let i = 0; i < W; i++) prefW[i + 1] = prefW[i] + units[i].widthPx;
+    const INF = 1e9;
+    const dp = Array.from({ length: targetL + 1 }, () => new Float64Array(W + 1).fill(INF));
+    const prevIdx = Array.from({ length: targetL + 1 }, () => new Int32Array(W + 1).fill(-1));
+    dp[0][0] = 0;
+    for (let k = 1; k <= targetL; k++) {
+      const isLastRow = (k === targetL);
+      const minEnd = k * 2;
+      const maxEnd = isLastRow ? W : (W - (targetL - k) * 2);
+      for (let j = minEnd; j <= maxEnd; j++) {
+        if (isLastRow && j !== W) continue;
+        const minStart = (k - 1) * 2;
+        const maxStart = j - 2; // לפחות 2 מילים בשורה (מונע שורת-מילה-בודדת / runt)
+        for (let i = maxStart; i >= minStart; i--) {
+          if (dp[k - 1][i] >= INF) continue;
+          const cnt = j - i;
+          const sumW = prefW[j] - prefW[i];
+          const natW = sumW + (cnt - 1) * spaceW;
+          if (natW > colW + 0.01) break; // חריגת רוחב — הוספת מילים רק תגדיל
+          let cost;
+          if (isLastRow) {
+            if (natW < colW * 0.25) continue; // לא ליצור שורת סיום דלה מדי
+            cost = dp[k - 1][i];
+          } else {
+            const gapW = (colW - sumW) / (cnt - 1);
+            if (gapW > maxGapPx) continue;
+            const ratio = gapW / spaceW;
+            cost = Math.max(dp[k - 1][i], ratio);
+          }
+          if (cost < dp[k][j] - 1e-9) {
+            dp[k][j] = cost;
+            prevIdx[k][j] = i;
+          }
+        }
+      }
+    }
+    if (dp[targetL][W] >= INF) return null;
+    // שחזור גבולות השורות החדשות
+    const ranges = new Array(targetL);
+    let curJ = W;
+    for (let k = targetL; k >= 1; k--) {
+      const i = prevIdx[k][curJ];
+      if (i < 0) return null;
+      ranges[k - 1] = [i, curJ];
+      curJ = i;
+    }
+    const baseSeq = workRun[0].seq != null ? workRun[0].seq : 0;
+    const endSeq = workRun[L - 1].seq != null ? workRun[L - 1].seq : baseSeq;
+    const seqSpan = Math.max(0.5, (endSeq - baseSeq) + 0.9);
+    const tpl = workRun[0];
+    const newLines = ranges.map(([a, b], li) => {
+      const seg = units.slice(a, b);
+      const words = [], flow = [], fragments = [], shapedWords = [];
+      const parenSpans = [], customSpans = [], inlineStyleSpans = [];
+      let sumW = 0;
+      for (let wi = 0; wi < seg.length; wi++) {
+        const u = seg[wi];
+        if (wi > 0) flow.push({ type: 'glue' });
+        words.push(u.text);
+        for (const st of u.flowSteps) flow.push(st);
+        for (const fr of u.fragments) fragments.push(fr);
+        if (hasShaped && u.shapedWords) for (const sw of u.shapedWords) shapedWords.push(sw);
+        sumW += u.widthPx;
+        if (u.paren) parenSpans.push(wi);
+        if (u.customStyleId) customSpans.push({ wi, styleId: u.customStyleId });
+        if (u.inlineStyle) inlineStyleSpans.push({ wi, ...u.inlineStyle });
+      }
+      const natW = sumW + Math.max(0, seg.length - 1) * spaceW;
+      const newLm = {
+        ...tpl.lineModel,
+        fragments,
+        flow,
+        glue: seg.length > 1 ? [{ naturalPx: spaceW }] : [],
+        naturalWidthPx: natW,
+        isLast: li === targetL - 1,
+        ...(hasShaped ? { shaped: { words: shapedWords } } : {})
+      };
+      const out = {
+        ...tpl,
+        words,
+        widthPx: natW,
+        isLast: li === targetL - 1,
+        lineModel: newLm,
+        gapBeforePx: (li === 0 && !prefixLines.length) ? (tpl.gapBeforePx || 0) : 0,
+        seq: Math.round((baseSeq + (li / targetL) * seqSpan) * 10000) / 10000
+      };
+      delete out.aqStretch;
+      if (parenSpans.length) out.parenSpans = parenSpans; else delete out.parenSpans;
+      if (customSpans.length) out.customSpans = customSpans; else delete out.customSpans;
+      if (inlineStyleSpans.length) out.inlineStyleSpans = inlineStyleSpans; else delete out.inlineStyleSpans;
+      return out;
+    });
+    const outPrefix = prefixLines.map(ln => { const c = { ...ln }; delete c.aqStretch; return c; });
+    return { lines: outPrefix.concat(newLines), maxRatio: Number(dp[targetL][W].toFixed(3)) };
+  }
+
+  /**
+   * **D-162 / D-174 (שלב 2) — שלב 2 בסולם ההרחבה (ריווח מילים):** מחפש פסקאות שלמות
+   * בפלח-הזנב של `prev` שניתן להגדילן בשורה אחת בגבולות איכות ריווח המילים, ובוחר
+   * את הטובות ביותר (יחס רווח מינימלי) עד כיסוי הגירעון, עם איזון מחדש נקי בגבולות `capP`.
+   */
+  function tryExpandPrevByWordWrap(prev, capP, maxExtraLines) {
+    if (!maxExtraLines || maxExtraLines <= 0) return 0;
+    const s0 = tailStartOf(prev.columns[0]), s1 = tailStartOf(prev.columns[1]);
+    const pre0 = prev.columns[0].slice(0, s0), pre1 = prev.columns[1].slice(0, s1);
+    const preMax = Math.max(planningUsedHeight(pre0), planningUsedHeight(pre1));
+    const capT = capP - preMax;
+    if (!(capT > 0)) return 0;
+    let seq = [...prev.columns[0].slice(s0), ...prev.columns[1].slice(s1)];
+    // איתור כל טוקנים שהופיעו לפני הזנב (כדי לא לעבד חצאי-פסקה מפוצלים)
+    const preToks = new Set();
+    for (const l of pre0) { const t = lineTokenId(l); if (t) preToks.add(t); }
+    for (const l of pre1) { const t = lineTokenId(l); if (t) preToks.add(t); }
+    let expanded = 0;
+    for (let step = 0; step < maxExtraLines; step++) {
+      // איסוף מועמדי פסקאות שלמות בזנב
+      const cands = [];
+      let i = 0;
+      while (i < seq.length) {
+        const tok = lineTokenId(seq[i]);
+        let j = i + 1;
+        while (j < seq.length && lineTokenId(seq[j]) === tok) j++;
+        const run = seq.slice(i, j);
+        const isComplete = tok && !preToks.has(tok) && run.length >= 2
+          && run[run.length - 1].isLast === true
+          && run[0].kind !== 'heading' && !isBandRec(run[0])
+          && (i > 0 || (run[0].meta && run[0].meta.firstOfBlock === true));
+        if (isComplete) {
+          const rw = rewrapParagraphPlusOneLine(run);
+          if (rw) cands.push({ i, j, tok, rw });
+        }
+        i = j;
+      }
+      if (!cands.length) break;
+      cands.sort((a, b) => (a.rw.maxRatio - b.rw.maxRatio) || (a.i - b.i));
+      let applied = false;
+      for (const c of cands) {
+        const trialSeq = seq.slice(0, c.i).concat(c.rw.lines, seq.slice(c.j));
+        const b = optimalSplit([trialSeq, []], { cap: capT });
+        if (!b || !b.clean || b.k === 0 || b.k === trialSeq.length) continue;
+        const nt0 = trialSeq.slice(0, b.k), nt1 = trialSeq.slice(b.k);
+        normalizeColumnGaps(nt0);
+        normalizeColumnGaps(nt1);
+        if (planningUsedHeight(nt0) > capT + CM.CAPACITY_EPS || planningUsedHeight(nt1) > capT + CM.CAPACITY_EPS) continue;
+        seq = [...nt0, ...nt1];
+        prev.columns[0] = pre0.concat(nt0);
+        prev.columns[1] = pre1.concat(nt1);
+        expanded++;
+        applied = true;
+        break;
+      }
+      if (!applied) break;
+    }
+    return expanded;
+  }
+
   function chapterEndPushForward(prev, body) {
-    const need = 4 - body.length;
-    if (need <= 0) return null;
+    const minNeed = Math.max(1, 4 - body.length);
     const lastCol = prev.columns[1].length ? 1 : 0;
     const col = prev.columns[lastCol];
     const ts = tailStartOf(col);
-    if (col.length - ts < need + 2) return null;
-    const moved = col.slice(col.length - need);
-    if (moved.some(ln => isBandRec(ln) || ln.kind === 'heading' || hasNoteAnchor(ln))) return null;
-    const tok = lineTokenId(moved[0]);
-    if (!tok || moved.some(ln => lineTokenId(ln) !== tok)) return null;
-    let keep = 0;
-    for (let i = col.length - need - 1; i >= ts && lineTokenId(col[i]) === tok; i--) keep++;
-    if (keep === 1) return null; // יתום בתחתית העמוד הקודם
-    let run = moved.length;
-    for (const ln of body) { if (lineTokenId(ln) === tok) run++; else break; }
-    if (run < 2) return null; // אלמנה בראש העמוד האחרון
-    prev.columns[lastCol] = col.slice(0, col.length - need);
+    const maxTake = Math.min(col.length - ts - 2, minNeed + 4);
+    if (maxTake < minNeed) return null;
+    const capCur = colCapacity(cur.template, cur);
+    const capPrev = colCapacity(prev.template, prev);
+    // **D-174 / D-162 (שלב 2):** חיפוש מספר השורות המינימלי הנקי להעברה (take >= minNeed) —
+    // אם העברת minNeed שורות לבדה הייתה מפצלת פסקה בת 2 שורות (keep=1, כמו p650→p651),
+    // מעבירים את הפסקה בשלמותה (take=2 ⇒ keep=0, נקי משני הצדדים, 2+3 ב-cur).
+    let chosen = null;
+    for (let take = minNeed; take <= maxTake; take++) {
+      const moved = col.slice(col.length - take);
+      if (moved.some(ln => isBandRec(ln) || ln.kind === 'heading' || hasNoteAnchor(ln))) break; // כל take גדול יותר יכלול שורה זו
+      // שמירה על עוגני הערות-צד ב-prev: אסור לנתק עוגן של הערת-צד שבעמוד prev
+      if (prev.sideNotes && prev.sideNotes.length) {
+        const movedToks = new Set(moved.map(lineTokenId).filter(Boolean));
+        let detachesSide = false;
+        for (const mt of movedToks) {
+          if (!prev.sideNotes.some(sn => sn && sn.anchorId != null && String(sn.anchorId) === String(mt))) continue;
+          const remInPrev = prev.columns.reduce((acc, cArr, ci) => {
+            const slice = ci === lastCol ? cArr.slice(0, cArr.length - take) : cArr;
+            return acc + slice.filter(l => lineTokenId(l) === mt).length;
+          }, 0);
+          if (remInPrev === 0) { detachesSide = true; break; }
+        }
+        if (detachesSide) continue;
+      }
+      const tokFirst = lineTokenId(moved[0]);
+      if (!tokFirst) continue;
+      let keep = 0;
+      for (let i = col.length - take - 1; i >= ts && lineTokenId(col[i]) === tokFirst; i--) keep++;
+      if (keep === 1) continue; // יתום בתחתית העמוד הקודם
+      // בדיקת ליווי כותרת בתחתית prev (אין להשאיר כותרת עם <2 שורות ליווי)
+      const remColTail = col.slice(ts, col.length - take);
+      if (!CM.escortCleanBoundary(remColTail, remColTail.length)) continue;
+      const all = [...moved, ...body];
+      if (keep > 0) {
+        // הפסקה פוצלה בין prev ל-cur — חייבות להיות ≥2 שורות שלה בראש cur
+        let runInAll = 0;
+        for (const ln of all) { if (lineTokenId(ln) === tokFirst) runInAll++; else break; }
+        if (runInAll < 2) continue;
+      }
+      // בדיקה ש-cur מתפצל נקי ל-2 טורים (≥2 שורות בכל טור) בתוך קיבולת cur (כולל הערותיו)
+      const bestCur = optimalSplit([all, []], { cap: capCur });
+      if (!bestCur || !bestCur.clean || bestCur.k < 2 || all.length - bestCur.k < 2) continue;
+      const c0Trial = all.slice(0, bestCur.k), c1Trial = all.slice(bestCur.k);
+      normalizeColumnGaps(c0Trial);
+      normalizeColumnGaps(c1Trial);
+      if (planningUsedHeight(c0Trial) > capCur + CM.CAPACITY_EPS || planningUsedHeight(c1Trial) > capCur + CM.CAPACITY_EPS) continue;
+      chosen = { take, moved, all, bestCur };
+      break;
+    }
+    if (!chosen) return null;
+    const { take, moved, all, bestCur } = chosen;
+    prev.columns[lastCol] = col.slice(0, col.length - take);
     if (pageHasMidBands(prev)) resplitTailSegments(prev);
     else {
-      const capB = colCapacity(prev.template, prev);
-      const b = optimalSplit(prev.columns, { cap: capB });
+      const b = optimalSplit(prev.columns, { cap: capPrev });
       if (b && b.clean && b.k !== prev.columns[0].length) {
         const s = [...prev.columns[0], ...prev.columns[1]];
         prev.columns[0] = s.slice(0, b.k);
@@ -20376,7 +22449,55 @@ function planPages(blocks, settings, eventLog, ledger = new Ledger(), env = {}) 
         normalizeColumnGaps(prev.columns[1]);
       }
     }
-    const capP = colCapacity(prev.template, prev);
+    // **D-162 / D-174 (שלב 2) — סדר הרחבה מלא על prev: (1) פסקאות/כותרות ← (2) מילים ← (3) שורות**
+    const expandGapsOnPrev = () => {
+      let totalAdded = 0;
+      for (let c = 0; c < prev.columns.length; c++) {
+        const cc = prev.columns[c];
+        const ts2 = tailStartOf(cc);
+        const preH = planningUsedHeight(cc.slice(0, ts2));
+        const tail = cc.slice(ts2);
+        const deficit = capPrev - (preH + planningUsedHeight(tail));
+        if (deficit <= 1) continue;
+        const rooms = tail.map((ln) => {
+          const g = ln.gapBeforePx || 0;
+          if (!(g > 0)) return 0;
+          return ln.kind === 'heading' ? g * 0.5 : Math.max(g * 0.5, Math.max(0, 9 - g));
+        });
+        const totalRoom = rooms.reduce((s, r) => s + r, 0);
+        if (!(totalRoom > 0.5)) continue;
+        const takeGap = Math.min(deficit, totalRoom);
+        const ratio = takeGap / totalRoom;
+        prev.columns[c] = cc.slice(0, ts2).concat(tail.map((ln, idx) => (
+          rooms[idx] > 0 ? { ...ln, gapBeforePx: (ln.gapBeforePx || 0) + rooms[idx] * ratio } : ln
+        )));
+        totalAdded += takeGap;
+      }
+      return totalAdded;
+    };
+    // שלב 1: הרחבת ריווח פסקאות וכותרות (gapBeforePx)
+    const preGapCols = prev.columns.map(c => c.slice());
+    let gapExpandedTotal = expandGapsOnPrev();
+    // שלב 2: אם עדיין יש גירעון של ≥0.75 שורה — שחזור פערים טבעיים, עימוד מחדש של פסקה (+1 שורה)
+    // בגבולות ריווח המילים כדי שיהיה מקום מלא לשורה הנוספת, ואז השלמה חוזרת בשלב 1 (פערים).
+    let maxDeficitAfterGaps = 0;
+    for (let c = 0; c < prev.columns.length; c++) {
+      const def = capPrev - planningUsedHeight(prev.columns[c]);
+      if (def > maxDeficitAfterGaps) maxDeficitAfterGaps = def;
+    }
+    let wordWrapped = 0;
+    if (maxDeficitAfterGaps >= lineH * 0.75) {
+      const gapColsSnap = prev.columns.map(c => c.slice());
+      prev.columns = preGapCols.map(c => c.slice());
+      const maxExtraLines = Math.min(take, Math.max(1, Math.floor((maxDeficitAfterGaps * 2) / lineH)));
+      wordWrapped = tryExpandPrevByWordWrap(prev, capPrev, maxExtraLines);
+      if (wordWrapped > 0) {
+        gapExpandedTotal = expandGapsOnPrev();
+      } else {
+        prev.columns = gapColsSnap;
+      }
+    }
+    // שלב 3: השלמת יתרת הגירעון בריווח שורות (aqStretch ≤ CHAPTER_END_SPREAD_MAX = 1.05)
     const factors = [];
     for (let c = 0; c < prev.columns.length; c++) {
       const cc = prev.columns[c];
@@ -20385,17 +22506,20 @@ function planPages(blocks, settings, eventLog, ledger = new Ledger(), env = {}) 
       const tail = cc.slice(ts2);
       let R = 0, G = 0;
       for (const ln of tail) { R += ln.heightPx || 0; G += ln.gapBeforePx || 0; }
-      const f = R > 0 ? Math.min(CHAPTER_END_SPREAD_MAX, (capP - preH - G) / R) : 1;
+      const f = R > 0 ? Math.min(CHAPTER_END_SPREAD_MAX, (capPrev - preH - G) / R) : 1;
       factors.push(Number(f.toFixed(4)));
       if (f > 1 + 1e-4) prev.columns[c] = cc.slice(0, ts2).concat(tail.map((ln) => ({ ...ln, aqStretch: f })));
     }
-    const all = [...moved, ...body];
-    const k = Math.ceil(all.length / 2);
-    cur.columns[0] = all.slice(0, k);
-    cur.columns[1] = all.slice(k);
+    cur.columns[0] = all.slice(0, bestCur.k);
+    cur.columns[1] = all.slice(bestCur.k);
     normalizeColumnGaps(cur.columns[0]);
     normalizeColumnGaps(cur.columns[1]);
-    return { moved: need, prevFactors: factors };
+    return {
+      moved: take,
+      gapExpandedPx: Math.round(gapExpandedTotal * 10) / 10,
+      wordWrapped,
+      prevFactors: factors
+    };
   }
   function resolveChapterEndResidual(at) {
     if (!cur || cur.type !== PAGE_TYPES.REGULAR || cur.columns.length !== 2) return;
@@ -20660,6 +22784,32 @@ function planPages(blocks, settings, eventLog, ledger = new Ledger(), env = {}) 
   // שארית בסוף התכנון = ממצא מפורש.
   const pendingSideByHost = new Map(); // hostTokenId(String) → [rec, …]
   const hostByH7 = new Map(); // 9b.3: ownToken(H7) → hostTokenId הצפוי — לאימות העוגן
+  /**
+   * **D-161 — איסור שורה בודדת בתפר:** כמה שורות להעביר מסוף `col` (הטור/העמוד
+   * הקודם) אל הטור/העמוד הבא, כדי שלא תישאר שורה בודדת של הפסקה `tok`:
+   *  - יתומה: בסוף `col` נשארה רק שורת הפתיחה של הפסקה (לפניה פסקה אחרת) ⇒ 1;
+   *  - אלמנה: השורה הנכנסת `ln` היא השורה האחרונה של הפסקה ותעמוד לבדה בראש
+   *    הטור הבא ⇒ שורה נוספת (או שתיים, אם בסוף `col` יש בדיוק 2 — כדי לא ליצור יתומה).
+   * לא מעבירים כותרת, פס, שורה עם סמן הערה (D-162), ולא משאירים כותרת בתחתית
+   * `col` בלי ליווי; המתגים הקיימים (prevent-orphans-bottom / prevent-widows-top) קובעים.
+   * @returns {number} מספר השורות להעברה (0 = בלי תיקון)
+   */
+  function seamMoveCount(col, tok, ln) {
+    if (tok == null || !col || !col.length) return 0;
+    let run = 0;
+    for (let k = col.length - 1; k >= 0 && col[k].meta && col[k].meta.tokenId === tok; k--) run++;
+    if (!run) return 0;
+    let move = 0;
+    if (run === 1 && col.length > 1 && settings['prevent-orphans-bottom'] !== false) move = 1;
+    else if (ln && ln.isLast === true && run >= 2 && settings['prevent-widows-top'] !== false) move = run >= 3 ? 1 : 2;
+    if (!move) return 0;
+    const moved = col.slice(col.length - move);
+    if (moved.some(m => isBandRec(m) || m.kind === 'heading' || hasNoteAnchor(m))) return 0;
+    const before = col[col.length - move - 1];
+    if (before && (before.kind === 'heading' || isBandRec(before))) return 0; // ליווי הכותרת קודם
+    return move;
+  }
+
   function pushLines(lines, meta = {}, opts = {}) {
     // **FX-6 (פרוסה 2 — הפער כגיאומטריה מתוכננת):** פתיחת בלוק מתחת לתוכן
     // קיים בטור נושאת חותמת `gapBeforePx` על שורת הפתיחה — מקור יחיד שממנו
@@ -20699,7 +22849,28 @@ function planPages(blocks, settings, eventLog, ledger = new Ledger(), env = {}) 
         const gapHere = firstOfCall && gap > 0 && cur.columns[c].length > 0 && !afterBandRec ? gap : 0;
         const needPx = ln.heightPx + gapHere - CM.CAPACITY_EPS;
         if (colCapacity(cur.template, cur) - usedHeight(cur.columns[c], cur) >= needPx) {
-          cur.columns[c].push({ ...ln, meta, seq: seqCounter++, ...(gapHere > 0 ? { gapBeforePx: gapHere } : {}) });
+          // **D-161 — תפר טורים בתוך העמוד:** הפסקה עוברת עכשיו מטור c−1 לטור c
+          // הריק — לא משאירים שורה בודדת שלה בתחתית c−1 או בראש c.
+          const tailEmpty = (arr) => !arr.length || isBandRec(arr[arr.length - 1]); // ריק, או רק פס מעל (פלח-זנב ריק)
+          if (c > 0 && tailEmpty(cur.columns[c]) && c > Math.max(startCol, 0) && meta.tokenId != null) {
+            const prevArr = cur.columns[c - 1];
+            const mv = seamMoveCount(prevArr, meta.tokenId, ln);
+            if (mv > 0) {
+              const moved = prevArr.slice(prevArr.length - mv);
+              const needMv = moved.reduce((s, m) => s + (m.heightPx || 0), 0) + ln.heightPx;
+              if (colCapacity(cur.template, cur) - usedHeight(cur.columns[c], cur) >= needMv - CM.CAPACITY_EPS) {
+                cur.columns[c - 1] = prevArr.slice(0, prevArr.length - mv);
+                moved.forEach((m, mi) => {
+                  const copy = { ...m };
+                  if (mi === 0 && copy.gapBeforePx) delete copy.gapBeforePx; // ראש טור/פלח — בלי פער (GAP_HEAD_POLICY)
+                  cur.columns[c].push(copy);
+                });
+                eventLog.emit('page-plan', 'seam-widow-orphan-fix', { token: meta.tokenId, moved: mv, at: 'column', page: cur.index }, cur.index);
+                trace.emit(cur.index, 'seam-fix-column', { token: meta.tokenId, moved: mv, col: c });
+              }
+            }
+          }
+          cur.columns[c].push({ ...ln, meta, seq: seqCounter++, ...(gapHere > 0 && cur.columns[c].length ? { gapBeforePx: gapHere } : {}) });
           firstOfCall = false;
           placed = true;
           flowCol = Math.max(flowCol, c); // מונוטוניות הזרימה
@@ -20715,9 +22886,46 @@ function planPages(blocks, settings, eventLog, ledger = new Ledger(), env = {}) 
       }
       if (!placed) {
         trace.emit(cur.index, 'block-overflow-newpage', { token: meta.tokenId, lineH: ln.heightPx });
+        // **D-161 — מעבר עמוד בתוך הצבה:** גם כאן לא משאירים שורה בודדת של הפסקה
+        // בתחתית העמוד או בראש העמוד הבא — השורות עוברות איתה (בלי סמן הערה,
+        // בלי הערת-צד מעוגנת בעמוד הזה; העמוד מתמלא אחר כך בריווח — AQ).
+        let carry = [];
+        let carrySideNotes = [];
+        if (meta.tokenId != null && cur.columns.length) {
+          let lc = cur.columns.length - 1;
+          while (lc > 0 && !cur.columns[lc].length) lc--;
+          const colArr = cur.columns[lc];
+          const mv = seamMoveCount(colArr, meta.tokenId, ln);
+          const tokStr = String(meta.tokenId);
+          const totalTokOnCur = cur.columns.reduce((s, col) => s + col.filter(m => m.meta && String(m.meta.tokenId) === tokStr).length, 0);
+          const anchoredHere = (cur.sideNotes || []).some(sn => sn && sn.anchorId != null && String(sn.anchorId) === tokStr);
+          // **D-174 (WIDOW-ORPHAN-01):** הערת-צד מעוגנת לעמוד רק אם שורות הפסקה
+          // נותרו בו; כשיש שורות מוקדמות של הפסקה על העמוד (totalTokOnCur > mv),
+          // העברת שורות-סיום לטור/עמוד הבא אינה מנתקת את העוגן. כשכל שורות הפסקה
+          // עוברות (totalTokOnCur === mv) — מעבירים עמן גם את הערות הצד המעוגנות אליה.
+          if (mv > 0 && (!anchoredHere || totalTokOnCur > mv)) {
+            carry = colArr.slice(colArr.length - mv);
+            cur.columns[lc] = colArr.slice(0, colArr.length - mv);
+            eventLog.emit('page-plan', 'seam-widow-orphan-fix', { token: meta.tokenId, moved: mv, at: 'page', page: cur.index }, cur.index);
+            trace.emit(cur.index, 'seam-fix-page', { token: meta.tokenId, moved: mv });
+          } else if (mv > 0 && anchoredHere && totalTokOnCur === mv) {
+            carry = colArr.slice(colArr.length - mv);
+            cur.columns[lc] = colArr.slice(0, colArr.length - mv);
+            carrySideNotes = (cur.sideNotes || []).filter(sn => sn && sn.anchorId != null && String(sn.anchorId) === tokStr);
+            cur.sideNotes = (cur.sideNotes || []).filter(sn => !(sn && sn.anchorId != null && String(sn.anchorId) === tokStr));
+            eventLog.emit('page-plan', 'seam-widow-orphan-fix', { token: meta.tokenId, moved: mv, at: 'page', page: cur.index, movedSideNotes: carrySideNotes.length }, cur.index);
+            trace.emit(cur.index, 'seam-fix-page', { token: meta.tokenId, moved: mv, movedSideNotes: carrySideNotes.length });
+          }
+        }
         flushPage();
         cur = newPage(meta.forceType || PAGE_TYPES.REGULAR);
         cur.openedBy = meta.tokenId != null ? meta.tokenId : null; // מעבר עמוד — מי פתח
+        if (carrySideNotes.length) cur.sideNotes.push(...carrySideNotes);
+        carry.forEach((m, mi) => {
+          const copy = { ...m };
+          if (mi === 0 && copy.gapBeforePx) delete copy.gapBeforePx; // ראש עמוד — בלי פער
+          cur.columns[0].push(copy);
+        });
         cur.columns[0].push({ ...ln, meta, seq: seqCounter++ }); // טור חדש/עמוד חדש → ללא gap (ראש טור)
         firstOfCall = false;
         flushPendingSideFor(); // 9b.3: גם בפתיחת עמוד חדש — העוגן כאן
@@ -20961,7 +23169,39 @@ function planPages(blocks, settings, eventLog, ledger = new Ledger(), env = {}) 
     // the budget-first push S75 removed) — only a natural marker-line misfit does.
     if (snap.clean && (ensureRoomFor(stack) === -1 || (!fnBodyFirst && !pageFitsNoteBudget()))) {
       uncommitNotes(cur, snap);
+      // **D-174 (WIDOW-ORPHAN-01):** אם שורות הפתיחה של הפסקה (לפני הסמן) הוצבו זה עתה
+      // והותירו שורה בודדת בתחתית העמוד לפני שהסמן דחק לעמוד הבא — מעבירים אותה עם הסמן.
+      let carry = [];
+      let carrySideNotes = [];
+      if (markerLine && blk.tokenId != null && cur.columns.length) {
+        let lc = cur.columns.length - 1;
+        while (lc > 0 && !cur.columns[lc].length) lc--;
+        const colArr = cur.columns[lc];
+        const mv = seamMoveCount(colArr, blk.tokenId, markerLine);
+        if (mv > 0) {
+          const tokStr = String(blk.tokenId);
+          const totalTokOnCur = cur.columns.reduce((s, col) => s + col.filter(m => m.meta && String(m.meta.tokenId) === tokStr).length, 0);
+          const anchoredHere = (cur.sideNotes || []).some(sn => sn && sn.anchorId != null && String(sn.anchorId) === tokStr);
+          if (!anchoredHere || totalTokOnCur > mv) {
+            carry = colArr.slice(colArr.length - mv);
+            cur.columns[lc] = colArr.slice(0, colArr.length - mv);
+            eventLog.emit('page-plan', 'seam-widow-orphan-fix', { token: blk.tokenId, moved: mv, at: 'fn-marker-page', page: cur.index }, cur.index);
+          } else if (totalTokOnCur === mv) {
+            carry = colArr.slice(colArr.length - mv);
+            cur.columns[lc] = colArr.slice(0, colArr.length - mv);
+            carrySideNotes = (cur.sideNotes || []).filter(sn => sn && sn.anchorId != null && String(sn.anchorId) === tokStr);
+            cur.sideNotes = (cur.sideNotes || []).filter(sn => !(sn && sn.anchorId != null && String(sn.anchorId) === tokStr));
+            eventLog.emit('page-plan', 'seam-widow-orphan-fix', { token: blk.tokenId, moved: mv, at: 'fn-marker-page', page: cur.index, movedSideNotes: carrySideNotes.length }, cur.index);
+          }
+        }
+      }
       flushPage(); cur = newPage(PAGE_TYPES.REGULAR);
+      if (carrySideNotes.length) cur.sideNotes.push(...carrySideNotes);
+      carry.forEach((m, mi) => {
+        const copy = { ...m };
+        if (mi === 0 && copy.gapBeforePx) delete copy.gapBeforePx;
+        cur.columns[0].push(copy);
+      });
       reserveNotes(blk);
       if (ensureRoomFor(stack) === -1 || (!fnBodyFirst && !pageFitsNoteBudget())) {
         // מצב פתולוגי (הערה בגודל עמוד): מתועד, לא שקט
@@ -21214,6 +23454,15 @@ function planPages(blocks, settings, eventLog, ledger = new Ledger(), env = {}) 
       const bandH3 = blk.lines.reduce((s, ln) => s + (ln.heightPx || 0), 0);
       const bandTotal = h3BandHeightPx(bandH3);
       const roomNeeded = h3BandRoomThresholdPx(bandTotal);
+      // **D-162 (שלב 1) — טור ריק מעל כותרת באמצע עמוד:** כשבראש העמוד, מעל הפס,
+      // נשארו רק 1–3 שורות (זנב פסקה מהעמוד הקודם), חלוקתן לשני טורים הייתה
+      // משאירה שורה בודדת — ולכן הן נשארות בטור אחד והטור השני ריק מעל הפס.
+      // אותו סולם כמו סוף פרק (C-05/D-133): הידוק — משיכה לעמוד הקודם עד 95%
+      // (העמוד מתרוקן והפס עולה לראשו); אחרת הרחבה — העברת שורות מסוף העמוד
+      // הקודם עד 2+2, וריווח העמוד הקודם עד 105%; אחרת ממצא. שורה עם סמן הערה
+      // אינה עוברת (D-162). התנאים (עמוד רגיל, בלי פס/הערות-צד/כותרות קודמים
+      // בעמוד) — כמו resolveChapterEndResidual; עמוד עם 4+ שורות — ללא שינוי.
+      if (cur.columns.length === 2 && !cur.spanning && cur.columns.some(c => c.length)) resolveChapterEndResidual('h' + blk.level + '-band');
       const pageHasContent = cur.spanning || cur.columns.some(c => c.length);
       let placedMidPage = false;
       if (pageHasContent && cur.template.columns.length >= 2) {
@@ -21226,7 +23475,67 @@ function planPages(blocks, settings, eventLog, ledger = new Ledger(), env = {}) 
         // curY של המקור (blockBottom כולל מרווח הפסקה העוקב) — אחרת הפס
         // נכנס ב-4px שאינם קיימים ושוקע לתוך תקרית הקיבולת.
         const bandGap = cur.columns[0].length ? blockGapPx(settings, lineH) : 0;
-        if (cap - usedMax - bandGap >= roomNeeded - CM.CAPACITY_EPS) {
+        // **D-174 (WIDOW-ORPHAN-01 / EMPTY-COL-RULE-01 שלב 2):** פס H3 באמצע עמוד דו-טורי
+        // חייב להותיר מתחתיו מקום ל-2 שורות לפחות בכל טור (2+2, בלי יתומות ובלי פלח ריק),
+        // תוך התחשבות בבלוק העוקב האמיתי (כותרת+ליווי / פסקה בת 2–3 שורות / הערות שוליים
+        // שמתחייבות בשורות הפתיחה ומקצצות את הקיבולת). אחרת הפס עובר נקי לראש העמוד הבא.
+        let followMinPx = H3_FOLLOW_MIN_PX;
+        let follower = null, followerIdx = -1;
+        for (let fj = bi + 1; fj < blocks.length; fj++) {
+          const cand = blocks[fj];
+          const isSide = cand.asSideNote === true || (cand.kind === 'heading' && cand.level === 7);
+          if (!isSide && cand.lines && cand.lines.length) { follower = cand; followerIdx = fj; break; }
+        }
+        if (settings['prevent-orphans-bottom'] !== false) {
+          followMinPx = Math.max(followMinPx, 2 * lineH);
+          if (follower) {
+            if (follower.kind === 'heading' && !follower.fullWidth) {
+              let nextBody = null;
+              for (let fj2 = followerIdx + 1; fj2 < blocks.length; fj2++) {
+                const c2 = blocks[fj2];
+                const isSide2 = c2.asSideNote === true || (c2.kind === 'heading' && c2.level === 7);
+                if (!isSide2 && c2.lines && c2.lines.length) { nextBody = c2; break; }
+              }
+              const hStack = CM.escortStackHeightPx(follower, nextBody, () => blockGapPx(settings, lineH)) - blockGapPx(settings, lineH);
+              followMinPx = Math.max(followMinPx, hStack);
+            } else if (follower.kind === 'paragraph') {
+              const fl = follower.lines;
+              if (fl.length >= 4) {
+                const c0Need = (fl[0].heightPx || lineH) + (fl[1].heightPx || lineH);
+                const c1Need = (fl[2].heightPx || lineH) + (fl[3].heightPx || lineH);
+                followMinPx = Math.max(followMinPx, c0Need, c1Need);
+              } else if (fl.length === 3) {
+                followMinPx = Math.max(followMinPx, (fl[0].heightPx || lineH) + (fl[1].heightPx || lineH) + (fl[2].heightPx || lineH));
+              } else if (fl.length === 2) {
+                followMinPx = Math.max(followMinPx, (fl[0].heightPx || lineH) + (fl[1].heightPx || lineH));
+              }
+            }
+          }
+        }
+        const muAfterBand = usedMax + bandGap + bandTotal;
+        let effCapAfterBand = cap;
+        if (follower && follower.kind === 'paragraph' && settings['footnotes-enabled'] && (follower.notes || []).length) {
+          const fm = firstMarkerLineOf(follower);
+          if (fm >= 0 && fm < Math.min(4, follower.lines.length)) {
+            const combinedNotes = [...cur.footnotes, ...pendingBarNotes, ...follower.notes];
+            if (fnBodyFirst) {
+              const uh = usableHeightOf(cur);
+              const caps = bodyFirstCaps(settings, uh, lineH);
+              const clampAfter = Math.min(
+                cur.fnBodyFirstClampPx != null ? cur.fnBodyFirstClampPx : Number.POSITIVE_INFINITY,
+                Math.max(caps.lineH, uh - muAfterBand - lineH)
+              );
+              const estBudget = bodyFirstBudgetPx(combinedNotes, settings, measureFn, uh, lineH, muAfterBand, clampAfter);
+              effCapAfterBand = colCapacityOf(cur, { fnBudget: false }) - estBudget;
+            } else {
+              const estBudget = getFootnotesReservedHeight(combinedNotes, settings, measureFn);
+              effCapAfterBand = colCapacityOf(cur, { fnBudget: false }) - estBudget;
+            }
+          }
+        }
+        const minBandRoom = Math.max(roomNeeded, bandTotal + followMinPx);
+        if (cap - usedMax - bandGap >= minBandRoom - CM.CAPACITY_EPS
+          && effCapAfterBand - muAfterBand >= followMinPx - CM.CAPACITY_EPS) {
           pushH3BandRecords(blk, bandTotal);
           placedMidPage = true;
         }
@@ -21399,11 +23708,11 @@ function planPages(blocks, settings, eventLog, ledger = new Ledger(), env = {}) 
       // "אין פיצול חוקי" (flush+הזזה מלאה) — ההפך מכוונת התיקון; נמדד:
       // very_long 1021→1111 עמודים. המבנה כאן מבטיח ש-fitsPageTotal אינו
       // עובר כלל דרך ענף ההזזה.
-      let totalFree = 0;
-      for (let c = Math.max(0, flowCol); c < cur.columns.length; c++) {
-        totalFree += Math.max(0, colCapacity(cur.template, cur) - usedHeight(cur.columns[c], cur));
-      }
-      const fitsPageTotal = needStack <= totalFree + CM.CAPACITY_EPS;
+      // **D-174 (WIDOW-ORPHAN-01):** בדיקת התאמה מדויקת פר-טור (לפי שורות שלמות
+      // ובלי פער רפאים אחרי פס H3) — מונעת ממצב שבו סכום השאריות של שני טורים
+      // מטעה את fitsPageTotal והשורה האחרונה של הפסקה גולשת לבדה (אלמנה) ב-pushLines.
+      const simBefore = simulatePageFit(blk, cur, colCapacity(cur.template, cur), usedHeight, lineH, settings, flowCol);
+      const fitsPageTotal = simBefore.totalFit >= blk.lines.length;
       if (!fitsPageTotal) {
         let splitAt = findSplit(blk, cur, colCapacity, usedHeight, lineH, ledger, eventLog, settings, generateCandidates, trace, flowCol);
         if (splitAt > 0) {
@@ -21411,18 +23720,32 @@ function planPages(blocks, settings, eventLog, ledger = new Ledger(), env = {}) 
           // הסמן בחלק הראשון ⇒ כאן; הסמן בהמשך ⇒ בעמוד החדש (לאחר ה-flush).
           const splitMIdx = (blk.kind === 'paragraph' && (blk.notes || []).length && settings['footnotes-enabled'])
             ? firstMarkerLineOf(blk) : -1;
-          // **RC-F1c (i005 — שעת הכלה בהתחייבות הסמן של נתיב הפיצול):** עד כאן
-          // התחייבות ההערות כאן רצה **בלי שעת הכלה של U-8** (בניגוד ל-reserveAtMarker)
-          // — נמדד ב-very_long/IMUD: p600, טור 0 ב-630px קיבל תקציב 112px ⇒
-          // חריגת טור 34–63px שנתפסה רק באודיט ההקרנה. כעת: אם התקציב אינו
-          // נכנס — הסמן וההערה עוברים יחד לעמוד הבא (F-17): החיתוך נסוג
-          // לפני שורת הסמן; סמן בשורה 0 ⇒ אין חיתוך חוקי — נפילה לנתיב
-          // "אין פיצול" (שטיפה + התחייבות מבוקרת בעמוד החדש דרך reserveAtMarker).
+          const minFirstEff = settings['prevent-orphans-bottom'] === false ? 1 : (simBefore.freshTwoColSeg ? 4 : 2);
+          const minLastEff = settings['prevent-widows-top'] === false ? 1 : 2;
+          // **RC-F1c (i005) + D-174 (שלב 2):** התחייבות ההערות עשויה לכווץ את
+          // הקיבולת הזמינה בעמוד (גם ב-body-first וגם ב-legacy). אם החיתוך הקודם
+          // אינו נכנס עוד במלואו (או חורג ב-legacy) — מחשבים חיתוך חוקי מחדש
+          // בקיבולת המכווצת; אם אין חיתוך חוקי שבו הסמן נשאר בחלק הראשון (ובלי
+          // להשאיר יתומה < minFirstEff) — מבטלים את ההתחייבות ומעבירים את הסמן
+          // והערתו לעמוד הבא (או את הפסקה כולה אם splitMIdx < minFirstEff).
           if (blk.kind === 'paragraph' && splitMIdx >= 0 && splitMIdx < splitAt) {
             const snap = reserveNotes(blk);
-            if (snap && snap.clean && !fnBodyFirst && !pageFitsNoteBudget()) {
-              uncommitNotes(cur, snap);
-              splitAt = splitMIdx > 0 ? splitMIdx : 0;
+            if (snap && snap.clean) {
+              if (!fnBodyFirst && !pageFitsNoteBudget()) {
+                uncommitNotes(cur, snap);
+                splitAt = (splitMIdx >= minFirstEff && blk.lines.length - splitMIdx >= minLastEff) ? splitMIdx : 0;
+              } else {
+                const simAfter = simulatePageFit(blk, cur, colCapacity(cur.template, cur), usedHeight, lineH, settings, flowCol);
+                if (splitAt > simAfter.totalFit) {
+                  const splitAt2 = findSplit(blk, cur, colCapacity, usedHeight, lineH, ledger, eventLog, settings, generateCandidates, trace, flowCol);
+                  if (splitAt2 > splitMIdx) {
+                    splitAt = splitAt2;
+                  } else {
+                    uncommitNotes(cur, snap);
+                    splitAt = (splitMIdx >= minFirstEff && blk.lines.length - splitMIdx >= minLastEff) ? splitMIdx : 0;
+                  }
+                }
+              }
             }
           }
           if (splitAt > 0) {
@@ -21834,49 +24157,80 @@ function balancePageSafe(page, settings, ledger) {
   return true;
 }
 
+/**
+ * **D-174 (WIDOW-ORPHAN-01 / EMPTY-COL-RULE-01 שלב 2) — הדמיית התאמה מדויקת פר-טור:**
+ * סופר כמה שורות של `blk` באמת נכנסות בטורים הפתוחים לזרימה (`fromCol..`),
+ * באותה גיאומטריה בדיוק כמו `pushLines` (שורה שלמה פר-טור, דיכוי פער-כניסה בראש
+ * טור ריק או מיד אחרי פס H3). מחליף את סכום-הנוזל הרציף שגרם לפער רפאים אחרי
+ * פסים ולעקיפת `findSplit` כששורה אחרונה אחת גלשה לעמוד הבא.
+ */
+function simulatePageFit(blk, cur, cap, usedHeight, lineH, settings, fromCol = 0) {
+  const isBand = (ln) => Boolean(ln && (ln.h3Band || ln.h3BandShadow || ln.h3BandTail));
+  const tailEmpty = (arr) => !arr || !arr.length || isBand(arr[arr.length - 1]);
+  const gap0 = blockGapPx(settings, lineH);
+  const startC = Math.max(0, fromCol);
+  const perCol = new Array(cur.columns.length).fill(0);
+  let idx = 0;
+  let firstGap = 0;
+  let fitHeightPx = 0;
+  let placedFirst = false;
+  for (let c = startC; c < cur.columns.length && idx < blk.lines.length; c++) {
+    const col = cur.columns[c];
+    let avail = Math.max(0, cap - usedHeight(col, cur));
+    const lastRec = col.length ? col[col.length - 1] : null;
+    const afterBand = Boolean(lastRec && isBand(lastRec));
+    while (idx < blk.lines.length) {
+      const gapHere = (!placedFirst && gap0 > 0 && col.length > 0 && !afterBand) ? gap0 : 0;
+      const need = (blk.lines[idx].heightPx || 0) + gapHere;
+      if (avail < need - CM.CAPACITY_EPS) break;
+      if (!placedFirst) { firstGap = gapHere; placedFirst = true; }
+      avail -= need;
+      fitHeightPx += need;
+      perCol[c]++;
+      idx++;
+    }
+  }
+  const freshTwoColSeg = cur.columns.length === 2 && startC === 0
+    && tailEmpty(cur.columns[0]) && tailEmpty(cur.columns[1]);
+  return { totalFit: idx, perCol, firstGap, fitHeightPx, freshTwoColSeg };
+}
+
 /** בחירת נקודת פיצול עם הגנות widow/orphan (≥2 שורות לכל צד). */
 function findSplit(blk, cur, colCapacity, usedHeight, lineH, ledger, eventLog, settings = {}, candidatesFn = null, trace = null, fromCol = 0) {
   const cap = colCapacity(cur.template, cur);
-  // **RC-5c (i004) — המקום הפנוי הוא של כל הטורים שהזרימה עוד יכולה למלא:**
-  // עד כאן נספר רק הטור האחרון — part1 נמדד לשטח של טור אחד אך pushLines
-  // הציב אותו מהטור הראשון של הזרימה ⇒ הטור השני לא מולא מעולם, ואיזון
-  // ה-flush משך את העמוק לחצי הסך — עמודים שלמים עצרו ~5 שורות מעל התחתית
-  // (הוכח: NEW p136 עוצר ב-y649 מול OLD p140 שממלא שני טוריו עד y769
-  // באותו תוכן; מקור הדומיננטי של עמודי גוף שאינם מגיעים לתחתית). המורשת
-  // ממלאת את שארית שני הטורים בטרם עוברת עמוד (breakPara זורם טור-אחר-טור).
+  // **RC-5c (i004) + D-174 (שלב 2):** ההתאמה נספרת פר-טור בגבהים אמיתיים ובלי
+  // פער-כניסה רפאים אחרי פס H3 או בראש טור ריק (simulatePageFit — מקור יחיד).
+  const sim = simulatePageFit(blk, cur, cap, usedHeight, lineH, settings, fromCol);
   let free = 0;
   for (let c = Math.max(0, fromCol); c < cur.columns.length; c++) {
     free += Math.max(0, cap - usedHeight(cur.columns[c], cur));
   }
-  // **FX-5 (פרוסה 2 — השלמת תיקון השורש):** maxFit נספר מהגבהים האמיתיים
-  // (heightPx מצטבר + פער הכניסה של הבלוק) מול המקום הפנוי — לא מהמרת
-  // lineH. ההמרה ההיסטורית (floor(free/lineH)) פסלה פיצולים חוקיים בכל בלוק
-  // שאינו אחיד-גבהים (כותרות/פסקאות-גוף גבוהות): maxFit נמוך מהאמת ⇒ החלון
-  // התכווץ ⇒ הזזה מלאה על פיצול שהיה נכנס.
-  const gap0 = blockGapPx(settings, lineH);
-  let maxFit = 0, acc = 0;
-  for (let i = 0; i < blk.lines.length; i++) {
-    const add = (i === 0 ? gap0 : 0) + (blk.lines[i].heightPx || 0);
-    if (acc + add > free + CM.CAPACITY_EPS) break;
-    acc += add; maxFit = i + 1;
+  let maxFit = sim.totalFit;
+  // **D-161 + D-174:** בגבול העמוד — לפחות 2 שורות בכל צד כברירת מחדל.
+  // בפלח דו-טורי חדש לגמרי (מיד מתחת לפס H3 או בראש עמוד ריק) — פיצול של 1–3
+  // שורות אינו יכול להתחלק ל-2 טורים בלי טור ריק או יתומה בודדת, ולכן המינימום
+  // הוא 4 שורות (≥2 בכל טור).
+  const minFirstBase = settings['prevent-orphans-bottom'] === false ? 1 : 2;
+  const minFirst = (sim.freshTwoColSeg && minFirstBase >= 2) ? 4 : minFirstBase;
+  if (sim.freshTwoColSeg && minFirstBase >= 2 && (sim.perCol[0] < 2 || sim.perCol[1] < 2)) {
+    maxFit = 0;
   }
-  // **שלב 5 (#16) + פרוסה 2 (מקור יחיד):** חלון הפיצול החוקי —
-  // constraint-matrix.legalSplitWindow: **RC-5b (i004):** בגבול העמוד המינימום
-  // הוא שורה אחת לכל צד (זרימה גרידית כמו המורשת — זנבות 1-2 שורות בראש
-  // העמוד הבא קיימים בייחוס, 43 עמודים; S4.18). המינימום 2-לכל-צד נשאר
-  // לפיצולים הפנימיים בין טורים. null ⇒ אין פיצול חוקי → הזזה מלאה.
-  const win = CM.legalSplitWindow(blk.lines.length, maxFit, { minPerSide: 1 });
+  const splitMins = {
+    minFirst,
+    minLast: settings['prevent-widows-top'] === false ? 1 : 2,
+    admissionGapPx: sim.firstGap
+  };
+  const win = CM.legalSplitWindow(blk.lines.length, maxFit, splitMins);
   if (!win) {
     if (trace) trace.emit(cur.index, 'split-none', { token: blk.tokenId, lines: blk.lines.length, maxFit, free: Math.round(free) });
     return 0; // אין פיצול חוקי → הזזה מלאה
   }
 
   if (candidatesFn) {
-    // **RC-5a (i004):** המועמדים מקבלים את **המקום הפנוי בפועל** של הטור
-    // היעד (cap−used) — לא את הקיבולת המלאה. הניקוד ממזער את השארית
-    // בטור הנוכחי (מילוי גרידי כמו המורשת); עם הקיבולת המלאה הוא
-    // התנהג כאילו הטור ריק ואיזן את גובה שני חלקי הבלוק (חצי-חצי).
-    const cands = candidatesFn(blk, maxFit, free, settings, ledger, { minPerSide: 1 });
+    // **RC-5a (i004):** המועמדים מקבלים את **המקום הפנוי האפקטיבי** לשורות שנכנסו
+    // (ללא שטח מבוזבז בתחתית טור 0 וללא פער רפאים אחרי פס) — מועמד עמוק יותר מנצח.
+    const candCap = Math.max(free, sim.fitHeightPx + CM.CAPACITY_EPS);
+    const cands = candidatesFn(blk, maxFit, candCap, settings, ledger, splitMins); // D-161 / D-174
     if (cands.length) {
       eventLog.emit('protections', 'candidate-split', { token: blk.tokenId, at: cands[0].cut, score: cands[0].score });
       if (trace) trace.emit(cur.index, 'split-candidate', {
@@ -23261,11 +25615,18 @@ function legalSplitWindow(linesCount, maxFit, opts = {}) {
   // הימני, כולל 'ודיקא נמי' חד-שורתי בעמ' 93/14 — S4.18). מינימום 2-לכל-צד
   // נשאר כברירת המחדל לפיצולים פנימיים (כמו balanceBlock במורשת —
   // getSplitRules minFirst=minLast=2); גבול העמוד מעביר minPerSide=1.
+  // **D-161:** מינימום נפרד לכל צד — minFirst (שורות שנשארות בתחתית, «יתומה»)
+  // ו-minLast (שורות בראש הטור/העמוד הבא, «אלמנה»); minPerSide = שניהם.
   const minSide = (opts && Number(opts.minPerSide) >= 1) ? Number(opts.minPerSide) : MIN_LINES_PER_SIDE;
-  if (maxFit < minSide) return null;
-  if (linesCount - maxFit < minSide) return null;
-  const lo = minSide;
-  const hi = Math.min(linesCount - minSide, maxFit);
+  const minFirst = (opts && Number(opts.minFirst) >= 1) ? Number(opts.minFirst) : minSide;
+  const minLast = (opts && Number(opts.minLast) >= 1) ? Number(opts.minLast) : minSide;
+  if (maxFit < minFirst) return null;
+  // **D-161 (תיקון באג חבוי):** עד כאן `linesCount − maxFit < minSide ⇒ null` —
+  // כשרק שורה אחת לא נכנסה, לא היה פיצול חוקי והבלוק כולו עבר לעמוד הבא
+  // (עד ~10 שורות ריקות). עם מינימום 1 התנאי לא התקיים מעולם; עם מינימום 2
+  // החיתוך הנכון הוא linesCount − minLast (שתי שורות עוברות) — hi מטפל בזה.
+  const lo = minFirst;
+  const hi = Math.min(linesCount - minLast, maxFit);
   return hi >= lo ? { lo, hi } : null;
 }
 
@@ -23932,7 +26293,7 @@ function generateCandidates(blk, cur, colCapacityPx, settings, ledger, opts = {}
   const out = [];
   out.rejections = [];
   const lineH = blk.lineHeightPx || 20;
-  const gap = blockGapPx(settings, lineH);
+  const gap = (opts && opts.admissionGapPx != null) ? Number(opts.admissionGapPx) : blockGapPx(settings, lineH);
   // **פרוסה 2:** החלון החוקי — מקור יחיד. null ⇒ אין פיצול חוקי כלל.
   // **RC-5b (i004):** גבול עמוד מעביר minPerSide=1 (זרימה גרידית כמו המורשת).
   const win = legalSplitWindow(blk.lines.length, maxFit, opts);
@@ -24508,18 +26869,22 @@ function measureContextFor(kind, settings, opts = {}, measure = null) {
     // (SZ_CORE.marginNote — נמדד בייחוס: ToraMargin 6pt; s-note-body=9 של
     // המקור אינו נצרך שם, כמו f-gtoc).
     const imudProf = isImudProfile(settings);
-    const sizePt = Number(opts.sizePt) > 0 ? Number(opts.sizePt)
+    const h7Size = Number(settings['heading-7-size-pt']);
+    const defaultSideSize = Number.isFinite(h7Size) && h7Size > 0
+      ? h7Size
       : (imudProf ? (Number(SZ_CORE.marginNote) || 6) : bodyPt * 0.75);
-    // **תיקון H7/side-heading (29.11, פריסת-על P1 — ריווח מילים בכותרות הצד):**
-    // משפחת המדידה = **משפחת הרינדור** של הערת-הצד ('margin' ⇒ Hadassah
-    // Friedlaender — אותו גופן ב-DOM (KEY_FAMILY) וב-PDF (/F6, ToraMargin
-    // המקור)). עד כאן המדידה רצה בגוף המסמך (Frank Ruhl Libre) בעוד הדיו
-    // הוצב ב-Hadassah ⇒ רוחבי מילים/רווחים חסרי-תוקף — התסמין שדווח:
-    // ריווח חריג בין מילים בכותרות-צד והצטברות/חפיפה. stampNote מעביר את
-    // המשפחה למודד; בסביבה ללא רישום — נפילה לגוף+פקטור (התנהגות קודמת,
-    // מתועדת ב-fontName המוחזר ובדוח הפקטורים).
+    const sizePt = Number(opts.sizePt) > 0 ? Number(opts.sizePt) : defaultSideSize;
+    // **תיקון H7/side-heading (29.11) + D-181 / D-173:** משפחת המדידה = משפחת
+    // הרינדור של הערת-הצד. ברירת המחדל (heading-7-font='Hadassah Friedlaender',
+    // s-note-body-font='Frank Ruhl Libre') שומרת את 'Hadassah Friedlaender' זהה-ביטים;
+    // שינוי מפורש של heading-7-font או s-note-body-font עובר למדידה ולהקרנה כאחד.
     const MARGIN_FAMILY = 'Hadassah Friedlaender';
-    const fontName = opts.fontName || MARGIN_FAMILY;
+    const h7Fam = String(settings['heading-7-font'] || '').trim();
+    const sNoteFam = String(settings['s-note-body-font'] || '').trim();
+    const effectiveSideFam = (h7Fam && h7Fam !== MARGIN_FAMILY)
+      ? h7Fam
+      : ((sNoteFam && sNoteFam !== 'Frank Ruhl Libre') ? sNoteFam : MARGIN_FAMILY);
+    const fontName = opts.fontName || effectiveSideFam;
     const fallbackW = Math.max(60, Math.round(settings._outerMarginPx || 120) - 12);
     // **G4/RC-4c (i004):** בפרופיל IMUD הפיץ' המכויל — GEO.MN_PITCH (9.6px =
     // 6pt×1.2×4/3, כמו המקור; נמדד בייחוס). היה Math.round(6×1.333×1.15)=9 —
@@ -24531,11 +26896,9 @@ function measureContextFor(kind, settings, opts = {}, measure = null) {
       widthPx: Number(opts.widthPx) > 0 ? Math.round(Number(opts.widthPx)) : (settings._sideNoteColWidthPx || fallbackW),
       fontName,
       // **תיקון H7 (29.11):** פקטור הקירוב (סביבה ללא רישום המשפחה) נשאר
-      // **ההיסטורי** — לפי s-note-body-font, בדיוק כפי שהיה (גוף=1, אחרת
-      // פקטור הסופר-רשימה) ⇒ A/B בסביבת table זהה-ביטים. כשהמשפחה רשומה —
-      // stampNote מודד במטריקות אמת שלה (מנגנון measure.registeredFamilies)
-      // והפקטור מנוטרל שם (מדידה=דיו).
-      factor: implB ? 1 : (SIDE_NOTE_FONT_FACTORS[settings['s-note-body-font']] || (settings['s-note-body-font'] && settings['s-note-body-font'] !== settings['body-font'] ? 1.08 : 1))
+      // **ההיסטורי** — לפי s-note-body-font/effectiveSideFam ⇒ A/B בסביבת table זהה-ביטים.
+      // כשהמשפחה רשומה — stampNote מודד במטריקות אמת שלה והפקטור מנוטרל (מדידה=דיו).
+      factor: implB ? 1 : (SIDE_NOTE_FONT_FACTORS[effectiveSideFam !== MARGIN_FAMILY ? effectiveSideFam : settings['s-note-body-font']] || ((effectiveSideFam !== MARGIN_FAMILY ? effectiveSideFam : settings['s-note-body-font']) && (effectiveSideFam !== MARGIN_FAMILY ? effectiveSideFam : settings['s-note-body-font']) !== settings['body-font'] ? 1.08 : 1))
     };
   }
   if (kind === NOTE_KINDS.ENDNOTE) {
@@ -25721,6 +28084,262 @@ function createTraceRecorder(opts = {}) {
 module.exports = { createTraceRecorder, DEFAULT_MAX_ENTRIES };
 
 };
+__modules["src/audit/output-findings.js"] = function (require, module, exports) {
+// src/audit/output-findings.js — ממצאי פלט עצמאיים (E-02, U-7: «הבדיקה הגאומטרית שמחליפה בדיקה חזותית»)
+'use strict';
+
+/**
+ * **E-02 (01.12):** ניתוח עצמאי של הפלט הסופי — בלי להסתמך על ה-ledger — באותם
+ * כללים גיאומטריים כמו גלאי האימות החיצוניים (widows.js, segs2.js, seqcheck.js,
+ * escort.js, gate.js — מחוץ לריפו): שורה בודדת של פסקה בתחילת/סוף טור, טור ריק
+ * בפלח בין פסי H3, שבירת סדר קריאה, כותרת בלי ליווי בתחתית טור, וסוגריים
+ * מרובעים «[]» שנותרו. עמודי הפלט כאן הם האינדקסים הסופיים (אחרי הכנסת שערים
+ * ותוכן-עניינים) — בניגוד לעמודי ה-ledger שהם אינדקסי מתכנן.
+ *
+ * דטרמיניזם: סדר מעברים קבוע, אין Date/Math.random. קלט: נתונים טהורים
+ * (planner pages + PageModel pages כפי שהם עוברים ב-Worker) — אין תלות במנוע.
+ */
+
+const { GEOM_KIND_NAMES, severityOf, SEVERITY_HE } = require('./report-schema');
+
+const isBand = (l) => l && (l.h3Band || l.h3BandShadow || l.h3BandTail);
+const tokOf = (l) => (l.meta && l.meta.tokenId != null) ? l.meta.tokenId : l.tokenId;
+
+/** פיצול טור לפלחים לפי רשומות פס H3 (כמו segs2.js/seqcheck.js החיצוניים). */
+function splitAtBands(col) {
+  const out = [[]];
+  let prevBand = false;
+  for (const l of col) {
+    if (isBand(l)) {
+      if (!prevBand) out.push([]);
+      prevBand = true;
+      continue;
+    }
+    prevBand = false;
+    out[out.length - 1].push(l);
+  }
+  return out;
+}
+
+/**
+ * @param {Array} plannerPages — עמודי התוצאה עם columns (result.pages; אינדקסים סופיים)
+ * @param {Array} pmPages — עמודי ה-PageModel (pageModel.pages) — לגלאי השורות והסוגריים
+ * @returns {Array} ממצאי פלט: {id, kind, kindHe, severity, severityHe, page, target, evidence, source:'output'}
+ */
+function analyzeOutputFindings(plannerPages, pmPages) {
+  const findings = [];
+  let n = 0;
+  const add = (kind, page, target, evidence) => {
+    const sev = severityOf(kind);
+    findings.push({
+      id: `out:${kind}@${target || ('p' + page)}#${++n}`,
+      kind, kindHe: GEOM_KIND_NAMES[kind] || kind,
+      severity: sev, severityHe: SEVERITY_HE[sev] || sev,
+      page: page != null ? page : null, target: target || null,
+      evidence: evidence || null, source: 'output'
+    });
+  };
+
+  // ---- 1. שורה בודדת של פסקה בתחילת/סוף טור (כמו widows.js) — על ה-PageModel ----
+  const all = [];
+  for (const p of (pmPages || [])) {
+    for (const ln of (p.lines || [])) {
+      if (ln.area !== 'column' || ln.kind !== 'paragraph' || !ln.sourceTokenId) continue;
+      all.push({ p: p.index, col: ln.col, y: ln.y, tok: ln.sourceTokenId, isLast: !!ln.isLast, text: (ln.words || []).map(w => w.text).join(' ') });
+    }
+  }
+  all.sort((a, b) => (a.p - b.p) || (a.col - b.col) || (a.y - b.y));
+  for (let i = 0; i < all.length; i++) {
+    all[i].prevTok = i > 0 ? all[i - 1].tok : null;
+    all[i].nextTok = i + 1 < all.length ? all[i + 1].tok : null;
+  }
+  const byCol = new Map();
+  for (const l of all) { const k = l.p + ':' + l.col; if (!byCol.has(k)) byCol.set(k, []); byCol.get(k).push(l); }
+  for (const [k, ls] of byCol) {
+    const first = ls[0], last = ls[ls.length - 1];
+    if (first.isLast && first.prevTok === first.tok) {
+      add('widow-top', first.p, `p${first.p}c${first.col}`, { colLines: ls.length, text: first.text.slice(0, 40) });
+    }
+    const prevInCol = ls.length > 1 ? ls[ls.length - 2] : null;
+    if (!last.isLast && last.nextTok === last.tok && (!prevInCol || prevInCol.tok !== last.tok) && last.prevTok !== last.tok) {
+      add('orphan-bottom', last.p, `p${last.p}c${last.col}`, { colLines: ls.length, text: last.text.slice(0, 40) });
+    }
+  }
+
+  // ---- 2–4. פלחים, סדר קריאה וליווי כותרות (כמו segs2.js/seqcheck.js/escort.js) — על עמודי המתכנן ----
+  for (const p of (plannerPages || [])) {
+    if (!p.columns || p.columns.length !== 2) continue;
+    const s0 = splitAtBands(p.columns[0]);
+    const s1 = splitAtBands(p.columns[1]);
+    const nSeg = Math.max(s0.length, s1.length);
+    // 2. טור ריק בפלח
+    for (let k = 0; k < nSeg; k++) {
+      const a = (s0[k] || []).length, b = (s1[k] || []).length;
+      if ((a === 0) !== (b === 0) && nSeg > 1) {
+        add('empty-column-seg', p.index, `p${p.index}:seg${k}`, { seg: k, of: nSeg, col0: a, col1: b });
+      }
+    }
+    // 3. סדר קריאה (seq מונוטוני בתוך פלח, טור 0 ואז 1)
+    let prev = -1;
+    for (let k = 0; k < nSeg; k++) {
+      for (const c of [0, 1]) {
+        for (const l of ((c === 0 ? s0 : s1)[k] || [])) {
+          if (l.seq == null) continue;
+          if (l.seq < prev) add('reading-order-break', p.index, `p${p.index}@seq${l.seq}`, { seg: k, col: c, seq: l.seq, prev });
+          prev = Math.max(prev, l.seq);
+        }
+      }
+    }
+    // 4. כותרת בלי ליווי בתחתית טור
+    for (let c = 0; c < 2; c++) {
+      const col = p.columns[c].filter(l => !isBand(l));
+      if (!col.length) continue;
+      const last = col[col.length - 1];
+      if (last.kind === 'heading') {
+        add('heading-escort', p.index, `p${p.index}c${c}`, { what: 'heading-at-bottom', text: (last.words || []).join(' ').slice(0, 40) });
+      } else if (col.length >= 2 && col[col.length - 2].kind === 'heading' && !last.isLast) {
+        add('heading-escort', p.index, `p${p.index}c${c}`, { what: 'heading+1line', text: (col[col.length - 2].words || []).join(' ').slice(0, 40) });
+      }
+    }
+    const rawC0 = p.columns[0] || [];
+    if (rawC0.length && isBand(rawC0[rawC0.length - 1])) {
+      let bTxt = '';
+      for (let i = rawC0.length - 1; i >= 0 && isBand(rawC0[i]); i--) {
+        if (rawC0[i].h3Band && rawC0[i].words) { bTxt = rawC0[i].words.join(' ').slice(0, 40); break; }
+      }
+      add('heading-escort', p.index, `p${p.index}:band-bottom`, { what: 'band-at-bottom', text: bTxt });
+    }
+  }
+
+  // ---- 5. סוגריים מרובעים שנותרו (כמו gate.js) — על טקסט המודל הסופי ----
+  for (const p of (pmPages || [])) {
+    let txt = '';
+    for (const ln of (p.lines || [])) txt += (ln.words || []).map(w => w.text).join(' ') + '\n';
+    const empty = (txt.match(/\[\s*\]/g) || []).length;
+    const marker = (txt.match(/\[סמן/g) || []).length;
+    if (empty) add('leftover-brackets', p.index, `p${p.index}:empty`, { empty: empty });
+    if (marker) add('leftover-brackets', p.index, `p${p.index}:marker`, { markerPlaceholder: marker });
+  }
+
+  // ---- 6. אימות גאומטרי עצמאי על ה-PageModel הסופי (D-171 / E-06-STALE-SEVERE) ----
+  for (const gf of analyzePageModelGeometry(pmPages)) {
+    findings.push(gf);
+  }
+
+  return findings;
+}
+
+/**
+ * **D-171 (E-06-STALE-SEVERE):** אימות גאומטרי עצמאי של ה-PageModel הסופי (סובלנות 1.5px —
+ * זהה ל-BOUNDS_TOLERANCE_PX ב-page-model.js):
+ * - containment: חריגת שורת טור מ-contentBox (אנכית), מגבולות הטור (אופקית), או פלישה למרזב ההערות.
+ * - fn-tail-overflow: גלישת הערת שוליים מחוץ לתחתית/ראשית contentBox.
+ * - fn-anchor-compromise: הערה (לא-המשך) המופיעה בעמוד מוקדם מעמוד תחילת פסקת העוגן שלה.
+ */
+function analyzePageModelGeometry(pmPages, tolPx = 1.5) {
+  const findings = [];
+  if (!Array.isArray(pmPages) || !pmPages.length) return findings;
+  const TOL = Number.isFinite(tolPx) ? tolPx : 1.5;
+  let n = 0;
+  const add = (kind, page, target, evidence) => {
+    const sev = severityOf(kind);
+    findings.push({
+      id: `out:${kind}@${target || ('p' + page)}#${++n}`,
+      kind, kindHe: GEOM_KIND_NAMES[kind] || kind,
+      severity: sev, severityHe: SEVERITY_HE[sev] || sev,
+      page: page != null ? page : null, target: target || null,
+      evidence: evidence || null, source: 'output'
+    });
+  };
+
+  // מיפוי העמוד הראשון של כל פסקת גוף (לזיהוי הערה שהקדימה את פסקת העוגן שלה)
+  const firstPageOfToken = new Map();
+  for (const p of pmPages) {
+    if (!p || !Array.isArray(p.lines)) continue;
+    for (const ln of p.lines) {
+      if (ln && ln.sourceTokenId != null) {
+        const k = String(ln.sourceTokenId);
+        if (!firstPageOfToken.has(k) || p.index < firstPageOfToken.get(k)) {
+          firstPageOfToken.set(k, p.index);
+        }
+      }
+    }
+  }
+
+  for (const p of pmPages) {
+    const cb = p && p.geometry && p.geometry.contentBox;
+    if (!cb) continue;
+    const cols = (p.geometry && p.geometry.columns) || [];
+    const bodyToks = new Set();
+    let minFnY = Infinity;
+    for (const fn of (p.footnotes || [])) {
+      if (fn && fn.area === 'footnote-gutter' && fn.y != null) {
+        if (fn.y < minFnY) minFnY = fn.y;
+      }
+    }
+    const reportedColCont = new Set();
+    for (const ln of (p.lines || [])) {
+      if (!ln) continue;
+      if (ln.sourceTokenId != null) bodyToks.add(String(ln.sourceTokenId));
+      if (ln.area !== 'column' || ln.projected === false) continue;
+      const colKey = `p${p.index}c${ln.col != null ? ln.col : 0}`;
+      if (reportedColCont.has(colKey)) continue;
+      let breach = null;
+      if (ln.y < cb.top - TOL || ln.y + ln.h > cb.bottom + TOL) {
+        breach = { axis: 'vertical', y: ln.y, h: ln.h, top: cb.top, bottom: cb.bottom };
+      } else if (Number.isFinite(minFnY) && ln.y + ln.h > minFnY + TOL) {
+        breach = { axis: 'footnote-collision', y: ln.y, h: ln.h, minFnY };
+      } else {
+        const c = (ln.col != null && ln.col >= 0 && cols[ln.col]) ? cols[ln.col] : null;
+        const isBand = ln.kind === 'heading' && c && ln.w > c.w + TOL;
+        if (isBand) {
+          if (ln.x < cb.left - TOL || ln.x + ln.w > cb.right + TOL) {
+            breach = { axis: 'horizontal-band', x: ln.x, w: ln.w, left: cb.left, right: cb.right };
+          }
+        } else if (c) {
+          if (ln.x < c.x - TOL || ln.x + ln.w > c.x + c.w + TOL) {
+            breach = { axis: 'horizontal-col', x: ln.x, w: ln.w, colX: c.x, colW: c.w };
+          }
+        }
+      }
+      if (breach) {
+        reportedColCont.add(colKey);
+        add('containment', p.index, colKey, breach);
+      }
+    }
+
+    for (const fn of (p.footnotes || [])) {
+      if (!fn || fn.area !== 'footnote-gutter') continue;
+      let fnOver = false;
+      if ((fn.y != null && fn.heightPx != null && fn.y + fn.heightPx > cb.bottom + TOL) || (fn.y != null && fn.y < cb.top - TOL)) {
+        fnOver = true;
+      } else if (Array.isArray(fn.words)) {
+        for (const w of fn.words) {
+          const yBot = (w.baselineY != null ? w.baselineY : fn.y) + (w.sizePt || 8.5) * (96 / 72) * 0.25;
+          if (yBot > cb.bottom + TOL) { fnOver = true; break; }
+        }
+      }
+      if (fnOver) {
+        add('fn-tail-overflow', p.index, `${fn.noteId || fn.marker || 'fn'}@p${p.index}`, { y: fn.y, heightPx: fn.heightPx, bottom: cb.bottom });
+      }
+      if (!fn.continuationOf && fn.anchorId != null) {
+        const ak = String(fn.anchorId);
+        if (!bodyToks.has(ak)) {
+          const firstAnchorPage = firstPageOfToken.get(ak);
+          if (firstAnchorPage != null && firstAnchorPage > p.index) {
+            add('fn-anchor-compromise', p.index, `${fn.noteId || ak}@p${p.index}`, { anchorId: ak, notePage: p.index, anchorPage: firstAnchorPage });
+          }
+        }
+      }
+    }
+  }
+  return findings;
+}
+
+module.exports = { analyzeOutputFindings, analyzePageModelGeometry };
+
+
+};
 __modules["src/ui/worker-client.js"] = function (require, module, exports) {
 // src/ui/worker-client.js — לקוח מנוע־Worker: single-flight, progress, cancel (REQ-UI-03, D-65)
 'use strict';
@@ -25842,7 +28461,14 @@ class WorkerEngineClient {
       // **S6.0 (R8-L1):** כשל של עבודת צד (register-font-result וכו') נדחה
       // כעת — בעבר נפתר בהצלחה עם {ok:false} ואיש לא בדק (רישום גופן
       // שנכשל נחשב "הצלחה" ⇒ מדידה בפולבק בלי דיווח).
-      else if (m.ok === false) p.reject(new Error(`side-job: ${m.error || m.message || 'failed'}`));
+      else if (m.ok === false) {
+        // **F-04:** ההודעה העברית של העובד (message) מוצמדת לשגיאה — הצרכן מציג
+        // אותה במקום הקוד הטכני; הקוד נשאר ב-message/code לאבחון (תאימות).
+        const err = new Error(`side-job: ${m.error || m.message || 'failed'}`);
+        if (m.message) err.userMessage = String(m.message);
+        if (m.error) err.code = String(m.error);
+        p.reject(err);
+      }
       else p.resolve(m);
       return;
     }
@@ -25918,10 +28544,10 @@ class WorkerEngineClient {
    * **29.11 (השלמת D-121 — §7.4.1):** docAssets — מערך {path,bytes} של
    * נכסי תמונות המסמך, לשמירה בחבילת הפרויקט (ZIP בלבד; PDF מוסיף
    * לשלם דרך המודל+resolver). */
-  requestExport({ kind, text, settings, fontBytes, fontName, extensions, svgRasters, docAssets }) {
+  requestExport({ kind, text, settings, fontBytes, fontName, extensions, svgRasters, docAssets, localFonts }) {
     this._maybeReplayRegistrations(); // **S70 (R8-M2):** הייצוא מודד כמו העימוד — גופנים חייבים להיות רשומים
     const { jobId, promise } = this._newPendingJob('export');
-    this.transport.post({ type: 'export-request', jobId, kind, text, settings, fontBytes: fontBytes || null, fontName: fontName || null, extensions: extensions || null, svgRasters: svgRasters || null, docAssets: docAssets || null });
+    this.transport.post({ type: 'export-request', jobId, kind, text, settings, fontBytes: fontBytes || null, fontName: fontName || null, extensions: extensions || null, svgRasters: svgRasters || null, docAssets: docAssets || null, localFonts: localFonts || null });
     return promise;
   }
 
@@ -27465,6 +30091,89 @@ function measureImageMeta(bytes) {
 module.exports = { measureImageMeta };
 
 };
+__modules["src/engine/assets/document-image-admission.js"] = function (require, module, exports) {
+// src/engine/assets/document-image-admission.js — קבלת תמונת מסמך (F-04)
+'use strict';
+
+/**
+ * **F-04 (קלט פגום או עוין — «תמונה ענקית», SVG עם קוד):** שער קבלה אחד לכל
+ * נקודות הכניסה של תמונות המסמך — הוספת תמונה מהעורך, ייבוא DOCX ופתיחת
+ * פרויקט ZIP. הבדיקה כותרים בלבד (measureImageMeta — בלי decode), זהה ב-Node
+ * ובדפדפן, ותמונה שנדחית מוצהרת בעברית (E-6: השמטה מוצהרת, לא שקטה).
+ *
+ * למה כאן ולא בתצוגה/בייצוא: הפענוח המלא קורה רק בדפדפן — רקע CSS בתצוגה,
+ * createImageBitmap ו-OffscreenCanvas בייצוא ה-PDF. תמונה של 20000×20000
+ * דורשת ~1.6GB לפענוח (RGBA), מעבר לגבולות הקנבס של הדפדפנים (Chrome:
+ * 268M פיקסל), וסך בתים מעל תקרת ההעברה ל-Worker (64MB, serializeForTransport)
+ * חוסם כל עימוד — בעבר המסמך הוחלף והעימוד נכשל בשגיאה אנגלית.
+ *
+ * הפורמטים: תחביר התמונות מקבל הפניות png/jpg/jpeg (inline-content.js);
+ * התוכן נבדק לפי חתימה — כל פורמט רסטר שנתיב ה-PDF מפענח (PNG/JPEG/GIF/BMP/WebP)
+ * מתקבל, כמו היום. SVG אינו תמונת מסמך (ה-PDF אינו מטמיע אותו והתצוגה אינה
+ * מציגה אותו) — נדחה, ואם יש בו קוד פעיל זה נאמר במפורש. קוד כזה לעולם אינו
+ * רץ: תמונות מוצגות כרקע CSS / data:URI, הקשר שבו דפדפנים אינם מריצים סקריפט.
+ */
+
+const { measureImageMeta } = require('./image-meta');
+
+const MB = 1024 * 1024;
+
+/** הגבולות — ראו D-F04 ב-DECISIONS.md. */
+const DOC_IMAGE_LIMITS = Object.freeze({
+  maxPixels: 64 * 1000 * 1000,   // 64 מגה-פיקסל (A4 ב-600dpi ≈ 35MP)
+  maxSide: 16384,                // צלע מרבית בפיקסלים (גבול קנבס נפוץ)
+  maxTotalBytes: 64 * MB         // = תקרת ההעברה ל-Worker
+});
+
+const RASTER_FORMATS = new Set(['png', 'jpeg', 'gif', 'bmp', 'webp']);
+
+/** האם בתוכן SVG יש קוד פעיל (סקריפט, מאזין אירוע, javascript:, foreignObject). */
+function svgHasActiveContent(bytes) {
+  try {
+    const n = Math.min(bytes.length, 4 * MB);
+    const head = bytes.subarray ? bytes.subarray(0, n) : bytes.slice(0, n);
+    const text = typeof TextDecoder !== 'undefined'
+      ? new TextDecoder('utf-8').decode(head)
+      : Buffer.from(head).toString('utf8');
+    return /<script[\s>/]|<foreignObject[\s>/]|\son[a-z]+\s*=|javascript:/i.test(text);
+  } catch (e) { return false; }
+}
+
+/**
+ * @param {string} path — שם הנכס (images/x.png)
+ * @param {Uint8Array} bytes
+ * @param {number} usedBytes — סך הבתים של תמונות המסמך שכבר התקבלו
+ * @returns {{ok:true, meta:object} | {ok:false, code:string, reason:string, message:string}}
+ */
+function admitDocumentImage(path, bytes, usedBytes = 0) {
+  const name = String(path || '').replace(/^images\//, '');
+  const fail = (code, reason) => ({ ok: false, code, reason, message: `התמונה «${name}» לא נטענה: ${reason}.` });
+  if (!bytes || !bytes.length) return fail('empty-bytes', 'הקובץ ריק');
+  const meta = measureImageMeta(bytes);
+  if (!meta.ok) {
+    if (meta.code === 'svg-no-dims') {
+      return fail('svg-not-embeddable', `התוכן הוא SVG — בגוף המסמך נתמכות תמונות PNG ו-JPEG${svgHasActiveContent(bytes) ? ' (הקובץ מכיל קוד פעיל; הקוד לא הורץ)' : ''}`);
+    }
+    return fail(meta.code || 'unreadable', meta.message || 'התמונה אינה קריאה');
+  }
+  if (meta.format === 'svg') {
+    return fail('svg-not-embeddable', `התוכן הוא SVG — בגוף המסמך נתמכות תמונות PNG ו-JPEG${svgHasActiveContent(bytes) ? ' (הקובץ מכיל קוד פעיל; הקוד לא הורץ)' : ''}`);
+  }
+  if (!RASTER_FORMATS.has(meta.format)) return fail('format-not-embeddable', `פורמט ${String(meta.format).toUpperCase()} אינו נתמך בגוף המסמך`);
+  const w = meta.width, h = meta.height;
+  const L = DOC_IMAGE_LIMITS;
+  if (w > L.maxSide || h > L.maxSide || w * h > L.maxPixels) {
+    return fail('image-too-large', `${w}×${h} פיקסלים — מעבר למרבי (${L.maxSide} פיקסלים לצלע, ${L.maxPixels / 1e6} מגה-פיקסל); יש להקטין את התמונה`);
+  }
+  if ((Number(usedBytes) || 0) + bytes.length > L.maxTotalBytes) {
+    return fail('images-total-too-large', `סך תמונות המסמך יעבור ${L.maxTotalBytes / MB}MB (התמונה ${(bytes.length / MB).toFixed(1)}MB)`);
+  }
+  return { ok: true, meta };
+}
+
+module.exports = { admitDocumentImage, svgHasActiveContent, DOC_IMAGE_LIMITS };
+
+};
 __modules["src/ui/inline-transport.js"] = function (require, module, exports) {
 throw new Error('bundle: module src/ui/inline-transport.js excluded from this bundle (by design — see tools/build-worker-bundle.js)');
 };
@@ -28556,11 +31265,16 @@ function exportProjectZip(text, settings, extras = {}) {
     assetList.push({ path: p, bytes: u8.length });
   }
   const parts = ['document.txt', 'settings.json', 'extensions.json', 'theme.json', ...(assetEntries.length ? ['assets/*'] : [])];
+  // **F-02 (D-05 — הפניות לגופנים מקומיים):** שמות המשפחה בלבד (לעולם לא בתי
+  // הגופן — D-05), ממוינים ומנורמלים ⇒ הלוך-חזור זהה בבתים. בלי גופנים מקומיים
+  // השדה אינו נכתב — חבילות קיימות זהות בבתים לפני ואחרי.
+  const localFonts = normalizeLocalFontRefs(extras.localFonts);
   const manifest = JSON.stringify({
     format: 'tora-typesetter-project-zip',
     format_version: 2,
     parts,
     ...(assetList.length ? { assets: assetList } : {}),
+    ...(localFonts.length ? { local_fonts: localFonts } : {}),
     settings_version: 2
   }, null, 2);
   const entries = [
@@ -28580,21 +31294,65 @@ function exportProjectZip(text, settings, extras = {}) {
  * מערך {path,bytes} גולמי; חבילות v1 ללא נכסים ⇒ מערך ריק (תאימות מלאה).
  * @returns {{ok:boolean, error?:string, text?:string, settings?:object, extensions?:object, theme?:object, docAssets?:Array<{path:string,bytes:Uint8Array}>, unknownKeys?:Array, issues?:Array}}
  */
+/**
+ * **F-02 (D-05):** נרמול רשימת ההפניות לגופנים מקומיים — {family, subfamily?}
+ * בלבד (מחרוזות קצרות, בלי בתים), ייחודי לפי family, ממוין. אותה פונקציה
+ * בייצוא ובייבוא — קלט זר/פגום מסונן ולא מפיל את הפתיחה.
+ */
+function normalizeLocalFontRefs(list) {
+  if (!Array.isArray(list)) return [];
+  const byFamily = new Map();
+  for (const r of list) {
+    const family = r && typeof r.family === 'string' ? r.family.trim().slice(0, 200) : '';
+    if (!family || byFamily.has(family)) continue;
+    const sub = r && typeof r.subfamily === 'string' && r.subfamily.trim() ? r.subfamily.trim().slice(0, 100) : null;
+    byFamily.set(family, sub ? { family, subfamily: sub } : { family });
+  }
+  return Array.from(byFamily.values()).sort((a, b) => (a.family < b.family ? -1 : a.family > b.family ? 1 : 0));
+}
+
+/**
+ * **F-04 (קלט פגום — הודעה בעברית):** כשל פתיחת חבילה = קוד טכני (error, לאבחון)
+ * + משפט עברי למשתמש (message). התוכן הקודם אינו נגוע — הפונקציה טהורה, וה-UI
+ * מחיל רק תוצאה מוצלחת (openProjectZipFile).
+ */
+function projectZipFailure(code, detail) {
+  const c = String(code || 'unknown');
+  let why;
+  if (c.startsWith('zip:')) {
+    /* node-only */ const { zipErrorHe } = require('../import/zip-reader');
+    why = zipErrorHe(c.slice(4));
+  } else if (c === 'missing-parts') why = `בחבילה חסרים חלקי חובה של פרויקט${detail ? ` (${detail})` : ''}`;
+  else if (c === 'unknown-format') why = 'החבילה אינה פרויקט של תוכנת העימוד';
+  else if (c.startsWith('manifest:')) why = 'קובץ התיאור (manifest.json) בחבילה פגום';
+  else if (c.startsWith('settings:')) why = 'קובץ ההגדרות (settings.json) בחבילה פגום';
+  else if (c.startsWith('theme:')) why = 'קובץ ערכת העיצוב (theme.json) בחבילה פגום';
+  else if (c === 'no-buffer') why = 'הסביבה אינה תומכת בפענוח חבילות';
+  else why = 'החבילה אינה קריאה';
+  return { ok: false, error: c, message: `פתיחת הפרויקט נכשלה: ${why}.` };
+}
+
 function importProjectZip(bytes) {
-  if (typeof Buffer === 'undefined') return { ok: false, error: 'no-buffer' };
+  if (typeof Buffer === 'undefined') return projectZipFailure('no-buffer');
   /* node-only */ const { readZip } = require('../import/zip-reader');
   /* node-only */ const { importProject } = require('./project-io');
   const zip = readZip(bytes);
-  if (!zip.ok) return { ok: false, error: `zip:${zip.error}` };
+  if (!zip.ok) return projectZipFailure(`zip:${zip.error}`);
   const entry = (name) => zip.entries.find(e => e.name === name);
   const manifestE = entry('manifest.json');
   const docE = entry('document.txt');
   const setE = entry('settings.json');
-  if (!manifestE || !docE || !setE) return { ok: false, error: 'missing-parts' };
+  if (!manifestE || !docE || !setE) {
+    const missing = [['manifest.json', manifestE], ['document.txt', docE], ['settings.json', setE]].filter(x => !x[1]).map(x => x[0]);
+    return projectZipFailure('missing-parts', missing.join(', '));
+  }
   let manifest;
-  try { manifest = JSON.parse(utf8Decode(manifestE.data)); } catch (e) { return { ok: false, error: `manifest:${e.message}` }; }
-  if (manifest.format !== 'tora-typesetter-project-zip') return { ok: false, error: 'unknown-format' };
-  const proj = importProject(utf8Decode(setE.data));
+  try { manifest = JSON.parse(utf8Decode(manifestE.data)); } catch (e) { return projectZipFailure(`manifest:${e.message}`); }
+  if (!manifest || manifest.format !== 'tora-typesetter-project-zip') return projectZipFailure('unknown-format');
+  // **F-04:** settings.json פגום (JSON שבור/פורמט זר) — importProject זורק; בעבר
+  // השגיאה האנגלית הגיעה כמו שהיא למשתמש. כעת כשל מוצהר בעברית.
+  let proj;
+  try { proj = importProject(utf8Decode(setE.data)); } catch (e) { return projectZipFailure(`settings:${e && e.message ? e.message : String(e)}`); }
   let extensions = null;
   const extE = entry('extensions.json');
   if (extE) {
@@ -28604,7 +31362,7 @@ function importProjectZip(bytes) {
   }
   let theme = null;
   const themeE = entry('theme.json');
-  if (themeE) { try { theme = JSON.parse(utf8Decode(themeE.data)); } catch (e) { return { ok: false, error: `theme:${e.message}` }; } }
+  if (themeE) { try { theme = JSON.parse(utf8Decode(themeE.data)); } catch (e) { return projectZipFailure(`theme:${e.message}`); } }
   // **נכסי תמונה (v2):** כל רשומה שמתחילה ב-assets/ — המסלול חייב להיות
   // תחת images/ ובטוח; רשומה חריגה מדווחת ומדולגת (לא נפילת כל הייבוא,
   // לא הזרקת נתיב שרירותי למאגר הנכסים). הסופרים מדווחים ב-issues.
@@ -28624,6 +31382,7 @@ function importProjectZip(bytes) {
     settings: proj.settings,
     extensions, theme,
     docAssets,
+    localFonts: normalizeLocalFontRefs(manifest.local_fonts), // **F-02 (D-05)**
     ...(assetIssues.length ? { assetIssues } : {}),
     unknownKeys: proj.unknownKeys,
     issues: proj.issues

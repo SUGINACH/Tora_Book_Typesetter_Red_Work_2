@@ -42,6 +42,22 @@ const zlib = (() => {
   try { return require('zlib'); } catch (e) { return null; } // בדפדפן אין zlib — מנפח טהור
 })();
 
+/**
+ * **F-04 (פצצת ZIP — השלמת S6.0/R9):** תקרת פריסה לרשומה אחת (64MB). נאכפת
+ * **לפני** הניפוח (הגודל המוצהר במדריך המרכזי) ו**בזמן** הניפוח (zlib:
+ * maxOutputLength; המנפח הטהור: עצירה בחריגה) — לא אחריו. בעבר הרשומה נופחה
+ * עד סופה ורק אז נבדקה: 1MB דחוס → 1GB אפסים → ~2GB זיכרון ב-Node, וב-Worker
+ * של הדפדפן מערך JS של מיליארד איברים (קריסת הלשונית/ה-Worker).
+ */
+const MAX_ENTRY_BYTES = 64 * 1024 * 1024;
+
+/** שגיאת חריגת פלט מסומנת — readZip ממפה אותה ל-entry-too-large. */
+function outputTooLarge() {
+  const e = new Error('deflate: output-too-large');
+  e.code = 'output-too-large';
+  return e;
+}
+
 // =====================================================================
 // מנפח raw-DEFLATE טהור (BTYPE 00/01/10) — גיבוי לסביבות בלי zlib (דפדפן).
 // אותו פלט כמו zlib.inflateRawSync; מבחן השקילות בבדיקות S11 (both-paths).
@@ -110,11 +126,27 @@ function fixedLitHuff() {
 }
 function fixedDistHuff() { return buildHuffman(new Array(30).fill(5)); }
 
-/** מנפח raw DEFLATE טהור. הפלט כולו במערך אחד עד הסוף (backref ≤32K תקין תמיד). @returns {Uint8Array} */
-function inflateRawPure(buf, startByte = 0, expectedSize = -1) {
+/** מנפח raw DEFLATE טהור. הפלט כולו במאגר אחד עד הסוף (backref ≤32K תקין תמיד).
+ * **F-04:** maxOut ≥ 0 — תקרת פלט; חריגה ⇒ שגיאה מסומנת (output-too-large) לפני
+ * שהמאגר גדל מעבר לתקרה. ברירת המחדל (-1) — ללא תקרה (התנהגות קודמת).
+ * **F-04 (זיכרון):** המאגר הוא Uint8Array שמוכפל לפי הצורך — בעבר מערך JS של
+ * מספרים (8 בתים לבית פלט ועוד העתקות הגדילה: 64MB פלט ⇒ ~1.4GB זיכרון).
+ * @returns {Uint8Array} */
+function inflateRawPure(buf, startByte = 0, expectedSize = -1, maxOut = -1) {
   const br = new BitReader(buf, startByte);
-  const out = [];
-  const pushByte = (b) => { out.push(b); };
+  let out = new Uint8Array(expectedSize > 0 ? expectedSize : Math.max(1024, Math.min(buf.length * 4, 16 * 1024 * 1024)));
+  let outLen = 0;
+  /** מקום ל-n בתים נוספים: אכיפת התקרה, ואז הכפלת המאגר לפי הצורך. */
+  const ensure = (n) => {
+    const want = outLen + n;
+    if (maxOut >= 0 && want > maxOut) throw outputTooLarge();
+    if (want <= out.length) return;
+    let cap = out.length * 2;
+    while (cap < want) cap *= 2;
+    const grown = new Uint8Array(cap);
+    grown.set(out.subarray(0, outLen));
+    out = grown;
+  };
 
   for (;;) {
     const final = br.read(1);
@@ -128,7 +160,9 @@ function inflateRawPure(buf, startByte = 0, expectedSize = -1) {
       if ((len ^ 0xFFFF) !== nlen) throw new Error('deflate: stored-nlen-mismatch');
       const dataStart = lenPos + 4;
       if (dataStart + len > buf.length) throw new Error('deflate: stored-oob');
-      for (let i = 0; i < len; i++) pushByte(buf[dataStart + i]);
+      ensure(len);
+      out.set(buf.subarray ? buf.subarray(dataStart, dataStart + len) : buf.slice(dataStart, dataStart + len), outLen);
+      outLen += len;
       br.pos = (dataStart + len) << 3;
     } else if (btype === 1 || btype === 2) {
       let litHuff, distHuff;
@@ -159,7 +193,8 @@ function inflateRawPure(buf, startByte = 0, expectedSize = -1) {
       for (;;) {
         const sym = decodeSymbol(br, litHuff);
         if (sym < 256) {
-          pushByte(sym);
+          ensure(1);
+          out[outLen++] = sym;
         } else if (sym === 256) {
           break;
         } else {
@@ -169,27 +204,36 @@ function inflateRawPure(buf, startByte = 0, expectedSize = -1) {
           const dsym = decodeSymbol(br, distHuff);
           if (dsym >= DIST_BASE.length) throw new Error('deflate: bad-dist-symbol');
           const dist = DIST_BASE[dsym] + (DIST_EXTRA[dsym] ? br.read(DIST_EXTRA[dsym]) : 0);
-          if (dist > out.length) throw new Error('deflate: dist-too-far');
-          const srcPos = out.length - dist;
-          for (let i = 0; i < len; i++) pushByte(out[srcPos + i]);
+          if (dist > outLen) throw new Error('deflate: dist-too-far');
+          ensure(len);
+          // העתקה קדימה בית־בית — חפיפה (dist < len) חוזרת על הדפוס, כמו ב-DEFLATE
+          let src = outLen - dist;
+          for (let i = 0; i < len; i++) out[outLen++] = out[src++];
         }
       }
     } else {
       throw new Error('deflate: bad-btype');
     }
     if (final) break;
-    if (expectedSize >= 0 && out.length >= expectedSize) break;
+    if (expectedSize >= 0 && outLen >= expectedSize) break;
   }
-  return Uint8Array.from(out);
+  return out.slice(0, outLen);
 }
 
-/** מנפח: zlib אם קיים (Node), אחרת המנפח הטהור (דפדפן). @returns {Uint8Array} */
-function inflateRaw(data) {
+/** מנפח: zlib אם קיים (Node), אחרת המנפח הטהור (דפדפן). @returns {Uint8Array}
+ * **F-04:** maxOut ≥ 0 — תקרת פלט בזמן הניפוח בשני הנתיבים (zlib: maxOutputLength,
+ * שגיאת ERR_BUFFER_TOO_LARGE מתורגמת לאותה שגיאה מסומנת של המנפח הטהור). */
+function inflateRaw(data, maxOut = -1) {
   if (zlib) {
-    const out = zlib.inflateRawSync(data); // Node: מחזיר Buffer (Uint8Array) — זהה פונקציונלית
-    return out;
+    if (!(maxOut >= 0)) return zlib.inflateRawSync(data); // Node: מחזיר Buffer (Uint8Array) — זהה פונקציונלית
+    try {
+      return zlib.inflateRawSync(data, { maxOutputLength: maxOut });
+    } catch (e) {
+      if (e && (e.code === 'ERR_BUFFER_TOO_LARGE' || e instanceof RangeError)) throw outputTooLarge();
+      throw e;
+    }
   }
-  return inflateRawPure(data, 0, -1);
+  return inflateRawPure(data, 0, -1, maxOut);
 }
 
 /** CRC32 של ZIP — לאימות שלמות רשומות (optional check; לא חוסם). */
@@ -266,19 +310,25 @@ function readZip(bytes) {
     if (dataStart + compSize > buf.length) {
       return { ok: false, entries, denied, error: `truncated-entry:${name}` };
     }
+    // **F-04:** גודל מוצהר מעל התקרה — דחייה לפני כל הקצאה (רשומת ZIP64
+    // מצהירה 0xFFFFFFFF ⇒ נדחית כאן; הקורא ממילא אינו תומך ב-ZIP64).
+    if (u32le(buf, p + 24) > MAX_ENTRY_BYTES || (method === 0 && compSize > MAX_ENTRY_BYTES)) {
+      return { ok: false, entries, denied, error: `entry-too-large:${name}` };
+    }
     const raw = u8sub(buf, dataStart, dataStart + compSize);
     let data;
     try {
       if (method === 0) data = Uint8Array.from(raw);
-      else if (method === 8) data = inflateRaw(raw);
+      else if (method === 8) data = inflateRaw(raw, MAX_ENTRY_BYTES); // **F-04:** תקרה בזמן הניפוח (גודל מוצהר עלול לשקר)
       else return { ok: false, entries, denied, error: `unsupported-method:${method}:${name}` };
     } catch (e) {
+      if (e && e.code === 'output-too-large') return { ok: false, entries, denied, error: `entry-too-large:${name}` };
       return { ok: false, entries, denied, error: `inflate-failed:${name}` };
     }
-    // **S6.0 (R9 — פצצת ZIP):** תקרת פריסה לרשומה (64MB) — מנע הקפאת
-    // לשונית של 42KB→4GB; ו-CRC מהמדריך המרכזי נשמר לאימות (verifyCrc
-    // היה מת — storedCrc מעולם לא אוכלס).
-    if (data.length > 64 * 1024 * 1024) {
+    // **S6.0 (R9 — פצצת ZIP):** תקרת פריסה לרשומה (64MB); ו-CRC מהמדריך
+    // המרכזי נשמר לאימות (verifyCrc היה מת — storedCrc מעולם לא אוכלס).
+    // **F-04:** הבדיקה כאן היא רשת ביטחון בלבד — האכיפה עצמה קודמת לניפוח ובתוכו.
+    if (data.length > MAX_ENTRY_BYTES) {
       return { ok: false, entries, denied, error: `entry-too-large:${name}` };
     }
     const entry = { name, data, method, size: data.length, storedCrc: u32le(buf, p + 16) };
@@ -296,4 +346,31 @@ function verifyCrc(entry) {
   return crc32(entry.data) === entry.storedCrc;
 }
 
-module.exports = { readZip, safeName, crc32, verifyCrc, inflateRaw, inflateRawPure, utf8Decode };
+/**
+ * **F-04 (קלט פגום — הודעה בעברית):** תיאור עברי לקוד השגיאה של readZip —
+ * מקור יחיד לכל צרכן (פתיחת פרויקט ZIP, ייבוא DOCX). שם הרשומה, כשיש,
+ * מצוטט כפי שהוא (מזהה טכני — עוזר לאתר את הקובץ הבעייתי בחבילה).
+ * @param {string} code — למשל 'truncated-entry:document.txt'
+ * @returns {string}
+ */
+function zipErrorHe(code) {
+  const c = String(code || '');
+  const at = c.indexOf(':');
+  const kind = (at >= 0 ? c.slice(0, at) : c).replace(/@\d+$/, '');
+  let entry = at >= 0 ? c.slice(at + 1) : '';
+  if (kind === 'unsupported-method') entry = entry.replace(/^\d+:/, '');
+  const inEntry = entry ? ` (ברשומה «${entry}»)` : '';
+  switch (kind) {
+    case 'not-a-zip': return 'הקובץ אינו ארכיון ZIP, או שהוא קטוע';
+    case 'bad-central-directory':
+    case 'bad-local-header':
+    case 'truncated-entry': return `הארכיון פגום או קטוע${inEntry}`;
+    case 'crc-mismatch':
+    case 'inflate-failed': return `נתוני הארכיון משובשים${inEntry}`;
+    case 'unsupported-method': return `שיטת הדחיסה אינה נתמכת${inEntry}`;
+    case 'entry-too-large': return `קובץ בתוך הארכיון גדול מ-${MAX_ENTRY_BYTES / (1024 * 1024)}MB${inEntry}`;
+    default: return `הארכיון אינו קריא${c ? ` (${c})` : ''}`;
+  }
+}
+
+module.exports = { readZip, safeName, crc32, verifyCrc, inflateRaw, inflateRawPure, utf8Decode, zipErrorHe, MAX_ENTRY_BYTES };
