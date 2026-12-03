@@ -1,4 +1,7 @@
 // src/ui/appearance-manager.js — מנהל הגדרות מראה ועיצוב הממשק (אופליין מלא, ללא תלויות, אפס הפעלת מנוע)
+// **D-186 (04.12 — פירוק השורה העליונה):** אפשרות headerLayout נמחקה (אין בר
+// עליון); הלוגו חי בשורת הכרטיסיות, ⚡ בשורה המרחפת של התצוגה, הצ'יפים
+// בשורה דקה בתחתיתה. כפתור «מראה» הומר לכרטיסייה לצד שלוש הכרטיסיות.
 'use strict';
 
 /**
@@ -29,8 +32,8 @@ const DEFAULT_APPEARANCE = {
   editorFont: 'frank',        // frank | david | sans
   density: 'balanced',        // compact | balanced | spacious
   icons: 'thin',              // thin | medium | duotone
-  // 3. הפס העליון ופס המצב
-  headerLayout: 'single-scroll', // single-scroll | two-tier | wrap
+  // 3. לוגו, ⚡ ופס המצב (**D-186:** headerLayout נמחק — הבר העליון פורק;
+  // הלוגו חי בשורת הכרטיסיות, ⚡ בשורה המרחפת, הצ'יפים בתחתית התצוגה)
   logoStyle: 'compact',       // full | compact | icon-text
   boltStyle: 'brand-gold',    // brand-gold | quiet-wake | hero-cta
   chipStyle: 'minimal',       // minimal | badges | ide
@@ -80,7 +83,6 @@ const ATTR_MAP = {
   editorFont: 'data-ui-editor-font',
   density: 'data-ui-density',
   icons: 'data-ui-icons',
-  headerLayout: 'data-ui-header',
   logoStyle: 'data-ui-logo',
   boltStyle: 'data-ui-bolt',
   chipStyle: 'data-ui-chips',
@@ -142,7 +144,7 @@ const APPEARANCE_PRESETS = [
     values: {
       ...DEFAULT_APPEARANCE,
       vibe: 'indesign', brand: 'cool', mode: 'light', surface: 'flat', radius: 'sharp',
-      uiFont: 'assistant', density: 'compact', headerLayout: 'two-tier', chipStyle: 'ide',
+      uiFont: 'assistant', density: 'compact', chipStyle: 'ide',
       tabsStyle: 'underline', settingsStyle: 'inspector', checkboxStyle: 'square',
       tableStyle: 'dense-zebra', canvasBg: 'studio-gray', motion: 'minimal'
     }
@@ -167,7 +169,7 @@ const APPEARANCE_PRESETS = [
     values: {
       ...DEFAULT_APPEARANCE,
       vibe: 'linear', brand: 'restrained', mode: 'light', surface: 'flat', radius: 'balanced',
-      uiFont: 'heebo', density: 'balanced', headerLayout: 'single-scroll', tabsStyle: 'segmented',
+      uiFont: 'heebo', density: 'balanced', tabsStyle: 'segmented',
       chipStyle: 'minimal', settingsStyle: 'cards', panelForm: 'tabs', fieldCols: 'two',
       fieldLayout: 'inline', previewBarStyle: 'clean-row', canvasBg: 'soft-light',
       splitContrast: 'soft-both', pageShadow: 'minimal', resetBtnStyle: 'hover',
@@ -196,7 +198,7 @@ const APPEARANCE_PRESETS = [
     values: {
       ...DEFAULT_APPEARANCE,
       vibe: 'editorial', brand: 'full', mode: 'light', surface: 'layered', radius: 'soft',
-      uiFont: 'rubik', density: 'spacious', headerLayout: 'wrap', tabsStyle: 'underline',
+      uiFont: 'rubik', density: 'spacious', tabsStyle: 'underline',
       settingsStyle: 'cards', panelForm: 'accordion', fieldLayout: 'stacked', fieldCols: 'one',
       checkboxStyle: 'toggle', subpanelsStyle: 'distinct', previewBarStyle: 'clean-row',
       canvasBg: 'warm-dots', pageShadow: 'realistic', placeholderStyle: 'quiet',
@@ -269,14 +271,9 @@ const SCHEMA_SECTIONS = [
   },
   {
     id: 'header',
-    title: '3. פס עליון ופס מצב',
+    title: '3. לוגו, ⚡ ופס מצב (D-186: אין בר עליון)',
     controls: [
-      { key: 'headerLayout', label: '10. פריסת הבר העליון', type: 'select', options: [
-        ['single-scroll', 'שורה אחת היררכית (גלילת צ׳יפים חלקה)'],
-        ['two-tier', '2 קומות דקות (מיתוג מעל פס טלמטריה)'],
-        ['wrap', 'שורה מתרחבת (flex-wrap ללא חיתוך)']
-      ]},
-      { key: 'logoStyle', label: '11. תצוגת הלוגו', type: 'segmented', options: [
+      { key: 'logoStyle', label: '11. תצוגת הלוגו (בשורת הכרטיסיות)', type: 'segmented', options: [
         ['full', 'מלא נוכח'],
         ['compact', 'קומפקטי'],
         ['icon-text', 'אייקון + שם']
@@ -719,18 +716,22 @@ function createAppearanceManager(doc, opts = {}) {
     return true;
   }
 
-  // ---- לחצן הפתיחה בבר העליון ----
+  // ---- **D-186:** כרטיסיית «מראה» בשורת הכרטיסיות (לצד עורך/הגדרות/בדיקה) ----
+  // מראה של tabbtn; פותח את מגירת המראה (דיאלוג) — aria-expanded מסמן פתיחה.
   const button = doc.createElement('button');
   button.type = 'button';
-  button.className = 'btn btn--appearance';
+  button.className = 'tabbtn tabbtn--appearance';
   button.dataset.action = 'open-appearance';
+  button.setAttribute('role', 'tab');
   button.setAttribute('aria-label', 'הגדרות מראה ועיצוב הממשק');
   button.setAttribute('aria-haspopup', 'dialog');
   button.setAttribute('aria-expanded', 'false');
-  button.title = 'התאמת מראה הממשק (צבעים, גופנים, צפיפות, פריסה ועוד)';
-  button.appendChild(createUiIcon(doc, 'palette', 15));
+  button.title = 'מראה — התאמת מראה הממשק (צבעים, גופנים, צפיפות, פריסה ועוד)';
+  const btnIco = createUiIcon(doc, 'palette', 15);
+  btnIco.classList.add('tab-icon');
+  button.appendChild(btnIco);
   const btnLbl = doc.createElement('span');
-  btnLbl.className = 'btn-label';
+  btnLbl.className = 'tab-label';
   btnLbl.textContent = 'מראה';
   button.appendChild(btnLbl);
 
@@ -756,7 +757,7 @@ function createAppearanceManager(doc, opts = {}) {
   headTitle.textContent = 'הגדרות מראה הממשק';
   const headSub = doc.createElement('div');
   headSub.className = 'appearance-sub';
-  headSub.textContent = '35 אפשרויות בזמן אמת · 7 סטים מוכנים + "הסטים שלי" · נשמר בדפדפן (לא משנה עימוד)';
+  headSub.textContent = '39 אפשרויות בזמן אמת · 7 סטים מוכנים + "הסטים שלי" · נשמר בדפדפן (לא משנה עימוד)';
   headTitleWrap.appendChild(headTitle);
   headTitleWrap.appendChild(headSub);
 

@@ -27,7 +27,7 @@ const { buildPreviewTab } = require('./preview-tab');
 const { createShaarBoxEditor } = require('./shaar-box-editor');
 const { buildTestingTab } = require('./testing-tab');
 const { WorkerEngineClient, RESTART_ERROR } = require('./worker-client');
-const { classifyChange, getDebounceMs, policyTable } = require('./retypeset-policy');
+const { classifyChange, getDebounceMs } = require('./retypeset-policy'); // **D-186:** policyTable ירד — עזרת «מדיניות עדכון» נמחקה מהממשק
 const { receivePageModel } = require('./page-model-transport'); // **שלב 8 פרוסה 2 (§4.3):** קליטת PageModel מעבר לגבול ה-Worker
 // **D-10 / X-07 + X-09:** מקורות האמת של פרופיל האיזון ותבנית הכותרות — המנוע
 // (stageBounds/buildHeader) והמילוי בלוח קוראים מאותן טבלאות (אין עותק שני).
@@ -412,11 +412,8 @@ function createApp(doc, opts = {}) {
   const engineVersion = opts.engineVersion || null;
   const status = buildStatusStrip(doc, {
     onExplicitRetypeset: () => onExplicitRetypeset(),
-    onCancel: () => onCancelTypeset(),
-    // **ענף preview:** צ'יפ פרופיל מנוע — מזהה profile + commit + תווית ניסוי.
-    branchProfile,
-    branchBuildInfo
-  });
+    onCancel: () => onCancelTypeset()
+  }); // **D-186:** צ'יפ פרופיל «⚙ מנוע» הוסר; branchProfile נותר לנתיבי המנוע בלבד
   // **D-05 (U-9 / D-124ד) — גופנים מקומיים:** קובץ/גופן-מערכת ← IndexedDB ← רישום
   // דו-צדדי (מדידה אמיתית לפני העימוד — D-119 — והטמעה בייצוא PDF; ‏FontFace לתצוגה).
   // הקובץ לעולם לא עולה לרשת ולא נשמר בפרויקט (הפניה בשם המשפחה בלבד).
@@ -428,14 +425,7 @@ function createApp(doc, opts = {}) {
   });
   // רשימת המשפחות המוטמעות (מתעדכנת ב-refreshFontCatalog) — למיזוג עם המקומיות בבוררים
   let catalogFontFamilies = [];
-  // **ענף preview:** הצ'יפ מוצג מיד בעליה — מחוור חייבת לראות את הפרופיל בענף הניסיון.
-  if (branchProfile) {
-    status.setBranchProfile(branchProfile, branchBuildInfo);
-    // build-info.json נטען בַּאַסִינקְצִיה מהַשֶרת (fetch) — כשמגיע מעדכנים את הצ'יפ עם commit/חותמת זמן.
-    if (opts.branchBuildInfoPromise && typeof opts.branchBuildInfoPromise.then === 'function') {
-      opts.branchBuildInfoPromise.then((info) => { status.setBranchProfile(branchProfile, info || branchBuildInfo); }).catch(() => {});
-    }
-  }
+  // **ענף preview:** הצ'יפ מוצג מיד בעליה —   }
 
   const editor = buildEditorTab(doc, {
     onTextChange: (t) => { text = t; markHeavyDirty('טקסט השתנה'); },
@@ -604,6 +594,9 @@ function createApp(doc, opts = {}) {
     onNotice: (msg) => status.setNotice(msg)
   });
   const preview = buildPreviewTab(doc, {
+    // **D-186 (פירוק השורה העליונה):** כפתור ⚡ «עדקן ועמד מחדש» — ירד
+    // מהבר העליון ומוצג בקצה הימני של השורה המרחפת של התצוגה (אייקון בלבד).
+    retypesetButton: status.bolt,
     // **D-03:** העורך נקשר לכל עמוד שנרנדר (מלא/וירטואלי כאחד)
     onPageElement: (el, pageIndex) => shaarBoxEditor.attach(el, pageIndex),
     onActivatePage: (pageIndex) => onActivatePage(pageIndex),
@@ -664,11 +657,11 @@ function createApp(doc, opts = {}) {
   root.className = 'app';
   root.dir = 'rtl';
 
-  const header = doc.createElement('header');
-  header.className = 'app-header';
-  // **S75 (בקשה 3):** הבר העליון מצטמצם לשורה אחת בלבד (app-title + פס המצב +
-  // policy-help) ברוחב כל הדף — מעל הכרטיסיות והתצוגה. תוכן העזרה נפתח
-  // כתפריט צף מתחת לשורה ואינו מרחיב אותה.
+  // **D-186 (04.12 — בקשת משתמש, פירוק השורה העליונה):** אין עוד בר עליון.
+  // הלוגו עבר לשורת הכרטיסיות (מימין לתוויות הטאבים), כפתור «מראה» הפך
+  // לכרטיסייה לצד שלוש הכרטיסיות, כפתור ⚡ עבר לשורה המרחפת של התצוגה,
+  // פס המצב ירד לשורה דקה בתחתית חלונית התצוגה, ו«מדיניות עדכון (קל/כבד)»
+  // וצ'יפ «⚙ מנוע» נמחקו מהממשק כליל (מזהה הבנייה נותר ב-build-info.json).
   const appearance = createAppearanceManager(doc, {
     appRoot: root,
     onChange: (key, cfg) => {
@@ -689,6 +682,7 @@ function createApp(doc, opts = {}) {
     }
   });
 
+  // **D-186:** הלוגו — נבנה כאן; מוצמד לשורת הכרטיסיות מימין לתוויות (ראה טאבבר).
   const title = doc.createElement('h1');
   title.className = 'app-title app-title--brand';
   title.setAttribute('aria-label', 'Imudify — תוכנת עימוד תורנית');
@@ -697,29 +691,6 @@ function createApp(doc, opts = {}) {
   brandWord.setAttribute('aria-hidden', 'true');
   brandWord.textContent = 'Imudify';
   title.appendChild(brandWord);
-  header.appendChild(title);
-  header.appendChild(status.root);
-  header.appendChild(appearance.button);
-  // טבלת המדיניות מוצגת בעזרה (REQ-UI-02: policy table rendered in UI help)
-  const help = doc.createElement('details');
-  help.className = 'policy-help';
-  const helpSum = doc.createElement('summary');
-  helpSum.textContent = 'מדיניות עדכון (קל/כבד)';
-  help.appendChild(helpSum);
-  const helpBody = doc.createElement('div');
-  helpBody.className = 'policy-help__body';
-  for (const row of policyTable()) {
-    const d = doc.createElement('div');
-    d.className = `policy-row policy-row--${row.cls}`;
-    const b = doc.createElement('strong'); b.textContent = row.labelHe;
-    const keys = doc.createElement('div'); keys.className = 'policy-keys'; keys.textContent = row.keys.join(' · ');
-    const beh = doc.createElement('div'); beh.className = 'policy-beh'; beh.textContent = row.behaviorHe;
-    d.appendChild(b); d.appendChild(keys); d.appendChild(beh);
-    helpBody.appendChild(d);
-  }
-  help.appendChild(helpBody);
-  header.appendChild(help);
-  root.appendChild(header);
 
   // **D-185 (חלון צף):** פס כותרת ללוח ההגדרות במצב חלון — כותרת + כפתור
   // סגירה (חזרה לעורך). מוזרק ראשון בשורש הפאנל; מוצג ב-CSS רק כאשר
@@ -765,6 +736,11 @@ function createApp(doc, opts = {}) {
     tabbar.appendChild(b);
     tabBtns.set(t.id, b);
   }
+  // **D-186:** הלוגו בראש שורת הכרטיסיות (מימין לתוויות — הילד הראשון ב-RTL),
+  // וכפתור «מראה» מומר לכרטיסייה לצד שלוש הכרטיסיות (פותח את מגירת המראה).
+  tabbar.insertBefore(title, tabbar.firstChild);
+  appearance.button.classList.add('tabbtn--appearance');
+  tabbar.appendChild(appearance.button);
 
   // **S75 (בקשה 3):** מבנה חדש — סביבת עבודה מפוצלת: ימין = מערכת הכרטיסיות
   // (עורך/הגדרות/בדיקה, מתחלפות כרגיל); מפריד גרירה; שמאל = התצוגה, חלונית
@@ -806,6 +782,8 @@ function createApp(doc, opts = {}) {
   preview.root.classList.remove('tab-panel');
   preview.root.classList.add('preview-pane');
   previewPane.appendChild(preview.root);
+  // **D-186:** פס המצב — שורה דקה בתחתית תצוגת המסמך (מנוע/ממתינים/שומר-נתק/גופנים).
+  previewPane.appendChild(status.root);
   workspace.appendChild(workPane);
   workspace.appendChild(resizer);
   workspace.appendChild(previewPane);

@@ -54,6 +54,8 @@ function buildPreviewTab(doc, opts) {
   const bar = doc.createElement('div');
   bar.className = 'preview-bar';
 
+  // **D-186:** הכיתוב ירד מהכפתורים — הסמל בלבד + טוליפ (title) בריחוף.
+  // setBtnContent(btn, icon, '') — אייקון בלבד; text שאינו ריק עדיין נתמך.
   function setBtnContent(btn, iconName, text) {
     btn.textContent = '';
     if (iconName) btn.appendChild(createUiIcon(doc, iconName, 14));
@@ -73,44 +75,50 @@ function buildPreviewTab(doc, opts) {
   // מצב ממשק בלבד (כמו גלילה אנכית/אופקית) — אינו נוגע למנוע/לייצוא.
   let spread = false;
   const spreadBtn = doc.createElement('button');
-  spreadBtn.type = 'button'; spreadBtn.className = 'btn btn--toggle';
-  setBtnContent(spreadBtn, 'spread', 'כפולה');
+  spreadBtn.type = 'button'; spreadBtn.className = 'btn btn--toggle btn--icon';
+  setBtnContent(spreadBtn, 'spread', '');
   spreadBtn.setAttribute('aria-label', 'תצוגת כפולה — ספר פתוח, אי-זוגיים משמאל');
   spreadBtn.setAttribute('aria-pressed', 'false');
+  spreadBtn.title = 'תצוגת כפולה — ספר פתוח (לחץ לעמודים בודדים)';
   spreadBtn.addEventListener('click', () => {
     spread = !spread;
     canvas.classList.toggle('canvas--spread', spread);
     spreadBtn.classList.toggle('active', spread);
     spreadBtn.setAttribute('aria-pressed', spread ? 'true' : 'false');
-    setBtnContent(spreadBtn, spread ? 'singlePage' : 'spread', spread ? 'בודדים' : 'כפולה');
+    setBtnContent(spreadBtn, spread ? 'singlePage' : 'spread', '');
+    spreadBtn.title = spread ? 'עמודים בודדים (לחץ לתצוגת כפולה)' : 'תצוגת כפולה — ספר פתוח (לחץ לעמודים בודדים)';
     if (spread && horizontal) { // המצבים מוכרים הדדית — הכפולה היא אנכית
       horizontal = false;
       canvas.classList.remove('canvas--horizontal');
       scrollMode.classList.remove('active');
       scrollMode.setAttribute('aria-pressed', 'false');
-      setBtnContent(scrollMode, 'scrollV', 'אנכית');
+      setBtnContent(scrollMode, 'scrollV', '');
+      scrollMode.title = 'גלילה אנכית (לחץ לגלילה אופקית)';
     }
     onVirtualScroll(); // חישוב טווח הרינדור מחדש לפריסה החדשה
   });
 
   const scrollMode = doc.createElement('button');
-  scrollMode.type = 'button'; scrollMode.className = 'btn btn--toggle';
-  setBtnContent(scrollMode, 'scrollV', 'אנכית');
+  scrollMode.type = 'button'; scrollMode.className = 'btn btn--toggle btn--icon';
+  setBtnContent(scrollMode, 'scrollV', '');
   scrollMode.setAttribute('aria-label', 'החלף מצב גלילה (אנכית/אופקית)');
   scrollMode.setAttribute('aria-pressed', 'false');
+  scrollMode.title = 'גלילה אנכית (לחץ לגלילה אופקית)';
   let horizontal = false;
   scrollMode.addEventListener('click', () => {
     horizontal = !horizontal;
     canvas.classList.toggle('canvas--horizontal', horizontal);
     scrollMode.classList.toggle('active', horizontal);
     scrollMode.setAttribute('aria-pressed', horizontal ? 'true' : 'false');
-    setBtnContent(scrollMode, horizontal ? 'scrollH' : 'scrollV', horizontal ? 'אופקית' : 'אנכית');
+    setBtnContent(scrollMode, horizontal ? 'scrollH' : 'scrollV', '');
+    scrollMode.title = horizontal ? 'גלילה אופקית (לחץ לגלילה אנכית)' : 'גלילה אנכית (לחץ לגלילה אופקית)';
     if (horizontal && spread) { // אופקי מכבה כפולה — המצבים מוכרים הדדית
       spread = false;
       canvas.classList.remove('canvas--spread');
       spreadBtn.classList.remove('active');
       spreadBtn.setAttribute('aria-pressed', 'false');
-      setBtnContent(spreadBtn, 'spread', 'כפולה');
+      setBtnContent(spreadBtn, 'spread', '');
+      spreadBtn.title = 'תצוגת כפולה — ספר פתוח (לחץ לעמודים בודדים)';
     }
   });
 
@@ -125,9 +133,10 @@ function buildPreviewTab(doc, opts) {
   setBtnContent(zoomIn, 'zoomIn', '');
   zoomIn.setAttribute('aria-label', 'הגדל תצוגה');
   const zoomFit = doc.createElement('button');
-  zoomFit.type = 'button'; zoomFit.className = 'btn';
-  setBtnContent(zoomFit, 'fitWidth', 'התאם לרוחב');
+  zoomFit.type = 'button'; zoomFit.className = 'btn btn--icon';
+  setBtnContent(zoomFit, 'fitWidth', '');
   zoomFit.setAttribute('aria-label', 'התאם תצוגה לרוחב החלון');
+  zoomFit.title = 'התאם לרוחב';
 
   const jumpInput = doc.createElement('input');
   jumpInput.setAttribute('type', 'text');
@@ -135,9 +144,10 @@ function buildPreviewTab(doc, opts) {
   jumpInput.setAttribute('aria-label', 'קפיצה לעמוד לפי מספר עברי');
   jumpInput.className = 'jump-input';
   const jumpBtn = doc.createElement('button');
-  jumpBtn.type = 'button'; jumpBtn.className = 'btn';
-  setBtnContent(jumpBtn, 'jump', 'עבור');
+  jumpBtn.type = 'button'; jumpBtn.className = 'btn btn--icon';
+  setBtnContent(jumpBtn, 'jump', '');
   jumpBtn.setAttribute('aria-label', 'עבור לעמוד');
+  jumpBtn.title = 'עבור לעמוד (לפי מספר עברי או רגיל)';
 
   const pageIndicator = doc.createElement('span');
   pageIndicator.className = 'page-indicator';
@@ -152,12 +162,14 @@ function buildPreviewTab(doc, opts) {
   exportBar.setAttribute('role', 'group');
   exportBar.setAttribute('aria-label', 'ייצוא מסמך');
   const mkExport = (id, iconName, label, aria) => {
+    // **D-186:** אייקון בלבד — הכיתוב (label) עבר לטוליפ לצד ההסבר המלא (aria).
     const b = doc.createElement('button');
     b.type = 'button';
-    b.className = id === 'pdf' ? 'btn btn--export-primary' : 'btn btn--ghost';
+    b.className = (id === 'pdf' ? 'btn btn--export-primary' : 'btn btn--ghost') + ' btn--icon';
     b.dataset.exportKind = id;
-    setBtnContent(b, iconName, label);
+    setBtnContent(b, iconName, '');
     b.setAttribute('aria-label', aria);
+    b.title = `${label} — ${aria}`;
     b.addEventListener('click', () => opts.onExport && opts.onExport(id));
     exportBtns.push(b);
     return b;
@@ -171,6 +183,15 @@ function buildPreviewTab(doc, opts) {
   exportBar.appendChild(mkExport('html', 'html', 'HTML עצמאי', 'ייצוא HTML עצמאי חד־קובץ'));
   exportBar.appendChild(mkExport('pdf', 'pdf', 'PDF', 'ייצוא PDF עם טקסט נבחר, סימניות וקישורי תוכן'));
   exportBar.appendChild(mkExport('zip', 'zip', 'חבילת פרויקט', 'ייצוא חבילת פרויקט ZIP (מסמך+הגדרות+הרחבות)'));
+
+  // **D-186 (פירוק השורה העליונה):** כפתור ⚡ «עדקן ועמד מחדש» עבר מהבר
+  // העליון לקצה הימני של השורה המרחפת — הקבוצה הראשונה ב-RTL.
+  const groupBolt = doc.createElement('div');
+  groupBolt.className = 'preview-bar-group preview-bar-group--bolt';
+  if (opts.retypesetButton) {
+    opts.retypesetButton.classList.add('preview-bolt');
+    groupBolt.appendChild(opts.retypesetButton);
+  }
 
   const groupView = doc.createElement('div');
   groupView.className = 'preview-bar-group preview-bar-group--view';
@@ -192,6 +213,7 @@ function buildPreviewTab(doc, opts) {
   groupExport.className = 'preview-bar-group preview-bar-group--export';
   groupExport.appendChild(exportBar);
 
+  bar.appendChild(groupBolt); // **D-186:** ⚡ בקצה הימני של השורה המרחפת
   bar.appendChild(groupView);
   bar.appendChild(groupNav);
   bar.appendChild(groupExport);

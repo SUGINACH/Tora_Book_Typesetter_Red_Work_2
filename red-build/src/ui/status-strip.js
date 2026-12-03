@@ -2,11 +2,16 @@
 'use strict';
 
 /**
- * רצועת מצב עליונה: מצב מנוע + התקדמות ("עמוד X מתוך Y"), מחוון שינויים
- * ממתינים (קלים/כבדים), כפתור ⚡ מהבהב (כבדים — F-06), כפתור ⏹ ביטול העבודה
- * הפעילה (אודיט תפעולי S1-ה/U-1: המנגנון קיים ב-worker-client אך לא היה
- * נגיש למשתמש כפעולה מפורשת), צ'יפ מידע ריצה (S1-ה/U-2: hash פריסה/קלט,
- * מזהה ריצה, זמן ריצה — תכנית אב §7.1), שומר נתק־מהרשת, מצב טעינת גופנים.
+ * **D-186 (04.12 — פירוק השורה העליונה):** פס המצב ירד מהבר העליון והפך
+ * לשורה דקה בתחתית חלונית התצוגה (DOM: .preview-pane-wrap > .status-strip).
+ * כפתור ⚡ «עדקן ועמד מחדש» אינו חלק מהפס עוד — הוא נבנה כאן (אותו API:
+ * bolt/setBlink/getBlink) אך מוצג בשורה המרחפת של התצוגה (preview-bar)
+ * ומתווסף אליה דרך buildPreviewTab({retypesetButton}). צ'יפ פרופיל הענף
+ * (⚙ מנוע: unified) ועזרת המדיניות (קל/כבד) נמחקו מהממשק כליל.
+ * רצועת מצב: מצב מנוע + התקדמות ("עמוד X מתוך Y"), מחוון שינויים
+ * ממתינים (קלים/כבדים), כפתור ⏹ ביטול העבודה הפעילה (אודיט תפעולי
+ * S1-ה/U-1), צ'יפ מידע ריצה (S1-ה/U-2: hash פריסה/קלט, מזהה ריצה,
+ * זמן ריצה — תכנית אב §7.1), שומר נתק־מהרשת, מצב טעינת גופנים.
  * נגישות: aria-live להתקדמות; הכפתורים עם תווית מלאה.
  */
 
@@ -14,16 +19,6 @@ function buildStatusStrip(doc, opts) {
   const root = doc.createElement('div');
   root.className = 'status-strip';
   root.setAttribute('role', 'status');
-
-  // ---- צ'יפ פרופיל ענף preview (engine/legacy-parity-preview-20261119) ----
-  // מזהה בעין אנושית איזה מנוע רץ בענף זה + commit — כדי שאף אחד לא יטעה
-  // בין האתר הציבורי (legacy) לבין סביבת הניסוי (unified). תווית הניסוי
-  // מפורשת: preview אינו אישור לנכונות המנוע ואינו אישור cutover.
-  const profileChip = doc.createElement('span');
-  profileChip.className = 'chip chip--profile';
-  profileChip.style.display = 'none';
-  root.appendChild(profileChip);
-
 
   // ---- מצב מנוע + התקדמות ----
   const engine = doc.createElement('span');
@@ -41,12 +36,14 @@ function buildStatusStrip(doc, opts) {
   pending.className = 'chip chip--pending';
   pending.textContent = 'אין שינויים ממתינים';
 
+  // **D-186:** ⚡ אייקון-בלבד; אינו נצמד לפס המצב — הוא מוצג בשורה המרחפת
+  // של התצוגה (buildPreviewTab מקבל אותו דרך retypesetButton ב-app-shell).
   const bolt = doc.createElement('button');
   bolt.type = 'button';
-  bolt.className = 'btn btn--bolt';
-  bolt.textContent = '⚡ עדכן ועמד מחדש';
+  bolt.className = 'btn btn--bolt btn--icon';
+  bolt.textContent = '⚡';
   bolt.setAttribute('aria-label', 'עדכן ועמד מחדש — נתיב מיידי בלי השהיה');
-  bolt.title = 'שינויים כבדים ממתינים — לחיצה מריצה עימוד מלא מיידי (בלי debounce)';
+  bolt.title = 'עדכן ועמד מחדש — שינויים כבדים ממתינים; לחיצה מריצה עימוד מלא מיידי (בלי debounce)';
   bolt.addEventListener('click', () => opts.onExplicitRetypeset && opts.onExplicitRetypeset());
   let blinking = false;
 
@@ -104,7 +101,8 @@ function buildStatusStrip(doc, opts) {
   notice.textContent = '';
   let noticeTimer = null;
 
-  for (const el of [engine, progress, pending, bolt, cancelBtn, offline, fonts, pages, runInfo, diag, notice]) root.appendChild(el);
+  // **D-186:** ה-bolt אינו חלק מהפס — app-shell מעביר אותו לשורה המרחפת.
+  for (const el of [engine, progress, pending, cancelBtn, offline, fonts, pages, runInfo, diag, notice]) root.appendChild(el);
 
   return {
     root, bolt, cancelBtn,
@@ -176,22 +174,6 @@ function buildStatusStrip(doc, opts) {
       runInfo.title = tip.join('\n');
     },
     /** הודעה חולפת (8 שניות) — ייבוא, סירוב פורמט, החלת המלצה. */
-    /** **ענף preview:** צ'יפ פרופיל מנוע ומידע בריאה — מוצג רק בענף הניסיון. */
-    setBranchProfile(profile, buildInfo) {
-      if (!profile) { profileChip.style.display = 'none'; return; }
-      const commit = buildInfo && buildInfo.commit ? String(buildInfo.commit).slice(0, 7) : null;
-      const builtAt = buildInfo && buildInfo.builtAt ? String(buildInfo.builtAt) : null;
-      profileChip.style.display = '';
-      profileChip.textContent = commit
-        ? `⚙ מנוע: unified (ניסיון) · ${commit}`
-        : '⚙ מנוע: unified (ניסיון)';
-      profileChip.title = [
-        'סביבת ניסיון — ענף engine/legacy-parity-preview',
-        'אינה אישור לנכונות המנוע ולא אישור cutover.',
-        commit ? `מקור: ${commit}` : null,
-        builtAt ? `נבנה: ${builtAt}` : null
-      ].filter(Boolean).join('\n');
-    },
     /** **T1.2 (30.11):** מונה אבחוני הקרנה גלוי — pmr-* מהעמודים שרוכמו
      * בעימוד הנוכחי (דה-דופליקציה לפי kind+זהות). count=0 ⇒ הצ'יפ מוסתר.
      * detail — סיכום ל-tooltip (סוגים ופירוט מקוצר). */
