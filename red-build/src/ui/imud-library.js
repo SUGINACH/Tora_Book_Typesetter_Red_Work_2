@@ -1,6 +1,7 @@
 // src/ui/imud-library.js — ספריית נכסי IMUD בדפדפן (03.11, EXT-14)
 'use strict';
 
+const i18n = require('./i18n'); // **D-193:** תרגום ממשק
 /**
  * טעינה עצלה של נכסי הפרויקט המקורי המוטמעים (ui/assets/imud/):
  *  - imud-fonts.json — קטלוג 439 פונטי העדיפות (הומרו ל-TTF)
@@ -297,7 +298,7 @@ function createImudLibrary(engine) {
   /** טעינת ערכה וייבוא מלא דרך importImudSettings (עם קטלוג הגופנים —
    * כמו loadLegacyDefaults: מחסניות הגופן נפתרות למשפחות מוטמעות). */
   async function loadSettingSet(name) {
-    if (!SETTING_SETS.includes(name)) throw new Error(`ערכה לא מוכרת: ${name}`);
+    if (!SETTING_SETS.includes(name)) throw new Error(i18n.tF('ערכה לא מוכרת: {name}', { name: name }));
     if (!fontCatalog.loaded) await loadFontCatalog().catch(() => {});
     const legacy = await fetchJson(`${BASE}/setting_sets/${encodeURIComponent(name)}.json`);
     const { settings, unmapped, report } = importImudSettings(

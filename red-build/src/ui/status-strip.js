@@ -1,6 +1,7 @@
 // src/ui/status-strip.js — פס מצב ואזהרות (S10.1-6: המתנה, שומר־נתק, גופנים, מנוע)
 'use strict';
 
+const i18n = require('./i18n'); // **D-193:** תרגום ממשק
 /**
  * **D-186 (04.12 — פירוק השורה העליונה):** פס המצב ירד מהבר העליון והפך
  * לשורה דקה בתחתית חלונית התצוגה (DOM: .preview-pane-wrap > .status-strip).
@@ -40,7 +41,7 @@ function buildStatusStrip(doc, opts) {
   // ולאפשרות 9). צ'יפ = סמל + טקסט; הטקסט מתעדכן בטקסט-בן בלבד — הסמל
   // נשאר (אין ריצוד). מצבי מנוע: פנוי=cpu קווי; עמל=cpu+פעימה; שגיאה=cpu
   // אדום (accent סמנטי בלבד, כהחלטת מלאי-הסמלים).
-  const engine = mkChip('chip--engine', 'cpu', 'מנוע: פנוי');
+  const engine = mkChip('chip--engine', 'cpu', i18n.t('מנוע: פנוי'));
   const setEngine = (state, text) => {
     engine.txt.textContent = text;
     engine.chip.dataset.state = state; // CSS: עמל=פעימה; שגיאה=accent אדום
@@ -53,7 +54,7 @@ function buildStatusStrip(doc, opts) {
 
   // ---- שינויים ממתינים + ⚡ ----
   // **D-191:** ⏳ הוחלף בסמל שעון (clock) — סמל חדש באותה שפת SVG.
-  const pending = mkChip('chip--pending', 'clock', 'אין שינויים ממתינים');
+  const pending = mkChip('chip--pending', 'clock', i18n.t('אין שינויים ממתינים'));
 
   // **D-186:** ⚡ אייקון-בלבד; אינו נצמד לפס המצב — הוא מוצג בשורה המרחפת
   // של התצוגה (buildPreviewTab מקבל אותו דרך retypesetButton ב-app-shell).
@@ -63,8 +64,8 @@ function buildStatusStrip(doc, opts) {
   // **D-191:** האימוג'י ⚡ הוחלף בסמל bolt הקווי (currentColor — יורש את
   // צבע הכפתור בכל 3 סגנונות ה-⚡ ובשני מצבי התאורה).
   bolt.appendChild(createUiIcon(doc, 'bolt', 16));
-  bolt.setAttribute('aria-label', 'עדכן ועמד מחדש — נתיב מיידי בלי השהיה');
-  bolt.title = 'עדכן ועמד מחדש — שינויים כבדים ממתינים; לחיצה מריצה עימוד מלא מיידי (בלי debounce)';
+  bolt.setAttribute('aria-label', i18n.t('עדכן ועמד מחדש — נתיב מיידי בלי השהיה'));
+  bolt.title = i18n.t('עדכן ועמד מחדש — שינויים כבדים ממתינים; לחיצה מריצה עימוד מלא מיידי (בלי debounce)');
   bolt.addEventListener('click', () => opts.onExplicitRetypeset && opts.onExplicitRetypeset());
   let blinking = false;
 
@@ -76,15 +77,15 @@ function buildStatusStrip(doc, opts) {
   cancelBtn.type = 'button';
   cancelBtn.className = 'btn btn--cancel btn--icon-label';
   cancelBtn.appendChild(createUiIcon(doc, 'stop', 13));
-  cancelBtn.appendChild(doc.createTextNode('בטל'));
-  cancelBtn.setAttribute('aria-label', 'ביטול העימוד הפעיל');
-  cancelBtn.title = 'קטיעת העימוד הרץ — המנוע יופעל מחדש אוטומטית בפעולה הבאה';
+  cancelBtn.appendChild(doc.createTextNode(i18n.t('בטל')));
+  cancelBtn.setAttribute('aria-label', i18n.t('ביטול העימוד הפעיל'));
+  cancelBtn.title = i18n.t('קטיעת העימוד הרץ — המנוע יופעל מחדש אוטומטית בפעולה הבאה');
   cancelBtn.style.display = 'none';
   cancelBtn.addEventListener('click', () => opts.onCancel && opts.onCancel());
 
   // ---- שומר נתק־מהרשת ----
   // **D-191:** 🔌 → plug; כבוי/אזהרה → warning (החלפת סמל לפי מצב).
-  const offline = mkChip('chip--offline', 'plug', 'שומר נתק: פעיל');
+  const offline = mkChip('chip--offline', 'plug', i18n.t('שומר נתק: פעיל'));
   const setOfflineIcon = (active) => {
     const old = offline.chip.querySelector('.ui-ico');
     const ico = createUiIcon(doc, active ? 'plug' : 'warning', 13);
@@ -93,11 +94,11 @@ function buildStatusStrip(doc, opts) {
 
   // ---- גופנים ----
   // **D-191:** 🔤 → font (הקיים).
-  const fonts = mkChip('chip--fonts', 'font', 'גופנים: מוכנים');
+  const fonts = mkChip('chip--fonts', 'font', i18n.t('גופנים: מוכנים'));
 
   // ---- עמודים ----
   // **D-191:** 📄 → pages (שני עמודים מוסתרים).
-  const pages = mkChip('chip--pages', 'pages', '0 עמודים');
+  const pages = mkChip('chip--pages', 'pages', i18n.t('0 עמודים'));
 
   // ---- מידע ריצה (S1-ה/U-2 — תכנית אב §7.1: "כל תוצאת עימוד מציגה hash,
   // סטטוס שימור תוכן, מספר עמודים, זמן ריצה") ----
@@ -148,24 +149,24 @@ function buildStatusStrip(doc, opts) {
     root, bolt, cancelBtn,
     setEngineState(state, info) {
       if (state === 'working') {
-        setEngine('working', 'מנוע: עמל…');
+        setEngine('working', i18n.t('מנוע: עמל…'));
         progress.textContent = info && info.label ? info.label : '';
         cancelBtn.style.display = ''; // **S1-ה/U-1:** הביטול נגיש רק בזמן עבודה
       } else if (state === 'error') {
-        setEngine('error', 'מנוע: שגיאה');
+        setEngine('error', i18n.t('מנוע: שגיאה'));
         progress.textContent = (info && info.message) || '';
         cancelBtn.style.display = 'none';
       } else {
-        setEngine('idle', 'מנוע: פנוי');
+        setEngine('idle', i18n.t('מנוע: פנוי'));
         progress.textContent = '';
         cancelBtn.style.display = 'none';
       }
     },
     setPending({ light, heavy }) {
       const parts = [];
-      if (light) parts.push('קלים (רינדור בקרוב)');
-      if (heavy) parts.push('כבדים — נדרש ⚡');
-      pending.txt.textContent = parts.length ? `שינויים ממתינים: ${parts.join(' · ')}` : 'אין שינויים ממתינים';
+      if (light) parts.push(i18n.t('קלים (רינדור בקרוב)'));
+      if (heavy) parts.push(i18n.t('כבדים — נדרש ⚡'));
+      pending.txt.textContent = parts.length ? i18n.tF('שינויים ממתינים: {parts}', { parts: parts.join(' · ') }) : i18n.t('אין שינויים ממתינים');
       this.setBlink(!!heavy);
     },
     setBlink(on) {
@@ -176,14 +177,14 @@ function buildStatusStrip(doc, opts) {
     getBlink() { return blinking; },
     setOffline(active) {
       setOfflineIcon(active);
-      offline.txt.textContent = active ? 'שומר נתק: פעיל' : 'שומר נתק: כבוי';
+      offline.txt.textContent = active ? i18n.t('שומר נתק: פעיל') : i18n.t('שומר נתק: כבוי');
       offline.chip.classList.toggle('chip--warn', !active);
     },
     setFonts(fstate) {
-      const map = { loading: 'גופנים: נטענים…', ready: 'גופנים: מוכנים', error: 'גופנים: שגיאת טעינה' };
+      const map = { loading: i18n.t('גופנים: נטענים…'), ready: i18n.t('גופנים: מוכנים'), error: i18n.t('גופנים: שגיאת טעינה') };
       fonts.txt.textContent = map[fstate] || map.ready;
     },
-    setPages(n) { pages.txt.textContent = `${n} עמודים`; },
+    setPages(n) { pages.txt.textContent = i18n.tF('{n} עמודים', { n: n }); },
     /** **S1-ה/U-2:** מידע הריצה שהושלמה — hash מקוצר + שימור + עמודים + זמן בצ'יפ;
      * הפרטים המלאים ב-tooltip. אובייקט ריק/בלי layoutHash ⇒ פינוי הצ'יפ. */
     setRunInfo(info) {
@@ -200,19 +201,19 @@ function buildStatusStrip(doc, opts) {
       // **D-191:** 🔒/🧬 הוחלפו בסמלי hash/model הקוויים (setRunInfoContent).
       const mShort = info.modelHash ? String(info.modelHash).slice(0, 8) : '';
       const parts = [short];
-      if (info.contentPreserved != null) parts.push(info.contentPreserved ? 'שימור ✓' : 'שימור ✗');
-      if (info.pages != null) parts.push(`${info.pages} עמ׳`);
+      if (info.contentPreserved != null) parts.push(info.contentPreserved ? i18n.t('שימור ✓') : 'שימור ✗');
+      if (info.pages != null) parts.push(i18n.tF('{info.pages} עמ׳', { 'info.pages': info.pages }));
       if (info.ms != null && Number.isFinite(info.ms)) {
-        parts.push(info.ms < 1000 ? `${Math.max(1, Math.round(info.ms))} מ״ש` : `${(info.ms / 1000).toFixed(1)} שנ׳`);
+        parts.push(info.ms < 1000 ? i18n.tF('{ms} מ״ש', { ms: Math.max(1, Math.round(info.ms)) }) : i18n.tF('{s} שנ׳', { s: (info.ms / 1000).toFixed(1) }));
       }
       setRunInfoContent(parts, mShort);
       runInfo.classList.toggle('chip--warn', info.contentPreserved === false);
       const tip = [];
-      if (info.jobId) tip.push(`מזהה ריצה: ${info.jobId}`);
-      tip.push(`hash פריסה: ${info.layoutHash}`);
-      if (info.modelHash) tip.push(`hash מודל (B-05): ${info.modelHash}`);
-      if (info.contentHashIn) tip.push(`hash קלט: ${info.contentHashIn}`);
-      if (info.engineVersion) tip.push(`גרסת נכסים: ${info.engineVersion}`);
+      if (info.jobId) tip.push(i18n.tF('מזהה ריצה: {info.jobId}', { 'info.jobId': info.jobId }));
+      tip.push(i18n.tF('hash פריסה: {info.layoutHash}', { 'info.layoutHash': info.layoutHash }));
+      if (info.modelHash) tip.push(i18n.tF('hash מודל (B-05): {info.modelHash}', { 'info.modelHash': info.modelHash }));
+      if (info.contentHashIn) tip.push(i18n.tF('hash קלט: {info.contentHashIn}', { 'info.contentHashIn': info.contentHashIn }));
+      if (info.engineVersion) tip.push(i18n.tF('גרסת נכסים: {info.engineVersion}', { 'info.engineVersion': info.engineVersion }));
       runInfo.title = tip.join('\n');
     },
     /** הודעה חולפת (8 שניות) — ייבוא, סירוב פורמט, החלת המלצה. */
@@ -223,8 +224,8 @@ function buildStatusStrip(doc, opts) {
       const n = Math.max(0, Number(count) || 0);
       if (!n) { diag.chip.style.display = 'none'; diag.txt.textContent = ''; diag.chip.title = ''; diag.chip.classList.remove('chip--warn'); return; }
       diag.chip.style.display = '';
-      diag.txt.textContent = `אבחוני הקרנה: ${n}`;
-      diag.chip.title = String(detail || 'אבחוני pmr-* מהמקרין — ראה דוח בדיקה/ייצוא');
+      diag.txt.textContent = i18n.tF('אבחוני הקרנה: {n}', { n: n });
+      diag.chip.title = String(detail || i18n.t('אבחוני pmr-* מהמקרין — ראה דוח בדיקה/ייצוא'));
       diag.chip.classList.add('chip--warn');
     },
     setNotice(text) {

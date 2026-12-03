@@ -1,6 +1,7 @@
 // src/ui/extensions-panel.js — סקציית הרחבות מסמך (S11.1-1, §8.3 import/export/share)
 'use strict';
 
+const i18n = require('./i18n'); // **D-193:** תרגום ממשק
 /**
  * פאנל הרחבות ברמת המסמך (מנותק מ־12 פאנלי הרישום — אלו נכסי מסמך, לא הגדרות מנוע).
  * ייבוא חבילה (JSON) / ייצוא / שיתוף — כולל הצגת שגיאות האימות העבריות של המנוע.
@@ -15,16 +16,16 @@ const { createUiIcon } = require('./appearance-manager');
 function buildExtensionsPanel(doc, opts) {
   const root = doc.createElement('section');
   root.className = 'extensions-panel';
-  root.setAttribute('aria-label', 'הרחבות מסמך — סגנונות מותאמים, עמודים ותמונות');
+  root.setAttribute('aria-label', i18n.t('הרחבות מסמך — סגנונות מותאמים, עמודים ותמונות'));
 
   const title = doc.createElement('h3');
   title.className = 'extensions-title';
-  title.textContent = 'הרחבות מסמך (סגנונות מותאמים · עמודים · תמונות)';
+  title.textContent = i18n.t('הרחבות מסמך (סגנונות מותאמים · עמודים · תמונות)');
   root.appendChild(title);
 
   const desc = doc.createElement('p');
   desc.className = 'extensions-desc';
-  desc.textContent = 'חבילת JSON: סגנונות טקסט מותאמים (טריגר, מצב פריסה, מונה, עיטורים מקושרים), עמודים מותאמים ותמונות מוטמעות. שינוי הרחבות דורש ⚡ — אין עימוד אוטומטי.';
+  desc.textContent = i18n.t('חבילת JSON: סגנונות טקסט מותאמים (טריגר, מצב פריסה, מונה, עיטורים מקושרים), עמודים מותאמים ותמונות מוטמעות. שינוי הרחבות דורש ⚡ — אין עימוד אוטומטי.');
   root.appendChild(desc);
 
   // ---- סרגל פעולות ----
@@ -32,23 +33,23 @@ function buildExtensionsPanel(doc, opts) {
   bar.className = 'extensions-bar';
   const btnImport = doc.createElement('button');
   btnImport.type = 'button'; btnImport.className = 'btn btn--icon-label';
-  btnImport.appendChild(createUiIcon(doc, 'import', 14)); btnImport.appendChild(doc.createTextNode(' ייבוא חבילה'));
-  btnImport.setAttribute('aria-label', 'ייבוא חבילת הרחבות מקובץ JSON');
+  btnImport.appendChild(createUiIcon(doc, 'import', 14)); btnImport.appendChild(doc.createTextNode(i18n.t(' ייבוא חבילה')));
+  btnImport.setAttribute('aria-label', i18n.t('ייבוא חבילת הרחבות מקובץ JSON'));
   btnImport.addEventListener('click', () => opts.onRequestImport && opts.onRequestImport());
   const btnExport = doc.createElement('button');
   btnExport.type = 'button'; btnExport.className = 'btn btn--icon-label';
-  btnExport.appendChild(createUiIcon(doc, 'exportAll', 14)); btnExport.appendChild(doc.createTextNode(' ייצוא חבילה'));
-  btnExport.setAttribute('aria-label', 'ייצוא חבילת ההרחבות הפעילה');
+  btnExport.appendChild(createUiIcon(doc, 'exportAll', 14)); btnExport.appendChild(doc.createTextNode(i18n.t(' ייצוא חבילה')));
+  btnExport.setAttribute('aria-label', i18n.t('ייצוא חבילת ההרחבות הפעילה'));
   btnExport.addEventListener('click', () => opts.onExport && opts.onExport());
   const btnShare = doc.createElement('button');
   btnShare.type = 'button'; btnShare.className = 'btn btn--ghost btn--icon-label';
-  btnShare.appendChild(createUiIcon(doc, 'link', 14)); btnShare.appendChild(doc.createTextNode(' תקציר לשיתוף'));
-  btnShare.setAttribute('aria-label', 'תקציר קריא של החבילה הפעילה');
+  btnShare.appendChild(createUiIcon(doc, 'link', 14)); btnShare.appendChild(doc.createTextNode(i18n.t(' תקציר לשיתוף')));
+  btnShare.setAttribute('aria-label', i18n.t('תקציר קריא של החבילה הפעילה'));
   btnShare.addEventListener('click', () => opts.onShare && opts.onShare());
   const btnClear = doc.createElement('button');
   btnClear.type = 'button'; btnClear.className = 'btn btn--ghost btn--icon-label';
-  btnClear.appendChild(createUiIcon(doc, 'trash', 14)); btnClear.appendChild(doc.createTextNode(' נקה הרחבות'));
-  btnClear.addEventListener('click', () => setBundle(null, 'ההרחבות הוסרו. עימוד מחדש דורש ⚡.'));
+  btnClear.appendChild(createUiIcon(doc, 'trash', 14)); btnClear.appendChild(doc.createTextNode(i18n.t(' נקה הרחבות')));
+  btnClear.addEventListener('click', () => setBundle(null, i18n.t('ההרחבות הוסרו. עימוד מחדש דורש ⚡.')));
   bar.appendChild(btnImport); bar.appendChild(btnExport); bar.appendChild(btnShare); bar.appendChild(btnClear);
   root.appendChild(bar);
 
@@ -90,22 +91,22 @@ function buildExtensionsPanel(doc, opts) {
     if (bundle) {
       const head = doc.createElement('div');
       head.className = 'extensions-active-head';
-      head.textContent = `פעיל: ${bundle.styles.length} סגנונות · ${bundle.pages.length} עמודים · ${bundle.images.length} תמונות`;
+      head.textContent = i18n.tF('פעיל: {bundle.styles.length} סגנונות · {bundle.pages.length} עמודים · {bundle.images.length} תמונות', { 'bundle.styles.length': bundle.styles.length, 'bundle.pages.length': bundle.pages.length, 'bundle.images.length': bundle.images.length });
       active.appendChild(head);
       for (const st of bundle.styles) {
         const row = doc.createElement('div');
         row.className = 'extensions-style-row';
         const modeHe = {
-          'regular': 'רגיל', 'full-width': 'רוחב מלא', 'side-note': 'הערת צד',
-          'footnote': 'הערת שוליים', 'endnote': 'הערת סיום', 'new-location': 'מיקום חדש'
+          'regular': i18n.t('רגיל'), 'full-width': i18n.t('רוחב מלא'), 'side-note': i18n.t('הערת צד'),
+          'footnote': i18n.t('הערת שוליים'), 'endnote': i18n.t('הערת סיום'), 'new-location': i18n.t('מיקום חדש')
         }[st.layoutMode] || st.layoutMode;
-        row.textContent = `«${st.name}» — ${modeHe}${st.counter && st.counter.enabled ? ' · מונה' : ''}${st.linkedOrnaments ? ' · עיטורים' : ''}`;
+        row.textContent = i18n.tF('«{name}» — {mode}{counter}{ornaments}', { name: st.name, mode: modeHe, counter: st.counter && st.counter.enabled ? i18n.t(' · מונה') : '', ornaments: st.linkedOrnaments ? i18n.t(' · עיטורים') : '' });
         active.appendChild(row);
       }
     } else {
       const none = doc.createElement('div');
       none.className = 'extensions-active-head';
-      none.textContent = 'אין הרחבות פעילות.';
+      none.textContent = i18n.t('אין הרחבות פעילות.');
       active.appendChild(none);
     }
     opts.onBundleChange && opts.onBundleChange(current);
@@ -115,9 +116,9 @@ function buildExtensionsPanel(doc, opts) {
   function importFromText(jsonText, fileNameForMessage) {
     const res = importExtensions(jsonText);
     if (res.ok) {
-      setBundle(res, `החבילה נטענה${fileNameForMessage ? ` («${fileNameForMessage}»)` : ''}: ${res.summary} עימוד מחדש דורש ⚡.`);
+      setBundle(res, i18n.tF('החבילה נטענה{file}: {summary} עימוד מחדש דורש ⚡.', { file: fileNameForMessage ? ` («${fileNameForMessage}»)` : '', summary: res.summary }));
     } else {
-      setBundle(null, `הייבוא נכשל — הקובץ לא נטען. ${res.summary}`, res.errors);
+      setBundle(null, i18n.tF('הייבוא נכשל — הקובץ לא נטען. {res.summary}', { 'res.summary': res.summary }), res.errors);
     }
     return res.ok;
   }

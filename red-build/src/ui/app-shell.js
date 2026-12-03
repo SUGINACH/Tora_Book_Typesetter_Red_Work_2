@@ -1,6 +1,7 @@
 // src/ui/app-shell.js — מעטפת האפליקציה (S10.1: לשוניות, ⚡, רינדור־קל, סנכרונים)
 'use strict';
 
+const i18n = require('./i18n'); // **D-193:** תרגום ממשק
 /**
  * ארבע לשוניות (REQ-UI-01): עורך / הגדרות / בדיקה / תצוגה.
  *
@@ -179,15 +180,15 @@ function createApp(doc, opts = {}) {
       const name = file && file.name ? file.name : '';
       const m = /\.(png|jpe?g)$/i.exec(name);
       if (!m) {
-        status.setNotice('הוספת תמונה נכשלה: פורמט נתמך הוא PNG או JPG/JPEG בלבד');
+        status.setNotice(i18n.t('הוספת תמונה נכשלה: פורמט נתמך הוא PNG או JPG/JPEG בלבד'));
         return;
       }
       const bytes = new Uint8Array(await file.arrayBuffer());
-      if (!bytes.length) { status.setNotice('הוספת תמונה נכשלה: הקובץ ריק'); return; }
+      if (!bytes.length) { status.setNotice(i18n.t('הוספת תמונה נכשלה: הקובץ ריק')); return; }
       const resourcePath = uniqueImageResourcePath(name);
       // **F-04:** שער הקבלה (פורמט לפי תוכן, ממדים, סך הבתים) — לפני הרישום
       const adm = admitDocumentImage(resourcePath, bytes, documentAssetBytesTotal());
-      if (!adm.ok) { status.setNotice(`הוספת תמונה נכשלה: ${adm.reason}.`); return; }
+      if (!adm.ok) { status.setNotice(i18n.tF('הוספת תמונה נכשלה: {adm.reason}.', { 'adm.reason': adm.reason })); return; }
       const added = docAssetResolver.addBytes(resourcePath, bytes);
       if (!added || added.ok === false) {
         status.setNotice('הוספת תמונה נכשלה: ' + (added && added.message ? added.message : 'נכס לא חוקי'));
@@ -196,7 +197,7 @@ function createApp(doc, opts = {}) {
       docAssetBytes.set(resourcePath, bytes);
       editor.insertAtCursor(`#${resourcePath}.c50#`);
       text = editor.getText();
-      status.setNotice(`התמונה נוספה: ${resourcePath} (${(bytes.length / 1024).toFixed(1)}KB) — ממורכזת ברוחב 50%. תחביר: #נתיב.50# = inline ברוחב 50%; #נתיב.r80# = צף 80% ימין; #נתיב.l30# = צף 30% שמאל; #נתיב# = inline בגודל טבעי; .l/.c/.r = צד, המספר = % מרוחב הטור`);
+      status.setNotice(i18n.tF('התמונה נוספה: {path} ({kb}KB) — ממורכזת ברוחב 50%. תחביר: #נתיב.50# = inline ברוחב 50%; #נתיב.r80# = צף 80% ימין; #נתיב.l30# = צף 30% שמאל; #נתיב# = inline בגודל טבעי; .l/.c/.r = צד, המספר = % מרוחב הטור', { path: resourcePath, kb: (bytes.length / 1024).toFixed(1) }));
       onDocumentAction('insert-text', text); // נתיב מסמך מפורש — עימוד מידי
     } catch (e) {
       status.setNotice('הוספת תמונה נכשלה: ' + (e && e.message ? e.message : String(e)));
@@ -236,7 +237,7 @@ function createApp(doc, opts = {}) {
   /** **F-04:** תקציר עברי לתמונות שנדחו — ההודעה המלאה של הראשונה + מספר השאר. */
   function rejectedImagesNote(rejected) {
     if (!rejected || !rejected.length) return '';
-    return ` · ${rejected[0].message}${rejected.length > 1 ? ` (ועוד ${rejected.length - 1} תמונות לא נטענו)` : ''}`;
+    return ` · ${rejected[0].message}${rejected.length > 1 ? i18n.tF(' (ועוד {n} תמונות לא נטענו)', { n: rejected.length - 1 }) : ''}`;
   }
 
   /**
@@ -252,12 +253,12 @@ function createApp(doc, opts = {}) {
       // **P1 (29.11):** נרמול הגנתי — ArrayBuffer גולמי (קריאות חיצוניות/בדיקות
       // חיות) הופך ל-Uint8Array; המוצר עצמו מעביר Uint8Array מ-pickBinaryFile.
       if (bytes instanceof ArrayBuffer) bytes = new Uint8Array(bytes);
-      if (!bytes || !bytes.length) { status.setNotice('פתיחת הפרויקט נכשלה: הקובץ ריק'); return false; }
+      if (!bytes || !bytes.length) { status.setNotice(i18n.t('פתיחת הפרויקט נכשלה: הקובץ ריק')); return false; }
       status.setEngineState('working', { label: 'פותח פרויקט…' });
       const res = await engine.requestImportProject({ bytes });
       if (!res || res.ok !== true) {
         status.setEngineState('idle');
-        status.setNotice(`${(res && res.message) || 'פתיחת הפרויקט נכשלה: החבילה אינה מוכרת.'} המסמך הנוכחי לא שונה.`);
+        status.setNotice(i18n.tF('{msg} המסמך הנוכחי לא שונה.', { msg: (res && res.message) || i18n.t('פתיחת הפרויקט נכשלה: החבילה אינה מוכרת.') }));
         return false;
       }
       // נכסי התמונה קודם — העימוד שאחרי ההחלה צריך אותם ב-resolver
@@ -275,30 +276,30 @@ function createApp(doc, opts = {}) {
       // הרחבות: תוצאת importExtensions מה-Worker — אותה צורה ש-importFromText
       // מזין ל-setBundle; אין קריאת קובץ שנייה.
       if (res.extensions && res.extensions.ok) {
-        extensions.setBundle(res.extensions, `ההרחבות מהפרויקט נטענו${fileName ? ` («${fileName}»)` : ''}.`);
+        extensions.setBundle(res.extensions, i18n.tF('ההרחבות מהפרויקט נטענו{file}.', { file: fileName ? ` («${fileName}»)` : '' }));
       }
       // **F-02 (D-05):** הפניות הגופנים המקומיים של הפרויקט — חסר בדפדפן הזה ⇒ מוצהר
       projectLocalFontRefs = Array.isArray(res.localFonts) ? res.localFonts.slice() : [];
       const missingLocal = projectLocalFontRefs.filter(r => r && r.family && !localFonts.has(r.family)).map(r => `«${r.family}»`);
       const fontNote = missingLocal.length
-        ? ` · גופנים מקומיים שאינם מותקנים בדפדפן זה: ${missingLocal.join(', ')} — יוצגו בגופן חלופי עד שיתווספו (הגדרות ← גופנים מקומיים)`
+        ? i18n.tF(' · גופנים מקומיים שאינם מותקנים בדפדפן זה: {list} — יוצגו בגופן חלופי עד שיתווספו (הגדרות ← גופנים מקומיים)', { list: missingLocal.join(', ') })
         : '';
       // מסמך — נתיב מפורש
       text = String(res.text != null ? res.text : '');
       editor.setText(text);
       const assetNote = assetsRes.registered
-        ? ` · תמונות: ${assetsRes.registered} נטענו${assetsRes.skipped.length ? `, ${assetsRes.skipped.length} דולגו` : ''}`
-        : (assetsRes.skipped.length ? ` · תמונות: ${assetsRes.skipped.length} דולגו` : '');
-      const issueNote = (res.assetIssues && res.assetIssues.length) ? ` · אזהרות נכסים: ${res.assetIssues.length}` : '';
+        ? ` · ${i18n.tF('תמונות: {n} נטענו', { n: assetsRes.registered })}${assetsRes.skipped.length ? i18n.tF(', {m} דולגו', { m: assetsRes.skipped.length }) : ''}`
+        : (assetsRes.skipped.length ? i18n.tF(' · תמונות: {assetsRes.skipped.length} דולגו', { 'assetsRes.skipped.length': assetsRes.skipped.length }) : '');
+      const issueNote = (res.assetIssues && res.assetIssues.length) ? i18n.tF(' · אזהרות נכסים: {res.assetIssues.length}', { 'res.assetIssues.length': res.assetIssues.length }) : '';
       // **F-04/F-07:** הרחבות פגומות וערכי הגדרות שהוחזרו לברירת מחדל — מוצהרים, לא שקטים
       const extErr = res.extensions && res.extensions.ok === false
-        ? ` · ההרחבות שבחבילה לא נטענו${res.extensions.errors && res.extensions.errors[0] && res.extensions.errors[0].message ? ` (${res.extensions.errors[0].message})` : ''}`
+        ? ` · ${i18n.t('ההרחבות שבחבילה לא נטענו')}${res.extensions.errors && res.extensions.errors[0] && res.extensions.errors[0].message ? ` (${res.extensions.errors[0].message})` : ''}`
         : '';
       const reverted = Array.isArray(res.issues) ? res.issues.filter(i => i && i.action === 'reverted-to-default') : [];
       const setIssues = reverted.length
-        ? ` · ${reverted.length} ערכי הגדרות לא חוקיים הוחזרו לברירת המחדל (${reverted.slice(0, 3).map(i => i.key).join(', ')}${reverted.length > 3 ? '…' : ''})`
+        ? i18n.tF(' · {n} ערכי הגדרות לא חוקיים הוחזרו לברירת המחדל ({keys})', { n: reverted.length, keys: reverted.slice(0, 3).map(i => i.key).join(', ') + (reverted.length > 3 ? '…' : '') })
         : '';
-      status.setNotice(`הפרויקט נפתח${fileName ? ` («${fileName}»)` : ''}${assetNote}${issueNote}${rejectedImagesNote(assetsRes.rejected)}${extErr}${setIssues}${fontNote} — מעומד כעת.`);
+      status.setNotice(i18n.tF('הפרויקט נפתח{file}{rest} — מעומד כעת.', { file: fileName ? ` («${fileName}»)` : '', rest: assetNote + issueNote + rejectedImagesNote(assetsRes.rejected) + extErr + setIssues + fontNote }));
       onExplicitRetypeset(); // הצג מיידית
       return true;
     } catch (e) {
@@ -307,8 +308,8 @@ function createApp(doc, opts = {}) {
       // נאמרת לפני כל החלה, ולכן המסמך הנוכחי לא שונה. כשל אחר — הודעה עברית
       // והקוד הטכני בסוגריים (לאבחון).
       status.setNotice(e && e.userMessage
-        ? `${e.userMessage} המסמך הנוכחי לא שונה.`
-        : `פתיחת הפרויקט נכשלה: שגיאה פנימית (${e && e.message ? e.message : String(e)}).`);
+        ? i18n.tF('{e.userMessage} המסמך הנוכחי לא שונה.', { 'e.userMessage': e.userMessage })
+        : i18n.tF('פתיחת הפרויקט נכשלה: שגיאה פנימית ({err}).', { err: e && e.message ? e.message : String(e) }));
       return false;
     }
   }
@@ -342,7 +343,7 @@ function createApp(doc, opts = {}) {
     const diff = diffSettings(settingsBaseline, settings);
     const res = persist.save(diff);
     if (!res.ok) {
-      status.setNotice('שמירת ההגדרות בדפדפן נכשלה — ההגדרות לא ישוחזרו לאחר ריענון.');
+      status.setNotice(i18n.t('שמירת ההגדרות בדפדפן נכשלה — ההגדרות לא ישוחזרו לאחר ריענון.'));
     }
     return res;
   }
@@ -384,7 +385,7 @@ function createApp(doc, opts = {}) {
     }
     if (invalid.length) {
       // גלוי, לא שקט: המשתמש יודע שערך שמור הושמט ולמה (פס המצב)
-      status.setNotice(`הושמטו ${invalid.length} ערכי הגדרות שמורים שאינם חוקיים עוד (${invalid.slice(0, 3).join(', ')}${invalid.length > 3 ? ' ועוד' : ''}) — יושמו ברירות המחדל.`);
+      status.setNotice(i18n.tF('הושמטו {n} ערכי הגדרות שמורים שאינם חוקיים עוד ({keys}) — יושמו ברירות המחדל.', { n: invalid.length, keys: invalid.slice(0, 3).join(', ') + (invalid.length > 3 ? i18n.t(' ועוד') : '') }));
     }
     if (applied) {
       settingsPanel.refreshValues();
@@ -533,10 +534,10 @@ function createApp(doc, opts = {}) {
       if (own.length) {
         const { BINDINGS } = require('./bindings.generated');
         const labelOf = (k) => { const b = BINDINGS.find(x => x.id === k); return b && b.labelHe ? b.labelHe : k; };
-        const names = own.slice(0, 6).map(labelOf).join(', ') + (own.length > 6 ? ` ועוד ${own.length - 6}` : '');
-        const ok = opts.confirmAction(`החלת הערכה תחליף ${own.length === 1 ? 'הגדרה אחת ששינית' : `${own.length} הגדרות ששינית`} בעצמך: ${names}.\nלהמשיך?`);
+        const names = own.slice(0, 6).map(labelOf).join(', ') + (own.length > 6 ? ` + ' ' + i18n.tF('ועוד {n}', { n: own.length - 6 })` : '');
+        const ok = opts.confirmAction(i18n.tF('החלת הערכה תחליף {what} בעצמך: {names}.\nלהמשיך?', { what: own.length === 1 ? i18n.t('הגדרה אחת ששינית') : i18n.tF('{n} הגדרות ששינית', { n: own.length }), names }));
         if (!ok) {
-          status.setNotice('החלת הערכה בוטלה — ההגדרות לא שונו.');
+          status.setNotice(i18n.t('החלת הערכה בוטלה — ההגדרות לא שונו.'));
           return { applied: false };
         }
       }
@@ -630,10 +631,10 @@ function createApp(doc, opts = {}) {
       // **T1.2 (30.11):** בנוסף להודעה — צבירה במונה גלוי בפס המצב
       // (דה-דופליקציה לפי kind+זהות; ספירת מופעים) — אין השתקה.
       const detail = [
-        d.fontId != null ? `גופן ${String(d.fontId).slice(0, 18)}` : null,
+        d.fontId != null ? i18n.tF('גופן {font}', { font: String(d.fontId).slice(0, 18) }) : null,
         d.gid != null ? `gid ${d.gid}` : null,
-        d.reason ? `סיבה: ${d.reason}` : null,
-        d.error ? `שגיאה: ${d.error}` : null
+        d.reason ? i18n.tF('סיבה: {d.reason}', { 'd.reason': d.reason }) : null,
+        d.error ? i18n.tF('שגיאה: {d.error}', { 'd.error': d.error }) : null
       ].filter(Boolean).join(' · ');
       const key = `${d.kind}|${d.fontId != null ? d.fontId : ''}|${d.gid != null ? d.gid : ''}|${d.reason || d.error || ''}`;
       const prev = modelDiagMap.get(key) || { count: 0, sample: null, pages: new Set() };
@@ -646,7 +647,7 @@ function createApp(doc, opts = {}) {
         .slice(0, 6).map(([k, v]) => `${k.split('|')[0]} ×${v.count}`).join(' · ');
       status.setDiagnostics(total, `אבחוני pmr-* (דה-דופליקציה לפי סוג+זהות):\n${kindsLine}${modelDiagMap.size > 6 ? ` · +${modelDiagMap.size - 6} סוגים נוספים` : ''}`);
       if (prev.count === 1) {
-        status.setNotice(`אבחון תצוגה (עמוד ${pageIndex + 1}): ${d.kind}${detail ? ' — ' + detail : ''}`);
+        status.setNotice(i18n.tF('אבחון תצוגה (עמוד {page}): {kind}{detail}', { page: pageIndex + 1, kind: d.kind, detail: detail ? ' — ' + detail : '' }));
       }
     }
   });
@@ -675,6 +676,25 @@ function createApp(doc, opts = {}) {
   // וצ'יפ «⚙ מנוע» נמחקו מהממשק כליל (מזהה הבנייה נותר ב-build-info.json).
   const appearance = createAppearanceManager(doc, {
     appRoot: root,
+    // **D-193 (04.12 — בקשת משתמש):** בורר השפה במגירת המראה — החלפה
+    // דרך כאן: שמירת המסמך והלשונית ב-handoff של sessionStorage, קביעת
+    // השפה ב-localStorage וריענון העמוד — ה-boot משחזר את המסמך ומעמד
+    // מחדש (ההגדרות שמורות ממילא ב-localStorage, SRS §17.1).
+    onLanguageChange: (lang) => {
+      try {
+        if (typeof window !== 'undefined' && window.sessionStorage) {
+          const txt = (editor && typeof editor.getText === 'function') ? editor.getText() : '';
+          if (txt) window.sessionStorage.setItem('imudify-lang-text-handoff', txt);
+          window.sessionStorage.setItem('imudify-lang-tab-handoff', activeTab || 'editor');
+          window.sessionStorage.setItem('imudify-lang-scroll-handoff', String(splitPct != null ? splitPct : 40));
+        }
+      } catch (e) { /* אחסון חסום — הריענון יעלה ריק (מתועד) */ }
+      try { persistSettingsNow && persistSettingsNow(); } catch (e) { /* כבר נשמר ב-debounce */ }
+      i18n.setLang(lang);
+      if (typeof window !== 'undefined' && window.location && typeof window.location.reload === 'function') {
+        window.location.reload();
+      }
+    },
     onChange: (key, cfg) => {
       // סנכרון תגי שבירת העמוד בעורך (AC-X7) בעת שינוי גופן עורך או צפיפות
       if ((!key || key === 'editorFont' || key === 'density' || key === 'editorFrame')
@@ -696,7 +716,7 @@ function createApp(doc, opts = {}) {
   // **D-186:** הלוגו — נבנה כאן; מוצמד לשורת הכרטיסיות מימין לתוויות (ראה טאבבר).
   const title = doc.createElement('h1');
   title.className = 'app-title app-title--brand';
-  title.setAttribute('aria-label', 'Imudify — תוכנת עימוד תורנית');
+  title.setAttribute('aria-label', i18n.t('Imudify — תוכנת עימוד תורנית'));
   const brandWord = doc.createElement('span');
   brandWord.className = 'app-brand-wordmark';
   brandWord.setAttribute('aria-hidden', 'true');
@@ -710,14 +730,14 @@ function createApp(doc, opts = {}) {
   settingsWinBar.className = 'settings-window-bar';
   const settingsWinTitle = doc.createElement('span');
   settingsWinTitle.className = 'settings-window-title';
-  settingsWinTitle.textContent = 'הגדרות — חלון צף';
+  settingsWinTitle.textContent = i18n.t('הגדרות — חלון צף');
   const settingsWinClose = doc.createElement('button');
   settingsWinClose.type = 'button';
   settingsWinClose.className = 'btn btn--ghost btn--icon settings-window-close';
   // **D-191:** ✕ → close (הקיים).
   settingsWinClose.appendChild(createUiIcon(doc, 'close', 14));
-  settingsWinClose.setAttribute('aria-label', 'סגור את חלון ההגדרות וחזור לעורך');
-  settingsWinClose.title = 'סגירת החלון (חזרה לעורך)';
+  settingsWinClose.setAttribute('aria-label', i18n.t('סגור את חלון ההגדרות וחזור לעורך'));
+  settingsWinClose.title = i18n.t('סגירת החלון (חזרה לעורך)');
   settingsWinClose.addEventListener('click', () => switchTab('editor'));
   settingsWinBar.appendChild(settingsWinTitle);
   settingsWinBar.appendChild(settingsWinClose);
@@ -728,7 +748,7 @@ function createApp(doc, opts = {}) {
   const tabbar = doc.createElement('nav');
   tabbar.className = 'tabbar';
   tabbar.setAttribute('role', 'tablist');
-  tabbar.setAttribute('aria-label', 'לשוניות ראשיות');
+  tabbar.setAttribute('aria-label', i18n.t('לשוניות ראשיות'));
   const tabBtns = new Map();
   for (const t of TABS) {
     const b = doc.createElement('button');
@@ -741,7 +761,7 @@ function createApp(doc, opts = {}) {
     ico.classList.add('tab-icon');
     const lbl = doc.createElement('span');
     lbl.className = 'tab-label';
-    lbl.textContent = t.label;
+    lbl.textContent = i18n.t(t.label); // **D-193:** תווית לשונית מתורגמת
     b.appendChild(ico);
     b.appendChild(lbl);
     b.addEventListener('click', () => switchTab(t.id));
@@ -764,7 +784,7 @@ function createApp(doc, opts = {}) {
   workspace.className = 'workspace';
   const workPane = doc.createElement('section');
   workPane.className = 'work-pane';
-  workPane.setAttribute('aria-label', 'אזור העבודה — עורך, הגדרות ובדיקה');
+  workPane.setAttribute('aria-label', i18n.t('אזור העבודה — עורך, הגדרות ובדיקה'));
   workPane.appendChild(tabbar);
   const workPanels = doc.createElement('div');
   workPanels.className = 'work-panels';
@@ -781,16 +801,16 @@ function createApp(doc, opts = {}) {
   resizer.className = 'pane-resizer';
   resizer.setAttribute('role', 'separator');
   resizer.setAttribute('aria-orientation', 'vertical');
-  resizer.setAttribute('aria-label', 'שינוי חלוקת האזורים — גרירה או חצים');
+  resizer.setAttribute('aria-label', i18n.t('שינוי חלוקת האזורים — גרירה או חצים'));
   resizer.tabIndex = 0;
-  resizer.title = 'גרירה משנה את החלוקה בין הכרטיסיות לתצוגה';
+  resizer.title = i18n.t('גרירה משנה את החלוקה בין הכרטיסיות לתצוגה');
   const resizerGrip = doc.createElement('span');
   resizerGrip.className = 'pane-resizer__grip';
   resizerGrip.setAttribute('aria-hidden', 'true');
   resizer.appendChild(resizerGrip);
   const previewPane = doc.createElement('section');
   previewPane.className = 'preview-pane-wrap';
-  previewPane.setAttribute('aria-label', 'תצוגה');
+  previewPane.setAttribute('aria-label', i18n.t('תצוגה'));
   preview.root.classList.remove('tab-panel');
   preview.root.classList.add('preview-pane');
   previewPane.appendChild(preview.root);
@@ -959,9 +979,9 @@ function createApp(doc, opts = {}) {
         if (frEv && frEv.payload) {
           const fr = frEv.payload;
           if (fr.anyRegistered === false) {
-            status.setNotice('מדידה ללא גופנים רשומים (D-119): כל התפקידים נפלו לברירות מחדל — מדידה בטבלאות מכוילות. פירוט ב-trace של לשונית הבדיקה.');
+            status.setNotice(i18n.t('מדידה ללא גופנים רשומים (D-119): כל התפקידים נפלו לברירות מחדל — מדידה בטבלאות מכוילות. פירוט ב-trace של לשונית הבדיקה.'));
           } else if (fr.unresolvedCount > 0 || fr.fallbackCount > 0) {
-            status.setNotice(`החלטת גופנים (D-119): ${fr.resolvedCount} נפתרו · ${fr.fallbackCount} בנפילה · ${fr.unresolvedCount} בלתי-פתורים — פירוט ב-trace.`);
+            status.setNotice(i18n.tF('החלטת גופנים (D-119): {fr.resolvedCount} נפתרו · {fr.fallbackCount} בנפילה · {fr.unresolvedCount} בלתי-פתורים — פירוט ב-trace.', { 'fr.resolvedCount': fr.resolvedCount, 'fr.fallbackCount': fr.fallbackCount, 'fr.unresolvedCount': fr.unresolvedCount }));
           }
         }
       } catch (eFr) { /* תצוגה בלבד — אין הפלה */ }
@@ -1047,7 +1067,7 @@ function createApp(doc, opts = {}) {
     const doc2 = genDoc({ mode: mode === 'random' ? 'random' : 'fixed', scale: 'full' });
     onDocumentAction('open', doc2);
     const words = String(doc2).split(/\s+/).filter(Boolean).length;
-    status.setNotice(`הוזרק מסמך בדיקה ${mode === 'random' ? 'רנדומלי (טקסט חדש)' : 'קבוע (דטרמיניסטי)'} — ${words.toLocaleString('he-IL')} מילים. מתבצע עימוד…`);
+    status.setNotice(i18n.tF('הוזרק מסמך בדיקה {kind} — {words} מילים. מתבצע עימוד…', { kind: mode === 'random' ? i18n.t('רנדומלי (טקסט חדש)') : i18n.t('קבוע (דטרמיניסטי)'), words: words.toLocaleString('he-IL') }));
   }
   // ================= סוף פער 1 =================
 
@@ -1059,24 +1079,24 @@ function createApp(doc, opts = {}) {
   function onOpenVeryLongDocument() {
     if (vlLoading) return;
     if (typeof opts.fetchVeryLongDocument !== 'function') {
-      status.setNotice('הקובץ הגדול אינו זמין בסביבה זו.');
+      status.setNotice(i18n.t('הקובץ הגדול אינו זמין בסביבה זו.'));
       return;
     }
     vlLoading = true;
     status.setEngineState('busy');
-    status.setNotice('מוריד את הקובץ הגדול ("מקום בינה", 3.4MB)…');
+    status.setNotice(i18n.t('מוריד את הקובץ הגדול ("מקום בינה", 3.4MB)…'));
     Promise.resolve()
       .then(() => opts.fetchVeryLongDocument())
       .then((text) => {
         vlLoading = false;
         if (text == null || String(text).trim() === '') {
           status.setEngineState('idle');
-          status.setNotice('הורדת הקובץ הגדול נכשלה — הקובץ לא נמצא באתר. נסו לרענן את הדף.');
+          status.setNotice(i18n.t('הורדת הקובץ הגדול נכשלה — הקובץ לא נמצא באתר. נסו לרענן את הדף.'));
           return;
         }
         onDocumentAction('open', String(text));
         const words = String(text).split(/\s+/).filter(Boolean).length;
-        status.setNotice(`הקובץ הגדול נטען — "מקום בינה", ${words.toLocaleString('he-IL')} מילים. מתבצע עימוד…`);
+        status.setNotice(i18n.tF('הקובץ הגדול נטען — "מקום בינה", {words} מילים. מתבצע עימוד…', { words: words.toLocaleString('he-IL') }));
       })
       .catch((e) => {
         vlLoading = false;
@@ -1091,7 +1111,7 @@ function createApp(doc, opts = {}) {
     const definition = findKey(key);
     if (branchProfile === 'unified' && definition && definition.unifiedSupport === false) {
       settingsPanel.refreshValues();
-      status.setNotice(`ההגדרה «${key}» עדיין אינה מחוברת למודל המאוחד; השינוי לא הוחל ולא ישנה את הפלט.`);
+      status.setNotice(i18n.tF('ההגדרה «{key}» עדיין אינה מחוברת למודל המאוחד; השינוי לא הוחל ולא ישנה את הפלט.', { key: key }));
       return;
     }
     const prevValue = settings[key];
@@ -1155,8 +1175,8 @@ function createApp(doc, opts = {}) {
       opts.imudLibrary.loadFont(value).then((buf) => {
         if (!buf) {
           const msg = fontSt === 'extended-catalog'
-            ? `הגופן «${value}» מהקטלוג המורחב של המקור — קובץ הגופן (WOFF2) אינו מוטמע בריפו; נעשה שימוש בגופן מערכת.`
-            : `הגופן «${value}» אינו בספרייה המוטמעת — נעשה שימוש בגופן חלופי.`;
+            ? i18n.tF('הגופן «{value}» מהקטלוג המורחב של המקור — קובץ הגופן (WOFF2) אינו מוטמע בריפו; נעשה שימוש בגופן מערכת.', { value: value })
+            : i18n.tF('הגופן «{value}» אינו בספרייה המוטמעת — נעשה שימוש בגופן חלופי.', { value: value });
           status.setNotice(msg);
         }
       }).catch(() => { /* כבר דווח בהודעה */ });
@@ -1186,7 +1206,7 @@ function createApp(doc, opts = {}) {
       next = n > 0 ? await lib.ensureThemeSet(n) : {};
       prev = p > 0 ? await lib.ensureThemeSet(p) : {};
     } catch (e) {
-      status.setNotice(`טעינת ערכת השערים ${n} נכשלה — השערים לא שונו.`);
+      status.setNotice(i18n.tF('טעינת ערכת השערים {n} נכשלה — השערים לא שונו.', { n: n }));
       return;
     }
     if ((Number(settings['imud-theme-set']) || 0) !== n) return; // הוחלפה שוב בינתיים — הבקשה האחרונה קובעת
@@ -1199,7 +1219,7 @@ function createApp(doc, opts = {}) {
         settings['imud-theme-set'] = prevValue;
         settingsPanel.refreshValues();
         schedulePersistSettings();
-        status.setNotice('החלפת ערכת השערים בוטלה — השערים לא שונו.');
+        status.setNotice(i18n.t('החלפת ערכת השערים בוטלה — השערים לא שונו.'));
         return;
       }
     }
@@ -1210,7 +1230,7 @@ function createApp(doc, opts = {}) {
     schedulePersistSettings();
     const missing = n > 0 ? ROLE_KEYS.filter(k => !next[k]).map(k => ROLE_HE[k]) : [];
     status.setNotice(n > 0
-      ? `ערכת השערים ${n} הוחלה${missing.length === ROLE_KEYS.length ? ' — אך לא נמצאו בה עיצובים (השערים בלי רקע)' : (missing.length ? ` (בערכה אין: ${missing.join(', ')})` : '')}. ⚡ לעימוד.`
+      ? i18n.tF('ערכת השערים {n} הוחלה{note}. ⚡ לעימוד.', { n, note: missing.length === ROLE_KEYS.length ? i18n.t(' — אך לא נמצאו בה עיצובים (השערים בלי רקע)') : (missing.length ? i18n.tF(' (בערכה אין: {list})', { list: missing.join(', ') }) : '') })
       : 'ערכת השערים הוסרה — השערים בלי רקע מעוצב. ⚡ לעימוד.');
   }
 
@@ -1282,7 +1302,7 @@ function createApp(doc, opts = {}) {
     // (הפענוח קודם לכל החלה).
     let res;
     try { res = importDocx(bytes, fileName); } catch (e) {
-      status.setNotice(`ייבוא הקובץ נכשל: שגיאה פנימית (${e && e.message ? e.message : String(e)}). המסמך הנוכחי לא שונה.`);
+      status.setNotice(i18n.tF('ייבוא הקובץ נכשל: שגיאה פנימית ({err}). המסמך הנוכחי לא שונה.', { err: e && e.message ? e.message : String(e) }));
       return false;
     }
     if (res.ok) {
@@ -1306,11 +1326,11 @@ function createApp(doc, opts = {}) {
     if (!rec || !rec.edit || rec.edit.lineFromIdx == null || rec.edit.lineToIdx == null) return false;
     const lines = String(text).split('\n');
     const next = applyEdit(lines, { type: rec.edit.type, fromLine: rec.edit.lineFromIdx, toLine: rec.edit.lineToIdx });
-    if (next == null) { status.setNotice('ההמלצה לא הוחלה — השורות במקור השתנו מאז חישובה.'); return false; }
+    if (next == null) { status.setNotice(i18n.t('ההמלצה לא הוחלה — השורות במקור השתנו מאז חישובה.')); return false; }
     text = next;
     editor.setText(text);
     onExplicitRetypeset(); // פעולה מפורשת — נתיב מיידי
-    status.setNotice('ההמלצה הוחלה והמסמך עומד מחדש.');
+    status.setNotice(i18n.t('ההמלצה הוחלה והמסמך עומד מחדש.'));
     return true;
   }
 
@@ -1368,7 +1388,7 @@ function createApp(doc, opts = {}) {
       force: force === true,
       onProgress: (info) => {
         if (myGen !== recRequestGen || myTypesetGen !== typesetGen) return;
-        testing.setRecommendationsState('running', `מחשב המלצות עריכה (ניסיון ${info.dryRun} מתוך ${info.maxDryRuns})…`);
+        testing.setRecommendationsState('running', i18n.tF('מחשב המלצות עריכה (ניסיון {info.dryRun} מתוך {info.maxDryRuns})…', { 'info.dryRun': info.dryRun, 'info.maxDryRuns': info.maxDryRuns }));
       }
     });
     req.promise.then((recs) => {
@@ -1451,7 +1471,7 @@ function createApp(doc, opts = {}) {
     try {
       const font = await opts.getExportFont(settings['body-font']);
       if (!font || !font.bytes) {
-        status.setNotice('ייצוא PDF דורש גופן TTF — לגופן שנבחר לא נמצא קובץ מוטמע. נא לבחור גופן מהסט המוטמע או לטעון TTF.');
+        status.setNotice(i18n.t('ייצוא PDF דורש גופן TTF — לגופן שנבחר לא נמצא קובץ מוטמע. נא לבחור גופן מהסט המוטמע או לטעון TTF.'));
         return { ok: false, reason: 'no-embedded-font' };
       }
       // **W-8 (29.11) + ביקורת 29.11 ממצאים 3.1–3.3:** רקעי העמודים מרוכבים
@@ -1474,16 +1494,16 @@ function createApp(doc, opts = {}) {
       const res = await engine.requestExport({ kind: 'pdf', text, settings, fontBytes: font.bytes, fontName: font.name, svgRasters });
       if (opts.onExportFile) opts.onExportFile('pdf', res.bytes, 'book.pdf');
       const fbNote = font.fallbackFor
-        ? ` (הגופן «${font.fallbackFor}» אינו בספרייה — הוטמע «${font.name}» במקומו)`
+        ? i18n.tF(' (הגופן «{font.fallbackFor}» אינו בספרייה — הוטמע «{font.name}» במקומו)', { 'font.fallbackFor': font.fallbackFor, 'font.name': font.name })
         : '';
       // **ממצא 3.3 — אזהרה גלויה:** נכס רקע שלא פוענח ⇒ הייצוא יצא חסר
       // אותו דיו; המשתמש חייב לדעת (לא רק אבחון פנימי ב-info.w8).
       if (bgFailures.length) {
         const pagesList = [...new Set(bgFailures.map((f) => f.page))].slice(0, 5).join(', ');
         const slotsList = [...new Set(bgFailures.map((f) => f.slot))].join('/');
-        status.setNotice(`אזהרה: ${bgFailures.length} נכסי רקע (${slotsList}) לא פוענחו ואינם ב-PDF — עמודים ${pagesList}${bgFailures.length > 5 ? ' ועוד' : ''}. בדקו את הגדרות הרקע/הטקסטורה (קובץ פגום או כתובת בלתי נגישה).`);
+        status.setNotice(i18n.tF('אזהרה: {n} נכסי רקע ({slots}) לא פוענחו ואינם ב-PDF — עמודים {pages}. בדקו את הגדרות הרקע/הטקסטורה (קובץ פגום או כתובת בלתי נגישה).', { n: bgFailures.length, slots: slotsList, pages: pagesList + (bgFailures.length > 5 ? i18n.t(' ועוד') : '') }));
       } else {
-        status.setNotice(`יוצא PDF — ${res.info && res.info.pages ? res.info.pages : '?'} עמודים, ${res.info && res.info.outline ? res.info.outline : 0} סימניות, טקסט נבחר.${fbNote}`);
+        status.setNotice(i18n.tF('יוצא PDF — {pages} עמודים, {outline} סימניות, טקסט נבחר.{note}', { pages: res.info && res.info.pages ? res.info.pages : '?', outline: res.info && res.info.outline ? res.info.outline : 0, note: fbNote }));
       }
       return { ok: true, kind: 'pdf', data: res.bytes, info: res.info, bgFailures };
     } catch (e) {
@@ -1503,7 +1523,7 @@ function createApp(doc, opts = {}) {
       const res = await engine.requestExport({ kind: 'zip', text, settings, extensions: extensions.getBundle ? extensions.getBundle() : null, ...(docAssets.length ? { docAssets } : {}), ...(localFontRefs.length ? { localFonts: localFontRefs } : {}) });
       if (opts.onExportFile) opts.onExportFile('zip', res.bytes, 'book-project.zip');
       status.setNotice(docAssets.length
-        ? `יוצאה חבילת פרויקט ZIP (מסמך+הגדרות+הרחבות+ערכה+${docAssets.length} תמונות).`
+        ? i18n.tF('יוצאה חבילת פרויקט ZIP (מסמך+הגדרות+הרחבות+ערכה+{docAssets.length} תמונות).', { 'docAssets.length': docAssets.length })
         : 'יוצאה חבילת פרויקט ZIP (מסמך+הגדרות+הרחבות+ערכה).');
       return { ok: true, kind: 'zip', data: res.bytes };
     } catch (e) {
@@ -1513,13 +1533,13 @@ function createApp(doc, opts = {}) {
   }
 
   function onExportRequest(kind) {
-    if (!result) { status.setNotice('אין תוצאה לייצוא — העמוד עוד לא בוצע.'); return null; }
+    if (!result) { status.setNotice(i18n.t('אין תוצאה לייצוא — העמוד עוד לא בוצע.')); return null; }
     // **S5.2 (3):** ייצוא = צילום מצב אחד. בעבר, PDF/ZIP הוזרמו למנוע עם הטקסט/ההגדרות
     // **הנוכחיים** בזמן ש-HTML רינדר את **התוצאה האחרונה** — שני קבצים סותרים
     // מאותו "ייצוא". אם יש שינויים שלא הוחלו (קלים/כבדים) — ייצוא נעצר בהודעה;
     // המשתמש ילחץ ⚡ ואז כל הנתיבים יצאו מאותו מצב בדיוק.
     if (lightDirty || heavyDirty) {
-      status.setNotice('קיימים שינויים שלא הוחלו — הפעילו עימוד (⚡) לפני ייצוא');
+      status.setNotice(i18n.t('קיימים שינויים שלא הוחלו — הפעילו עימוד (⚡) לפני ייצוא'));
       return { ok: false, kind, reason: 'dirty' };
     }
     // **W-2 (השלמת 9c.4):** exportHtml של המורשת הוסר מה-destructure — ה-HTML
@@ -1532,7 +1552,7 @@ function createApp(doc, opts = {}) {
         // שכבר חושב — אותו מקרין כמו התצוגה החיה; אין typeset נוסף.
         // חסר-מודל = כשל מפורש (אין נפילה לייצוא מהתוצאה הגולמית).
         if (!pageModelObj) {
-          status.setNotice('ייצוא HTML דורש PageModel — אין נתיב חלופי (הפעילו עימוד מחדש).');
+          status.setNotice(i18n.t('ייצוא HTML דורש PageModel — אין נתיב חלופי (הפעילו עימוד מחדש).'));
           return { ok: false, kind, reason: 'no-page-model' };
         }
         const html = exportHtmlFromModel(pageModelObj, settings, doc, {
@@ -1547,13 +1567,13 @@ function createApp(doc, opts = {}) {
             ? opts.imudLibrary.shapedFontProvider() : null
         });
         if (opts.onExportFile) opts.onExportFile('html', html, 'book.html');
-        status.setNotice('יוצא HTML עצמאי מה-PageModel (חד־קובץ, offline, אין עימוד שני).');
+        status.setNotice(i18n.t('יוצא HTML עצמאי מה-PageModel (חד־קובץ, offline, אין עימוד שני).'));
         return { ok: true, kind, data: html };
       }
       if (kind === 'pdf') {
         // **נתיב הדפדפן (03.11):** המנוע הכבד חי ב־Worker — הייצוא שם עם TTF שנשלף לפי הגופן.
         if (opts.remoteExport && typeof opts.getExportFont === 'function') {
-          status.setNotice('מייצא PDF במנוע (Worker)…');
+          status.setNotice(i18n.t('מייצא PDF במנוע (Worker)…'));
           setExportBusy(true);
           // fire-and-forget — ההורדה וההודעות בסיום; **S5.2 (3):** שחרור הנעילה בסיום/כשל
           runRemotePdfExport().then(() => setExportBusy(false), () => setExportBusy(false));
@@ -1561,17 +1581,17 @@ function createApp(doc, opts = {}) {
         }
         if (typeof Buffer === 'undefined') {
           // סביבה ללא מודול בואפרים וללא נתיב מרוחק — הודעה מפורשת (לא כשל שקט)
-          status.setNotice('ייצוא PDF דורש גופן מוטמע או נתיב Worker — השתמשו בייצוא ה־HTML העצמאי.');
+          status.setNotice(i18n.t('ייצוא PDF דורש גופן מוטמע או נתיב Worker — השתמשו בייצוא ה־HTML העצמאי.'));
           return { ok: false, reason: 'no-buffer-in-browser' };
         }
         if (!opts.embeddedFont) {
-          status.setNotice('ייצוא PDF דורש גופן מוטמע — נא לטעון גופן (TTF) בהגדרות המסמך.');
+          status.setNotice(i18n.t('ייצוא PDF דורש גופן מוטמע — נא לטעון גופן (TTF) בהגדרות המסמך.'));
           return { ok: false, reason: 'no-embedded-font' };
         }
         // **המנוע המאוחד בלבד:** ייצוא מה-PageModel שכבר חושב — כמו הנתיב החי ב-Worker.
         // חסר-מודל (או שאין תוצאת עימוד כלל) = כשל מפורש; אין נפילה שקטה לעימוד מחדש.
         if (!pageModelObj) {
-          status.setNotice('ייצוא PDF דורש PageModel — אין נתיב חלופי (הפעילו עימוד קודם).');
+          status.setNotice(i18n.t('ייצוא PDF דורש PageModel — אין נתיב חלופי (הפעילו עימוד קודם).'));
           return { ok: false, kind, reason: 'no-page-model' };
         }
         const { exportPdfFromModel } = require('../engine/output/export-api');
@@ -1579,13 +1599,13 @@ function createApp(doc, opts = {}) {
         if (!res.ok) { status.setNotice('ייצוא PDF נכשל: ' + res.error); return res; }
         if (opts.onExportFile) opts.onExportFile('pdf', res.bytes, 'book.pdf');
         // **D-12 (N-5):** הצהרת קישורי ההערות בהודעת הייצוא (השמטה מוצהרת — skipped)
-        status.setNotice(`יוצא PDF מה-PageModel — ${res.info.pages} עמודים, ${res.info.outline} סימניות, טקסט נבחר${Number(res.info.noteLinks) > 0 ? `, ${res.info.noteLinks} קישורי הערות` : ''}${Number(res.info.noteLinksSkipped) > 0 ? ` (${res.info.noteLinksSkipped} הערות בלי זיווג סמן)` : ''}.`);
+        status.setNotice(i18n.tF('יוצא PDF מה-PageModel — {pages} עמודים, {outline} סימניות, טקסט נבחר{links}{skipped}.', { pages: res.info.pages, outline: res.info.outline, links: Number(res.info.noteLinks) > 0 ? i18n.tF(', {n} קישורי הערות', { n: res.info.noteLinks }) : '', skipped: Number(res.info.noteLinksSkipped) > 0 ? i18n.tF(' ({n} הערות בלי זיווג סמן)', { n: res.info.noteLinksSkipped }) : '' }));
         return { ok: true, kind, data: res.bytes, info: res.info };
       }
       if (kind === 'zip') {
         // **נתיב הדפדפן (03.11):** חבילת הפרויקט נבנית ב־Worker (zip-writer חי שם)
         if (opts.remoteExport) {
-          status.setNotice('מייצא חבילת ZIP במנוע (Worker)…');
+          status.setNotice(i18n.t('מייצא חבילת ZIP במנוע (Worker)…'));
           setExportBusy(true);
           runRemoteZipExport().then(() => setExportBusy(false), () => setExportBusy(false)); // **S5.2 (3):** שחרור הנעילה בסיום/כשל
           return { ok: true, kind, pending: true };
@@ -1597,7 +1617,7 @@ function createApp(doc, opts = {}) {
           docAssets: (() => { const out = []; for (const [p, b] of docAssetBytes) out.push({ path: p, bytes: b }); return out; })()
         });
         if (opts.onExportFile) opts.onExportFile('zip', bytes, 'book-project.zip');
-        status.setNotice('יוצאה חבילת פרויקט ZIP (מסמך+הגדרות+הרחבות+ערכה).');
+        status.setNotice(i18n.t('יוצאה חבילת פרויקט ZIP (מסמך+הגדרות+הרחבות+ערכה).'));
         return { ok: true, kind, data: bytes };
       }
     } catch (e) {
@@ -1766,7 +1786,7 @@ function createApp(doc, opts = {}) {
     // בלבד (תוצאה ללא מודל לא אמורה להיווצר במנוע היחיד) — לא רנדרר.
     if (engineProfile === 'unified' && pageModelObj && Array.isArray(pageModelObj.pages)) {
       const mp = pageModelObj.pages.find(p => p.index === pageIndex);
-      if (!mp) return { error: `עמוד ${pageIndex} לא נמצא ב-PageModel` };
+      if (!mp) return { error: i18n.tF('עמוד {pageIndex} לא נמצא ב-PageModel', { pageIndex: pageIndex }) };
       return {
         schema: 'page-debug-v1',
         profile: 'unified',
@@ -1796,7 +1816,7 @@ function createApp(doc, opts = {}) {
       };
     }
     const pg = result.pages.find(p => p.index === pageIndex);
-    if (!pg) return { error: `עמוד ${pageIndex} לא נמצא` };
+    if (!pg) return { error: i18n.tF('עמוד {pageIndex} לא נמצא', { pageIndex: pageIndex }) };
     return {
       schema: 'page-debug-v1',
       profile: 'legacy',
