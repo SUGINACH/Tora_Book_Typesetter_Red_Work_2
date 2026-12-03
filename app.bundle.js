@@ -595,7 +595,7 @@ function boot() {
   const mount = document.getElementById('app');
   if (!mount) return;
   injectPageBaseCss();
-  const ASSET_VERSION = '2026-12-02-d20'; // cache-busting: מנע גרסה מיושנת מהמטמון אחרי פריסה
+  const ASSET_VERSION = '2026-12-04-d22'; // cache-busting: מנע גרסה מיושנת מהמטמון אחרי פריסה
   // **S5.2:** התעבורה מקבלת מפעל () => new Worker(url) במקום מופע קיים —
   // cancel/קריסה (terminate) נטרלו בעבר את המנוע לצמיתות; עכשיו הפוסט הבא
   // בונה מופע חדש מאותו URL (כולל ?v=). בלי זה כל בקשה אחרי ביטול הוחברה
@@ -814,7 +814,7 @@ const { buildPreviewTab } = require('./preview-tab');
 const { createShaarBoxEditor } = require('./shaar-box-editor');
 const { buildTestingTab } = require('./testing-tab');
 const { WorkerEngineClient, RESTART_ERROR } = require('./worker-client');
-const { classifyChange, getDebounceMs, policyTable } = require('./retypeset-policy');
+const { classifyChange, getDebounceMs } = require('./retypeset-policy'); // **D-186:** policyTable ירד — עזרת «מדיניות עדכון» נמחקה מהממשק
 const { receivePageModel } = require('./page-model-transport'); // **שלב 8 פרוסה 2 (§4.3):** קליטת PageModel מעבר לגבול ה-Worker
 // **D-10 / X-07 + X-09:** מקורות האמת של פרופיל האיזון ותבנית הכותרות — המנוע
 // (stageBounds/buildHeader) והמילוי בלוח קוראים מאותן טבלאות (אין עותק שני).
@@ -1199,11 +1199,8 @@ function createApp(doc, opts = {}) {
   const engineVersion = opts.engineVersion || null;
   const status = buildStatusStrip(doc, {
     onExplicitRetypeset: () => onExplicitRetypeset(),
-    onCancel: () => onCancelTypeset(),
-    // **ענף preview:** צ'יפ פרופיל מנוע — מזהה profile + commit + תווית ניסוי.
-    branchProfile,
-    branchBuildInfo
-  });
+    onCancel: () => onCancelTypeset()
+  }); // **D-186:** צ'יפ פרופיל «⚙ מנוע» הוסר; branchProfile נותר לנתיבי המנוע בלבד
   // **D-05 (U-9 / D-124ד) — גופנים מקומיים:** קובץ/גופן-מערכת ← IndexedDB ← רישום
   // דו-צדדי (מדידה אמיתית לפני העימוד — D-119 — והטמעה בייצוא PDF; ‏FontFace לתצוגה).
   // הקובץ לעולם לא עולה לרשת ולא נשמר בפרויקט (הפניה בשם המשפחה בלבד).
@@ -1215,14 +1212,7 @@ function createApp(doc, opts = {}) {
   });
   // רשימת המשפחות המוטמעות (מתעדכנת ב-refreshFontCatalog) — למיזוג עם המקומיות בבוררים
   let catalogFontFamilies = [];
-  // **ענף preview:** הצ'יפ מוצג מיד בעליה — מחוור חייבת לראות את הפרופיל בענף הניסיון.
-  if (branchProfile) {
-    status.setBranchProfile(branchProfile, branchBuildInfo);
-    // build-info.json נטען בַּאַסִינקְצִיה מהַשֶרת (fetch) — כשמגיע מעדכנים את הצ'יפ עם commit/חותמת זמן.
-    if (opts.branchBuildInfoPromise && typeof opts.branchBuildInfoPromise.then === 'function') {
-      opts.branchBuildInfoPromise.then((info) => { status.setBranchProfile(branchProfile, info || branchBuildInfo); }).catch(() => {});
-    }
-  }
+  // **ענף preview:** הצ'יפ מוצג מיד בעליה —   }
 
   const editor = buildEditorTab(doc, {
     onTextChange: (t) => { text = t; markHeavyDirty('טקסט השתנה'); },
@@ -1391,6 +1381,9 @@ function createApp(doc, opts = {}) {
     onNotice: (msg) => status.setNotice(msg)
   });
   const preview = buildPreviewTab(doc, {
+    // **D-186 (פירוק השורה העליונה):** כפתור ⚡ «עדקן ועמד מחדש» — ירד
+    // מהבר העליון ומוצג בקצה הימני של השורה המרחפת של התצוגה (אייקון בלבד).
+    retypesetButton: status.bolt,
     // **D-03:** העורך נקשר לכל עמוד שנרנדר (מלא/וירטואלי כאחד)
     onPageElement: (el, pageIndex) => shaarBoxEditor.attach(el, pageIndex),
     onActivatePage: (pageIndex) => onActivatePage(pageIndex),
@@ -1451,22 +1444,32 @@ function createApp(doc, opts = {}) {
   root.className = 'app';
   root.dir = 'rtl';
 
-  const header = doc.createElement('header');
-  header.className = 'app-header';
-  // **S75 (בקשה 3):** הבר העליון מצטמצם לשורה אחת בלבד (app-title + פס המצב +
-  // policy-help) ברוחב כל הדף — מעל הכרטיסיות והתצוגה. תוכן העזרה נפתח
-  // כתפריט צף מתחת לשורה ואינו מרחיב אותה.
+  // **D-186 (04.12 — בקשת משתמש, פירוק השורה העליונה):** אין עוד בר עליון.
+  // הלוגו עבר לשורת הכרטיסיות (מימין לתוויות הטאבים), כפתור «מראה» הפך
+  // לכרטיסייה לצד שלוש הכרטיסיות, כפתור ⚡ עבר לשורה המרחפת של התצוגה,
+  // פס המצב ירד לשורה דקה בתחתית חלונית התצוגה, ו«מדיניות עדכון (קל/כבד)»
+  // וצ'יפ «⚙ מנוע» נמחקו מהממשק כליל (מזהה הבנייה נותר ב-build-info.json).
   const appearance = createAppearanceManager(doc, {
     appRoot: root,
-    onChange: (key) => {
+    onChange: (key, cfg) => {
       // סנכרון תגי שבירת העמוד בעורך (AC-X7) בעת שינוי גופן עורך או צפיפות
       if ((!key || key === 'editorFont' || key === 'density' || key === 'editorFrame')
         && editor && typeof editor.refreshBreakOverlay === 'function') {
         editor.refreshBreakOverlay();
       }
+      // **D-185 (panelForm):** החלפת צורת לוח ההגדרות — סנכרון הפאנל (מצב
+      // כרטיסיות בלעדי) ורענון הפעלת הלשוניות (מצב חלון צף: העורך נשאר
+      // גלוי מתחת ללוח ההגדרות).
+      if (!key || key === 'panelForm') {
+        if (settingsPanel && typeof settingsPanel.setPanelForm === 'function') {
+          settingsPanel.setPanelForm(cfg && cfg.panelForm);
+        }
+        if (activeTab) switchTab(activeTab);
+      }
     }
   });
 
+  // **D-186:** הלוגו — נבנה כאן; מוצמד לשורת הכרטיסיות מימין לתוויות (ראה טאבבר).
   const title = doc.createElement('h1');
   title.className = 'app-title app-title--brand';
   title.setAttribute('aria-label', 'Imudify — תוכנת עימוד תורנית');
@@ -1475,29 +1478,27 @@ function createApp(doc, opts = {}) {
   brandWord.setAttribute('aria-hidden', 'true');
   brandWord.textContent = 'Imudify';
   title.appendChild(brandWord);
-  header.appendChild(title);
-  header.appendChild(status.root);
-  header.appendChild(appearance.button);
-  // טבלת המדיניות מוצגת בעזרה (REQ-UI-02: policy table rendered in UI help)
-  const help = doc.createElement('details');
-  help.className = 'policy-help';
-  const helpSum = doc.createElement('summary');
-  helpSum.textContent = 'מדיניות עדכון (קל/כבד)';
-  help.appendChild(helpSum);
-  const helpBody = doc.createElement('div');
-  helpBody.className = 'policy-help__body';
-  for (const row of policyTable()) {
-    const d = doc.createElement('div');
-    d.className = `policy-row policy-row--${row.cls}`;
-    const b = doc.createElement('strong'); b.textContent = row.labelHe;
-    const keys = doc.createElement('div'); keys.className = 'policy-keys'; keys.textContent = row.keys.join(' · ');
-    const beh = doc.createElement('div'); beh.className = 'policy-beh'; beh.textContent = row.behaviorHe;
-    d.appendChild(b); d.appendChild(keys); d.appendChild(beh);
-    helpBody.appendChild(d);
+
+  // **D-185 (חלון צף):** פס כותרת ללוח ההגדרות במצב חלון — כותרת + כפתור
+  // סגירה (חזרה לעורך). מוזרק ראשון בשורש הפאנל; מוצג ב-CSS רק כאשר
+  // data-ui-panel-form="window" פעיל. לא נוגע בחוזה הפקדים/החיפוש.
+  const settingsWinBar = doc.createElement('div');
+  settingsWinBar.className = 'settings-window-bar';
+  const settingsWinTitle = doc.createElement('span');
+  settingsWinTitle.className = 'settings-window-title';
+  settingsWinTitle.textContent = 'הגדרות — חלון צף';
+  const settingsWinClose = doc.createElement('button');
+  settingsWinClose.type = 'button';
+  settingsWinClose.className = 'btn btn--ghost btn--icon settings-window-close';
+  settingsWinClose.textContent = '✕';
+  settingsWinClose.setAttribute('aria-label', 'סגור את חלון ההגדרות וחזור לעורך');
+  settingsWinClose.title = 'סגירת החלון (חזרה לעורך)';
+  settingsWinClose.addEventListener('click', () => switchTab('editor'));
+  settingsWinBar.appendChild(settingsWinTitle);
+  settingsWinBar.appendChild(settingsWinClose);
+  if (settingsPanel.root && typeof settingsPanel.root.insertBefore === 'function' && settingsPanel.root.children) {
+    settingsPanel.root.insertBefore(settingsWinBar, settingsPanel.root.children[0] || null);
   }
-  help.appendChild(helpBody);
-  header.appendChild(help);
-  root.appendChild(header);
 
   const tabbar = doc.createElement('nav');
   tabbar.className = 'tabbar';
@@ -1522,6 +1523,11 @@ function createApp(doc, opts = {}) {
     tabbar.appendChild(b);
     tabBtns.set(t.id, b);
   }
+  // **D-186:** הלוגו בראש שורת הכרטיסיות (מימין לתוויות — הילד הראשון ב-RTL),
+  // וכפתור «מראה» מומר לכרטיסייה לצד שלוש הכרטיסיות (פותח את מגירת המראה).
+  tabbar.insertBefore(title, tabbar.firstChild);
+  appearance.button.classList.add('tabbtn--appearance');
+  tabbar.appendChild(appearance.button);
 
   // **S75 (בקשה 3):** מבנה חדש — סביבת עבודה מפוצלת: ימין = מערכת הכרטיסיות
   // (עורך/הגדרות/בדיקה, מתחלפות כרגיל); מפריד גרירה; שמאל = התצוגה, חלונית
@@ -1563,6 +1569,8 @@ function createApp(doc, opts = {}) {
   preview.root.classList.remove('tab-panel');
   preview.root.classList.add('preview-pane');
   previewPane.appendChild(preview.root);
+  // **D-186:** פס המצב — שורה דקה בתחתית תצוגת המסמך (מנוע/ממתינים/שומר-נתק/גופנים).
+  previewPane.appendChild(status.root);
   workspace.appendChild(workPane);
   workspace.appendChild(resizer);
   workspace.appendChild(previewPane);
@@ -1617,10 +1625,29 @@ function createApp(doc, opts = {}) {
     });
   }
 
+  let activeTab = 'editor'; // **D-185:** הלשונית הפעילה — לרענון פריסת החלון הצף בעת החלפת צורת הלוח
   function switchTab(id) {
     if (id === 'preview') return; // **S75:** התצוגה תמיד גלויה — אין לשונית להחליף
-    for (const [pid, el] of panels) el.classList.toggle('active', pid === id);
+    activeTab = id;
+    // **D-185 (panelForm="window"):** במצב חלון צף לוח ההגדרות נפתח מעל
+    // העורך — העורך נשאר גלוי מתחתיו (הפאנלים ממשיכים להתחלף כרגיל בשאר המצבים).
+    const floating = appearance && appearance.getConfig && appearance.getConfig().panelForm === 'window';
+    const winOpen = floating && id === 'settings';
+    for (const [pid, el] of panels) {
+      let on = pid === id;
+      if (winOpen && pid === 'editor') on = true;
+      el.classList.toggle('active', on);
+    }
+    if (workPanels && workPanels.classList) {
+      workPanels.classList.toggle('settings-window-open', winOpen); // **D-185:** מסמן שהחלון פתוח (עמעום העורך ב-CSS)
+    }
     for (const [bid, b] of tabBtns) b.setAttribute('aria-selected', bid === id ? 'true' : 'false');
+  }
+
+  // **D-185:** החלה ראשונית של צורת הלוח מההגדרה השמורה (אקורדיון/כרטיסיות/חלון)
+  if (settingsPanel && typeof settingsPanel.setPanelForm === 'function' && appearance && appearance.getConfig) {
+    settingsPanel.setPanelForm(appearance.getConfig().panelForm);
+    switchTab(activeTab); // מצב חלון שמור + הגדרות פתוחות בעלייה — הפריסה תואמת מיד
   }
 
   // ================= נתיבי המנוע המפורשים (F-06) =================
@@ -3827,11 +3854,16 @@ __modules["src/ui/status-strip.js"] = function (require, module, exports) {
 'use strict';
 
 /**
- * רצועת מצב עליונה: מצב מנוע + התקדמות ("עמוד X מתוך Y"), מחוון שינויים
- * ממתינים (קלים/כבדים), כפתור ⚡ מהבהב (כבדים — F-06), כפתור ⏹ ביטול העבודה
- * הפעילה (אודיט תפעולי S1-ה/U-1: המנגנון קיים ב-worker-client אך לא היה
- * נגיש למשתמש כפעולה מפורשת), צ'יפ מידע ריצה (S1-ה/U-2: hash פריסה/קלט,
- * מזהה ריצה, זמן ריצה — תכנית אב §7.1), שומר נתק־מהרשת, מצב טעינת גופנים.
+ * **D-186 (04.12 — פירוק השורה העליונה):** פס המצב ירד מהבר העליון והפך
+ * לשורה דקה בתחתית חלונית התצוגה (DOM: .preview-pane-wrap > .status-strip).
+ * כפתור ⚡ «עדקן ועמד מחדש» אינו חלק מהפס עוד — הוא נבנה כאן (אותו API:
+ * bolt/setBlink/getBlink) אך מוצג בשורה המרחפת של התצוגה (preview-bar)
+ * ומתווסף אליה דרך buildPreviewTab({retypesetButton}). צ'יפ פרופיל הענף
+ * (⚙ מנוע: unified) ועזרת המדיניות (קל/כבד) נמחקו מהממשק כליל.
+ * רצועת מצב: מצב מנוע + התקדמות ("עמוד X מתוך Y"), מחוון שינויים
+ * ממתינים (קלים/כבדים), כפתור ⏹ ביטול העבודה הפעילה (אודיט תפעולי
+ * S1-ה/U-1), צ'יפ מידע ריצה (S1-ה/U-2: hash פריסה/קלט, מזהה ריצה,
+ * זמן ריצה — תכנית אב §7.1), שומר נתק־מהרשת, מצב טעינת גופנים.
  * נגישות: aria-live להתקדמות; הכפתורים עם תווית מלאה.
  */
 
@@ -3839,16 +3871,6 @@ function buildStatusStrip(doc, opts) {
   const root = doc.createElement('div');
   root.className = 'status-strip';
   root.setAttribute('role', 'status');
-
-  // ---- צ'יפ פרופיל ענף preview (engine/legacy-parity-preview-20261119) ----
-  // מזהה בעין אנושית איזה מנוע רץ בענף זה + commit — כדי שאף אחד לא יטעה
-  // בין האתר הציבורי (legacy) לבין סביבת הניסוי (unified). תווית הניסוי
-  // מפורשת: preview אינו אישור לנכונות המנוע ואינו אישור cutover.
-  const profileChip = doc.createElement('span');
-  profileChip.className = 'chip chip--profile';
-  profileChip.style.display = 'none';
-  root.appendChild(profileChip);
-
 
   // ---- מצב מנוע + התקדמות ----
   const engine = doc.createElement('span');
@@ -3866,12 +3888,14 @@ function buildStatusStrip(doc, opts) {
   pending.className = 'chip chip--pending';
   pending.textContent = 'אין שינויים ממתינים';
 
+  // **D-186:** ⚡ אייקון-בלבד; אינו נצמד לפס המצב — הוא מוצג בשורה המרחפת
+  // של התצוגה (buildPreviewTab מקבל אותו דרך retypesetButton ב-app-shell).
   const bolt = doc.createElement('button');
   bolt.type = 'button';
-  bolt.className = 'btn btn--bolt';
-  bolt.textContent = '⚡ עדכן ועמד מחדש';
+  bolt.className = 'btn btn--bolt btn--icon';
+  bolt.textContent = '⚡';
   bolt.setAttribute('aria-label', 'עדכן ועמד מחדש — נתיב מיידי בלי השהיה');
-  bolt.title = 'שינויים כבדים ממתינים — לחיצה מריצה עימוד מלא מיידי (בלי debounce)';
+  bolt.title = 'עדכן ועמד מחדש — שינויים כבדים ממתינים; לחיצה מריצה עימוד מלא מיידי (בלי debounce)';
   bolt.addEventListener('click', () => opts.onExplicitRetypeset && opts.onExplicitRetypeset());
   let blinking = false;
 
@@ -3929,7 +3953,8 @@ function buildStatusStrip(doc, opts) {
   notice.textContent = '';
   let noticeTimer = null;
 
-  for (const el of [engine, progress, pending, bolt, cancelBtn, offline, fonts, pages, runInfo, diag, notice]) root.appendChild(el);
+  // **D-186:** ה-bolt אינו חלק מהפס — app-shell מעביר אותו לשורה המרחפת.
+  for (const el of [engine, progress, pending, cancelBtn, offline, fonts, pages, runInfo, diag, notice]) root.appendChild(el);
 
   return {
     root, bolt, cancelBtn,
@@ -4001,22 +4026,6 @@ function buildStatusStrip(doc, opts) {
       runInfo.title = tip.join('\n');
     },
     /** הודעה חולפת (8 שניות) — ייבוא, סירוב פורמט, החלת המלצה. */
-    /** **ענף preview:** צ'יפ פרופיל מנוע ומידע בריאה — מוצג רק בענף הניסיון. */
-    setBranchProfile(profile, buildInfo) {
-      if (!profile) { profileChip.style.display = 'none'; return; }
-      const commit = buildInfo && buildInfo.commit ? String(buildInfo.commit).slice(0, 7) : null;
-      const builtAt = buildInfo && buildInfo.builtAt ? String(buildInfo.builtAt) : null;
-      profileChip.style.display = '';
-      profileChip.textContent = commit
-        ? `⚙ מנוע: unified (ניסיון) · ${commit}`
-        : '⚙ מנוע: unified (ניסיון)';
-      profileChip.title = [
-        'סביבת ניסיון — ענף engine/legacy-parity-preview',
-        'אינה אישור לנכונות המנוע ולא אישור cutover.',
-        commit ? `מקור: ${commit}` : null,
-        builtAt ? `נבנה: ${builtAt}` : null
-      ].filter(Boolean).join('\n');
-    },
     /** **T1.2 (30.11):** מונה אבחוני הקרנה גלוי — pmr-* מהעמודים שרוכמו
      * בעימוד הנוכחי (דה-דופליקציה לפי kind+זהות). count=0 ⇒ הצ'יפ מוסתר.
      * detail — סיכום ל-tooltip (סוגים ופירוט מקוצר). */
@@ -4042,16 +4051,26 @@ module.exports = { buildStatusStrip };
 };
 __modules["src/ui/appearance-manager.js"] = function (require, module, exports) {
 // src/ui/appearance-manager.js — מנהל הגדרות מראה ועיצוב הממשק (אופליין מלא, ללא תלויות, אפס הפעלת מנוע)
+// **D-186 (04.12 — פירוק השורה העליונה):** אפשרות headerLayout נמחקה (אין בר
+// עליון); הלוגו חי בשורת הכרטיסיות, ⚡ בשורה המרחפת של התצוגה, הצ'יפים
+// בשורה דקה בתחתיתה. כפתור «מראה» הומר לכרטיסייה לצד שלוש הכרטיסיות.
 'use strict';
 
 /**
- * מודול עצמאי לניהול 32 אפשרויות עיצוב ומראה הממשק בזמן אמת דרך תכונות data-ui-*
+ * מודול עצמאי לניהול 35 אפשרויות עיצוב ומראה הממשק בזמן אמת דרך תכונות data-ui-*
  * על אלמנט השורש (.app). השינויים חזותיים בלבד (CSS), נשמרים ב-localStorage
  * בלבד ואינם נוגעים בהגדרות העימוד או במנוע (תאימות מלאה לכלל F-06).
+ * 2026-12-03 (D-185): 7 סטים מוכנים + יצירת "הסטים שלי" (סטים אישיים
+ * שמורים בדפדפן, החלה/מחיקה) + 3 אפשרויות חדשות: panelForm (אקורדיון /
+ * כרטיסיות / חלון צף — צורת לוח ההגדרות), fieldCols (טור/שניים לשורות
+ * ההגדרה), testingFlow (מדורים/כרטיסים בלוח הבדיקה). ייצוא/ייבוא JSON v2
+ * כולל את הסטים האישיים.
  * DOM-agnostic: מקבל doc כפרמטר ופועל גם בסביבת בדיקות Node.
  */
 
 const APPEARANCE_STORAGE_KEY = 'imudify-ui-appearance-v1';
+const CUSTOM_SETS_STORAGE_KEY = 'imudify-ui-custom-sets-v1';
+const CUSTOM_SETS_MAX = 24;
 
 const DEFAULT_APPEARANCE = {
   // 1. שפה חזותית, אווירה ופלטת צבעים
@@ -4065,8 +4084,8 @@ const DEFAULT_APPEARANCE = {
   editorFont: 'frank',        // frank | david | sans
   density: 'balanced',        // compact | balanced | spacious
   icons: 'thin',              // thin | medium | duotone
-  // 3. הפס העליון ופס המצב
-  headerLayout: 'single-scroll', // single-scroll | two-tier | wrap
+  // 3. לוגו, ⚡ ופס המצב (**D-186:** headerLayout נמחק — הבר העליון פורק;
+  // הלוגו חי בשורת הכרטיסיות, ⚡ בשורה המרחפת, הצ'יפים בתחתית התצוגה)
   logoStyle: 'compact',       // full | compact | icon-text
   boltStyle: 'brand-gold',    // brand-gold | quiet-wake | hero-cta
   chipStyle: 'minimal',       // minimal | badges | ide
@@ -4087,6 +4106,9 @@ const DEFAULT_APPEARANCE = {
   resetBtnStyle: 'muted',     // muted | hover | framed
   imudPickerStyle: 'featured', // featured | compact
   subpanelsStyle: 'distinct', // distinct | unified
+  // 6ג. צורת לוח ההגדרות וטורי השורות (D-185)
+  panelForm: 'accordion',    // accordion | tabs | window
+  fieldCols: 'one',          // one | two
   // 7. תצוגה מקדימה ועורך תיבות שער
   previewBarStyle: 'grouped', // grouped | floating-zoom | clean-row
   canvasBg: 'studio-gray',    // studio-gray | warm-dots | navy-lightbox | soft-light
@@ -4098,6 +4120,7 @@ const DEFAULT_APPEARANCE = {
   tableStyle: 'airy',         // airy | dense-zebra
   severityStyle: 'pastel',    // pastel | dot | solid
   diffLayout: 'side-by-side', // side-by-side | stacked
+  testingFlow: 'stack',       // stack | cards (D-185 — פריסת לוח הבדיקה)
   // 9. אנימציות
   motion: 'snappy'            // snappy | smooth | minimal
 };
@@ -4112,7 +4135,6 @@ const ATTR_MAP = {
   editorFont: 'data-ui-editor-font',
   density: 'data-ui-density',
   icons: 'data-ui-icons',
-  headerLayout: 'data-ui-header',
   logoStyle: 'data-ui-logo',
   boltStyle: 'data-ui-bolt',
   chipStyle: 'data-ui-chips',
@@ -4130,6 +4152,9 @@ const ATTR_MAP = {
   resetBtnStyle: 'data-ui-reset-btn',
   imudPickerStyle: 'data-ui-imud-picker',
   subpanelsStyle: 'data-ui-subpanels',
+  panelForm: 'data-ui-panel-form',
+  fieldCols: 'data-ui-field-cols',
+  testingFlow: 'data-ui-testing-flow',
   previewBarStyle: 'data-ui-preview-bar',
   canvasBg: 'data-ui-canvas-bg',
   pageShadow: 'data-ui-page-shadow',
@@ -4171,7 +4196,7 @@ const APPEARANCE_PRESETS = [
     values: {
       ...DEFAULT_APPEARANCE,
       vibe: 'indesign', brand: 'cool', mode: 'light', surface: 'flat', radius: 'sharp',
-      uiFont: 'assistant', density: 'compact', headerLayout: 'two-tier', chipStyle: 'ide',
+      uiFont: 'assistant', density: 'compact', chipStyle: 'ide',
       tabsStyle: 'underline', settingsStyle: 'inspector', checkboxStyle: 'square',
       tableStyle: 'dense-zebra', canvasBg: 'studio-gray', motion: 'minimal'
     }
@@ -4186,6 +4211,51 @@ const APPEARANCE_PRESETS = [
       vibe: 'editorial', brand: 'full', mode: 'dark', surface: 'layered', radius: 'balanced',
       uiFont: 'assistant', boltStyle: 'brand-gold', canvasBg: 'navy-lightbox',
       splitContrast: 'dark-preview', shaarEditorStyle: 'brand-gold'
+    }
+  },
+  {
+    id: 'tabwork-studio',
+    label: 'כרטיסיות עבודה',
+    desc: 'לוח ההגדרות ככרטיסיות בלעדיות + שורות בשני טורים',
+    swatch: ['#F6F7FB', '#1B2A41', '#4C6EF5'],
+    values: {
+      ...DEFAULT_APPEARANCE,
+      vibe: 'linear', brand: 'restrained', mode: 'light', surface: 'flat', radius: 'balanced',
+      uiFont: 'heebo', density: 'balanced', tabsStyle: 'segmented',
+      chipStyle: 'minimal', settingsStyle: 'cards', panelForm: 'tabs', fieldCols: 'two',
+      fieldLayout: 'inline', previewBarStyle: 'clean-row', canvasBg: 'soft-light',
+      splitContrast: 'soft-both', pageShadow: 'minimal', resetBtnStyle: 'hover',
+      testingFlow: 'cards', motion: 'snappy'
+    }
+  },
+  {
+    id: 'floating-focus',
+    label: 'חלון ממוקד',
+    desc: 'ההגדרות בחלון צף מעל העורך — שטח כתיבה מורחב',
+    swatch: ['#F2EFE9', '#2E2A24', '#8A6D2F'],
+    values: {
+      ...DEFAULT_APPEARANCE,
+      vibe: 'hybrid', brand: 'full', mode: 'light', surface: 'layered', radius: 'soft',
+      uiFont: 'assistant', density: 'balanced', panelForm: 'window', fieldLayout: 'stacked',
+      fieldCols: 'one', editorFrame: 'edge', resizerStyle: 'subtle', tabsStyle: 'folder',
+      canvasBg: 'warm-dots', pageShadow: 'realistic', placeholderStyle: 'quiet',
+      breakBadges: 'bold', motion: 'smooth'
+    }
+  },
+  {
+    id: 'reading-room',
+    label: 'חדר קריאה',
+    desc: 'חם, מרווח ורך — לקריאה והגהה ארוכות (Rubik)',
+    swatch: ['#F8F3E7', '#4A3B28', '#B8860B'],
+    values: {
+      ...DEFAULT_APPEARANCE,
+      vibe: 'editorial', brand: 'full', mode: 'light', surface: 'layered', radius: 'soft',
+      uiFont: 'rubik', density: 'spacious', tabsStyle: 'underline',
+      settingsStyle: 'cards', panelForm: 'accordion', fieldLayout: 'stacked', fieldCols: 'one',
+      checkboxStyle: 'toggle', subpanelsStyle: 'distinct', previewBarStyle: 'clean-row',
+      canvasBg: 'warm-dots', pageShadow: 'realistic', placeholderStyle: 'quiet',
+      highlightStyle: 'pulse', tableStyle: 'airy', severityStyle: 'pastel',
+      diffLayout: 'stacked', motion: 'smooth'
     }
   }
 ];
@@ -4253,14 +4323,9 @@ const SCHEMA_SECTIONS = [
   },
   {
     id: 'header',
-    title: '3. פס עליון ופס מצב',
+    title: '3. לוגו, ⚡ ופס מצב (D-186: אין בר עליון)',
     controls: [
-      { key: 'headerLayout', label: '10. פריסת הבר העליון', type: 'select', options: [
-        ['single-scroll', 'שורה אחת היררכית (גלילת צ׳יפים חלקה)'],
-        ['two-tier', '2 קומות דקות (מיתוג מעל פס טלמטריה)'],
-        ['wrap', 'שורה מתרחבת (flex-wrap ללא חיתוך)']
-      ]},
-      { key: 'logoStyle', label: '11. תצוגת הלוגו', type: 'segmented', options: [
+      { key: 'logoStyle', label: '11. תצוגת הלוגו (בשורת הכרטיסיות)', type: 'segmented', options: [
         ['full', 'מלא נוכח'],
         ['compact', 'קומפקטי'],
         ['icon-text', 'אייקון + שם']
@@ -4350,6 +4415,15 @@ const SCHEMA_SECTIONS = [
       { key: 'subpanelsStyle', label: '24. הרחבות, גופנים ומגבלות', type: 'segmented', options: [
         ['distinct', 'כרטיסים מובחנים'],
         ['unified', 'אחיד עם האקורדיון']
+      ]},
+      { key: 'panelForm', label: '24ה. צורת לוח ההגדרות', type: 'segmented', options: [
+        ['accordion', 'אקורדיון'],
+        ['tabs', 'כרטיסיות'],
+        ['window', 'חלון צף']
+      ]},
+      { key: 'fieldCols', label: '24ו. טורי שורות ההגדרה', type: 'segmented', options: [
+        ['one', 'טור אחד'],
+        ['two', 'שני טורים']
       ]}
     ]
   },
@@ -4402,6 +4476,10 @@ const SCHEMA_SECTIONS = [
       { key: 'diffLayout', label: '31. תצוגת Diff בהמלצות', type: 'segmented', options: [
         ['side-by-side', 'צד-לצד'],
         ['stacked', 'לפני מעל אחרי']
+      ]},
+      { key: 'testingFlow', label: '31ה. פריסת לוח הבדיקה', type: 'segmented', options: [
+        ['stack', 'מדורים בעמוד'],
+        ['cards', 'כרטיסים בטורים']
       ]},
       { key: 'motion', label: '32. קצב אנימציות', type: 'segmented', options: [
         ['snappy', 'זריז (120ms)'],
@@ -4486,8 +4564,67 @@ function saveConfig(cfg) {
   } catch (e) { /* אחסון חסום — המראה נשמר לסשן הנוכחי */ }
 }
 
+// ---- "הסטים שלי" (D-185): סטים אישיים שנוצרים במגירה ונשמרים בדפדפן ----
+
+/** סוואץ' אוטומטי לפי אווירת הקונפיגורציה (מוצג בכרטיס הסט האישי). */
+function deriveSwatch(cfg) {
+  if (cfg.mode === 'dark') return ['#141A24', '#222B38', '#D4B373'];
+  if (cfg.vibe === 'linear') return ['#FFFFFF', '#1B2A41', '#E2E8F0'];
+  if (cfg.vibe === 'indesign') return ['#F1F3F5', '#2B3A4E', '#64748B'];
+  if (cfg.vibe === 'hybrid') return ['#F2EFE9', '#1B2A41', '#C5A467'];
+  return ['#FAF8F3', '#1B2A41', '#C5A467'];
+}
+
+/** תיאור אוטומטי קצר לסט אישי (אווירה · מצב · צורת לוח). */
+function deriveDesc(cfg) {
+  const vibeHe = { editorial: 'הוצאה תורנית', linear: 'סטודיו הייטקי', indesign: 'תחנת דפוס', hybrid: 'שילוב' }[cfg.vibe] || 'מראה';
+  const modeHe = cfg.mode === 'dark' ? 'כהה' : 'בהיר';
+  const formHe = { accordion: 'אקורדיון', tabs: 'כרטיסיות', window: 'חלון צף' }[cfg.panelForm] || 'אקורדיון';
+  return `סט אישי · ${vibeHe} · ${modeHe} · לוח: ${formHe}`;
+}
+
+/** ולידציה של רשימת סטים אישיים מהאחסון (מבנה וגודל). */
+function sanitizeCustomSets(raw) {
+  if (!Array.isArray(raw)) return [];
+  const out = [];
+  for (const it of raw.slice(0, CUSTOM_SETS_MAX)) {
+    if (!it || typeof it !== 'object') continue;
+    const label = typeof it.label === 'string' && it.label.trim() ? it.label.trim().slice(0, 40) : '';
+    if (!label) continue;
+    out.push({
+      id: typeof it.id === 'string' && it.id ? it.id.slice(0, 64) : `custom-${Date.now()}-${out.length}`,
+      label,
+      desc: typeof it.desc === 'string' ? it.desc.slice(0, 90) : deriveDesc(sanitizeConfig(it.values)),
+      swatch: Array.isArray(it.swatch) && it.swatch.length >= 3 ? it.swatch.slice(0, 3) : null,
+      values: sanitizeConfig(it.values),
+      savedAt: Number.isFinite(it.savedAt) ? it.savedAt : 0
+    });
+  }
+  return out;
+}
+
+function loadCustomSets() {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return [];
+    const raw = window.localStorage.getItem(CUSTOM_SETS_STORAGE_KEY);
+    if (!raw) return [];
+    return sanitizeCustomSets(JSON.parse(raw));
+  } catch (e) {
+    return [];
+  }
+}
+
+function persistCustomSets(sets) {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.setItem(CUSTOM_SETS_STORAGE_KEY, JSON.stringify(sets));
+    }
+  } catch (e) { /* אחסון חסום — הסטים נשמרים לסשן הנוכחי */ }
+}
+
 /**
- * יצירת מנהל המראה (לחצן עליון + מגירה צדדית עם כל 32 האפשרויות, פריסטים, איפוס וייצוא/ייבוא JSON).
+ * יצירת מנהל המראה (לחצן עליון + מגירה צדדית עם כל 35 האפשרויות, 7 סטים מוכנים,
+ * "הסטים שלי" הנוצרים במקום, איפוס וייצוא/ייבוא JSON v2).
  * @param {Document} doc
  * @param {{ appRoot: HTMLElement, onChange?: (key: string|null, cfg: object) => void }} opts
  */
@@ -4495,6 +4632,7 @@ function createAppearanceManager(doc, opts = {}) {
   const appRoot = opts.appRoot;
   const onChange = typeof opts.onChange === 'function' ? opts.onChange : null;
   let config = loadSavedConfig();
+  let customSets = loadCustomSets();
   let isOpen = false;
 
   // מפת בקרי המגירה לסנכרון דו-כיווני (פריסט / איפוס / ייבוא)
@@ -4550,6 +4688,16 @@ function createAppearanceManager(doc, opts = {}) {
     return true;
   }
 
+  /** D-185: החלת ערכי מראה גולמיים (סט אישי או ייבוא) — אותו נתיב כמו פריסט. */
+  function applyValues(values) {
+    config = sanitizeConfig(values);
+    applyToDom();
+    saveConfig(config);
+    syncControls();
+    if (onChange) onChange(null, { ...config });
+    return true;
+  }
+
   function reset() {
     config = { ...DEFAULT_APPEARANCE };
     applyToDom();
@@ -4560,7 +4708,7 @@ function createAppearanceManager(doc, opts = {}) {
   }
 
   function exportJson() {
-    return JSON.stringify({ format: 'imudify-ui-appearance', version: 1, appearance: config }, null, 2);
+    return JSON.stringify({ format: 'imudify-ui-appearance', version: 2, appearance: config, customSets }, null, 2);
   }
 
   function importJson(jsonText) {
@@ -4572,23 +4720,70 @@ function createAppearanceManager(doc, opts = {}) {
     config = sanitizeConfig(raw);
     applyToDom();
     saveConfig(config);
+    // **v2 (D-185):** ייבוא "הסטים שלי" יחד עם ההגדרות (v1 ישן — ללא סטים, ממשיך לעבוד)
+    if (parsed && Array.isArray(parsed.customSets)) {
+      customSets = sanitizeCustomSets(parsed.customSets);
+      persistCustomSets(customSets);
+      renderCustomSets();
+    }
     syncControls();
     if (onChange) onChange(null, { ...config });
     return { ...config };
   }
 
-  // ---- לחצן הפתיחה בבר העליון ----
+  // ---- "הסטים שלי" (D-185): שמירת המצב הנוכחי כסט חדש, החלה ומחיקה ----
+  function saveCurrentAsCustomSet(label) {
+    const name = String(label || '').trim().slice(0, 40);
+    if (!name) return null;
+    let final = name;
+    let n = 2;
+    while (customSets.some((s) => s.label === final)) final = `${name} (${n++})`;
+    const set = {
+      id: `custom-${Date.now()}-${Math.floor(Math.random() * 1e6).toString(36)}`,
+      label: final,
+      desc: deriveDesc(config),
+      swatch: deriveSwatch(config),
+      values: { ...config },
+      savedAt: Date.now()
+    };
+    customSets.unshift(set);
+    if (customSets.length > CUSTOM_SETS_MAX) customSets.length = CUSTOM_SETS_MAX;
+    persistCustomSets(customSets);
+    renderCustomSets();
+    return set;
+  }
+
+  function applyCustomSet(setId) {
+    const s = customSets.find((x) => x.id === setId);
+    if (!s) return false;
+    return applyValues(s.values);
+  }
+
+  function deleteCustomSet(setId) {
+    const before = customSets.length;
+    customSets = customSets.filter((x) => x.id !== setId);
+    if (customSets.length === before) return false;
+    persistCustomSets(customSets);
+    renderCustomSets();
+    return true;
+  }
+
+  // ---- **D-186:** כרטיסיית «מראה» בשורת הכרטיסיות (לצד עורך/הגדרות/בדיקה) ----
+  // מראה של tabbtn; פותח את מגירת המראה (דיאלוג) — aria-expanded מסמן פתיחה.
   const button = doc.createElement('button');
   button.type = 'button';
-  button.className = 'btn btn--appearance';
+  button.className = 'tabbtn tabbtn--appearance';
   button.dataset.action = 'open-appearance';
+  button.setAttribute('role', 'tab');
   button.setAttribute('aria-label', 'הגדרות מראה ועיצוב הממשק');
   button.setAttribute('aria-haspopup', 'dialog');
   button.setAttribute('aria-expanded', 'false');
-  button.title = 'התאמת מראה הממשק (צבעים, גופנים, צפיפות, פריסה ועוד)';
-  button.appendChild(createUiIcon(doc, 'palette', 15));
+  button.title = 'מראה — התאמת מראה הממשק (צבעים, גופנים, צפיפות, פריסה ועוד)';
+  const btnIco = createUiIcon(doc, 'palette', 15);
+  btnIco.classList.add('tab-icon');
+  button.appendChild(btnIco);
   const btnLbl = doc.createElement('span');
-  btnLbl.className = 'btn-label';
+  btnLbl.className = 'tab-label';
   btnLbl.textContent = 'מראה';
   button.appendChild(btnLbl);
 
@@ -4614,7 +4809,7 @@ function createAppearanceManager(doc, opts = {}) {
   headTitle.textContent = 'הגדרות מראה הממשק';
   const headSub = doc.createElement('div');
   headSub.className = 'appearance-sub';
-  headSub.textContent = 'כל 32 האפשרויות בזמן אמת · נשמר אוטומטית בדפדפן (לא משנה עימוד)';
+  headSub.textContent = '39 אפשרויות בזמן אמת · 7 סטים מוכנים + "הסטים שלי" · נשמר בדפדפן (לא משנה עימוד)';
   headTitleWrap.appendChild(headTitle);
   headTitleWrap.appendChild(headSub);
 
@@ -4699,7 +4894,107 @@ function createAppearanceManager(doc, opts = {}) {
   presetsWrap.appendChild(presetsGrid);
   body.appendChild(presetsWrap);
 
-  // ---- 8 קבוצות האפשרויות (כל 32 סעיפי השאלון) ----
+  // ---- "הסטים שלי" (D-185): יצירת סטים חדשים מהמצב הנוכחי + החלה/מחיקה ----
+  const customWrap = doc.createElement('div');
+  customWrap.className = 'appearance-custom-wrap';
+  const customLabel = doc.createElement('div');
+  customLabel.className = 'appearance-section-label';
+  customLabel.textContent = 'הסטים שלי — יצירת סטים חדשים מהמראה הנוכחי';
+  customWrap.appendChild(customLabel);
+
+  const saveRow = doc.createElement('div');
+  saveRow.className = 'appearance-save-row';
+  const saveInput = doc.createElement('input');
+  saveInput.setAttribute('type', 'text');
+  saveInput.setAttribute('maxlength', '40');
+  saveInput.className = 'appearance-save-input';
+  saveInput.setAttribute('aria-label', 'שם לסט האישי החדש');
+  saveInput.setAttribute('placeholder', 'שם הסט החדש (למשל: סט מגיה)…');
+  const saveBtn = doc.createElement('button');
+  saveBtn.type = 'button';
+  saveBtn.className = 'btn';
+  saveBtn.textContent = 'שמור כסט חדש';
+  saveBtn.setAttribute('aria-label', 'שמור את המראה הנוכחי כסט אישי חדש');
+  saveBtn.addEventListener('click', () => {
+    const s = saveCurrentAsCustomSet(saveInput.value);
+    if (!s) { setDrawerStatus('יש להזין שם לסט החדש כדי לשמור.'); return; }
+    saveInput.value = '';
+    setDrawerStatus(`הסט «${s.label}» נשמר והתווסף לרשימה (נשמר בדפדפן).`);
+  });
+  saveInput.addEventListener('keydown', (ev) => {
+    if (ev && ev.key === 'Enter') { if (ev.preventDefault) ev.preventDefault(); saveBtn.click(); }
+  });
+  saveRow.appendChild(saveInput);
+  saveRow.appendChild(saveBtn);
+  customWrap.appendChild(saveRow);
+
+  const customGrid = doc.createElement('div');
+  customGrid.className = 'appearance-custom-grid';
+  customWrap.appendChild(customGrid);
+  const customEmpty = doc.createElement('div');
+  customEmpty.className = 'appearance-custom-empty';
+  customEmpty.textContent = 'טרם נשמרו סטים אישיים — כוונו את המראה, תנו שם ושמרו.';
+  customWrap.appendChild(customEmpty);
+  body.appendChild(customWrap);
+
+  /** בניית/רינדור כרטיסי הסטים האישיים (מחדש לאחר שמירה/מחיקה/ייבוא). */
+  function renderCustomSets() {
+    if (!customGrid || typeof customGrid.querySelectorAll !== 'function') return;
+    for (const old of Array.from(customGrid.children)) old.remove();
+    if (customEmpty && customEmpty.style) {
+      customEmpty.style.display = customSets.length ? 'none' : 'block';
+    }
+    for (const s of customSets) {
+      const card = doc.createElement('div');
+      card.className = 'appearance-custom';
+      const main = doc.createElement('button');
+      main.type = 'button';
+      main.className = 'appearance-custom-main';
+      main.setAttribute('aria-label', `החל סט אישי: ${s.label} — ${s.desc}`);
+      const dots = doc.createElement('span');
+      dots.className = 'appearance-swatches';
+      dots.setAttribute('aria-hidden', 'true');
+      const sw = s.swatch || deriveSwatch(s.values);
+      for (const hex of sw) {
+        const dot = doc.createElement('span');
+        dot.className = 'appearance-swatch';
+        if (dot.style) dot.style.background = hex;
+        dots.appendChild(dot);
+      }
+      const name = doc.createElement('span');
+      name.className = 'appearance-preset-name';
+      name.textContent = s.label;
+      const badge = doc.createElement('span');
+      badge.className = 'appearance-custom-badge';
+      badge.textContent = 'שלי';
+      const desc = doc.createElement('span');
+      desc.className = 'appearance-preset-desc';
+      desc.textContent = s.desc;
+      main.appendChild(dots);
+      main.appendChild(name);
+      main.appendChild(badge);
+      main.appendChild(desc);
+      main.addEventListener('click', () => {
+        if (applyCustomSet(s.id)) setDrawerStatus(`הוחל הסט האישי «${s.label}».`);
+      });
+      const del = doc.createElement('button');
+      del.type = 'button';
+      del.className = 'appearance-custom-del';
+      del.textContent = '✕';
+      del.setAttribute('aria-label', `מחק את הסט האישי «${s.label}»`);
+      del.title = 'מחיקת הסט האישי';
+      del.addEventListener('click', (ev) => {
+        if (ev && ev.stopPropagation) ev.stopPropagation();
+        if (deleteCustomSet(s.id)) setDrawerStatus(`הסט «${s.label}» נמחק.`);
+      });
+      card.appendChild(main);
+      card.appendChild(del);
+      customGrid.appendChild(card);
+    }
+  }
+  renderCustomSets();
+
+  // ---- 8 קבוצות האפשרויות (כל 35 סעיפי השאלון) ----
   const groupsWrap = doc.createElement('div');
   groupsWrap.className = 'appearance-groups';
 
@@ -4898,7 +5193,12 @@ function createAppearanceManager(doc, opts = {}) {
     applyPreset,
     reset,
     exportJson,
-    importJson
+    importJson,
+    // **D-185 — "הסטים שלי":**
+    getCustomSets: () => customSets.map((s) => ({ ...s, values: { ...s.values } })),
+    saveCustomSet: saveCurrentAsCustomSet,
+    applyCustomSet,
+    deleteCustomSet
   };
 }
 
@@ -4907,7 +5207,8 @@ module.exports = {
   createUiIcon,
   DEFAULT_APPEARANCE,
   APPEARANCE_PRESETS,
-  APPEARANCE_STORAGE_KEY
+  APPEARANCE_STORAGE_KEY,
+  CUSTOM_SETS_STORAGE_KEY
 };
 
 };
@@ -5507,35 +5808,10 @@ function buildEditorTab(doc, opts) {
   root.setAttribute('role', 'tabpanel');
   root.dataset.tab = 'editor';
 
-  // ---- סרגל מסמכי בדיקה (פער 1 — נושא 16 ב"סיכום בקשות מAI": "לחצן בחלק
-  // העליון של אזור הדבקת הטקסט מעל לחצני העידכון ועימוד ולחצן הייבוא";
-  // פוצל לשניים: "מסמך בדיקה קבוע" + "מסמך בדיקה רנדומלי") ----
-  // F-06: הכפתורים קוראים ל-callback בלבד — ההזרקה והעימוד ב-app-shell
-  // (onGenerateTestDocument → onDocumentAction('open') — נתיב מפורש).
-  const genBar = doc.createElement('div');
-  genBar.className = 'editor-bar editor-genbar';
-  genBar.setAttribute('role', 'group');
-  genBar.setAttribute('aria-label', 'מסמכי בדיקה');
-  const btnGenFixed = doc.createElement('button');
-  btnGenFixed.type = 'button'; btnGenFixed.className = 'btn'; btnGenFixed.textContent = '🧪 מסמך בדיקה קבוע';
-  btnGenFixed.title = 'הזרקת מסמך בדיקה דטרמיניסטי מלא (~300+ עמודים, חמשת צירי העקה) — אותו מסמך בדיוק בכל לחיצה';
-  btnGenFixed.setAttribute('aria-label', 'הזרקת מסמך בדיקה קבוע (דטרמיניסטי)');
-  btnGenFixed.addEventListener('click', () => opts.onGenerateTestDocument && opts.onGenerateTestDocument('fixed'));
-  const btnGenRandom = doc.createElement('button');
-  btnGenRandom.type = 'button'; btnGenRandom.className = 'btn'; btnGenRandom.textContent = '🎲 מסמך בדיקה רנדומלי';
-  btnGenRandom.title = 'הזרקת מסמך בדיקה חדש (~300+ עמודים) — טקסט שונה בכל לחיצה';
-  btnGenRandom.setAttribute('aria-label', 'הזרקת מסמך בדיקה רנדומלי');
-  btnGenRandom.addEventListener('click', () => opts.onGenerateTestDocument && opts.onGenerateTestDocument('random'));
-  // **D-117-ב (29.11 — "העמד את הקובץ הגדול מאוד", בקשת משתמש):** טעינת
-  // הקורפוס הראשי (very_long — "מקום בינה", ~363K מילים, D-98) בלחיצה אחת —
-  // הקובץ מוגש מהאתר (_vl.txt לצד הבאנדלים); ההורדה והפתיחה ב-app-shell.
-  const btnVl = doc.createElement('button');
-  btnVl.type = 'button'; btnVl.className = 'btn btn--ghost'; btnVl.textContent = '📚 הקובץ הגדול (מקום בינה)';
-  btnVl.title = 'טעינת הקורפוס הראשי — הספר המלא "מקום בינה" (~363 אלף מילים, עימוד של מאות עמודים)';
-  btnVl.setAttribute('aria-label', 'טעינת הקובץ הגדול — הספר המלא מקום בינה');
-  btnVl.addEventListener('click', () => opts.onOpenVeryLongDocument && opts.onOpenVeryLongDocument());
-  genBar.appendChild(btnGenFixed); genBar.appendChild(btnGenRandom); genBar.appendChild(btnVl);
-  root.appendChild(genBar);
+  // **D-186 (04.12 — בקשת משתמש):** סרגל מסמכי הבדיקה (🧪 קבוע / 🎲 רנדומלי /
+  // 📚 הקובץ הגדול) הוסר מהממשק כליל. הפונקציות נותרו ב-app-shell — מסמך
+  // הבדיקה הקבוע עדיין נטען בעלייה כש-editor-startup=sample (browser-entry),
+  // ונתיב onDocumentAction('open') לא נפגע.
 
   // ---- אזור ההדבקה ----
   const area = doc.createElement('textarea');
@@ -5547,12 +5823,15 @@ function buildEditorTab(doc, opts) {
   // ---- סרגל פעולות ----
   const bar = doc.createElement('div');
   bar.className = 'editor-bar';
+  // **D-186:** כפתורי הפעולות — אייקון בלבד; הכיתוב עבר לטוליפ (title) ול-aria-label.
   const btnTxt = doc.createElement('button');
-  btnTxt.type = 'button'; btnTxt.className = 'btn'; btnTxt.textContent = '📄 ייבוא TXT';
+  btnTxt.type = 'button'; btnTxt.className = 'btn btn--icon'; btnTxt.textContent = '📄';
+  btnTxt.title = 'ייבוא TXT — פתיחת קובץ טקסט לעורך';
   btnTxt.setAttribute('aria-label', 'ייבוא קובץ טקסט');
   btnTxt.addEventListener('click', () => opts.onImportTxt && opts.onImportTxt());
   const btnDocx = doc.createElement('button');
-  btnDocx.type = 'button'; btnDocx.className = 'btn'; btnDocx.textContent = '📝 ייבוא DOCX';
+  btnDocx.type = 'button'; btnDocx.className = 'btn btn--icon'; btnDocx.textContent = '📝';
+  btnDocx.title = 'ייבוא DOCX — כותרות וורד → כותרות המנוע; הערות וורד → הערות סוגריים; פסקאות → טקסט';
   btnDocx.setAttribute('aria-label', 'ייבוא מסמך וורד');
   btnDocx.title = 'ייבוא DOCX: כותרות וורד → כותרות המנוע; הערות וורד → הערות סוגריים; פסקאות → טקסט';
   btnDocx.addEventListener('click', () => opts.onImportDocx && opts.onImportDocx()); // **S11:** נפתח — המנוע נבנה
@@ -5560,8 +5839,8 @@ function buildEditorTab(doc, opts) {
   // (PNG/JPG/JPEG). F-06: הכפתור קורא ל-callback בלבד; הלוגיקה — קריאת
   // הבתים, נתיב בטוח, רישום נכס והזרקת התחביר `#images/<name>.c50#` — ב-app-shell.
   const btnImg = doc.createElement('button');
-  btnImg.type = 'button'; btnImg.className = 'btn'; btnImg.textContent = '🖼 הוסף תמונה';
-  btnImg.title = 'הוספת תמונה למסמך (PNG/JPG) — מוזרקת במקום הסמן: ממורכזת ברוחב 50% מרוחב הטור. תחביר ידני: #images/שם.r80# (צד ימין, 80%), .l/.c/.r = שמאל/מרכז/ימין';
+  btnImg.type = 'button'; btnImg.className = 'btn btn--icon'; btnImg.textContent = '🖼';
+  btnImg.title = 'הוסף תמונה — הוספת תמונה למסמך (PNG/JPG) במקום הסמן: ממורכזת ברוחב 50% מרוחב הטור. תחביר ידני: #images/שם.r80# (צד ימין, 80%), .l/.c/.r = שמאל/מרכז/ימין';
   btnImg.setAttribute('aria-label', 'הוספת תמונה למסמך');
   const fileImg = doc.createElement('input');
   fileImg.type = 'file'; fileImg.accept = 'image/png,image/jpeg';
@@ -5577,12 +5856,13 @@ function buildEditorTab(doc, opts) {
   // (מסמך+הגדרות+הרחבות+ערכה+תמונות המסמך). F-06: הכפתור קורא callback
   // בלבד; בחירת הקובץ ב-boot, הפענוח ב-Worker וההחלה ב-app-shell.
   const btnProj = doc.createElement('button');
-  btnProj.type = 'button'; btnProj.className = 'btn'; btnProj.textContent = '📦 פתח פרויקט';
-  btnProj.title = 'פתיחת חבילת פרויקט ZIP שיוצאה מהאפליקציה — משוחזרים המסמך, ההגדרות, ההרחבות, הערכה ותמונות המסמך';
+  btnProj.type = 'button'; btnProj.className = 'btn btn--icon'; btnProj.textContent = '📦';
+  btnProj.title = 'פתח פרויקט — פתיחת חבילת ZIP שיוצאה מהאפליקציה: משוחזרים המסמך, ההגדרות, ההרחבות, הערכה ותמונות המסמך';
   btnProj.setAttribute('aria-label', 'פתיחת פרויקט ZIP');
   btnProj.addEventListener('click', () => opts.onImportProject && opts.onImportProject());
   const btnClear = doc.createElement('button');
-  btnClear.type = 'button'; btnClear.className = 'btn btn--ghost'; btnClear.textContent = '🗑 נקה';
+  btnClear.type = 'button'; btnClear.className = 'btn btn--ghost btn--icon'; btnClear.textContent = '🗑';
+  btnClear.title = 'נקה — ניקוי העורך';
   btnClear.setAttribute('aria-label', 'ניקוי העורך');
   btnClear.addEventListener('click', () => opts.onClearDocument && opts.onClearDocument());
   bar.appendChild(btnTxt); bar.appendChild(btnDocx); bar.appendChild(btnImg); bar.appendChild(btnProj); bar.appendChild(btnClear);
@@ -5771,8 +6051,7 @@ function buildEditorTab(doc, opts) {
   }
 
   setText('');
-  return { root, setText, getText, setPageBreaks, updateCounters, setCaret, insertAtCursor, refreshBreakOverlay: scheduleOverlayRender, textarea: area, docxButton: btnDocx,
-    generateFixedButton: btnGenFixed, generateRandomButton: btnGenRandom };
+  return { root, setText, getText, setPageBreaks, updateCounters, setCaret, insertAtCursor, refreshBreakOverlay: scheduleOverlayRender, textarea: area, docxButton: btnDocx }; // **D-186:** generateFixed/RandomButton הוסרו עם סרגל מסמכי הבדיקה
 }
 
 module.exports = { buildEditorTab };
@@ -6645,6 +6924,8 @@ function buildSettingsTab(doc, opts) {
   const accordion = doc.createElement('div');
   accordion.className = 'accordion';
   const fieldRows = []; // לסינון חיפוש: {row, label, id, control, panelBody, header}
+  let panelForm = 'accordion'; // **D-185:** accordion | tabs | window (מוגדר ממנהל המראה)
+  const panelSections = []; // סדר המדורים לניווט הכרטיסיות ולפתיחה הבלעדית (D-185)
 
   const byPanel = new Map();
   for (const b of BINDINGS) {
@@ -6731,14 +7012,78 @@ function buildSettingsTab(doc, opts) {
     }
 
     header.addEventListener('click', () => {
+      // **D-185 (panelForm="tabs"):** מצב כרטיסיות — פתיחה בלעדית: לחיצה על
+      // כותרת מדור פותחת אותו וסוגרת את השאר (כותרות המדורים עצמן נשארות
+      // גלויות תמיד — שום פאנל לא מוסתר; אין שינוי בחוזה החיפוש/בפקדים).
+      if (panelForm === 'tabs') { openPanelExclusive(section); return; }
       const open = section.classList.toggle('open');
       header.setAttribute('aria-expanded', open ? 'true' : 'false');
     });
     section.appendChild(header);
     section.appendChild(body);
     accordion.appendChild(section);
+    panelSections.push(section);
   }
   root.appendChild(accordion);
+
+  // ---- **D-185 (panelForm):** סרגל כרטיסיות ניווט מהיר למדורי ההגדרות ----
+  // נבנה תמיד (מוצג ב-CSS רק במצב data-ui-panel-form="tabs"); לחיצה פותחת
+  // את המדור המבוקש בלעדי. אין כאן role=tablist — הלשוניות הראשיות של
+  // האפליקציה כבר משתמשות בתפקיד הזה; זהו סרגל ניווט פנימי (toolbar).
+  const tabsStrip = doc.createElement('nav');
+  tabsStrip.className = 'settings-tabs';
+  tabsStrip.setAttribute('aria-label', 'מדורי ההגדרות — ניווט מהיר');
+  const tabStripBtns = new Map();
+  for (const p of PANELS) {
+    const tb = doc.createElement('button');
+    tb.type = 'button';
+    tb.className = 'settings-tab';
+    tb.textContent = p.label;
+    tb.setAttribute('aria-pressed', 'false');
+    tb.addEventListener('click', () => {
+      const sec = panelSections.find((s) => s.dataset.panelKey === p.key);
+      if (sec) openPanelExclusive(sec, true);
+    });
+    tabsStrip.appendChild(tb);
+    tabStripBtns.set(p.key, tb);
+  }
+  root.insertBefore(tabsStrip, accordion);
+
+  /** פתיחת מדור אחד בלעדית + סנכרון סרגל הכרטיסיות (D-185). */
+  function openPanelExclusive(target, scrollIntoView) {
+    for (const sec of panelSections) {
+      const on = sec === target;
+      sec.classList.toggle('open', on);
+      const h = sec.querySelector('.acc-header');
+      if (h) h.setAttribute('aria-expanded', on ? 'true' : 'false');
+    }
+    for (const [key, tb] of tabStripBtns) {
+      const on = target && target.dataset.panelKey === key;
+      tb.classList.toggle('active', on);
+      tb.setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+    if (scrollIntoView && target && typeof target.scrollIntoView === 'function') {
+      try { target.scrollIntoView({ block: 'start' }); } catch (e) { /* Node shim */ }
+    }
+  }
+
+  /** **D-185:** החלפת צורת הלוח ממנהל המראה (accordion | tabs | window). */
+  function setPanelForm(mode) {
+    const prev = panelForm;
+    panelForm = (mode === 'tabs' || mode === 'window') ? mode : 'accordion';
+    if (panelForm === 'tabs' && prev !== 'tabs') {
+      // כניסה למצב כרטיסיות: פותחים את המדור הראשון כדי שהמצב ייראה מיידי
+      const firstOpen = panelSections.find((s) => s.classList.contains('open')) || panelSections[0];
+      if (firstOpen) openPanelExclusive(firstOpen);
+    } else if (panelForm !== 'tabs' && prev === 'tabs') {
+      // יציאה ממצב כרטיסיות: מנקים את הסימון בסרגל; מצב המדורים נשאר כפי שהוא
+      for (const tb of tabStripBtns.values()) {
+        tb.classList.remove('active');
+        tb.setAttribute('aria-pressed', 'false');
+      }
+    }
+  }
+
   let panelsDefaultLast = null;
   function applyPanelsDefault() {
     const v = String(getSettings()['ui-panels-default'] || 'collapsed');
@@ -6861,7 +7206,7 @@ function buildSettingsTab(doc, opts) {
   lim.appendChild(limBody);
   root.appendChild(lim);
 
-  return { root, refreshValues, refreshFontCatalog, searchInput: search, getSearchHits: () => searchHits };
+  return { root, refreshValues, refreshFontCatalog, searchInput: search, getSearchHits: () => searchHits, setPanelForm };
 }
 
 /** **03.11 (EXT-14):** בורר עיצובי IMUD — שערים/עיטורים/מפרידים + ברירות המקור.
@@ -14112,6 +14457,8 @@ function buildPreviewTab(doc, opts) {
   const bar = doc.createElement('div');
   bar.className = 'preview-bar';
 
+  // **D-186:** הכיתוב ירד מהכפתורים — הסמל בלבד + טוליפ (title) בריחוף.
+  // setBtnContent(btn, icon, '') — אייקון בלבד; text שאינו ריק עדיין נתמך.
   function setBtnContent(btn, iconName, text) {
     btn.textContent = '';
     if (iconName) btn.appendChild(createUiIcon(doc, iconName, 14));
@@ -14131,44 +14478,50 @@ function buildPreviewTab(doc, opts) {
   // מצב ממשק בלבד (כמו גלילה אנכית/אופקית) — אינו נוגע למנוע/לייצוא.
   let spread = false;
   const spreadBtn = doc.createElement('button');
-  spreadBtn.type = 'button'; spreadBtn.className = 'btn btn--toggle';
-  setBtnContent(spreadBtn, 'spread', 'כפולה');
+  spreadBtn.type = 'button'; spreadBtn.className = 'btn btn--toggle btn--icon';
+  setBtnContent(spreadBtn, 'spread', '');
   spreadBtn.setAttribute('aria-label', 'תצוגת כפולה — ספר פתוח, אי-זוגיים משמאל');
   spreadBtn.setAttribute('aria-pressed', 'false');
+  spreadBtn.title = 'תצוגת כפולה — ספר פתוח (לחץ לעמודים בודדים)';
   spreadBtn.addEventListener('click', () => {
     spread = !spread;
     canvas.classList.toggle('canvas--spread', spread);
     spreadBtn.classList.toggle('active', spread);
     spreadBtn.setAttribute('aria-pressed', spread ? 'true' : 'false');
-    setBtnContent(spreadBtn, spread ? 'singlePage' : 'spread', spread ? 'בודדים' : 'כפולה');
+    setBtnContent(spreadBtn, spread ? 'singlePage' : 'spread', '');
+    spreadBtn.title = spread ? 'עמודים בודדים (לחץ לתצוגת כפולה)' : 'תצוגת כפולה — ספר פתוח (לחץ לעמודים בודדים)';
     if (spread && horizontal) { // המצבים מוכרים הדדית — הכפולה היא אנכית
       horizontal = false;
       canvas.classList.remove('canvas--horizontal');
       scrollMode.classList.remove('active');
       scrollMode.setAttribute('aria-pressed', 'false');
-      setBtnContent(scrollMode, 'scrollV', 'אנכית');
+      setBtnContent(scrollMode, 'scrollV', '');
+      scrollMode.title = 'גלילה אנכית (לחץ לגלילה אופקית)';
     }
     onVirtualScroll(); // חישוב טווח הרינדור מחדש לפריסה החדשה
   });
 
   const scrollMode = doc.createElement('button');
-  scrollMode.type = 'button'; scrollMode.className = 'btn btn--toggle';
-  setBtnContent(scrollMode, 'scrollV', 'אנכית');
+  scrollMode.type = 'button'; scrollMode.className = 'btn btn--toggle btn--icon';
+  setBtnContent(scrollMode, 'scrollV', '');
   scrollMode.setAttribute('aria-label', 'החלף מצב גלילה (אנכית/אופקית)');
   scrollMode.setAttribute('aria-pressed', 'false');
+  scrollMode.title = 'גלילה אנכית (לחץ לגלילה אופקית)';
   let horizontal = false;
   scrollMode.addEventListener('click', () => {
     horizontal = !horizontal;
     canvas.classList.toggle('canvas--horizontal', horizontal);
     scrollMode.classList.toggle('active', horizontal);
     scrollMode.setAttribute('aria-pressed', horizontal ? 'true' : 'false');
-    setBtnContent(scrollMode, horizontal ? 'scrollH' : 'scrollV', horizontal ? 'אופקית' : 'אנכית');
+    setBtnContent(scrollMode, horizontal ? 'scrollH' : 'scrollV', '');
+    scrollMode.title = horizontal ? 'גלילה אופקית (לחץ לגלילה אנכית)' : 'גלילה אנכית (לחץ לגלילה אופקית)';
     if (horizontal && spread) { // אופקי מכבה כפולה — המצבים מוכרים הדדית
       spread = false;
       canvas.classList.remove('canvas--spread');
       spreadBtn.classList.remove('active');
       spreadBtn.setAttribute('aria-pressed', 'false');
-      setBtnContent(spreadBtn, 'spread', 'כפולה');
+      setBtnContent(spreadBtn, 'spread', '');
+      spreadBtn.title = 'תצוגת כפולה — ספר פתוח (לחץ לעמודים בודדים)';
     }
   });
 
@@ -14183,9 +14536,10 @@ function buildPreviewTab(doc, opts) {
   setBtnContent(zoomIn, 'zoomIn', '');
   zoomIn.setAttribute('aria-label', 'הגדל תצוגה');
   const zoomFit = doc.createElement('button');
-  zoomFit.type = 'button'; zoomFit.className = 'btn';
-  setBtnContent(zoomFit, 'fitWidth', 'התאם לרוחב');
+  zoomFit.type = 'button'; zoomFit.className = 'btn btn--icon';
+  setBtnContent(zoomFit, 'fitWidth', '');
   zoomFit.setAttribute('aria-label', 'התאם תצוגה לרוחב החלון');
+  zoomFit.title = 'התאם לרוחב';
 
   const jumpInput = doc.createElement('input');
   jumpInput.setAttribute('type', 'text');
@@ -14193,9 +14547,10 @@ function buildPreviewTab(doc, opts) {
   jumpInput.setAttribute('aria-label', 'קפיצה לעמוד לפי מספר עברי');
   jumpInput.className = 'jump-input';
   const jumpBtn = doc.createElement('button');
-  jumpBtn.type = 'button'; jumpBtn.className = 'btn';
-  setBtnContent(jumpBtn, 'jump', 'עבור');
+  jumpBtn.type = 'button'; jumpBtn.className = 'btn btn--icon';
+  setBtnContent(jumpBtn, 'jump', '');
   jumpBtn.setAttribute('aria-label', 'עבור לעמוד');
+  jumpBtn.title = 'עבור לעמוד (לפי מספר עברי או רגיל)';
 
   const pageIndicator = doc.createElement('span');
   pageIndicator.className = 'page-indicator';
@@ -14210,12 +14565,14 @@ function buildPreviewTab(doc, opts) {
   exportBar.setAttribute('role', 'group');
   exportBar.setAttribute('aria-label', 'ייצוא מסמך');
   const mkExport = (id, iconName, label, aria) => {
+    // **D-186:** אייקון בלבד — הכיתוב (label) עבר לטוליפ לצד ההסבר המלא (aria).
     const b = doc.createElement('button');
     b.type = 'button';
-    b.className = id === 'pdf' ? 'btn btn--export-primary' : 'btn btn--ghost';
+    b.className = (id === 'pdf' ? 'btn btn--export-primary' : 'btn btn--ghost') + ' btn--icon';
     b.dataset.exportKind = id;
-    setBtnContent(b, iconName, label);
+    setBtnContent(b, iconName, '');
     b.setAttribute('aria-label', aria);
+    b.title = `${label} — ${aria}`;
     b.addEventListener('click', () => opts.onExport && opts.onExport(id));
     exportBtns.push(b);
     return b;
@@ -14229,6 +14586,15 @@ function buildPreviewTab(doc, opts) {
   exportBar.appendChild(mkExport('html', 'html', 'HTML עצמאי', 'ייצוא HTML עצמאי חד־קובץ'));
   exportBar.appendChild(mkExport('pdf', 'pdf', 'PDF', 'ייצוא PDF עם טקסט נבחר, סימניות וקישורי תוכן'));
   exportBar.appendChild(mkExport('zip', 'zip', 'חבילת פרויקט', 'ייצוא חבילת פרויקט ZIP (מסמך+הגדרות+הרחבות)'));
+
+  // **D-186 (פירוק השורה העליונה):** כפתור ⚡ «עדקן ועמד מחדש» עבר מהבר
+  // העליון לקצה הימני של השורה המרחפת — הקבוצה הראשונה ב-RTL.
+  const groupBolt = doc.createElement('div');
+  groupBolt.className = 'preview-bar-group preview-bar-group--bolt';
+  if (opts.retypesetButton) {
+    opts.retypesetButton.classList.add('preview-bolt');
+    groupBolt.appendChild(opts.retypesetButton);
+  }
 
   const groupView = doc.createElement('div');
   groupView.className = 'preview-bar-group preview-bar-group--view';
@@ -14250,6 +14616,7 @@ function buildPreviewTab(doc, opts) {
   groupExport.className = 'preview-bar-group preview-bar-group--export';
   groupExport.appendChild(exportBar);
 
+  bar.appendChild(groupBolt); // **D-186:** ⚡ בקצה הימני של השורה המרחפת
   bar.appendChild(groupView);
   bar.appendChild(groupNav);
   bar.appendChild(groupExport);
