@@ -11,6 +11,8 @@
  */
 
 const { BINDINGS, PANELS } = require('./bindings.generated');
+// **D-189:** סמלי SVG מקומיים לכפתורי טור הסמלים (דומיין-אגנוסטי — כמו המעטפת)
+const { createUiIcon } = require('./appearance-manager');
 
 /** **S6.2:** בוררי העיצובים החיים (מיוזרשים ב-refreshValues — כך הבחירה
  * הפעילה אחרי אתחול/טעינת ערכה מוצגת בבוררים גם כשנבנו מוקדם יותר). */
@@ -111,6 +113,8 @@ function buildSettingsTab(doc, opts) {
   root.dataset.tab = 'settings';
 
   // ---- סרגל עליון: חיפוש + תבניות ----
+  // **D-189 (04.12 — בקשת משתמש):** שורה אחת בלבד (בלי מעבר שורה — CSS
+  // nowrap); כפתורי «שמור/טען תבנית» — אייקון בלבד + טוליפ (title) + aria-label.
   const bar = doc.createElement('div');
   bar.className = 'settings-bar';
   const search = doc.createElement('input');
@@ -119,11 +123,13 @@ function buildSettingsTab(doc, opts) {
   search.setAttribute('aria-label', 'חיפוש הגדרות');
   search.className = 'settings-search';
   const saveBtn = doc.createElement('button');
-  saveBtn.type = 'button'; saveBtn.className = 'btn btn--ghost'; saveBtn.textContent = '💾 שמור תבנית';
+  saveBtn.type = 'button'; saveBtn.className = 'btn btn--ghost btn--icon'; saveBtn.textContent = '💾';
+  saveBtn.title = 'שמור תבנית — הורדת כל ההגדרות הנוכחיות כקובץ JSON';
   saveBtn.setAttribute('aria-label', 'שמור תבנית הגדרות');
   saveBtn.addEventListener('click', () => opts.onSaveTemplate && opts.onSaveTemplate());
   const loadBtn = doc.createElement('button');
-  loadBtn.type = 'button'; loadBtn.className = 'btn btn--ghost'; loadBtn.textContent = '📂 טען תבנית';
+  loadBtn.type = 'button'; loadBtn.className = 'btn btn--ghost btn--icon'; loadBtn.textContent = '📂';
+  loadBtn.title = 'טען תבנית — פתיחת קובץ JSON של הגדרות שיוצא בעבר';
   loadBtn.setAttribute('aria-label', 'טען תבנית הגדרות');
   loadBtn.addEventListener('click', () => opts.onLoadTemplate && opts.onLoadTemplate());
   bar.appendChild(search); bar.appendChild(saveBtn); bar.appendChild(loadBtn);
@@ -131,6 +137,7 @@ function buildSettingsTab(doc, opts) {
 
   // ---- **D-05 (U-9): גופנים מקומיים** — קובץ מהדיסק / גופני מערכת (queryLocalFonts),
   // שמירה ב-IndexedDB בלבד (לעולם לא לרשת), רישום דו-צדדי (מדידה D-119 + FontFace).
+  let localFontsSection = null; // **D-189:** קבוצת הגופנים המקומיים לטור הסמלים
   if (opts.localFonts) {
     const lf = doc.createElement('details');
     lf.className = 'acc-panel local-fonts-panel';
@@ -238,14 +245,17 @@ function buildSettingsTab(doc, opts) {
     lfBody.appendChild(listBox);
     lfBody.appendChild(lfNote);
     lf.appendChild(lfBody);
-    root.appendChild(lf);
+    // **D-189 (04.12):** לא נצמד ל-root — יירשם כקבוצה בטור הסמלים (addRailGroup)
+    localFontsSection = lf;
   }
 
   // ---- אקורדיון הפאנלים (מ-PANELS; לא מספר קבוע — S0) ----
   const accordion = doc.createElement('div');
   accordion.className = 'accordion';
   const fieldRows = []; // לסינון חיפוש: {row, label, id, control, panelBody, header}
-  let panelForm = 'accordion'; // **D-185:** accordion | tabs | window (מוגדר ממנהל המראה)
+  // **D-189 (04.12 — בקשת משתמש):** rail (טור סמלים בצד ימין) | accordion | tabs | window
+  // (rail — ברירת המחדל ממנהל המראה; מוגדר משם דרך setPanelForm)
+  let panelForm = 'accordion';
   const panelSections = []; // סדר המדורים לניווט הכרטיסיות ולפתיחה הבלעדית (D-185)
 
   const byPanel = new Map();
@@ -345,7 +355,97 @@ function buildSettingsTab(doc, opts) {
     accordion.appendChild(section);
     panelSections.push(section);
   }
-  root.appendChild(accordion);
+
+  // **D-189 (04.12 — בקשת משתמש): טור הסמלים במקום האקורדיון.**
+  // מבנה חדש: .settings-shell = [טור צר בצד ימין (.settings-rail) עם סמל
+  // לכל קבוצת הגדרות | אזור התוכן (.settings-main)]. לחיצה על סמל בטור ⇒
+  // קבוצת ההגדרות שלו מופיעה **פרוסה** (גלויה ופתוחה) באזור התוכן; שאר
+  // הקבוצות נסתרות. האקורדיון ההיסטורי נשמר כאפשרות מנהל-המראה בלבד
+  // (panelForm=accordion) — ברירת המחדל החל מ-04.12 היא rail, על כל 7 הסטים.
+  // סדר הקבוצות (מימין): גופנים מקומיים, 12 מדורי הרישום, מגבלות ידועות,
+  // הרחבות מסמך (מוצמדות חיצונית דרך attachRailSection — app-shell).
+  // אפס שינוי בחוזה הפקדים: כל 328 הפקדים, .ctl, ctl-*, data-key, חיפוש
+  // ופתיחת מדורים — אותם אלמנטים בדיוק, רק המיכל החיצוני השתנה.
+  const shell = doc.createElement('div');
+  shell.className = 'settings-shell';
+  const rail = doc.createElement('nav');
+  rail.className = 'settings-rail';
+  rail.setAttribute('aria-label', 'קבוצות ההגדרות — טור סמלים');
+  const railMain = doc.createElement('div');
+  railMain.className = 'settings-main';
+  shell.appendChild(rail);
+  shell.appendChild(railMain);
+  root.appendChild(shell);
+
+  const railGroups = []; // {key, label, el, btn}
+  const RAIL_ICONS = {
+    LOCAL_FONTS: 'font',
+    THEMES: 'palette',
+    BUILDER: 'library',
+    IMPORTS: 'import',
+    NOTES: 'notes',
+    QUALITY: 'gauge',
+    TYPO: 'typography',
+    HEADINGS: 'headings',
+    ORNAMENTS: 'ornament',
+    HEADERS: 'headerTop',
+    TOC: 'toc',
+    GRID: 'gridPage',
+    EXPORT: 'exportAll',
+    ADVANCED: 'cpu',
+    LIMITS: 'info',
+    EXTENSIONS: 'puzzle'
+  };
+  /** רישום קבוצה בטור: מוצמדת לאזור התוכן + כפתור סמל עם טוליפ ו-aria. */
+  function addRailGroup(key, label, el, iconName) {
+    if (!el) return null;
+    // הצמדה לאזור התוכן רק לאלמנטים שעוד לא בעץ (גופנים/מגבלות/הרחבות);
+    // מדורי האקורדיון נשארים בתוכו — הרישום בטור מתייחס אליהם במקום (move=לא).
+    if (!el.parentNode) railMain.appendChild(el);
+    const btn = doc.createElement('button');
+    btn.type = 'button';
+    btn.className = 'settings-rail-btn';
+    btn.title = label;
+    btn.setAttribute('aria-label', `קבוצת הגדרות: ${label}`);
+    btn.setAttribute('aria-pressed', 'false');
+    const ico = createUiIcon(doc, iconName, 17);
+    btn.appendChild(ico);
+    btn.addEventListener('click', () => setRailActive(key));
+    rail.appendChild(btn);
+    const g = { key, label, el, btn };
+    railGroups.push(g);
+    return g;
+  }
+  /** הפעלת קבוצה אחת בלעדית — היא «פרוסה» (גלויה+פתוחה), השאר נסתרות (CSS). */
+  function setRailActive(key) {
+    let found = false;
+    for (const g of railGroups) {
+      const on = g.key === key;
+      if (on) found = true;
+      g.btn.classList.toggle('active', on);
+      g.btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      g.el.classList.toggle('rail-active', on);
+      if (on) {
+        // פריסה: הגוף גלוי (מדור div ⇒ class open; details ⇒ attribute open)
+        if (typeof g.el.setAttribute === 'function' && g.el.tagName === 'DETAILS') g.el.setAttribute('open', '');
+        else g.el.classList.add('open');
+        const h = g.el.querySelector('.acc-header');
+        if (h) h.setAttribute('aria-expanded', 'true');
+      }
+    }
+    if (!found && railGroups.length) { setRailActive(railGroups[0].key); return true; }
+    shell.removeAttribute('data-rail-search'); // יציאה ממצב חיפוש
+    return found;
+  }
+  if (localFontsSection) addRailGroup('LOCAL_FONTS', 'גופנים מקומיים (דיסק / מערכת)', localFontsSection, RAIL_ICONS.LOCAL_FONTS);
+  railMain.appendChild(accordion); // סדר המדורים נשמר בתוך האקורדיון
+  for (const p of PANELS) {
+    const sec = panelSections.find((s) => s.dataset.panelKey === p.key);
+    if (!sec) continue;
+    // התווית כוללת את מספר הפקדים — כמו כותרת המדור («הערות שוליים וסיום (27)»)
+    const titleEl = sec.querySelector('.acc-title');
+    addRailGroup(p.key, titleEl && titleEl.textContent ? String(titleEl.textContent).trim() : p.label, sec, RAIL_ICONS[p.key] || 'settings');
+  }
 
   // ---- **D-185 (panelForm):** סרגל כרטיסיות ניווט מהיר למדורי ההגדרות ----
   // נבנה תמיד (מוצג ב-CSS רק במצב data-ui-panel-form="tabs"); לחיצה פותחת
@@ -368,7 +468,7 @@ function buildSettingsTab(doc, opts) {
     tabsStrip.appendChild(tb);
     tabStripBtns.set(p.key, tb);
   }
-  root.insertBefore(tabsStrip, accordion);
+  railMain.insertBefore(tabsStrip, accordion); // **D-189:** בתוך אזור התוכן (מוצג רק במצב tabs)
 
   /** פתיחת מדור אחד בלעדית + סנכרון סרגל הכרטיסיות (D-185). */
   function openPanelExclusive(target, scrollIntoView) {
@@ -388,10 +488,28 @@ function buildSettingsTab(doc, opts) {
     }
   }
 
-  /** **D-185:** החלפת צורת הלוח ממנהל המראה (accordion | tabs | window). */
+  /** **D-185/D-189:** החלפת צורת הלוח ממנהל המראה (rail | accordion | tabs | window). */
   function setPanelForm(mode) {
     const prev = panelForm;
-    panelForm = (mode === 'tabs' || mode === 'window') ? mode : 'accordion';
+    panelForm = (mode === 'tabs' || mode === 'window' || mode === 'rail') ? mode : 'accordion';
+    if (panelForm === 'rail') {
+      // **D-189:** כניסה לטור הסמלים — הקבוצה האחרונה שנבחרה (או הראשונה) פרוסה;
+      // סימוני tabs מתנקים; מצב החיפוש מתאפס
+      const cur = railGroups.find((g) => g.el.classList.contains('rail-active'));
+      setRailActive(cur ? cur.key : (railGroups[0] && railGroups[0].key));
+      for (const tb of tabStripBtns.values()) {
+        tb.classList.remove('active');
+        tb.setAttribute('aria-pressed', 'false');
+      }
+    } else if (prev === 'rail') {
+      // יציאה מטור הסמלים — כל הקבוצות חוזרות לזרימה הרגילה (אקורדיון/כרטיסיות/חלון)
+      for (const g of railGroups) {
+        g.el.classList.remove('rail-active');
+        g.btn.classList.remove('active');
+        g.btn.setAttribute('aria-pressed', 'false');
+      }
+      shell.removeAttribute('data-rail-search');
+    }
     if (panelForm === 'tabs' && prev !== 'tabs') {
       // כניסה למצב כרטיסיות: פותחים את המדור הראשון כדי שהמצב ייראה מיידי
       const firstOpen = panelSections.find((s) => s.classList.contains('open')) || panelSections[0];
@@ -403,6 +521,16 @@ function buildSettingsTab(doc, opts) {
         tb.setAttribute('aria-pressed', 'false');
       }
     }
+  }
+
+  /** **D-189:** הצמדת קבוצה חיצונית לטור הסמלים (הרחבות מסמך — מ-app-shell):
+   *  האלמנט עובר לאזור התוכן + נוסף סמל בטור. במצב שאינו rail הקבוצה נשארת
+   *  בזרימה הרגילה בתחתית אזור התוכן (כמו שהייתה ב-root) — וזמינה לטור מיד
+   *  עם המעבר ל-rail. */
+  function attachRailSection(el, meta) {
+    if (!el) return null;
+    const m = meta || {};
+    return addRailGroup(m.key || 'EXTENSIONS', m.label || 'קבוצה נוספת', el, m.icon || 'puzzle');
   }
 
   let panelsDefaultLast = null;
@@ -442,9 +570,18 @@ function buildSettingsTab(doc, opts) {
         const h = sec.children[0];
         if (h && h.setAttribute) h.setAttribute('aria-expanded', isHit ? 'true' : 'false');
         sec.classList.toggle('dimmed', !isHit);
+        sec.classList.toggle('rail-hit', isHit); // **D-189:** מצב חיפוש בטור הסמלים
       } else {
         sec.classList.remove('dimmed');
+        sec.classList.remove('rail-hit');
       }
+    }
+    // **D-189:** בטור הסמלים — חיפוש פעיל מציג את כל המדורים עם התוצאות
+    // «פרוסים» (הסתרת השאר ב-CSS דרך data-rail-search); פינוי החיפוש מחזיר
+    // את הקבוצה הפעילה. החיפוש עצמו — אותו חוזה בדיוק (שורות hidden + פתיחה).
+    if (panelForm === 'rail') {
+      if (q) shell.setAttribute('data-rail-search', 'on');
+      else shell.removeAttribute('data-rail-search');
     }
   });
 
@@ -487,7 +624,8 @@ function buildSettingsTab(doc, opts) {
     }
   }
 
-  root.appendChild(Object.assign(doc.createElement('div'), { className: 'settings-count', textContent: `${BINDINGS.length} הגדרות ב־${PANELS.length} פאנלים` }));
+  // **D-189:** שורת הספירה — באזור התוכן (מתחת למדורים), גלויה בכל הצורות
+  railMain.appendChild(Object.assign(doc.createElement('div'), { className: 'settings-count', textContent: `${BINDINGS.length} הגדרות ב־${PANELS.length} פאנלים` }));
 
   // ---- **T8.3 (30.11 — AC-U4):** פאנל מגבלות ידועות — מוצג בממשק לפני כל
   // השמטה/נפילה (מסמך המטרה §8: מגבלה מותרת רק אם מוצגת ומתועדת). מקור
@@ -525,9 +663,10 @@ function buildSettingsTab(doc, opts) {
     limBody.appendChild(row);
   }
   lim.appendChild(limBody);
-  root.appendChild(lim);
+  // **D-189:** המגבלות — קבוצה בטור הסמלים (מסדר הקבוצות המלא של המשתמש)
+  addRailGroup('LIMITS', 'מגבלות ידועות (מוצהרות)', lim, 'info');
 
-  return { root, refreshValues, refreshFontCatalog, searchInput: search, getSearchHits: () => searchHits, setPanelForm };
+  return { root, refreshValues, refreshFontCatalog, searchInput: search, getSearchHits: () => searchHits, setPanelForm, attachRailSection, setRailActive, railGroupCount: () => railGroups.length };
 }
 
 /** **03.11 (EXT-14):** בורר עיצובי IMUD — שערים/עיטורים/מפרידים + ברירות המקור.

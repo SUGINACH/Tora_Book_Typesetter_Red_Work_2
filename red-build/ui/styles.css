@@ -409,6 +409,26 @@ html[data-ui-mode="light"] { color-scheme: light; }
 
 /* **D-186:** פס המצב — שורה דקה אחת בתחתית חלונית התצוגה. גלילה אופקית
    שקטה (סקרולבר דק); לעולם לא מרים את גובה התצוגה ולא שובר שורה. */
+/* ==========================================================================
+   כלל כללי (04.12 — בקשת משתמש, D-187): טקסט שנמצע בתוך מסגרת (צ'יפ,
+   כפתור, לשונית, תג, פס) ממורכז בתוך המסגרת גם בגובה וגם ברוחב.
+   חל על כל הסטים — השורה התחתונה של תצוגת המסמך וכל מסגרת אחרת.
+   ========================================================================== */
+.chip,
+.btn,
+.tabbtn,
+.settings-tab,
+.marker-item,
+.settings-rail-btn,
+.settings-window-close,
+.local-font-row .btn--icon,
+.field-reset {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
 .status-strip {
   display: flex;
   flex-wrap: nowrap;
@@ -855,28 +875,137 @@ html[data-ui-mode="light"] { color-scheme: light; }
 }
 .editor-break-badges { position: absolute; inset: 0; pointer-events: none; }
 
-/* 19. תגי שבירות עמוד ⏎ (subtle / bold) */
-.brk-badge {
+/* 19. פסי שבירות עמוד ⏎ — **D-188 (04.12):** פס מפריד לכל רוחב הטקסט בין עמוד
+   לעמוד + תג מספר-עמוד סופי (קליקביל — קפיצה). המספר מחושב בסוף העימוד
+   (אחרי שערים/תוכן-עניינים/עמודים ריקים). לתצוגה בלבד — F-01. */
+.brk-rule {
   position: absolute;
+  left: 0;
+  right: 0;
+  height: 0;
+  border-top: 2px solid color-mix(in srgb, var(--ui-gold) 62%, transparent);
   pointer-events: none;
-  z-index: 2;
+  z-index: 3;
+  font-family: var(--ui-font);
+}
+/* שני סימני קצה אנכיים — הפס «תפור» לשני צידי שטח הטקסט */
+.brk-rule::before,
+.brk-rule::after {
+  content: '';
+  position: absolute;
+  top: -5px;
+  width: 2px;
+  height: 10px;
+  background: color-mix(in srgb, var(--ui-gold) 62%, transparent);
+}
+.brk-rule::before { left: 0; }
+.brk-rule::after { right: 0; }
+.brk-rule-label {
+  position: absolute;
+  top: -10px;
+  inset-inline-start: 8px;
+  pointer-events: auto;
+  cursor: pointer;
   background: var(--ui-gold-soft);
   color: var(--ui-gold-ink);
   border: 1px solid color-mix(in srgb, var(--ui-gold) 55%, transparent);
   border-radius: var(--ui-radius-pill);
-  padding: 0 6px;
-  font-size: 0.64rem;
+  padding: 0 8px;
+  font-size: 0.66rem;
   font-weight: 600;
   line-height: 1.5;
-  font-family: var(--ui-font);
   white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background var(--ui-dur), border-color var(--ui-dur);
 }
-.app[data-ui-break-badges="bold"] .brk-badge {
+.brk-rule-label:hover {
+  background: var(--ui-gold);
+  color: #fff;
+  border-color: var(--ui-gold);
+}
+.app[data-ui-break-badges="bold"] .brk-rule {
+  border-top: 3px solid var(--ui-err);
+}
+.app[data-ui-break-badges="bold"] .brk-rule::before,
+.app[data-ui-break-badges="bold"] .brk-rule::after {
+  background: var(--ui-err);
+  height: 12px;
+  top: -6px;
+}
+.app[data-ui-break-badges="bold"] .brk-rule-label {
   background: var(--ui-err-bg);
   color: var(--ui-err);
   border-color: var(--ui-err);
   font-weight: 700;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14);
+}
+
+/* 19ב. **D-188:** מרקרי סוג-טקסט צבעוניים — צבע נפרד לכל סוג (שער ראשי /
+   שער אחורי / שער משנה / כותרת N / הערת שוליים / הערת סיום). תצוגה בלבד,
+   מחוץ לטקסט (F-01); הסיווג לפי כללי המנוע (dfa-lexer). */
+.editor-type-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+.tmark {
+  --tmark-c: var(--ui-gold);
+  position: absolute;
+  pointer-events: none;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--tmark-c) 13%, transparent);
+}
+.tmark--linehead {
+  border-inline-start: 4px solid var(--tmark-c);
+}
+.tmark--shaar-main { --tmark-c: #D9544A; }
+.tmark--shaar-back { --tmark-c: #9B6FD0; }
+.tmark--shaar-sub  { --tmark-c: #E39A2D; }
+.tmark--heading    { --tmark-c: #4A86D8; }
+.tmark--fn         { --tmark-c: #2FA792; }
+.tmark--endnote    { --tmark-c: #D4558F; }
+.app[data-ui-mode="dark"] .tmark { background: color-mix(in srgb, var(--tmark-c) 22%, transparent); }
+
+/* מקרא סוגי הטקסט — בתוך פאנל מפת השבירות */
+.type-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 14px;
+  margin-top: 8px;
+  font-size: 0.73rem;
+  color: var(--ui-ink-dim);
+}
+.type-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: help;
+}
+.type-legend-swatch {
+  --tmark-c: var(--ui-gold);
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--tmark-c) 32%, transparent);
+  border: 1px solid var(--tmark-c);
+  flex: 0 0 auto;
+}
+.type-legend-swatch.tmark--shaar-main { --tmark-c: #D9544A; }
+.type-legend-swatch.tmark--shaar-back { --tmark-c: #9B6FD0; }
+.type-legend-swatch.tmark--shaar-sub  { --tmark-c: #E39A2D; }
+.type-legend-swatch.tmark--heading    { --tmark-c: #4A86D8; }
+.type-legend-swatch.tmark--fn         { --tmark-c: #2FA792; }
+.type-legend-swatch.tmark--endnote    { --tmark-c: #D4558F; }
+.type-legend-label { white-space: nowrap; }
+
+/* עמודים מבניים במפת השבירות (שער/תוכן/ריק — בלי טוקן מקור) */
+.marker-item--structural {
+  color: var(--ui-ink-dim);
+  background: var(--ui-panel-2);
+  border-style: dashed;
 }
 
 .editor-counters {
@@ -920,13 +1049,16 @@ html[data-ui-mode="light"] { color-scheme: light; }
   display: flex;
   gap: var(--ui-space-sm);
   margin-bottom: var(--ui-space-md);
-  flex-wrap: wrap;
+  /* **D-189 (04.12):** שורה אחת בלבד — בלי מעבר שורה (בקשת משתמש) */
+  flex-wrap: nowrap;
   align-items: center;
   background: var(--ui-panel);
   padding: 6px 0 10px;
   border-bottom: 1px solid var(--ui-border);
   z-index: 8;
 }
+.settings-bar .btn--icon { flex: 0 0 auto; }
+.settings-bar .settings-search { min-width: 150px; }
 .app[data-ui-sticky-search="on"] .settings-bar {
   position: sticky;
   top: calc(-1 * var(--ui-space-lg));
@@ -981,6 +1113,100 @@ html[data-ui-mode="light"] { color-scheme: light; }
 .acc-panel.open .acc-chevron { transform: rotate(180deg); color: var(--ui-gold-ink); }
 .acc-body { display: none; padding: 6px 14px 12px; }
 .acc-panel.open .acc-body { display: block; }
+
+/* ==========================================================================
+   **D-189 (04.12 — בקשת משתמש): טור הסמלים במקום האקורדיון.** מבנה:
+   .settings-shell = טור צר בצד ימין (.settings-rail, סמל לכל קבוצת הגדרות
+   + טוליפ) | אזור התוכן (.settings-main). בלחיצה על סמל — קבוצת ההגדרות
+   שלו מופיעה פרוסה (rail-active: גלויה ופתוחה); השאר נסתרות. ברירת המחדל
+   על כל 7 הסטים; האקורדיון/הכרטיסיות/החלון נותרו אפשרויות במגירת המראה.
+   ========================================================================== */
+.settings-shell {
+  display: flex;
+  flex-direction: row;
+  gap: var(--ui-space-sm);
+  align-items: stretch;
+  min-height: 0;
+}
+.settings-rail {
+  display: none;
+  flex-direction: column;
+  gap: 4px;
+  width: 44px;
+  flex: 0 0 44px;
+  position: sticky;
+  top: 46px;
+  align-self: flex-start;
+  z-index: 5;
+}
+.app[data-ui-panel-form="rail"] .settings-rail { display: flex; }
+.settings-main {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.settings-rail-btn {
+  width: 44px;
+  height: 40px;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius);
+  background: var(--ui-panel);
+  color: var(--ui-ink-dim);
+  cursor: pointer;
+  position: relative;
+  transition: background var(--ui-dur), border-color var(--ui-dur), color var(--ui-dur);
+  padding: 0;
+}
+.settings-rail-btn:hover {
+  background: var(--ui-panel-2);
+  border-color: var(--ui-border-strong);
+  color: var(--ui-ink);
+}
+.settings-rail-btn:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: -2px; }
+.settings-rail-btn.active {
+  background: var(--ui-gold-soft);
+  border-color: var(--ui-gold);
+  color: var(--ui-gold-ink);
+}
+.settings-rail-btn.active::before {
+  content: '';
+  position: absolute;
+  inset-inline-end: -3px;
+  top: 6px;
+  bottom: 6px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--ui-gold);
+}
+
+/* מצב rail: רק הקבוצה הפעילה גלויה — ופרוסה (הגוף פתוח); הספירה תמיד גלויה */
+.app[data-ui-panel-form="rail"] .settings-main > .local-fonts-panel,
+.app[data-ui-panel-form="rail"] .settings-main > .limitations-panel,
+.app[data-ui-panel-form="rail"] .settings-main > .extensions-panel,
+.app[data-ui-panel-form="rail"] .accordion .acc-panel { display: none; }
+.app[data-ui-panel-form="rail"] .settings-main > .rail-active { display: block; }
+.app[data-ui-panel-form="rail"] .accordion .acc-panel.rail-active { display: block; }
+.app[data-ui-panel-form="rail"] .rail-active .acc-body { display: block; }
+.app[data-ui-panel-form="rail"] .rail-active > .acc-header { border-bottom-color: var(--ui-border-strong); }
+
+/* מצב חיפוש בתוך rail: כל המדורים עם התוצאות פרוסים; השאר נסתרים.
+   הקבוצה הפעילה מוסתרת בזמן החיפוש (המדורים עם ההתאמות מחליפים אותה);
+   פינוי החיפוש מחזיר אותה (setRailActive מנקה את data-rail-search). */
+.app[data-ui-panel-form="rail"] .settings-shell[data-rail-search="on"] .accordion .acc-panel.rail-hit { display: block; }
+.app[data-ui-panel-form="rail"] .settings-shell[data-rail-search="on"] .accordion .acc-panel.rail-hit .acc-body { display: block; }
+.app[data-ui-panel-form="rail"] .settings-shell[data-rail-search="on"] .settings-main > .rail-active { display: none; }
+
+/* רמז כמות בטוליפ של הסמל — תווית קטנה בפינה (מספר הפקדים בקבוצה) */
+.settings-rail-btn[data-count]::after {
+  content: attr(data-count);
+  position: absolute;
+  top: 2px;
+  inset-inline-start: 3px;
+  font-size: 0.55rem;
+  line-height: 1;
+  color: var(--ui-ink-dim);
+  font-family: var(--ui-font);
+}
+.settings-rail-btn.active[data-count]::after { color: var(--ui-gold-ink); }
 details.acc-panel[open] > .acc-body { display: block; }
 
 /* 20ב: רשימת Inspector רציפה */

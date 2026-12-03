@@ -2,6 +2,9 @@
 // **D-186 (04.12 — פירוק השורה העליונה):** אפשרות headerLayout נמחקה (אין בר
 // עליון); הלוגו חי בשורת הכרטיסיות, ⚡ בשורה המרחפת של התצוגה, הצ'יפים
 // בשורה דקה בתחתיתה. כפתור «מראה» הומר לכרטיסייה לצד שלוש הכרטיסיות.
+// **D-189 (04.12):** panelForm קיבל ערך רביעי — rail (טור סמלים בצד ימין
+// של לוח ההגדרות) — והוא ברירת המחדל על כל 7 הסטים (האקורדיון נשאר
+// אפשרות במגירה בלבד); 15 סמלי SVG חדשים לקבוצות ההגדרות.
 'use strict';
 
 /**
@@ -55,7 +58,7 @@ const DEFAULT_APPEARANCE = {
   imudPickerStyle: 'featured', // featured | compact
   subpanelsStyle: 'distinct', // distinct | unified
   // 6ג. צורת לוח ההגדרות וטורי השורות (D-185)
-  panelForm: 'accordion',    // accordion | tabs | window
+  panelForm: 'rail',         // rail | accordion | tabs | window (**D-189:** טור סמלים — ברירת המחדל מ-04.12, במקום אקורדיון)
   fieldCols: 'one',          // one | two
   // 7. תצוגה מקדימה ועורך תיבות שער
   previewBarStyle: 'grouped', // grouped | floating-zoom | clean-row
@@ -164,13 +167,13 @@ const APPEARANCE_PRESETS = [
   {
     id: 'tabwork-studio',
     label: 'כרטיסיות עבודה',
-    desc: 'לוח ההגדרות ככרטיסיות בלעדיות + שורות בשני טורים',
+    desc: 'לוח ההגדרות בטור סמלים + שורות בשני טורים',
     swatch: ['#F6F7FB', '#1B2A41', '#4C6EF5'],
     values: {
       ...DEFAULT_APPEARANCE,
       vibe: 'linear', brand: 'restrained', mode: 'light', surface: 'flat', radius: 'balanced',
       uiFont: 'heebo', density: 'balanced', tabsStyle: 'segmented',
-      chipStyle: 'minimal', settingsStyle: 'cards', panelForm: 'tabs', fieldCols: 'two',
+      chipStyle: 'minimal', settingsStyle: 'cards', panelForm: 'rail', fieldCols: 'two',
       fieldLayout: 'inline', previewBarStyle: 'clean-row', canvasBg: 'soft-light',
       splitContrast: 'soft-both', pageShadow: 'minimal', resetBtnStyle: 'hover',
       testingFlow: 'cards', motion: 'snappy'
@@ -179,12 +182,12 @@ const APPEARANCE_PRESETS = [
   {
     id: 'floating-focus',
     label: 'חלון ממוקד',
-    desc: 'ההגדרות בחלון צף מעל העורך — שטח כתיבה מורחב',
+    desc: 'ממוקד ורך — ההגדרות בטור סמלים, שטח כתיבה מורחב',
     swatch: ['#F2EFE9', '#2E2A24', '#8A6D2F'],
     values: {
       ...DEFAULT_APPEARANCE,
       vibe: 'hybrid', brand: 'full', mode: 'light', surface: 'layered', radius: 'soft',
-      uiFont: 'assistant', density: 'balanced', panelForm: 'window', fieldLayout: 'stacked',
+      uiFont: 'assistant', density: 'balanced', panelForm: 'rail', fieldLayout: 'stacked',
       fieldCols: 'one', editorFrame: 'edge', resizerStyle: 'subtle', tabsStyle: 'folder',
       canvasBg: 'warm-dots', pageShadow: 'realistic', placeholderStyle: 'quiet',
       breakBadges: 'bold', motion: 'smooth'
@@ -199,7 +202,7 @@ const APPEARANCE_PRESETS = [
       ...DEFAULT_APPEARANCE,
       vibe: 'editorial', brand: 'full', mode: 'light', surface: 'layered', radius: 'soft',
       uiFont: 'rubik', density: 'spacious', tabsStyle: 'underline',
-      settingsStyle: 'cards', panelForm: 'accordion', fieldLayout: 'stacked', fieldCols: 'one',
+      settingsStyle: 'cards', panelForm: 'rail', fieldLayout: 'stacked', fieldCols: 'one',
       checkboxStyle: 'toggle', subpanelsStyle: 'distinct', previewBarStyle: 'clean-row',
       canvasBg: 'warm-dots', pageShadow: 'realistic', placeholderStyle: 'quiet',
       highlightStyle: 'pulse', tableStyle: 'airy', severityStyle: 'pastel',
@@ -325,7 +328,7 @@ const SCHEMA_SECTIONS = [
         ['slim', 'פס כלים דק'],
         ['card', 'כרטיס מובחן']
       ]},
-      { key: 'breakBadges', label: '19. תגי שבירות עמוד ⏎', type: 'segmented', options: [
+      { key: 'breakBadges', label: '19. פסי שבירות עמוד ⏎', type: 'segmented', options: [
         ['subtle', 'עדינים'],
         ['bold', 'בולטים וחדים']
       ]}
@@ -365,6 +368,7 @@ const SCHEMA_SECTIONS = [
         ['unified', 'אחיד עם האקורדיון']
       ]},
       { key: 'panelForm', label: '24ה. צורת לוח ההגדרות', type: 'segmented', options: [
+        ['rail', 'טור סמלים'],
         ['accordion', 'אקורדיון'],
         ['tabs', 'כרטיסיות'],
         ['window', 'חלון צף']
@@ -458,7 +462,24 @@ const ICON_PATHS = {
   jump: '<path d="M5 12h14M13 6l6 6-6 6"/>',
   html: '<path d="m8 8-4 4 4 4M16 8l4 4-4 4M14 4l-4 16"/>',
   pdf: '<path d="M6 2h8l5 5v15H6Z" class="ico-fill"/><path d="M14 2v5h5M9 13h6M9 17h4"/>',
-  zip: '<rect x="4" y="4" width="16" height="16" rx="2" class="ico-fill"/><path d="M12 4v16M10 8h4M10 12h4M10 16h4"/>'
+  zip: '<rect x="4" y="4" width="16" height="16" rx="2" class="ico-fill"/><path d="M12 4v16M10 8h4M10 12h4M10 16h4"/>',
+  // ---- **D-189 (04.12): סמלי טור ההגדרות — קווי-מתאר בלבד (לא צבעוניים),
+  // אותה שפת עיצוב כמו שאר הסמלים (stroke=currentColor, viewBox 24×24). ----
+  font: '<path d="M5 19 10 5l5 14"/><path d="M6.7 14.8h6.6"/><path d="M17 19v-6.5"/><path d="M17 12.5c0-2 4-2 4 0v6.5"/><path d="M17 15.6h4"/>',
+  library: '<rect x="3" y="5" width="4.2" height="14" rx="1" class="ico-fill"/><rect x="9" y="5" width="4.2" height="14" rx="1" class="ico-fill"/><path d="M15.4 5.4 19.5 6.5 16.6 19.6 12.5 18.5Z" class="ico-fill"/>',
+  import: '<path d="M12 3v9"/><path d="m8.5 8.5 3.5 3.5 3.5-3.5"/><path d="M4 13v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/><path d="M7.5 15.5h9"/>',
+  notes: '<path d="M4 7h11M4 11h11M4 15h7"/><path d="m14 18.5 2-5.5 2 5.5"/><path d="M14.7 16.9h2.6"/>',
+  gauge: '<path d="M4.5 18.5a8.5 8.5 0 1 1 15 0"/><path d="M12 14.5 15.8 9.5"/><circle cx="12" cy="14.5" r="1.3" class="ico-fill"/>',
+  typography: '<path d="M5 5h14M12 5v14"/><path d="M8 19h8"/><path d="M9.5 8.5h5"/>',
+  headings: '<path d="M4 5v14M10 5v14M4 12h6"/><path d="M14 7h6M14 11h6M14 15h4"/>',
+  ornament: '<path d="M12 6 15 12 12 18 9 12Z" class="ico-fill"/><path d="M5.5 12h1.2M17.3 12h1.2"/><circle cx="3" cy="12" r="0.7" fill="currentColor" stroke="none"/><circle cx="21" cy="12" r="0.7" fill="currentColor" stroke="none"/>',
+  headerTop: '<rect x="5" y="3" width="14" height="18" rx="1.6" class="ico-fill"/><path d="M5 8h14"/><path d="M8 11.5h8M8 14.5h5M8 17.5h6"/>',
+  toc: '<path d="M4 6h10M4 10h10M4 14h10M4 18h7"/><path d="M17 6h3M17 10h3M17 14h3"/><circle cx="18.5" cy="18" r="0.8" fill="currentColor" stroke="none"/>',
+  gridPage: '<rect x="5" y="3" width="14" height="18" rx="1.6" class="ico-fill"/><path d="M5 9h14M5 15h14M12 3v12"/><circle cx="12" cy="18" r="1.6"/>',
+  exportAll: '<path d="M12 13.5V4M8.5 7.5 12 4l3.5 3.5"/><path d="M4 14v4.5A2.5 2.5 0 0 0 6.5 21h11a2.5 2.5 0 0 0 2.5-2.5V14"/><path d="M8 17.5h3.2"/>',
+  cpu: '<rect x="7" y="7" width="10" height="10" rx="2"/><rect x="10" y="10" width="4" height="4" rx="1" class="ico-fill"/><path d="M9 2.5v3M15 2.5v3M9 18.5v3M15 18.5v3M2.5 9h3M2.5 15h3M18.5 9h3M18.5 15h3"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle cx="12" cy="7.6" r="0.8" fill="currentColor" stroke="none"/>',
+  puzzle: '<path d="M10 3.5a1.9 1.9 0 0 1 3.8 0c0 1.2 1 1.5 2.1 1.5h1.6a1.5 1.5 0 0 1 1.5 1.5v2.1c0 1.1.3 2.1 1.5 2.1a1.9 1.9 0 0 1 0 3.8c-1.2 0-1.5 1-1.5 2.1v1.8a1.5 1.5 0 0 1-1.5 1.5h-2.1c-1.1 0-2.1.3-2.1 1.5a1.9 1.9 0 0 1-3.8 0c0-1.2-1-1.5-2.1-1.5H5.5A1.5 1.5 0 0 1 4 18.1V16c0-1.1-.3-2.1-1.5-2.1a1.9 1.9 0 0 1 0-3.8c1.2 0 1.5-1 1.5-2.1V6A1.5 1.5 0 0 1 5.5 4.5h2.4c1.1 0 2.1-.3 2.1-1Z"/>'
 };
 
 /** יוצר אלמנט span עם אייקון SVG מקומי (תואם גם Node DOM-shim). */

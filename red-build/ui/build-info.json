@@ -1,8 +1,8 @@
 {
  "profile": "unified",
- "branch": "feature/ui-style-sets-20261203",
- "commit": "f5b6a48",
- "builtAt": "2026-12-03T17:57:53Z",
+ "branch": "feature/ui-editor-markers-settings-20261204",
+ "commit": "6dd6a455",
+ "builtAt": "2026-12-03T18:58:28Z",
  "mode": "manual-deploy-no-workflows",
- "note": "D-186 top-bar teardown (ASSET_VERSION 2026-12-04-d22): logo moved to tabbar (right of labels), appearance button converted to 4th tab, bolt ⚡ moved to floating preview bar (icon-only), status strip as thin bottom row of preview, policy help + engine chip deleted, editor genbar removed, icon-only+tooltip buttons, fixed 40px no-wrap preview bar; headerLayout option removed from all 7 sets; engine-worker bit-identical to 2026-12-03-d21. Code commit f5b6a48."
+ "note": "D-187..D-189 (ASSET_VERSION 2026-12-04-d23): global frame-text centering (H+V, all chips/buttons/tabs); editor page breaks as full-width separator rules with final folio numbers (computed at end of typesetting via folioDisplay/pageNumber) + structural page labels; colored text-type markers (main/back/sub shaar, heading N, footnote, endnote) per engine syntax rules + legend; settings: single-line search bar, icon-only save/load template buttons, icon rail panelForm=rail replacing accordion (16 groups, 15 new SVG icons) on all 7 sets; extensions attached via attachRailSection; zero control-contract change; engine-worker bit-identical to 2026-12-04-d22. Code commit 6dd6a455."
 }

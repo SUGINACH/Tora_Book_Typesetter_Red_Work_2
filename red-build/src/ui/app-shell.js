@@ -12,6 +12,9 @@
  */
 
 const { getDefaultSettings, findKey, getSettingDefs, PANELS: REG_PANELS } = require('../engine/core/settings-registry');
+// **D-188 (04.12):** מספור סופי למפת השבירות — formatPageNumber לפי פורמט
+// המספור שבהגדרות (folioDisplay כבר כולל מסגרת; כאן — עמודים שנספרו אך לא הוצגו).
+const { formatPageNumber } = require('../engine/decoration/folio');
 const { migrate, mergeWithDefaults } = require('../engine/output/project-io');
 const { buildStatusStrip } = require('./status-strip');
 const { createAppearanceManager, createUiIcon } = require('./appearance-manager');
@@ -47,6 +50,24 @@ const TABS = [
   { id: 'settings', label: 'הגדרות', icon: 'settings' },
   { id: 'testing', label: 'בדיקה', icon: 'testing' }
 ];
+
+// **D-188 (04.12):** שמות עבריים לסוגי העמודים המבניים — למפת שבירות העמודים
+// בעורך (עמוד שאין לו טוקן מקור: שערים/תוכן-עניינים/ריקים וכו'). PAGE_TYPES
+// של page-templates + 'blank' (PG-06 — assignNumbers).
+const PAGE_TYPE_LABELS = {
+  'shaar-main': 'שער ראשי',
+  'shaar-sub': 'שער משנה',
+  'shaar-back': 'שער אחורי',
+  'toc-general': 'תוכן העניינים (כללי)',
+  'toc-detail': 'תוכן העניינים (מפורט)',
+  'endnotes': 'הערות סיום',
+  'blank': 'עמוד ריק',
+  'preface': 'הקדמה (H0)',
+  'sign-open': 'פתיחת סימן (H2)',
+  'h3-spread': 'כותרת 3 חוצת טורים',
+  'filler': 'עמוד מילוי',
+  'custom': 'עמוד מותאם'
+};
 
 // **S75 (בקשה 3 — 12.11, פיצול ה-UI 40/60 כמראה GREEN):** התצוגה ירדה ממערכת
 // הכרטיסיות והפכה לחלונית קבועה בצד שמאל (60% בברירת המחדל), גלויה תמיד;
@@ -444,7 +465,21 @@ function createApp(doc, opts = {}) {
     onRequestImageImport: (file) => onAddImageFile(file),
     // **29.11 (השלמת D-121 — §7.4.1):** פתיחת פרויקט ZIP — הכפתור בעורך,
     // בחירת הקובץ ב-boot (F-06), הפענוח ב-Worker וההחלה — openProjectZipFile.
-    onImportProject: () => opts.onRequestProjectImport && opts.onRequestProjectImport()
+    onImportProject: () => opts.onRequestProjectImport && opts.onRequestProjectImport(),
+    // **D-188 (04.12):** רמזי סיווג סוג-טקסט למרקרים הצבעוניים בעורך —
+    // רמות כותרת שמוגדרו sub-shaar (הופכות שער-משנה) + תווי סוגריים
+    // (הערות שוליים) + קידומת הערות-סיום — מההגדרות החיות (טהור, F-06).
+    getTypeHints: () => {
+      const subShaarLevels = [];
+      for (let n = 0; n <= 7; n++) {
+        if (settings[`heading-${n}-mode`] === 'sub-shaar') subShaarLevels.push(n);
+      }
+      return {
+        subShaarLevels,
+        fnOpen: settings['fn-delim-open'] || '[',
+        fnClose: settings['fn-delim-close'] || ']'
+      };
+    }
   });
 
   const settingsPanel = buildSettingsTab(doc, {
@@ -579,7 +614,14 @@ function createApp(doc, opts = {}) {
     onExport: () => opts.onSaveExtensions && opts.onSaveExtensions(extensions.exportText()),
     onShare: () => { status.setNotice(extensions.shareText()); }
   });
-  settingsPanel.root.appendChild(extensions.root);
+  // **D-189 (04.12):** ההרחבות — קבוצה בטור הסמלים של לוח ההגדרות (מועברות
+  // לאזור התוכן; במצב שאינו rail הן בתחתית הזרימה כמו שהיו). סדר הקבוצות
+  // המלא: גופנים מקומיים → 12 מדורי רישום → מגבלות → הרחבות מסמך.
+  if (settingsPanel && typeof settingsPanel.attachRailSection === 'function') {
+    settingsPanel.attachRailSection(extensions.root, { key: 'EXTENSIONS', label: 'הרחבות מסמך (סגנונות מותאמים · עמודים · תמונות)', icon: 'puzzle' });
+  } else {
+    settingsPanel.root.appendChild(extensions.root);
+  }
 
   // **D-03 (G-3/D-124ד): עורך תיבות השער** — שכבת-על על תיבת הטקסט של כל שער
   // בתצוגה (8 ידיות + גרירה + איפוס פר-תיבה). המיקום נשמר ל-shaar-box-positions
@@ -1619,17 +1661,28 @@ function createApp(doc, opts = {}) {
     testing.setResult(result, { pageModel: pageModelObj, profile: engineProfile });
     scheduleBackgroundRecommendations(); // **B-01 (D-134):** תצוגה מיידית + חישוב ברקע/ידני בלי לחסום עימוד
     // מפת שבירות עמודים לעורך (⏎ — תצוגה בלבד, F-01) — מהמקור הקנוני (9c.3)
+    // **D-188 (04.12 — בקשת משתמש):** מפת השבירות ומספרי העמודים מחושבים
+    // מהתוצאה **הסופית** — אחרי הכנסת השערים/תוכן-העניינים/העמודים הריקים
+    // (folioDisplay/pageNumber מ-assignNumbers שבסוף הצינור). label = הגיליון
+    // המוצג; עמוד שנספר אך לא הציג (פתיחת פרק וכד') — המספר לפי הפורמט;
+    // עמוד מבני שאינו נספר — בלי מספר, עם שם הסוג (kindLabel).
     const breaks = [];
     for (const pg of pages) {
       if (pg.index === 0) continue;
       const toks = caretMapObj.tokensByPage.get(pg.index) || [];
       const tokId = toks[0];
       const tok = tokId ? result.tokens.find(t => t.id === tokId) : null;
+      let label = String(pg.folioDisplay || '');
+      if (!label && pg.pageNumber != null) {
+        try { label = formatPageNumber(pg.pageNumber, settings); } catch (e) { label = ''; }
+      }
       breaks.push({
         pageIndex: pg.index,
         firstWord: tok ? String(tok.raw || '').split(/\s+/)[0] || '' : '',
+        label,
+        kindLabel: PAGE_TYPE_LABELS[pg.type] || null,
         // **T8.6 (AC-X7, 30.11):** מיקום ה-caret של פתיחת העמוד — מזין את
-        // שכבת-העל המוטמעת של העורך (תגי ⏎ בתוך הטקסט, תצוגה בלבד; F-01).
+        // שכבת-העל המוטמעת של העורך (פסי שבירה בתוך הטקסט, תצוגה בלבד; F-01).
         caret: caretMapObj && caretMapObj.pageToCaret ? caretMapObj.pageToCaret(pg.index) : null
       });
     }
