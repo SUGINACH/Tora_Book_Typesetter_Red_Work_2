@@ -1,8 +1,13 @@
 {
- "profile": "unified",
- "branch": "fix/cancel-d188-adopt-icons-20261204",
- "commit": "d991c8de69200b6cced6b620e0f03780346be082",
- "builtAt": "2026-12-03T20:28:30Z",
- "mode": "manual-deploy-no-workflows",
- "note": "D-190..D-191 (ASSET_VERSION 2026-12-04-d24): full cancellation of D-188 (editor page-break bars + final folio numbering + colored text-type markers caused site freeze during typesetting and longer layout) — editor restored to pre-D-188 AC-X7 small ⏎ badges + physical numbering; task moved to future implementation with performance budget. Full adoption of icon replacements: 21 new local SVG icons (textFile/docx/image/trash/save/folderOpen/folder/monitor/book/link/stop/plug/warning/pages/hash/model/bolt/debug/check/chevron/clock) + existing ones (zip/reset/close/library/info/import/exportAll/font/html/cpu) — zero picture-emoji across the UI; engine chip states (cpu pulse/red accent); plug/warning swap for offline guard; hash/model icons in run info. Zero control-contract change (338 .ctl); engine-worker bit-identical to 2026-12-04-d22/d23 (9a9476ac). Verified 76/76 Node + 28/28 live browser (11 pages in 1027ms — freeze gone)."
+  "profile": "unified",
+  "branch": "feature/ui-help-i18n-langpack-20261204",
+  "commit": "93ca744ee682c09a00be8970398c3b8789be9c56",
+  "builtAt": "2026-12-03T21:56:25Z",
+  "mode": "manual-deploy-no-workflows",
+  "assetVersion": "2026-12-04-d25",
+  "bundleSha": {
+    "app": "867f36ba911113796b072ae2c3f9300b1e6fa9e5ac79f098c8bed81100b4e416",
+    "worker": "9a9476ac5e2ee65949fbef09eb4042fe7ba4c19ba9321ff201769c1fd366e679"
+  },
+  "note": "D-192..D-194 (ASSET_VERSION 2026-12-04-d25): settings help system — all field-notes under setting rows removed + a (?) help icon on each of the 328 settings with a rich lazy-built hover tooltip (fluent Hebrew + English what/body, per-option enum explanations via OPT_HELP, default/range/control facts; zero layout cost — D-188 lesson). English language pack for the entire software (D-193): i18n.js + lang-en.js (930 entries) — 328 setting labels, 13 panels, full chrome + status messages; language picker at the top of the Appearance drawer; Hebrew default; RTL layout preserved (documented decision); switch = sessionStorage handoff (document+tab+split preserved) + full rebuild + auto re-typeset. Local fonts (D-194): one click loads ALL system fonts automatically (addAllSystemFonts, live progress, family-per-face, CFF/WOFF/fsType filtering unchanged, summary notice). app.bundle.js 88 modules (was 85: +i18n, +lang-en, +help-registry). engine-worker.bundle.js bit-identical to d22/d23/d24 (9a9476ac). Verified 48/48 Node + 30/30 live browser (Hebrew + English + back, document preserved, 72-page typeset 0.7s)."
 }

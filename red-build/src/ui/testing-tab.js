@@ -6,6 +6,7 @@
 
 'use strict';
 
+const i18n = require('./i18n'); // **D-193:** תרגום ממשק
 /**
  * כלל 2 (Working_rules): **כל** נתיב שמציג ממצא — טבלה, מסלול, לוח כיסוי —
  * מפעיל את אותה פונקציה activateFinding אחת (jump + highlightIssue). שמות
@@ -46,18 +47,18 @@ function buildTestingTab(doc, opts) {
   const findingsSec = doc.createElement('div');
   findingsSec.className = 'testing-section';
   const findingsHead = doc.createElement('h3');
-  findingsHead.textContent = 'ממצאים';
+  findingsHead.textContent = i18n.t('ממצאים');
   findingsSec.appendChild(findingsHead);
 
   const filterRow = doc.createElement('div');
   filterRow.className = 'testing-filter-row';
   const filterInput = doc.createElement('input');
   filterInput.setAttribute('type', 'search');
-  filterInput.setAttribute('placeholder', 'סינון חופשי לפי סוג/עמוד/מזהה…');
-  filterInput.setAttribute('aria-label', 'סינון ממצאים');
+  filterInput.setAttribute('placeholder', i18n.t('סינון חופשי לפי סוג/עמוד/מזהה…'));
+  filterInput.setAttribute('aria-label', i18n.t('סינון ממצאים'));
   // **E-02 (V18):** סינון לפי סוג — רשימת כל הסוגים עם ספירות
   const kindSel = doc.createElement('select');
-  kindSel.setAttribute('aria-label', 'סינון לפי סוג ממצא');
+  kindSel.setAttribute('aria-label', i18n.t('סינון לפי סוג ממצא'));
   filterRow.appendChild(kindSel);
   filterRow.appendChild(filterInput);
   findingsSec.appendChild(filterRow);
@@ -65,7 +66,7 @@ function buildTestingTab(doc, opts) {
 
   const findingsTable = doc.createElement('table');
   findingsTable.className = 'findings-table';
-  findingsTable.setAttribute('aria-label', 'טבלת ממצאים');
+  findingsTable.setAttribute('aria-label', i18n.t('טבלת ממצאים'));
   const thead = doc.createElement('thead');
   const headRow = doc.createElement('tr');
   // **E-02 (V18):** מיון בלחיצה על כותרת העמודה — עמוד/סוג/חומרה/מצב (מתחלף בין עולה ליורד)
@@ -80,7 +81,7 @@ function buildTestingTab(doc, opts) {
       th.className = 'th-sortable';
       th.setAttribute('tabindex', '0');
       th.setAttribute('role', 'button');
-      th.setAttribute('aria-label', `מיון לפי ${h}`);
+      th.setAttribute('aria-label', i18n.tF('מיון לפי {h}', { h: h }));
       const applySort = () => {
         if (sortKey === k) sortDir = -sortDir; else { sortKey = k; sortDir = 1; }
         renderFindings();
@@ -101,7 +102,7 @@ function buildTestingTab(doc, opts) {
   findingsSec.appendChild(findingsSummary);
   const sourceNote = doc.createElement('div');
   sourceNote.className = 'testing-summary source-note';
-  sourceNote.textContent = 'מקור «מנוע» — מה-ledger (עמודי מתכנן; עשויים לחרוק מעט מהאינדקס הסופי אחרי הכנסת שערים ותוכן-עניינים). מקור «פלט» — ניתוח עצמאי של הפלט הסופי (אינדקסים מדויקים).';
+  sourceNote.textContent = i18n.t('מקור «מנוע» — מה-ledger (עמודי מתכנן; עשויים לחרוק מעט מהאינדקס הסופי אחרי הכנסת שערים ותוכן-עניינים). מקור «פלט» — ניתוח עצמאי של הפלט הסופי (אינדקסים מדויקים).');
   findingsSec.appendChild(sourceNote);
   root.appendChild(findingsSec);
 
@@ -112,8 +113,8 @@ function buildTestingTab(doc, opts) {
   exportBtn.className = 'btn btn--ghost btn--icon-label';
   exportBtn.dataset.action = 'export-findings-report';
   exportBtn.appendChild(createUiIcon(doc, 'html', 14));
-  exportBtn.appendChild(doc.createTextNode(' ייצוא דוח HTML'));
-  exportBtn.setAttribute('aria-label', 'ייצוא דוח הממצאים כקובץ HTML מסומן');
+  exportBtn.appendChild(doc.createTextNode(i18n.t(' ייצוא דוח HTML')));
+  exportBtn.setAttribute('aria-label', i18n.t('ייצוא דוח הממצאים כקובץ HTML מסומן'));
   exportBtn.addEventListener('click', exportHtmlReport);
   findingsSec.appendChild(exportBtn);
 
@@ -186,7 +187,7 @@ function buildTestingTab(doc, opts) {
       });
       tbody.appendChild(tr);
     }
-    findingsSummary.textContent = `${shown.length} ממצאים מוצגים מתוך ${findings.length}`;
+    findingsSummary.textContent = i18n.tF('{shown.length} ממצאים מוצגים מתוך {findings.length}', { 'shown.length': shown.length, 'findings.length': findings.length });
   }
   filterInput.addEventListener('input', renderFindings);
 
@@ -197,7 +198,7 @@ function buildTestingTab(doc, opts) {
     const prev = kindSel.value || '';
     kindSel.textContent = '';
     const all = doc.createElement('option');
-    all.setAttribute('value', ''); all.textContent = `כל הסוגים (${findings.length})`;
+    all.setAttribute('value', ''); all.textContent = i18n.tF('כל הסוגים ({findings.length})', { 'findings.length': findings.length });
     kindSel.appendChild(all);
     for (const [k, c] of sortedKinds) {
       const o = doc.createElement('option');
@@ -211,11 +212,11 @@ function buildTestingTab(doc, opts) {
   const chaptersSec = doc.createElement('div');
   chaptersSec.className = 'testing-section';
   const chaptersHead = doc.createElement('h3');
-  chaptersHead.textContent = 'מעקב לפי פרק';
+  chaptersHead.textContent = i18n.t('מעקב לפי פרק');
   chaptersSec.appendChild(chaptersHead);
   const chaptersTable = doc.createElement('table');
   chaptersTable.className = 'findings-table';
-  chaptersTable.setAttribute('aria-label', 'מעקב ממצאים לפי פרק');
+  chaptersTable.setAttribute('aria-label', i18n.t('מעקב ממצאים לפי פרק'));
   const chHeadRow = doc.createElement('tr');
   for (const h of ['פרק', 'עמודים', 'חמור (פלט)', 'בינוני (פלט)']) {
     const th = doc.createElement('th'); th.textContent = h; th.scope = 'col';
@@ -229,7 +230,7 @@ function buildTestingTab(doc, opts) {
   chaptersSec.appendChild(chaptersTable);
   const chaptersNote = doc.createElement('div');
   chaptersNote.className = 'testing-summary';
-  chaptersNote.textContent = 'הספירה לפי פרק מבוססת על ממצאי הפלט העצמאיים (אינדקסים סופיים מדויקים).';
+  chaptersNote.textContent = i18n.t('הספירה לפי פרק מבוססת על ממצאי הפלט העצמאיים (אינדקסים סופיים מדויקים).');
   chaptersSec.appendChild(chaptersNote);
   root.appendChild(chaptersSec);
 
@@ -263,19 +264,19 @@ function buildTestingTab(doc, opts) {
   const traceSec = doc.createElement('div');
   traceSec.className = 'testing-section';
   const traceHead = doc.createElement('h3');
-  traceHead.textContent = 'מסלול המנוע (trace)';
+  traceHead.textContent = i18n.t('מסלול המנוע (trace)');
   traceSec.appendChild(traceHead);
   const stageSel = doc.createElement('select');
-  stageSel.setAttribute('aria-label', 'סינון שלבי מסלול');
+  stageSel.setAttribute('aria-label', i18n.t('סינון שלבי מסלול'));
   {
     const o = doc.createElement('option');
-    o.setAttribute('value', ''); o.textContent = 'כל השלבים';
+    o.setAttribute('value', ''); o.textContent = i18n.t('כל השלבים');
     stageSel.appendChild(o);
   }
   traceSec.appendChild(stageSel);
   const traceTable = doc.createElement('table');
   traceTable.className = 'trace-table';
-  traceTable.setAttribute('aria-label', 'אירועי מסלול המנוע');
+  traceTable.setAttribute('aria-label', i18n.t('אירועי מסלול המנוע'));
   const ttHead = doc.createElement('thead');
   const ttRow = doc.createElement('tr');
   for (const h of ['#', 'שלב', 'תווית', 'עמוד', 'נתונים']) {
@@ -312,7 +313,7 @@ function buildTestingTab(doc, opts) {
       }
       ttBody.appendChild(tr);
     }
-    traceMeta.textContent = `${shown} אירועים מוצגים מתוך ${traceEvents.length}`;
+    traceMeta.textContent = i18n.tF('{shown} אירועים מוצגים מתוך {traceEvents.length}', { shown: shown, 'traceEvents.length': traceEvents.length });
   }
   stageSel.addEventListener('change', renderTrace);
 
@@ -320,7 +321,7 @@ function buildTestingTab(doc, opts) {
   const covSec = doc.createElement('div');
   covSec.className = 'testing-section';
   const covHead = doc.createElement('h3');
-  covHead.textContent = 'לוח כיסוי ואבחון';
+  covHead.textContent = i18n.t('לוח כיסוי ואבחון');
   covSec.appendChild(covHead);
   const covGrid = doc.createElement('div');
   covGrid.className = 'coverage-grid';
@@ -353,7 +354,7 @@ function buildTestingTab(doc, opts) {
     stageSel.textContent = '';
     {
       const o = doc.createElement('option');
-      o.setAttribute('value', ''); o.textContent = 'כל השלבים';
+      o.setAttribute('value', ''); o.textContent = i18n.t('כל השלבים');
       stageSel.appendChild(o);
     }
     for (const s of stages) {
@@ -417,12 +418,12 @@ function buildTestingTab(doc, opts) {
       const det = doc.createElement('details');
       det.className = 'coverage-details';
       const sum = doc.createElement('summary');
-      sum.textContent = `פירוט ${structuralReasons.length} עמודים פטורים מבדיקת זרימת גוף`;
+      sum.textContent = i18n.tF('פירוט {structuralReasons.length} עמודים פטורים מבדיקת זרימת גוף', { 'structuralReasons.length': structuralReasons.length });
       det.appendChild(sum);
       for (const r of structuralReasons) {
         const d = doc.createElement('div');
         d.className = 'coverage-reason';
-        d.textContent = `עמוד ${r.page + 1} (${r.type}): ${r.reason}`;
+        d.textContent = i18n.tF('עמוד {page} ({type}): {reason}', { page: r.page + 1, type: r.type, reason: r.reason });
         det.appendChild(d);
       }
       covGrid.appendChild(det);
@@ -515,9 +516,9 @@ th{background:#f2efe9}
   // ================= S11 + B-01 (D-134): המלצות עריכה עם הוכחה =================
   const recsWrap = doc.createElement('section');
   recsWrap.className = 'recommendations';
-  recsWrap.setAttribute('aria-label', 'המלצות עריכה עם הוכחה');
+  recsWrap.setAttribute('aria-label', i18n.t('המלצות עריכה עם הוכחה'));
   const recsTitle = doc.createElement('h3');
-  recsTitle.textContent = 'המלצות עריכה (עם הוכחת reflow חיה — בלי הוכחה לא מוצג)';
+  recsTitle.textContent = i18n.t('המלצות עריכה (עם הוכחת reflow חיה — בלי הוכחה לא מוצג)');
   recsWrap.appendChild(recsTitle);
 
   const recsControls = doc.createElement('div');
@@ -526,16 +527,16 @@ th{background:#f2efe9}
   recsComputeBtn.type = 'button';
   recsComputeBtn.className = 'btn';
   recsComputeBtn.dataset.action = 'compute-recommendations';
-  recsComputeBtn.textContent = 'חשב המלצות';
-  recsComputeBtn.setAttribute('aria-label', 'חשב המלצות עריכה על התוצאה האחרונה');
+  recsComputeBtn.textContent = i18n.t('חשב המלצות');
+  recsComputeBtn.setAttribute('aria-label', i18n.t('חשב המלצות עריכה על התוצאה האחרונה'));
   recsComputeBtn.addEventListener('click', () => opts.onComputeRecommendations && opts.onComputeRecommendations({ force: false }));
 
   const recsCancelBtn = doc.createElement('button');
   recsCancelBtn.type = 'button';
   recsCancelBtn.className = 'btn btn--cancel';
   recsCancelBtn.dataset.action = 'cancel-recommendations';
-  recsCancelBtn.textContent = 'בטל';
-  recsCancelBtn.setAttribute('aria-label', 'בטל חישוב המלצות עריכה');
+  recsCancelBtn.textContent = i18n.t('בטל');
+  recsCancelBtn.setAttribute('aria-label', i18n.t('בטל חישוב המלצות עריכה'));
   recsCancelBtn.hidden = true;
   recsCancelBtn.disabled = true;
   recsCancelBtn.addEventListener('click', () => opts.onCancelRecommendations && opts.onCancelRecommendations());
@@ -585,12 +586,12 @@ th{background:#f2efe9}
       return {
         isGuard: true,
         limit: Number(m[2]),
-        text: `המלצות אינן מחושבות אוטומטית מעל ${m[2]} עמודים (מסמך זה: ${m[1]} עמודים) — שומר ביצועים.`
+        text: i18n.tF('המלצות אינן מחושבות אוטומטית מעל {limit} עמודים (מסמך זה: {pages} עמודים) — שומר ביצועים.', { limit: m[2], pages: m[1] })
       };
     }
     if (r === 'cancelled') return { isGuard: false, text: 'חישוב ההמלצות בוטל.' };
     if (r === 'no-result') return { isGuard: false, text: 'אין תוצאת עימוד בזיכרון — הפעילו עימוד לפני חישוב המלצות.' };
-    return { isGuard: false, text: `המלצות לא חושבו (${r || 'לא ידוע'}). ניתן ללחוץ «חשב המלצות».` };
+    return { isGuard: false, text: i18n.tF('המלצות לא חושבו ({reason}). ניתן ללחוץ «חשב המלצות».', { reason: r || i18n.t('לא ידוע') }) };
   }
 
   function setRecommendations(recsResult) {
@@ -598,7 +599,7 @@ th{background:#f2efe9}
     if (!recsResult) {
       const d = doc.createElement('div');
       d.className = 'recommendations-none';
-      d.textContent = 'המלצות עריכה אינן רצות בזמן העימוד לשמירת מהירות. לחצו «חשב המלצות» לחישוב על התוצאה הנוכחית.';
+      d.textContent = i18n.t('המלצות עריכה אינן רצות בזמן העימוד לשמירת מהירות. לחצו «חשב המלצות» לחישוב על התוצאה הנוכחית.');
       recsList.appendChild(d);
       return;
     }
@@ -607,9 +608,9 @@ th{background:#f2efe9}
     head.setAttribute('role', 'status');
     let guardInfo = null;
     if (recsResult.computed && recsResult.recommendations.length) {
-      head.textContent = `חושבו ${recsResult.recommendations.length} המלצות מוכחות (${recsResult.dryRuns} הרצות בדיקה; ${recsResult.rejected} מועמדות נפסלו בהיעדר הוכחה).`;
+      head.textContent = i18n.tF('חושבו {recsResult.recommendations.length} המלצות מוכחות ({recsResult.dryRuns} הרצות בדיקה; {recsResult.rejected} מועמדות נפסלו בהיעדר הוכחה).', { 'recsResult.recommendations.length': recsResult.recommendations.length, 'recsResult.dryRuns': recsResult.dryRuns, 'recsResult.rejected': recsResult.rejected });
     } else if (recsResult.computed) {
-      head.textContent = 'אין המלצות עריכה כרגע — אין ממצאים המקבלים המלצה, או שאף עריכה לא עברה את מבחן ההוכחה.';
+      head.textContent = i18n.t('אין המלצות עריכה כרגע — אין ממצאים המקבלים המלצה, או שאף עריכה לא עברה את מבחן ההוכחה.');
     } else {
       guardInfo = formatNonComputedReasonHe(recsResult);
       head.textContent = guardInfo.text;
@@ -620,7 +621,7 @@ th{background:#f2efe9}
       forceBtn.type = 'button';
       forceBtn.className = 'btn btn--ghost';
       forceBtn.dataset.action = 'force-recommendations';
-      forceBtn.textContent = `חשב בכל זאת (עקיפת שומר ${guardInfo.limit} עמ׳)`;
+      forceBtn.textContent = i18n.tF('חשב בכל זאת (עקיפת שומר {guardInfo.limit} עמ׳)', { 'guardInfo.limit': guardInfo.limit });
       forceBtn.addEventListener('click', () => opts.onComputeRecommendations({ force: true }));
       recsList.appendChild(forceBtn);
     }
@@ -632,17 +633,17 @@ th{background:#f2efe9}
       const what = doc.createElement('div');
       what.className = 'recommendation-what';
       const kindHe = rec.finding.kind === 'runt-line' ? 'שורת שדון' : rec.finding.kind === 'column-imbalance' ? 'אי־איזון טורים' : 'הכלה';
-      what.textContent = `${kindHe} בעמוד ${(rec.finding.page || 0) + 1} → הצעה: ${rec.edit.description}`;
+      what.textContent = i18n.tF('{kind} בעמוד {page} → הצעה: {desc}', { kind: kindHe, page: (rec.finding.page || 0) + 1, desc: rec.edit.description });
       card.appendChild(what);
 
       const diff = doc.createElement('div');
       diff.className = 'recommendation-diff';
       const before = doc.createElement('div');
       before.className = 'recommendation-diff-side recommendation-diff-before';
-      before.textContent = `לפני: ${rec.edit.before}`;
+      before.textContent = i18n.tF('לפני: {rec.edit.before}', { 'rec.edit.before': rec.edit.before });
       const after = doc.createElement('div');
       after.className = 'recommendation-diff-side recommendation-diff-after';
-      after.textContent = `אחרי: ${rec.edit.after}`;
+      after.textContent = i18n.tF('אחרי: {rec.edit.after}', { 'rec.edit.after': rec.edit.after });
       diff.appendChild(before); diff.appendChild(after);
       card.appendChild(diff);
 
@@ -655,8 +656,8 @@ th{background:#f2efe9}
       // **D-191:** ✔ → check (וי קווי בעיגול).
       apply.type = 'button'; apply.className = 'btn btn--ghost btn--icon-label';
       apply.appendChild(createUiIcon(doc, 'check', 14));
-      apply.appendChild(doc.createTextNode(' החל עריכה במקור'));
-      apply.setAttribute('aria-label', 'החלת ההמלצה על טקסט המקור');
+      apply.appendChild(doc.createTextNode(i18n.t(' החל עריכה במקור')));
+      apply.setAttribute('aria-label', i18n.t('החלת ההמלצה על טקסט המקור'));
       apply.addEventListener('click', () => opts.onApplyRecommendation && opts.onApplyRecommendation(rec));
       card.appendChild(apply);
       recsList.appendChild(card);

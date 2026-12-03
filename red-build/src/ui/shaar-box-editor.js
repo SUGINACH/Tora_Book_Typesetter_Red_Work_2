@@ -1,6 +1,7 @@
 // src/ui/shaar-box-editor.js — עורך תיבות השער בתצוגה (D-03 / G-3 / D-124ד / Q-N9)
 'use strict';
 
+const i18n = require('./i18n'); // **D-193:** תרגום ממשק
 /**
  * **D-03 — גרירת תיבות השער, 8 ידיות, שמירה בהגדרות ואיפוס:**
  *  - על כל עמוד שער בתצוגה (כש`enable-shaar-box-editor` פעיל) נבנה מסגרת
@@ -104,7 +105,7 @@ function createShaarBoxEditor(opts = {}) {
     const frame = doc.createElement('div');
     frame.className = 'shaar-box-edit';
     frame.dir = 'ltr';
-    frame.title = 'תיבת השער — גרר להזזה, ידיות לשינוי גודל';
+    frame.title = i18n.t('תיבת השער — גרר להזזה, ידיות לשינוי גודל');
     const applyBox = (b) => {
       frame.style.left = `${b.left}px`;
       frame.style.top = `${b.top}px`;
@@ -122,8 +123,8 @@ function createShaarBoxEditor(opts = {}) {
     reset.type = 'button';
     reset.className = 'shaar-box-reset';
     reset.textContent = '↺';
-    reset.title = 'איפס מיקום תיבה זו';
-    reset.setAttribute('aria-label', 'איפוס מיקום תיבת השער');
+    reset.title = i18n.t('איפס מיקום תיבה זו');
+    reset.setAttribute('aria-label', i18n.t('איפוס מיקום תיבת השער'));
     frame.appendChild(reset);
     host.appendChild(frame);
     entry.frame = frame;
@@ -208,7 +209,7 @@ function createShaarBoxEditor(opts = {}) {
       pos[k.category][k.id] = box2;
       pendingById.set(k.category + '/' + k.id, box2);
       get.commit(JSON.stringify(pos));
-      get.notice('מיקום תיבת השער נשמר — הפעילו עימוד (⚡) להחלה.');
+      get.notice(i18n.t('מיקום תיבת השער נשמר — הפעילו עימוד (⚡) להחלה.'));
       if (ev && ev.type === 'pointerup' && frame.releasePointerCapture) {
         try { frame.releasePointerCapture(ev.pointerId); } catch (e) { /* כבר שוחרר */ }
       }

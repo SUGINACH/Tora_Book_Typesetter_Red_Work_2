@@ -1,6 +1,6 @@
 // ui/app.bundle.js — **נוצר אוטומטית** ע"י tools/build-worker-bundle.js (אין לערוך ידנית)
 // חבילת מעטפת ה־UI (המנוע רץ ב־Worker הנפרד)
-// מודולים: 85 · בלי חותמות זמן (דטרמיניזם)
+// מודולים: 88 · בלי חותמות זמן (דטרמיניזם)
 'use strict';
 
 var __crypto = (function () {
@@ -351,6 +351,7 @@ function __resolve(from, name) {
   throw new Error('bundle: unresolved require ' + name + ' from ' + from);
 }
 var __paths = {
+  "src/ui/browser-entry.js|./i18n": "src/ui/i18n.js",
   "src/ui/browser-entry.js|./app-shell": "src/ui/app-shell.js",
   "src/ui/browser-entry.js|./worker-client": "src/ui/worker-client.js",
   "src/ui/browser-entry.js|./worker-client": "src/ui/worker-client.js",
@@ -358,6 +359,8 @@ var __paths = {
   "src/ui/browser-entry.js|./settings-persistence": "src/ui/settings-persistence.js",
   "src/ui/browser-entry.js|../engine/output/html-export": "src/engine/output/html-export.js",
   "src/ui/browser-entry.js|../engine/core/settings-registry": "src/engine/core/settings-registry.js",
+  "src/ui/i18n.js|./lang-en": "src/ui/lang-en.js",
+  "src/ui/app-shell.js|./i18n": "src/ui/i18n.js",
   "src/ui/app-shell.js|../engine/core/settings-registry": "src/engine/core/settings-registry.js",
   "src/ui/app-shell.js|../engine/output/project-io": "src/engine/output/project-io.js",
   "src/ui/app-shell.js|./status-strip": "src/ui/status-strip.js",
@@ -393,14 +396,21 @@ var __paths = {
   "src/ui/app-shell.js|../engine/layout/page-templates": "src/engine/layout/page-templates.js",
   "src/engine/output/project-io.js|../core/settings-registry": "src/engine/core/settings-registry.js",
   "src/engine/output/project-io.js|../core/legacy-settings-map": "src/engine/core/legacy-settings-map.js",
+  "src/ui/status-strip.js|./i18n": "src/ui/i18n.js",
   "src/ui/status-strip.js|./appearance-manager": "src/ui/appearance-manager.js",
+  "src/ui/appearance-manager.js|./i18n": "src/ui/i18n.js",
+  "src/ui/settings-persistence.js|./i18n": "src/ui/i18n.js",
+  "src/ui/editor-tab.js|./i18n": "src/ui/i18n.js",
   "src/ui/editor-tab.js|../engine/decoration/folio": "src/engine/decoration/folio.js",
   "src/ui/editor-tab.js|./appearance-manager": "src/ui/appearance-manager.js",
   "src/engine/decoration/folio.js|../layout/page-templates": "src/engine/layout/page-templates.js",
   "src/engine/layout/page-templates.js|../core/imud-geometry": "src/engine/core/imud-geometry.js",
   "src/engine/layout/page-templates.js|./furniture-geometry": "src/engine/layout/furniture-geometry.js",
+  "src/ui/settings-panel.js|./i18n": "src/ui/i18n.js",
   "src/ui/settings-panel.js|./bindings.generated": "src/ui/bindings.generated.js",
   "src/ui/settings-panel.js|./appearance-manager": "src/ui/appearance-manager.js",
+  "src/ui/settings-panel.js|./help-registry": "src/ui/help-registry.js",
+  "src/ui/extensions-panel.js|./i18n": "src/ui/i18n.js",
   "src/ui/extensions-panel.js|../engine/extensions/extensions-io": "src/engine/extensions/extensions-io.js",
   "src/ui/extensions-panel.js|./appearance-manager": "src/ui/appearance-manager.js",
   "src/engine/extensions/extensions-io.js|./style-schema": "src/engine/extensions/style-schema.js",
@@ -408,6 +418,7 @@ var __paths = {
   "src/engine/decoration/custom-pages.js|../layout/page-templates": "src/engine/layout/page-templates.js",
   "src/engine/import/docx-import.js|./zip-reader": "src/engine/import/zip-reader.js",
   "src/engine/import/docx-import.js|./xml-lite": "src/engine/import/xml-lite.js",
+  "src/ui/preview-tab.js|./i18n": "src/ui/i18n.js",
   "src/ui/preview-tab.js|../engine/output/pagemodel-dom-renderer": "src/engine/output/pagemodel-dom-renderer.js",
   "src/ui/preview-tab.js|./appearance-manager": "src/ui/appearance-manager.js",
   "src/engine/output/pagemodel-dom-renderer.js|../core/pua-text": "src/engine/core/pua-text.js",
@@ -430,10 +441,12 @@ var __paths = {
   "src/engine/typography/font-resolver.js|./measure-api": "src/engine/typography/measure-api.js",
   "src/engine/decoration/asset-registry.js|./svg-sanitize": "src/engine/decoration/svg-sanitize.js",
   "src/engine/typography/glyph-outlines.js|./font-metrics": "src/engine/typography/font-metrics.js",
+  "src/ui/shaar-box-editor.js|./i18n": "src/ui/i18n.js",
   "src/ui/shaar-box-editor.js|../engine/decoration/shaar-boxes": "src/engine/decoration/shaar-boxes.js",
   "src/ui/shaar-box-editor.js|../engine/output/shaar-content": "src/engine/output/shaar-content.js",
   "src/engine/output/shaar-content.js|../layout/page-templates": "src/engine/layout/page-templates.js",
   "src/engine/output/shaar-content.js|../decoration/shaar-boxes": "src/engine/decoration/shaar-boxes.js",
+  "src/ui/testing-tab.js|./i18n": "src/ui/i18n.js",
   "src/ui/testing-tab.js|../audit/report-schema": "src/audit/report-schema.js",
   "src/ui/testing-tab.js|../audit/output-findings": "src/audit/output-findings.js",
   "src/ui/testing-tab.js|../engine/core/ledger": "src/engine/core/ledger.js",
@@ -482,6 +495,8 @@ var __paths = {
   "src/engine/parser/inline-content.js|../model/registry": "src/engine/model/registry.js",
   "src/engine/model/registry.js|./kinds": "src/engine/model/kinds.js",
   "src/audit/output-findings.js|./report-schema": "src/audit/report-schema.js",
+  "src/ui/retypeset-policy.js|./i18n": "src/ui/i18n.js",
+  "src/ui/local-fonts.js|./i18n": "src/ui/i18n.js",
   "src/ui/caret-map.js|../engine/parser/dfa-lexer": "src/engine/parser/dfa-lexer.js",
   "src/engine/assets/asset-resolver.js|./hash256": "src/engine/assets/hash256.js",
   "src/engine/assets/asset-resolver.js|./image-meta": "src/engine/assets/image-meta.js",
@@ -495,6 +510,7 @@ var __paths = {
   "src/engine/output/export-api.js|./pdf-mark-policy": "src/engine/output/pdf-mark-policy.js",
   "src/engine/output/export-api.js|./export-api-legacy": "src/engine/output/export-api-legacy.js",
   "src/engine/output/export-api.js|./export-api-legacy": "src/engine/output/export-api-legacy.js",
+  "src/ui/imud-library.js|./i18n": "src/ui/i18n.js",
   "src/ui/imud-library.js|../engine/decoration/asset-registry": "src/engine/decoration/asset-registry.js",
   "src/ui/imud-library.js|../engine/core/legacy-settings-map": "src/engine/core/legacy-settings-map.js",
   "src/ui/imud-library.js|../engine/core/settings-registry": "src/engine/core/settings-registry.js",
@@ -504,6 +520,7 @@ __modules["src/ui/browser-entry.js"] = function (require, module, exports) {
 // src/ui/browser-entry.js — כניסת הדפדפן (מרוכז ל־ui/app.bundle.js ע"י הבונה)
 'use strict';
 
+const i18n = require('./i18n'); // **D-193:** תרגום ממשק
 /**
  * מריץ את createApp עם Worker אמיתי (engine-worker.bundle.js) ומחבר את
  * יכולות הדפדפן בלבד: קובץ־פתוח לייבוא TXT/תבנית, הורדות Blob, מצב גופנים.
@@ -597,10 +614,13 @@ async function fetchBuildInfo() {
 }
 
 function boot() {
+  // **D-193 (04.12 — בקשת משתמש):** שפת הממשק — עברית (ברירת המחדל) או
+  // אנגלית מה-localStorage; חייב לרוץ לפני יצירת האפליקציה.
+  i18n.init();
   const mount = document.getElementById('app');
   if (!mount) return;
   injectPageBaseCss();
-  const ASSET_VERSION = '2026-12-04-d24'; // cache-busting: מנע גרסה מיושנת מהמטמון אחרי פריסה
+  const ASSET_VERSION = '2026-12-04-d25'; // cache-busting: מנע גרסה מיושנת מהמטמון אחרי פריסה
   // **S5.2:** התעבורה מקבלת מפעל () => new Worker(url) במקום מופע קיים —
   // cancel/קריסה (terminate) נטרלו בעבר את המנוע לצמיתות; עכשיו הפוסט הבא
   // בונה מופע חדש מאותו URL (כולל ?v=). בלי זה כל בקשה אחרי ביטול הוחברה
@@ -742,7 +762,7 @@ function boot() {
       .then((res) => {
         if (res && res.applied === false && res.reason === 'project-already-opened') return;
         // אישור גלוי שהאתחול הושלם (S6.2 תיקון D).
-        app.status.setNotice('ברירות המחדל הוחלו — גופנים, שערים וכותרות.');
+        app.status.setNotice(i18n.t('ברירות המחדל הוחלו — גופנים, שערים וכותרות.'));
       });
   }).then(() => {
     // **D-176 (BOOT-RACE-01):** אם המשתמש כבר פתח פרויקט ZIP לפני סיום העלייה,
@@ -753,10 +773,36 @@ function boot() {
     // מוחלות תמיד (כלל הברזל) ובחירות המשתמש שורדות ריענון (SRS §17.1).
     const restored = app.restorePersistedSettings();
     if (restored && restored.restored > 0) {
-      app.status.setNotice(`הוחלו ${restored.restored} הגדרות שמורות מהסשן הקודם.`);
+      app.status.setNotice(i18n.tF('הוחלו {restored.restored} הגדרות שמורות מהסשן הקודם.', { 'restored.restored': restored.restored }));
     }
   }).then(() => {
     if (typeof app.hasOpenedProject === 'function' && app.hasOpenedProject()) return;
+    // **D-193 (04.12):** שחזור handoff החלפת שפה — המסמך שהיה בעורך בעת
+    // ההחלפה מוחזר ומתעמד מחדש (ההגדרות שוחזרו כבר מה-localStorage).
+    // רץ לפני בדיקת editor-startup: handoff חי חד-פעמי גובר על מסמך לדוגמה.
+    try {
+      if (window.sessionStorage) {
+        const handoffText = window.sessionStorage.getItem('imudify-lang-text-handoff');
+        const handoffTab = window.sessionStorage.getItem('imudify-lang-tab-handoff');
+        const handoffSplit = window.sessionStorage.getItem('imudify-lang-scroll-handoff');
+        window.sessionStorage.removeItem('imudify-lang-text-handoff');
+        window.sessionStorage.removeItem('imudify-lang-tab-handoff');
+        window.sessionStorage.removeItem('imudify-lang-scroll-handoff');
+        if (handoffText && handoffText.trim()) {
+          app.setText(handoffText);
+          if (handoffTab && typeof app.switchTab === 'function') {
+            try { app.switchTab(handoffTab); } catch (e) { /* לשונית לא נמצאה — עורך */ }
+          }
+          if (handoffSplit && typeof app.setSplitPct === 'function') {
+            const pct = parseFloat(handoffSplit);
+            if (Number.isFinite(pct)) { try { app.setSplitPct(pct); } catch (e) { /* ברירת מחדל */ } }
+          }
+          app.status.setNotice(i18n.t('השפה הוחלפה — המסמך שוחזר והוגדש מחדש.'));
+          retypesetWhenIdle();
+          return;
+        }
+      }
+    } catch (e) { /* sessionStorage חסום — עלייה רגילה (מתועד) */ }
     // **D-10 / X-20:** פתיחת העורך — empty (ברירת המחדל, כמו היום) או sample:
     // מסמך הבדיקה הקבוע נטען ומתעמד מיד בעלייה (פעולת מסמך מפורשת — נתיב F-06).
     if (String(app.getSettings()['editor-startup']) === 'sample' && !(app.getText() || '').trim()) {
@@ -789,10 +835,1072 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
 module.exports = { createApp, workerTransport };
 
 };
+__modules["src/ui/i18n.js"] = function (require, module, exports) {
+// src/ui/i18n.js — מערכת שפות (i18n) לכל התוכנה: עברית (ברירת המחדל) + ערכת אנגלית (D-193)
+'use strict';
+
+/**
+ * **D-193 (04.12 — בקשת משתמש):** «יצירת ערכת שפה אנגלית לכל התוכנה, הבחירה
+ * בשפה תהיה בתוך כרטיסיית "מראה", ועברית היא ברירת המחדל».
+ *
+ * עקרונות המימוש:
+ *  - **עברית היא שפת המקור וברירת המחדל.** המחרוזות בקוד נשארות עברית צחה;
+ *    `t('...')` מחזיר אותן כלעומת שהן כשהשפה היא עברית.
+ *  - **ערכת אנגלית = מילון חד-מפתחי** (lang-en.js): המפתח הוא המחרוזת העברית
+ *    עצמה (single source — אין מפתחות סימטיים שיכולים להתפזר). מחרוזת
+ *    שאין לה תרגום נופלת חזרה לעברית בשקיפות — לעולם לא תווית ריקה.
+ *  - **מחרוזות עם פרמטרים** — `tF('…{n} עמודים…', {n: 12})`: הפרמטרים מוחלפים
+ *    בפלייסהולדרים `{name}` בשתי השפות.
+ *  - **החלפת שפה = ריענון מלא של הממשק**: המסמך שבעורך נשמר ב-sessionStorage
+ *    ומושב לאחר הריענון (מסלול handoff ב-browser-entry) — ההגדרות שמורות
+ *    ממילא ב-localStorage (SRS §17.1).
+ *  - **כיוון הפריסה נשאר RTL בשתי השפות** (הכרעה מתועדת D-193): התוכנה מעמדת
+ *    ספרי קודש עבריים, עמודי הספר ותצוגתם RTL מטבעם; רק `lang` מסמן החלפה
+ *    עבור קוראי מסך וכליי נגישות. תרגום הכרום אינו משנה כיוון פיזי של רכיבים.
+ *  - אפס תלות חיצונית; DOM-agnostic (עובד גם ב-Node לבדיקות).
+ */
+
+const LANG_STORAGE_KEY = 'imudify-ui-lang';
+const SUPPORTED_LANGS = ['he', 'en'];
+
+/** ערכת השפה האנגלית (נטענת בעצלת פעם ראשונה בלבד כשהשפה אינה עברית). */
+let enPack = null;
+function getEnPack() {
+  if (enPack === null) {
+    try { enPack = require('./lang-en') || {}; }
+    catch (e) { enPack = {}; } // חבילה חסרה — נפילה שקופה לעברית
+  }
+  return enPack;
+}
+
+let currentLang = 'he';
+const changeListeners = new Set();
+
+/** ברירת המחדל: עברית. ערך שמור חוקי ('en') מכריע; כל דבר אחר — עברית. */
+function detectInitialLang() {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return 'he';
+    const raw = String(window.localStorage.getItem(LANG_STORAGE_KEY) || '').trim().toLowerCase();
+    return raw === 'en' ? 'en' : 'he';
+  } catch (e) { return 'he'; }
+}
+
+/** סימון `lang` על המסמך (נגישות); הפריסה נשארת RTL — ראה כותרת המודול. */
+function applyDocumentLang() {
+  try {
+    if (typeof document !== 'undefined' && document.documentElement && document.documentElement.setAttribute) {
+      document.documentElement.setAttribute('lang', currentLang);
+    }
+  } catch (e) { /* Node DOM-shim */ }
+}
+
+/** אתחול בעלייה — קריאה אחת מ-browser-entry לפי בניית ה-UI. מחזיר את השפה. */
+function init() {
+  currentLang = detectInitialLang();
+  applyDocumentLang();
+  return currentLang;
+}
+
+function getLang() { return currentLang; }
+function isRtl() { return true; } // הפריסה RTL תמיד (D-193) — מוצג לצרכנים עתידיים
+
+/** תרגום מחרוזת. עברית/חסר — כלעומת שהן; אנגלית — מילון, ואם אין — עברית. */
+function t(s) {
+  if (s == null) return s;
+  if (currentLang === 'he') return s;
+  const pack = getEnPack();
+  if (Object.prototype.hasOwnProperty.call(pack, s) && pack[s] != null) return pack[s];
+  return s; // נפילה שקופה — לעולם לא ריק
+}
+
+/** תרגום מחרוזת עם פרמטרים: tF('…{n}…', {n: 3}) — החלפה בכל השפות. */
+function tF(s, params) {
+  let out = t(s);
+  if (params) {
+    for (const k of Object.keys(params)) {
+      out = String(out).split('{' + k + '}').join(String(params[k]));
+    }
+  }
+  return out;
+}
+
+/**
+ * החלפת שפה: שמירה ב-localStorage + הודעה למאזינים. את ריענון ה-UI מבצע
+ * המאזין ב-app-shell (שמירת handoff ⇒ location.reload) — לא כאן, כדי
+ * שהמודול יישאר DOM-agnostic ובטוח ל-Node.
+ */
+function setLang(lang) {
+  const next = (String(lang || '').trim().toLowerCase() === 'en') ? 'en' : 'he';
+  if (next === currentLang) return currentLang;
+  currentLang = next;
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.setItem(LANG_STORAGE_KEY, currentLang);
+    }
+  } catch (e) { /* אחסון חסום — ההחלפה תחיה לסשן הנוכחי בלבד */ }
+  applyDocumentLang();
+  for (const cb of changeListeners) { try { cb(currentLang); } catch (e) { /* מאזין לא חוסם */ } }
+  return currentLang;
+}
+
+function onChange(cb) {
+  if (typeof cb === 'function') changeListeners.add(cb);
+  return () => changeListeners.delete(cb);
+}
+
+function supportedLangs() { return SUPPORTED_LANGS.slice(); }
+
+module.exports = { t, tF, init, setLang, getLang, isRtl, onChange, supportedLangs, LANG_STORAGE_KEY };
+
+};
+__modules["src/ui/lang-en.js"] = function (require, module, exports) {
+// src/ui/lang-en.js — **ערכת השפה האנגלית** (D-193, 04.12 — בקשת משתמש)
+// נוצר אוטומטית עי scripts/gen-lang-en.py (מחוץ לריפו) — המקור: EN_LABELS מ-help-registry
+// + מילון הכרום/ההודעות. המפתח = המחרוזת העברית (מקור האמת); ערך = התרגום.
+// עברית היא ברירת המחדל — החבילה הזו נטענת רק כשהשפה en פעילה (i18n.js).
+'use strict';
+
+const EN = {
+  ' ({kb} ק״ב, fsType {fs})': ' ({kb} KB, fsType {fs})',
+  ' ({n} הערות בלי זיווג סמן)': ' ({n} notes without a matched marker)',
+  ' (בערכה אין: {list})': ' (missing from the set: {list})',
+  ' (הגופן «{font.fallbackFor}» אינו בספרייה — הוטמע «{font.name}» במקומו)': ' (font “{font.fallbackFor}” is not in the library — “{font.name}” was embedded instead)',
+  ' (ועוד {n} תמונות לא נטענו)': ' (and {n} more images not loaded)',
+  ' (תצוגת חלון)': ' (window view)',
+  ' · {n} ערכי הגדרות לא חוקיים הוחזרו לברירת המחדל ({keys})': ' · {n} invalid setting values reverted to default ({keys})',
+  ' · אזהרות נכסים: {res.assetIssues.length}': ' · asset warnings: {res.assetIssues.length}',
+  ' · גופנים מקומיים שאינם מותקנים בדפדפן זה: {list} — יוצגו בגופן חלופי עד שיתווספו (הגדרות ← גופנים מקומיים)': ' · local fonts not installed in this browser: {list} — a fallback font is used until they are added (Settings ← Local fonts)',
+  ' · מונה': ' · counter',
+  ' · עיטורים': ' · ornaments',
+  ' · תמונות: {assetsRes.registered} נטענו': ' · images: {assetsRes.registered} loaded',
+  ' · תמונות: {assetsRes.skipped.length} דולגו': ' · images: {assetsRes.skipped.length} skipped',
+  ' בחר קובץ גופן (TTF)…': ' Pick a font file (TTF)…',
+  ' גופני מערכת…': ' System fonts…',
+  ' גופנים מקומיים (דיסק / מערכת — נשמרים בדפדפן, לא עולים לרשת)': ' Local fonts (disk / system — stored in the browser, never uploaded)',
+  ' החל ברירות מחדל מקוריות (IMUD)': ' Apply original defaults (IMUD)',
+  ' החל עריכה במקור': ' Apply edit in source',
+  ' הסר את «{family}» מהרשימה המקומית': ' Remove “{family}” from the local list',
+  ' ועוד': ' and more',
+  ' טען את כל גופני המערכת': ' Load all system fonts',
+  ' ייבוא חבילה': ' Import bundle',
+  ' ייצוא דוח HTML': ' Export HTML report',
+  ' ייצוא חבילה': ' Export bundle',
+  ' מאתר וטוען את כל גופני המערכת…': ' Finding and loading all system fonts…',
+  ' מגבלות ידועות (מוצהרות — שום דבר לא נופל בשקט)': ' Known limitations (declared — nothing falls silently)',
+  ' נקה הרחבות': ' Clear extensions',
+  ' תקציר לשיתוף': ' Shareable summary',
+  ' — אך לא נמצאו בה עיצובים (השערים בלי רקע)': ' — but no designs were found in it (gates without a background)',
+  '(כל שאר ההגדרות — פריסה, טיפוגרפיה, מספור, כותרות, הערות, מבנה)': '(all other settings — layout, typography, numbering, headings, notes, structure)',
+  ', {m} דולגו': ', {m} skipped',
+  ', {n} קישורי הערות': ', {n} note links',
+  '0 עמודים': '0 pages',
+  '1. אופי כללי': '1. Overall character',
+  '1. שפה חזותית, אווירה וצבעים': '1. Visual language, mood & colors',
+  '11. תצוגת הלוגו (בשורת הכרטיסיות)': '11. Logo display (in the tab bar)',
+  '12. כפתור עימוד (bolt)': '12. Typeset button (bolt)',
+  '13. סגנון הצ׳יפים': '13. Chip style',
+  '14. סגנון סרגל הלשוניות': '14. Tab-bar style',
+  '14ד. אייקונים בלשוניות': '14d. Icons in tabs',
+  '15. מפריד הגרירה': '15. Drag splitter',
+  '16. הבחנה עבודה ↔ תצוגה': '16. Work ↔ preview contrast',
+  '17. שטח הכתיבה': '17. Writing area',
+  '18. סרגל כלי העורך': '18. Editor toolbar',
+  '19. תגי שבירות עמוד (⏎ — תו טיפוגרפי במפה בלבד)': '19. Page-break badges (⏎ — a typographic glyph in the map only)',
+  '2. חיבור לצבעי הלוגו': '2. Tie to logo colors',
+  '2. טיפוגרפיה, אייקונים וצפיפות': '2. Typography, icons & density',
+  '20. מבנה האקורדיון': '20. Accordion structure',
+  '20ג. שורת חיפוש דבוקה': '20c. Sticky search bar',
+  '21. סגנון תיבות סימון': '21. Checkbox style',
+  '21ג. פריסת שורת הגדרה': '21c. Setting-row layout',
+  '22. כפתור איפוס (reset)': '22. Reset button',
+  '23. בורר IMUD וסגנונות': '23. IMUD picker & styles',
+  '24. הרחבות, גופנים ומגבלות': '24. Extensions, fonts & limitations',
+  '24ה. צורת לוח ההגדרות': '24e. Settings panel form',
+  '24ו. טורי שורות ההגדרה': '24f. Setting-row columns',
+  '25. סרגל התצוגה': '25. Preview bar',
+  '26. רקע שולחן העמודים': '26. Page-desk background',
+  '27. צל עמודי הספר': '27. Page shadow',
+  '27ג. עמודי טעינה וירטואליים': '27c. Virtual loading pages',
+  '27ד. הדגשות איתור/סמן': '27d. Find/highlight markers',
+  '28. עורך תיבות שער': '28. Title-box editor',
+  '29. טבלאות ממצאים ופרקים': '29. Findings & chapter tables',
+  '3 קבוצות מופרדות (תצוגה | ניווט | ייצוא)': '3 separated groups (view | navigation | export)',
+  '3. לוגו, כפתור עימוד (bolt) ופס מצב (D-186: אין בר עליון)': '3. Logo, typeset button (bolt) & status strip (D-186: no top bar)',
+  '3. מצב תאורה': '3. Lighting mode',
+  '30. תגי חומרה': '30. Severity tags',
+  '31. תצוגת Diff בהמלצות': '31. Diff view in recommendations',
+  '31ה. פריסת לוח הבדיקה': '31e. Testing panel layout',
+  '32. קצב אנימציות': '32. Animation pace',
+  '39 אפשרויות בזמן אמת · 7 סטים מוכנים + "הסטים שלי" · נשמר בדפדפן (לא משנה עימוד)': '39 real-time options · 7 ready sets + “My sets” · stored in the browser (never touches typesetting)',
+  '4. לשוניות, מפריד וחלוקת מסך': '4. Tabs, splitter & screen division',
+  '4. סגנון משטחים ועומק': '4. Surface & depth style',
+  '5. לשונית העורך': '5. The editor tab',
+  '5. עיגול פינות': '5. Corner radius',
+  '6. גופן ממשק (מקומי)': '6. Interface font (local)',
+  '6. פאנל ההגדרות (328 פקדים)': '6. The settings panel (328 controls)',
+  '7. גופן עורך הטקסט': '7. Text editor font',
+  '7. התצוגה המקדימה ותיבות השער': '7. Preview & title boxes',
+  '8. לשונית הבדיקה ואנימציות': '8. The testing tab & animations',
+  '8. צפיפות מידע וריווח': '8. Information density & spacing',
+  '9. סגנון אייקוני SVG': '9. SVG icon style',
+  'AQ — כיווץ לפני מתיחה': 'AQ — compress before stretching',
+  'AQ — מתיחה עד תחתית': 'AQ — stretch to bottom',
+  'AQ — ריווח מילים מזערי': 'AQ — minimum word spacing',
+  'AQ — ריווח מילים מקסימלי': 'AQ — maximum word spacing',
+  'Assistant — נקי וחסכוני': 'Assistant — clean & economical',
+  'CTA מובלט תמיד + מסגרת פועמת': 'Always-prominent CTA + pulsing frame',
+  'David Libre': 'David Libre',
+  'EMF/תמונות חיצוניות/הערות-וורד — אזהרה מפורשת לפני ההשמטה (לעולם לא השמטה שקטה).': 'EMF/external images/Word notes — an explicit warning before any omission (never a silent drop).',
+  'Frank Ruhl': 'Frank Ruhl',
+  'H2 — התחלה בעמוד אי-זוגי': 'H2 — start on an odd page',
+  'Heebo — גיאומטרי יציב': 'Heebo — steady geometric',
+  'Imudify — תוכנת עימוד תורנית': 'Imudify — Torah typesetting',
+  'IndexedDB אינו זמין בסביבה זו': 'IndexedDB is unavailable in this environment',
+  'Noto Sans Hebrew — קלאסי': 'Noto Sans Hebrew — classic',
+  'Rubik — מעוגל וחם': 'Rubik — rounded & warm',
+  'SVG כתמונת מסמך': 'SVG as a document image',
+  'WOFF אינו נתמך לגופן מקומי; ניתן להמיר ל-TTF': 'WOFF is unsupported for a local font; convert to TTF',
+  'WOFF2 אינו נתמך לגופן מקומי (מדידה/הטמעה — מגבלה מתועדת); ניתן להמיר ל-TTF': 'WOFF2 is unsupported for a local font (measurement/embedding — a documented limitation); convert to TTF',
+  'export-bleed-mm': 'Export bleed (mm) (internal)',
+  'export-html-page-rules': 'Standalone HTML page rules (internal)',
+  'hash מודל (B-05): {info.modelHash}': 'Model hash (B-05): {info.modelHash}',
+  'hash פריסה: {info.layoutHash}': 'Layout hash: {info.layoutHash}',
+  'hash קלט: {info.contentHashIn}': 'Input hash: {info.contentHashIn}',
+  'heading-0-body-size-pt': 'Foreword body size (pt)',
+  'imud-book-back-contact': 'Back title page — contact details',
+  'imud-book-back-copyright': 'Back title page — copyright text',
+  'imud-book-back-extra': 'Back title page — free text',
+  'imud-book-back-publishing': 'Back title page — publisher line',
+  'measure-impl': 'Measurement implementation (internal)',
+  'pdf-crop-marks': 'PDF crop marks (internal)',
+  'toc-count-row-numbers': 'TOC row numbers (internal)',
+  '{BINDINGS.length} הגדרות ב־{PANELS.length} פאנלים': '{BINDINGS.length} settings across {PANELS.length} panels',
+  '{e.userMessage} המסמך הנוכחי לא שונה.': '{e.userMessage} The current document was not changed.',
+  '{family} (מקומי)': '{family} (local)',
+  '{info.pages} עמ׳': '{info.pages} pg',
+  '{kind} בעמוד {page} → הצעה: {desc}': '{kind} on page {page} → suggestion: {desc}',
+  '{msg} המסמך הנוכחי לא שונה.': '{msg} The current document was not changed.',
+  '{ms} מ״ש': '{ms} ms',
+  '{n} הגדרות ששינית': '{n} settings you changed',
+  '{n} עמודים': '{n} pages',
+  '{selects.length} בוררי עיצוב מהספרייה המוטמעת.': '{selects.length} design pickers from the embedded library.',
+  '{shown.length} ממצאים מוצגים מתוך {findings.length}': '{shown.length} findings shown of {findings.length}',
+  '{shown} אירועים מוצגים מתוך {traceEvents.length}': '{shown} events shown of {traceEvents.length}',
+  '{s} שנ׳': '{s}s',
+  '«{name}» — {mode}{counter}{ornaments}': '“{name}” — {mode}{counter}{ornaments}',
+  '«סימן» אוטומטי מעל כל H2': 'Automatic “Siman” above every H2',
+  '«סימן» — איפוס המונה בכל חלק': '“Siman” — reset the counter each part',
+  '«סימן» — גודל (pt)': '“Siman” — size (pt)',
+  '«סימן» — גופן': '“Siman” — font',
+  '«סימן» — מיקום העיטור (מעל / משני הצדדים / מעל ומתחת)': '“Siman” — ornament position',
+  '«סימן» — עיטור נפרד (ללא = בלי עיטור)': '“Siman” — separate ornament (none = no ornament)',
+  'אבחון מופעל': 'Diagnostics enabled',
+  'אבחון תצוגה (עמוד {page}): {kind}{detail}': 'Preview diagnostic (page {page}): {kind}{detail}',
+  'אבחוני pmr-* מהמקרין — ראה דוח בדיקה/ייצוא': 'pmr-* projection diagnostics — see the testing/export report',
+  'אבחוני הקרנה: {n}': 'Projection diagnostics: {n}',
+  'אוורירית + דבוקה': 'Airy + sticky',
+  'אופן החלת שינויים (עימוד חי)': 'Change application mode (live typesetting)',
+  'אופן הצבת הערות': 'Note placement mode',
+  'אופן מילה ראשונה': 'First word mode',
+  'אופן פריסת הערות (בלוק/רציף)': 'Notes layout mode (block / continuous)',
+  'אופקית': 'Horizontal',
+  'אורך מילה ראשונה (מילים)': 'First word length (words)',
+  'אזהרה: {n} נכסי רקע ({slots}) לא פוענחו ואינם ב-PDF — עמודים {pages}. בדקו את הגדרות הרקע/הטקסטורה (קובץ פגום או כתובת בלתי נגישה).': 'Warning: {n} background assets ({slots}) were not decoded and are not in the PDF — pages {pages}. Check the background/texture settings (a corrupt file or an unreachable address).',
+  'אזור הדבקת טקסט פשוט': 'Plain-text paste area',
+  'אזור העבודה — עורך, הגדרות ובדיקה': 'Work area — editor, settings and testing',
+  'אחיד עם האקורדיון': 'Unified with the accordion',
+  'אחרי: {rec.edit.after}': 'After: {rec.edit.after}',
+  'אטימות רקע': 'Background opacity',
+  'איזון סוף פרק': 'Chapter-end balancing',
+  'אייקון + שם': 'Icon + name',
+  'איכות אוטומטית (AQ) מופעלת': 'Automatic quality (AQ) enabled',
+  'איכות עימוד': 'Typesetting quality',
+  'אין גופנים מקומיים. גופן שייקלט יופיע בכל בוררי הגופנים (בסימון «מקומי»), יימדד במדידת אמת ויוטמע בייצוא ה-PDF.': 'No local fonts yet. An imported font appears in every font picker (marked “local”), is truly measured and embedded in the PDF export.',
+  'אין המלצות עריכה כרגע — אין ממצאים המקבלים המלצה, או שאף עריכה לא עברה את מבחן ההוכחה.': 'No edit recommendations right now — no findings carry a recommendation, or no edit passed the proof test.',
+  'אין הרחבות פעילות.': 'No active extensions.',
+  'אין עימוד אוטומטי משום בקרה (F-06); הכפתור מהבהב עד לחיצה; לחיצה = עימוד מיידי בלי debounce.': 'No automatic typeset from any control (F-06); the button pulses until clicked; a click = an immediate typeset with no debounce.',
+  'אין עמוד {n}': 'No page {n}',
+  'אין עמודים': 'No pages',
+  'אין שינויים ממתינים': 'No pending changes',
+  'אין תוצאה לייצוא — העמוד עוד לא בוצע.': 'Nothing to export — the page has not been typeset yet.',
+  'אין תוצאת עימוד בזיכרון — הפעילו עימוד לפני חישוב המלצות.': 'No typeset result in memory — run a typeset before computing recommendations.',
+  'איפוס כל הגדרות המראה לברירת המחדל': 'Reset all appearance settings to default',
+  'איפוס לברירת המחדל ({v})': 'Reset to default ({v})',
+  'איפוס מיקום תיבת השער': 'Reset title-box position',
+  'איפוס מראה לברירת המחדל': 'Reset appearance to default',
+  'איפס מיקום תיבה זו': 'Reset this box position',
+  'אירועי מסלול המנוע': 'Engine trace events',
+  'איתור גופני המערכת נכשל.': 'Finding system fonts failed.',
+  'אפור בהיר מאוד': 'Very light gray',
+  'אפור-אבן חם + נקודות עדינות': 'Warm stone gray + fine dots',
+  'אפור-סטודיו חלק': 'Smooth studio gray',
+  'אפס {label} לברירת המחדל': 'Reset {label} to default',
+  'אפשרויות הבחירה:': 'Available options:',
+  'אקורדיון': 'Accordion',
+  'בדיקה': 'Testing',
+  'בהיר': 'Light',
+  'בודדים': 'Single',
+  'בולטים וחדים': 'Bold & crisp',
+  'בחירת העיצוב נכשלה: {err}': 'Selecting the design failed: {err}',
+  'בחירת ערכת סגנון ספר מהמקור': 'Pick a book style set from the source',
+  'בטל': 'Cancel',
+  'בטל חישוב המלצות עריכה': 'Cancel recommendation computation',
+  'ביטול העימוד הפעיל': 'Cancel the running typeset',
+  'בלתי־ניתן־להשוואה': 'Not comparable',
+  'במעבר עכבר': 'On hover',
+  'ברירות המחדל הוחלו — גופנים, שערים וכותרות.': 'Defaults applied — fonts, gates and running heads.',
+  'ברירות המקור הוחלו — {report.mapped} הגדרות מופו, {report.merged} אוחדו, {report.removed} במעקב מתועד.': 'Source defaults applied — {report.mapped} settings mapped, {report.merged} merged, {report.removed} tracked.',
+  'ברירת המחדל — עברית. החלפת השפה מרעננת את הממשק; המסמך וההגדרות נשמרים.': 'Default is Hebrew. Switching the language refreshes the interface; the document and settings are preserved.',
+  'ברירת מחדל: {v} · טווח: {a}–{z} · פקד: {c}': 'Default: {v} · range: {a}–{z} · control: {c}',
+  'ברירת מחדל: {v} · פקד: {c}': 'Default: {v} · control: {c}',
+  'גובה עיטור סוף פרק (em)': 'Chapter-end ornament height (em)',
+  'גובה עיטור צד H3 (em)': 'H3 side ornament height (em)',
+  'גובה שורה (יחס)': 'Line height (ratio)',
+  'גודל גוף הטקסט (pt)': 'Body text size (pt)',
+  'גודל גוף הערת שוליים (pt)': 'Footnote body size (pt)',
+  'גודל מילה ראשונה (em)': 'First word size (em)',
+  'גודל מספר העמוד (pt)': 'Page number size (pt)',
+  'גודל סמן ההערה בגוף (pt)': 'Marker size in body (pt)',
+  'גודל סמן ההערה ברשימה (pt; 0 = כמו גוף ההערה)': 'Marker size in list (pt; 0 = as note body)',
+  'גודל עמוד': 'Page size',
+  'גופן CFF/OTF אינו נתמך להטמעה ב-PDF (מגבלה מתועדת); ניתן להמיר ל-TTF (glyf)': 'A CFF/OTF font is unsupported for PDF embedding (a documented limitation); convert to TTF (glyf)',
+  'גופן {font}': 'Font {font}',
+  'גופן גוף ההקדמה (f-h0-body)': 'Foreword body font',
+  'גופן גוף הטקסט': 'Body text font',
+  'גופן גוף הערת־צד': 'Side-note body font',
+  'גופן גוף הערת־שוליים': 'Footnote body font',
+  'גופן דיבור־המתחיל': 'Opening quote font',
+  'גופן הטקסט בסוגריים (ריק = גוף)': 'Parenthesized text font (empty = body)',
+  'גופן כותרת עמודי ההערות (f-note-title)': 'Endnote pages title font',
+  'גופן מילה ראשונה': 'First word font',
+  'גופן ממשק': 'Interface font',
+  'גופן מספר העמוד (ריק = גוף)': 'Page number font (empty = body)',
+  'גופן מקומי (TTF, fsType מתיר) נמדד ומוטמע ב-PDF; אך פרויקט ZIP שומר הפניה בשם המשפחה בלבד (לא את הקובץ), וייצוא HTML עצמאי אינו מטמיע אותו. גופן מוגבל (fsType) נדחה בקליטה בהודעה גלויה.': 'A local font (TTF, permissive fsType) is measured and embedded in the PDF; but a ZIP project keeps a family-name reference only (not the file), and standalone HTML export does not embed it. A restricted font (fsType) is rejected at import with a visible notice.',
+  'גופני CFF/OTF (sfnt OTTO)': 'CFF/OTF fonts (sfnt OTTO)',
+  'גופני WOFF2': 'WOFF2 fonts',
+  'גופנים מקומיים (דיסק / מערכת — נשמרים בדפדפן, לא עולים לרשת)': 'Local fonts (disk / system — stored in the browser, never uploaded)',
+  'גופנים מקומיים (דיסק / מערכת)': 'Local fonts (disk / system)',
+  'גופנים מקומיים בפרויקט/ב-HTML (D-05)': 'Local fonts in a project/HTML (D-05)',
+  'גופנים: מוכנים': 'Fonts: ready',
+  'גופנים: נטענים…': 'Fonts: loading…',
+  'גופנים: שגיאת טעינה': 'Fonts: load error',
+  'גלילה אנכית (לחץ לגלילה אופקית)': 'Vertical scroll (click for horizontal)',
+  'גלישה דו-צדדית (.bNN) חוצת עמודים': 'Two-sided band overflow (.bNN) across pages',
+  'גרירה משנה את החלוקה בין הכרטיסיות לתצוגה': 'Dragging changes the split between the tabs and the preview',
+  'גרירת תיבות שער בעכבר': 'Dragging title boxes with the mouse',
+  'גרסת נכסים: {info.engineVersion}': 'Asset version: {info.engineVersion}',
+  'גרשיים במספור גימטריה (גיליון וסמני הערות)': 'Geresh in gematria numbering (folio & note markers)',
+  'דבוקה לראש': 'Sticky at top',
+  'דו-גווני': 'Duotone',
+  'דוח-ממצאי-בדיקה.html': 'findings-report.html',
+  'דחוסה + פסי זברה': 'Dense + zebra stripes',
+  'דף ממוסגר': 'Framed page',
+  'דף… (א, כ״ב)': 'Page… (A, 22)',
+  'הגדל תצוגה': 'Zoom in',
+  'הגדרה אחת ששינית': 'one setting you changed',
+  'הגדרות': 'Settings',
+  'הגדרות המראה יוצאו לתיבה (והועתקו אם הדפדפן מתיר).': 'Appearance settings exported to the box (and copied if the browser allows).',
+  'הגדרות המראה מה-JSON הוחלו ונשמרו.': 'Appearance settings from the JSON were applied and saved.',
+  'הגדרות מראה בפורמט JSON': 'Appearance settings as JSON',
+  'הגדרות מראה הממשק': 'Interface appearance settings',
+  'הגדרות מראה ועיצוב הממשק': 'Interface appearance & design settings',
+  'הגדרות — חלון צף': 'Settings — floating window',
+  'הגופן «{family}» הוסר מהרשימה המקומית.': 'Font “{family}” was removed from the local list.',
+  'הגופן «{family}» כבר קיים ברשימה המקומית — כדי להחליפו יש להסירו קודם.': 'Font “{family}” already exists in the local list — remove it first to replace it.',
+  'הגופן «{family}» מוגבל (fsType: Bitmap embedding only) — אין הטמעת קווים; הגופן לא נקלט.': 'Font “{family}” is restricted (fsType: Bitmap embedding only) — no outline embedding; the font was not imported.',
+  'הגופן «{family}» מוגבל (fsType: Preview & Print) — הטמעה לצורך עריכה אסורה; הגופן לא נקלט.': 'Font “{family}” is restricted (fsType: Preview & Print) — embedding for editing is forbidden; the font was not imported.',
+  'הגופן «{family}» מוגבל (fsType: Restricted License) — הטמעה אסורה; הגופן לא נקלט.': 'Font “{family}” is restricted (fsType: Restricted License) — embedding is forbidden; the font was not imported.',
+  'הגופן «{family}» מסמן fsType לא מוכר ({t}) — מתוך זהירות הוא לא נקלט.': 'Font “{family}” reports an unrecognized fsType ({t}) — out of caution it was not imported.',
+  'הגופן «{family}» נקלט ונרשם (מדידה, תצוגה וייצוא){warn}': 'Font “{family}” was imported and registered (measurement, display and export){warn}',
+  'הגופן «{value}» אינו בספרייה המוטמעת — נעשה שימוש בגופן חלופי.': 'Font “{value}” is not in the embedded library — a fallback font is used.',
+  'הגופן «{value}» מהקטלוג המורחב של המקור — קובץ הגופן (WOFF2) אינו מוטמע בריפו; נעשה שימוש בגופן מערכת.': 'Font “{value}” is from the source extended catalog — its file (WOFF2) is not embedded in the repo; a system font is used.',
+  'הגופן לא נקלט: {msg}{src}': 'The font was not imported: {msg}{src}',
+  'הגופנים נשמרים ב-IndexedDB של הדפדפן בלבד, שורדים רענון, ולעולם לא נשלחים לרשת. פרויקט ZIP שומר הפניה בשם המשפחה בלבד (לא את הקובץ); ייצוא HTML עצמאי אינו מטמיע גופן מקומי (מגבלה מתועדת).': 'Fonts are stored only in the browser IndexedDB, survive refresh, and are never sent to the network. A ZIP project keeps a family-name reference only (not the file); standalone HTML export does not embed a local font (a documented limitation).',
+  'הגישה לגופני המערכת נדחתה או נכשלה: {err}': 'Access to system fonts was denied or failed: {err}',
+  'הדבק כאן טקסט פשוט… (כותרת N - טקסט, [הערות בסוגריים], הערת סיום - טקסט)': 'Paste plain text here… (Heading N - text, [notes in brackets], Endnote - text)',
+  'הדגשה חדה': 'Sharp highlight',
+  'ההגדרה «{key}» עדיין אינה מחוברת למודל המאוחד; השינוי לא הוחל ולא ישנה את הפלט.': 'Setting “{key}” is not yet wired to the unified model; the change was not applied and will not alter the output.',
+  'ההמלצה הוחלה והמסמך עומד מחדש.': 'The recommendation was applied and the document re-typeset.',
+  'ההמלצה לא הוחלה — השורות במקור השתנו מאז חישובה.': 'The recommendation was not applied — the source lines changed since it was computed.',
+  'ההרחבות הוסרו. עימוד מחדש דורש ⚡.': 'Extensions were removed. Re-typesetting requires ⚡.',
+  'ההרחבות מהפרויקט נטענו{file}.': 'The extensions from the project were loaded{file}.',
+  'ההרחבות שבחבילה לא נטענו': 'The extensions in the bundle were not loaded',
+  'הוזרק מסמך בדיקה {kind} — {words} מילים. מתבצע עימוד…': 'A test document was injected — {kind} — {words} words. Typesetting…',
+  'הוזרק מסמך בדיקה {mode}.': 'A test document ({mode}) was injected.',
+  'הוחזר': 'Reverted',
+  'הוחל הסט האישי «{s.label}».': 'Personal set “{s.label}” applied.',
+  'הוחלה ערכת «{p.label}».': 'Set “{p.label}” applied.',
+  'הוחלו {restored.restored} הגדרות שמורות מהסשן הקודם.': '{restored.restored} saved settings were restored from the previous session.',
+  'הוסף תמונה — הוספת תמונה למסמך (PNG/JPG) במקום הסמן: ממורכזת ברוחב 50% מרוחב הטור. תחביר ידני: #images/שם.r80# (צד ימין, 80%), .l/.c/.r = שמאל/מרכז/ימין': 'Add image — insert an image (PNG/JPG) at the caret: centered at 50% of the column width. Manual syntax: #images/name.r80# (right, 80%), .l/.c/.r = left/center/right',
+  'הוספת תמונה למסמך': 'Add image to the document',
+  'הוספת תמונה נכשלה: {adm.reason}.': 'Adding the image failed: {adm.reason}.',
+  'הוספת תמונה נכשלה: הקובץ ריק': 'Adding the image failed: the file is empty',
+  'הוספת תמונה נכשלה: פורמט נתמך הוא PNG או JPG/JPEG בלבד': 'Adding the image failed: only PNG or JPG/JPEG are supported',
+  'הוצאה תורנית': 'Torah publishing house',
+  'הוצאה תורנית מודרנית (חמים)': 'Modern Torah publishing (warm)',
+  'הורד פרטי עמוד (JSON)': 'Download page details (JSON)',
+  'הורד פרטי עמוד {page}': 'Download page {page} details',
+  'הורדת הקובץ הגדול נכשלה — הקובץ לא נמצא באתר. נסו לרענן את הדף.': 'Downloading the large file failed — it was not found on the site. Try refreshing the page.',
+  'הושמטו {n} ערכי הגדרות שמורים שאינם חוקיים עוד ({keys}) — יושמו ברירות המחדל.': '{n} stored setting values that are no longer valid were dropped ({keys}) — defaults were applied.',
+  'החבילה נטענה{file}: {summary} עימוד מחדש דורש ⚡.': 'The bundle was loaded{file}: {summary} Re-typesetting requires ⚡.',
+  'החל': 'Apply',
+  'החל JSON': 'Apply JSON',
+  'החל ברירות מחדל מקוריות (IMUD)': 'Apply original defaults (IMUD)',
+  'החל הגדרות מראה מה-JSON שבתיבה': 'Apply appearance settings from the JSON in the box',
+  'החל סט אישי: {s.label} — {s.desc}': 'Apply personal set: {s.label} — {s.desc}',
+  'החל עריכה במקור': 'Apply edit in source',
+  'החל ערכת מראה: {p.label} — {p.desc}': 'Apply appearance set: {p.label} — {p.desc}',
+  'החלטת גופנים (D-119): {fr.resolvedCount} נפתרו · {fr.fallbackCount} בנפילה · {fr.unresolvedCount} בלתי-פתורים — פירוט ב-trace.': 'Font resolution (D-119): {fr.resolvedCount} resolved · {fr.fallbackCount} fallbacks · {fr.unresolvedCount} unresolved — details in the trace.',
+  'החלף מצב גלילה (אנכית/אופקית)': 'Toggle scroll mode (vertical/horizontal)',
+  'החלפת ערכת השערים בוטלה — השערים לא שונו.': 'Switching the gate set was cancelled — the gates were not changed.',
+  'החלת ברירות המחדל של הפרויקט המקורי': 'Apply the source project defaults',
+  'החלת ההמלצה על טקסט המקור': 'Apply the recommendation to the source text',
+  'החלת הערכה בוטלה — ההגדרות לא שונו.': 'Applying the set was cancelled — settings were not changed.',
+  'החלת הערכה תחליף {what} בעצמך: {names}.\nלהמשיך?': 'Applying the set will replace {what}: {names}.\nContinue?',
+  'הייבוא נכשל — הקובץ לא נטען. {res.summary}': 'Import failed — the file did not load. {res.summary}',
+  'היקף עיטורי H2': 'H2 ornament scope',
+  'הכלה': 'Included',
+  'המדידה והעיצוב (shaping) עובדים; ציור הקווים בתצוגה/HTML והטמעה ב-PDF אינם נתמכים — נפילה מאובחנת גלויה (לא ציור שקוי).': 'Measurement and shaping work; outline drawing in preview/HTML and PDF embedding are unsupported — a diagnosed, visible fallback (never silent).',
+  'המלצות אינן מחושבות אוטומטית מעל {limit} עמודים (מסמך זה: {pages} עמודים) — שומר ביצועים.': 'Recommendations are not computed automatically above {limit} pages (this document: {pages} pages) — preserving performance.',
+  'המלצות לא חושבו ({reason}). ניתן ללחוץ «חשב המלצות».': 'Recommendations were not computed ({reason}). Press “Compute recommendations”.',
+  'המלצות עריכה (עם הוכחת reflow חיה — בלי הוכחה לא מוצג)': 'Edit recommendations (with live reflow proof — nothing is shown without proof)',
+  'המלצות עריכה (עם הוכחת reflow חיה — בלי הוכחה לא מוצז)': 'Edit recommendations (with live reflow proof — nothing shown without proof)',
+  'המלצות עריכה אינן רצות בזמן העימוד לשמירת מהירות. לחצו «חשב המלצות» לחישוב על התוצאה הנוכחית.': 'Recommendations do not run during typesetting to keep it fast. Press “Compute recommendations” to run them on the current result.',
+  'המלצות עריכה עם הוכחה': 'Proven edit recommendations',
+  'המשפחה «{family}» קיימת כבר בספרייה המוטמעת — לא ניתן להוסיפה כגופן מקומי.': 'Family “{family}” already exists in the embedded library — it cannot be added as a local font.',
+  'הנצנצות עדינה': 'Gentle shimmer',
+  'הסט «{s.label}» נמחק.': 'Set “{s.label}” deleted.',
+  'הסט «{s.label}» נשמר והתווסף לרשימה (נשמר בדפדפן).': 'Set “{s.label}” saved and added to the list (stored in the browser).',
+  'הסטים שלי — יצירת סטים חדשים מהמראה הנוכחי': 'My sets — create new sets from the current look',
+  'הספירה לפי פרק מבוססת על ממצאי הפלט העצמאיים (אינדקסים סופיים מדויקים).': 'The per-chapter count is based on independent output findings (exact final indices).',
+  'הספר כולו': 'Whole book',
+  'הערה: הגופן «{family}» מסמן No-subsetting — הייצוא יטמיע את הגופן המלא (ללא צמצום).': 'Note: font “{family}” is marked No-subsetting — the export will embed the full font (no subsetting).',
+  'הערות רציפות — הערה הבאה בהמשך הקודמת (run-on)': 'Run-on notes — next note continues the previous',
+  'הערות שוליים וסיום': 'Footnotes & endnotes',
+  'הערות שוליים מופעלות': 'Footnotes enabled',
+  'הערת סיום': 'Endnote',
+  'הערת צד': 'Side note',
+  'הערת שוליים': 'Footnote',
+  'העתקה / העברה בין מחשבים (JSON)': 'Copy / transfer between computers (JSON)',
+  'הפרויקט נפתח{file}{rest} — מעומד כעת.': 'The project was opened{file}{rest} — typesetting now.',
+  'הצג והעתק JSON של הגדרות המראה הנוכחיות': 'Show and copy the current appearance settings as JSON',
+  'הקדמה (H0) — התחלה בעמוד אי-זוגי': 'Foreword (H0) — start on an odd page',
+  'הקובץ הגדול אינו זמין בסביבה זו.': 'The large file is not available in this environment.',
+  'הקובץ הגדול נטען — "מקום בינה", {words} מילים. מתבצע עימוד…': 'The large file was loaded — “Makom Bina”, {words} words. Typesetting…',
+  'הקטן תצוגה': 'Zoom out',
+  'הרחבות מסמך (סגנונות מותאמים · עמודים · תמונות)': 'Document extensions (custom styles · pages · images)',
+  'הרחבות מסמך — סגנונות מותאמים, עמודים ותמונות': 'Document extensions — custom styles, pages and images',
+  'השהיית שינויים קלים (ms)': 'Light changes debounce (ms)',
+  'השפה הוחלפה — המסמך שוחזר והוגדש מחדש.': 'Language switched — the document was restored and re-typeset.',
+  'התאם לרוחב': 'Fit width',
+  'התאם תצוגה לרוחב החלון': 'Fit preview to window width',
+  'התאמת עיטור H2 לטקסט': 'Fit H2 ornament to text',
+  'התמונה נוספה: {path} ({kb}KB) — ממורכזת ברוחב 50%. תחביר: #נתיב.50# = inline ברוחב 50%; #נתיב.r80# = צף 80% ימין; #נתיב.l30# = צף 30% שמאל; #נתיב# = inline בגודל טבעי; .l/.c/.r = צד, המספר = % מרוחב הטור': 'The image was added: {path} ({kb}KB) — centered at 50% of the column width. Syntax: #path.50# = inline at 50% width; #path.r80# = 80% right float; #path.l30# = 30% left float; #path# = inline at natural size; .l/.c/.r = side, the number = % of column width.',
+  'ועוד {n}': 'and {n} more',
+  'זהב מותג + עגול': 'Brand gold + circle',
+  'זיהוי אוטומטי של דיבור־המתחיל': 'Auto-detect the opening quote (dibur hamatchil)',
+  'זריז (120ms)': 'Snappy (120ms)',
+  'חבילת JSON: סגנונות טקסט מותאמים (טריגר, מצב פריסה, מונה, עיטורים מקושרים), עמודים מותאמים ותמונות מוטמעות. שינוי הרחבות דורש ⚡ — אין עימוד אוטומטי.': 'A JSON bundle: custom text styles (trigger, layout mode, counter, linked ornaments), custom pages and embedded images. Changing extensions requires ⚡ — no automatic typeset.',
+  'חד (3px)': 'Sharp (3px)',
+  'חדר קריאה': 'Reading room',
+  'חומרה': 'Severity',
+  'חומרה: {sev}': 'Severity: {sev}',
+  'חושבו {recsResult.recommendations.length} המלצות מוכחות ({recsResult.dryRuns} הרצות בדיקה; {recsResult.rejected} מועמדות נפסלו בהיעדר הוכחה).': '{recsResult.recommendations.length} proven recommendations computed ({recsResult.dryRuns} dry runs; {recsResult.rejected} candidates rejected for lack of proof).',
+  'חיפוש': 'Search',
+  'חיפוש הגדרה לפי שם עברי, מזהה או פקד…': 'Search a setting by Hebrew name, id or control…',
+  'חיפוש הגדרות': 'Search settings',
+  'חישוב ההמלצות בוטל.': 'Recommendation computation was cancelled.',
+  'חלון ממוקד': 'Focused window',
+  'חלון צף': 'Floating window',
+  'חלק (200ms)': 'Smooth (200ms)',
+  'חלק / שער משנה (H1) — התחלה בעמוד אי-זוגי': 'Part / sub title page (H1) — start on an odd page',
+  'חם, מרווח ורך — לקריאה והגהה ארוכות (Rubik)': 'Warm, spacious and soft — for long reading and proofing (Rubik)',
+  'חשב בכל זאת (עקיפת שומר {guardInfo.limit} עמ׳)': 'Compute anyway (bypassing the {guardInfo.limit}-page guard)',
+  'חשב המלצות': 'Compute recommendations',
+  'חשב המלצות עריכה על התוצאה האחרונה': 'Compute edit recommendations on the latest result',
+  'טבלת ממצאים': 'Findings table',
+  'טוען את רשימות העיצוב מהספרייה המוטמעת…': 'Loading the design lists from the embedded library…',
+  'טוען גופנים: {done}/{total}': 'Loading fonts: {done}/{total}',
+  'טוען גופנים: {done}/{total} — כעת: {family}': 'Loading fonts: {done}/{total} — now: {family}',
+  'טור אחד': 'One column',
+  'טור סמלים': 'Icon rail',
+  'טיפוגרפיה וגוף הטקסט': 'Typography & body text',
+  'טעינת ברירות המקור נכשלה: {err}': 'Loading the source defaults failed: {err}',
+  'טעינת הערכה נכשלה: {err}': 'Loading the set failed: {err}',
+  'טעינת התבנית נכשלה: {err}': 'Loading the template failed: {err}',
+  'טעינת מנוע העימוד נכשלה — תבוצע הפעלה מחדש בפעולה הבאה. אם הבעיה חוזרת, רעננו את הדף (F5).': 'Loading the typesetting engine failed — it will restart on the next action. If the problem repeats, refresh the page (F5).',
+  'טעינת ערכת השערים {n} נכשלה — השערים לא שונו.': 'Loading gate set {n} failed — the gates were not changed.',
+  'טען תבנית הגדרות': 'Load settings template',
+  'טען תבנית — פתיחת קובץ JSON של הגדרות שיוצא בעבר': 'Load template — open a previously exported settings JSON file',
+  'טקסט בלבד': 'Text only',
+  'טקסט השער האחורי (שמירת זכויות)': 'Back title page text (copyright notice)',
+  'טקסטורת רקע': 'Background texture',
+  'טרם נשמרו סטים אישיים — כוונו את המראה, תנו שם ושמרו.': 'No personal sets yet — tune the look, give it a name and save.',
+  'יוצא HTML עצמאי מה-PageModel (חד־קובץ, offline, אין עימוד שני).': 'Exporting standalone HTML from the PageModel (single file, offline, no second typeset).',
+  'יוצא PDF מה-PageModel — {pages} עמודים, {outline} סימניות, טקסט נבחר{links}{skipped}.': 'Exporting PDF from the PageModel — {pages} pages, {outline} bookmarks, selectable text{links}{skipped}.',
+  'יוצא PDF — {pages} עמודים, {outline} סימניות, טקסט נבחר.{note}': 'Exporting PDF — {pages} pages, {outline} bookmarks, selectable text.{note}',
+  'יוצאה חבילת פרויקט ZIP (מסמך+הגדרות+הרחבות+ערכה).': 'A project ZIP bundle was exported (document+settings+extensions+set).',
+  'יוצאה חבילת פרויקט ZIP (מסמך+הגדרות+הרחבות+ערכה+{docAssets.length} תמונות).': 'A project ZIP bundle was exported (document+settings+extensions+set+{docAssets.length} images).',
+  'ייבוא DOCX: כותרות וורד → כותרות המנוע; הערות וורד → הערות סוגריים; פסקאות → טקסט': 'DOCX import: Word headings → engine headings; Word notes → bracket notes; paragraphs → text',
+  'ייבוא JSON נכשל: {msg}': 'JSON import failed: {msg}',
+  'ייבוא TXT — פתיחת קובץ טקסט לעורך': 'TXT import — open a text file into the editor',
+  'ייבוא הקובץ נכשל: שגיאה פנימית ({err}). המסמך הנוכחי לא שונה.': 'Importing the file failed: internal error ({err}). The current document was not changed.',
+  'ייבוא חבילה': 'Import bundle',
+  'ייבוא חבילת הרחבות מקובץ JSON': 'Import an extensions bundle from a JSON file',
+  'ייבוא מסמך וורד': 'Import Word document',
+  'ייבוא קובץ טקסט': 'Import text file',
+  'ייבוא תוספים': 'Import extensions',
+  'ייבוא תוספים — עמודים מותאמים, סגנונות טקסט ותמונות (JSON). מנוע ההרחבות המלא נבנה ב־S11; הכניסה נעולה בהתאם.': 'Import extensions — custom pages, text styles and images (JSON). The full extensions engine is built in S11; the entry is locked accordingly.',
+  'ייצא נוכחי': 'Export current',
+  'ייצוא (HTML/PDF/ZIP) ומדידה': 'Export (HTML/PDF/ZIP) & measurement',
+  'ייצוא HTML דורש PageModel — אין נתיב חלופי (הפעילו עימוד מחדש).': 'HTML export requires a PageModel — no fallback path (re-run the typeset).',
+  'ייצוא PDF דורש PageModel — אין נתיב חלופי (הפעילו עימוד קודם).': 'PDF export requires a PageModel — no fallback path (run the typeset first).',
+  'ייצוא PDF דורש גופן TTF — לגופן שנבחר לא נמצא קובץ מוטמע. נא לבחור גופן מהסט המוטמע או לטעון TTF.': 'PDF export requires a TTF font — no embedded file was found for the chosen font. Pick one from the embedded set or load a TTF.',
+  'ייצוא PDF דורש גופן מוטמע או נתיב Worker — השתמשו בייצוא ה־HTML העצמאי.': 'PDF export requires an embedded font or the Worker path — use the standalone HTML export.',
+  'ייצוא PDF דורש גופן מוטמע — נא לטעון גופן (TTF) בהגדרות המסמך.': 'PDF export requires an embedded font — load a TTF font in the document settings.',
+  'ייצוא דוח HTML': 'Export HTML report',
+  'ייצוא דוח הממצאים כקובץ HTML מסומן': 'Export the findings report as a marked HTML file',
+  'ייצוא חבילה': 'Export bundle',
+  'ייצוא חבילת ההרחבות הפעילה': 'Export the active extensions bundle',
+  'ייצוא מסמך': 'Export document',
+  'יישור כותרות-הצד (ממורזן/לפי הטור)': 'Side-note headings alignment',
+  'יישור מילה ראשונה לקו בסיס גוף': 'Align first word cap to body baseline',
+  'יישור שורה אחרונה בפסקה': 'Last line alignment in a paragraph',
+  'יש להזין שם לסט החדש כדי לשמור.': 'Enter a name for the new set to save it.',
+  'כבדים — נדרש ⚡': 'Heavy — ⚡ required',
+  'כבוי': 'off',
+  'כהה': 'Dark',
+  'כותרות 0–7': 'Headings 0–7',
+  'כותרות עליונות': 'Running heads',
+  'כותרות עליונות מופעלות': 'Running heads enabled',
+  'כותרת 1 — אופן': 'Heading 1 — mode',
+  'כותרת 1 — גודל (pt)': 'Heading 1 — size (pt)',
+  'כותרת 1 — גופן': 'Heading 1 — font',
+  'כותרת 2 — אופן': 'Heading 2 — mode',
+  'כותרת 2 — גודל (pt)': 'Heading 2 — size (pt)',
+  'כותרת 2 — גופן': 'Heading 2 — font',
+  'כותרת 2 — צבע': 'Heading 2 — color',
+  'כותרת 3 — אופן': 'Heading 3 — mode',
+  'כותרת 3 — גודל (pt)': 'Heading 3 — size (pt)',
+  'כותרת 3 — גופן': 'Heading 3 — font',
+  'כותרת 3 — צבע': 'Heading 3 — color',
+  'כותרת 4 — אופן': 'Heading 4 — mode',
+  'כותרת 4 — גודל (pt)': 'Heading 4 — size (pt)',
+  'כותרת 4 — גופן': 'Heading 4 — font',
+  'כותרת 4 — צבע': 'Heading 4 — color',
+  'כותרת 5 — אופן': 'Heading 5 — mode',
+  'כותרת 5 — גודל (pt)': 'Heading 5 — size (pt)',
+  'כותרת 5 — גופן': 'Heading 5 — font',
+  'כותרת 5 — צבע': 'Heading 5 — color',
+  'כותרת 6 — אופן': 'Heading 6 — mode',
+  'כותרת 6 — גודל (pt)': 'Heading 6 — size (pt)',
+  'כותרת 6 — גופן': 'Heading 6 — font',
+  'כותרת 6 — צבע': 'Heading 6 — color',
+  'כותרת 7 — אופן': 'Heading 7 — mode',
+  'כותרת 7 — גודל (pt)': 'Heading 7 — size (pt)',
+  'כותרת 7 — גופן': 'Heading 7 — font',
+  'כותרת 7 — צבע': 'Heading 7 — color',
+  'כותרת אפס — אופן': 'Heading 0 — mode',
+  'כותרת אפס — גודל (pt)': 'Heading 0 — size (pt)',
+  'כותרת אפס — גופן': 'Heading 0 — font',
+  'כותרת אפס — צבע': 'Heading 0 — color',
+  'כותרת הספר בשער (עקיפה)': 'Book title on the title page (override)',
+  'כותרת התוכן — גודל (pt)': 'TOC title size (pt)',
+  'כותרת התוכן — גופן (ריק = כמו H2)': 'TOC title font (empty = as H2)',
+  'כותרת ייעודית לעמודי פתיחה': 'Dedicated head for opening pages',
+  'כותרת עמודי הערות': 'Endnote pages title',
+  'כותרת־משנה בשער': 'Book subtitle on the title page',
+  'כחול CAD + ריבוע': 'CAD blue + square',
+  'כחול-מותג רגיל / זהב פועם בהמתנה': 'Regular brand blue / pulsing gold while waiting',
+  'כל הגדרות המראה אופסו לברירת המחדל.': 'All appearance settings were reset to default.',
+  'כל הסוגים ({findings.length})': 'All types ({findings.length})',
+  'כל השלבים': 'All stages',
+  'כפולה': 'Spread',
+  'כרטיס בולט': 'Featured card',
+  'כרטיס מובחן': 'Distinct card',
+  'כרטיסיות': 'Tabs',
+  'כרטיסיות עבודה': 'Work tabs',
+  'כרטיסים בולטים': 'Raised cards',
+  'כרטיסים בטורים': 'Cards in columns',
+  'כרטיסים מובחנים': 'Distinct cards',
+  'כרטיסים נפרדים': 'Separate cards',
+  'לא ידוע': 'unknown',
+  'לא מומש בגרסה זו (מספור ההערות נפרד נתמך במלואו — D-02).': 'Not implemented in this version (separate note numbering is fully supported — D-02).',
+  'לא מומשה בגרסה זו; הגיאומטריה נקבעת מערכת הנושא/ההגדרות.': 'Not implemented in this version; geometry comes from the theme set/settings.',
+  'לא מומשה בגרסה זו; התצוגה חד-עמודית עם התאמה לרוחב (A4 מדויק).': 'Not implemented in this version; the view is single-page with exact-A4 fitting.',
+  'לא נמצא שם משפחה בטבלת השמות של הגופן': 'No family name found in the font’s name table',
+  'לא פתור': 'Unresolved',
+  'לוח ההגדרות בטור סמלים + שורות בשני טורים': 'Settings panel with an icon rail + two-row columns',
+  'לוח כיסוי ואבחון': 'Coverage & diagnostics board',
+  'לחץ «ייצוא נוכחי» כדי להציג JSON, או הדבק כאן JSON ולחץ «החל»': 'Press “Export current” to show JSON, or paste JSON here and press “Apply”',
+  'לפני מעל אחרי': 'Before above after',
+  'לפני: {rec.edit.before}': 'Before: {rec.edit.before}',
+  'לשוניות ראשיות': 'Main tabs',
+  'מאוזן': 'Balanced',
+  'מאוזן (7px)': 'Balanced (7px)',
+  'מאופק': 'Restrained',
+  'מאתר גופנים מותקנים (בהרשאת הדפדפן)…': 'Finding installed fonts (with browser permission)…',
+  'מבנה JSON לא תקין': 'Invalid JSON structure',
+  'מגבלות ידועות (מוצהרות — שום דבר לא נופל בשקט)': 'Known limitations (declared — nothing falls silently)',
+  'מדורי ההגדרות — ניווט מהיר': 'Settings sections — quick navigation',
+  'מדורים בעמוד': 'Sections stacked',
+  'מדידה ללא גופנים רשומים (D-119): כל התפקידים נפלו לברירות מחדל — מדידה בטבלאות מכוילות. פירוט ב-trace של לשונית הבדיקה.': 'Measuring with no registered fonts (D-119): all roles fell back to defaults — measurement via calibrated tables. Details in the testing tab trace.',
+  'מדיניות איפוס מונה הערות': 'Note counter reset policy',
+  'מדיניות הערה ארוכה': 'Long note policy',
+  'מוצג כטקסט גלוי בתצוגה/HTML + ממצא בדוח; בנתיב הטקסט של ה-PDF התו מושמט (מתועד עם ממצא — לא בשקט).': 'Shown as visible text in preview/HTML + a report finding; on the PDF text path the glyph is omitted (documented with a finding — not silent).',
+  'מוצגים': 'Shown',
+  'מוריד את הקובץ הגדול ("מקום בינה", 3.4MB)…': 'Downloading the large file (“Makom Bina”, 3.4MB)…',
+  'מזהה': 'Id',
+  'מזהה ריצה: {info.jobId}': 'Run id: {info.jobId}',
+  'מחוץ לתחולת D-107ג — סמן התמונה נשאר טקסט; הערות שוליים תחתונות נתמכות.': 'Outside D-107g scope — the image marker stays text; bottom footnotes are supported.',
+  'מחיקת הסט האישי': 'Delete the personal set',
+  'מחלקת עמוד לרקע': 'Page class for the background',
+  'מחמירות אלמנות/יתומים': 'Widow/orphan strictness',
+  'מחק את הסט האישי «{s.label}»': 'Delete personal set “{s.label}”',
+  'מחשב המלצות עריכה (ניסיון {info.dryRun} מתוך {info.maxDryRuns})…': 'Computing edit recommendations (attempt {info.dryRun} of {info.maxDryRuns})…',
+  'מחשב המלצות עריכה…': 'Computing edit recommendations…',
+  'מיון לפי {h}': 'Sort by {h}',
+  'מייצא PDF במנוע (Worker)…': 'Exporting PDF in the engine (Worker)…',
+  'מייצא חבילת ZIP במנוע (Worker)…': 'Exporting the ZIP bundle in the engine (Worker)…',
+  'מינימלי': 'Minimal',
+  'מיקום חדש': 'New position',
+  'מיקום מספר עמוד': 'Page number position',
+  'מיקום תיבת השער נשמר — הפעילו עימוד (⚡) להחלה.': 'Title-box position saved — run a typeset (⚡) to apply.',
+  'מיקום: {loc}': 'Location: {loc}',
+  'מיקומי תיבות שער (JSON — עורך בתצוגה)': 'Title box positions (JSON — in-preview editor)',
+  'מלא ובולט': 'Solid & bold',
+  'מלא והרמוני': 'Full & harmonious',
+  'מלא נוכח': 'Full wordmark',
+  'ממוקד ורך — ההגדרות בטור סמלים, שטח כתיבה מורחב': 'Focused and soft — settings in the icon rail, an expanded writing area',
+  'ממצאים': 'Findings',
+  'ממשק נייבי-פחם שמבליט את עמודי הספר הלבנים': 'A navy-charcoal interface that makes the white book pages pop',
+  'מנגנון הצבת הערות (גוף תחילה / ישן)': 'Notes placement mechanism (body-first / legacy)',
+  'מנוע: עמל…': 'Engine: working…',
+  'מנוע: פנוי': 'Engine: idle',
+  'מנוע: שגיאה': 'Engine: error',
+  'מניית עמודי הערות־סיום': 'Count endnote pages in numbering',
+  'מנע אלמנות בסוף עמוד': 'Prevent widows at bottom of page',
+  'מנע אלמנות בראש עמוד': 'Prevent widows at top of page',
+  'מנע יתומים בסוף עמוד': 'Prevent orphans at bottom of page',
+  'מנע יתומים בראש עמוד': 'Prevent orphans at top of page',
+  'מסגרת ברורה': 'Clear frame',
+  'מסגרת מספר עמוד': 'Page number frame',
+  'מסגרת שקטה': 'Quiet frame',
+  'מסלול המנוע (trace)': 'Engine trace',
+  'מספור שורות תוכן כללי': 'Count TOC lines in general numbering',
+  'מספור שורות תוכן מפורט': 'Count TOC lines in detailed numbering',
+  'מספר טורי הערות שוליים': 'Footnote columns',
+  'מספר טורי הערות־סיום': 'Endnote columns',
+  'מספר עברי לא תקין': 'Invalid Hebrew number',
+  'מספר שורות מזערי לפסקה עם חלון': 'Minimum paragraph lines for a window',
+  'מעבר למצב בהיר': 'Switch to light mode',
+  'מעבר למצב כהה': 'Switch to dark mode',
+  'מעקב לפי פרק': 'Per-chapter tracking',
+  'מעקב ממצאים לפי פרק': 'Findings tracking per chapter',
+  'מפריד מעוצב': 'Designed divider',
+  'מפרידי כותרות H3–H6': 'H3–H6 heading dividers',
+  'מפת שבירות עמודים (⏎ — לתצוגה בלבד, לעולם לא מיוצא)': 'Page-break map (⏎ — display only, never exported)',
+  'מפת שבירת עמודים': 'Page-break map',
+  'מקוטע': 'Segmented',
+  'מקום ושנת הוצאה (שער)': 'Place and year of publication (title page)',
+  'מקור «מנוע» — מה-ledger (עמודי מתכנן; עשויים לחרוק מעט מהאינדקס הסופי אחרי הכנסת שערים ותוכן-עניינים). מקור «פלט» — ניתוח עצמאי של הפלט הסופי (אינדקסים מדויקים).': '“Engine” source — from the ledger (planner pages; may drift slightly from the final index after gates and TOC are inserted). “Output” source — independent analysis of the final output (exact indices).',
+  'מראה': 'Custom look',
+  'מראה — התאמת מראה הממשק (צבעים, גופנים, צפיפות, פריסה ועוד)': 'Appearance — customize the interface look (colors, fonts, density, layout and more)',
+  'מרווח': 'Spacious',
+  'מרווח בין בלוקים (%)': 'Gap between blocks (%)',
+  'מרווח בין טורים (%)': 'Gutter between columns (%)',
+  'מרוכז לפי «השהיית שינויים קלים» (ברירת מחדל 350ms); רינדור בלבד — בלי הרצת מנוע; תקציב ≤ 2 שניות.': 'Debounced per “light-change debounce” (default 350ms); re-render only — no engine run; budget ≤ 2 seconds.',
+  'מרחק עליון H2 (px)': 'H2 top offset (px)',
+  'משתנה': 'changed',
+  'מתג החלקה': 'Toggle switch',
+  'מתקדם/מנוע': 'Advanced / engine',
+  'נגללת': 'Scrolls',
+  'נטענו {added} גופני מערכת (דולגו {skipped} כפולים/קיימים, {failed} נדחו — רישוי/פורמט). הרשימה המלאה בבוררי הגופנים.': '{added} system fonts loaded ({skipped} duplicates/already-present skipped, {failed} rejected — licensing/format). The full list is in the font pickers.',
+  'נטענו אוטומטית {added} גופני מערכת (דולגו {skipped}, נדחו {failed} — רישוי/פורמט). כולם זמינים בבוררי הגופנים.': '{added} system fonts loaded automatically ({skipped} skipped, {failed} rejected — licensing/format). All are available in the font pickers.',
+  'ניווט עמודים': 'Page navigation',
+  'נייבי-פחם עמוק (שולחן אור)': 'Deep navy-charcoal (light table)',
+  'ניקוי העורך': 'Clear the editor',
+  'נקה': 'Clear',
+  'נקה — ניקוי העורך': 'Clear — empty the editor',
+  'נקודה + טקסט': 'Dot + text',
+  'נקי, חד, מונוכרומטי עם הדגשת מותג ממוקדת': 'Clean, sharp, monochrome with a focused brand accent',
+  'סגור': 'Close',
+  'סגור את חלון ההגדרות וחזור לעורך': 'Close the settings window and return to the editor',
+  'סגור הגדרות מראה': 'Close appearance settings',
+  'סגירה (Escape)': 'Close (Escape)',
+  'סגירת החלון (חזרה לעורך)': 'Close the window (back to the editor)',
+  'סגנון מפריד טורים': 'Column divider style',
+  'סגנון סמן הערה': 'Note marker style',
+  'סגנון ספר (מהמקור):': 'Book style (from the source):',
+  'סוג': 'Type',
+  'סט אישי · {vibe} · {mode} · לוח: {form}': 'Personal set · {vibe} · {mode} · panel: {form}',
+  'סטודיו הייטקי': 'Hi-tech studio',
+  'סטודיו הייטקי מדויק (נקי)': 'Precise hi-tech studio (clean)',
+  'סיבה: {d.reason}': 'Reason: {d.reason}',
+  'סינון חופשי לפי סוג/עמוד/מזהה…': 'Free filter by type/page/id…',
+  'סינון לפי סוג ממצא': 'Filter by finding type',
+  'סינון ממצאים': 'Filter findings',
+  'סינון שלבי מסלול': 'Filter trace stages',
+  'סמן הערה בגוף — כתב עילי': 'Marker in body — superscript',
+  'סמן הערה ככתב-עילי + סוג/גודל מספר': 'Superscript note marker + number type/size',
+  'סף אי־איזון טורים (px)': 'Column imbalance threshold (px)',
+  'סף עמוד דליל (%) — 0 = כבוי': 'Sparse page threshold (%) — 0 = off',
+  'ספריית העיצובים לא נטענה: {err}': 'The design library did not load: {err}',
+  'ספריית העיצובים של המקור — שערים, עיטורים, מפרידים וגופנים': 'The source design library — gates, ornaments, dividers & fonts',
+  'ספריית הפרויקט המקורי: 32 שערים ראשיים, 27 משנה, 27 אחוריים, 302 עיטורי למעלה-למטה, 302 עיטורי צד, 323 מפרידים וערכות סגנון (תלמוד/פרשנות/קונטרס). הגופנים (427 משפחות מוטמעות) נגישים בבוררי הגופנים בפאנלים "טיפוגרפיה" ו"כותרות 0–7". הבחירה נשמרת כהפניית imud: ומופעלת בעימוד.': 'The source project library: 32 main gates, 27 sub, 27 back, 302 top-bottom ornaments, 302 side ornaments, 323 dividers and style sets (Talmud/commentary/pamphlet). The fonts (427 embedded families) are available in the font pickers under “Typography” and “Headings 0–7”. A choice is saved as an imud: reference and activated at typesetting.',
+  'סקאלת סוגריים': 'Parentheses scale',
+  'סרגל כמוסות צף (Floating Dock)': 'Floating capsule dock',
+  'עבור לעמוד': 'Go to page',
+  'עבור לעמוד (לפי מספר עברי או רגיל)': 'Go to page (Hebrew or plain number)',
+  'עדינים': 'Subtle',
+  'עדכן ועמד מחדש — נתיב מיידי בלי השהיה': 'Update & re-typeset — immediate path with no debounce',
+  'עדכן ועמד מחדש — שינויים כבדים ממתינים; לחיצה מריצה עימוד מלא מיידי (בלי debounce)': 'Update & re-typeset — heavy changes pending; clicking runs a full typeset immediately (no debounce)',
+  'עורך': 'Editor',
+  'עורך תיבות שער בתצוגה (גרירה)': 'Title box editor in preview (drag)',
+  'עזרה: {label}': 'Help: {label}',
+  'עיטור סוף פרק': 'Chapter-end ornament',
+  'עיטור סיום פרק': 'Chapter-end ornament',
+  'עיטור סיום פרק (IMUD)': 'Chapter-end ornament (IMUD)',
+  'עיטור עליון (H2)': 'Top ornament (H2)',
+  'עיטור עליון H2 (IMUD)': 'H2 top ornament (IMUD)',
+  'עיטור עליון לסימן H2': 'H2 top ornament',
+  'עיטור צד לכותרת H2': 'H2 side ornament',
+  'עיטור צדדי': 'Side ornament',
+  'עיטור צדדי (IMUD)': 'Side ornament (IMUD)',
+  'עיטור תחתון (H2)': 'Bottom ornament (H2)',
+  'עיטור תחתון H2 (IMUD)': 'H2 bottom ornament (IMUD)',
+  'עיטור תחתון לסימן H2': 'H2 bottom ornament',
+  'עיטורי צד H3': 'H3 side ornaments',
+  'עיטורים וגרפיקה': 'Ornaments & graphics',
+  'עיצוב שער אחורי (ספריית IMUD)': 'Back title page design (IMUD library)',
+  'עיצוב שער משנה (ספריית IMUD)': 'Sub title page design (IMUD library)',
+  'עיצוב שער ראשי (ספריית IMUD)': 'Main title page design (IMUD library)',
+  'עמוד': 'Page',
+  'עמוד 1 מתוך {total}': 'Page 1 of {total}',
+  'עמוד {pageIndex} לא נמצא': 'Page {pageIndex} not found',
+  'עמוד {pageIndex} לא נמצא ב-PageModel': 'Page {pageIndex} not found in the PageModel',
+  'עמוד {page} ({type}): {reason}': 'Page {page} ({type}): {reason}',
+  'עמוד {page} מתוך {total}': 'Page {page} of {total}',
+  'עמוד ימני — מקור ימין': 'Recto page — right slot source',
+  'עמוד ימני — מקור מרכז': 'Recto page — center slot source',
+  'עמוד ימני — מקור שמאל': 'Recto page — left slot source',
+  'עמוד ימני — סלוט ימין — גודל (pt)': 'Recto page — right slot — size (pt)',
+  'עמוד ימני — סלוט ימין — גופן': 'Recto page — right slot — font',
+  'עמוד ימני — סלוט ימין — טקסט מותאם': 'Recto page — right slot — custom text',
+  'עמוד ימני — סלוט ימין — יישור': 'Recto page — right slot — alignment',
+  'עמוד ימני — סלוט ימין — צבע': 'Recto page — right slot — color',
+  'עמוד ימני — סלוט ימין — רוחב (%)': 'Recto page — right slot — width (%)',
+  'עמוד ימני — סלוט מרכז — גודל (pt)': 'Recto page — center slot — size (pt)',
+  'עמוד ימני — סלוט מרכז — גופן': 'Recto page — center slot — font',
+  'עמוד ימני — סלוט מרכז — טקסט מותאם': 'Recto page — center slot — custom text',
+  'עמוד ימני — סלוט מרכז — יישור': 'Recto page — center slot — alignment',
+  'עמוד ימני — סלוט מרכז — צבע': 'Recto page — center slot — color',
+  'עמוד ימני — סלוט מרכז — רוחב (%)': 'Recto page — center slot — width (%)',
+  'עמוד ימני — סלוט שמאל — גודל (pt)': 'Recto page — left slot — size (pt)',
+  'עמוד ימני — סלוט שמאל — גופן': 'Recto page — left slot — font',
+  'עמוד ימני — סלוט שמאל — טקסט מותאם': 'Recto page — left slot — custom text',
+  'עמוד ימני — סלוט שמאל — יישור': 'Recto page — left slot — alignment',
+  'עמוד ימני — סלוט שמאל — צבע': 'Recto page — left slot — color',
+  'עמוד ימני — סלוט שמאל — רוחב (%)': 'Recto page — left slot — width (%)',
+  'עמוד שמאלי זהה לימני': 'Verso head identical to recto',
+  'עמוד שמאלי — מקור ימין': 'Verso page — right slot source',
+  'עמוד שמאלי — מקור מרכז': 'Verso page — center slot source',
+  'עמוד שמאלי — מקור שמאל': 'Verso page — left slot source',
+  'עמוד שמאלי — סלוט ימין — גודל (pt)': 'Verso page — right slot — size (pt)',
+  'עמוד שמאלי — סלוט ימין — גופן': 'Verso page — right slot — font',
+  'עמוד שמאלי — סלוט ימין — טקסט מותאם': 'Verso page — right slot — custom text',
+  'עמוד שמאלי — סלוט ימין — יישור': 'Verso page — right slot — alignment',
+  'עמוד שמאלי — סלוט ימין — צבע': 'Verso page — right slot — color',
+  'עמוד שמאלי — סלוט ימין — רוחב (%)': 'Verso page — right slot — width (%)',
+  'עמוד שמאלי — סלוט מרכז — גודל (pt)': 'Verso page — center slot — size (pt)',
+  'עמוד שמאלי — סלוט מרכז — גופן': 'Verso page — center slot — font',
+  'עמוד שמאלי — סלוט מרכז — טקסט מותאם': 'Verso page — center slot — custom text',
+  'עמוד שמאלי — סלוט מרכז — יישור': 'Verso page — center slot — alignment',
+  'עמוד שמאלי — סלוט מרכז — צבע': 'Verso page — center slot — color',
+  'עמוד שמאלי — סלוט מרכז — רוחב (%)': 'Verso page — center slot — width (%)',
+  'עמוד שמאלי — סלוט שמאל — גודל (pt)': 'Verso page — left slot — size (pt)',
+  'עמוד שמאלי — סלוט שמאל — גופן': 'Verso page — left slot — font',
+  'עמוד שמאלי — סלוט שמאל — טקסט מותאם': 'Verso page — left slot — custom text',
+  'עמוד שמאלי — סלוט שמאל — יישור': 'Verso page — left slot — alignment',
+  'עמוד שמאלי — סלוט שמאל — צבע': 'Verso page — left slot — color',
+  'עמוד שמאלי — סלוט שמאל — רוחב (%)': 'Verso page — left slot — width (%)',
+  'עמוד תחילת התצוגה (סוד)': 'Folio display start page (internal)',
+  'עמודים ריקים — הצגת מספר העמוד (כשנספרים)': 'Blank pages — show folio (when counted)',
+  'עמודים ריקים — נספרים במספור': 'Blank pages — counted in numbering',
+  'ערך התחלתי של מספור': 'Numbering initial value',
+  'ערכה לא מוכרת: {name}': 'Unknown set: {name}',
+  'ערכות נושא, שערים ורקעים': 'Theme sets, title pages & backgrounds',
+  'ערכות עיצוב מוכנות (לחיצה אחת)': 'Ready-made design sets (one click)',
+  'ערכת «{name}» הוחלה — {report.mapped} הגדרות מופו, {report.uiState} ערכי UI נשמרו.': 'Set “{name}” applied — {report.mapped} settings mapped, {report.uiState} UI values preserved.',
+  'ערכת השערים {n} הוחלה{note}. ⚡ לעימוד.': 'Gate set {n} applied{note}. ⚡ to typeset.',
+  'ערכת נושא פעילה': 'Active theme set',
+  'ערכת שערים בעלייה (מספר; 0 = בלי)': 'Boot title-page set (number; 0 = none)',
+  'פאנלים בעלייה (מקופלים / פתוחים)': 'Settings panels on startup (collapsed / open)',
+  'פועל': 'Working',
+  'פורמט גופן לא מזוהה (sfnt/TrueType בלבד)': 'Unrecognized font format (sfnt/TrueType only)',
+  'פיצול שם הספר בין העמודים (חצי בכל צד)': 'Split book title across pages (half on each side)',
+  'פירוט {structuralReasons.length} עמודים פטורים מבדיקת זרימת גוף': 'Detail of {structuralReasons.length} pages exempt from body-flow checking',
+  'פס + ידית אחיזה': 'Bar + grip handle',
+  'פס IDE': 'IDE strip',
+  'פס כלים דק': 'Slim toolbar',
+  'פס קומפקטי': 'Compact strip',
+  'פסטל רך': 'Soft pastel',
+  'פעיל': 'on',
+  'פעיל: {bundle.styles.length} סגנונות · {bundle.pages.length} עמודים · {bundle.images.length} תמונות': 'Active: {bundle.styles.length} styles · {bundle.pages.length} pages · {bundle.images.length} images',
+  'פעימה עדינה': 'Gentle pulse',
+  'פרופיל טווחי איזון (AQ)': 'Balancing ranges profile (AQ)',
+  'פרטי מהדורא (שער)': 'Edition details (title page)',
+  'פרטים': 'Details',
+  'פתח פרויקט — פתיחת חבילת ZIP שיוצאה מהאפליקציה: משוחזרים המסמך, ההגדרות, ההרחבות, הערכה ותמונות המסמך': 'Open project — open a ZIP bundle exported from the app: the document, settings, extensions, set and document images are restored',
+  'פתיחה — מקור ימין': 'Opening pages — right slot source',
+  'פתיחה — מקור מרכז': 'Opening pages — center slot source',
+  'פתיחה — מקור שמאל': 'Opening pages — left slot source',
+  'פתיחת IndexedDB נכשלה': 'Opening IndexedDB failed',
+  'פתיחת העורך (ריק / מסמך לדוגמה)': 'Editor startup (empty / sample document)',
+  'פתיחת הפרויקט נכשלה: {err}': 'Opening the project failed: {err}',
+  'פתיחת הפרויקט נכשלה: החבילה אינה מוכרת.': 'Opening the project failed: the bundle is not recognized.',
+  'פתיחת הפרויקט נכשלה: הקובץ ריק': 'Opening the project failed: the file is empty',
+  'פתיחת הפרויקט נכשלה: שגיאה פנימית ({err}).': 'Opening the project failed: internal error ({err}).',
+  'פתיחת פרויקט ZIP': 'Open project ZIP',
+  'צבע גוף הטקסט': 'Body text color',
+  'צבע גוף הערת־צד': 'Side-note body color',
+  'צבע גוף הערת־שוליים': 'Footnote body color',
+  'צבע דיבור־המתחיל': 'Opening quote color',
+  'צבע מילה ראשונה': 'First word color',
+  'צבע מספר העמוד': 'Page number color',
+  'צבע רקע העמוד': 'Page background color',
+  'צד-לצד': 'Side by side',
+  'צילומי-מצב בנקודות הביקורת (אבחון סיבתי)': 'Stage snapshots at checkpoints (causal diagnostics)',
+  'צל נייר עשיר': 'Rich paper shadow',
+  'צל נקי מינימלי': 'Clean minimal shadow',
+  'קבוע (דטרמיניסטי)': 'fixed (deterministic)',
+  'קבוצות ההגדרות — טור סמלים': 'Setting groups — icon rail',
+  'קבוצת הגדרות: {label}': 'Setting group: {label}',
+  'קו בינוני': 'Medium stroke',
+  'קו דק': 'Thin stroke',
+  'קו דקיק': 'Hairline',
+  'קו הפרדה בכותרת עליונה': 'Separator line under the running head',
+  'קו הפרדה של סרגל הערות': 'Footnote bar separator rule',
+  'קו מפריד בשער משנה': 'Sub title page divider line',
+  'קו מפריד בשער ראשי': 'Main title page divider line',
+  'קו תחתון': 'Underline',
+  'קובץ ריק או קצר מדי': 'The file is empty or too short',
+  'קומפקטי': 'Compact',
+  'קומפקטי ': 'Compact',
+  'קומפקטי, ניטרלי ותכליתי לעבודה ממושכת': 'Compact, neutral and functional for long work sessions',
+  'קטיעת העימוד הרץ — המנוע יופעל מחדש אוטומטית בפעולה הבאה': 'Aborting the running typeset — the engine restarts automatically on the next action',
+  'קידומת הערת סיום (ריק = ביטול)': 'Endnote line prefix (empty = disabled)',
+  'קיימים שינויים שלא הוחלו — הפעילו עימוד (⚡) לפני ייצוא': 'There are unapplied changes — run a typeset (⚡) before exporting',
+  'קישורי סמן הערה ↔ ההערה ב-PDF': 'Marker ↔ note links in PDF',
+  'קליטת הגופן נכשלה: {err}': 'Importing the font failed: {err}',
+  'קלים (רינדור בקרוב)': 'Light (re-rendering soon)',
+  'קפיצה לעמוד לפי מספר עברי': 'Jump to page by Hebrew number',
+  'קר-מודרני': 'Cool-modern',
+  'רגיל': 'Regular',
+  'רוחב': 'Width',
+  'רוחב טור (%)': 'Column width (%)',
+  'רוחב מזערי לשורת־שדון (%)': 'Minimum width for a runt line (%)',
+  'רוחב מלא': 'Full width',
+  'רוחב עיטור סוף פרק (em)': 'Chapter-end ornament width (em)',
+  'ריבוע V חד': 'Sharp check square',
+  'ריק': 'empty',
+  'ריק (ירושה)': 'empty (inherit)',
+  'רישום הגופן «{family}» במנוע נכשל{msg} — המדידה תיפול לטבלה.': 'Registering font “{family}” in the engine failed{msg} — measurement will fall back to tables.',
+  'רך (11px)': 'Soft (11px)',
+  'רמת תוכן 1 — הצגה': 'TOC level 1 — show',
+  'רמת תוכן 1 — שורה משורטטת (inline)': 'TOC level 1 — inline entry (dotted line)',
+  'רמת תוכן 2 — הצגה': 'TOC level 2 — show',
+  'רמת תוכן 2 — שורה משורטטת (inline)': 'TOC level 2 — inline entry (dotted line)',
+  'רמת תוכן 3 — הצגה': 'TOC level 3 — show',
+  'רמת תוכן 3 — שורה משורטטת (inline)': 'TOC level 3 — inline entry (dotted line)',
+  'רמת תוכן 4 — הצגה': 'TOC level 4 — show',
+  'רמת תוכן 4 — שורה משורטטת (inline)': 'TOC level 4 — inline entry (dotted line)',
+  'רמת תוכן 5 — הצגה': 'TOC level 5 — show',
+  'רמת תוכן 5 — שורה משורטטת (inline)': 'TOC level 5 — inline entry (dotted line)',
+  'רמת תוכן 6 — הצגה': 'TOC level 6 — show',
+  'רמת תוכן 6 — שורה משורטטת (inline)': 'TOC level 6 — inline entry (dotted line)',
+  'רמת תיעוד מסלול (trace)': 'Trace logging level',
+  'רנדומלי (טקסט חדש)': 'random (fresh text)',
+  'רענן': 'Refresh',
+  'רקע טקסט רגיל — אטימות %': 'Text page background — opacity %',
+  'רקע טקסט רגיל — מצב': 'Text page background — mode',
+  'רקע טקסט רגיל — נכס (תמונה/מרקם)': 'Text page background — asset (image/texture)',
+  'רקע טקסט רגיל — צבע': 'Text page background — color',
+  'רקע פתיחת H0 — אטימות %': 'H0 foreword opening — opacity %',
+  'רקע פתיחת H0 — מצב': 'H0 foreword opening — background mode',
+  'רקע פתיחת H0 — נכס (תמונה/מרקם)': 'H0 foreword opening — background asset',
+  'רקע פתיחת H0 — צבע': 'H0 foreword opening — background color',
+  'רקע פתיחת H2 — אטימות %': 'H2 opening — opacity %',
+  'רקע פתיחת H2 — מצב': 'H2 opening — background mode',
+  'רקע פתיחת H2 — נכס (תמונה/מרקם)': 'H2 opening — background asset',
+  'רקע פתיחת H2 — צבע': 'H2 opening — background color',
+  'רקע תוכן — אחרון — אטימות %': 'TOC background — last page — opacity %',
+  'רקע תוכן — אחרון — מצב': 'TOC background — last page — mode',
+  'רקע תוכן — אחרון — נכס (תמונה/מרקם)': 'TOC background — last page — asset',
+  'רקע תוכן — אחרון — צבע': 'TOC background — last page — color',
+  'רקע תוכן — ראשון — אטימות %': 'TOC background — first page — opacity %',
+  'רקע תוכן — ראשון — מצב': 'TOC background — first page — mode',
+  'רקע תוכן — ראשון — נכס (תמונה/מרקם)': 'TOC background — first page — asset',
+  'רקע תוכן — ראשון — צבע': 'TOC background — first page — color',
+  'רקע תוכן — רגיל — אטימות %': 'TOC background — regular pages — opacity %',
+  'רקע תוכן — רגיל — מצב': 'TOC background — regular pages — mode',
+  'רקע תוכן — רגיל — נכס (תמונה/מרקם)': 'TOC background — regular pages — asset',
+  'רקע תוכן — רגיל — צבע': 'TOC background — regular pages — color',
+  'רקעי SVG של העמוד נתמכים (דרך רסטר); קובץ SVG כתמונה inline אינו נתמך.': 'Page SVG backgrounds are supported (via raster); an SVG file as an inline image is not.',
+  'רשימת Inspector': 'Inspector list',
+  'רשת העמוד ומספור': 'Page grid & numbering',
+  'שארית סופית מותרת כנפילה': 'Terminal residual allowed as fallback',
+  'שבירת עמוד — מיקום תצוגה בלבד (לא חלק מהטקסט)': 'Page break — display position only (not part of the text)',
+  'שגיאה: {d.error}': 'Error: {d.error}',
+  'שגיאת פרופיל — אין מודל עמוד': 'Profile error — no page model',
+  'שולחן אור כהה': 'Dark light table',
+  'שולי תפירה (px)': 'Binding offset (px)',
+  'שוליים עליונים (px)': 'Top margins (px)',
+  'שוליים צדדיים (%)': 'Side margins (%)',
+  'שוליים תחתונים (px)': 'Bottom margins (px)',
+  'שומר נתק: כבוי': 'Offline guard: off',
+  'שומר נתק: פעיל': 'Offline guard: on',
+  'שומר נתק־מהרשת (exit 7)': 'Offline guard (exit 7)',
+  'שורה אחת': 'Single row',
+  'שורה אחת אוורירית': 'One airy row',
+  'שורות ה-band שומרות את תיבותיהן גם בהמשך עמוד; דחיקת ה-band השלם לעמוד הבא — עתידית.': 'Band rows keep their boxes onto the next page; pushing the whole band to the next page — future work.',
+  'שטוח וחד': 'Flat & sharp',
+  'שטח מלא': 'Full-bleed area',
+  'שילוב': 'Hybrid',
+  'שילוב (Heebo כותרות + Assistant שדות)': 'Mixed (Heebo headings + Assistant fields)',
+  'שילוב (בר מותג חמים + פאנלים נקיים)': 'Hybrid (warm brand bar + clean panels)',
+  'שימור ✓': 'Preservation ✓',
+  'שינוי חלוקת האזורים — גרירה או חצים': 'Resize the areas — drag or arrow keys',
+  'שינוי כבד — כפתור ⚡ «עדכן ועמד מחדש»': 'Heavy change — the ⚡ “Update & re-typeset” button',
+  'שינוי קל — רינדור מחדש אוטומטי (מרוכז)': 'Light change — automatic re-render (debounced)',
+  'שינויים ממתינים: {parts}': 'Pending changes: {parts}',
+  'שכבות רכות': 'Soft layers',
+  'שלי': 'Mine',
+  'שם המחבר (שער)': 'Author name (title page)',
+  'שם הסט החדש (למשל: סט מגיה)…': 'New set name (e.g. Proofreader set)…',
+  'שם לסט האישי החדש': 'Name for the new personal set',
+  'שמור': 'Save',
+  'שמור את המראה הנוכחי כסט אישי חדש': 'Save the current look as a new personal set',
+  'שמור כסט חדש': 'Save as new set',
+  'שמור תבנית הגדרות': 'Save settings template',
+  'שמור תבנית — הורדת כל ההגדרות הנוכחיות כקובץ JSON': 'Save template — download all current settings as a JSON file',
+  'שמירת הגופן «{family}» ב-IndexedDB נכשלה — הוא יישמר להפעלה זו בלבד.': 'Saving font “{family}” to IndexedDB failed — it will persist for this session only.',
+  'שמירת ההגדרות בדפדפן נכשלה — ההגדרות לא ישוחזרו לאחר ריענון.': 'Saving settings to the browser failed — they will not be restored after a refresh.',
+  'שמנת, כחול-דיו וזהב בהרמוניה עם הלוגו': 'Cream, ink blue and gold in harmony with the logo',
+  'שני הצדדים בהירים': 'Both sides light',
+  'שני טורים': 'Two columns',
+  'שער אחורי': 'Back gate',
+  'שער אחורי מופעל': 'Back title page enabled',
+  'שער אחורי — גופן הטקסט': 'Back title page — text font',
+  'שער אחורי — הצגת מספר העמוד (כשנספר)': 'Back title page — show folio (when counted)',
+  'שער אחורי — נספר במספור': 'Back title page — counted in numbering',
+  'שער אחורי — צבע הטקסט': 'Back title page — text color',
+  'שער משנה': 'Sub gate',
+  'שער משנה — הצגת מספר העמוד (כשנספר)': 'Sub title page — show folio (when counted)',
+  'שער משנה — נספר במספור': 'Sub title page — counted in numbering',
+  'שער ראשי': 'Main gate',
+  'שער ראשי מופעל (כמקור)': 'Main title page enabled (as in source)',
+  'שער ראשי — הצגת מספר העמוד (כשנספר)': 'Main title page — show folio (when counted)',
+  'שער ראשי — נספר במספור': 'Main title page — counted in numbering',
+  'שער — גודל התיאור (pt)': 'Title page — description size (pt)',
+  'שער — גודל כותרת הספר (pt)': 'Title page — book title size (pt)',
+  'שער — גודל כותרת־משנה (pt)': 'Title page — subtitle size (pt)',
+  'שער — גודל מקום ושנה (pt)': 'Title page — place & year size (pt)',
+  'שער — גודל פרטי מהדורא (pt)': 'Title page — edition details size (pt)',
+  'שער — גודל שם המחבר (pt)': 'Title page — author name size (pt)',
+  'שער — גופן התיאור': 'Title page — description font',
+  'שער — גופן כותרת הספר': 'Title page — book title font',
+  'שער — גופן כותרת־משנה': 'Title page — subtitle font',
+  'שער — גופן מקום ושנה': 'Title page — place & year font',
+  'שער — גופן פרטי מהדורא': 'Title page — edition details font',
+  'שער — גופן שם המחבר': 'Title page — author name font',
+  'שער — צבע התיאור': 'Title page — description color',
+  'שער — צבע כותרת הספר': 'Title page — book title color',
+  'שער — צבע כותרת־משנה': 'Title page — subtitle color',
+  'שער — צבע מקום ושנה': 'Title page — place & year color',
+  'שער — צבע פרטי מהדורא': 'Title page — edition details color',
+  'שער — צבע שם המחבר': 'Title page — author name color',
+  'שער־משנה לכל חלק (כמקור)': 'Sub title page for every part (as in source)',
+  'שפה / Language': 'Language / שפה',
+  'שפת הממשק / Interface language': 'Interface language / שפת הממשק',
+  'שקט רגיל / מתעורר בצבע חד בהמתנה': 'Quiet at rest / wakes in a sharp color while waiting',
+  'שקט תמיד': 'Always quiet',
+  'שקטים': 'Quiet',
+  'שקיעת רקע מהשוליים (מ״מ)': 'Background inset from margins (mm)',
+  'תבנית כותרות עליונות': 'Running heads preset',
+  'תבנית מספור עמודים': 'Page numbering format',
+  'תגיות פסטל': 'Pastel badges',
+  'תו שאף גופן רשום אינו מכסה': 'A glyph no registered font covers',
+  'תוויחים: {t.length} · מילים: {words} · שורות: {lines} · פסקאות: {paras}': 'Chars: {t.length} · words: {words} · lines: {lines} · paragraphs: {paras}',
+  'תווים: {t.length} · מילים: {words} · שורות: {lines} · פסקאות: {paras}': 'Chars: {t.length} · words: {words} · lines: {lines} · paragraphs: {paras}',
+  'תווית מעל פקד': 'Label above control',
+  'תוחם סגירת הערת שוליים': 'Footnote closing delimiter',
+  'תוחם פתיחת הערת שוליים': 'Footnote opening delimiter',
+  'תוכן העניינים': 'Table of contents',
+  'תוכן כללי — רמה 1 — גודל שורה (pt)': 'General TOC — level 1 — line size (pt)',
+  'תוכן כללי — רמה 1 — גופן שורה (ריק = גופן הכותרת)': 'General TOC — level 1 — line font (empty = heading font)',
+  'תוכן כללי — רמה 2 — גודל שורה (pt)': 'General TOC — level 2 — line size (pt)',
+  'תוכן כללי — רמה 2 — גופן שורה (ריק = גופן הכותרת)': 'General TOC — level 2 — line font (empty = heading font)',
+  'תוכן כללי — רמה 3 — גודל שורה (pt)': 'General TOC — level 3 — line size (pt)',
+  'תוכן כללי — רמה 3 — גופן שורה (ריק = גופן הכותרת)': 'General TOC — level 3 — line font (empty = heading font)',
+  'תוכן כללי — רמה 4 — גודל שורה (pt)': 'General TOC — level 4 — line size (pt)',
+  'תוכן כללי — רמה 4 — גופן שורה (ריק = גופן הכותרת)': 'General TOC — level 4 — line font (empty = heading font)',
+  'תוכן כללי — רמה 5 — גודל שורה (pt)': 'General TOC — level 5 — line size (pt)',
+  'תוכן כללי — רמה 5 — גופן שורה (ריק = גופן הכותרת)': 'General TOC — level 5 — line font (empty = heading font)',
+  'תוכן כללי — רמה 6 — גודל שורה (pt)': 'General TOC — level 6 — line size (pt)',
+  'תוכן כללי — רמה 6 — גופן שורה (ריק = גופן הכותרת)': 'General TOC — level 6 — line font (empty = heading font)',
+  'תוכן מפורט — רמה 2 — גודל שורה (pt)': 'Detailed TOC — level 2 — line size (pt)',
+  'תוכן מפורט — רמה 2 — גופן שורה (ריק = גופן הכותרת)': 'Detailed TOC — level 2 — line font (empty = heading font)',
+  'תוכן מפורט — רמה 3 — גודל שורה (pt)': 'Detailed TOC — level 3 — line size (pt)',
+  'תוכן מפורט — רמה 3 — גופן שורה (ריק = גופן הכותרת)': 'Detailed TOC — level 3 — line font (empty = heading font)',
+  'תוכן מפורט — רמה 4 — גודל שורה (pt)': 'Detailed TOC — level 4 — line size (pt)',
+  'תוכן מפורט — רמה 4 — גופן שורה (ריק = גופן הכותרת)': 'Detailed TOC — level 4 — line font (empty = heading font)',
+  'תוכן מפורט — רמה 5 — גודל שורה (pt)': 'Detailed TOC — level 5 — line size (pt)',
+  'תוכן מפורט — רמה 5 — גופן שורה (ריק = גופן הכותרת)': 'Detailed TOC — level 5 — line font (empty = heading font)',
+  'תוכן מפורט — רמה 6 — גודל שורה (pt)': 'Detailed TOC — level 6 — line size (pt)',
+  'תוכן מפורט — רמה 6 — גופן שורה (ריק = גופן הכותרת)': 'Detailed TOC — level 6 — line font (empty = heading font)',
+  'תוכן עניינים — התחלה בעמוד אי-זוגי': 'Table of contents — start on an odd page',
+  'תוכן עניינים — נספר במספור': 'Table of contents — counted in numbering',
+  'תוכן־עניינים כללי מופעל': 'General table of contents enabled',
+  'תוכן־עניינים מפורט מופעל': 'Detailed table of contents enabled',
+  'תחנת דפוס': 'Print station',
+  'תחנת עבודה לדפוס (ניטרלי)': 'Print workstation (neutral)',
+  'תיאור (שער — נושא מפורט)': 'Description (title page — detailed subject)',
+  'תיבת השער — גרר להזזה, ידיות לשינוי גודל': 'Title box — drag to move, handles to resize',
+  'תיקייה': 'Folder',
+  'תמונות DOCX חריגות': 'Exotic DOCX images',
+  'תמונות בהערות-צד/סיום': 'Images in side/end notes',
+  'תמונות: {n} נטענו': 'Images: {n} loaded',
+  'תמונת רקע': 'Background image',
+  'תמונת שער משנה': 'Sub title page image',
+  'תמונת שער ראשי': 'Main title page image',
+  'תצוגה': 'Preview',
+  'תצוגה בלבד (FontFace של הדפדפן); המדידה נופלת בשקיפות לטבלה המכוילת.': 'Display only (the browser’s FontFace); measurement falls back transparently to the calibrated table.',
+  'תצוגה דו-עמודית (spread)': 'Two-page spread view',
+  'תצוגה וזום': 'View & zoom',
+  'תצוגה כהה': 'Dark preview',
+  'תצוגה מקדימה של העמודים': 'Page preview',
+  'תצוגת גיליון בעמודי תוכן כלליים': 'Show folio on general TOC pages',
+  'תצוגת גיליון בעמודי תוכן מפורטים': 'Show folio on detailed TOC pages',
+  'תצוגת כפולה — ספר פתוח (לחץ לעמודים בודדים)': 'Spread view — open book (click for single pages)',
+  'תצוגת כפולה — ספר פתוח, אי-זוגיים משמאל': 'Spread view — open book, odd pages on the left',
+  'תקציר לשיתוף': 'Shareable summary',
+  'תקציר קריא של החבילה הפעילה': 'A readable summary of the active bundle',
+  'תקרת גובה סרגל הערות (px)': 'Footnote bar max height (px)',
+  '‏Local Font Access אינו זמין בדפדפן זה (‏Chrome, בהרשאה).': 'Local Font Access is unavailable in this browser (Chrome, with permission).',
+  '— ברירת המחדל המלאה —': '— the full default —',
+  '— ללא —': '— none —',
+  '⏎ → עמוד {page}{word}': '⏎ → page {page}{word}',
+};
+
+module.exports = EN;
+
+};
 __modules["src/ui/app-shell.js"] = function (require, module, exports) {
 // src/ui/app-shell.js — מעטפת האפליקציה (S10.1: לשוניות, ⚡, רינדור־קל, סנכרונים)
 'use strict';
 
+const i18n = require('./i18n'); // **D-193:** תרגום ממשק
 /**
  * ארבע לשוניות (REQ-UI-01): עורך / הגדרות / בדיקה / תצוגה.
  *
@@ -971,15 +2079,15 @@ function createApp(doc, opts = {}) {
       const name = file && file.name ? file.name : '';
       const m = /\.(png|jpe?g)$/i.exec(name);
       if (!m) {
-        status.setNotice('הוספת תמונה נכשלה: פורמט נתמך הוא PNG או JPG/JPEG בלבד');
+        status.setNotice(i18n.t('הוספת תמונה נכשלה: פורמט נתמך הוא PNG או JPG/JPEG בלבד'));
         return;
       }
       const bytes = new Uint8Array(await file.arrayBuffer());
-      if (!bytes.length) { status.setNotice('הוספת תמונה נכשלה: הקובץ ריק'); return; }
+      if (!bytes.length) { status.setNotice(i18n.t('הוספת תמונה נכשלה: הקובץ ריק')); return; }
       const resourcePath = uniqueImageResourcePath(name);
       // **F-04:** שער הקבלה (פורמט לפי תוכן, ממדים, סך הבתים) — לפני הרישום
       const adm = admitDocumentImage(resourcePath, bytes, documentAssetBytesTotal());
-      if (!adm.ok) { status.setNotice(`הוספת תמונה נכשלה: ${adm.reason}.`); return; }
+      if (!adm.ok) { status.setNotice(i18n.tF('הוספת תמונה נכשלה: {adm.reason}.', { 'adm.reason': adm.reason })); return; }
       const added = docAssetResolver.addBytes(resourcePath, bytes);
       if (!added || added.ok === false) {
         status.setNotice('הוספת תמונה נכשלה: ' + (added && added.message ? added.message : 'נכס לא חוקי'));
@@ -988,7 +2096,7 @@ function createApp(doc, opts = {}) {
       docAssetBytes.set(resourcePath, bytes);
       editor.insertAtCursor(`#${resourcePath}.c50#`);
       text = editor.getText();
-      status.setNotice(`התמונה נוספה: ${resourcePath} (${(bytes.length / 1024).toFixed(1)}KB) — ממורכזת ברוחב 50%. תחביר: #נתיב.50# = inline ברוחב 50%; #נתיב.r80# = צף 80% ימין; #נתיב.l30# = צף 30% שמאל; #נתיב# = inline בגודל טבעי; .l/.c/.r = צד, המספר = % מרוחב הטור`);
+      status.setNotice(i18n.tF('התמונה נוספה: {path} ({kb}KB) — ממורכזת ברוחב 50%. תחביר: #נתיב.50# = inline ברוחב 50%; #נתיב.r80# = צף 80% ימין; #נתיב.l30# = צף 30% שמאל; #נתיב# = inline בגודל טבעי; .l/.c/.r = צד, המספר = % מרוחב הטור', { path: resourcePath, kb: (bytes.length / 1024).toFixed(1) }));
       onDocumentAction('insert-text', text); // נתיב מסמך מפורש — עימוד מידי
     } catch (e) {
       status.setNotice('הוספת תמונה נכשלה: ' + (e && e.message ? e.message : String(e)));
@@ -1028,7 +2136,7 @@ function createApp(doc, opts = {}) {
   /** **F-04:** תקציר עברי לתמונות שנדחו — ההודעה המלאה של הראשונה + מספר השאר. */
   function rejectedImagesNote(rejected) {
     if (!rejected || !rejected.length) return '';
-    return ` · ${rejected[0].message}${rejected.length > 1 ? ` (ועוד ${rejected.length - 1} תמונות לא נטענו)` : ''}`;
+    return ` · ${rejected[0].message}${rejected.length > 1 ? i18n.tF(' (ועוד {n} תמונות לא נטענו)', { n: rejected.length - 1 }) : ''}`;
   }
 
   /**
@@ -1044,12 +2152,12 @@ function createApp(doc, opts = {}) {
       // **P1 (29.11):** נרמול הגנתי — ArrayBuffer גולמי (קריאות חיצוניות/בדיקות
       // חיות) הופך ל-Uint8Array; המוצר עצמו מעביר Uint8Array מ-pickBinaryFile.
       if (bytes instanceof ArrayBuffer) bytes = new Uint8Array(bytes);
-      if (!bytes || !bytes.length) { status.setNotice('פתיחת הפרויקט נכשלה: הקובץ ריק'); return false; }
+      if (!bytes || !bytes.length) { status.setNotice(i18n.t('פתיחת הפרויקט נכשלה: הקובץ ריק')); return false; }
       status.setEngineState('working', { label: 'פותח פרויקט…' });
       const res = await engine.requestImportProject({ bytes });
       if (!res || res.ok !== true) {
         status.setEngineState('idle');
-        status.setNotice(`${(res && res.message) || 'פתיחת הפרויקט נכשלה: החבילה אינה מוכרת.'} המסמך הנוכחי לא שונה.`);
+        status.setNotice(i18n.tF('{msg} המסמך הנוכחי לא שונה.', { msg: (res && res.message) || i18n.t('פתיחת הפרויקט נכשלה: החבילה אינה מוכרת.') }));
         return false;
       }
       // נכסי התמונה קודם — העימוד שאחרי ההחלה צריך אותם ב-resolver
@@ -1067,30 +2175,30 @@ function createApp(doc, opts = {}) {
       // הרחבות: תוצאת importExtensions מה-Worker — אותה צורה ש-importFromText
       // מזין ל-setBundle; אין קריאת קובץ שנייה.
       if (res.extensions && res.extensions.ok) {
-        extensions.setBundle(res.extensions, `ההרחבות מהפרויקט נטענו${fileName ? ` («${fileName}»)` : ''}.`);
+        extensions.setBundle(res.extensions, i18n.tF('ההרחבות מהפרויקט נטענו{file}.', { file: fileName ? ` («${fileName}»)` : '' }));
       }
       // **F-02 (D-05):** הפניות הגופנים המקומיים של הפרויקט — חסר בדפדפן הזה ⇒ מוצהר
       projectLocalFontRefs = Array.isArray(res.localFonts) ? res.localFonts.slice() : [];
       const missingLocal = projectLocalFontRefs.filter(r => r && r.family && !localFonts.has(r.family)).map(r => `«${r.family}»`);
       const fontNote = missingLocal.length
-        ? ` · גופנים מקומיים שאינם מותקנים בדפדפן זה: ${missingLocal.join(', ')} — יוצגו בגופן חלופי עד שיתווספו (הגדרות ← גופנים מקומיים)`
+        ? i18n.tF(' · גופנים מקומיים שאינם מותקנים בדפדפן זה: {list} — יוצגו בגופן חלופי עד שיתווספו (הגדרות ← גופנים מקומיים)', { list: missingLocal.join(', ') })
         : '';
       // מסמך — נתיב מפורש
       text = String(res.text != null ? res.text : '');
       editor.setText(text);
       const assetNote = assetsRes.registered
-        ? ` · תמונות: ${assetsRes.registered} נטענו${assetsRes.skipped.length ? `, ${assetsRes.skipped.length} דולגו` : ''}`
-        : (assetsRes.skipped.length ? ` · תמונות: ${assetsRes.skipped.length} דולגו` : '');
-      const issueNote = (res.assetIssues && res.assetIssues.length) ? ` · אזהרות נכסים: ${res.assetIssues.length}` : '';
+        ? ` · ${i18n.tF('תמונות: {n} נטענו', { n: assetsRes.registered })}${assetsRes.skipped.length ? i18n.tF(', {m} דולגו', { m: assetsRes.skipped.length }) : ''}`
+        : (assetsRes.skipped.length ? i18n.tF(' · תמונות: {assetsRes.skipped.length} דולגו', { 'assetsRes.skipped.length': assetsRes.skipped.length }) : '');
+      const issueNote = (res.assetIssues && res.assetIssues.length) ? i18n.tF(' · אזהרות נכסים: {res.assetIssues.length}', { 'res.assetIssues.length': res.assetIssues.length }) : '';
       // **F-04/F-07:** הרחבות פגומות וערכי הגדרות שהוחזרו לברירת מחדל — מוצהרים, לא שקטים
       const extErr = res.extensions && res.extensions.ok === false
-        ? ` · ההרחבות שבחבילה לא נטענו${res.extensions.errors && res.extensions.errors[0] && res.extensions.errors[0].message ? ` (${res.extensions.errors[0].message})` : ''}`
+        ? ` · ${i18n.t('ההרחבות שבחבילה לא נטענו')}${res.extensions.errors && res.extensions.errors[0] && res.extensions.errors[0].message ? ` (${res.extensions.errors[0].message})` : ''}`
         : '';
       const reverted = Array.isArray(res.issues) ? res.issues.filter(i => i && i.action === 'reverted-to-default') : [];
       const setIssues = reverted.length
-        ? ` · ${reverted.length} ערכי הגדרות לא חוקיים הוחזרו לברירת המחדל (${reverted.slice(0, 3).map(i => i.key).join(', ')}${reverted.length > 3 ? '…' : ''})`
+        ? i18n.tF(' · {n} ערכי הגדרות לא חוקיים הוחזרו לברירת המחדל ({keys})', { n: reverted.length, keys: reverted.slice(0, 3).map(i => i.key).join(', ') + (reverted.length > 3 ? '…' : '') })
         : '';
-      status.setNotice(`הפרויקט נפתח${fileName ? ` («${fileName}»)` : ''}${assetNote}${issueNote}${rejectedImagesNote(assetsRes.rejected)}${extErr}${setIssues}${fontNote} — מעומד כעת.`);
+      status.setNotice(i18n.tF('הפרויקט נפתח{file}{rest} — מעומד כעת.', { file: fileName ? ` («${fileName}»)` : '', rest: assetNote + issueNote + rejectedImagesNote(assetsRes.rejected) + extErr + setIssues + fontNote }));
       onExplicitRetypeset(); // הצג מיידית
       return true;
     } catch (e) {
@@ -1099,8 +2207,8 @@ function createApp(doc, opts = {}) {
       // נאמרת לפני כל החלה, ולכן המסמך הנוכחי לא שונה. כשל אחר — הודעה עברית
       // והקוד הטכני בסוגריים (לאבחון).
       status.setNotice(e && e.userMessage
-        ? `${e.userMessage} המסמך הנוכחי לא שונה.`
-        : `פתיחת הפרויקט נכשלה: שגיאה פנימית (${e && e.message ? e.message : String(e)}).`);
+        ? i18n.tF('{e.userMessage} המסמך הנוכחי לא שונה.', { 'e.userMessage': e.userMessage })
+        : i18n.tF('פתיחת הפרויקט נכשלה: שגיאה פנימית ({err}).', { err: e && e.message ? e.message : String(e) }));
       return false;
     }
   }
@@ -1134,7 +2242,7 @@ function createApp(doc, opts = {}) {
     const diff = diffSettings(settingsBaseline, settings);
     const res = persist.save(diff);
     if (!res.ok) {
-      status.setNotice('שמירת ההגדרות בדפדפן נכשלה — ההגדרות לא ישוחזרו לאחר ריענון.');
+      status.setNotice(i18n.t('שמירת ההגדרות בדפדפן נכשלה — ההגדרות לא ישוחזרו לאחר ריענון.'));
     }
     return res;
   }
@@ -1176,7 +2284,7 @@ function createApp(doc, opts = {}) {
     }
     if (invalid.length) {
       // גלוי, לא שקט: המשתמש יודע שערך שמור הושמט ולמה (פס המצב)
-      status.setNotice(`הושמטו ${invalid.length} ערכי הגדרות שמורים שאינם חוקיים עוד (${invalid.slice(0, 3).join(', ')}${invalid.length > 3 ? ' ועוד' : ''}) — יושמו ברירות המחדל.`);
+      status.setNotice(i18n.tF('הושמטו {n} ערכי הגדרות שמורים שאינם חוקיים עוד ({keys}) — יושמו ברירות המחדל.', { n: invalid.length, keys: invalid.slice(0, 3).join(', ') + (invalid.length > 3 ? i18n.t(' ועוד') : '') }));
     }
     if (applied) {
       settingsPanel.refreshValues();
@@ -1325,10 +2433,10 @@ function createApp(doc, opts = {}) {
       if (own.length) {
         const { BINDINGS } = require('./bindings.generated');
         const labelOf = (k) => { const b = BINDINGS.find(x => x.id === k); return b && b.labelHe ? b.labelHe : k; };
-        const names = own.slice(0, 6).map(labelOf).join(', ') + (own.length > 6 ? ` ועוד ${own.length - 6}` : '');
-        const ok = opts.confirmAction(`החלת הערכה תחליף ${own.length === 1 ? 'הגדרה אחת ששינית' : `${own.length} הגדרות ששינית`} בעצמך: ${names}.\nלהמשיך?`);
+        const names = own.slice(0, 6).map(labelOf).join(', ') + (own.length > 6 ? ` + ' ' + i18n.tF('ועוד {n}', { n: own.length - 6 })` : '');
+        const ok = opts.confirmAction(i18n.tF('החלת הערכה תחליף {what} בעצמך: {names}.\nלהמשיך?', { what: own.length === 1 ? i18n.t('הגדרה אחת ששינית') : i18n.tF('{n} הגדרות ששינית', { n: own.length }), names }));
         if (!ok) {
-          status.setNotice('החלת הערכה בוטלה — ההגדרות לא שונו.');
+          status.setNotice(i18n.t('החלת הערכה בוטלה — ההגדרות לא שונו.'));
           return { applied: false };
         }
       }
@@ -1422,10 +2530,10 @@ function createApp(doc, opts = {}) {
       // **T1.2 (30.11):** בנוסף להודעה — צבירה במונה גלוי בפס המצב
       // (דה-דופליקציה לפי kind+זהות; ספירת מופעים) — אין השתקה.
       const detail = [
-        d.fontId != null ? `גופן ${String(d.fontId).slice(0, 18)}` : null,
+        d.fontId != null ? i18n.tF('גופן {font}', { font: String(d.fontId).slice(0, 18) }) : null,
         d.gid != null ? `gid ${d.gid}` : null,
-        d.reason ? `סיבה: ${d.reason}` : null,
-        d.error ? `שגיאה: ${d.error}` : null
+        d.reason ? i18n.tF('סיבה: {d.reason}', { 'd.reason': d.reason }) : null,
+        d.error ? i18n.tF('שגיאה: {d.error}', { 'd.error': d.error }) : null
       ].filter(Boolean).join(' · ');
       const key = `${d.kind}|${d.fontId != null ? d.fontId : ''}|${d.gid != null ? d.gid : ''}|${d.reason || d.error || ''}`;
       const prev = modelDiagMap.get(key) || { count: 0, sample: null, pages: new Set() };
@@ -1438,7 +2546,7 @@ function createApp(doc, opts = {}) {
         .slice(0, 6).map(([k, v]) => `${k.split('|')[0]} ×${v.count}`).join(' · ');
       status.setDiagnostics(total, `אבחוני pmr-* (דה-דופליקציה לפי סוג+זהות):\n${kindsLine}${modelDiagMap.size > 6 ? ` · +${modelDiagMap.size - 6} סוגים נוספים` : ''}`);
       if (prev.count === 1) {
-        status.setNotice(`אבחון תצוגה (עמוד ${pageIndex + 1}): ${d.kind}${detail ? ' — ' + detail : ''}`);
+        status.setNotice(i18n.tF('אבחון תצוגה (עמוד {page}): {kind}{detail}', { page: pageIndex + 1, kind: d.kind, detail: detail ? ' — ' + detail : '' }));
       }
     }
   });
@@ -1467,6 +2575,25 @@ function createApp(doc, opts = {}) {
   // וצ'יפ «⚙ מנוע» נמחקו מהממשק כליל (מזהה הבנייה נותר ב-build-info.json).
   const appearance = createAppearanceManager(doc, {
     appRoot: root,
+    // **D-193 (04.12 — בקשת משתמש):** בורר השפה במגירת המראה — החלפה
+    // דרך כאן: שמירת המסמך והלשונית ב-handoff של sessionStorage, קביעת
+    // השפה ב-localStorage וריענון העמוד — ה-boot משחזר את המסמך ומעמד
+    // מחדש (ההגדרות שמורות ממילא ב-localStorage, SRS §17.1).
+    onLanguageChange: (lang) => {
+      try {
+        if (typeof window !== 'undefined' && window.sessionStorage) {
+          const txt = (editor && typeof editor.getText === 'function') ? editor.getText() : '';
+          if (txt) window.sessionStorage.setItem('imudify-lang-text-handoff', txt);
+          window.sessionStorage.setItem('imudify-lang-tab-handoff', activeTab || 'editor');
+          window.sessionStorage.setItem('imudify-lang-scroll-handoff', String(splitPct != null ? splitPct : 40));
+        }
+      } catch (e) { /* אחסון חסום — הריענון יעלה ריק (מתועד) */ }
+      try { persistSettingsNow && persistSettingsNow(); } catch (e) { /* כבר נשמר ב-debounce */ }
+      i18n.setLang(lang);
+      if (typeof window !== 'undefined' && window.location && typeof window.location.reload === 'function') {
+        window.location.reload();
+      }
+    },
     onChange: (key, cfg) => {
       // סנכרון תגי שבירת העמוד בעורך (AC-X7) בעת שינוי גופן עורך או צפיפות
       if ((!key || key === 'editorFont' || key === 'density' || key === 'editorFrame')
@@ -1488,7 +2615,7 @@ function createApp(doc, opts = {}) {
   // **D-186:** הלוגו — נבנה כאן; מוצמד לשורת הכרטיסיות מימין לתוויות (ראה טאבבר).
   const title = doc.createElement('h1');
   title.className = 'app-title app-title--brand';
-  title.setAttribute('aria-label', 'Imudify — תוכנת עימוד תורנית');
+  title.setAttribute('aria-label', i18n.t('Imudify — תוכנת עימוד תורנית'));
   const brandWord = doc.createElement('span');
   brandWord.className = 'app-brand-wordmark';
   brandWord.setAttribute('aria-hidden', 'true');
@@ -1502,14 +2629,14 @@ function createApp(doc, opts = {}) {
   settingsWinBar.className = 'settings-window-bar';
   const settingsWinTitle = doc.createElement('span');
   settingsWinTitle.className = 'settings-window-title';
-  settingsWinTitle.textContent = 'הגדרות — חלון צף';
+  settingsWinTitle.textContent = i18n.t('הגדרות — חלון צף');
   const settingsWinClose = doc.createElement('button');
   settingsWinClose.type = 'button';
   settingsWinClose.className = 'btn btn--ghost btn--icon settings-window-close';
   // **D-191:** ✕ → close (הקיים).
   settingsWinClose.appendChild(createUiIcon(doc, 'close', 14));
-  settingsWinClose.setAttribute('aria-label', 'סגור את חלון ההגדרות וחזור לעורך');
-  settingsWinClose.title = 'סגירת החלון (חזרה לעורך)';
+  settingsWinClose.setAttribute('aria-label', i18n.t('סגור את חלון ההגדרות וחזור לעורך'));
+  settingsWinClose.title = i18n.t('סגירת החלון (חזרה לעורך)');
   settingsWinClose.addEventListener('click', () => switchTab('editor'));
   settingsWinBar.appendChild(settingsWinTitle);
   settingsWinBar.appendChild(settingsWinClose);
@@ -1520,7 +2647,7 @@ function createApp(doc, opts = {}) {
   const tabbar = doc.createElement('nav');
   tabbar.className = 'tabbar';
   tabbar.setAttribute('role', 'tablist');
-  tabbar.setAttribute('aria-label', 'לשוניות ראשיות');
+  tabbar.setAttribute('aria-label', i18n.t('לשוניות ראשיות'));
   const tabBtns = new Map();
   for (const t of TABS) {
     const b = doc.createElement('button');
@@ -1533,7 +2660,7 @@ function createApp(doc, opts = {}) {
     ico.classList.add('tab-icon');
     const lbl = doc.createElement('span');
     lbl.className = 'tab-label';
-    lbl.textContent = t.label;
+    lbl.textContent = i18n.t(t.label); // **D-193:** תווית לשונית מתורגמת
     b.appendChild(ico);
     b.appendChild(lbl);
     b.addEventListener('click', () => switchTab(t.id));
@@ -1556,7 +2683,7 @@ function createApp(doc, opts = {}) {
   workspace.className = 'workspace';
   const workPane = doc.createElement('section');
   workPane.className = 'work-pane';
-  workPane.setAttribute('aria-label', 'אזור העבודה — עורך, הגדרות ובדיקה');
+  workPane.setAttribute('aria-label', i18n.t('אזור העבודה — עורך, הגדרות ובדיקה'));
   workPane.appendChild(tabbar);
   const workPanels = doc.createElement('div');
   workPanels.className = 'work-panels';
@@ -1573,16 +2700,16 @@ function createApp(doc, opts = {}) {
   resizer.className = 'pane-resizer';
   resizer.setAttribute('role', 'separator');
   resizer.setAttribute('aria-orientation', 'vertical');
-  resizer.setAttribute('aria-label', 'שינוי חלוקת האזורים — גרירה או חצים');
+  resizer.setAttribute('aria-label', i18n.t('שינוי חלוקת האזורים — גרירה או חצים'));
   resizer.tabIndex = 0;
-  resizer.title = 'גרירה משנה את החלוקה בין הכרטיסיות לתצוגה';
+  resizer.title = i18n.t('גרירה משנה את החלוקה בין הכרטיסיות לתצוגה');
   const resizerGrip = doc.createElement('span');
   resizerGrip.className = 'pane-resizer__grip';
   resizerGrip.setAttribute('aria-hidden', 'true');
   resizer.appendChild(resizerGrip);
   const previewPane = doc.createElement('section');
   previewPane.className = 'preview-pane-wrap';
-  previewPane.setAttribute('aria-label', 'תצוגה');
+  previewPane.setAttribute('aria-label', i18n.t('תצוגה'));
   preview.root.classList.remove('tab-panel');
   preview.root.classList.add('preview-pane');
   previewPane.appendChild(preview.root);
@@ -1751,9 +2878,9 @@ function createApp(doc, opts = {}) {
         if (frEv && frEv.payload) {
           const fr = frEv.payload;
           if (fr.anyRegistered === false) {
-            status.setNotice('מדידה ללא גופנים רשומים (D-119): כל התפקידים נפלו לברירות מחדל — מדידה בטבלאות מכוילות. פירוט ב-trace של לשונית הבדיקה.');
+            status.setNotice(i18n.t('מדידה ללא גופנים רשומים (D-119): כל התפקידים נפלו לברירות מחדל — מדידה בטבלאות מכוילות. פירוט ב-trace של לשונית הבדיקה.'));
           } else if (fr.unresolvedCount > 0 || fr.fallbackCount > 0) {
-            status.setNotice(`החלטת גופנים (D-119): ${fr.resolvedCount} נפתרו · ${fr.fallbackCount} בנפילה · ${fr.unresolvedCount} בלתי-פתורים — פירוט ב-trace.`);
+            status.setNotice(i18n.tF('החלטת גופנים (D-119): {fr.resolvedCount} נפתרו · {fr.fallbackCount} בנפילה · {fr.unresolvedCount} בלתי-פתורים — פירוט ב-trace.', { 'fr.resolvedCount': fr.resolvedCount, 'fr.fallbackCount': fr.fallbackCount, 'fr.unresolvedCount': fr.unresolvedCount }));
           }
         }
       } catch (eFr) { /* תצוגה בלבד — אין הפלה */ }
@@ -1839,7 +2966,7 @@ function createApp(doc, opts = {}) {
     const doc2 = genDoc({ mode: mode === 'random' ? 'random' : 'fixed', scale: 'full' });
     onDocumentAction('open', doc2);
     const words = String(doc2).split(/\s+/).filter(Boolean).length;
-    status.setNotice(`הוזרק מסמך בדיקה ${mode === 'random' ? 'רנדומלי (טקסט חדש)' : 'קבוע (דטרמיניסטי)'} — ${words.toLocaleString('he-IL')} מילים. מתבצע עימוד…`);
+    status.setNotice(i18n.tF('הוזרק מסמך בדיקה {kind} — {words} מילים. מתבצע עימוד…', { kind: mode === 'random' ? i18n.t('רנדומלי (טקסט חדש)') : i18n.t('קבוע (דטרמיניסטי)'), words: words.toLocaleString('he-IL') }));
   }
   // ================= סוף פער 1 =================
 
@@ -1851,24 +2978,24 @@ function createApp(doc, opts = {}) {
   function onOpenVeryLongDocument() {
     if (vlLoading) return;
     if (typeof opts.fetchVeryLongDocument !== 'function') {
-      status.setNotice('הקובץ הגדול אינו זמין בסביבה זו.');
+      status.setNotice(i18n.t('הקובץ הגדול אינו זמין בסביבה זו.'));
       return;
     }
     vlLoading = true;
     status.setEngineState('busy');
-    status.setNotice('מוריד את הקובץ הגדול ("מקום בינה", 3.4MB)…');
+    status.setNotice(i18n.t('מוריד את הקובץ הגדול ("מקום בינה", 3.4MB)…'));
     Promise.resolve()
       .then(() => opts.fetchVeryLongDocument())
       .then((text) => {
         vlLoading = false;
         if (text == null || String(text).trim() === '') {
           status.setEngineState('idle');
-          status.setNotice('הורדת הקובץ הגדול נכשלה — הקובץ לא נמצא באתר. נסו לרענן את הדף.');
+          status.setNotice(i18n.t('הורדת הקובץ הגדול נכשלה — הקובץ לא נמצא באתר. נסו לרענן את הדף.'));
           return;
         }
         onDocumentAction('open', String(text));
         const words = String(text).split(/\s+/).filter(Boolean).length;
-        status.setNotice(`הקובץ הגדול נטען — "מקום בינה", ${words.toLocaleString('he-IL')} מילים. מתבצע עימוד…`);
+        status.setNotice(i18n.tF('הקובץ הגדול נטען — "מקום בינה", {words} מילים. מתבצע עימוד…', { words: words.toLocaleString('he-IL') }));
       })
       .catch((e) => {
         vlLoading = false;
@@ -1883,7 +3010,7 @@ function createApp(doc, opts = {}) {
     const definition = findKey(key);
     if (branchProfile === 'unified' && definition && definition.unifiedSupport === false) {
       settingsPanel.refreshValues();
-      status.setNotice(`ההגדרה «${key}» עדיין אינה מחוברת למודל המאוחד; השינוי לא הוחל ולא ישנה את הפלט.`);
+      status.setNotice(i18n.tF('ההגדרה «{key}» עדיין אינה מחוברת למודל המאוחד; השינוי לא הוחל ולא ישנה את הפלט.', { key: key }));
       return;
     }
     const prevValue = settings[key];
@@ -1947,8 +3074,8 @@ function createApp(doc, opts = {}) {
       opts.imudLibrary.loadFont(value).then((buf) => {
         if (!buf) {
           const msg = fontSt === 'extended-catalog'
-            ? `הגופן «${value}» מהקטלוג המורחב של המקור — קובץ הגופן (WOFF2) אינו מוטמע בריפו; נעשה שימוש בגופן מערכת.`
-            : `הגופן «${value}» אינו בספרייה המוטמעת — נעשה שימוש בגופן חלופי.`;
+            ? i18n.tF('הגופן «{value}» מהקטלוג המורחב של המקור — קובץ הגופן (WOFF2) אינו מוטמע בריפו; נעשה שימוש בגופן מערכת.', { value: value })
+            : i18n.tF('הגופן «{value}» אינו בספרייה המוטמעת — נעשה שימוש בגופן חלופי.', { value: value });
           status.setNotice(msg);
         }
       }).catch(() => { /* כבר דווח בהודעה */ });
@@ -1978,7 +3105,7 @@ function createApp(doc, opts = {}) {
       next = n > 0 ? await lib.ensureThemeSet(n) : {};
       prev = p > 0 ? await lib.ensureThemeSet(p) : {};
     } catch (e) {
-      status.setNotice(`טעינת ערכת השערים ${n} נכשלה — השערים לא שונו.`);
+      status.setNotice(i18n.tF('טעינת ערכת השערים {n} נכשלה — השערים לא שונו.', { n: n }));
       return;
     }
     if ((Number(settings['imud-theme-set']) || 0) !== n) return; // הוחלפה שוב בינתיים — הבקשה האחרונה קובעת
@@ -1991,7 +3118,7 @@ function createApp(doc, opts = {}) {
         settings['imud-theme-set'] = prevValue;
         settingsPanel.refreshValues();
         schedulePersistSettings();
-        status.setNotice('החלפת ערכת השערים בוטלה — השערים לא שונו.');
+        status.setNotice(i18n.t('החלפת ערכת השערים בוטלה — השערים לא שונו.'));
         return;
       }
     }
@@ -2002,7 +3129,7 @@ function createApp(doc, opts = {}) {
     schedulePersistSettings();
     const missing = n > 0 ? ROLE_KEYS.filter(k => !next[k]).map(k => ROLE_HE[k]) : [];
     status.setNotice(n > 0
-      ? `ערכת השערים ${n} הוחלה${missing.length === ROLE_KEYS.length ? ' — אך לא נמצאו בה עיצובים (השערים בלי רקע)' : (missing.length ? ` (בערכה אין: ${missing.join(', ')})` : '')}. ⚡ לעימוד.`
+      ? i18n.tF('ערכת השערים {n} הוחלה{note}. ⚡ לעימוד.', { n, note: missing.length === ROLE_KEYS.length ? i18n.t(' — אך לא נמצאו בה עיצובים (השערים בלי רקע)') : (missing.length ? i18n.tF(' (בערכה אין: {list})', { list: missing.join(', ') }) : '') })
       : 'ערכת השערים הוסרה — השערים בלי רקע מעוצב. ⚡ לעימוד.');
   }
 
@@ -2074,7 +3201,7 @@ function createApp(doc, opts = {}) {
     // (הפענוח קודם לכל החלה).
     let res;
     try { res = importDocx(bytes, fileName); } catch (e) {
-      status.setNotice(`ייבוא הקובץ נכשל: שגיאה פנימית (${e && e.message ? e.message : String(e)}). המסמך הנוכחי לא שונה.`);
+      status.setNotice(i18n.tF('ייבוא הקובץ נכשל: שגיאה פנימית ({err}). המסמך הנוכחי לא שונה.', { err: e && e.message ? e.message : String(e) }));
       return false;
     }
     if (res.ok) {
@@ -2098,11 +3225,11 @@ function createApp(doc, opts = {}) {
     if (!rec || !rec.edit || rec.edit.lineFromIdx == null || rec.edit.lineToIdx == null) return false;
     const lines = String(text).split('\n');
     const next = applyEdit(lines, { type: rec.edit.type, fromLine: rec.edit.lineFromIdx, toLine: rec.edit.lineToIdx });
-    if (next == null) { status.setNotice('ההמלצה לא הוחלה — השורות במקור השתנו מאז חישובה.'); return false; }
+    if (next == null) { status.setNotice(i18n.t('ההמלצה לא הוחלה — השורות במקור השתנו מאז חישובה.')); return false; }
     text = next;
     editor.setText(text);
     onExplicitRetypeset(); // פעולה מפורשת — נתיב מיידי
-    status.setNotice('ההמלצה הוחלה והמסמך עומד מחדש.');
+    status.setNotice(i18n.t('ההמלצה הוחלה והמסמך עומד מחדש.'));
     return true;
   }
 
@@ -2160,7 +3287,7 @@ function createApp(doc, opts = {}) {
       force: force === true,
       onProgress: (info) => {
         if (myGen !== recRequestGen || myTypesetGen !== typesetGen) return;
-        testing.setRecommendationsState('running', `מחשב המלצות עריכה (ניסיון ${info.dryRun} מתוך ${info.maxDryRuns})…`);
+        testing.setRecommendationsState('running', i18n.tF('מחשב המלצות עריכה (ניסיון {info.dryRun} מתוך {info.maxDryRuns})…', { 'info.dryRun': info.dryRun, 'info.maxDryRuns': info.maxDryRuns }));
       }
     });
     req.promise.then((recs) => {
@@ -2243,7 +3370,7 @@ function createApp(doc, opts = {}) {
     try {
       const font = await opts.getExportFont(settings['body-font']);
       if (!font || !font.bytes) {
-        status.setNotice('ייצוא PDF דורש גופן TTF — לגופן שנבחר לא נמצא קובץ מוטמע. נא לבחור גופן מהסט המוטמע או לטעון TTF.');
+        status.setNotice(i18n.t('ייצוא PDF דורש גופן TTF — לגופן שנבחר לא נמצא קובץ מוטמע. נא לבחור גופן מהסט המוטמע או לטעון TTF.'));
         return { ok: false, reason: 'no-embedded-font' };
       }
       // **W-8 (29.11) + ביקורת 29.11 ממצאים 3.1–3.3:** רקעי העמודים מרוכבים
@@ -2266,16 +3393,16 @@ function createApp(doc, opts = {}) {
       const res = await engine.requestExport({ kind: 'pdf', text, settings, fontBytes: font.bytes, fontName: font.name, svgRasters });
       if (opts.onExportFile) opts.onExportFile('pdf', res.bytes, 'book.pdf');
       const fbNote = font.fallbackFor
-        ? ` (הגופן «${font.fallbackFor}» אינו בספרייה — הוטמע «${font.name}» במקומו)`
+        ? i18n.tF(' (הגופן «{font.fallbackFor}» אינו בספרייה — הוטמע «{font.name}» במקומו)', { 'font.fallbackFor': font.fallbackFor, 'font.name': font.name })
         : '';
       // **ממצא 3.3 — אזהרה גלויה:** נכס רקע שלא פוענח ⇒ הייצוא יצא חסר
       // אותו דיו; המשתמש חייב לדעת (לא רק אבחון פנימי ב-info.w8).
       if (bgFailures.length) {
         const pagesList = [...new Set(bgFailures.map((f) => f.page))].slice(0, 5).join(', ');
         const slotsList = [...new Set(bgFailures.map((f) => f.slot))].join('/');
-        status.setNotice(`אזהרה: ${bgFailures.length} נכסי רקע (${slotsList}) לא פוענחו ואינם ב-PDF — עמודים ${pagesList}${bgFailures.length > 5 ? ' ועוד' : ''}. בדקו את הגדרות הרקע/הטקסטורה (קובץ פגום או כתובת בלתי נגישה).`);
+        status.setNotice(i18n.tF('אזהרה: {n} נכסי רקע ({slots}) לא פוענחו ואינם ב-PDF — עמודים {pages}. בדקו את הגדרות הרקע/הטקסטורה (קובץ פגום או כתובת בלתי נגישה).', { n: bgFailures.length, slots: slotsList, pages: pagesList + (bgFailures.length > 5 ? i18n.t(' ועוד') : '') }));
       } else {
-        status.setNotice(`יוצא PDF — ${res.info && res.info.pages ? res.info.pages : '?'} עמודים, ${res.info && res.info.outline ? res.info.outline : 0} סימניות, טקסט נבחר.${fbNote}`);
+        status.setNotice(i18n.tF('יוצא PDF — {pages} עמודים, {outline} סימניות, טקסט נבחר.{note}', { pages: res.info && res.info.pages ? res.info.pages : '?', outline: res.info && res.info.outline ? res.info.outline : 0, note: fbNote }));
       }
       return { ok: true, kind: 'pdf', data: res.bytes, info: res.info, bgFailures };
     } catch (e) {
@@ -2295,7 +3422,7 @@ function createApp(doc, opts = {}) {
       const res = await engine.requestExport({ kind: 'zip', text, settings, extensions: extensions.getBundle ? extensions.getBundle() : null, ...(docAssets.length ? { docAssets } : {}), ...(localFontRefs.length ? { localFonts: localFontRefs } : {}) });
       if (opts.onExportFile) opts.onExportFile('zip', res.bytes, 'book-project.zip');
       status.setNotice(docAssets.length
-        ? `יוצאה חבילת פרויקט ZIP (מסמך+הגדרות+הרחבות+ערכה+${docAssets.length} תמונות).`
+        ? i18n.tF('יוצאה חבילת פרויקט ZIP (מסמך+הגדרות+הרחבות+ערכה+{docAssets.length} תמונות).', { 'docAssets.length': docAssets.length })
         : 'יוצאה חבילת פרויקט ZIP (מסמך+הגדרות+הרחבות+ערכה).');
       return { ok: true, kind: 'zip', data: res.bytes };
     } catch (e) {
@@ -2305,13 +3432,13 @@ function createApp(doc, opts = {}) {
   }
 
   function onExportRequest(kind) {
-    if (!result) { status.setNotice('אין תוצאה לייצוא — העמוד עוד לא בוצע.'); return null; }
+    if (!result) { status.setNotice(i18n.t('אין תוצאה לייצוא — העמוד עוד לא בוצע.')); return null; }
     // **S5.2 (3):** ייצוא = צילום מצב אחד. בעבר, PDF/ZIP הוזרמו למנוע עם הטקסט/ההגדרות
     // **הנוכחיים** בזמן ש-HTML רינדר את **התוצאה האחרונה** — שני קבצים סותרים
     // מאותו "ייצוא". אם יש שינויים שלא הוחלו (קלים/כבדים) — ייצוא נעצר בהודעה;
     // המשתמש ילחץ ⚡ ואז כל הנתיבים יצאו מאותו מצב בדיוק.
     if (lightDirty || heavyDirty) {
-      status.setNotice('קיימים שינויים שלא הוחלו — הפעילו עימוד (⚡) לפני ייצוא');
+      status.setNotice(i18n.t('קיימים שינויים שלא הוחלו — הפעילו עימוד (⚡) לפני ייצוא'));
       return { ok: false, kind, reason: 'dirty' };
     }
     // **W-2 (השלמת 9c.4):** exportHtml של המורשת הוסר מה-destructure — ה-HTML
@@ -2324,7 +3451,7 @@ function createApp(doc, opts = {}) {
         // שכבר חושב — אותו מקרין כמו התצוגה החיה; אין typeset נוסף.
         // חסר-מודל = כשל מפורש (אין נפילה לייצוא מהתוצאה הגולמית).
         if (!pageModelObj) {
-          status.setNotice('ייצוא HTML דורש PageModel — אין נתיב חלופי (הפעילו עימוד מחדש).');
+          status.setNotice(i18n.t('ייצוא HTML דורש PageModel — אין נתיב חלופי (הפעילו עימוד מחדש).'));
           return { ok: false, kind, reason: 'no-page-model' };
         }
         const html = exportHtmlFromModel(pageModelObj, settings, doc, {
@@ -2339,13 +3466,13 @@ function createApp(doc, opts = {}) {
             ? opts.imudLibrary.shapedFontProvider() : null
         });
         if (opts.onExportFile) opts.onExportFile('html', html, 'book.html');
-        status.setNotice('יוצא HTML עצמאי מה-PageModel (חד־קובץ, offline, אין עימוד שני).');
+        status.setNotice(i18n.t('יוצא HTML עצמאי מה-PageModel (חד־קובץ, offline, אין עימוד שני).'));
         return { ok: true, kind, data: html };
       }
       if (kind === 'pdf') {
         // **נתיב הדפדפן (03.11):** המנוע הכבד חי ב־Worker — הייצוא שם עם TTF שנשלף לפי הגופן.
         if (opts.remoteExport && typeof opts.getExportFont === 'function') {
-          status.setNotice('מייצא PDF במנוע (Worker)…');
+          status.setNotice(i18n.t('מייצא PDF במנוע (Worker)…'));
           setExportBusy(true);
           // fire-and-forget — ההורדה וההודעות בסיום; **S5.2 (3):** שחרור הנעילה בסיום/כשל
           runRemotePdfExport().then(() => setExportBusy(false), () => setExportBusy(false));
@@ -2353,17 +3480,17 @@ function createApp(doc, opts = {}) {
         }
         if (typeof Buffer === 'undefined') {
           // סביבה ללא מודול בואפרים וללא נתיב מרוחק — הודעה מפורשת (לא כשל שקט)
-          status.setNotice('ייצוא PDF דורש גופן מוטמע או נתיב Worker — השתמשו בייצוא ה־HTML העצמאי.');
+          status.setNotice(i18n.t('ייצוא PDF דורש גופן מוטמע או נתיב Worker — השתמשו בייצוא ה־HTML העצמאי.'));
           return { ok: false, reason: 'no-buffer-in-browser' };
         }
         if (!opts.embeddedFont) {
-          status.setNotice('ייצוא PDF דורש גופן מוטמע — נא לטעון גופן (TTF) בהגדרות המסמך.');
+          status.setNotice(i18n.t('ייצוא PDF דורש גופן מוטמע — נא לטעון גופן (TTF) בהגדרות המסמך.'));
           return { ok: false, reason: 'no-embedded-font' };
         }
         // **המנוע המאוחד בלבד:** ייצוא מה-PageModel שכבר חושב — כמו הנתיב החי ב-Worker.
         // חסר-מודל (או שאין תוצאת עימוד כלל) = כשל מפורש; אין נפילה שקטה לעימוד מחדש.
         if (!pageModelObj) {
-          status.setNotice('ייצוא PDF דורש PageModel — אין נתיב חלופי (הפעילו עימוד קודם).');
+          status.setNotice(i18n.t('ייצוא PDF דורש PageModel — אין נתיב חלופי (הפעילו עימוד קודם).'));
           return { ok: false, kind, reason: 'no-page-model' };
         }
         const { exportPdfFromModel } = require('../engine/output/export-api');
@@ -2371,13 +3498,13 @@ function createApp(doc, opts = {}) {
         if (!res.ok) { status.setNotice('ייצוא PDF נכשל: ' + res.error); return res; }
         if (opts.onExportFile) opts.onExportFile('pdf', res.bytes, 'book.pdf');
         // **D-12 (N-5):** הצהרת קישורי ההערות בהודעת הייצוא (השמטה מוצהרת — skipped)
-        status.setNotice(`יוצא PDF מה-PageModel — ${res.info.pages} עמודים, ${res.info.outline} סימניות, טקסט נבחר${Number(res.info.noteLinks) > 0 ? `, ${res.info.noteLinks} קישורי הערות` : ''}${Number(res.info.noteLinksSkipped) > 0 ? ` (${res.info.noteLinksSkipped} הערות בלי זיווג סמן)` : ''}.`);
+        status.setNotice(i18n.tF('יוצא PDF מה-PageModel — {pages} עמודים, {outline} סימניות, טקסט נבחר{links}{skipped}.', { pages: res.info.pages, outline: res.info.outline, links: Number(res.info.noteLinks) > 0 ? i18n.tF(', {n} קישורי הערות', { n: res.info.noteLinks }) : '', skipped: Number(res.info.noteLinksSkipped) > 0 ? i18n.tF(' ({n} הערות בלי זיווג סמן)', { n: res.info.noteLinksSkipped }) : '' }));
         return { ok: true, kind, data: res.bytes, info: res.info };
       }
       if (kind === 'zip') {
         // **נתיב הדפדפן (03.11):** חבילת הפרויקט נבנית ב־Worker (zip-writer חי שם)
         if (opts.remoteExport) {
-          status.setNotice('מייצא חבילת ZIP במנוע (Worker)…');
+          status.setNotice(i18n.t('מייצא חבילת ZIP במנוע (Worker)…'));
           setExportBusy(true);
           runRemoteZipExport().then(() => setExportBusy(false), () => setExportBusy(false)); // **S5.2 (3):** שחרור הנעילה בסיום/כשל
           return { ok: true, kind, pending: true };
@@ -2389,7 +3516,7 @@ function createApp(doc, opts = {}) {
           docAssets: (() => { const out = []; for (const [p, b] of docAssetBytes) out.push({ path: p, bytes: b }); return out; })()
         });
         if (opts.onExportFile) opts.onExportFile('zip', bytes, 'book-project.zip');
-        status.setNotice('יוצאה חבילת פרויקט ZIP (מסמך+הגדרות+הרחבות+ערכה).');
+        status.setNotice(i18n.t('יוצאה חבילת פרויקט ZIP (מסמך+הגדרות+הרחבות+ערכה).'));
         return { ok: true, kind, data: bytes };
       }
     } catch (e) {
@@ -2558,7 +3685,7 @@ function createApp(doc, opts = {}) {
     // בלבד (תוצאה ללא מודל לא אמורה להיווצר במנוע היחיד) — לא רנדרר.
     if (engineProfile === 'unified' && pageModelObj && Array.isArray(pageModelObj.pages)) {
       const mp = pageModelObj.pages.find(p => p.index === pageIndex);
-      if (!mp) return { error: `עמוד ${pageIndex} לא נמצא ב-PageModel` };
+      if (!mp) return { error: i18n.tF('עמוד {pageIndex} לא נמצא ב-PageModel', { pageIndex: pageIndex }) };
       return {
         schema: 'page-debug-v1',
         profile: 'unified',
@@ -2588,7 +3715,7 @@ function createApp(doc, opts = {}) {
       };
     }
     const pg = result.pages.find(p => p.index === pageIndex);
-    if (!pg) return { error: `עמוד ${pageIndex} לא נמצא` };
+    if (!pg) return { error: i18n.tF('עמוד {pageIndex} לא נמצא', { pageIndex: pageIndex }) };
     return {
       schema: 'page-debug-v1',
       profile: 'legacy',
@@ -3872,6 +4999,7 @@ __modules["src/ui/status-strip.js"] = function (require, module, exports) {
 // src/ui/status-strip.js — פס מצב ואזהרות (S10.1-6: המתנה, שומר־נתק, גופנים, מנוע)
 'use strict';
 
+const i18n = require('./i18n'); // **D-193:** תרגום ממשק
 /**
  * **D-186 (04.12 — פירוק השורה העליונה):** פס המצב ירד מהבר העליון והפך
  * לשורה דקה בתחתית חלונית התצוגה (DOM: .preview-pane-wrap > .status-strip).
@@ -3911,7 +5039,7 @@ function buildStatusStrip(doc, opts) {
   // ולאפשרות 9). צ'יפ = סמל + טקסט; הטקסט מתעדכן בטקסט-בן בלבד — הסמל
   // נשאר (אין ריצוד). מצבי מנוע: פנוי=cpu קווי; עמל=cpu+פעימה; שגיאה=cpu
   // אדום (accent סמנטי בלבד, כהחלטת מלאי-הסמלים).
-  const engine = mkChip('chip--engine', 'cpu', 'מנוע: פנוי');
+  const engine = mkChip('chip--engine', 'cpu', i18n.t('מנוע: פנוי'));
   const setEngine = (state, text) => {
     engine.txt.textContent = text;
     engine.chip.dataset.state = state; // CSS: עמל=פעימה; שגיאה=accent אדום
@@ -3924,7 +5052,7 @@ function buildStatusStrip(doc, opts) {
 
   // ---- שינויים ממתינים + ⚡ ----
   // **D-191:** ⏳ הוחלף בסמל שעון (clock) — סמל חדש באותה שפת SVG.
-  const pending = mkChip('chip--pending', 'clock', 'אין שינויים ממתינים');
+  const pending = mkChip('chip--pending', 'clock', i18n.t('אין שינויים ממתינים'));
 
   // **D-186:** ⚡ אייקון-בלבד; אינו נצמד לפס המצב — הוא מוצג בשורה המרחפת
   // של התצוגה (buildPreviewTab מקבל אותו דרך retypesetButton ב-app-shell).
@@ -3934,8 +5062,8 @@ function buildStatusStrip(doc, opts) {
   // **D-191:** האימוג'י ⚡ הוחלף בסמל bolt הקווי (currentColor — יורש את
   // צבע הכפתור בכל 3 סגנונות ה-⚡ ובשני מצבי התאורה).
   bolt.appendChild(createUiIcon(doc, 'bolt', 16));
-  bolt.setAttribute('aria-label', 'עדכן ועמד מחדש — נתיב מיידי בלי השהיה');
-  bolt.title = 'עדכן ועמד מחדש — שינויים כבדים ממתינים; לחיצה מריצה עימוד מלא מיידי (בלי debounce)';
+  bolt.setAttribute('aria-label', i18n.t('עדכן ועמד מחדש — נתיב מיידי בלי השהיה'));
+  bolt.title = i18n.t('עדכן ועמד מחדש — שינויים כבדים ממתינים; לחיצה מריצה עימוד מלא מיידי (בלי debounce)');
   bolt.addEventListener('click', () => opts.onExplicitRetypeset && opts.onExplicitRetypeset());
   let blinking = false;
 
@@ -3947,15 +5075,15 @@ function buildStatusStrip(doc, opts) {
   cancelBtn.type = 'button';
   cancelBtn.className = 'btn btn--cancel btn--icon-label';
   cancelBtn.appendChild(createUiIcon(doc, 'stop', 13));
-  cancelBtn.appendChild(doc.createTextNode('בטל'));
-  cancelBtn.setAttribute('aria-label', 'ביטול העימוד הפעיל');
-  cancelBtn.title = 'קטיעת העימוד הרץ — המנוע יופעל מחדש אוטומטית בפעולה הבאה';
+  cancelBtn.appendChild(doc.createTextNode(i18n.t('בטל')));
+  cancelBtn.setAttribute('aria-label', i18n.t('ביטול העימוד הפעיל'));
+  cancelBtn.title = i18n.t('קטיעת העימוד הרץ — המנוע יופעל מחדש אוטומטית בפעולה הבאה');
   cancelBtn.style.display = 'none';
   cancelBtn.addEventListener('click', () => opts.onCancel && opts.onCancel());
 
   // ---- שומר נתק־מהרשת ----
   // **D-191:** 🔌 → plug; כבוי/אזהרה → warning (החלפת סמל לפי מצב).
-  const offline = mkChip('chip--offline', 'plug', 'שומר נתק: פעיל');
+  const offline = mkChip('chip--offline', 'plug', i18n.t('שומר נתק: פעיל'));
   const setOfflineIcon = (active) => {
     const old = offline.chip.querySelector('.ui-ico');
     const ico = createUiIcon(doc, active ? 'plug' : 'warning', 13);
@@ -3964,11 +5092,11 @@ function buildStatusStrip(doc, opts) {
 
   // ---- גופנים ----
   // **D-191:** 🔤 → font (הקיים).
-  const fonts = mkChip('chip--fonts', 'font', 'גופנים: מוכנים');
+  const fonts = mkChip('chip--fonts', 'font', i18n.t('גופנים: מוכנים'));
 
   // ---- עמודים ----
   // **D-191:** 📄 → pages (שני עמודים מוסתרים).
-  const pages = mkChip('chip--pages', 'pages', '0 עמודים');
+  const pages = mkChip('chip--pages', 'pages', i18n.t('0 עמודים'));
 
   // ---- מידע ריצה (S1-ה/U-2 — תכנית אב §7.1: "כל תוצאת עימוד מציגה hash,
   // סטטוס שימור תוכן, מספר עמודים, זמן ריצה") ----
@@ -4019,24 +5147,24 @@ function buildStatusStrip(doc, opts) {
     root, bolt, cancelBtn,
     setEngineState(state, info) {
       if (state === 'working') {
-        setEngine('working', 'מנוע: עמל…');
+        setEngine('working', i18n.t('מנוע: עמל…'));
         progress.textContent = info && info.label ? info.label : '';
         cancelBtn.style.display = ''; // **S1-ה/U-1:** הביטול נגיש רק בזמן עבודה
       } else if (state === 'error') {
-        setEngine('error', 'מנוע: שגיאה');
+        setEngine('error', i18n.t('מנוע: שגיאה'));
         progress.textContent = (info && info.message) || '';
         cancelBtn.style.display = 'none';
       } else {
-        setEngine('idle', 'מנוע: פנוי');
+        setEngine('idle', i18n.t('מנוע: פנוי'));
         progress.textContent = '';
         cancelBtn.style.display = 'none';
       }
     },
     setPending({ light, heavy }) {
       const parts = [];
-      if (light) parts.push('קלים (רינדור בקרוב)');
-      if (heavy) parts.push('כבדים — נדרש ⚡');
-      pending.txt.textContent = parts.length ? `שינויים ממתינים: ${parts.join(' · ')}` : 'אין שינויים ממתינים';
+      if (light) parts.push(i18n.t('קלים (רינדור בקרוב)'));
+      if (heavy) parts.push(i18n.t('כבדים — נדרש ⚡'));
+      pending.txt.textContent = parts.length ? i18n.tF('שינויים ממתינים: {parts}', { parts: parts.join(' · ') }) : i18n.t('אין שינויים ממתינים');
       this.setBlink(!!heavy);
     },
     setBlink(on) {
@@ -4047,14 +5175,14 @@ function buildStatusStrip(doc, opts) {
     getBlink() { return blinking; },
     setOffline(active) {
       setOfflineIcon(active);
-      offline.txt.textContent = active ? 'שומר נתק: פעיל' : 'שומר נתק: כבוי';
+      offline.txt.textContent = active ? i18n.t('שומר נתק: פעיל') : i18n.t('שומר נתק: כבוי');
       offline.chip.classList.toggle('chip--warn', !active);
     },
     setFonts(fstate) {
-      const map = { loading: 'גופנים: נטענים…', ready: 'גופנים: מוכנים', error: 'גופנים: שגיאת טעינה' };
+      const map = { loading: i18n.t('גופנים: נטענים…'), ready: i18n.t('גופנים: מוכנים'), error: i18n.t('גופנים: שגיאת טעינה') };
       fonts.txt.textContent = map[fstate] || map.ready;
     },
-    setPages(n) { pages.txt.textContent = `${n} עמודים`; },
+    setPages(n) { pages.txt.textContent = i18n.tF('{n} עמודים', { n: n }); },
     /** **S1-ה/U-2:** מידע הריצה שהושלמה — hash מקוצר + שימור + עמודים + זמן בצ'יפ;
      * הפרטים המלאים ב-tooltip. אובייקט ריק/בלי layoutHash ⇒ פינוי הצ'יפ. */
     setRunInfo(info) {
@@ -4071,19 +5199,19 @@ function buildStatusStrip(doc, opts) {
       // **D-191:** 🔒/🧬 הוחלפו בסמלי hash/model הקוויים (setRunInfoContent).
       const mShort = info.modelHash ? String(info.modelHash).slice(0, 8) : '';
       const parts = [short];
-      if (info.contentPreserved != null) parts.push(info.contentPreserved ? 'שימור ✓' : 'שימור ✗');
-      if (info.pages != null) parts.push(`${info.pages} עמ׳`);
+      if (info.contentPreserved != null) parts.push(info.contentPreserved ? i18n.t('שימור ✓') : 'שימור ✗');
+      if (info.pages != null) parts.push(i18n.tF('{info.pages} עמ׳', { 'info.pages': info.pages }));
       if (info.ms != null && Number.isFinite(info.ms)) {
-        parts.push(info.ms < 1000 ? `${Math.max(1, Math.round(info.ms))} מ״ש` : `${(info.ms / 1000).toFixed(1)} שנ׳`);
+        parts.push(info.ms < 1000 ? i18n.tF('{ms} מ״ש', { ms: Math.max(1, Math.round(info.ms)) }) : i18n.tF('{s} שנ׳', { s: (info.ms / 1000).toFixed(1) }));
       }
       setRunInfoContent(parts, mShort);
       runInfo.classList.toggle('chip--warn', info.contentPreserved === false);
       const tip = [];
-      if (info.jobId) tip.push(`מזהה ריצה: ${info.jobId}`);
-      tip.push(`hash פריסה: ${info.layoutHash}`);
-      if (info.modelHash) tip.push(`hash מודל (B-05): ${info.modelHash}`);
-      if (info.contentHashIn) tip.push(`hash קלט: ${info.contentHashIn}`);
-      if (info.engineVersion) tip.push(`גרסת נכסים: ${info.engineVersion}`);
+      if (info.jobId) tip.push(i18n.tF('מזהה ריצה: {info.jobId}', { 'info.jobId': info.jobId }));
+      tip.push(i18n.tF('hash פריסה: {info.layoutHash}', { 'info.layoutHash': info.layoutHash }));
+      if (info.modelHash) tip.push(i18n.tF('hash מודל (B-05): {info.modelHash}', { 'info.modelHash': info.modelHash }));
+      if (info.contentHashIn) tip.push(i18n.tF('hash קלט: {info.contentHashIn}', { 'info.contentHashIn': info.contentHashIn }));
+      if (info.engineVersion) tip.push(i18n.tF('גרסת נכסים: {info.engineVersion}', { 'info.engineVersion': info.engineVersion }));
       runInfo.title = tip.join('\n');
     },
     /** הודעה חולפת (8 שניות) — ייבוא, סירוב פורמט, החלת המלצה. */
@@ -4094,8 +5222,8 @@ function buildStatusStrip(doc, opts) {
       const n = Math.max(0, Number(count) || 0);
       if (!n) { diag.chip.style.display = 'none'; diag.txt.textContent = ''; diag.chip.title = ''; diag.chip.classList.remove('chip--warn'); return; }
       diag.chip.style.display = '';
-      diag.txt.textContent = `אבחוני הקרנה: ${n}`;
-      diag.chip.title = String(detail || 'אבחוני pmr-* מהמקרין — ראה דוח בדיקה/ייצוא');
+      diag.txt.textContent = i18n.tF('אבחוני הקרנה: {n}', { n: n });
+      diag.chip.title = String(detail || i18n.t('אבחוני pmr-* מהמקרין — ראה דוח בדיקה/ייצוא'));
       diag.chip.classList.add('chip--warn');
     },
     setNotice(text) {
@@ -4120,6 +5248,7 @@ __modules["src/ui/appearance-manager.js"] = function (require, module, exports) 
 // אפשרות במגירה בלבד); 15 סמלי SVG חדשים לקבוצות ההגדרות.
 'use strict';
 
+const i18n = require('./i18n'); // **D-193:** תרגום ממשק
 /**
  * מודול עצמאי לניהול 35 אפשרויות עיצוב ומראה הממשק בזמן אמת דרך תכונות data-ui-*
  * על אלמנט השורש (.app). השינויים חזותיים בלבד (CSS), נשמרים ב-localStorage
@@ -4617,7 +5746,9 @@ const ICON_PATHS = {
   debug: '<path d="M9 4.5c-2.2 0-2.5 1.8-2.5 3.2 0 2.6-.8 3.3-2.3 4.3 1.5 1 2.3 1.7 2.3 4.3 0 1.4.3 3.2 2.5 3.2"/><path d="M15 4.5c2.2 0 2.5 1.8 2.5 3.2 0 2.6.8 3.3 2.3 4.3-1.5 1-2.3 1.7-2.3 4.3 0 1.4-.3 3.2-2.5 3.2"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/>',
   check: '<circle cx="12" cy="12" r="9" class="ico-fill"/><path d="m8 12.2 2.7 2.7L16.2 9.5"/>',
   chevron: '<path d="m6 9 6 6 6-6"/>',
-  clock: '<circle cx="12" cy="12" r="9" class="ico-fill"/><path d="M12 7v5.2l3.4 2"/>'
+  clock: '<circle cx="12" cy="12" r="9" class="ico-fill"/><path d="M12 7v5.2l3.4 2"/>',
+  // **D-192:** סמל העזרה (?) — קווי-מתאר לסמלי העזרה שבלוח ההגדרות
+  help: '<circle cx="12" cy="12" r="9" class="ico-fill"/><path d="M9.3 9.2a2.75 2.75 0 0 1 5.4.7c0 1.8-2.7 2.1-2.7 4"/><circle cx="12" cy="17" r="0.9" fill="currentColor" stroke="none"/>'
 };
 
 /** יוצר אלמנט span עם אייקון SVG מקומי (תואם גם Node DOM-shim). */
@@ -4687,7 +5818,7 @@ function deriveDesc(cfg) {
   const vibeHe = { editorial: 'הוצאה תורנית', linear: 'סטודיו הייטקי', indesign: 'תחנת דפוס', hybrid: 'שילוב' }[cfg.vibe] || 'מראה';
   const modeHe = cfg.mode === 'dark' ? 'כהה' : 'בהיר';
   const formHe = { accordion: 'אקורדיון', tabs: 'כרטיסיות', window: 'חלון צף' }[cfg.panelForm] || 'אקורדיון';
-  return `סט אישי · ${vibeHe} · ${modeHe} · לוח: ${formHe}`;
+  return i18n.tF('סט אישי · {vibe} · {mode} · לוח: {form}', { vibe: i18n.t(vibeHe), mode: i18n.t(modeHe), form: i18n.t(formHe) }); // **D-193**
 }
 
 /** ולידציה של רשימת סטים אישיים מהאחסון (מבנה וגודל). */
@@ -4762,13 +5893,13 @@ function createAppearanceManager(doc, opts = {}) {
     for (const [key, fn] of controlSyncers) fn(config[key]);
     if (modeQuickBtn) {
       const dark = config.mode === 'dark';
-      modeQuickBtn.setAttribute('aria-label', dark ? 'מעבר למצב בהיר' : 'מעבר למצב כהה');
-      modeQuickBtn.title = dark ? 'מעבר למצב בהיר' : 'מעבר למצב כהה';
+      modeQuickBtn.setAttribute('aria-label', i18n.t(dark ? 'מעבר למצב בהיר' : 'מעבר למצב כהה'));
+      modeQuickBtn.title = i18n.t(dark ? 'מעבר למצב בהיר' : 'מעבר למצב כהה');
       modeQuickBtn.textContent = '';
       modeQuickBtn.appendChild(createUiIcon(doc, dark ? 'sun' : 'moon', 15));
       const lbl = doc.createElement('span');
       lbl.className = 'btn-label';
-      lbl.textContent = dark ? 'בהיר' : 'כהה';
+      lbl.textContent = i18n.t(dark ? 'בהיר' : 'כהה');
       modeQuickBtn.appendChild(lbl);
     }
   }
@@ -4822,7 +5953,7 @@ function createAppearanceManager(doc, opts = {}) {
     const parsed = typeof jsonText === 'string' ? JSON.parse(jsonText) : jsonText;
     const raw = (parsed && parsed.appearance && typeof parsed.appearance === 'object') ? parsed.appearance : parsed;
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
-      throw new Error('מבנה JSON לא תקין');
+      throw new Error(i18n.t('מבנה JSON לא תקין'));
     }
     config = sanitizeConfig(raw);
     applyToDom();
@@ -4882,16 +6013,16 @@ function createAppearanceManager(doc, opts = {}) {
   button.className = 'tabbtn tabbtn--appearance';
   button.dataset.action = 'open-appearance';
   button.setAttribute('role', 'tab');
-  button.setAttribute('aria-label', 'הגדרות מראה ועיצוב הממשק');
+  button.setAttribute('aria-label', i18n.t('הגדרות מראה ועיצוב הממשק'));
   button.setAttribute('aria-haspopup', 'dialog');
   button.setAttribute('aria-expanded', 'false');
-  button.title = 'מראה — התאמת מראה הממשק (צבעים, גופנים, צפיפות, פריסה ועוד)';
+  button.title = i18n.t('מראה — התאמת מראה הממשק (צבעים, גופנים, צפיפות, פריסה ועוד)');
   const btnIco = createUiIcon(doc, 'palette', 15);
   btnIco.classList.add('tab-icon');
   button.appendChild(btnIco);
   const btnLbl = doc.createElement('span');
   btnLbl.className = 'tab-label';
-  btnLbl.textContent = 'מראה';
+  btnLbl.textContent = i18n.t('מראה');
   button.appendChild(btnLbl);
 
   // ---- רקע הצללה + מגירה צדדית ----
@@ -4902,7 +6033,7 @@ function createAppearanceManager(doc, opts = {}) {
   const drawer = doc.createElement('aside');
   drawer.className = 'appearance-drawer';
   drawer.setAttribute('role', 'dialog');
-  drawer.setAttribute('aria-label', 'הגדרות מראה ועיצוב הממשק');
+  drawer.setAttribute('aria-label', i18n.t('הגדרות מראה ועיצוב הממשק'));
   drawer.setAttribute('aria-hidden', 'true');
   drawer.dir = 'rtl';
 
@@ -4913,10 +6044,10 @@ function createAppearanceManager(doc, opts = {}) {
   headTitleWrap.className = 'appearance-title-wrap';
   const headTitle = doc.createElement('h2');
   headTitle.className = 'appearance-title';
-  headTitle.textContent = 'הגדרות מראה הממשק';
+  headTitle.textContent = i18n.t('הגדרות מראה הממשק');
   const headSub = doc.createElement('div');
   headSub.className = 'appearance-sub';
-  headSub.textContent = '39 אפשרויות בזמן אמת · 7 סטים מוכנים + "הסטים שלי" · נשמר בדפדפן (לא משנה עימוד)';
+  headSub.textContent = i18n.t('39 אפשרויות בזמן אמת · 7 סטים מוכנים + "הסטים שלי" · נשמר בדפדפן (לא משנה עימוד)');
   headTitleWrap.appendChild(headTitle);
   headTitleWrap.appendChild(headSub);
 
@@ -4931,19 +6062,19 @@ function createAppearanceManager(doc, opts = {}) {
   const resetBtn = doc.createElement('button');
   resetBtn.type = 'button';
   resetBtn.className = 'btn btn--ghost btn--icon';
-  resetBtn.setAttribute('aria-label', 'איפוס מראה לברירת המחדל');
-  resetBtn.title = 'איפוס כל הגדרות המראה לברירת המחדל';
+  resetBtn.setAttribute('aria-label', i18n.t('איפוס מראה לברירת המחדל'));
+  resetBtn.title = i18n.t('איפוס כל הגדרות המראה לברירת המחדל');
   resetBtn.appendChild(createUiIcon(doc, 'reset', 15));
   resetBtn.addEventListener('click', () => {
     reset();
-    setDrawerStatus('כל הגדרות המראה אופסו לברירת המחדל.');
+    setDrawerStatus(i18n.t('כל הגדרות המראה אופסו לברירת המחדל.'));
   });
 
   const closeBtn = doc.createElement('button');
   closeBtn.type = 'button';
   closeBtn.className = 'btn btn--ghost btn--icon';
-  closeBtn.setAttribute('aria-label', 'סגור הגדרות מראה');
-  closeBtn.title = 'סגירה (Escape)';
+  closeBtn.setAttribute('aria-label', i18n.t('סגור הגדרות מראה'));
+  closeBtn.title = i18n.t('סגירה (Escape)');
   closeBtn.appendChild(createUiIcon(doc, 'close', 15));
   closeBtn.addEventListener('click', () => close());
 
@@ -4958,12 +6089,53 @@ function createAppearanceManager(doc, opts = {}) {
   const body = doc.createElement('div');
   body.className = 'appearance-body';
 
+  // ---- **D-193 (04.12 — בקשת משתמש): בורר שפת הממשק — בראש המגירה.**
+  // עברית = ברירת המחדל; החלפה לאנגלית נשמרת ב-localStorage ומרעננת את
+  // הממשק כולו (מסמך+הגדרות שרדים דרך handoff — ראה browser-entry).
+  const langWrap = doc.createElement('div');
+  langWrap.className = 'appearance-lang-row';
+  const langLbl = doc.createElement('label');
+  langLbl.className = 'appearance-lang-label';
+  langLbl.setAttribute('for', 'ui-lang-select');
+  langLbl.textContent = i18n.t('שפה / Language');
+  langWrap.appendChild(langLbl);
+  const langSel = doc.createElement('select');
+  langSel.className = 'appearance-select';
+  langSel.setAttribute('id', 'ui-lang-select');
+  langSel.setAttribute('aria-label', i18n.t('שפת הממשק / Interface language'));
+  const LANG_OPTIONS = [
+    ['he', 'עברית'],
+    ['en', 'English']
+  ];
+  for (const [code, name] of LANG_OPTIONS) {
+    const o = doc.createElement('option');
+    o.setAttribute('value', code);
+    o.textContent = name; // שמות השפות בשפתן — לא מתורגמים
+    langSel.appendChild(o);
+  }
+  langSel.value = i18n.getLang();
+  langSel.addEventListener('change', () => {
+    const next = langSel.value === 'en' ? 'en' : 'he';
+    if (next === i18n.getLang()) return;
+    if (typeof opts.onLanguageChange === 'function') {
+      opts.onLanguageChange(next); // app-shell: שמירת handoff + ריענון
+    } else {
+      i18n.setLang(next);
+    }
+  });
+  langWrap.appendChild(langSel);
+  const langNote = doc.createElement('div');
+  langNote.className = 'appearance-lang-note';
+  langNote.textContent = i18n.t('ברירת המחדל — עברית. החלפת השפה מרעננת את הממשק; המסמך וההגדרות נשמרים.');
+  langWrap.appendChild(langNote);
+  body.appendChild(langWrap);
+
   // ---- פריסטים מהירים ----
   const presetsWrap = doc.createElement('div');
   presetsWrap.className = 'appearance-presets-wrap';
   const presetsLabel = doc.createElement('div');
   presetsLabel.className = 'appearance-section-label';
-  presetsLabel.textContent = 'ערכות עיצוב מוכנות (לחיצה אחת)';
+  presetsLabel.textContent = i18n.t('ערכות עיצוב מוכנות (לחיצה אחת)');
   presetsWrap.appendChild(presetsLabel);
 
   const presetsGrid = doc.createElement('div');
@@ -4973,7 +6145,7 @@ function createAppearanceManager(doc, opts = {}) {
     card.type = 'button';
     card.className = 'appearance-preset';
     card.dataset.preset = p.id;
-    card.setAttribute('aria-label', `החל ערכת מראה: ${p.label} — ${p.desc}`);
+    card.setAttribute('aria-label', i18n.tF('החל ערכת מראה: {p.label} — {p.desc}', { 'p.label': p.label, 'p.desc': p.desc }));
     const dots = doc.createElement('span');
     dots.className = 'appearance-swatches';
     dots.setAttribute('aria-hidden', 'true');
@@ -4985,16 +6157,16 @@ function createAppearanceManager(doc, opts = {}) {
     }
     const name = doc.createElement('span');
     name.className = 'appearance-preset-name';
-    name.textContent = p.label;
+    name.textContent = i18n.t(p.label); // **D-193:** תרגום בזמן רינדור
     const desc = doc.createElement('span');
     desc.className = 'appearance-preset-desc';
-    desc.textContent = p.desc;
+    desc.textContent = i18n.t(p.desc);
     card.appendChild(dots);
     card.appendChild(name);
     card.appendChild(desc);
     card.addEventListener('click', () => {
       applyPreset(p.id);
-      setDrawerStatus(`הוחלה ערכת «${p.label}».`);
+      setDrawerStatus(i18n.tF('הוחלה ערכת «{p.label}».', { 'p.label': p.label }));
     });
     presetsGrid.appendChild(card);
   }
@@ -5006,7 +6178,7 @@ function createAppearanceManager(doc, opts = {}) {
   customWrap.className = 'appearance-custom-wrap';
   const customLabel = doc.createElement('div');
   customLabel.className = 'appearance-section-label';
-  customLabel.textContent = 'הסטים שלי — יצירת סטים חדשים מהמראה הנוכחי';
+  customLabel.textContent = i18n.t('הסטים שלי — יצירת סטים חדשים מהמראה הנוכחי');
   customWrap.appendChild(customLabel);
 
   const saveRow = doc.createElement('div');
@@ -5015,18 +6187,18 @@ function createAppearanceManager(doc, opts = {}) {
   saveInput.setAttribute('type', 'text');
   saveInput.setAttribute('maxlength', '40');
   saveInput.className = 'appearance-save-input';
-  saveInput.setAttribute('aria-label', 'שם לסט האישי החדש');
-  saveInput.setAttribute('placeholder', 'שם הסט החדש (למשל: סט מגיה)…');
+  saveInput.setAttribute('aria-label', i18n.t('שם לסט האישי החדש'));
+  saveInput.setAttribute('placeholder', i18n.t('שם הסט החדש (למשל: סט מגיה)…'));
   const saveBtn = doc.createElement('button');
   saveBtn.type = 'button';
   saveBtn.className = 'btn';
-  saveBtn.textContent = 'שמור כסט חדש';
-  saveBtn.setAttribute('aria-label', 'שמור את המראה הנוכחי כסט אישי חדש');
+  saveBtn.textContent = i18n.t('שמור כסט חדש');
+  saveBtn.setAttribute('aria-label', i18n.t('שמור את המראה הנוכחי כסט אישי חדש'));
   saveBtn.addEventListener('click', () => {
     const s = saveCurrentAsCustomSet(saveInput.value);
-    if (!s) { setDrawerStatus('יש להזין שם לסט החדש כדי לשמור.'); return; }
+    if (!s) { setDrawerStatus(i18n.t('יש להזין שם לסט החדש כדי לשמור.')); return; }
     saveInput.value = '';
-    setDrawerStatus(`הסט «${s.label}» נשמר והתווסף לרשימה (נשמר בדפדפן).`);
+    setDrawerStatus(i18n.tF('הסט «{s.label}» נשמר והתווסף לרשימה (נשמר בדפדפן).', { 's.label': s.label }));
   });
   saveInput.addEventListener('keydown', (ev) => {
     if (ev && ev.key === 'Enter') { if (ev.preventDefault) ev.preventDefault(); saveBtn.click(); }
@@ -5040,7 +6212,7 @@ function createAppearanceManager(doc, opts = {}) {
   customWrap.appendChild(customGrid);
   const customEmpty = doc.createElement('div');
   customEmpty.className = 'appearance-custom-empty';
-  customEmpty.textContent = 'טרם נשמרו סטים אישיים — כוונו את המראה, תנו שם ושמרו.';
+  customEmpty.textContent = i18n.t('טרם נשמרו סטים אישיים — כוונו את המראה, תנו שם ושמרו.');
   customWrap.appendChild(customEmpty);
   body.appendChild(customWrap);
 
@@ -5057,7 +6229,7 @@ function createAppearanceManager(doc, opts = {}) {
       const main = doc.createElement('button');
       main.type = 'button';
       main.className = 'appearance-custom-main';
-      main.setAttribute('aria-label', `החל סט אישי: ${s.label} — ${s.desc}`);
+      main.setAttribute('aria-label', i18n.tF('החל סט אישי: {s.label} — {s.desc}', { 's.label': s.label, 's.desc': s.desc }));
       const dots = doc.createElement('span');
       dots.className = 'appearance-swatches';
       dots.setAttribute('aria-hidden', 'true');
@@ -5073,7 +6245,7 @@ function createAppearanceManager(doc, opts = {}) {
       name.textContent = s.label;
       const badge = doc.createElement('span');
       badge.className = 'appearance-custom-badge';
-      badge.textContent = 'שלי';
+      badge.textContent = i18n.t('שלי');
       const desc = doc.createElement('span');
       desc.className = 'appearance-preset-desc';
       desc.textContent = s.desc;
@@ -5082,17 +6254,17 @@ function createAppearanceManager(doc, opts = {}) {
       main.appendChild(badge);
       main.appendChild(desc);
       main.addEventListener('click', () => {
-        if (applyCustomSet(s.id)) setDrawerStatus(`הוחל הסט האישי «${s.label}».`);
+        if (applyCustomSet(s.id)) setDrawerStatus(i18n.tF('הוחל הסט האישי «{s.label}».', { 's.label': s.label }));
       });
       const del = doc.createElement('button');
       del.type = 'button';
       del.className = 'appearance-custom-del';
       del.appendChild(createUiIcon(doc, 'close', 13)); // **D-191:** ✕ → close (הקיים)
-      del.setAttribute('aria-label', `מחק את הסט האישי «${s.label}»`);
-      del.title = 'מחיקת הסט האישי';
+      del.setAttribute('aria-label', i18n.tF('מחק את הסט האישי «{s.label}»', { 's.label': s.label }));
+      del.title = i18n.t('מחיקת הסט האישי');
       del.addEventListener('click', (ev) => {
         if (ev && ev.stopPropagation) ev.stopPropagation();
-        if (deleteCustomSet(s.id)) setDrawerStatus(`הסט «${s.label}» נמחק.`);
+        if (deleteCustomSet(s.id)) setDrawerStatus(i18n.tF('הסט «{s.label}» נמחק.', { 's.label': s.label }));
       });
       card.appendChild(main);
       card.appendChild(del);
@@ -5111,7 +6283,7 @@ function createAppearanceManager(doc, opts = {}) {
     if (sec.open) det.open = true;
     const sum = doc.createElement('summary');
     sum.className = 'appearance-group-head';
-    sum.textContent = sec.title;
+    sum.textContent = i18n.t(sec.title); // **D-193**
     det.appendChild(sum);
 
     const list = doc.createElement('div');
@@ -5123,7 +6295,7 @@ function createAppearanceManager(doc, opts = {}) {
 
       const lbl = doc.createElement('label');
       lbl.className = 'appearance-field-label';
-      lbl.textContent = ctl.label;
+      lbl.textContent = i18n.t(ctl.label);
       const inputId = `ui-opt-${ctl.key}`;
 
       if (ctl.type === 'select') {
@@ -5132,11 +6304,11 @@ function createAppearanceManager(doc, opts = {}) {
         const sel = doc.createElement('select');
         sel.className = 'appearance-select';
         sel.setAttribute('id', inputId);
-        sel.setAttribute('aria-label', ctl.label);
+        sel.setAttribute('aria-label', i18n.t(ctl.label));
         for (const [val, txt] of ctl.options) {
           const o = doc.createElement('option');
           o.setAttribute('value', val);
-          o.textContent = txt;
+          o.textContent = i18n.t(txt); // **D-193**
           sel.appendChild(o);
         }
         sel.value = config[ctl.key];
@@ -5148,7 +6320,7 @@ function createAppearanceManager(doc, opts = {}) {
         const seg = doc.createElement('div');
         seg.className = 'appearance-seg';
         seg.setAttribute('role', 'group');
-        seg.setAttribute('aria-label', ctl.label);
+        seg.setAttribute('aria-label', i18n.t(ctl.label));
         const segBtns = [];
         for (const [val, txt] of ctl.options) {
           const b = doc.createElement('button');
@@ -5185,15 +6357,15 @@ function createAppearanceManager(doc, opts = {}) {
   ioDet.className = 'appearance-group appearance-io';
   const ioSum = doc.createElement('summary');
   ioSum.className = 'appearance-group-head';
-  ioSum.textContent = 'העתקה / העברה בין מחשבים (JSON)';
+  ioSum.textContent = i18n.t('העתקה / העברה בין מחשבים (JSON)');
   ioDet.appendChild(ioSum);
 
   const ioBody = doc.createElement('div');
   ioBody.className = 'appearance-group-body';
   const ioArea = doc.createElement('textarea');
   ioArea.className = 'appearance-json';
-  ioArea.setAttribute('aria-label', 'הגדרות מראה בפורמט JSON');
-  ioArea.setAttribute('placeholder', 'לחץ «ייצא נוכחי» כדי להציג JSON, או הדבק כאן JSON ולחץ «החל»');
+  ioArea.setAttribute('aria-label', i18n.t('הגדרות מראה בפורמט JSON'));
+  ioArea.setAttribute('placeholder', i18n.t('לחץ «ייצא נוכחי» כדי להציג JSON, או הדבק כאן JSON ולחץ «החל»'));
   ioArea.dir = 'ltr';
 
   const ioBar = doc.createElement('div');
@@ -5201,8 +6373,8 @@ function createAppearanceManager(doc, opts = {}) {
   const btnDump = doc.createElement('button');
   btnDump.type = 'button';
   btnDump.className = 'btn btn--ghost';
-  btnDump.textContent = 'ייצא נוכחי';
-  btnDump.setAttribute('aria-label', 'הצג והעתק JSON של הגדרות המראה הנוכחיות');
+  btnDump.textContent = i18n.t('ייצא נוכחי');
+  btnDump.setAttribute('aria-label', i18n.t('הצג והעתק JSON של הגדרות המראה הנוכחיות'));
   btnDump.addEventListener('click', () => {
     const json = exportJson();
     ioArea.value = json;
@@ -5211,18 +6383,18 @@ function createAppearanceManager(doc, opts = {}) {
         navigator.clipboard.writeText(json).catch(() => {});
       }
     } catch (e) { /* clipboard אופציונלי */ }
-    setDrawerStatus('הגדרות המראה יוצאו לתיבה (והועתקו אם הדפדפן מתיר).');
+    setDrawerStatus(i18n.t('הגדרות המראה יוצאו לתיבה (והועתקו אם הדפדפן מתיר).'));
   });
 
   const btnApplyJson = doc.createElement('button');
   btnApplyJson.type = 'button';
   btnApplyJson.className = 'btn';
-  btnApplyJson.textContent = 'החל JSON';
-  btnApplyJson.setAttribute('aria-label', 'החל הגדרות מראה מה-JSON שבתיבה');
+  btnApplyJson.textContent = i18n.t('החל JSON');
+  btnApplyJson.setAttribute('aria-label', i18n.t('החל הגדרות מראה מה-JSON שבתיבה'));
   btnApplyJson.addEventListener('click', () => {
     try {
       importJson(ioArea.value);
-      setDrawerStatus('הגדרות המראה מה-JSON הוחלו ונשמרו.');
+      setDrawerStatus(i18n.t('הגדרות המראה מה-JSON הוחלו ונשמרו.'));
     } catch (e) {
       setDrawerStatus('ייבוא JSON נכשל: ' + (e && e.message ? e.message : 'טקסט לא תקין'));
     }
@@ -5797,6 +6969,7 @@ __modules["src/ui/settings-persistence.js"] = function (require, module, exports
 // src/ui/settings-persistence.js — השתמרות הגדרות משתמש ב-localStorage (פער 2: SRS §17.1)
 'use strict';
 
+const i18n = require('./i18n'); // **D-193:** תרגום ממשק
 /**
  * **הדרישה (SRS §17.1):** "User settings MUST persist in localStorage across
  * page refreshes, text imports, and preset toggles." — וב"סיכום בקשות מAI"
@@ -5898,6 +7071,7 @@ __modules["src/ui/editor-tab.js"] = function (require, module, exports) {
 // src/ui/editor-tab.js — לשונית העורך (REQ-UI-04: הדבקה, מונים, ⏎ לא מיוצא, ייבוא, ניקוי)
 'use strict';
 
+const i18n = require('./i18n'); // **D-193:** תרגום ממשק
 /**
  * F-01 (שיעור היצוא): סמני שבירת־עמוד ⏎ הם אלמנטים חיצוניים ל־textarea —
  * לעולם לא חלק מהטקסט. getText() מחזיר את תוכן ה־textarea כמו שהוא; הבדיקה
@@ -5926,8 +7100,8 @@ function buildEditorTab(doc, opts) {
   // ---- אזור ההדבקה ----
   const area = doc.createElement('textarea');
   area.className = 'editor-area';
-  area.setAttribute('aria-label', 'אזור הדבקת טקסט פשוט');
-  area.setAttribute('placeholder', 'הדבק כאן טקסט פשוט… (כותרת N - טקסט, [הערות בסוגריים], הערת סיום - טקסט)');
+  area.setAttribute('aria-label', i18n.t('אזור הדבקת טקסט פשוט'));
+  area.setAttribute('placeholder', i18n.t('הדבק כאן טקסט פשוט… (כותרת N - טקסט, [הערות בסוגריים], הערת סיום - טקסט)'));
   root.appendChild(area);
 
   // ---- סרגל פעולות ----
@@ -5936,21 +7110,21 @@ function buildEditorTab(doc, opts) {
   // **D-186:** כפתורי הפעולות — אייקון בלבד; הכיתוב עבר לטוליפ (title) ול-aria-label.
   const btnTxt = doc.createElement('button');
   btnTxt.type = 'button'; btnTxt.className = 'btn btn--icon'; btnTxt.appendChild(createUiIcon(doc, 'textFile', 16)); // **D-191:** 📄 → textFile
-  btnTxt.title = 'ייבוא TXT — פתיחת קובץ טקסט לעורך';
-  btnTxt.setAttribute('aria-label', 'ייבוא קובץ טקסט');
+  btnTxt.title = i18n.t('ייבוא TXT — פתיחת קובץ טקסט לעורך');
+  btnTxt.setAttribute('aria-label', i18n.t('ייבוא קובץ טקסט'));
   btnTxt.addEventListener('click', () => opts.onImportTxt && opts.onImportTxt());
   const btnDocx = doc.createElement('button');
   btnDocx.type = 'button'; btnDocx.className = 'btn btn--icon'; btnDocx.appendChild(createUiIcon(doc, 'docx', 16)); // **D-191:** 📝 → docx
-  btnDocx.setAttribute('aria-label', 'ייבוא מסמך וורד');
-  btnDocx.title = 'ייבוא DOCX: כותרות וורד → כותרות המנוע; הערות וורד → הערות סוגריים; פסקאות → טקסט';
+  btnDocx.setAttribute('aria-label', i18n.t('ייבוא מסמך וורד'));
+  btnDocx.title = i18n.t('ייבוא DOCX: כותרות וורד → כותרות המנוע; הערות וורד → הערות סוגריים; פסקאות → טקסט');
   btnDocx.addEventListener('click', () => opts.onImportDocx && opts.onImportDocx()); // **S11:** נפתח — המנוע נבנה
   // **D-121 (הכרעה #5 — יכולת הוספת תמונות למסמך):** כפתור בחירת תמונה
   // (PNG/JPG/JPEG). F-06: הכפתור קורא ל-callback בלבד; הלוגיקה — קריאת
   // הבתים, נתיב בטוח, רישום נכס והזרקת התחביר `#images/<name>.c50#` — ב-app-shell.
   const btnImg = doc.createElement('button');
   btnImg.type = 'button'; btnImg.className = 'btn btn--icon'; btnImg.appendChild(createUiIcon(doc, 'image', 16)); // **D-191:** 🖼 → image
-  btnImg.title = 'הוסף תמונה — הוספת תמונה למסמך (PNG/JPG) במקום הסמן: ממורכזת ברוחב 50% מרוחב הטור. תחביר ידני: #images/שם.r80# (צד ימין, 80%), .l/.c/.r = שמאל/מרכז/ימין';
-  btnImg.setAttribute('aria-label', 'הוספת תמונה למסמך');
+  btnImg.title = i18n.t('הוסף תמונה — הוספת תמונה למסמך (PNG/JPG) במקום הסמן: ממורכזת ברוחב 50% מרוחב הטור. תחביר ידני: #images/שם.r80# (צד ימין, 80%), .l/.c/.r = שמאל/מרכז/ימין');
+  btnImg.setAttribute('aria-label', i18n.t('הוספת תמונה למסמך'));
   const fileImg = doc.createElement('input');
   fileImg.type = 'file'; fileImg.accept = 'image/png,image/jpeg';
   fileImg.style.display = 'none';
@@ -5966,13 +7140,13 @@ function buildEditorTab(doc, opts) {
   // בלבד; בחירת הקובץ ב-boot, הפענוח ב-Worker וההחלה ב-app-shell.
   const btnProj = doc.createElement('button');
   btnProj.type = 'button'; btnProj.className = 'btn btn--icon'; btnProj.appendChild(createUiIcon(doc, 'zip', 16)); // **D-191:** 📦 → zip (קיים)
-  btnProj.title = 'פתח פרויקט — פתיחת חבילת ZIP שיוצאה מהאפליקציה: משוחזרים המסמך, ההגדרות, ההרחבות, הערכה ותמונות המסמך';
-  btnProj.setAttribute('aria-label', 'פתיחת פרויקט ZIP');
+  btnProj.title = i18n.t('פתח פרויקט — פתיחת חבילת ZIP שיוצאה מהאפליקציה: משוחזרים המסמך, ההגדרות, ההרחבות, הערכה ותמונות המסמך');
+  btnProj.setAttribute('aria-label', i18n.t('פתיחת פרויקט ZIP'));
   btnProj.addEventListener('click', () => opts.onImportProject && opts.onImportProject());
   const btnClear = doc.createElement('button');
   btnClear.type = 'button'; btnClear.className = 'btn btn--ghost btn--icon'; btnClear.appendChild(createUiIcon(doc, 'trash', 16)); // **D-191:** 🗑 → trash
-  btnClear.title = 'נקה — ניקוי העורך';
-  btnClear.setAttribute('aria-label', 'ניקוי העורך');
+  btnClear.title = i18n.t('נקה — ניקוי העורך');
+  btnClear.setAttribute('aria-label', i18n.t('ניקוי העורך'));
   btnClear.addEventListener('click', () => opts.onClearDocument && opts.onClearDocument());
   bar.appendChild(btnTxt); bar.appendChild(btnDocx); bar.appendChild(btnImg); bar.appendChild(btnProj); bar.appendChild(btnClear);
   root.appendChild(bar);
@@ -5988,16 +7162,16 @@ function buildEditorTab(doc, opts) {
     const words = t.split(/\s+/).filter(Boolean).length;
     const lines = t === '' ? 0 : t.split('\n').length;
     const paras = t.split(/\n\s*\n/).filter(p => p.trim() !== '').length;
-    counters.textContent = `תווים: ${t.length} · מילים: ${words} · שורות: ${lines} · פסקאות: ${paras}`;
+    counters.textContent = i18n.tF('תווים: {t.length} · מילים: {words} · שורות: {lines} · פסקאות: {paras}', { 't.length': t.length, words: words, lines: lines, paras: paras });
   }
 
   // ---- סמני שבירת עמודים (⏎) — תצוגה בלבד, מחוץ לטקסט (F-01) ----
   const markers = doc.createElement('div');
   markers.className = 'editor-markers';
-  markers.setAttribute('aria-label', 'מפת שבירת עמודים');
+  markers.setAttribute('aria-label', i18n.t('מפת שבירת עמודים'));
   const markersTitle = doc.createElement('div');
   markersTitle.className = 'editor-markers-title';
-  markersTitle.textContent = 'מפת שבירות עמודים (⏎ — לתצוגה בלבד, לעולם לא מיוצא)';
+  markersTitle.textContent = i18n.t('מפת שבירות עמודים (⏎ — לתצוגה בלבד, לעולם לא מיוצא)');
   markers.appendChild(markersTitle);
   const markersList = doc.createElement('ul');
   markersList.className = 'editor-markers-list';
@@ -6058,7 +7232,7 @@ function buildEditorTab(doc, opts) {
         const badge = doc.createElement('span');
         badge.className = 'brk-badge';
         badge.textContent = '⏎' + toHebrewNumber(b.pageIndex + 1);
-        badge.title = 'שבירת עמוד — מיקום תצוגה בלבד (לא חלק מהטקסט)';
+        badge.title = i18n.t('שבירת עמוד — מיקום תצוגה בלבד (לא חלק מהטקסט)');
         badge.style.left = Math.round(rect.left - base.left) + 'px';
         badge.style.top = Math.round(rect.top - base.top - 2) + 'px';
         badgeLayer.appendChild(badge);
@@ -6092,7 +7266,7 @@ function buildEditorTab(doc, opts) {
       const li = doc.createElement('li');
       li.className = 'marker-item';
       li.dataset.pageIndex = String(b.pageIndex);
-      li.textContent = `⏎ → עמוד ${toHebrewNumber(b.pageIndex + 1)}${b.firstWord ? ` — «${b.firstWord}»` : ''}`;
+      li.textContent = i18n.tF('⏎ → עמוד {page}{word}', { page: toHebrewNumber(b.pageIndex + 1), word: b.firstWord ? ` — «${b.firstWord}»` : '' });
       li.addEventListener('click', () => opts.onJumpToPage && opts.onJumpToPage(b.pageIndex));
       markersList.appendChild(li);
     }
@@ -6789,6 +7963,7 @@ __modules["src/ui/settings-panel.js"] = function (require, module, exports) {
 // src/ui/settings-panel.js — פאנל ההגדרות: פאנלים מהרישום (Z2; הספירה דינמית מ-PANELS), אקורדיון, חיפוש, איפוס, תבניות (REQ-UI-01/07)
 'use strict';
 
+const i18n = require('./i18n'); // **D-193:** תרגום ממשק
 /**
  * נבנה מ־bindings.generated.js בלבד (מקור יחיד — הרישום). DOM-agnostic:
  * מקבל doc דמוי־document (האותו חוזה כמו dom-renderer) ולכן נבדק גם ב־Node.
@@ -6801,6 +7976,9 @@ __modules["src/ui/settings-panel.js"] = function (require, module, exports) {
 const { BINDINGS, PANELS } = require('./bindings.generated');
 // **D-189:** סמלי SVG מקומיים לכפתורי טור הסמלים (דומיין-אגנוסטי — כמו המעטפת)
 const { createUiIcon } = require('./appearance-manager');
+// **D-192 (04.12 — בקשת משתמש):** רישום הסברי-העזרה (what/body דו-לשוני +
+// פירוט אפשרויות enum) — נוצר ע"י tools/gen-ui-help.js מהרישום.
+const { HELP, OPT_HELP } = require('./help-registry');
 
 /** **S6.2:** בוררי העיצובים החיים (מיוזרשים ב-refreshValues — כך הבחירה
  * הפעילה אחרי אתחול/טעינת ערכה מוצגת בבוררים גם כשנבנו מוקדם יותר). */
@@ -6809,6 +7987,118 @@ let imudPickerSelects = []; // [{ pick, sel }]
 /** גופני בסיס (לפני טעינת הקטלוג) — preserve-missing-value (IMUD port). */
 const KNOWN_FONTS = ['Frank Ruhl Libre', 'David HB', 'David', 'Narkisim', 'Nachlieli', 'Alef', 'Rubin'];
 let fontCatalogFamilies = null; // **03.11:** קטלוג 439 הפונטים של IMUD (ברגע שנטען)
+
+/** תג סוג ההגדרה לטוליפ (D-192) — עברית/אנגלית לפי השפה הפעילה. */
+const TYPE_BADGE = {
+  bool: { he: 'מתג פעיל/כבוי', en: 'On/off switch' },
+  enum: { he: 'בחירה מרובת אפשרויות', en: 'Multiple-choice' },
+  number: { he: 'ערך מספרי', en: 'Numeric value' },
+  font: { he: 'בחירת גופן', en: 'Font choice' },
+  color: { he: 'בחירת צבע', en: 'Color choice' },
+  string: { he: 'טקסט חופשי', en: 'Free text' }
+};
+
+/** **D-192:** בניית גוף הטוליפ (עצלה — בהצגה ראשונה) להגדרה אחת.
+ * מבנה: כותרת (תווית+תג סוג) ← שורת "מה זה" ← הסבר נרחב ← רשימת
+ * אפשרויות enum עם משמעות כ"א (הפעילה מסומנת) ← שורת עובדות
+ * (ברירת מחדל / טווח / מזהה פקד). הכל בשפה הפעילה. */
+function buildHelpTipContent(doc, b, currentValue) {
+  const lang = i18n.getLang();
+  const h = (HELP[b.id] && HELP[b.id][lang]) || (HELP[b.id] && HELP[b.id].he) || { what: '', body: '' };
+  const tip = doc.createElement('div');
+  tip.className = 'help-tip';
+  tip.setAttribute('role', 'tooltip');
+  const title = doc.createElement('div');
+  title.className = 'help-tip-title';
+  const tname = doc.createElement('strong');
+  tname.textContent = i18n.t(b.labelHe);
+  const badge = doc.createElement('span');
+  badge.className = 'help-tip-badge';
+  const tb = TYPE_BADGE[b.type] || TYPE_BADGE.string;
+  badge.textContent = tb[lang] || tb.he;
+  title.appendChild(tname); title.appendChild(badge);
+  tip.appendChild(title);
+  if (h.what) {
+    const what = doc.createElement('div');
+    what.className = 'help-tip-what';
+    what.textContent = h.what;
+    tip.appendChild(what);
+  }
+  if (h.body) {
+    const body = doc.createElement('div');
+    body.className = 'help-tip-body';
+    body.textContent = h.body;
+    tip.appendChild(body);
+  }
+  if (Array.isArray(b.enum) && b.enum.length) {
+    const opts = doc.createElement('div');
+    opts.className = 'help-tip-opts';
+    const optsTitle = doc.createElement('div');
+    optsTitle.className = 'help-tip-opts-title';
+    optsTitle.textContent = i18n.t('אפשרויות הבחירה:');
+    opts.appendChild(optsTitle);
+    for (const v of b.enum) {
+      const row = doc.createElement('div');
+      row.className = 'help-tip-opt' + (String(v) === String(currentValue) ? ' active' : '');
+      const val = doc.createElement('code');
+      val.textContent = String(v);
+      const desc = doc.createElement('span');
+      const oh = OPT_HELP[v];
+      desc.textContent = oh ? (oh[lang] || oh.he) : '';
+      row.appendChild(val); row.appendChild(desc);
+      opts.appendChild(row);
+    }
+    tip.appendChild(opts);
+  }
+  const facts = doc.createElement('div');
+  facts.className = 'help-tip-facts';
+  const defTxt = b.type === 'bool' ? (b.def ? i18n.t('פעיל') : i18n.t('כבוי')) : (b.def === '' ? i18n.t('ריק (ירושה)') : String(b.def));
+  facts.textContent = (b.min != null && b.max != null)
+    ? i18n.tF('ברירת מחדל: {v} · טווח: {a}–{z} · פקד: {c}', { v: defTxt, a: String(b.min), z: String(b.max), c: b.control })
+    : i18n.tF('ברירת מחדל: {v} · פקד: {c}', { v: defTxt, c: b.control });
+  tip.appendChild(facts);
+  return tip;
+}
+
+/** **D-192:** הצמדת כפתור-עזרה (?) לשורת הגדרה — טוליפ עשיר בריחוף/במיקוד.
+ * בניית התוכן עצלה (בהצגה ראשונה) — אפס עבודה בבניית הלוח (לקח D-188).
+ * DOM-agnostic: הכל דרך addEventListener. */
+function attachFieldHelp(doc, row, b, getValue) {
+  const btn = doc.createElement('button');
+  btn.type = 'button';
+  btn.className = 'field-help';
+  btn.appendChild(createUiIcon(doc, 'help', 13));
+  btn.setAttribute('aria-label', i18n.tF('עזרה: {label}', { label: i18n.t(b.labelHe) }));
+  let tip = null;
+  function ensureTip() {
+    if (tip) return tip;
+    tip = buildHelpTipContent(doc, b, getValue());
+    row.appendChild(tip);
+    return tip;
+  }
+  function show() {
+    const t = ensureTip();
+    if (t.classList) t.classList.add('open');
+  }
+  function hide() {
+    if (tip && tip.classList) tip.classList.remove('open');
+  }
+  btn.addEventListener('mouseenter', show);
+  btn.addEventListener('mouseleave', hide);
+  btn.addEventListener('focus', show);
+  btn.addEventListener('blur', hide);
+  btn.addEventListener('keydown', (ev) => {
+    if (ev && ev.key === 'Escape') { hide(); if (btn.blur) try { btn.blur(); } catch (e) { /* shim */ } }
+  });
+  // מגע: הקשה מחזיקה פתוח עד לחיצה חוזרת/Escape (מגע אין hover)
+  btn.addEventListener('click', () => {
+    const t = ensureTip();
+    const open = t.classList && t.classList.contains('open');
+    open ? hide() : show();
+  });
+  row.appendChild(btn);
+  return btn;
+}
 
 /** בניית בקרה אחת לפי סוג ההגדרה. מחזיר את אלמנט הבקרה (בלי שורת התווית). */
 function buildControl(doc, b, value, onChange) {
@@ -6883,7 +8173,7 @@ function buildControl(doc, b, value, onChange) {
   }
   el.dataset.key = b.id;
   el.dataset.control = b.control; // מזהה הפקד — חוזה הרישום (three-layer)
-  el.setAttribute('aria-label', b.labelHe);
+  el.setAttribute('aria-label', i18n.t(b.labelHe));
   el.className = 'ctl';
   return el;
 }
@@ -6907,20 +8197,20 @@ function buildSettingsTab(doc, opts) {
   bar.className = 'settings-bar';
   const search = doc.createElement('input');
   search.setAttribute('type', 'search');
-  search.setAttribute('placeholder', 'חיפוש הגדרה לפי שם עברי, מזהה או פקד…');
-  search.setAttribute('aria-label', 'חיפוש הגדרות');
+  search.setAttribute('placeholder', i18n.t('חיפוש הגדרה לפי שם עברי, מזהה או פקד…'));
+  search.setAttribute('aria-label', i18n.t('חיפוש הגדרות'));
   search.className = 'settings-search';
   const saveBtn = doc.createElement('button');
   // **D-191:** 💾 → save (דיסקטה קווית) — אייקון-בלבד+טוליפ (D-189).
   saveBtn.type = 'button'; saveBtn.className = 'btn btn--ghost btn--icon'; saveBtn.appendChild(createUiIcon(doc, 'save', 15));
-  saveBtn.title = 'שמור תבנית — הורדת כל ההגדרות הנוכחיות כקובץ JSON';
-  saveBtn.setAttribute('aria-label', 'שמור תבנית הגדרות');
+  saveBtn.title = i18n.t('שמור תבנית — הורדת כל ההגדרות הנוכחיות כקובץ JSON');
+  saveBtn.setAttribute('aria-label', i18n.t('שמור תבנית הגדרות'));
   saveBtn.addEventListener('click', () => opts.onSaveTemplate && opts.onSaveTemplate());
   const loadBtn = doc.createElement('button');
   // **D-191:** 📂 → folderOpen (תיקייה פתוחה) — אייקון-בלבד+טוליפ (D-189).
   loadBtn.type = 'button'; loadBtn.className = 'btn btn--ghost btn--icon'; loadBtn.appendChild(createUiIcon(doc, 'folderOpen', 15));
-  loadBtn.title = 'טען תבנית — פתיחת קובץ JSON של הגדרות שיוצא בעבר';
-  loadBtn.setAttribute('aria-label', 'טען תבנית הגדרות');
+  loadBtn.title = i18n.t('טען תבנית — פתיחת קובץ JSON של הגדרות שיוצא בעבר');
+  loadBtn.setAttribute('aria-label', i18n.t('טען תבנית הגדרות'));
   loadBtn.addEventListener('click', () => opts.onLoadTemplate && opts.onLoadTemplate());
   bar.appendChild(search); bar.appendChild(saveBtn); bar.appendChild(loadBtn);
   root.appendChild(bar);
@@ -6936,7 +8226,7 @@ function buildSettingsTab(doc, opts) {
     lfHead.className = 'acc-header';
     // **D-191:** 📁 הוחלף בסמל folder הקווי לפני הכותרת.
     lfHead.appendChild(createUiIcon(doc, 'folder', 14));
-    lfHead.appendChild(doc.createTextNode(' גופנים מקומיים (דיסק / מערכת — נשמרים בדפדפן, לא עולים לרשת)'));
+    lfHead.appendChild(doc.createTextNode(i18n.t(' גופנים מקומיים (דיסק / מערכת — נשמרים בדפדפן, לא עולים לרשת)')));
     lf.appendChild(lfHead);
     const lfBody = doc.createElement('div');
     lfBody.className = 'acc-body local-fonts-body';
@@ -6952,7 +8242,7 @@ function buildSettingsTab(doc, opts) {
     // **D-191:** 📁 → folder (סמל+כיתוב).
     fileBtn.type = 'button'; fileBtn.className = 'btn btn--ghost btn--icon-label';
     fileBtn.appendChild(createUiIcon(doc, 'folder', 14));
-    fileBtn.appendChild(doc.createTextNode(' בחר קובץ גופן (TTF)…'));
+    fileBtn.appendChild(doc.createTextNode(i18n.t(' בחר קובץ גופן (TTF)…')));
     fileBtn.addEventListener('click', () => fileInput.click());
     fileInput.addEventListener('change', async () => {
       const f = fileInput.files && fileInput.files[0];
@@ -6962,49 +8252,59 @@ function buildSettingsTab(doc, opts) {
     actions.appendChild(fileBtn); actions.appendChild(fileInput);
 
     // גופני מערכת — Local Font Access API (בהרשאת המשתמש)
-    let systemFontData = new Map(); // family → FontData
+    // **D-194 (04.12 — בקשת משתמש, עדכון):** «לחיצה על טעינת גופנים מקומיים
+    // תטען אוטומטית את כל הגופנים» — במקום בורר-אחד-אחד: לחיצה אחת ⇒
+    // איתור כל גופני המערכת וקליטתם אוטומטית (משפחה אחת לכל פנים —
+    // הפנים הראשון לכל משפחה), עם שורת התקדמות חיה וסיכום בסיום.
     const sysBtn = doc.createElement('button');
-    // **D-191:** 🖥 → monitor (סמל+כיתוב; הכיתוב מתחלף בעת איתור — span נפרד).
     sysBtn.type = 'button'; sysBtn.className = 'btn btn--ghost btn--icon-label';
     sysBtn.appendChild(createUiIcon(doc, 'monitor', 14));
     const sysBtnTxt = doc.createElement('span');
-    sysBtnTxt.textContent = ' גופני מערכת…';
+    sysBtnTxt.textContent = i18n.t(' טען את כל גופני המערכת');
     sysBtn.appendChild(sysBtnTxt);
-    const sysSelect = doc.createElement('select');
-    sysSelect.className = 'ctl';
-    sysSelect.style.display = 'none';
-    const sysAdd = doc.createElement('button');
-    sysAdd.type = 'button'; sysAdd.className = 'btn btn--ghost';
-    sysAdd.textContent = 'הוסף את הנבחר';
-    sysAdd.style.display = 'none';
+    const sysProgress = doc.createElement('div');
+    sysProgress.className = 'local-fonts-progress';
+    sysProgress.setAttribute('role', 'status');
+    sysProgress.setAttribute('aria-live', 'polite');
     sysBtn.addEventListener('click', async () => {
-      sysBtn.disabled = true; sysBtnTxt.textContent = ' מאתר גופני מערכת…';
-      const r = await opts.localFonts.querySystemFonts();
-      sysBtn.disabled = false; sysBtnTxt.textContent = ' גופני מערכת…';
-      if (!r || !r.ok) {
-        const note = doc.createElement('div');
-        note.className = 'field-note';
-        note.textContent = (r && r.message) || 'איתור גופני המערכת נכשל.';
-        lfBody.querySelector('.local-fonts-note').textContent = note.textContent;
+      if (sysBtn.disabled) return;
+      sysBtn.disabled = true;
+      sysBtnTxt.textContent = i18n.t(' מאתר וטוען את כל גופני המערכת…');
+      sysProgress.textContent = i18n.t('מאתר גופנים מותקנים (בהרשאת הדפדפן)…');
+      let r = null;
+      try {
+        if (typeof opts.localFonts.addAllSystemFonts === 'function') {
+          r = await opts.localFonts.addAllSystemFonts((done, total, family) => {
+            sysProgress.textContent = i18n.tF('טוען גופנים: {done}/{total} — כעת: {family}', { done: String(done), total: String(total), family: family || '…' });
+          });
+        } else {
+          r = await opts.localFonts.querySystemFonts();
+        }
+      } catch (e) { r = null; }
+      sysBtn.disabled = false;
+      sysBtnTxt.textContent = i18n.t(' טען את כל גופני המערכת');
+      if (!r || r.ok !== true) {
+        sysProgress.textContent = (r && r.message) || i18n.t('איתור גופני המערכת נכשל.');
         return;
       }
-      systemFontData = new Map(r.fonts.map(fd => [fd.family, fd]));
-      sysSelect.innerHTML = '';
-      for (const fd of r.fonts) {
-        const o = doc.createElement('option');
-        o.setAttribute('value', fd.family);
-        o.textContent = fd.family + (fd.style ? ' (' + fd.style + ')' : '');
-        sysSelect.appendChild(o);
+      // נתיב ישן (המנהל ללא addAllSystemFonts): קליטה עצמית של כל הרשימה
+      if (r.added == null && Array.isArray(r.fonts) && opts.localFonts.addSystemFont) {
+        let added = 0;
+        const seen = new Set();
+        for (const fd of r.fonts) {
+          if (!fd || !fd.family || seen.has(fd.family)) continue;
+          seen.add(fd.family);
+          try { const one = await opts.localFonts.addSystemFont(fd); if (one && one.ok) added++; } catch (e) { /* נספר בסיכום */ }
+          sysProgress.textContent = i18n.tF('טוען גופנים: {done}/{total}', { done: String(seen.size), total: String(r.fonts.length) });
+        }
+        r = { ok: true, added, total: r.fonts.length, skipped: 0, failed: 0 };
       }
-      sysSelect.style.display = ''; sysAdd.style.display = '';
-    });
-    sysAdd.addEventListener('click', async () => {
-      const fam = sysSelect.value;
-      const fd = systemFontData.get(fam);
-      if (fd) { await opts.localFonts.addSystemFont(fd); renderList(); }
+      sysProgress.textContent = i18n.tF('נטענו {added} גופני מערכת (דולגו {skipped} כפולים/קיימים, {failed} נדחו — רישוי/פורמט). הרשימה המלאה בבוררי הגופנים.',
+        { added: String(r.added != null ? r.added : 0), skipped: String(r.skipped || 0), failed: String(r.failed || 0) });
+      renderList();
     });
     if (opts.localFonts.canQuerySystem) {
-      actions.appendChild(sysBtn); actions.appendChild(sysSelect); actions.appendChild(sysAdd);
+      actions.appendChild(sysBtn); actions.appendChild(sysProgress);
     }
 
     // רשימת הגופנים המקומיים
@@ -7016,7 +8316,7 @@ function buildSettingsTab(doc, opts) {
       if (!items.length) {
         listBox.appendChild(Object.assign(doc.createElement('div'), {
           className: 'field-note',
-          textContent: 'אין גופנים מקומיים. גופן שייקלט יופיע בכל בוררי הגופנים (בסימון «מקומי»), יימדד במדידת אמת ויוטמע בייצוא ה-PDF.'
+          textContent: i18n.t('אין גופנים מקומיים. גופן שייקלט יופיע בכל בוררי הגופנים (בסימון «מקומי»), יימדד במדידת אמת ויוטמע בייצוא ה-PDF.')
         }));
         return;
       }
@@ -7024,7 +8324,7 @@ function buildSettingsTab(doc, opts) {
         const row = doc.createElement('div');
         row.className = 'local-font-row';
         const name = doc.createElement('span');
-        name.textContent = `${it.family}${it.subfamily ? ' ' + it.subfamily : ''} (${(it.sizeBytes / 1024).toFixed(0)} ק״ב, fsType ${it.fsType})`;
+        name.textContent = `${it.family}${it.subfamily ? ' ' + it.subfamily : ''}${i18n.tF(' ({kb} ק״ב, fsType {fs})', { kb: (it.sizeBytes / 1024).toFixed(0), fs: it.fsType })}`;
         const del = doc.createElement('button');
         del.type = 'button'; del.className = 'btn btn--icon';
         // **D-191:** ✕ → close (הקיים) — אחידות.
@@ -7039,7 +8339,7 @@ function buildSettingsTab(doc, opts) {
 
     const lfNote = doc.createElement('div');
     lfNote.className = 'field-note local-fonts-note';
-    lfNote.textContent = 'הגופנים נשמרים ב-IndexedDB של הדפדפן בלבד, שורדים רענון, ולעולם לא נשלחים לרשת. פרויקט ZIP שומר הפניה בשם המשפחה בלבד (לא את הקובץ); ייצוא HTML עצמאי אינו מטמיע גופן מקומי (מגבלה מתועדת).';
+    lfNote.textContent = i18n.t('הגופנים נשמרים ב-IndexedDB של הדפדפן בלבד, שורדים רענון, ולעולם לא נשלחים לרשת. פרויקט ZIP שומר הפניה בשם המשפחה בלבד (לא את הקובץ); ייצוא HTML עצמאי אינו מטמיע גופן מקומי (מגבלה מתועדת).');
     lfBody.appendChild(actions);
     lfBody.appendChild(listBox);
     lfBody.appendChild(lfNote);
@@ -7075,7 +8375,7 @@ function buildSettingsTab(doc, opts) {
     const items = p.kind === 'settings' ? (byPanel.get(p.label) || []) : [];
     const title = doc.createElement('span');
     title.className = 'acc-title';
-    title.textContent = `${p.label}${items.length ? ` (${items.length})` : ''}`;
+    title.textContent = i18n.t(p.label) + (items.length ? ' (' + items.length + ')' : '');
     const chev = doc.createElement('span');
     // **D-191:** ▾ → chevron (סמל SVG קווי; מסתובב בפתיחה — CSS קיים).
     chev.className = 'acc-chevron'; chev.appendChild(createUiIcon(doc, 'chevron', 13));
@@ -7084,7 +8384,7 @@ function buildSettingsTab(doc, opts) {
     const body = doc.createElement('div');
     body.className = 'acc-body';
     body.setAttribute('role', 'group');
-    body.setAttribute('aria-label', p.label);
+    body.setAttribute('aria-label', i18n.t(p.label));
 
     if (p.kind === 'action') {
       // פאנלי־פעולה (Z2): בורר עיצובים (BUILDER) / ייבוא תוספים (IMPORTS)
@@ -7092,9 +8392,9 @@ function buildSettingsTab(doc, opts) {
       // + כפתור ברירות המחדל המקוריות (default_settings.json מלא 264 מפתחות).
       const info = doc.createElement('p');
       info.className = 'action-info';
-      info.textContent = p.key === 'BUILDER'
+      info.textContent = i18n.t(p.key === 'BUILDER'
         ? 'ספריית הפרויקט המקורי: 32 שערים ראשיים, 27 משנה, 27 אחוריים, 302 עיטורי למעלה-למטה, 302 עיטורי צד, 323 מפרידים וערכות סגנון (תלמוד/פרשנות/קונטרס). הגופנים (427 משפחות מוטמעות) נגישים בבוררי הגופנים בפאנלים "טיפוגרפיה" ו"כותרות 0–7". הבחירה נשמרת כהפניית imud: ומופעלת בעימוד.'
-        : 'ייבוא תוספים — עמודים מותאמים, סגנונות טקסט ותמונות (JSON). מנוע ההרחבות המלא נבנה ב־S11; הכניסה נעולה בהתאם.';
+        : 'ייבוא תוספים — עמודים מותאמים, סגנונות טקסט ותמונות (JSON). מנוע ההרחבות המלא נבנה ב־S11; הכניסה נעולה בהתאם.');
       body.appendChild(info);
       if (p.key === 'BUILDER' && opts.imudLibrary) {
         body.appendChild(buildImudPicker(doc, opts));
@@ -7121,7 +8421,8 @@ function buildSettingsTab(doc, opts) {
         row.dataset.key = b.id;
         const lbl = doc.createElement('label');
         lbl.className = 'field-label';
-        lbl.textContent = b.labelHe;
+        // **D-193:** התווית מתורגמת בזמן רינדור — הרישום בעברית הוא המפתח
+        lbl.textContent = i18n.t(b.labelHe);
         lbl.setAttribute('for', `ctl-${b.control}`);
         const ctl = buildControl(doc, b, value, (v) => opts.onSettingChanged(b.id, v));
         ctl.setAttribute('id', `ctl-${b.control}`);
@@ -7130,16 +8431,17 @@ function buildSettingsTab(doc, opts) {
         reset.className = 'btn btn--icon field-reset';
         // **D-191:** ↺ → reset (הקיים) — התו הגולמי הוחלף בסמל SVG.
         reset.appendChild(createUiIcon(doc, 'reset', 13));
-        reset.title = `אפס לברירת המחדל (${b.def})`;
-        reset.setAttribute('aria-label', `אפס ${b.labelHe} לברירת המחדל`);
+        reset.title = i18n.tF('איפוס לברירת המחדל ({v})', { v: b.def === '' ? i18n.t('ריק') : String(b.def) });
+        reset.setAttribute('aria-label', i18n.tF('אפס {label} לברירת המחדל', { label: i18n.t(b.labelHe) }));
         reset.addEventListener('click', () => opts.onResetField && opts.onResetField(b.id));
         row.appendChild(lbl); row.appendChild(ctl); row.appendChild(reset);
-        if (b.note) {
-          const note = doc.createElement('div');
-          note.className = 'field-note';
-          note.textContent = b.note;
-          row.appendChild(note);
-        }
+        // **D-192 (04.12 — בקשת משתמש):** סמל עזרה לכל הגדרה — בריחוף מופיע
+        // הסבר נרחב להגדרה ולאפשרויות הבחירה. הפתק שהיה מתחת לשורה הוסר
+        // (התוכן עבר לטוליפ בניסוח משתמש-פנים, מקור הנתונים נשאר הרישום).
+        attachFieldHelp(doc, row, b, () => {
+          const c = row.querySelector('.ctl');
+          return c ? (c.type === 'checkbox' ? c.checked : c.value) : value;
+        });
         body.appendChild(row);
         fieldRows.push({ row, label: b.labelHe, id: b.id, control: b.control, body, header, section });
       }
@@ -7173,7 +8475,7 @@ function buildSettingsTab(doc, opts) {
   shell.className = 'settings-shell';
   const rail = doc.createElement('nav');
   rail.className = 'settings-rail';
-  rail.setAttribute('aria-label', 'קבוצות ההגדרות — טור סמלים');
+  rail.setAttribute('aria-label', i18n.t('קבוצות ההגדרות — טור סמלים'));
   const railMain = doc.createElement('div');
   railMain.className = 'settings-main';
   shell.appendChild(rail);
@@ -7209,7 +8511,7 @@ function buildSettingsTab(doc, opts) {
     btn.type = 'button';
     btn.className = 'settings-rail-btn';
     btn.title = label;
-    btn.setAttribute('aria-label', `קבוצת הגדרות: ${label}`);
+    btn.setAttribute('aria-label', i18n.tF('קבוצת הגדרות: {label}', { label: label }));
     btn.setAttribute('aria-pressed', 'false');
     const ico = createUiIcon(doc, iconName, 17);
     btn.appendChild(ico);
@@ -7240,7 +8542,7 @@ function buildSettingsTab(doc, opts) {
     shell.removeAttribute('data-rail-search'); // יציאה ממצב חיפוש
     return found;
   }
-  if (localFontsSection) addRailGroup('LOCAL_FONTS', 'גופנים מקומיים (דיסק / מערכת)', localFontsSection, RAIL_ICONS.LOCAL_FONTS);
+  if (localFontsSection) addRailGroup('LOCAL_FONTS', i18n.t('גופנים מקומיים (דיסק / מערכת)'), localFontsSection, RAIL_ICONS.LOCAL_FONTS);
   railMain.appendChild(accordion); // סדר המדורים נשמר בתוך האקורדיון
   for (const p of PANELS) {
     const sec = panelSections.find((s) => s.dataset.panelKey === p.key);
@@ -7256,7 +8558,7 @@ function buildSettingsTab(doc, opts) {
   // האפליקציה כבר משתמשות בתפקיד הזה; זהו סרגל ניווט פנימי (toolbar).
   const tabsStrip = doc.createElement('nav');
   tabsStrip.className = 'settings-tabs';
-  tabsStrip.setAttribute('aria-label', 'מדורי ההגדרות — ניווט מהיר');
+  tabsStrip.setAttribute('aria-label', i18n.t('מדורי ההגדרות — ניווט מהיר'));
   const tabStripBtns = new Map();
   for (const p of PANELS) {
     const tb = doc.createElement('button');
@@ -7428,7 +8730,7 @@ function buildSettingsTab(doc, opts) {
   }
 
   // **D-189:** שורת הספירה — באזור התוכן (מתחת למדורים), גלויה בכל הצורות
-  railMain.appendChild(Object.assign(doc.createElement('div'), { className: 'settings-count', textContent: `${BINDINGS.length} הגדרות ב־${PANELS.length} פאנלים` }));
+  railMain.appendChild(Object.assign(doc.createElement('div'), { className: 'settings-count', textContent: i18n.tF('{BINDINGS.length} הגדרות ב־{PANELS.length} פאנלים', { 'BINDINGS.length': BINDINGS.length, 'PANELS.length': PANELS.length }) }));
 
   // ---- **T8.3 (30.11 — AC-U4):** פאנל מגבלות ידועות — מוצג בממשק לפני כל
   // השמטה/נפילה (מסמך המטרה §8: מגבלה מותרת רק אם מוצגת ומתועדת). מקור
@@ -7441,7 +8743,7 @@ function buildSettingsTab(doc, opts) {
   limHead.className = 'acc-header';
   // **D-191:** ℹ → info (הקיים — כמו בטור הסמלים).
   limHead.appendChild(createUiIcon(doc, 'info', 14));
-  limHead.appendChild(doc.createTextNode(' מגבלות ידועות (מוצהרות — שום דבר לא נופל בשקט)'));
+  limHead.appendChild(doc.createTextNode(i18n.t(' מגבלות ידועות (מוצהרות — שום דבר לא נופל בשקט)')));
   lim.appendChild(limHead);
   const limBody = doc.createElement('div');
   limBody.className = 'acc-body limitations-list';
@@ -7482,7 +8784,7 @@ function buildImudPicker(doc, opts) {
   wrap.className = 'imud-picker';
   const note = doc.createElement('div');
   note.className = 'action-info';
-  note.textContent = 'טוען את רשימות העיצוב מהספרייה המוטמעת…';
+  note.textContent = i18n.t('טוען את רשימות העיצוב מהספרייה המוטמעת…');
   wrap.appendChild(note);
 
   const PICKS = [
@@ -7503,11 +8805,11 @@ function buildImudPicker(doc, opts) {
     row.className = 'field-row';
     const lbl = doc.createElement('label');
     lbl.className = 'field-label';
-    lbl.textContent = pick.label;
+    lbl.textContent = i18n.t(pick.label); // **D-193**
     const sel = doc.createElement('select');
     sel.className = 'ctl';
-    sel.setAttribute('aria-label', pick.label);
-    sel.appendChild(Object.assign(doc.createElement('option'), { textContent: '— ללא —', value: '' }));
+    sel.setAttribute('aria-label', i18n.t(pick.label));
+    sel.appendChild(Object.assign(doc.createElement('option'), { textContent: i18n.t('— ללא —'), value: '' }));
     sel.addEventListener('change', async () => {
       const id = sel.value;
       if (!id) { opts.onSettingChanged(pick.setting, ''); return; }
@@ -7533,12 +8835,12 @@ function buildImudPicker(doc, opts) {
   const setsWrap = doc.createElement('div');
   setsWrap.className = 'row';
   const setsLbl = doc.createElement('label');
-  setsLbl.textContent = 'סגנון ספר (מהמקור):';
+  setsLbl.textContent = i18n.t('סגנון ספר (מהמקור):');
   setsWrap.appendChild(setsLbl);
   const setsSel = doc.createElement('select');
   setsSel.className = 'ctl';
-  setsSel.setAttribute('aria-label', 'בחירת ערכת סגנון ספר מהמקור');
-  setsSel.appendChild(Object.assign(doc.createElement('option'), { textContent: '— ברירת המחדל המלאה —', value: '' }));
+  setsSel.setAttribute('aria-label', i18n.t('בחירת ערכת סגנון ספר מהמקור'));
+  setsSel.appendChild(Object.assign(doc.createElement('option'), { textContent: i18n.t('— ברירת המחדל המלאה —'), value: '' }));
   setsSel.addEventListener('change', async () => {
     const name = setsSel.value;
     if (!name) return; // ברירת המחדל המלאה — דרך הכפתור הייעודי למעלה
@@ -7547,7 +8849,7 @@ function buildImudPicker(doc, opts) {
       // **F-07:** ההחלה עשויה להיבטל באישור (הגדרות של המשתמש שיוחלפו) — ההודעה רק אם הוחלה
       const r = opts.onApplyLegacyDefaults ? await opts.onApplyLegacyDefaults(settings) : null;
       if (r && r.applied === false) { setsSel.value = ''; return; }
-      if (opts.onNotice) opts.onNotice(`ערכת «${name}» הוחלה — ${report.mapped} הגדרות מופו, ${report.uiState} ערכי UI נשמרו.`);
+      if (opts.onNotice) opts.onNotice(i18n.tF('ערכת «{name}» הוחלה — {report.mapped} הגדרות מופו, {report.uiState} ערכי UI נשמרו.', { name: name, 'report.mapped': report.mapped, 'report.uiState': report.uiState }));
     } catch (e) {
       setsSel.value = '';
       if (opts.onNotice) opts.onNotice('טעינת הערכה נכשלה: ' + (e && e.message ? e.message : e));
@@ -7561,14 +8863,14 @@ function buildImudPicker(doc, opts) {
   // **D-191:** 📖 → book (ספר פתוח קווי).
   defaultsBtn.type = 'button'; defaultsBtn.className = 'btn btn--icon-label';
   defaultsBtn.appendChild(createUiIcon(doc, 'book', 14));
-  defaultsBtn.appendChild(doc.createTextNode(' החל ברירות מחדל מקוריות (IMUD)'));
-  defaultsBtn.setAttribute('aria-label', 'החלת ברירות המחדל של הפרויקט המקורי');
+  defaultsBtn.appendChild(doc.createTextNode(i18n.t(' החל ברירות מחדל מקוריות (IMUD)')));
+  defaultsBtn.setAttribute('aria-label', i18n.t('החלת ברירות המחדל של הפרויקט המקורי'));
   defaultsBtn.addEventListener('click', async () => {
     try {
       const { settings, report } = await opts.imudLibrary.loadLegacyDefaults();
       const r = opts.onApplyLegacyDefaults ? await opts.onApplyLegacyDefaults(settings) : null; // **F-07**
       if (r && r.applied === false) return;
-      if (opts.onNotice) opts.onNotice(`ברירות המקור הוחלו — ${report.mapped} הגדרות מופו, ${report.merged} אוחדו, ${report.removed} במעקב מתועד.`);
+      if (opts.onNotice) opts.onNotice(i18n.tF('ברירות המקור הוחלו — {report.mapped} הגדרות מופו, {report.merged} אוחדו, {report.removed} במעקב מתועד.', { 'report.mapped': report.mapped, 'report.merged': report.merged, 'report.removed': report.removed }));
     } catch (e) {
       if (opts.onNotice) opts.onNotice('טעינת ברירות המקור נכשלה: ' + (e && e.message ? e.message : e));
     }
@@ -7605,7 +8907,7 @@ function buildImudPicker(doc, opts) {
         const activeId = activeRef.startsWith(`imud:${pick.collection}:`) ? activeRef.split(':')[2] : '';
         if (activeId && items.some((it) => it.id === activeId)) sel.value = activeId;
       }
-      note.textContent = `${selects.length} בוררי עיצוב מהספרייה המוטמעת.`;
+      note.textContent = i18n.tF('{selects.length} בוררי עיצוב מהספרייה המוטמעת.', { 'selects.length': selects.length });
     } catch (e) {
       note.textContent = 'ספריית העיצובים לא נטענה: ' + (e && e.message ? e.message : e);
     }
@@ -12716,10 +14018,4085 @@ const PANELS = [
 module.exports = { BINDINGS, PANELS };
 
 };
+__modules["src/ui/help-registry.js"] = function (require, module, exports) {
+// src/ui/help-registry.js — **נוצר אוטומטית** ע"י tools/gen-ui-help.js (אין לערוך ידנית)
+// רישום הסברי-עזרה לכל הגדרות הרישום (D-192) + פירוט אפשרויות enum + תוויות
+// אנגלית לערכת השפה (D-193). מקור: bindings.generated.js.
+'use strict';
+
+const HELP = {
+ "page-size": {
+  "he": {
+   "what": "פורמט הדף של הספר המודפס.",
+   "body": "קובע את רוחב וגובה כל עמוד, את שטח הטורים ואת גודל ה-TrimBox בייצוא ה-PDF. 17x24 הוא A4 שהוקטן באופן אחיד (כולל הגופן) — כך שהעימוד נשאר זהה ורק הסקאלה משתנה. בפרופיל IMUD רק A4 ו-17x24 משפיעים בפועל; A5, 16x16 ו-custom אינם פעילים (מגבלה מוצהרת)."
+  },
+  "en": {
+   "what": "The printed book’s page format.",
+   "body": "Sets the width and height of every page, the column area, and the TrimBox in the PDF export. 17x24 is a uniformly scaled-down A4 (font included) — the layout stays identical, only the scale changes. Under the IMUD profile only A4 and 17x24 take effect; A5, 16x16 and custom are inert (a declared limitation)."
+  }
+ },
+ "grid-col-width-pct": {
+  "he": {
+   "what": "רוחב טור הטקסט כאחוז מרוחב העמוד.",
+   "body": "הטור הוא שטח הטקסט שבתוך השוליים. ערך גבוה — טור רחב ושורות ארוכות; ערך נמוך — טור צר ונוח יותר לקריאה. רוחב שורה מוצלח בעברית הוא בדרך כלל 45–65 תווים; שינוי הערך משפיע על כל שבירות השורות בספר."
+  },
+  "en": {
+   "what": "The text column width as a percentage of page width.",
+   "body": "The column is the text area inside the margins. Higher — a wider column and longer lines; lower — a narrower, easier-to-read column. A good Hebrew line holds roughly 45–65 characters; changing this affects every line break in the book."
+  }
+ },
+ "grid-margin-side-pct": {
+  "he": {
+   "what": "רוחב השוליים הצדדיים (פנים וחוץ) כאחוז מהעמוד.",
+   "body": "השוליים מקיפים את הטורים מכל צד. שוליים רחבים מעניקים אוויר ומרווח נשימה לדף; שוליים צרים מגדילים את שטח הטקסט. שימו לב שבספר כרוך שוליים הפנים (צד הכריכה) נראים צרים יותר — אפשר לפצות עם «שולי תפירה»."
+  },
+  "en": {
+   "what": "The side margins (inner and outer) as a percentage of the page.",
+   "body": "Margins surround the columns on all sides. Wide margins give the page air; narrow margins enlarge the text area. In a bound book the inner (spine) margins appear narrower — compensate with the binding offset."
+  }
+ },
+ "grid-gutter-pct": {
+  "he": {
+   "what": "המרווח בין הטורים בעמוד דו-טורי, כאחוז.",
+   "body": "מרווח גדול מפריד היטב בין הטורים ומונע מהעין «לקפוץ» שורה; מרווח קטן מדי גורם לטורים להיראות מחוברים. כלל אצבע: לפחות פי-1.5 מרוחב רווח המילה."
+  },
+  "en": {
+   "what": "The gap between columns on a two-column page, in percent.",
+   "body": "A large gutter cleanly separates the columns so the eye does not skip across; too small a gutter makes columns look merged. Rule of thumb: at least 1.5× the word space."
+  }
+ },
+ "grid-block-gap-pct": {
+  "he": {
+   "what": "המרווח האנכי בין בלוקים (פסקאות, כותרות) בתוך הטור.",
+   "body": "בלוק הוא יחידת תוכן רציפה; המרווח הזה קובע כמה «אוויר» יופרד בין פסקה לפסקה ובין כותרת לטקסט שאחריה, באחוזים מגובה העמוד."
+  },
+  "en": {
+   "what": "The vertical gap between blocks (paragraphs, headings) inside the column.",
+   "body": "A block is a continuous content unit; this gap sets how much air separates one paragraph from the next and a heading from its text, in percent of page height."
+  }
+ },
+ "margin-top-px": {
+  "he": {
+   "what": "גובה השוליים העליונים בפיקסלים.",
+   "body": "המרחק מקצה הדף העליון עד תחילת אזור הטקסט. דף עם כותרת עליונה צריך שוליים עליונים שמכילים אותה בנוחיות."
+  },
+  "en": {
+   "what": "Top margin height in pixels.",
+   "body": "The distance from the top edge of the page to the start of the text area. A page with running heads needs top margins that comfortably contain them."
+  }
+ },
+ "margin-bottom-px": {
+  "he": {
+   "what": "גובה השוליים התחתונים בפיקסלים.",
+   "body": "המרחק מסוף אזור הטקסט עד קצה הדף התחתון. כאן חי בדרך כלל מספר העמוד; ודאו שהשוליים מספיקים למסגרת/עיגול סביב המספר."
+  },
+  "en": {
+   "what": "Bottom margin height in pixels.",
+   "body": "The distance from the end of the text area to the bottom edge. The page number usually lives here; make sure the margins fit a frame or circle around it."
+  }
+ },
+ "binding-offset-px": {
+  "he": {
+   "what": "הוספת רוחב לשוליים הפנימיים (צד הכריכה).",
+   "body": "בספר כרוך חלק מהעמוד «נבלע» בכריכה; ההיסט מרחיב את השוליים בצד התפירה כך שהטקסט לא ייכנס לתפר. טיפוסי: 10–25px לכריכה רגילה."
+  },
+  "en": {
+   "what": "Extra width for the inner margins (the spine side).",
+   "body": "In a bound book part of the page is swallowed by the binding; the offset widens the spine-side margin so text does not slip into the gutter. Typical: 10–25 px for standard binding."
+  }
+ },
+ "h2-top-offset": {
+  "he": {
+   "what": "המרחק הקבוע מראש העמוד עד כותרת H2 פותחת.",
+   "body": "כותרת H2 שפותחת עמוד אינה נדבקת לקצה — ההיסט קובע את מקומה. ערך גדול משרה אווירת שער; ערך קטן מצמיד את הכותרת לראש הדף."
+  },
+  "en": {
+   "what": "The fixed distance from the top of the page to an opening H2 heading.",
+   "body": "An H2 that opens a page does not hug the edge — this offset sets its position. A large value gives a gate-like feel; a small value pushes the heading toward the top."
+  }
+ },
+ "column-divider-style": {
+  "he": {
+   "what": "הקו המפריד בין הטורים בעמוד דו-טורי.",
+   "body": "קו אנכי בין הטורים מסייע לעין להישאר בטור, בעיקר בטקסט צפוף. «ללא» — הפרדה על בסיס המרווח בלבד (מראה ספרותי קלאסי)."
+  },
+  "en": {
+   "what": "The divider line between columns on a two-column page.",
+   "body": "A vertical rule between the columns helps the eye stay in its column, especially in dense text. “None” — separation by the gutter alone (the classic literary look)."
+  }
+ },
+ "page-num-format": {
+  "he": {
+   "what": "שיטת מספור העמודים (הגיליון).",
+   "body": "«עברית» — א, ב, ג (ברירת המחדל); «דף-עברי» — מסורת הש״ס שבה שני עמודי הגיליון חולקים אות ואלף; «גימטריה» — אותיות בערך מספרי לספרים ישנים; «מספרים» — ספרות רגילות."
+  },
+  "en": {
+   "what": "The folio (page numbering) scheme.",
+   "body": "“Hebrew” — Alef, Bet, Gimel (the default); “daf-hebrew” — the Talmudic leaf convention where the two pages of a leaf share one letter; “gematria” — numeric letter values for classic books; “decimal” — plain numerals."
+  }
+ },
+ "gematria-geresh": {
+  "he": {
+   "what": "צירוף גרשיים למספר גימטרי (א׳, דף קנ״א).",
+   "body": "לפי המסורת הספרדית מספר גימטרי נכתב עם גרש לאחריו (א׳) וגרשיים בסוף מספר רב-ספרתי (קנ״א). «ללא» — אותיות חשופות, כנהוג במהדורות מסוימות."
+  },
+  "en": {
+   "what": "Appending geresh/gershayim to a gematria number (Alef, page Kaf-Nun-Alef).",
+   "body": "Per the Sephardic convention a gematria number ends with a geresh (א׳) and a multi-letter number with gershayim (קנ״א). “None” — bare letters, as some editions print."
+  }
+ },
+ "page-num-frame": {
+  "he": {
+   "what": "מסגרת דקורטיבית סביב מספר העמוד.",
+   "body": "מסגרת היא אלמנט עיצובי מסורתי בספרי קודש: עיגול, ריבוע, מעוין או תבנית פרחונית. «ללא» — מספר חשוף, המראה המודרני הנקי."
+  },
+  "en": {
+   "what": "A decorative frame around the page number.",
+   "body": "A frame is a traditional design element in sacred books: circle, square, diamond or a floral pattern. “None” — a bare folio, the clean modern look."
+  }
+ },
+ "page-num-position": {
+  "he": {
+   "what": "מקום מספר העמוד בדף.",
+   "body": "המיקום הקלאסי — מרכז השוליים התחתונים. «חיצוני» מציב את המספר בצד החיצוני (מתחלף אוטומטית בין עמוד ימין לשמאל), «חיצוני-שמאל/ימין» קובע צד קבוע, «בכותרת» משלב אותו בכותרת העליונה."
+  },
+  "en": {
+   "what": "Where the page number sits on the page.",
+   "body": "The classic spot — bottom margin, centered. “Outer” places it on the outer edge (flipping automatically between recto and verso); “outer-left/right” pins one side; “in-header” integrates it into the running head."
+  }
+ },
+ "page-num-initial-value": {
+  "he": {
+   "what": "מספר הפתיחה של המספור.",
+   "body": "ספרים מסוימים מתחילים את המספור בערך שונה (למשל אחרי שערים שאינם נספרים, או ספר שממשיך סדרה). ערך 1 — התחלה רגילה."
+  },
+  "en": {
+   "what": "The first value of the numbering.",
+   "body": "Some books start numbering at a different value (e.g. after uncounted title pages, or a volume continuing a series). 1 — a normal start."
+  }
+ },
+ "page-num-font": {
+  "he": {
+   "what": "הגופן של מספר העמוד; ריק — כגוף הטקסט.",
+   "body": "מספור בגופן נפרד (כמו «ליבורנה מודגש») מעניק לגיליון אופי עיצובי; השארת השדה ריק משתמשת בגופן הגוף לחלוטין."
+  },
+  "en": {
+   "what": "The page number font; empty — as the body font.",
+   "body": "A distinct numbering font (such as bold Livorna) gives the folio a design voice; leaving the field empty uses the body font outright."
+  }
+ },
+ "page-num-size-pt": {
+  "he": {
+   "what": "«גודל מספר העמוד (pt)» — רשת העמוד — גודל העמוד, הטורים, השוליים ומספור העמודים.",
+   "body": "ערך מספרי — הטווח החוקי 6–20. ערכים מוצמדים אוטומטית לטווח; שדה מרוקן מבטל את השינוי ומשאיר את הערך הקודם. שינוי מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“Page number size (pt)” — the page grid — page size, columns, margins and page numbering.",
+   "body": "A numeric value — legal range 6–20. Values are clamped automatically; an emptied field cancels the change and keeps the previous value. Changes re-apply the layout per the change policy."
+  }
+ },
+ "page-num-color": {
+  "he": {
+   "what": "«צבע מספר העמוד» — רשת העמוד — גודל העמוד, הטורים, השוליים ומספור העמודים.",
+   "body": "בחירת צבע בערך HEX (בורר צבע מובנה). הצבע חל על הרכיב גם בתצוגה המקדימה וגם בייצוא ה-PDF — אין פער בין מה שרואים למה שמודפס."
+  },
+  "en": {
+   "what": "“Page number color” — the page grid — page size, columns, margins and page numbering.",
+   "body": "Pick a color as a HEX value (built-in picker). It applies to the element in both the preview and the PDF export — what you see is what prints."
+  }
+ },
+ "page-num-start-idx": {
+  "he": {
+   "what": "העמוד שממנו מוצג הגיליון (פנימי).",
+   "body": "מסנן תצוגה: עמודים לפני האינדקס הזה לא יציגו מספר גם אם הם נספרים במונה. מיועד בעיקר לבדיקות ולמהדורות מיוחדות."
+  },
+  "en": {
+   "what": "The page from which the folio is displayed (internal).",
+   "body": "A display filter: pages before this index show no number even though they advance the counter. Mainly for testing and special editions."
+  }
+ },
+ "count-shaar-pages": {
+  "he": {
+   "what": "האם שער ראשי מקדים את המונה.",
+   "body": "כשמאופשר — עמודי השער הראשי מקדמים את מונה מספר העמוד (בדרך כלל כבוי, כדי שהטקסט יתחיל בעמוד א). שילוב עם «הצגת מספר» קובע אם גם ייראה שם."
+  },
+  "en": {
+   "what": "Whether the main title page advances the counter.",
+   "body": "When enabled, main title pages advance the page counter (usually off so the text starts on page Alef). Combined with “show folio” it also becomes visible there."
+  }
+ },
+ "count-shaar-back-pages": {
+  "he": {
+   "what": "«שער אחורי — נספר במספור» — רשת העמוד — גודל העמוד, הטורים, השוליים ומספור העמודים.",
+   "body": "מתג הפעלה/כיבוי בתחום רשת העמוד — גודל העמוד, הטורים, השוליים ומספור העמודים: כשההגדרה פעילה המנוע מיישם את הסעיף, וכשהיא כבויה — מדלג עליו. ברירת המחדל מוצגת בשורת העובדות שלהלן; שינוי הערך מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“Back title page — counted in numbering” — the page grid — page size, columns, margins and page numbering.",
+   "body": "An on/off switch within the page grid — page size, columns, margins and page numbering: enabled — the engine applies the behavior; disabled — it is skipped. The default is listed in the facts row below; changing the value re-applies the layout per the change policy."
+  }
+ },
+ "count-shaar-sub-pages": {
+  "he": {
+   "what": "«שער משנה — נספר במספור» — רשת העמוד — גודל העמוד, הטורים, השוליים ומספור העמודים.",
+   "body": "מתג הפעלה/כיבוי בתחום רשת העמוד — גודל העמוד, הטורים, השוליים ומספור העמודים: כשההגדרה פעילה המנוע מיישם את הסעיף, וכשהיא כבויה — מדלג עליו. ברירת המחדל מוצגת בשורת העובדות שלהלן; שינוי הערך מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“Sub title page — counted in numbering” — the page grid — page size, columns, margins and page numbering.",
+   "body": "An on/off switch within the page grid — page size, columns, margins and page numbering: enabled — the engine applies the behavior; disabled — it is skipped. The default is listed in the facts row below; changing the value re-applies the layout per the change policy."
+  }
+ },
+ "count-toc-pages": {
+  "he": {
+   "what": "«תוכן עניינים — נספר במספור» — רשת העמוד — גודל העמוד, הטורים, השוליים ומספור העמודים.",
+   "body": "מתג הפעלה/כיבוי בתחום רשת העמוד — גודל העמוד, הטורים, השוליים ומספור העמודים: כשההגדרה פעילה המנוע מיישם את הסעיף, וכשהיא כבויה — מדלג עליו. ברירת המחדל מוצגת בשורת העובדות שלהלן; שינוי הערך מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“Table of contents — counted in numbering” — the page grid — page size, columns, margins and page numbering.",
+   "body": "An on/off switch within the page grid — page size, columns, margins and page numbering: enabled — the engine applies the behavior; disabled — it is skipped. The default is listed in the facts row below; changing the value re-applies the layout per the change policy."
+  }
+ },
+ "count-blank-pages": {
+  "he": {
+   "what": "«עמודים ריקים — נספרים במספור» — רשת העמוד — גודל העמוד, הטורים, השוליים ומספור העמודים.",
+   "body": "מתג הפעלה/כיבוי בתחום רשת העמוד — גודל העמוד, הטורים, השוליים ומספור העמודים: כשההגדרה פעילה המנוע מיישם את הסעיף, וכשהיא כבויה — מדלג עליו. ברירת המחדל מוצגת בשורת העובדות שלהלן; שינוי הערך מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“Blank pages — counted in numbering” — the page grid — page size, columns, margins and page numbering.",
+   "body": "An on/off switch within the page grid — page size, columns, margins and page numbering: enabled — the engine applies the behavior; disabled — it is skipped. The default is listed in the facts row below; changing the value re-applies the layout per the change policy."
+  }
+ },
+ "show-folio-shaar-main": {
+  "he": {
+   "what": "«שער ראשי — הצגת מספר העמוד (כשנספר)» — רשת העמוד — גודל העמוד, הטורים, השוליים ומספור העמודים.",
+   "body": "מתג הפעלה/כיבוי בתחום רשת העמוד — גודל העמוד, הטורים, השוליים ומספור העמודים: כשההגדרה פעילה המנוע מיישם את הסעיף, וכשהיא כבויה — מדלג עליו. ברירת המחדל מוצגת בשורת העובדות שלהלן; שינוי הערך מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“Main title page — show folio (when counted)” — the page grid — page size, columns, margins and page numbering.",
+   "body": "An on/off switch within the page grid — page size, columns, margins and page numbering: enabled — the engine applies the behavior; disabled — it is skipped. The default is listed in the facts row below; changing the value re-applies the layout per the change policy."
+  }
+ },
+ "show-folio-shaar-back": {
+  "he": {
+   "what": "«שער אחורי — הצגת מספר העמוד (כשנספר)» — רשת העמוד — גודל העמוד, הטורים, השוליים ומספור העמודים.",
+   "body": "מתג הפעלה/כיבוי בתחום רשת העמוד — גודל העמוד, הטורים, השוליים ומספור העמודים: כשההגדרה פעילה המנוע מיישם את הסעיף, וכשהיא כבויה — מדלג עליו. ברירת המחדל מוצגת בשורת העובדות שלהלן; שינוי הערך מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“Back title page — show folio (when counted)” — the page grid — page size, columns, margins and page numbering.",
+   "body": "An on/off switch within the page grid — page size, columns, margins and page numbering: enabled — the engine applies the behavior; disabled — it is skipped. The default is listed in the facts row below; changing the value re-applies the layout per the change policy."
+  }
+ },
+ "show-folio-shaar-sub": {
+  "he": {
+   "what": "«שער משנה — הצגת מספר העמוד (כשנספר)» — רשת העמוד — גודל העמוד, הטורים, השוליים ומספור העמודים.",
+   "body": "מתג הפעלה/כיבוי בתחום רשת העמוד — גודל העמוד, הטורים, השוליים ומספור העמודים: כשההגדרה פעילה המנוע מיישם את הסעיף, וכשהיא כבויה — מדלג עליו. ברירת המחדל מוצגת בשורת העובדות שלהלן; שינוי הערך מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“Sub title page — show folio (when counted)” — the page grid — page size, columns, margins and page numbering.",
+   "body": "An on/off switch within the page grid — page size, columns, margins and page numbering: enabled — the engine applies the behavior; disabled — it is skipped. The default is listed in the facts row below; changing the value re-applies the layout per the change policy."
+  }
+ },
+ "show-folio-blank": {
+  "he": {
+   "what": "«עמודים ריקים — הצגת מספר העמוד (כשנספרים)» — רשת העמוד — גודל העמוד, הטורים, השוליים ומספור העמודים.",
+   "body": "מתג הפעלה/כיבוי בתחום רשת העמוד — גודל העמוד, הטורים, השוליים ומספור העמודים: כשההגדרה פעילה המנוע מיישם את הסעיף, וכשהיא כבויה — מדלג עליו. ברירת המחדל מוצגת בשורת העובדות שלהלן; שינוי הערך מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“Blank pages — show folio (when counted)” — the page grid — page size, columns, margins and page numbering.",
+   "body": "An on/off switch within the page grid — page size, columns, margins and page numbering: enabled — the engine applies the behavior; disabled — it is skipped. The default is listed in the facts row below; changing the value re-applies the layout per the change policy."
+  }
+ },
+ "odd-start-h0": {
+  "he": {
+   "what": "ההקדמה (H0) תיפתח תמיד בעמוד אי-זוגי (עמוד ימין).",
+   "body": "פתיחה בעמוד ימין היא המוסכמה לפתיחת חיבור; אם ההקדמה הסתיימה בעמוד אי-זוגי, יוכנס עמוד ריק לפני הפרק הבא. כיבוי — ההקדמה נמשכת מיד בעמוד העוקב."
+  },
+  "en": {
+   "what": "The foreword (H0) always opens on an odd (right-hand) page.",
+   "body": "Opening on a recto page is the convention for beginning a work; if the foreword ends on an odd page, a blank page is inserted before the next chapter. Disable — it continues on the very next page."
+  }
+ },
+ "odd-start-h1": {
+  "he": {
+   "what": "«חלק / שער משנה (H1) — התחלה בעמוד אי-זוגי» — רשת העמוד — גודל העמוד, הטורים, השוליים ומספור העמודים.",
+   "body": "מתג הפעלה/כיבוי בתחום רשת העמוד — גודל העמוד, הטורים, השוליים ומספור העמודים: כשההגדרה פעילה המנוע מיישם את הסעיף, וכשהיא כבויה — מדלג עליו. ברירת המחדל מוצגת בשורת העובדות שלהלן; שינוי הערך מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“Part / sub title page (H1) — start on an odd page” — the page grid — page size, columns, margins and page numbering.",
+   "body": "An on/off switch within the page grid — page size, columns, margins and page numbering: enabled — the engine applies the behavior; disabled — it is skipped. The default is listed in the facts row below; changing the value re-applies the layout per the change policy."
+  }
+ },
+ "odd-start-h2": {
+  "he": {
+   "what": "«H2 — התחלה בעמוד אי-זוגי» — רשת העמוד — גודל העמוד, הטורים, השוליים ומספור העמודים.",
+   "body": "מתג הפעלה/כיבוי בתחום רשת העמוד — גודל העמוד, הטורים, השוליים ומספור העמודים: כשההגדרה פעילה המנוע מיישם את הסעיף, וכשהיא כבויה — מדלג עליו. ברירת המחדל מוצגת בשורת העובדות שלהלן; שינוי הערך מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“H2 — start on an odd page” — the page grid — page size, columns, margins and page numbering.",
+   "body": "An on/off switch within the page grid — page size, columns, margins and page numbering: enabled — the engine applies the behavior; disabled — it is skipped. The default is listed in the facts row below; changing the value re-applies the layout per the change policy."
+  }
+ },
+ "odd-start-toc": {
+  "he": {
+   "what": "«תוכן עניינים — התחלה בעמוד אי-זוגי» — רשת העמוד — גודל העמוד, הטורים, השוליים ומספור העמודים.",
+   "body": "מתג הפעלה/כיבוי בתחום רשת העמוד — גודל העמוד, הטורים, השוליים ומספור העמודים: כשההגדרה פעילה המנוע מיישם את הסעיף, וכשהיא כבויה — מדלג עליו. ברירת המחדל מוצגת בשורת העובדות שלהלן; שינוי הערך מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“Table of contents — start on an odd page” — the page grid — page size, columns, margins and page numbering.",
+   "body": "An on/off switch within the page grid — page size, columns, margins and page numbering: enabled — the engine applies the behavior; disabled — it is skipped. The default is listed in the facts row below; changing the value re-applies the layout per the change policy."
+  }
+ },
+ "count-endnote-pages": {
+  "he": {
+   "what": "«מניית עמודי הערות־סיום» — רשת העמוד — גודל העמוד, הטורים, השוליים ומספור העמודים.",
+   "body": "מתג הפעלה/כיבוי בתחום רשת העמוד — גודל העמוד, הטורים, השוליים ומספור העמודים: כשההגדרה פעילה המנוע מיישם את הסעיף, וכשהיא כבויה — מדלג עליו. ברירת המחדל מוצגת בשורת העובדות שלהלן; שינוי הערך מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“Count endnote pages in numbering” — the page grid — page size, columns, margins and page numbering.",
+   "body": "An on/off switch within the page grid — page size, columns, margins and page numbering: enabled — the engine applies the behavior; disabled — it is skipped. The default is listed in the facts row below; changing the value re-applies the layout per the change policy."
+  }
+ },
+ "body-font": {
+  "he": {
+   "what": "גופן הגוף — הטקסט הראשי של הספר.",
+   "body": "הגופן הנפוץ ביותר בעמוד; ממנו נגזרים ברירות המחדל של סמני ההערות והכותרות ברמות הנמוכות. הגופן נבחר מהספרייה המוטמעת (439 משפחות, מדידת אמת + הטמעה ב-PDF), מהקטלוג המורחב או מגופנים מקומיים שקלטתם."
+  },
+  "en": {
+   "what": "The body font — the book’s main text.",
+   "body": "The most-used font on the page; note markers and low-level headings derive their defaults from it. Pick from the embedded library (439 families, true measurement + PDF embedding), the extended catalog, or locally imported fonts."
+  }
+ },
+ "body-color": {
+  "he": {
+   "what": "«צבע גוף הטקסט» — טיפוגרפיה של גוף הטקסט — הגופן, הגודל, יחס השורות והמילה הראשונה.",
+   "body": "בחירת צבע בערך HEX (בורר צבע מובנה). הצבע חל על הרכיב גם בתצוגה המקדימה וגם בייצוא ה-PDF — אין פער בין מה שרואים למה שמודפס."
+  },
+  "en": {
+   "what": "“Body text color” — body typography — the font, size, line ratio and first word.",
+   "body": "Pick a color as a HEX value (built-in picker). It applies to the element in both the preview and the PDF export — what you see is what prints."
+  }
+ },
+ "body-font-size-pt": {
+  "he": {
+   "what": "גודל האותיות של גוף הטקסט בנקודות.",
+   "body": "הבסיס לכל גדלי הנגזרות (הערות, כותרות נמוכות). ספרי קודש נוחים בדרך כלל ב-11–13pt; שינוי הגודל משנה את מספר השורות בעמוד ולכן את כל השבירה."
+  },
+  "en": {
+   "what": "The body text letter size in points.",
+   "body": "The base for all derived sizes (notes, low headings). Sacred books are usually comfortable at 11–13 pt; changing it changes lines-per-page and therefore every break."
+  }
+ },
+ "body-line-height": {
+  "he": {
+   "what": "יחס גובה השורה לגודל האות.",
+   "body": "1.0 — שורות דחוקות; 1.34 (ברירת המחדל) — מרווח נעים לקריאת טקסט מנוקד; מעל 1.5 — שורות מאווררות לטקסט כבד. הערך משפיע על צפיפות העמוד כולו."
+  },
+  "en": {
+   "what": "The line height ratio to the font size.",
+   "body": "1.0 — cramped lines; 1.34 (the default) — comfortable leading for vowelized text; above 1.5 — airy lines for heavy text. Affects the density of the whole page."
+  }
+ },
+ "paren-style-scale": {
+  "he": {
+   "what": "הקטנה/הגדלה של גוף הטקסט שבתוך סוגריים.",
+   "body": "הערות וביאורים בתוך סוגריים נהוג להדפיס בגוף קטן מעט (0.83 = כ-17% קטן יותר); 1.0 — אותו גודל."
+  },
+  "en": {
+   "what": "Scaling of the text inside parentheses.",
+   "body": "Notes and glosses in parentheses are conventionally set slightly smaller (0.83 = about 17% smaller); 1.0 — the same size."
+  }
+ },
+ "paren-font": {
+  "he": {
+   "what": "גופן ייעודי לטקסט שבסוגריים; ריק — כגוף.",
+   "body": "מאפשר להדפיס את הביאורים בסוגריים בגופן שונה (למשל גופן «ביאור» קליל) בלי לגעת בגוף הראשי. ריק — ירושה מלאה מגוף הטקסט."
+  },
+  "en": {
+   "what": "A dedicated font for parenthesized text; empty — as body.",
+   "body": "Lets you set glosses in parentheses in a different (often lighter) font without touching the main body. Empty — full inheritance from the body font."
+  }
+ },
+ "first-word-mode": {
+  "he": {
+   "what": "עיצוב המילה הראשונה של כל פסקה.",
+   "body": "«חלון פתיחה» — המילה הראשונה מוגדלת ופורשת בראש הפסקה (סגנון ספרי הוצאה תורניים); «בשורה» — מוגדלת בתוך השורה הראשונה; «הדגשה» — הדגשה בלבד; «ללא» — פסקה רגילה. האורך והסף נשלטים בהגדרות הבאות."
+  },
+  "en": {
+   "what": "Styling of the first word of every paragraph.",
+   "body": "“Drop” — the first word is enlarged and spans the paragraph opening (the Torah-publishing style); “Inline” — enlarged within the first line; “Bold” — bolded only; “None” — a regular paragraph. Length and threshold are controlled by the next settings."
+  }
+ },
+ "first-word-length": {
+  "he": {
+   "what": "כמה מילים ייכללו בעיצוב המילה הראשונה.",
+   "body": "1 — מילה יחידה (הקלאסי); 2 — שתי המילים הראשונות (מתאים לביטויים קצרים). רלוונטי בעיקר למצבי «בשורה» ו«הדגשה»."
+  },
+  "en": {
+   "what": "How many words are included in the first-word styling.",
+   "body": "1 — a single word (the classic); 2 — the first two words (suits short phrases). Relevant mainly to the “Inline” and “Bold” modes."
+  }
+ },
+ "first-word-threshold-lines": {
+  "he": {
+   "what": "סף מזערי של שורות בפסקה כדי שייפתח חלון.",
+   "body": "פסקה קצרה מהסף לא תקבל מילה ראשונה מעוצבת — חלון בפסקה קצרה נראה כבד ומיותר. 4 שורות (ברירת המחדל) — איזון נוח בין יוקרה לרזרבה."
+  },
+  "en": {
+   "what": "The minimum paragraph length (in lines) to open a window.",
+   "body": "A paragraph shorter than the threshold gets no styled first word — a window in a short paragraph looks heavy and gratuitous. 4 lines (the default) balances grandeur and restraint."
+  }
+ },
+ "first-word-align-cap-top": {
+  "he": {
+   "what": "«יישור מילה ראשונה לקו בסיס גוף» — טיפוגרפיה של גוף הטקסט — הגופן, הגודל, יחס השורות והמילה הראשונה.",
+   "body": "מתג הפעלה/כיבוי בתחום טיפוגרפיה של גוף הטקסט — הגופן, הגודל, יחס השורות והמילה הראשונה: כשההגדרה פעילה המנוע מיישם את הסעיף, וכשהיא כבויה — מדלג עליו. ברירת המחדל מוצגת בשורת העובדות שלהלן; שינוי הערך מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“Align first word cap to body baseline” — body typography — the font, size, line ratio and first word.",
+   "body": "An on/off switch within body typography — the font, size, line ratio and first word: enabled — the engine applies the behavior; disabled — it is skipped. The default is listed in the facts row below; changing the value re-applies the layout per the change policy."
+  }
+ },
+ "first-word-size-em": {
+  "he": {
+   "what": "גודל המילה הראשונה ביחידות em (יחס לגוף).",
+   "body": "1.5em — הגדלה קלאסית של 50%; ערכים גבוהים משווים לפסקה פתיחה דרמטית (בעיקר במצב «חלון פתיחה»)."
+  },
+  "en": {
+   "what": "The first word size in em units (relative to the body).",
+   "body": "1.5em — the classic 50% enlargement; higher values give the paragraph opening a dramatic feel (mainly in “Drop” mode)."
+  }
+ },
+ "first-word-font": {
+  "he": {
+   "what": "«גופן מילה ראשונה» — טיפוגרפיה של גוף הטקסט — הגופן, הגודל, יחס השורות והמילה הראשונה.",
+   "body": "בחירת משפחת גופן מהספרייה המוטמעת (439 משפחות) ומהקטלוג המורחב, וכן מגופנים מקומיים שנקלטו (בסימון «מקומי»). הגופן נמדד במדידת אמת לפני העימוד ומוטמע בייצוא ה-PDF — התצוגה והפלט תמיד זהים. האפשרות «— ירושה (ריק) —» יורשת מהגוף או מהרמה שמעל."
+  },
+  "en": {
+   "what": "“First word font” — body typography — the font, size, line ratio and first word.",
+   "body": "Pick a font family from the embedded library (439 families) and the extended catalog, or from locally imported fonts (marked “local”). The font is truly measured before layout and embedded in the PDF — preview and output always match. The “— inherit (empty) —” option inherits from the body or the parent level."
+  }
+ },
+ "first-word-color": {
+  "he": {
+   "what": "«צבע מילה ראשונה» — טיפוגרפיה של גוף הטקסט — הגופן, הגודל, יחס השורות והמילה הראשונה.",
+   "body": "בחירת צבע בערך HEX (בורר צבע מובנה). הצבע חל על הרכיב גם בתצוגה המקדימה וגם בייצוא ה-PDF — אין פער בין מה שרואים למה שמודפס."
+  },
+  "en": {
+   "what": "“First word color” — body typography — the font, size, line ratio and first word.",
+   "body": "Pick a color as a HEX value (built-in picker). It applies to the element in both the preview and the PDF export — what you see is what prints."
+  }
+ },
+ "dh-auto-detect": {
+  "he": {
+   "what": "זיהוי אוטומטי של «דיבור המתחיל» (פתיחת פסקה מסורתית).",
+   "body": "בספרות הקודש פותחים פסקאות בנוסח «ר׳ פלוני אומר», «שאלה…» וכדומה; הזיהוי מסמן אותם אוטומטית ומעצבם בגופן/צבע ייעודיים במקום לסמן ידנית בתחביר."
+  },
+  "en": {
+   "what": "Automatic detection of the “dibur hamatchil” (traditional paragraph opener).",
+   "body": "Sacred literature opens paragraphs with formulas like “Rabbi X says”, “Question…”; detection marks them automatically and styles them with the dedicated font/color instead of manual markup."
+  }
+ },
+ "dh-font": {
+  "he": {
+   "what": "«גופן דיבור־המתחיל» — טיפוגרפיה של גוף הטקסט — הגופן, הגודל, יחס השורות והמילה הראשונה.",
+   "body": "בחירת משפחת גופן מהספרייה המוטמעת (439 משפחות) ומהקטלוג המורחב, וכן מגופנים מקומיים שנקלטו (בסימון «מקומי»). הגופן נמדד במדידת אמת לפני העימוד ומוטמע בייצוא ה-PDF — התצוגה והפלט תמיד זהים. האפשרות «— ירושה (ריק) —» יורשת מהגוף או מהרמה שמעל."
+  },
+  "en": {
+   "what": "“Opening quote font” — body typography — the font, size, line ratio and first word.",
+   "body": "Pick a font family from the embedded library (439 families) and the extended catalog, or from locally imported fonts (marked “local”). The font is truly measured before layout and embedded in the PDF — preview and output always match. The “— inherit (empty) —” option inherits from the body or the parent level."
+  }
+ },
+ "dh-color": {
+  "he": {
+   "what": "«צבע דיבור־המתחיל» — טיפוגרפיה של גוף הטקסט — הגופן, הגודל, יחס השורות והמילה הראשונה.",
+   "body": "בחירת צבע בערך HEX (בורר צבע מובנה). הצבע חל על הרכיב גם בתצוגה המקדימה וגם בייצוא ה-PDF — אין פער בין מה שרואים למה שמודפס."
+  },
+  "en": {
+   "what": "“Opening quote color” — body typography — the font, size, line ratio and first word.",
+   "body": "Pick a color as a HEX value (built-in picker). It applies to the element in both the preview and the PDF export — what you see is what prints."
+  }
+ },
+ "heading-0-body-font": {
+  "he": {
+   "what": "«גופן גוף ההקדמה (f-h0-body)» — טיפוגרפיה של גוף הטקסט — הגופן, הגודל, יחס השורות והמילה הראשונה.",
+   "body": "בחירת משפחת גופן מהספרייה המוטמעת (439 משפחות) ומהקטלוג המורחב, וכן מגופנים מקומיים שנקלטו (בסימון «מקומי»). הגופן נמדד במדידת אמת לפני העימוד ומוטמע בייצוא ה-PDF — התצוגה והפלט תמיד זהים. האפשרות «— ירושה (ריק) —» יורשת מהגוף או מהרמה שמעל."
+  },
+  "en": {
+   "what": "“Foreword body font” — body typography — the font, size, line ratio and first word.",
+   "body": "Pick a font family from the embedded library (439 families) and the extended catalog, or from locally imported fonts (marked “local”). The font is truly measured before layout and embedded in the PDF — preview and output always match. The “— inherit (empty) —” option inherits from the body or the parent level."
+  }
+ },
+ "heading-0-body-size-pt": {
+  "he": {
+   "what": "«heading-0-body-size-pt» — טיפוגרפיה של גוף הטקסט — הגופן, הגודל, יחס השורות והמילה הראשונה.",
+   "body": "ערך מספרי — הטווח החוקי 6–40. ערכים מוצמדים אוטומטית לטווח; שדה מרוקן מבטל את השינוי ומשאיר את הערך הקודם. שינוי מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“Foreword body size (pt)” — body typography — the font, size, line ratio and first word.",
+   "body": "A numeric value — legal range 6–40. Values are clamped automatically; an emptied field cancels the change and keeps the previous value. Changes re-apply the layout per the change policy."
+  }
+ },
+ "endnote-title-font": {
+  "he": {
+   "what": "«גופן כותרת עמודי ההערות (f-note-title)» — מערכת ההערות — הערות שוליים, הערות סיום והערות צד.",
+   "body": "בחירת משפחת גופן מהספרייה המוטמעת (439 משפחות) ומהקטלוג המורחב, וכן מגופנים מקומיים שנקלטו (בסימון «מקומי»). הגופן נמדד במדידת אמת לפני העימוד ומוטמע בייצוא ה-PDF — התצוגה והפלט תמיד זהים. האפשרות «— ירושה (ריק) —» יורשת מהגוף או מהרמה שמעל."
+  },
+  "en": {
+   "what": "“Endnote pages title font” — the notes system — footnotes, endnotes and side notes.",
+   "body": "Pick a font family from the embedded library (439 families) and the extended catalog, or from locally imported fonts (marked “local”). The font is truly measured before layout and embedded in the PDF — preview and output always match. The “— inherit (empty) —” option inherits from the body or the parent level."
+  }
+ },
+ "body-last-line-align": {
+  "he": {
+   "what": "יישור השורה האחרונה בפסקה.",
+   "body": "בטקסט מיושר השורה האחרונה נשארת חופשית: «מרכז» — אופן מסורתי בספרי קודש (כמו סיום פסוק); «ימין» — פתיחה רגילה; «מתיחה» — השורה נפרשת על כל הטור (מראה גושי)."
+  },
+  "en": {
+   "what": "Alignment of the last line in a paragraph.",
+   "body": "In justified text the last line stays free: “center” — the traditional sacred-book ending (like a verse end); “right” — the normal opening; “stretch” — the line spreads across the column (a blocky look)."
+  }
+ },
+ "heading-0-mode": {
+  "he": {
+   "what": "אופן הצגת ההקדמה (כותרת 0).",
+   "body": "ההקדמה נפתחת בעמוד משלה («עמוד חדש», ברירת המחדל) עם כותרת גדולה; «רוחב מלא» — בראש העמוד מעל הטורים; «רגילה» — בזרם הטור."
+  },
+  "en": {
+   "what": "How the foreword (heading 0) is presented.",
+   "body": "The foreword opens on its own page (“new page”, the default) with a large title; “full width” — at the top above the columns; “regular” — inside the column flow."
+  }
+ },
+ "heading-0-font": {
+  "he": {
+   "what": "«כותרת אפס — גופן» — מערך הכותרות ברמות 0–7 — אופן הצגתן, גופניהן, צבעיהן וגדליהן.",
+   "body": "בחירת משפחת גופן מהספרייה המוטמעת (439 משפחות) ומהקטלוג המורחב, וכן מגופנים מקומיים שנקלטו (בסימון «מקומי»). הגופן נמדד במדידת אמת לפני העימוד ומוטמע בייצוא ה-PDF — התצוגה והפלט תמיד זהים. האפשרות «— ירושה (ריק) —» יורשת מהגוף או מהרמה שמעל."
+  },
+  "en": {
+   "what": "“Heading 0 — font” — the heading hierarchy, levels 0–7 — modes, fonts, colors and sizes.",
+   "body": "Pick a font family from the embedded library (439 families) and the extended catalog, or from locally imported fonts (marked “local”). The font is truly measured before layout and embedded in the PDF — preview and output always match. The “— inherit (empty) —” option inherits from the body or the parent level."
+  }
+ },
+ "heading-0-color": {
+  "he": {
+   "what": "«כותרת אפס — צבע» — מערך הכותרות ברמות 0–7 — אופן הצגתן, גופניהן, צבעיהן וגדליהן.",
+   "body": "בחירת צבע בערך HEX (בורר צבע מובנה). הצבע חל על הרכיב גם בתצוגה המקדימה וגם בייצוא ה-PDF — אין פער בין מה שרואים למה שמודפס."
+  },
+  "en": {
+   "what": "“Heading 0 — color” — the heading hierarchy, levels 0–7 — modes, fonts, colors and sizes.",
+   "body": "Pick a color as a HEX value (built-in picker). It applies to the element in both the preview and the PDF export — what you see is what prints."
+  }
+ },
+ "heading-0-size-pt": {
+  "he": {
+   "what": "«כותרת אפס — גודל (pt)» — מערך הכותרות ברמות 0–7 — אופן הצגתן, גופניהן, צבעיהן וגדליהן.",
+   "body": "ערך מספרי — הטווח החוקי 5–72. ערכים מוצמדים אוטומטית לטווח; שדה מרוקן מבטל את השינוי ומשאיר את הערך הקודם. שינוי מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“Heading 0 — size (pt)” — the heading hierarchy, levels 0–7 — modes, fonts, colors and sizes.",
+   "body": "A numeric value — legal range 5–72. Values are clamped automatically; an emptied field cancels the change and keeps the previous value. Changes re-apply the layout per the change policy."
+  }
+ },
+ "heading-1-mode": {
+  "he": {
+   "what": "אופן הצגת כותרת החלק (H1) — בדרך כלל שער משנה.",
+   "body": "H1 מייצג חלק/מסכת בספר; «שער משנה» מעמיד עמוד שער ייעודי לפני החלק (כמקור), «עמוד חדש» — כותרת בלבד בעמוד חדש."
+  },
+  "en": {
+   "what": "How the part heading (H1) is presented — usually a sub title page.",
+   "body": "H1 marks a part/tractate of the book; “sub-shaar” erects a dedicated gate page before the part (as in the source), “new page” — just a heading on a fresh page."
+  }
+ },
+ "heading-1-font": {
+  "he": {
+   "what": "«כותרת 1 — גופן» — מערך הכותרות ברמות 0–7 — אופן הצגתן, גופניהן, צבעיהן וגדליהן.",
+   "body": "בחירת משפחת גופן מהספרייה המוטמעת (439 משפחות) ומהקטלוג המורחב, וכן מגופנים מקומיים שנקלטו (בסימון «מקומי»). הגופן נמדד במדידת אמת לפני העימוד ומוטמע בייצוא ה-PDF — התצוגה והפלט תמיד זהים. האפשרות «— ירושה (ריק) —» יורשת מהגוף או מהרמה שמעל."
+  },
+  "en": {
+   "what": "“Heading 1 — font” — the heading hierarchy, levels 0–7 — modes, fonts, colors and sizes.",
+   "body": "Pick a font family from the embedded library (439 families) and the extended catalog, or from locally imported fonts (marked “local”). The font is truly measured before layout and embedded in the PDF — preview and output always match. The “— inherit (empty) —” option inherits from the body or the parent level."
+  }
+ },
+ "heading-1-size-pt": {
+  "he": {
+   "what": "«כותרת 1 — גודל (pt)» — מערך הכותרות ברמות 0–7 — אופן הצגתן, גופניהן, צבעיהן וגדליהן.",
+   "body": "ערך מספרי — הטווח החוקי 5–72. ערכים מוצמדים אוטומטית לטווח; שדה מרוקן מבטל את השינוי ומשאיר את הערך הקודם. שינוי מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“Heading 1 — size (pt)” — the heading hierarchy, levels 0–7 — modes, fonts, colors and sizes.",
+   "body": "A numeric value — legal range 5–72. Values are clamped automatically; an emptied field cancels the change and keeps the previous value. Changes re-apply the layout per the change policy."
+  }
+ },
+ "heading-2-mode": {
+  "he": {
+   "what": "אופן הצגת כותרת הפרק (H2).",
+   "body": "H2 הוא פרק/שער בספר; «עמוד חדש» פותח עמוד לכל פרק, «רגילה» משאירה את הכותרת בזרם, «כותרת-צד» מציבה אותה בטור הצד (סגנון פרשנות). הבחירה קובעת גם איזה רקע-פתיחה יופעל."
+  },
+  "en": {
+   "what": "How the chapter heading (H2) is presented.",
+   "body": "H2 is a chapter/gate of the book; “new page” opens a page per chapter, “regular” keeps the heading in the flow, “side-note” places it in the side column (commentary style). The choice also selects which opening background applies."
+  }
+ },
+ "heading-2-font": {
+  "he": {
+   "what": "«כותרת 2 — גופן» — מערך הכותרות ברמות 0–7 — אופן הצגתן, גופניהן, צבעיהן וגדליהן.",
+   "body": "בחירת משפחת גופן מהספרייה המוטמעת (439 משפחות) ומהקטלוג המורחב, וכן מגופנים מקומיים שנקלטו (בסימון «מקומי»). הגופן נמדד במדידת אמת לפני העימוד ומוטמע בייצוא ה-PDF — התצוגה והפלט תמיד זהים. האפשרות «— ירושה (ריק) —» יורשת מהגוף או מהרמה שמעל."
+  },
+  "en": {
+   "what": "“Heading 2 — font” — the heading hierarchy, levels 0–7 — modes, fonts, colors and sizes.",
+   "body": "Pick a font family from the embedded library (439 families) and the extended catalog, or from locally imported fonts (marked “local”). The font is truly measured before layout and embedded in the PDF — preview and output always match. The “— inherit (empty) —” option inherits from the body or the parent level."
+  }
+ },
+ "heading-2-color": {
+  "he": {
+   "what": "«כותרת 2 — צבע» — מערך הכותרות ברמות 0–7 — אופן הצגתן, גופניהן, צבעיהן וגדליהן.",
+   "body": "בחירת צבע בערך HEX (בורר צבע מובנה). הצבע חל על הרכיב גם בתצוגה המקדימה וגם בייצוא ה-PDF — אין פער בין מה שרואים למה שמודפס."
+  },
+  "en": {
+   "what": "“Heading 2 — color” — the heading hierarchy, levels 0–7 — modes, fonts, colors and sizes.",
+   "body": "Pick a color as a HEX value (built-in picker). It applies to the element in both the preview and the PDF export — what you see is what prints."
+  }
+ },
+ "heading-2-size-pt": {
+  "he": {
+   "what": "«כותרת 2 — גודל (pt)» — מערך הכותרות ברמות 0–7 — אופן הצגתן, גופניהן, צבעיהן וגדליהן.",
+   "body": "ערך מספרי — הטווח החוקי 5–72. ערכים מוצמדים אוטומטית לטווח; שדה מרוקן מבטל את השינוי ומשאיר את הערך הקודם. שינוי מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“Heading 2 — size (pt)” — the heading hierarchy, levels 0–7 — modes, fonts, colors and sizes.",
+   "body": "A numeric value — legal range 5–72. Values are clamped automatically; an emptied field cancels the change and keeps the previous value. Changes re-apply the layout per the change policy."
+  }
+ },
+ "heading-3-mode": {
+  "he": {
+   "what": "«כותרת 3 — אופן» — מערך הכותרות ברמות 0–7 — אופן הצגתן, גופניהן, צבעיהן וגדליהן.",
+   "body": "בחירת ערך אחד מתוך 5 אפשרויות. כל האפשרויות ומשמעותן מפורטות להלן; האפשרות הפעילה מסומנת. ערך שאינו נתמך נופל בעדינות לברירת המחדל ומדווח ביומן."
+  },
+  "en": {
+   "what": "“Heading 3 — mode” — the heading hierarchy, levels 0–7 — modes, fonts, colors and sizes.",
+   "body": "Pick one of 5 options; every option and its meaning is listed below, with the active one marked. An unsupported value falls back gracefully to the default and is reported."
+  }
+ },
+ "heading-3-font": {
+  "he": {
+   "what": "«כותרת 3 — גופן» — מערך הכותרות ברמות 0–7 — אופן הצגתן, גופניהן, צבעיהן וגדליהן.",
+   "body": "בחירת משפחת גופן מהספרייה המוטמעת (439 משפחות) ומהקטלוג המורחב, וכן מגופנים מקומיים שנקלטו (בסימון «מקומי»). הגופן נמדד במדידת אמת לפני העימוד ומוטמע בייצוא ה-PDF — התצוגה והפלט תמיד זהים. האפשרות «— ירושה (ריק) —» יורשת מהגוף או מהרמה שמעל."
+  },
+  "en": {
+   "what": "“Heading 3 — font” — the heading hierarchy, levels 0–7 — modes, fonts, colors and sizes.",
+   "body": "Pick a font family from the embedded library (439 families) and the extended catalog, or from locally imported fonts (marked “local”). The font is truly measured before layout and embedded in the PDF — preview and output always match. The “— inherit (empty) —” option inherits from the body or the parent level."
+  }
+ },
+ "heading-3-color": {
+  "he": {
+   "what": "«כותרת 3 — צבע» — מערך הכותרות ברמות 0–7 — אופן הצגתן, גופניהן, צבעיהן וגדליהן.",
+   "body": "בחירת צבע בערך HEX (בורר צבע מובנה). הצבע חל על הרכיב גם בתצוגה המקדימה וגם בייצוא ה-PDF — אין פער בין מה שרואים למה שמודפס."
+  },
+  "en": {
+   "what": "“Heading 3 — color” — the heading hierarchy, levels 0–7 — modes, fonts, colors and sizes.",
+   "body": "Pick a color as a HEX value (built-in picker). It applies to the element in both the preview and the PDF export — what you see is what prints."
+  }
+ },
+ "heading-3-size-pt": {
+  "he": {
+   "what": "«כותרת 3 — גודל (pt)» — מערך הכותרות ברמות 0–7 — אופן הצגתן, גופניהן, צבעיהן וגדליהן.",
+   "body": "ערך מספרי — הטווח החוקי 5–72. ערכים מוצמדים אוטומטית לטווח; שדה מרוקן מבטל את השינוי ומשאיר את הערך הקודם. שינוי מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“Heading 3 — size (pt)” — the heading hierarchy, levels 0–7 — modes, fonts, colors and sizes.",
+   "body": "A numeric value — legal range 5–72. Values are clamped automatically; an emptied field cancels the change and keeps the previous value. Changes re-apply the layout per the change policy."
+  }
+ },
+ "heading-4-mode": {
+  "he": {
+   "what": "«כותרת 4 — אופן» — מערך הכותרות ברמות 0–7 — אופן הצגתן, גופניהן, צבעיהן וגדליהן.",
+   "body": "בחירת ערך אחד מתוך 5 אפשרויות. כל האפשרויות ומשמעותן מפורטות להלן; האפשרות הפעילה מסומנת. ערך שאינו נתמך נופל בעדינות לברירת המחדל ומדווח ביומן."
+  },
+  "en": {
+   "what": "“Heading 4 — mode” — the heading hierarchy, levels 0–7 — modes, fonts, colors and sizes.",
+   "body": "Pick one of 5 options; every option and its meaning is listed below, with the active one marked. An unsupported value falls back gracefully to the default and is reported."
+  }
+ },
+ "heading-4-font": {
+  "he": {
+   "what": "«כותרת 4 — גופן» — מערך הכותרות ברמות 0–7 — אופן הצגתן, גופניהן, צבעיהן וגדליהן.",
+   "body": "בחירת משפחת גופן מהספרייה המוטמעת (439 משפחות) ומהקטלוג המורחב, וכן מגופנים מקומיים שנקלטו (בסימון «מקומי»). הגופן נמדד במדידת אמת לפני העימוד ומוטמע בייצוא ה-PDF — התצוגה והפלט תמיד זהים. האפשרות «— ירושה (ריק) —» יורשת מהגוף או מהרמה שמעל."
+  },
+  "en": {
+   "what": "“Heading 4 — font” — the heading hierarchy, levels 0–7 — modes, fonts, colors and sizes.",
+   "body": "Pick a font family from the embedded library (439 families) and the extended catalog, or from locally imported fonts (marked “local”). The font is truly measured before layout and embedded in the PDF — preview and output always match. The “— inherit (empty) —” option inherits from the body or the parent level."
+  }
+ },
+ "heading-4-color": {
+  "he": {
+   "what": "«כותרת 4 — צבע» — מערך הכותרות ברמות 0–7 — אופן הצגתן, גופניהן, צבעיהן וגדליהן.",
+   "body": "בחירת צבע בערך HEX (בורר צבע מובנה). הצבע חל על הרכיב גם בתצוגה המקדימה וגם בייצוא ה-PDF — אין פער בין מה שרואים למה שמודפס."
+  },
+  "en": {
+   "what": "“Heading 4 — color” — the heading hierarchy, levels 0–7 — modes, fonts, colors and sizes.",
+   "body": "Pick a color as a HEX value (built-in picker). It applies to the element in both the preview and the PDF export — what you see is what prints."
+  }
+ },
+ "heading-4-size-pt": {
+  "he": {
+   "what": "«כותרת 4 — גודל (pt)» — מערך הכותרות ברמות 0–7 — אופן הצגתן, גופניהן, צבעיהן וגדליהן.",
+   "body": "ערך מספרי — הטווח החוקי 5–72. ערכים מוצמדים אוטומטית לטווח; שדה מרוקן מבטל את השינוי ומשאיר את הערך הקודם. שינוי מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“Heading 4 — size (pt)” — the heading hierarchy, levels 0–7 — modes, fonts, colors and sizes.",
+   "body": "A numeric value — legal range 5–72. Values are clamped automatically; an emptied field cancels the change and keeps the previous value. Changes re-apply the layout per the change policy."
+  }
+ },
+ "heading-5-mode": {
+  "he": {
+   "what": "«כותרת 5 — אופן» — מערך הכותרות ברמות 0–7 — אופן הצגתן, גופניהן, צבעיהן וגדליהן.",
+   "body": "בחירת ערך אחד מתוך 5 אפשרויות. כל האפשרויות ומשמעותן מפורטות להלן; האפשרות הפעילה מסומנת. ערך שאינו נתמך נופל בעדינות לברירת המחדל ומדווח ביומן."
+  },
+  "en": {
+   "what": "“Heading 5 — mode” — the heading hierarchy, levels 0–7 — modes, fonts, colors and sizes.",
+   "body": "Pick one of 5 options; every option and its meaning is listed below, with the active one marked. An unsupported value falls back gracefully to the default and is reported."
+  }
+ },
+ "heading-5-font": {
+  "he": {
+   "what": "«כותרת 5 — גופן» — מערך הכותרות ברמות 0–7 — אופן הצגתן, גופניהן, צבעיהן וגדליהן.",
+   "body": "בחירת משפחת גופן מהספרייה המוטמעת (439 משפחות) ומהקטלוג המורחב, וכן מגופנים מקומיים שנקלטו (בסימון «מקומי»). הגופן נמדד במדידת אמת לפני העימוד ומוטמע בייצוא ה-PDF — התצוגה והפלט תמיד זהים. האפשרות «— ירושה (ריק) —» יורשת מהגוף או מהרמה שמעל."
+  },
+  "en": {
+   "what": "“Heading 5 — font” — the heading hierarchy, levels 0–7 — modes, fonts, colors and sizes.",
+   "body": "Pick a font family from the embedded library (439 families) and the extended catalog, or from locally imported fonts (marked “local”). The font is truly measured before layout and embedded in the PDF — preview and output always match. The “— inherit (empty) —” option inherits from the body or the parent level."
+  }
+ },
+ "heading-5-color": {
+  "he": {
+   "what": "«כותרת 5 — צבע» — מערך הכותרות ברמות 0–7 — אופן הצגתן, גופניהן, צבעיהן וגדליהן.",
+   "body": "בחירת צבע בערך HEX (בורר צבע מובנה). הצבע חל על הרכיב גם בתצוגה המקדימה וגם בייצוא ה-PDF — אין פער בין מה שרואים למה שמודפס."
+  },
+  "en": {
+   "what": "“Heading 5 — color” — the heading hierarchy, levels 0–7 — modes, fonts, colors and sizes.",
+   "body": "Pick a color as a HEX value (built-in picker). It applies to the element in both the preview and the PDF export — what you see is what prints."
+  }
+ },
+ "heading-5-size-pt": {
+  "he": {
+   "what": "«כותרת 5 — גודל (pt)» — מערך הכותרות ברמות 0–7 — אופן הצגתן, גופניהן, צבעיהן וגדליהן.",
+   "body": "ערך מספרי — הטווח החוקי 5–72. ערכים מוצמדים אוטומטית לטווח; שדה מרוקן מבטל את השינוי ומשאיר את הערך הקודם. שינוי מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“Heading 5 — size (pt)” — the heading hierarchy, levels 0–7 — modes, fonts, colors and sizes.",
+   "body": "A numeric value — legal range 5–72. Values are clamped automatically; an emptied field cancels the change and keeps the previous value. Changes re-apply the layout per the change policy."
+  }
+ },
+ "heading-6-mode": {
+  "he": {
+   "what": "«כותרת 6 — אופן» — מערך הכותרות ברמות 0–7 — אופן הצגתן, גופניהן, צבעיהן וגדליהן.",
+   "body": "בחירת ערך אחד מתוך 5 אפשרויות. כל האפשרויות ומשמעותן מפורטות להלן; האפשרות הפעילה מסומנת. ערך שאינו נתמך נופל בעדינות לברירת המחדל ומדווח ביומן."
+  },
+  "en": {
+   "what": "“Heading 6 — mode” — the heading hierarchy, levels 0–7 — modes, fonts, colors and sizes.",
+   "body": "Pick one of 5 options; every option and its meaning is listed below, with the active one marked. An unsupported value falls back gracefully to the default and is reported."
+  }
+ },
+ "heading-6-font": {
+  "he": {
+   "what": "«כותרת 6 — גופן» — מערך הכותרות ברמות 0–7 — אופן הצגתן, גופניהן, צבעיהן וגדליהן.",
+   "body": "בחירת משפחת גופן מהספרייה המוטמעת (439 משפחות) ומהקטלוג המורחב, וכן מגופנים מקומיים שנקלטו (בסימון «מקומי»). הגופן נמדד במדידת אמת לפני העימוד ומוטמע בייצוא ה-PDF — התצוגה והפלט תמיד זהים. האפשרות «— ירושה (ריק) —» יורשת מהגוף או מהרמה שמעל."
+  },
+  "en": {
+   "what": "“Heading 6 — font” — the heading hierarchy, levels 0–7 — modes, fonts, colors and sizes.",
+   "body": "Pick a font family from the embedded library (439 families) and the extended catalog, or from locally imported fonts (marked “local”). The font is truly measured before layout and embedded in the PDF — preview and output always match. The “— inherit (empty) —” option inherits from the body or the parent level."
+  }
+ },
+ "heading-6-color": {
+  "he": {
+   "what": "«כותרת 6 — צבע» — מערך הכותרות ברמות 0–7 — אופן הצגתן, גופניהן, צבעיהן וגדליהן.",
+   "body": "בחירת צבע בערך HEX (בורר צבע מובנה). הצבע חל על הרכיב גם בתצוגה המקדימה וגם בייצוא ה-PDF — אין פער בין מה שרואים למה שמודפס."
+  },
+  "en": {
+   "what": "“Heading 6 — color” — the heading hierarchy, levels 0–7 — modes, fonts, colors and sizes.",
+   "body": "Pick a color as a HEX value (built-in picker). It applies to the element in both the preview and the PDF export — what you see is what prints."
+  }
+ },
+ "heading-6-size-pt": {
+  "he": {
+   "what": "«כותרת 6 — גודל (pt)» — מערך הכותרות ברמות 0–7 — אופן הצגתן, גופניהן, צבעיהן וגדליהן.",
+   "body": "ערך מספרי — הטווח החוקי 5–72. ערכים מוצמדים אוטומטית לטווח; שדה מרוקן מבטל את השינוי ומשאיר את הערך הקודם. שינוי מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“Heading 6 — size (pt)” — the heading hierarchy, levels 0–7 — modes, fonts, colors and sizes.",
+   "body": "A numeric value — legal range 5–72. Values are clamped automatically; an emptied field cancels the change and keeps the previous value. Changes re-apply the layout per the change policy."
+  }
+ },
+ "heading-7-mode": {
+  "he": {
+   "what": "אופן הצגת כותרת 7 — הדרגה העדינה ביותר.",
+   "body": "H7 משמש בדרך כלל להערות-צד וכותרות משנה זעירות; «כותרת-צד» (ברירת המחדל) מציבה אותה בטור הצד לצד הטקסט שהיא חלה עליו."
+  },
+  "en": {
+   "what": "How heading 7 — the finest level — is presented.",
+   "body": "H7 usually serves side-notes and tiny sub-headings; “side-note” (the default) places it in the side column next to the text it governs."
+  }
+ },
+ "heading-7-font": {
+  "he": {
+   "what": "«כותרת 7 — גופן» — מערך הכותרות ברמות 0–7 — אופן הצגתן, גופניהן, צבעיהן וגדליהן.",
+   "body": "בחירת משפחת גופן מהספרייה המוטמעת (439 משפחות) ומהקטלוג המורחב, וכן מגופנים מקומיים שנקלטו (בסימון «מקומי»). הגופן נמדד במדידת אמת לפני העימוד ומוטמע בייצוא ה-PDF — התצוגה והפלט תמיד זהים. האפשרות «— ירושה (ריק) —» יורשת מהגוף או מהרמה שמעל."
+  },
+  "en": {
+   "what": "“Heading 7 — font” — the heading hierarchy, levels 0–7 — modes, fonts, colors and sizes.",
+   "body": "Pick a font family from the embedded library (439 families) and the extended catalog, or from locally imported fonts (marked “local”). The font is truly measured before layout and embedded in the PDF — preview and output always match. The “— inherit (empty) —” option inherits from the body or the parent level."
+  }
+ },
+ "heading-7-color": {
+  "he": {
+   "what": "«כותרת 7 — צבע» — מערך הכותרות ברמות 0–7 — אופן הצגתן, גופניהן, צבעיהן וגדליהן.",
+   "body": "בחירת צבע בערך HEX (בורר צבע מובנה). הצבע חל על הרכיב גם בתצוגה המקדימה וגם בייצוא ה-PDF — אין פער בין מה שרואים למה שמודפס."
+  },
+  "en": {
+   "what": "“Heading 7 — color” — the heading hierarchy, levels 0–7 — modes, fonts, colors and sizes.",
+   "body": "Pick a color as a HEX value (built-in picker). It applies to the element in both the preview and the PDF export — what you see is what prints."
+  }
+ },
+ "heading-7-size-pt": {
+  "he": {
+   "what": "«כותרת 7 — גודל (pt)» — מערך הכותרות ברמות 0–7 — אופן הצגתן, גופניהן, צבעיהן וגדליהן.",
+   "body": "ערך מספרי — הטווח החוקי 5–72. ערכים מוצמדים אוטומטית לטווח; שדה מרוקן מבטל את השינוי ומשאיר את הערך הקודם. שינוי מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“Heading 7 — size (pt)” — the heading hierarchy, levels 0–7 — modes, fonts, colors and sizes.",
+   "body": "A numeric value — legal range 5–72. Values are clamped automatically; an emptied field cancels the change and keeps the previous value. Changes re-apply the layout per the change policy."
+  }
+ },
+ "siman-enabled": {
+  "he": {
+   "what": "מספור «סימן» אוטומטי מעל כל H2.",
+   "body": "כמסורת הש״ס והפוסקים, מעל כל פרק מוצב מספר סימן (א, ב, ג…) בגוף מוגדל ומעוטר. האיפוס, הגופן, הגודל והעיטור נשלטים בהגדרות הסימן שלהלן."
+  },
+  "en": {
+   "what": "Automatic “Siman” numbering above every H2.",
+   "body": "As in the Talmud and the codifiers, each chapter carries a siman number (Alef, Bet, Gimel…) in an enlarged, ornamented setting. Reset, font, size and ornament are controlled by the siman settings below."
+  }
+ },
+ "siman-reset-on-part": {
+  "he": {
+   "what": "איפוס מונה הסימנים בתחילת כל חלק (H1).",
+   "body": "כשמאופשר — הסימנים נספרים ברצף לאורך הספר כולו; כשכבוי — כל חלק מתחיל את הסימנים מחדש (א, ב, ג בכל מסכת, כנהוג בש״ס)."
+  },
+  "en": {
+   "what": "Reset the siman counter at every part (H1).",
+   "body": "Enabled — simanim run continuously through the whole book; disabled — each part restarts them (Alef, Bet, Gimel per tractate, as in the Talmud)."
+  }
+ },
+ "siman-font": {
+  "he": {
+   "what": "««סימן» — גופן» — מערך הכותרות ברמות 0–7 — אופן הצגתן, גופניהן, צבעיהן וגדליהן.",
+   "body": "בחירת משפחת גופן מהספרייה המוטמעת (439 משפחות) ומהקטלוג המורחב, וכן מגופנים מקומיים שנקלטו (בסימון «מקומי»). הגופן נמדד במדידת אמת לפני העימוד ומוטמע בייצוא ה-PDF — התצוגה והפלט תמיד זהים. האפשרות «— ירושה (ריק) —» יורשת מהגוף או מהרמה שמעל."
+  },
+  "en": {
+   "what": "““Siman” — font” — the heading hierarchy, levels 0–7 — modes, fonts, colors and sizes.",
+   "body": "Pick a font family from the embedded library (439 families) and the extended catalog, or from locally imported fonts (marked “local”). The font is truly measured before layout and embedded in the PDF — preview and output always match. The “— inherit (empty) —” option inherits from the body or the parent level."
+  }
+ },
+ "siman-orn-kind": {
+  "he": {
+   "what": "««סימן» — עיטור נפרד (ללא = בלי עיטור)» — העיטורים והגרפיקה — קישוטים לכותרות, לסימנים ולסיום פרקים.",
+   "body": "בחירת ערך אחד מתוך 5 אפשרויות. כל האפשרויות ומשמעותן מפורטות להלן; האפשרות הפעילה מסומנת. ערך שאינו נתמך נופל בעדינות לברירת המחדל ומדווח ביומן."
+  },
+  "en": {
+   "what": "““Siman” — separate ornament (none = no ornament)” — ornaments and graphics — decorations for headings, simanim and chapter ends.",
+   "body": "Pick one of 5 options; every option and its meaning is listed below, with the active one marked. An unsupported value falls back gracefully to the default and is reported."
+  }
+ },
+ "siman-orn-position": {
+  "he": {
+   "what": "««סימן» — מיקום העיטור (מעל / משני הצדדים / מעל ומתחת)» — העיטורים והגרפיקה — קישוטים לכותרות, לסימנים ולסיום פרקים.",
+   "body": "בחירת ערך אחד מתוך 3 אפשרויות. כל האפשרויות ומשמעותן מפורטות להלן; האפשרות הפעילה מסומנת. ערך שאינו נתמך נופל בעדינות לברירת המחדל ומדווח ביומן."
+  },
+  "en": {
+   "what": "““Siman” — ornament position” — ornaments and graphics — decorations for headings, simanim and chapter ends.",
+   "body": "Pick one of 3 options; every option and its meaning is listed below, with the active one marked. An unsupported value falls back gracefully to the default and is reported."
+  }
+ },
+ "siman-size-pt": {
+  "he": {
+   "what": "««סימן» — גודל (pt)» — מערך הכותרות ברמות 0–7 — אופן הצגתן, גופניהן, צבעיהן וגדליהן.",
+   "body": "ערך מספרי — הטווח החוקי 8–40. ערכים מוצמדים אוטומטית לטווח; שדה מרוקן מבטל את השינוי ומשאיר את הערך הקודם. שינוי מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "““Siman” — size (pt)” — the heading hierarchy, levels 0–7 — modes, fonts, colors and sizes.",
+   "body": "A numeric value — legal range 8–40. Values are clamped automatically; an emptied field cancels the change and keeps the previous value. Changes re-apply the layout per the change policy."
+  }
+ },
+ "header-enabled": {
+  "he": {
+   "what": "הפעלת הכותרות העליונות (running heads) בכל הספר.",
+   "body": "השורה הרצה בראש העמוד מציגה את שם הספר והפרק ומסייעת לניווט. כיבוי — ראש עמוד נקי לחלוטין (מקובל בקונטרסים ובהפצות פנימיות)."
+  },
+  "en": {
+   "what": "Enable running heads across the whole book.",
+   "body": "The line at the top of the page carries the book and chapter titles and aids navigation. Disable — a completely clean head (common in pamphlets and internal distributions)."
+  }
+ },
+ "header-recto-right-source": {
+  "he": {
+   "what": "«עמוד ימני — מקור ימין» — הכותרות העליונות (running heads) — השורה הרצה בראש כל עמוד.",
+   "body": "בחירת ערך אחד מתוך 13 אפשרויות. כל האפשרויות ומשמעותן מפורטות להלן; האפשרות הפעילה מסומנת. ערך שאינו נתמך נופל בעדינות לברירת המחדל ומדווח ביומן."
+  },
+  "en": {
+   "what": "“Recto page — right slot source” — running heads — the line running at the top of every page.",
+   "body": "Pick one of 13 options; every option and its meaning is listed below, with the active one marked. An unsupported value falls back gracefully to the default and is reported."
+  }
+ },
+ "header-recto-center-source": {
+  "he": {
+   "what": "«עמוד ימני — מקור מרכז» — הכותרות העליונות (running heads) — השורה הרצה בראש כל עמוד.",
+   "body": "בחירת ערך אחד מתוך 13 אפשרויות. כל האפשרויות ומשמעותן מפורטות להלן; האפשרות הפעילה מסומנת. ערך שאינו נתמך נופל בעדינות לברירת המחדל ומדווח ביומן."
+  },
+  "en": {
+   "what": "“Recto page — center slot source” — running heads — the line running at the top of every page.",
+   "body": "Pick one of 13 options; every option and its meaning is listed below, with the active one marked. An unsupported value falls back gracefully to the default and is reported."
+  }
+ },
+ "header-recto-left-source": {
+  "he": {
+   "what": "«עמוד ימני — מקור שמאל» — הכותרות העליונות (running heads) — השורה הרצה בראש כל עמוד.",
+   "body": "בחירת ערך אחד מתוך 13 אפשרויות. כל האפשרויות ומשמעותן מפורטות להלן; האפשרות הפעילה מסומנת. ערך שאינו נתמך נופל בעדינות לברירת המחדל ומדווח ביומן."
+  },
+  "en": {
+   "what": "“Recto page — left slot source” — running heads — the line running at the top of every page.",
+   "body": "Pick one of 13 options; every option and its meaning is listed below, with the active one marked. An unsupported value falls back gracefully to the default and is reported."
+  }
+ },
+ "header-verso-right-source": {
+  "he": {
+   "what": "«עמוד שמאלי — מקור ימין» — הכותרות העליונות (running heads) — השורה הרצה בראש כל עמוד.",
+   "body": "בחירת ערך אחד מתוך 13 אפשרויות. כל האפשרויות ומשמעותן מפורטות להלן; האפשרות הפעילה מסומנת. ערך שאינו נתמך נופל בעדינות לברירת המחדל ומדווח ביומן."
+  },
+  "en": {
+   "what": "“Verso page — right slot source” — running heads — the line running at the top of every page.",
+   "body": "Pick one of 13 options; every option and its meaning is listed below, with the active one marked. An unsupported value falls back gracefully to the default and is reported."
+  }
+ },
+ "header-verso-center-source": {
+  "he": {
+   "what": "«עמוד שמאלי — מקור מרכז» — הכותרות העליונות (running heads) — השורה הרצה בראש כל עמוד.",
+   "body": "בחירת ערך אחד מתוך 13 אפשרויות. כל האפשרויות ומשמעותן מפורטות להלן; האפשרות הפעילה מסומנת. ערך שאינו נתמך נופל בעדינות לברירת המחדל ומדווח ביומן."
+  },
+  "en": {
+   "what": "“Verso page — center slot source” — running heads — the line running at the top of every page.",
+   "body": "Pick one of 13 options; every option and its meaning is listed below, with the active one marked. An unsupported value falls back gracefully to the default and is reported."
+  }
+ },
+ "header-verso-left-source": {
+  "he": {
+   "what": "«עמוד שמאלי — מקור שמאל» — הכותרות העליונות (running heads) — השורה הרצה בראש כל עמוד.",
+   "body": "בחירת ערך אחד מתוך 13 אפשרויות. כל האפשרויות ומשמעותן מפורטות להלן; האפשרות הפעילה מסומנת. ערך שאינו נתמך נופל בעדינות לברירת המחדל ומדווח ביומן."
+  },
+  "en": {
+   "what": "“Verso page — left slot source” — running heads — the line running at the top of every page.",
+   "body": "Pick one of 13 options; every option and its meaning is listed below, with the active one marked. An unsupported value falls back gracefully to the default and is reported."
+  }
+ },
+ "header-verso-same-as-recto": {
+  "he": {
+   "what": "הכותרת בעמוד שמאל (verso) תהיה זהה לעמוד ימין (recto).",
+   "body": "כשמאופשר — אין צורך להגדיר את ששת הסלוטים של העמוד השמאלי; הם משוכפלים מהעמוד הימני. שימו לב: תבניות מראה (יישור «מראה») עדיין יתהפכו צדדית."
+  },
+  "en": {
+   "what": "The verso (left page) head mirrors the recto (right page).",
+   "body": "Enabled — no need to configure the verso’s six slots; they mirror the recto. Note: mirror alignment still flips sides."
+  }
+ },
+ "header-preset": {
+  "he": {
+   "what": "תבנית מוכנה לחלוקת הכותרות העליונות.",
+   "body": "«שתי כותרות» — שם הספר בצד אחד ושם הפרק בשני; «פיצול» — שם הספר מפוצל בין שני צידי העמודים והפרק במרכז (סגנון המקור); «מותאם» — שליטה ידנית מלאה בכל סלוט."
+  },
+  "en": {
+   "what": "A ready-made running-head arrangement.",
+   "body": "“Two headings” — book title on one side, chapter on the other; “Split” — the book title split across the two page sides with the chapter centered (the source style); “Custom” — full manual control of every slot."
+  }
+ },
+ "split-book-title": {
+  "he": {
+   "what": "פיצול שם הספר בין שני צידי העמודים.",
+   "body": "סגנון מסורתי: חציו הראשון של השם בצד אחד והחצי השני בצד שכנגו, כך שהשם השלם «נקרא» לאורך התפר. משלים את תבנית «פיצול»."
+  },
+  "en": {
+   "what": "Splitting the book title across the two page sides.",
+   "body": "A traditional style: the title’s first half on one side, the second on the opposite, so the full title reads across the gutter. Complements the “Split” preset."
+  }
+ },
+ "header-separator-line": {
+  "he": {
+   "what": "קו הפרדה מתחת לכותרת העליונה.",
+   "body": "קו עדין (אפור) או מלא (שחור) מפריד בין הכותרת לגוף העמוד; «ללא» — הפרדה על בסיס ריווח בלבד."
+  },
+  "en": {
+   "what": "A separator line under the running head.",
+   "body": "A subtle (gray) or solid (black) rule separates the head from the body; “None” — separation by spacing alone."
+  }
+ },
+ "header-opening-dedicated": {
+  "he": {
+   "what": "כותרת ייעודית לעמודי פתיחה של פרקים.",
+   "body": "בעמוד פתיחת פרק מקובל לשנות את הכותרת (למשל שם הפרק החדש בלבד, או השמטתה). הגדרות מקורות הפתיחה מופיעות רק כשהאפשרות פעילה."
+  },
+  "en": {
+   "what": "A dedicated head for chapter opening pages.",
+   "body": "On a chapter opening page it is customary to alter the head (e.g. only the new chapter’s name, or none). The opening-source settings appear only when this is enabled."
+  }
+ },
+ "header-opening-right-source": {
+  "he": {
+   "what": "«פתיחה — מקור ימין» — הכותרות העליונות (running heads) — השורה הרצה בראש כל עמוד.",
+   "body": "בחירת ערך אחד מתוך 13 אפשרויות. כל האפשרויות ומשמעותן מפורטות להלן; האפשרות הפעילה מסומנת. ערך שאינו נתמך נופל בעדינות לברירת המחדל ומדווח ביומן."
+  },
+  "en": {
+   "what": "“Opening pages — right slot source” — running heads — the line running at the top of every page.",
+   "body": "Pick one of 13 options; every option and its meaning is listed below, with the active one marked. An unsupported value falls back gracefully to the default and is reported."
+  }
+ },
+ "header-opening-center-source": {
+  "he": {
+   "what": "«פתיחה — מקור מרכז» — הכותרות העליונות (running heads) — השורה הרצה בראש כל עמוד.",
+   "body": "בחירת ערך אחד מתוך 13 אפשרויות. כל האפשרויות ומשמעותן מפורטות להלן; האפשרות הפעילה מסומנת. ערך שאינו נתמך נופל בעדינות לברירת המחדל ומדווח ביומן."
+  },
+  "en": {
+   "what": "“Opening pages — center slot source” — running heads — the line running at the top of every page.",
+   "body": "Pick one of 13 options; every option and its meaning is listed below, with the active one marked. An unsupported value falls back gracefully to the default and is reported."
+  }
+ },
+ "header-opening-left-source": {
+  "he": {
+   "what": "«פתיחה — מקור שמאל» — הכותרות העליונות (running heads) — השורה הרצה בראש כל עמוד.",
+   "body": "בחירת ערך אחד מתוך 13 אפשרויות. כל האפשרויות ומשמעותן מפורטות להלן; האפשרות הפעילה מסומנת. ערך שאינו נתמך נופל בעדינות לברירת המחדל ומדווח ביומן."
+  },
+  "en": {
+   "what": "“Opening pages — left slot source” — running heads — the line running at the top of every page.",
+   "body": "Pick one of 13 options; every option and its meaning is listed below, with the active one marked. An unsupported value falls back gracefully to the default and is reported."
+  }
+ },
+ "header-recto-right-align": {
+  "he": {
+   "what": "«עמוד ימני — סלוט ימין — יישור» — הכותרות העליונות (running heads) — השורה הרצה בראש כל עמוד.",
+   "body": "בחירת ערך אחד מתוך 4 אפשרויות. כל האפשרויות ומשמעותן מפורטות להלן; האפשרות הפעילה מסומנת. ערך שאינו נתמך נופל בעדינות לברירת המחדל ומדווח ביומן."
+  },
+  "en": {
+   "what": "“Recto page — right slot — alignment” — running heads — the line running at the top of every page.",
+   "body": "Pick one of 4 options; every option and its meaning is listed below, with the active one marked. An unsupported value falls back gracefully to the default and is reported."
+  }
+ },
+ "header-recto-right-width-pct": {
+  "he": {
+   "what": "«עמוד ימני — סלוט ימין — רוחב (%)» — הכותרות העליונות (running heads) — השורה הרצה בראש כל עמוד.",
+   "body": "ערך מספרי — הטווח החוקי 5–90. ערכים מוצמדים אוטומטית לטווח; שדה מרוקן מבטל את השינוי ומשאיר את הערך הקודם. שינוי מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“Recto page — right slot — width (%)” — running heads — the line running at the top of every page.",
+   "body": "A numeric value — legal range 5–90. Values are clamped automatically; an emptied field cancels the change and keeps the previous value. Changes re-apply the layout per the change policy."
+  }
+ },
+ "header-recto-right-font": {
+  "he": {
+   "what": "«עמוד ימני — סלוט ימין — גופן» — הכותרות העליונות (running heads) — השורה הרצה בראש כל עמוד.",
+   "body": "בחירת משפחת גופן מהספרייה המוטמעת (439 משפחות) ומהקטלוג המורחב, וכן מגופנים מקומיים שנקלטו (בסימון «מקומי»). הגופן נמדד במדידת אמת לפני העימוד ומוטמע בייצוא ה-PDF — התצוגה והפלט תמיד זהים. האפשרות «— ירושה (ריק) —» יורשת מהגוף או מהרמה שמעל."
+  },
+  "en": {
+   "what": "“Recto page — right slot — font” — running heads — the line running at the top of every page.",
+   "body": "Pick a font family from the embedded library (439 families) and the extended catalog, or from locally imported fonts (marked “local”). The font is truly measured before layout and embedded in the PDF — preview and output always match. The “— inherit (empty) —” option inherits from the body or the parent level."
+  }
+ },
+ "header-recto-right-color": {
+  "he": {
+   "what": "«עמוד ימני — סלוט ימין — צבע» — הכותרות העליונות (running heads) — השורה הרצה בראש כל עמוד.",
+   "body": "בחירת צבע בערך HEX (בורר צבע מובנה). הצבע חל על הרכיב גם בתצוגה המקדימה וגם בייצוא ה-PDF — אין פער בין מה שרואים למה שמודפס."
+  },
+  "en": {
+   "what": "“Recto page — right slot — color” — running heads — the line running at the top of every page.",
+   "body": "Pick a color as a HEX value (built-in picker). It applies to the element in both the preview and the PDF export — what you see is what prints."
+  }
+ },
+ "header-recto-right-size-pt": {
+  "he": {
+   "what": "«עמוד ימני — סלוט ימין — גודל (pt)» — הכותרות העליונות (running heads) — השורה הרצה בראש כל עמוד.",
+   "body": "ערך מספרי — הטווח החוקי 6–28. ערכים מוצמדים אוטומטית לטווח; שדה מרוקן מבטל את השינוי ומשאיר את הערך הקודם. שינוי מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“Recto page — right slot — size (pt)” — running heads — the line running at the top of every page.",
+   "body": "A numeric value — legal range 6–28. Values are clamped automatically; an emptied field cancels the change and keeps the previous value. Changes re-apply the layout per the change policy."
+  }
+ },
+ "header-recto-right-custom-text": {
+  "he": {
+   "what": "«עמוד ימני — סלוט ימין — טקסט מותאם» — הכותרות העליונות (running heads) — השורה הרצה בראש כל עמוד.",
+   "body": "טקסט חופשי שמוזן למנוע כערך ההגדרה. ערך ריק בדרך כלל משמעו ירושה מברירת המחדל או ביטול הסעיף; הערך נשמר עם התבנית ובפרויקט השמור."
+  },
+  "en": {
+   "what": "“Recto page — right slot — custom text” — running heads — the line running at the top of every page.",
+   "body": "Free text passed to the engine as the setting’s value. Empty usually means inheriting the default or disabling the behavior; the value persists with the template and the saved project."
+  }
+ },
+ "header-recto-center-align": {
+  "he": {
+   "what": "«עמוד ימני — סלוט מרכז — יישור» — הכותרות העליונות (running heads) — השורה הרצה בראש כל עמוד.",
+   "body": "בחירת ערך אחד מתוך 4 אפשרויות. כל האפשרויות ומשמעותן מפורטות להלן; האפשרות הפעילה מסומנת. ערך שאינו נתמך נופל בעדינות לברירת המחדל ומדווח ביומן."
+  },
+  "en": {
+   "what": "“Recto page — center slot — alignment” — running heads — the line running at the top of every page.",
+   "body": "Pick one of 4 options; every option and its meaning is listed below, with the active one marked. An unsupported value falls back gracefully to the default and is reported."
+  }
+ },
+ "header-recto-center-width-pct": {
+  "he": {
+   "what": "«עמוד ימני — סלוט מרכז — רוחב (%)» — הכותרות העליונות (running heads) — השורה הרצה בראש כל עמוד.",
+   "body": "ערך מספרי — הטווח החוקי 5–90. ערכים מוצמדים אוטומטית לטווח; שדה מרוקן מבטל את השינוי ומשאיר את הערך הקודם. שינוי מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“Recto page — center slot — width (%)” — running heads — the line running at the top of every page.",
+   "body": "A numeric value — legal range 5–90. Values are clamped automatically; an emptied field cancels the change and keeps the previous value. Changes re-apply the layout per the change policy."
+  }
+ },
+ "header-recto-center-font": {
+  "he": {
+   "what": "«עמוד ימני — סלוט מרכז — גופן» — הכותרות העליונות (running heads) — השורה הרצה בראש כל עמוד.",
+   "body": "בחירת משפחת גופן מהספרייה המוטמעת (439 משפחות) ומהקטלוג המורחב, וכן מגופנים מקומיים שנקלטו (בסימון «מקומי»). הגופן נמדד במדידת אמת לפני העימוד ומוטמע בייצוא ה-PDF — התצוגה והפלט תמיד זהים. האפשרות «— ירושה (ריק) —» יורשת מהגוף או מהרמה שמעל."
+  },
+  "en": {
+   "what": "“Recto page — center slot — font” — running heads — the line running at the top of every page.",
+   "body": "Pick a font family from the embedded library (439 families) and the extended catalog, or from locally imported fonts (marked “local”). The font is truly measured before layout and embedded in the PDF — preview and output always match. The “— inherit (empty) —” option inherits from the body or the parent level."
+  }
+ },
+ "header-recto-center-color": {
+  "he": {
+   "what": "«עמוד ימני — סלוט מרכז — צבע» — הכותרות העליונות (running heads) — השורה הרצה בראש כל עמוד.",
+   "body": "בחירת צבע בערך HEX (בורר צבע מובנה). הצבע חל על הרכיב גם בתצוגה המקדימה וגם בייצוא ה-PDF — אין פער בין מה שרואים למה שמודפס."
+  },
+  "en": {
+   "what": "“Recto page — center slot — color” — running heads — the line running at the top of every page.",
+   "body": "Pick a color as a HEX value (built-in picker). It applies to the element in both the preview and the PDF export — what you see is what prints."
+  }
+ },
+ "header-recto-center-size-pt": {
+  "he": {
+   "what": "«עמוד ימני — סלוט מרכז — גודל (pt)» — הכותרות העליונות (running heads) — השורה הרצה בראש כל עמוד.",
+   "body": "ערך מספרי — הטווח החוקי 6–28. ערכים מוצמדים אוטומטית לטווח; שדה מרוקן מבטל את השינוי ומשאיר את הערך הקודם. שינוי מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“Recto page — center slot — size (pt)” — running heads — the line running at the top of every page.",
+   "body": "A numeric value — legal range 6–28. Values are clamped automatically; an emptied field cancels the change and keeps the previous value. Changes re-apply the layout per the change policy."
+  }
+ },
+ "header-recto-center-custom-text": {
+  "he": {
+   "what": "«עמוד ימני — סלוט מרכז — טקסט מותאם» — הכותרות העליונות (running heads) — השורה הרצה בראש כל עמוד.",
+   "body": "טקסט חופשי שמוזן למנוע כערך ההגדרה. ערך ריק בדרך כלל משמעו ירושה מברירת המחדל או ביטול הסעיף; הערך נשמר עם התבנית ובפרויקט השמור."
+  },
+  "en": {
+   "what": "“Recto page — center slot — custom text” — running heads — the line running at the top of every page.",
+   "body": "Free text passed to the engine as the setting’s value. Empty usually means inheriting the default or disabling the behavior; the value persists with the template and the saved project."
+  }
+ },
+ "header-recto-left-align": {
+  "he": {
+   "what": "«עמוד ימני — סלוט שמאל — יישור» — הכותרות העליונות (running heads) — השורה הרצה בראש כל עמוד.",
+   "body": "בחירת ערך אחד מתוך 4 אפשרויות. כל האפשרויות ומשמעותן מפורטות להלן; האפשרות הפעילה מסומנת. ערך שאינו נתמך נופל בעדינות לברירת המחדל ומדווח ביומן."
+  },
+  "en": {
+   "what": "“Recto page — left slot — alignment” — running heads — the line running at the top of every page.",
+   "body": "Pick one of 4 options; every option and its meaning is listed below, with the active one marked. An unsupported value falls back gracefully to the default and is reported."
+  }
+ },
+ "header-recto-left-width-pct": {
+  "he": {
+   "what": "«עמוד ימני — סלוט שמאל — רוחב (%)» — הכותרות העליונות (running heads) — השורה הרצה בראש כל עמוד.",
+   "body": "ערך מספרי — הטווח החוקי 5–90. ערכים מוצמדים אוטומטית לטווח; שדה מרוקן מבטל את השינוי ומשאיר את הערך הקודם. שינוי מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“Recto page — left slot — width (%)” — running heads — the line running at the top of every page.",
+   "body": "A numeric value — legal range 5–90. Values are clamped automatically; an emptied field cancels the change and keeps the previous value. Changes re-apply the layout per the change policy."
+  }
+ },
+ "header-recto-left-font": {
+  "he": {
+   "what": "«עמוד ימני — סלוט שמאל — גופן» — הכותרות העליונות (running heads) — השורה הרצה בראש כל עמוד.",
+   "body": "בחירת משפחת גופן מהספרייה המוטמעת (439 משפחות) ומהקטלוג המורחב, וכן מגופנים מקומיים שנקלטו (בסימון «מקומי»). הגופן נמדד במדידת אמת לפני העימוד ומוטמע בייצוא ה-PDF — התצוגה והפלט תמיד זהים. האפשרות «— ירושה (ריק) —» יורשת מהגוף או מהרמה שמעל."
+  },
+  "en": {
+   "what": "“Recto page — left slot — font” — running heads — the line running at the top of every page.",
+   "body": "Pick a font family from the embedded library (439 families) and the extended catalog, or from locally imported fonts (marked “local”). The font is truly measured before layout and embedded in the PDF — preview and output always match. The “— inherit (empty) —” option inherits from the body or the parent level."
+  }
+ },
+ "header-recto-left-color": {
+  "he": {
+   "what": "«עמוד ימני — סלוט שמאל — צבע» — הכותרות העליונות (running heads) — השורה הרצה בראש כל עמוד.",
+   "body": "בחירת צבע בערך HEX (בורר צבע מובנה). הצבע חל על הרכיב גם בתצוגה המקדימה וגם בייצוא ה-PDF — אין פער בין מה שרואים למה שמודפס."
+  },
+  "en": {
+   "what": "“Recto page — left slot — color” — running heads — the line running at the top of every page.",
+   "body": "Pick a color as a HEX value (built-in picker). It applies to the element in both the preview and the PDF export — what you see is what prints."
+  }
+ },
+ "header-recto-left-size-pt": {
+  "he": {
+   "what": "«עמוד ימני — סלוט שמאל — גודל (pt)» — הכותרות העליונות (running heads) — השורה הרצה בראש כל עמוד.",
+   "body": "ערך מספרי — הטווח החוקי 6–28. ערכים מוצמדים אוטומטית לטווח; שדה מרוקן מבטל את השינוי ומשאיר את הערך הקודם. שינוי מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“Recto page — left slot — size (pt)” — running heads — the line running at the top of every page.",
+   "body": "A numeric value — legal range 6–28. Values are clamped automatically; an emptied field cancels the change and keeps the previous value. Changes re-apply the layout per the change policy."
+  }
+ },
+ "header-recto-left-custom-text": {
+  "he": {
+   "what": "«עמוד ימני — סלוט שמאל — טקסט מותאם» — הכותרות העליונות (running heads) — השורה הרצה בראש כל עמוד.",
+   "body": "טקסט חופשי שמוזן למנוע כערך ההגדרה. ערך ריק בדרך כלל משמעו ירושה מברירת המחדל או ביטול הסעיף; הערך נשמר עם התבנית ובפרויקט השמור."
+  },
+  "en": {
+   "what": "“Recto page — left slot — custom text” — running heads — the line running at the top of every page.",
+   "body": "Free text passed to the engine as the setting’s value. Empty usually means inheriting the default or disabling the behavior; the value persists with the template and the saved project."
+  }
+ },
+ "header-verso-right-align": {
+  "he": {
+   "what": "«עמוד שמאלי — סלוט ימין — יישור» — הכותרות העליונות (running heads) — השורה הרצה בראש כל עמוד.",
+   "body": "בחירת ערך אחד מתוך 4 אפשרויות. כל האפשרויות ומשמעותן מפורטות להלן; האפשרות הפעילה מסומנת. ערך שאינו נתמך נופל בעדינות לברירת המחדל ומדווח ביומן."
+  },
+  "en": {
+   "what": "“Verso page — right slot — alignment” — running heads — the line running at the top of every page.",
+   "body": "Pick one of 4 options; every option and its meaning is listed below, with the active one marked. An unsupported value falls back gracefully to the default and is reported."
+  }
+ },
+ "header-verso-right-width-pct": {
+  "he": {
+   "what": "«עמוד שמאלי — סלוט ימין — רוחב (%)» — הכותרות העליונות (running heads) — השורה הרצה בראש כל עמוד.",
+   "body": "ערך מספרי — הטווח החוקי 5–90. ערכים מוצמדים אוטומטית לטווח; שדה מרוקן מבטל את השינוי ומשאיר את הערך הקודם. שינוי מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“Verso page — right slot — width (%)” — running heads — the line running at the top of every page.",
+   "body": "A numeric value — legal range 5–90. Values are clamped automatically; an emptied field cancels the change and keeps the previous value. Changes re-apply the layout per the change policy."
+  }
+ },
+ "header-verso-right-font": {
+  "he": {
+   "what": "«עמוד שמאלי — סלוט ימין — גופן» — הכותרות העליונות (running heads) — השורה הרצה בראש כל עמוד.",
+   "body": "בחירת משפחת גופן מהספרייה המוטמעת (439 משפחות) ומהקטלוג המורחב, וכן מגופנים מקומיים שנקלטו (בסימון «מקומי»). הגופן נמדד במדידת אמת לפני העימוד ומוטמע בייצוא ה-PDF — התצוגה והפלט תמיד זהים. האפשרות «— ירושה (ריק) —» יורשת מהגוף או מהרמה שמעל."
+  },
+  "en": {
+   "what": "“Verso page — right slot — font” — running heads — the line running at the top of every page.",
+   "body": "Pick a font family from the embedded library (439 families) and the extended catalog, or from locally imported fonts (marked “local”). The font is truly measured before layout and embedded in the PDF — preview and output always match. The “— inherit (empty) —” option inherits from the body or the parent level."
+  }
+ },
+ "header-verso-right-color": {
+  "he": {
+   "what": "«עמוד שמאלי — סלוט ימין — צבע» — הכותרות העליונות (running heads) — השורה הרצה בראש כל עמוד.",
+   "body": "בחירת צבע בערך HEX (בורר צבע מובנה). הצבע חל על הרכיב גם בתצוגה המקדימה וגם בייצוא ה-PDF — אין פער בין מה שרואים למה שמודפס."
+  },
+  "en": {
+   "what": "“Verso page — right slot — color” — running heads — the line running at the top of every page.",
+   "body": "Pick a color as a HEX value (built-in picker). It applies to the element in both the preview and the PDF export — what you see is what prints."
+  }
+ },
+ "header-verso-right-size-pt": {
+  "he": {
+   "what": "«עמוד שמאלי — סלוט ימין — גודל (pt)» — הכותרות העליונות (running heads) — השורה הרצה בראש כל עמוד.",
+   "body": "ערך מספרי — הטווח החוקי 6–28. ערכים מוצמדים אוטומטית לטווח; שדה מרוקן מבטל את השינוי ומשאיר את הערך הקודם. שינוי מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“Verso page — right slot — size (pt)” — running heads — the line running at the top of every page.",
+   "body": "A numeric value — legal range 6–28. Values are clamped automatically; an emptied field cancels the change and keeps the previous value. Changes re-apply the layout per the change policy."
+  }
+ },
+ "header-verso-right-custom-text": {
+  "he": {
+   "what": "«עמוד שמאלי — סלוט ימין — טקסט מותאם» — הכותרות העליונות (running heads) — השורה הרצה בראש כל עמוד.",
+   "body": "טקסט חופשי שמוזן למנוע כערך ההגדרה. ערך ריק בדרך כלל משמעו ירושה מברירת המחדל או ביטול הסעיף; הערך נשמר עם התבנית ובפרויקט השמור."
+  },
+  "en": {
+   "what": "“Verso page — right slot — custom text” — running heads — the line running at the top of every page.",
+   "body": "Free text passed to the engine as the setting’s value. Empty usually means inheriting the default or disabling the behavior; the value persists with the template and the saved project."
+  }
+ },
+ "header-verso-center-align": {
+  "he": {
+   "what": "«עמוד שמאלי — סלוט מרכז — יישור» — הכותרות העליונות (running heads) — השורה הרצה בראש כל עמוד.",
+   "body": "בחירת ערך אחד מתוך 4 אפשרויות. כל האפשרויות ומשמעותן מפורטות להלן; האפשרות הפעילה מסומנת. ערך שאינו נתמך נופל בעדינות לברירת המחדל ומדווח ביומן."
+  },
+  "en": {
+   "what": "“Verso page — center slot — alignment” — running heads — the line running at the top of every page.",
+   "body": "Pick one of 4 options; every option and its meaning is listed below, with the active one marked. An unsupported value falls back gracefully to the default and is reported."
+  }
+ },
+ "header-verso-center-width-pct": {
+  "he": {
+   "what": "«עמוד שמאלי — סלוט מרכז — רוחב (%)» — הכותרות העליונות (running heads) — השורה הרצה בראש כל עמוד.",
+   "body": "ערך מספרי — הטווח החוקי 5–90. ערכים מוצמדים אוטומטית לטווח; שדה מרוקן מבטל את השינוי ומשאיר את הערך הקודם. שינוי מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“Verso page — center slot — width (%)” — running heads — the line running at the top of every page.",
+   "body": "A numeric value — legal range 5–90. Values are clamped automatically; an emptied field cancels the change and keeps the previous value. Changes re-apply the layout per the change policy."
+  }
+ },
+ "header-verso-center-font": {
+  "he": {
+   "what": "«עמוד שמאלי — סלוט מרכז — גופן» — הכותרות העליונות (running heads) — השורה הרצה בראש כל עמוד.",
+   "body": "בחירת משפחת גופן מהספרייה המוטמעת (439 משפחות) ומהקטלוג המורחב, וכן מגופנים מקומיים שנקלטו (בסימון «מקומי»). הגופן נמדד במדידת אמת לפני העימוד ומוטמע בייצוא ה-PDF — התצוגה והפלט תמיד זהים. האפשרות «— ירושה (ריק) —» יורשת מהגוף או מהרמה שמעל."
+  },
+  "en": {
+   "what": "“Verso page — center slot — font” — running heads — the line running at the top of every page.",
+   "body": "Pick a font family from the embedded library (439 families) and the extended catalog, or from locally imported fonts (marked “local”). The font is truly measured before layout and embedded in the PDF — preview and output always match. The “— inherit (empty) —” option inherits from the body or the parent level."
+  }
+ },
+ "header-verso-center-color": {
+  "he": {
+   "what": "«עמוד שמאלי — סלוט מרכז — צבע» — הכותרות העליונות (running heads) — השורה הרצה בראש כל עמוד.",
+   "body": "בחירת צבע בערך HEX (בורר צבע מובנה). הצבע חל על הרכיב גם בתצוגה המקדימה וגם בייצוא ה-PDF — אין פער בין מה שרואים למה שמודפס."
+  },
+  "en": {
+   "what": "“Verso page — center slot — color” — running heads — the line running at the top of every page.",
+   "body": "Pick a color as a HEX value (built-in picker). It applies to the element in both the preview and the PDF export — what you see is what prints."
+  }
+ },
+ "header-verso-center-size-pt": {
+  "he": {
+   "what": "«עמוד שמאלי — סלוט מרכז — גודל (pt)» — הכותרות העליונות (running heads) — השורה הרצה בראש כל עמוד.",
+   "body": "ערך מספרי — הטווח החוקי 6–28. ערכים מוצמדים אוטומטית לטווח; שדה מרוקן מבטל את השינוי ומשאיר את הערך הקודם. שינוי מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“Verso page — center slot — size (pt)” — running heads — the line running at the top of every page.",
+   "body": "A numeric value — legal range 6–28. Values are clamped automatically; an emptied field cancels the change and keeps the previous value. Changes re-apply the layout per the change policy."
+  }
+ },
+ "header-verso-center-custom-text": {
+  "he": {
+   "what": "«עמוד שמאלי — סלוט מרכז — טקסט מותאם» — הכותרות העליונות (running heads) — השורה הרצה בראש כל עמוד.",
+   "body": "טקסט חופשי שמוזן למנוע כערך ההגדרה. ערך ריק בדרך כלל משמעו ירושה מברירת המחדל או ביטול הסעיף; הערך נשמר עם התבנית ובפרויקט השמור."
+  },
+  "en": {
+   "what": "“Verso page — center slot — custom text” — running heads — the line running at the top of every page.",
+   "body": "Free text passed to the engine as the setting’s value. Empty usually means inheriting the default or disabling the behavior; the value persists with the template and the saved project."
+  }
+ },
+ "header-verso-left-align": {
+  "he": {
+   "what": "«עמוד שמאלי — סלוט שמאל — יישור» — הכותרות העליונות (running heads) — השורה הרצה בראש כל עמוד.",
+   "body": "בחירת ערך אחד מתוך 4 אפשרויות. כל האפשרויות ומשמעותן מפורטות להלן; האפשרות הפעילה מסומנת. ערך שאינו נתמך נופל בעדינות לברירת המחדל ומדווח ביומן."
+  },
+  "en": {
+   "what": "“Verso page — left slot — alignment” — running heads — the line running at the top of every page.",
+   "body": "Pick one of 4 options; every option and its meaning is listed below, with the active one marked. An unsupported value falls back gracefully to the default and is reported."
+  }
+ },
+ "header-verso-left-width-pct": {
+  "he": {
+   "what": "«עמוד שמאלי — סלוט שמאל — רוחב (%)» — הכותרות העליונות (running heads) — השורה הרצה בראש כל עמוד.",
+   "body": "ערך מספרי — הטווח החוקי 5–90. ערכים מוצמדים אוטומטית לטווח; שדה מרוקן מבטל את השינוי ומשאיר את הערך הקודם. שינוי מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“Verso page — left slot — width (%)” — running heads — the line running at the top of every page.",
+   "body": "A numeric value — legal range 5–90. Values are clamped automatically; an emptied field cancels the change and keeps the previous value. Changes re-apply the layout per the change policy."
+  }
+ },
+ "header-verso-left-font": {
+  "he": {
+   "what": "«עמוד שמאלי — סלוט שמאל — גופן» — הכותרות העליונות (running heads) — השורה הרצה בראש כל עמוד.",
+   "body": "בחירת משפחת גופן מהספרייה המוטמעת (439 משפחות) ומהקטלוג המורחב, וכן מגופנים מקומיים שנקלטו (בסימון «מקומי»). הגופן נמדד במדידת אמת לפני העימוד ומוטמע בייצוא ה-PDF — התצוגה והפלט תמיד זהים. האפשרות «— ירושה (ריק) —» יורשת מהגוף או מהרמה שמעל."
+  },
+  "en": {
+   "what": "“Verso page — left slot — font” — running heads — the line running at the top of every page.",
+   "body": "Pick a font family from the embedded library (439 families) and the extended catalog, or from locally imported fonts (marked “local”). The font is truly measured before layout and embedded in the PDF — preview and output always match. The “— inherit (empty) —” option inherits from the body or the parent level."
+  }
+ },
+ "header-verso-left-color": {
+  "he": {
+   "what": "«עמוד שמאלי — סלוט שמאל — צבע» — הכותרות העליונות (running heads) — השורה הרצה בראש כל עמוד.",
+   "body": "בחירת צבע בערך HEX (בורר צבע מובנה). הצבע חל על הרכיב גם בתצוגה המקדימה וגם בייצוא ה-PDF — אין פער בין מה שרואים למה שמודפס."
+  },
+  "en": {
+   "what": "“Verso page — left slot — color” — running heads — the line running at the top of every page.",
+   "body": "Pick a color as a HEX value (built-in picker). It applies to the element in both the preview and the PDF export — what you see is what prints."
+  }
+ },
+ "header-verso-left-size-pt": {
+  "he": {
+   "what": "«עמוד שמאלי — סלוט שמאל — גודל (pt)» — הכותרות העליונות (running heads) — השורה הרצה בראש כל עמוד.",
+   "body": "ערך מספרי — הטווח החוקי 6–28. ערכים מוצמדים אוטומטית לטווח; שדה מרוקן מבטל את השינוי ומשאיר את הערך הקודם. שינוי מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“Verso page — left slot — size (pt)” — running heads — the line running at the top of every page.",
+   "body": "A numeric value — legal range 6–28. Values are clamped automatically; an emptied field cancels the change and keeps the previous value. Changes re-apply the layout per the change policy."
+  }
+ },
+ "header-verso-left-custom-text": {
+  "he": {
+   "what": "«עמוד שמאלי — סלוט שמאל — טקסט מותאם» — הכותרות העליונות (running heads) — השורה הרצה בראש כל עמוד.",
+   "body": "טקסט חופשי שמוזן למנוע כערך ההגדרה. ערך ריק בדרך כלל משמעו ירושה מברירת המחדל או ביטול הסעיף; הערך נשמר עם התבנית ובפרויקט השמור."
+  },
+  "en": {
+   "what": "“Verso page — left slot — custom text” — running heads — the line running at the top of every page.",
+   "body": "Free text passed to the engine as the setting’s value. Empty usually means inheriting the default or disabling the behavior; the value persists with the template and the saved project."
+  }
+ },
+ "note-placement-mode": {
+  "he": {
+   "what": "לאן ההערות מוצבות בספר — ההגדרה המרכזית של מערכת ההערות.",
+   "body": "«הערות שוליים» — בתחתית כל עמוד (סגנון ש״ס/מקראות); «הערות סיום» — בסוף הספר עם עמודים ייעודיים; «בתוך הטקסט» — מיד אחרי הסמן (קונטרסים). במצב הערות-סיום תחביר הסוגריים נדחה לעברית וההערות נאספות לקטע הסיום; במצב שוליים ההערה נפרסת כסרגל בתחתית העמוד."
+  },
+  "en": {
+   "what": "Where notes are placed — the notes system’s master setting.",
+   "body": "“Footnotes” — at the bottom of each page (Talmud/Mikraot style); “Endnotes” — at the book’s end on dedicated pages; “Inline” — right after the marker (pamphlet style). In endnote mode parenthesized syntax is deferred and notes collect into the closing section; in footnote mode each note spreads as a bar at the page bottom."
+  }
+ },
+ "footnotes-enabled": {
+  "he": {
+   "what": "«הערות שוליים מופעלות» — מערכת ההערות — הערות שוליים, הערות סיום והערות צד.",
+   "body": "מתג הפעלה/כיבוי בתחום מערכת ההערות — הערות שוליים, הערות סיום והערות צד: כשההגדרה פעילה המנוע מיישם את הסעיף, וכשהיא כבויה — מדלג עליו. ברירת המחדל מוצגת בשורת העובדות שלהלן; שינוי הערך מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“Footnotes enabled” — the notes system — footnotes, endnotes and side notes.",
+   "body": "An on/off switch within the notes system — footnotes, endnotes and side notes: enabled — the engine applies the behavior; disabled — it is skipped. The default is listed in the facts row below; changing the value re-applies the layout per the change policy."
+  }
+ },
+ "footnote-marker-style": {
+  "he": {
+   "what": "סגנון סמן ההערה בגוף וברשימה.",
+   "body": "«עברית» (א, ב, ג) הוא המקובל בספרי קודש; «סוגריים-עברית» מקטין את נוכחות הסמן; «כוכבית» ו«מספרים» מתאימים לפרויקטים אקדמיים."
+  },
+  "en": {
+   "what": "The note marker style in body and list.",
+   "body": "“Hebrew” (Alef, Bet, Gimel) is the convention in sacred books; “Hebrew-parenthesis” tones the marker down; “Asterisk” and “Decimal” suit academic projects."
+  }
+ },
+ "footnote-marker-superscript": {
+  "he": {
+   "what": "«סמן הערה בגוף — כתב עילי» — מערכת ההערות — הערות שוליים, הערות סיום והערות צד.",
+   "body": "מתג הפעלה/כיבוי בתחום מערכת ההערות — הערות שוליים, הערות סיום והערות צד: כשההגדרה פעילה המנוע מיישם את הסעיף, וכשהיא כבויה — מדלג עליו. ברירת המחדל מוצגת בשורת העובדות שלהלן; שינוי הערך מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“Marker in body — superscript” — the notes system — footnotes, endnotes and side notes.",
+   "body": "An on/off switch within the notes system — footnotes, endnotes and side notes: enabled — the engine applies the behavior; disabled — it is skipped. The default is listed in the facts row below; changing the value re-applies the layout per the change policy."
+  }
+ },
+ "footnote-marker-body-size-pt": {
+  "he": {
+   "what": "«גודל סמן ההערה בגוף (pt)» — מערכת ההערות — הערות שוליים, הערות סיום והערות צד.",
+   "body": "ערך מספרי — הטווח החוקי 5–16. ערכים מוצמדים אוטומטית לטווח; שדה מרוקן מבטל את השינוי ומשאיר את הערך הקודם. שינוי מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“Marker size in body (pt)” — the notes system — footnotes, endnotes and side notes.",
+   "body": "A numeric value — legal range 5–16. Values are clamped automatically; an emptied field cancels the change and keeps the previous value. Changes re-apply the layout per the change policy."
+  }
+ },
+ "footnote-marker-list-size-pt": {
+  "he": {
+   "what": "«גודל סמן ההערה ברשימה (pt; 0 = כמו גוף ההערה)» — מערכת ההערות — הערות שוליים, הערות סיום והערות צד.",
+   "body": "ערך מספרי — הטווח החוקי 0–16. ערכים מוצמדים אוטומטית לטווח; שדה מרוקן מבטל את השינוי ומשאיר את הערך הקודם. שינוי מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“Marker size in list (pt; 0 = as note body)” — the notes system — footnotes, endnotes and side notes.",
+   "body": "A numeric value — legal range 0–16. Values are clamped automatically; an emptied field cancels the change and keeps the previous value. Changes re-apply the layout per the change policy."
+  }
+ },
+ "footnote-reset-policy": {
+  "he": {
+   "what": "מתי מונה ההערות מתאפס.",
+   "body": "«לפי פרק» (ברירת המחדל) — ההערות נספרות מחדש בכל H2; «לפי עמוד» — איפוס בכל עמוד (מספרים נמוכים תמיד); «רציף» — מונה אחד לכל הספר; «לפי חלק» — איפוס בכל H1."
+  },
+  "en": {
+   "what": "When the note counter resets.",
+   "body": "“Per chapter” (the default) — notes renumber at every H2; “Per page” — reset on every page (always small numbers); “Continuous” — one counter for the whole book; “Per part” — reset at every H1."
+  }
+ },
+ "footnote-columns": {
+  "he": {
+   "what": "מספר הטורים בסרגל הערות השוליים.",
+   "body": "טור אחד — קריא ופשוט; שני טורים — מאוורר יותר וחוסך גובה בעמודים עמוסי הערות (סגנון מקראות גדולות)."
+  },
+  "en": {
+   "what": "The number of columns in the footnote bar.",
+   "body": "One column — readable and simple; two columns — airier and saves height on note-heavy pages (large Mikraot style)."
+  }
+ },
+ "footnote-body-size-pt": {
+  "he": {
+   "what": "«גודל גוף הערת שוליים (pt)» — מערכת ההערות — הערות שוליים, הערות סיום והערות צד.",
+   "body": "ערך מספרי — הטווח החוקי 6–14. ערכים מוצמדים אוטומטית לטווח; שדה מרוקן מבטל את השינוי ומשאיר את הערך הקודם. שינוי מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“Footnote body size (pt)” — the notes system — footnotes, endnotes and side notes.",
+   "body": "A numeric value — legal range 6–14. Values are clamped automatically; an emptied field cancels the change and keeps the previous value. Changes re-apply the layout per the change policy."
+  }
+ },
+ "footnote-separator-rule": {
+  "he": {
+   "what": "הקו/התבנית שמפרידה בין גוף העמוד לסרגל ההערות.",
+   "body": "מלבד הקו הרגיל יש תבניות מסורתיות (שרשרת עיגולים, שושנות, מעוינים). «ללא» — הסרגל נפתח ישר בריווח."
+  },
+  "en": {
+   "what": "The rule/pattern separating the page body from the note bar.",
+   "body": "Beyond the plain rule there are traditional patterns (circle chains, rosettes, diamonds). “None” — the bar starts straight at a gap."
+  }
+ },
+ "pdf-note-links": {
+  "he": {
+   "what": "קישורים פעילים בין סמן ההערה בגוף להערה ברשימה (PDF).",
+   "body": "בייצוא ה-PDF הלחיצה על הסמן קופצת להערה וחזרה — נוח ביותר לקריאה דיגיטלית. הקישורים נוצרים כעוגנים פנימיים; אין השפעה על הדפוס."
+  },
+  "en": {
+   "what": "Live links between the body marker and its note (PDF).",
+   "body": "In the PDF export clicking the marker jumps to the note and back — ideal for digital reading. The links are internal anchors; printing is unaffected."
+  }
+ },
+ "fn-layout-mode": {
+  "he": {
+   "what": "«אופן פריסת הערות (בלוק/רציף)» — מערכת ההערות — הערות שוליים, הערות סיום והערות צד.",
+   "body": "בחירת ערך אחד מתוך 2 אפשרויות. כל האפשרויות ומשמעותן מפורטות להלן; האפשרות הפעילה מסומנת. ערך שאינו נתמך נופל בעדינות לברירת המחדל ומדווח ביומן."
+  },
+  "en": {
+   "what": "“Notes layout mode (block / continuous)” — the notes system — footnotes, endnotes and side notes.",
+   "body": "Pick one of 2 options; every option and its meaning is listed below, with the active one marked. An unsupported value falls back gracefully to the default and is reported."
+  }
+ },
+ "footnote-run-on": {
+  "he": {
+   "what": "הערות רציפות (run-on) — ההערה הבאה ממשיכה את קודמתה באותה שורה.",
+   "body": "חוסך גובה בסרגל ההערות כשיש הערות רבות וקצרות (סגנון מהדורות ישנות). כשכבוי — כל הערה נפתחת בשורה משלה, קריא יותר להערות ארוכות."
+  },
+  "en": {
+   "what": "Run-on notes — the next note continues the previous on the same line.",
+   "body": "Saves bar height with many short notes (old-edition style). Disabled — each note opens its own line, more readable for long notes."
+  }
+ },
+ "fn-placement-mode": {
+  "he": {
+   "what": "סדר החישוב הפנימי של העמוד עם הערות.",
+   "body": "«גוף תחילה» (ברירת המחדל) — המנוע מודד קודם את גוף העמוד ואז מציב את סרגל ההערות, מדויק יותר במקרי גבול; «מנגנון ישן» — סדר המקור, לשחזור תוצאות היסטוריות."
+  },
+  "en": {
+   "what": "The internal page computation order with notes.",
+   "body": "“Body-first” (the default) — the engine measures the body then places the note bar, more accurate at boundaries; “Legacy” — the source order, for reproducing historical results."
+  }
+ },
+ "endnote-title-text": {
+  "he": {
+   "what": "הכותרת שבראש עמודי הערות-הסיום.",
+   "body": "למשל «הערות», «ביאורים» או «הערות וציונים». ריק — ברירת המחדל «הערות» בסגנון כותרת המקור. מוצג רק במצב «הערות סיום»."
+  },
+  "en": {
+   "what": "The heading atop the endnote pages.",
+   "body": "For example “Notes”, “Commentary” or “Notes and References”. Empty — the default “Notes” in the source heading style. Shown only in endnote mode."
+  }
+ },
+ "endnote-columns": {
+  "he": {
+   "what": "«מספר טורי הערות־סיום» — מערכת ההערות — הערות שוליים, הערות סיום והערות צד.",
+   "body": "ערך מספרי — הטווח נקבע ברישום. ערכים מוצמדים אוטומטית לטווח; שדה מרוקן מבטל את השינוי ומשאיר את הערך הקודם. שינוי מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“Endnote columns” — the notes system — footnotes, endnotes and side notes.",
+   "body": "A numeric value — the registry-defined range. Values are clamped automatically; an emptied field cancels the change and keeps the previous value. Changes re-apply the layout per the change policy."
+  }
+ },
+ "f-note-body-font": {
+  "he": {
+   "what": "«גופן גוף הערת־שוליים» — מערכת ההערות — הערות שוליים, הערות סיום והערות צד.",
+   "body": "בחירת משפחת גופן מהספרייה המוטמעת (439 משפחות) ומהקטלוג המורחב, וכן מגופנים מקומיים שנקלטו (בסימון «מקומי»). הגופן נמדד במדידת אמת לפני העימוד ומוטמע בייצוא ה-PDF — התצוגה והפלט תמיד זהים. האפשרות «— ירושה (ריק) —» יורשת מהגוף או מהרמה שמעל."
+  },
+  "en": {
+   "what": "“Footnote body font” — the notes system — footnotes, endnotes and side notes.",
+   "body": "Pick a font family from the embedded library (439 families) and the extended catalog, or from locally imported fonts (marked “local”). The font is truly measured before layout and embedded in the PDF — preview and output always match. The “— inherit (empty) —” option inherits from the body or the parent level."
+  }
+ },
+ "s-note-body-font": {
+  "he": {
+   "what": "«גופן גוף הערת־צד» — מערכת ההערות — הערות שוליים, הערות סיום והערות צד.",
+   "body": "בחירת משפחת גופן מהספרייה המוטמעת (439 משפחות) ומהקטלוג המורחב, וכן מגופנים מקומיים שנקלטו (בסימון «מקומי»). הגופן נמדד במדידת אמת לפני העימוד ומוטמע בייצוא ה-PDF — התצוגה והפלט תמיד זהים. האפשרות «— ירושה (ריק) —» יורשת מהגוף או מהרמה שמעל."
+  },
+  "en": {
+   "what": "“Side-note body font” — the notes system — footnotes, endnotes and side notes.",
+   "body": "Pick a font family from the embedded library (439 families) and the extended catalog, or from locally imported fonts (marked “local”). The font is truly measured before layout and embedded in the PDF — preview and output always match. The “— inherit (empty) —” option inherits from the body or the parent level."
+  }
+ },
+ "side-note-align": {
+  "he": {
+   "what": "«יישור כותרות-הצד (ממורזן/לפי הטור)» — מערכת ההערות — הערות שוליים, הערות סיום והערות צד.",
+   "body": "בחירת ערך אחד מתוך 2 אפשרויות. כל האפשרויות ומשמעותן מפורטות להלן; האפשרות הפעילה מסומנת. ערך שאינו נתמך נופל בעדינות לברירת המחדל ומדווח ביומן."
+  },
+  "en": {
+   "what": "“Side-note headings alignment” — the notes system — footnotes, endnotes and side notes.",
+   "body": "Pick one of 2 options; every option and its meaning is listed below, with the active one marked. An unsupported value falls back gracefully to the default and is reported."
+  }
+ },
+ "f-note-body-color": {
+  "he": {
+   "what": "«צבע גוף הערת־שוליים» — מערכת ההערות — הערות שוליים, הערות סיום והערות צד.",
+   "body": "בחירת צבע בערך HEX (בורר צבע מובנה). הצבע חל על הרכיב גם בתצוגה המקדימה וגם בייצוא ה-PDF — אין פער בין מה שרואים למה שמודפס."
+  },
+  "en": {
+   "what": "“Footnote body color” — the notes system — footnotes, endnotes and side notes.",
+   "body": "Pick a color as a HEX value (built-in picker). It applies to the element in both the preview and the PDF export — what you see is what prints."
+  }
+ },
+ "s-note-body-color": {
+  "he": {
+   "what": "«צבע גוף הערת־צד» — מערכת ההערות — הערות שוליים, הערות סיום והערות צד.",
+   "body": "בחירת צבע בערך HEX (בורר צבע מובנה). הצבע חל על הרכיב גם בתצוגה המקדימה וגם בייצוא ה-PDF — אין פער בין מה שרואים למה שמודפס."
+  },
+  "en": {
+   "what": "“Side-note body color” — the notes system — footnotes, endnotes and side notes.",
+   "body": "Pick a color as a HEX value (built-in picker). It applies to the element in both the preview and the PDF export — what you see is what prints."
+  }
+ },
+ "fn-bar-max-height-px": {
+  "he": {
+   "what": "תקרת גובה סרגל ההערות בעמוד (0 = ללא הגבלה).",
+   "body": "מגביל כמה מהעמוד רשאיות ההערות לתפוס, כדי שגוף הטקסט לא ייעלם בעמוד עמוס. הערה שחורגת מהתקרה מטופלת לפי מדיניות «הערה ארוכה»."
+  },
+  "en": {
+   "what": "A cap on the note bar height (0 = unlimited).",
+   "body": "Limits how much of the page notes may occupy so the body never disappears on a crowded page. A note exceeding the cap is handled by the long-note policy."
+  }
+ },
+ "long-footnote-policy": {
+  "he": {
+   "what": "מדיניות המנוע להערה שאינה נכנסת במלואה בעמוד.",
+   "body": "«פיצול» (ברירת המחדל) — ההערה נחצית בין העמודים בהמשך טבעי; «העברה שלמה» — כולה עוברת לעמוד הבא (משאיר חלל); «דחייה לגוף» — חוזרת לטקסט הראשי, כמצב קונטרס."
+  },
+  "en": {
+   "what": "The engine policy for a note that cannot fully fit on the page.",
+   "body": "“Split” (the default) — the note divides across pages at a natural break; “Move whole” — it moves entirely to the next page (leaving a gap); “Reject to body” — it returns to the main text, pamphlet-style."
+  }
+ },
+ "prevent-widows-top": {
+  "he": {
+   "what": "מניעת «אלמנה» — שורה אחרונה של פסקה בראש עמוד.",
+   "body": "אלמנה היא שורת-סיום בודדת של פסקה שנפלה לעמוד חדש — נחשבת לפגם טיפוגרפי. כשהמניעה פעילה המנוע משך שורה נוספת עמה (או דוחק את השורה לעמוד הקודם)."
+  },
+  "en": {
+   "what": "Prevent a “widow” — a paragraph’s lone last line at the top of a page.",
+   "body": "A widow is a single closing line dropped onto a new page — considered a typographic flaw. When prevention is on, the engine pulls another line along (or pushes it back)."
+  }
+ },
+ "prevent-widows-bottom": {
+  "he": {
+   "what": "«מנע אלמנות בסוף עמוד» — איכות העימוד — מניעת אלמנות ויתומים, איזון טורים ואיכות אוטומטית (AQ).",
+   "body": "מתג הפעלה/כיבוי בתחום איכות העימוד — מניעת אלמנות ויתומים, איזון טורים ואיכות אוטומטית (AQ): כשההגדרה פעילה המנוע מיישם את הסעיף, וכשהיא כבויה — מדלג עליו. ברירת המחדל מוצגת בשורת העובדות שלהלן; שינוי הערך מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“Prevent widows at bottom of page” — typesetting quality — widow/orphan control, column balancing and automatic quality (AQ).",
+   "body": "An on/off switch within typesetting quality — widow/orphan control, column balancing and automatic quality (AQ): enabled — the engine applies the behavior; disabled — it is skipped. The default is listed in the facts row below; changing the value re-applies the layout per the change policy."
+  }
+ },
+ "prevent-orphans-top": {
+  "he": {
+   "what": "מניעת «יתום» — שורה ראשונה של פסקה בסוף עמוד.",
+   "body": "יתום היא שורת-פתיחה בודדת שנותרה בסוף העמוד בזמן ששאר הפסקה בעמוד הבא. המניעה מזיזה את השורה אל חברותיה."
+  },
+  "en": {
+   "what": "Prevent an “orphan” — a paragraph’s lone first line at the bottom of a page.",
+   "body": "An orphan is a single opening line left at the page bottom while the rest of the paragraph follows on the next page. Prevention moves the line to join its siblings."
+  }
+ },
+ "prevent-orphans-bottom": {
+  "he": {
+   "what": "«מנע יתומים בסוף עמוד» — איכות העימוד — מניעת אלמנות ויתומים, איזון טורים ואיכות אוטומטית (AQ).",
+   "body": "מתג הפעלה/כיבוי בתחום איכות העימוד — מניעת אלמנות ויתומים, איזון טורים ואיכות אוטומטית (AQ): כשההגדרה פעילה המנוע מיישם את הסעיף, וכשהיא כבויה — מדלג עליו. ברירת המחדל מוצגת בשורת העובדות שלהלן; שינוי הערך מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“Prevent orphans at bottom of page” — typesetting quality — widow/orphan control, column balancing and automatic quality (AQ).",
+   "body": "An on/off switch within typesetting quality — widow/orphan control, column balancing and automatic quality (AQ): enabled — the engine applies the behavior; disabled — it is skipped. The default is listed in the facts row below; changing the value re-applies the layout per the change policy."
+  }
+ },
+ "widow-strictness": {
+  "he": {
+   "what": "«מחמירות אלמנות/יתומים» — איכות העימוד — מניעת אלמנות ויתומים, איזון טורים ואיכות אוטומטית (AQ).",
+   "body": "בחירת ערך אחד מתוך 3 אפשרויות. כל האפשרויות ומשמעותן מפורטות להלן; האפשרות הפעילה מסומנת. ערך שאינו נתמך נופל בעדינות לברירת המחדל ומדווח ביומן."
+  },
+  "en": {
+   "what": "“Widow/orphan strictness” — typesetting quality — widow/orphan control, column balancing and automatic quality (AQ).",
+   "body": "Pick one of 3 options; every option and its meaning is listed below, with the active one marked. An unsupported value falls back gracefully to the default and is reported."
+  }
+ },
+ "runt-min-width-pct": {
+  "he": {
+   "what": "רוחב מזערי לשורת-חתך (runt) בסוף פסקה, באחוזים.",
+   "body": "שורה אחרונה קצרה מדי (כמו מילה בודדת) נראית תלושה; מתחת לסף הזה המנוע מעבה את השורה הקודמת או משנה את השבירה."
+  },
+  "en": {
+   "what": "Minimum width for a short last line (runt) at a paragraph end, in percent.",
+   "body": "An overly short last line (a single word) looks detached; below this threshold the engine thickens the previous line or re-breaks the paragraph."
+  }
+ },
+ "balance-chapter-end": {
+  "he": {
+   "what": "אופן סיום הפרק בעמוד האחרון שלו.",
+   "body": "«איזון» — הטורים בעמוד האחרון מתמלאים לגובה שווה (מראה מוקפד); «מתיחה» — הטורים נמתחים בריווח עד תחתית; «טבעי» — הטורים נגמרים כפי שנפלו."
+  },
+  "en": {
+   "what": "How a chapter ends on its final page.",
+   "body": "“Balance” — the last page’s columns fill to equal heights (a polished look); “Stretch” — columns stretch by spacing to the bottom; “Natural” — columns end where they fall."
+  }
+ },
+ "allow-terminal-residual-fallback": {
+  "he": {
+   "what": "«שארית סופית מותרת כנפילה» — איכות העימוד — מניעת אלמנות ויתומים, איזון טורים ואיכות אוטומטית (AQ).",
+   "body": "מתג הפעלה/כיבוי בתחום איכות העימוד — מניעת אלמנות ויתומים, איזון טורים ואיכות אוטומטית (AQ): כשההגדרה פעילה המנוע מיישם את הסעיף, וכשהיא כבויה — מדלג עליו. ברירת המחדל מוצגת בשורת העובדות שלהלן; שינוי הערך מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“Terminal residual allowed as fallback” — typesetting quality — widow/orphan control, column balancing and automatic quality (AQ).",
+   "body": "An on/off switch within typesetting quality — widow/orphan control, column balancing and automatic quality (AQ): enabled — the engine applies the behavior; disabled — it is skipped. The default is listed in the facts row below; changing the value re-applies the layout per the change policy."
+  }
+ },
+ "imbalance-max-delta-px": {
+  "he": {
+   "what": "הסט המרבי המותר בין גובה הטורים.",
+   "body": "המנוע שואף לטורים שווים; הפרש עד לסף הזה (בפיקסלים) נחשב תקין ולא מצדיק התערבות. הקטנת הסף מחמירה את האיזון (עלול לגרור דחיקות)."
+  },
+  "en": {
+   "what": "The maximum allowed delta between column heights.",
+   "body": "The engine aims at equal columns; a difference up to this threshold (in pixels) is considered fine and needs no intervention. Lowering it tightens balancing (may force pushes)."
+  }
+ },
+ "aq-enabled": {
+  "he": {
+   "what": "הפעלת «איכות אוטומטית» — כוונון ריווח-המילים בשורה.",
+   "body": "AQ מרחיבה/מצמצת את הריווח בין מילים בטווח המותר כדי להימנע משורות דלילות או דחוסות. מומלץ להשאיר פעיל; הטווחים נשלטים בהגדרות AQ שלהלן."
+  },
+  "en": {
+   "what": "Enable “Automatic Quality” — word-spacing tuning per line.",
+   "body": "AQ widens/narrows inter-word spacing within the allowed range to avoid sparse or cramped lines. Recommended to keep on; the ranges are controlled by the AQ settings below."
+  }
+ },
+ "balance-profile": {
+  "he": {
+   "what": "«פרופיל טווחי איזון (AQ)» — איכות העימוד — מניעת אלמנות ויתומים, איזון טורים ואיכות אוטומטית (AQ).",
+   "body": "בחירת ערך אחד מתוך 3 אפשרויות. כל האפשרויות ומשמעותן מפורטות להלן; האפשרות הפעילה מסומנת. ערך שאינו נתמך נופל בעדינות לברירת המחדל ומדווח ביומן."
+  },
+  "en": {
+   "what": "“Balancing ranges profile (AQ)” — typesetting quality — widow/orphan control, column balancing and automatic quality (AQ).",
+   "body": "Pick one of 3 options; every option and its meaning is listed below, with the active one marked. An unsupported value falls back gracefully to the default and is reported."
+  }
+ },
+ "aq-word-spacing-min": {
+  "he": {
+   "what": "ריווח המילים המזערי המותר (יחס לריווח הטבעי).",
+   "body": "0.95 — מותר לצמצם את הריווח עד 5% מהטבעי. צמצום מופרז «מדביק» מילים; אל תרדו מ-0.9 בטקסט מנוקד."
+  },
+  "en": {
+   "what": "The minimum allowed word spacing (ratio to natural).",
+   "body": "0.95 — spacing may shrink up to 5% from natural. Over-shrinking glues words together; do not go below 0.9 on vowelized text."
+  }
+ },
+ "aq-word-spacing-max": {
+  "he": {
+   "what": "«AQ — ריווח מילים מקסימלי» — איכות העימוד — מניעת אלמנות ויתומים, איזון טורים ואיכות אוטומטית (AQ).",
+   "body": "ערך מספרי — הטווח החוקי 1–1.2. ערכים מוצמדים אוטומטית לטווח; שדה מרוקן מבטל את השינוי ומשאיר את הערך הקודם. שינוי מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“AQ — maximum word spacing” — typesetting quality — widow/orphan control, column balancing and automatic quality (AQ).",
+   "body": "A numeric value — legal range 1–1.2. Values are clamped automatically; an emptied field cancels the change and keeps the previous value. Changes re-apply the layout per the change policy."
+  }
+ },
+ "aq-stretch-to-bottom": {
+  "he": {
+   "what": "מתיחת השורות עד תחתית הטור בעמוד מלא חלקית.",
+   "body": "מונע «פס לבן» בתחתית עמוד שנגמר במקצת; המתיחה מפזרת את הריווח בין השורות במקום להשאיר חלל."
+  },
+  "en": {
+   "what": "Stretch lines to the column bottom on a partially filled page.",
+   "body": "Prevents a white band at the bottom of a partially filled page; stretching distributes spacing among the lines instead of leaving a gap."
+  }
+ },
+ "aq-compress-first": {
+  "he": {
+   "what": "«AQ — כיווץ לפני מתיחה» — איכות העימוד — מניעת אלמנות ויתומים, איזון טורים ואיכות אוטומטית (AQ).",
+   "body": "מתג הפעלה/כיבוי בתחום איכות העימוד — מניעת אלמנות ויתומים, איזון טורים ואיכות אוטומטית (AQ): כשההגדרה פעילה המנוע מיישם את הסעיף, וכשהיא כבויה — מדלג עליו. ברירת המחדל מוצגת בשורת העובדות שלהלן; שינוי הערך מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“AQ — compress before stretching” — typesetting quality — widow/orphan control, column balancing and automatic quality (AQ).",
+   "body": "An on/off switch within typesetting quality — widow/orphan control, column balancing and automatic quality (AQ): enabled — the engine applies the behavior; disabled — it is skipped. The default is listed in the facts row below; changing the value re-applies the layout per the change policy."
+  }
+ },
+ "h2-orn-scope": {
+  "he": {
+   "what": "לאילו חלקי H2 יוצמדו העיטורים.",
+   "body": "העיטורים (עליון/תחתון/צד) יכולים ללוות את סימן הפרק, את כותרת הפרק או את שניהם. «ללא» — H2 נקי לחלוטין; הבחירה חלה על כל הפרקים בספר."
+  },
+  "en": {
+   "what": "Which parts of an H2 carry ornaments.",
+   "body": "Ornaments (top/bottom/side) may accompany the chapter sign, the chapter title, or both. “None” — a completely clean H2; the choice applies to every chapter in the book."
+  }
+ },
+ "h2-orn-top": {
+  "he": {
+   "what": "«עיטור עליון לסימן H2» — העיטורים והגרפיקה — קישוטים לכותרות, לסימנים ולסיום פרקים.",
+   "body": "בחירת ערך אחד מתוך 6 אפשרויות. כל האפשרויות ומשמעותן מפורטות להלן; האפשרות הפעילה מסומנת. ערך שאינו נתמך נופל בעדינות לברירת המחדל ומדווח ביומן."
+  },
+  "en": {
+   "what": "“H2 top ornament” — ornaments and graphics — decorations for headings, simanim and chapter ends.",
+   "body": "Pick one of 6 options; every option and its meaning is listed below, with the active one marked. An unsupported value falls back gracefully to the default and is reported."
+  }
+ },
+ "h2-orn-bottom": {
+  "he": {
+   "what": "«עיטור תחתון לסימן H2» — העיטורים והגרפיקה — קישוטים לכותרות, לסימנים ולסיום פרקים.",
+   "body": "בחירת ערך אחד מתוך 6 אפשרויות. כל האפשרויות ומשמעותן מפורטות להלן; האפשרות הפעילה מסומנת. ערך שאינו נתמך נופל בעדינות לברירת המחדל ומדווח ביומן."
+  },
+  "en": {
+   "what": "“H2 bottom ornament” — ornaments and graphics — decorations for headings, simanim and chapter ends.",
+   "body": "Pick one of 6 options; every option and its meaning is listed below, with the active one marked. An unsupported value falls back gracefully to the default and is reported."
+  }
+ },
+ "h2-orn-side": {
+  "he": {
+   "what": "«עיטור צד לכותרת H2» — העיטורים והגרפיקה — קישוטים לכותרות, לסימנים ולסיום פרקים.",
+   "body": "בחירת ערך אחד מתוך 6 אפשרויות. כל האפשרויות ומשמעותן מפורטות להלן; האפשרות הפעילה מסומנת. ערך שאינו נתמך נופל בעדינות לברירת המחדל ומדווח ביומן."
+  },
+  "en": {
+   "what": "“H2 side ornament” — ornaments and graphics — decorations for headings, simanim and chapter ends.",
+   "body": "Pick one of 6 options; every option and its meaning is listed below, with the active one marked. An unsupported value falls back gracefully to the default and is reported."
+  }
+ },
+ "h2-orn-fit-to-text": {
+  "he": {
+   "what": "«התאמת עיטור H2 לטקסט» — העיטורים והגרפיקה — קישוטים לכותרות, לסימנים ולסיום פרקים.",
+   "body": "מתג הפעלה/כיבוי בתחום העיטורים והגרפיקה — קישוטים לכותרות, לסימנים ולסיום פרקים: כשההגדרה פעילה המנוע מיישם את הסעיף, וכשהיא כבויה — מדלג עליו. ברירת המחדל מוצגת בשורת העובדות שלהלן; שינוי הערך מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“Fit H2 ornament to text” — ornaments and graphics — decorations for headings, simanim and chapter ends.",
+   "body": "An on/off switch within ornaments and graphics — decorations for headings, simanim and chapter ends: enabled — the engine applies the behavior; disabled — it is skipped. The default is listed in the facts row below; changing the value re-applies the layout per the change policy."
+  }
+ },
+ "h3-side-orn": {
+  "he": {
+   "what": "«עיטורי צד H3» — העיטורים והגרפיקה — קישוטים לכותרות, לסימנים ולסיום פרקים.",
+   "body": "בחירת ערך אחד מתוך 5 אפשרויות. כל האפשרויות ומשמעותן מפורטות להלן; האפשרות הפעילה מסומנת. ערך שאינו נתמך נופל בעדינות לברירת המחדל ומדווח ביומן."
+  },
+  "en": {
+   "what": "“H3 side ornaments” — ornaments and graphics — decorations for headings, simanim and chapter ends.",
+   "body": "Pick one of 5 options; every option and its meaning is listed below, with the active one marked. An unsupported value falls back gracefully to the default and is reported."
+  }
+ },
+ "h3-side-orn-height-em": {
+  "he": {
+   "what": "«גובה עיטור צד H3 (em)» — העיטורים והגרפיקה — קישוטים לכותרות, לסימנים ולסיום פרקים.",
+   "body": "ערך מספרי — הטווח החוקי 0.5–2. ערכים מוצמדים אוטומטית לטווח; שדה מרוקן מבטל את השינוי ומשאיר את הערך הקודם. שינוי מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“H3 side ornament height (em)” — ornaments and graphics — decorations for headings, simanim and chapter ends.",
+   "body": "A numeric value — legal range 0.5–2. Values are clamped automatically; an emptied field cancels the change and keeps the previous value. Changes re-apply the layout per the change policy."
+  }
+ },
+ "chapter-end-ornament": {
+  "he": {
+   "what": "העיטור שנחרת בסוף כל פרק.",
+   "body": "סיום פרק בעיטור (פירמידה, שושנה, מגילה או תמונה) הוא מנהג ספרי הקודש — מסמן שהפרק נחתם ולא נפל כך. רוחבו וגובהו בהגדרות שלהלן."
+  },
+  "en": {
+   "what": "The ornament engraved at every chapter end.",
+   "body": "Ending a chapter with an ornament (pyramid, rosette, scroll or image) is the sacred-book custom — it marks a deliberate close. Width and height in the settings below."
+  }
+ },
+ "chapter-end-ornament-w-em": {
+  "he": {
+   "what": "«רוחב עיטור סוף פרק (em)» — העיטורים והגרפיקה — קישוטים לכותרות, לסימנים ולסיום פרקים.",
+   "body": "ערך מספרי — הטווח החוקי 1–12. ערכים מוצמדים אוטומטית לטווח; שדה מרוקן מבטל את השינוי ומשאיר את הערך הקודם. שינוי מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“Chapter-end ornament width (em)” — ornaments and graphics — decorations for headings, simanim and chapter ends.",
+   "body": "A numeric value — legal range 1–12. Values are clamped automatically; an emptied field cancels the change and keeps the previous value. Changes re-apply the layout per the change policy."
+  }
+ },
+ "chapter-end-ornament-h-em": {
+  "he": {
+   "what": "«גובה עיטור סוף פרק (em)» — העיטורים והגרפיקה — קישוטים לכותרות, לסימנים ולסיום פרקים.",
+   "body": "ערך מספרי — הטווח החוקי 0.3–4. ערכים מוצמדים אוטומטית לטווח; שדה מרוקן מבטל את השינוי ומשאיר את הערך הקודם. שינוי מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“Chapter-end ornament height (em)” — ornaments and graphics — decorations for headings, simanim and chapter ends.",
+   "body": "A numeric value — legal range 0.3–4. Values are clamped automatically; an emptied field cancels the change and keeps the previous value. Changes re-apply the layout per the change policy."
+  }
+ },
+ "heading-dividers-h3-h6": {
+  "he": {
+   "what": "קו מפריד עדין מעל כותרות H3–H6.",
+   "body": "מוסיף קו דק לפני הכותרות הבינוניות ומפריד בינן לבין הטקסט שקדם להן — מסייע בספרים עם מבנה עמוק ותתי-כותרות רבים."
+  },
+  "en": {
+   "what": "A subtle divider above H3–H6 headings.",
+   "body": "Adds a thin rule before mid-level headings, separating them from preceding text — helpful in deeply structured books with many sub-headings."
+  }
+ },
+ "shaar-main-divider": {
+  "he": {
+   "what": "«קו מפריד בשער ראשי» — העיטורים והגרפיקה — קישוטים לכותרות, לסימנים ולסיום פרקים.",
+   "body": "בחירת ערך אחד מתוך 4 אפשרויות. כל האפשרויות ומשמעותן מפורטות להלן; האפשרות הפעילה מסומנת. ערך שאינו נתמך נופל בעדינות לברירת המחדל ומדווח ביומן."
+  },
+  "en": {
+   "what": "“Main title page divider line” — ornaments and graphics — decorations for headings, simanim and chapter ends.",
+   "body": "Pick one of 4 options; every option and its meaning is listed below, with the active one marked. An unsupported value falls back gracefully to the default and is reported."
+  }
+ },
+ "shaar-sub-divider": {
+  "he": {
+   "what": "«קו מפריד בשער משנה» — העיטורים והגרפיקה — קישוטים לכותרות, לסימנים ולסיום פרקים.",
+   "body": "בחירת ערך אחד מתוך 4 אפשרויות. כל האפשרויות ומשמעותן מפורטות להלן; האפשרות הפעילה מסומנת. ערך שאינו נתמך נופל בעדינות לברירת המחדל ומדווח ביומן."
+  },
+  "en": {
+   "what": "“Sub title page divider line” — ornaments and graphics — decorations for headings, simanim and chapter ends.",
+   "body": "Pick one of 4 options; every option and its meaning is listed below, with the active one marked. An unsupported value falls back gracefully to the default and is reported."
+  }
+ },
+ "toc-general-enabled": {
+  "he": {
+   "what": "«תוכן־עניינים כללי מופעל» — תוכן העניינים — מבנהו, רמות התצוגה, הגופנים והמספור.",
+   "body": "מתג הפעלה/כיבוי בתחום תוכן העניינים — מבנהו, רמות התצוגה, הגופנים והמספור: כשההגדרה פעילה המנוע מיישם את הסעיף, וכשהיא כבויה — מדלג עליו. ברירת המחדל מוצגת בשורת העובדות שלהלן; שינוי הערך מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“General table of contents enabled” — the table of contents — structure, displayed levels, fonts and numbering.",
+   "body": "An on/off switch within the table of contents — structure, displayed levels, fonts and numbering: enabled — the engine applies the behavior; disabled — it is skipped. The default is listed in the facts row below; changing the value re-applies the layout per the change policy."
+  }
+ },
+ "toc-detail-enabled": {
+  "he": {
+   "what": "«תוכן־עניינים מפורט מופעל» — תוכן העניינים — מבנהו, רמות התצוגה, הגופנים והמספור.",
+   "body": "מתג הפעלה/כיבוי בתחום תוכן העניינים — מבנהו, רמות התצוגה, הגופנים והמספור: כשההגדרה פעילה המנוע מיישם את הסעיף, וכשהיא כבויה — מדלג עליו. ברירת המחדל מוצגת בשורת העובדות שלהלן; שינוי הערך מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“Detailed table of contents enabled” — the table of contents — structure, displayed levels, fonts and numbering.",
+   "body": "An on/off switch within the table of contents — structure, displayed levels, fonts and numbering: enabled — the engine applies the behavior; disabled — it is skipped. The default is listed in the facts row below; changing the value re-applies the layout per the change policy."
+  }
+ },
+ "general-toc-count-numbering": {
+  "he": {
+   "what": "«מספור שורות תוכן כללי» — תוכן העניינים — מבנהו, רמות התצוגה, הגופנים והמספור.",
+   "body": "מתג הפעלה/כיבוי בתחום תוכן העניינים — מבנהו, רמות התצוגה, הגופנים והמספור: כשההגדרה פעילה המנוע מיישם את הסעיף, וכשהיא כבויה — מדלג עליו. ברירת המחדל מוצגת בשורת העובדות שלהלן; שינוי הערך מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“Count TOC lines in general numbering” — the table of contents — structure, displayed levels, fonts and numbering.",
+   "body": "An on/off switch within the table of contents — structure, displayed levels, fonts and numbering: enabled — the engine applies the behavior; disabled — it is skipped. The default is listed in the facts row below; changing the value re-applies the layout per the change policy."
+  }
+ },
+ "detailed-toc-count-numbering": {
+  "he": {
+   "what": "«מספור שורות תוכן מפורט» — תוכן העניינים — מבנהו, רמות התצוגה, הגופנים והמספור.",
+   "body": "מתג הפעלה/כיבוי בתחום תוכן העניינים — מבנהו, רמות התצוגה, הגופנים והמספור: כשההגדרה פעילה המנוע מיישם את הסעיף, וכשהיא כבויה — מדלג עליו. ברירת המחדל מוצגת בשורת העובדות שלהלן; שינוי הערך מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“Count TOC lines in detailed numbering” — the table of contents — structure, displayed levels, fonts and numbering.",
+   "body": "An on/off switch within the table of contents — structure, displayed levels, fonts and numbering: enabled — the engine applies the behavior; disabled — it is skipped. The default is listed in the facts row below; changing the value re-applies the layout per the change policy."
+  }
+ },
+ "general-toc-show-numbering": {
+  "he": {
+   "what": "«תצוגת גיליון בעמודי תוכן כלליים» — תוכן העניינים — מבנהו, רמות התצוגה, הגופנים והמספור.",
+   "body": "מתג הפעלה/כיבוי בתחום תוכן העניינים — מבנהו, רמות התצוגה, הגופנים והמספור: כשההגדרה פעילה המנוע מיישם את הסעיף, וכשהיא כבויה — מדלג עליו. ברירת המחדל מוצגת בשורת העובדות שלהלן; שינוי הערך מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“Show folio on general TOC pages” — the table of contents — structure, displayed levels, fonts and numbering.",
+   "body": "An on/off switch within the table of contents — structure, displayed levels, fonts and numbering: enabled — the engine applies the behavior; disabled — it is skipped. The default is listed in the facts row below; changing the value re-applies the layout per the change policy."
+  }
+ },
+ "toc-count-row-numbers": {
+  "he": {
+   "what": "«toc-count-row-numbers» — תוכן העניינים — מבנהו, רמות התצוגה, הגופנים והמספור.",
+   "body": "מתג הפעלה/כיבוי בתחום תוכן העניינים — מבנהו, רמות התצוגה, הגופנים והמספור: כשההגדרה פעילה המנוע מיישם את הסעיף, וכשהיא כבויה — מדלג עליו. ברירת המחדל מוצגת בשורת העובדות שלהלן; שינוי הערך מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“TOC row numbers (internal)” — the table of contents — structure, displayed levels, fonts and numbering.",
+   "body": "An on/off switch within the table of contents — structure, displayed levels, fonts and numbering: enabled — the engine applies the behavior; disabled — it is skipped. The default is listed in the facts row below; changing the value re-applies the layout per the change policy."
+  }
+ },
+ "detailed-toc-show-numbering": {
+  "he": {
+   "what": "«תצוגת גיליון בעמודי תוכן מפורטים» — תוכן העניינים — מבנהו, רמות התצוגה, הגופנים והמספור.",
+   "body": "מתג הפעלה/כיבוי בתחום תוכן העניינים — מבנהו, רמות התצוגה, הגופנים והמספור: כשההגדרה פעילה המנוע מיישם את הסעיף, וכשהיא כבויה — מדלג עליו. ברירת המחדל מוצגת בשורת העובדות שלהלן; שינוי הערך מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“Show folio on detailed TOC pages” — the table of contents — structure, displayed levels, fonts and numbering.",
+   "body": "An on/off switch within the table of contents — structure, displayed levels, fonts and numbering: enabled — the engine applies the behavior; disabled — it is skipped. The default is listed in the facts row below; changing the value re-applies the layout per the change policy."
+  }
+ },
+ "toc-level-1-show": {
+  "he": {
+   "what": "«רמת תוכן 1 — הצגה» — תוכן העניינים — מבנהו, רמות התצוגה, הגופנים והמספור.",
+   "body": "מתג הפעלה/כיבוי בתחום תוכן העניינים — מבנהו, רמות התצוגה, הגופנים והמספור: כשההגדרה פעילה המנוע מיישם את הסעיף, וכשהיא כבויה — מדלג עליו. ברירת המחדל מוצגת בשורת העובדות שלהלן; שינוי הערך מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“TOC level 1 — show” — the table of contents — structure, displayed levels, fonts and numbering.",
+   "body": "An on/off switch within the table of contents — structure, displayed levels, fonts and numbering: enabled — the engine applies the behavior; disabled — it is skipped. The default is listed in the facts row below; changing the value re-applies the layout per the change policy."
+  }
+ },
+ "toc-level-1-inline": {
+  "he": {
+   "what": "«רמת תוכן 1 — שורה משורטטת (inline)» — תוכן העניינים — מבנהו, רמות התצוגה, הגופנים והמספור.",
+   "body": "מתג הפעלה/כיבוי בתחום תוכן העניינים — מבנהו, רמות התצוגה, הגופנים והמספור: כשההגדרה פעילה המנוע מיישם את הסעיף, וכשהיא כבויה — מדלג עליו. ברירת המחדל מוצגת בשורת העובדות שלהלן; שינוי הערך מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“TOC level 1 — inline entry (dotted line)” — the table of contents — structure, displayed levels, fonts and numbering.",
+   "body": "An on/off switch within the table of contents — structure, displayed levels, fonts and numbering: enabled — the engine applies the behavior; disabled — it is skipped. The default is listed in the facts row below; changing the value re-applies the layout per the change policy."
+  }
+ },
+ "toc-general-level-1-size-pt": {
+  "he": {
+   "what": "«תוכן כללי — רמה 1 — גודל שורה (pt)» — תוכן העניינים — מבנהו, רמות התצוגה, הגופנים והמספור.",
+   "body": "ערך מספרי — הטווח החוקי 6–24. ערכים מוצמדים אוטומטית לטווח; שדה מרוקן מבטל את השינוי ומשאיר את הערך הקודם. שינוי מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“General TOC — level 1 — line size (pt)” — the table of contents — structure, displayed levels, fonts and numbering.",
+   "body": "A numeric value — legal range 6–24. Values are clamped automatically; an emptied field cancels the change and keeps the previous value. Changes re-apply the layout per the change policy."
+  }
+ },
+ "toc-general-level-1-font": {
+  "he": {
+   "what": "«תוכן כללי — רמה 1 — גופן שורה (ריק = גופן הכותרת)» — תוכן העניינים — מבנהו, רמות התצוגה, הגופנים והמספור.",
+   "body": "בחירת משפחת גופן מהספרייה המוטמעת (439 משפחות) ומהקטלוג המורחב, וכן מגופנים מקומיים שנקלטו (בסימון «מקומי»). הגופן נמדד במדידת אמת לפני העימוד ומוטמע בייצוא ה-PDF — התצוגה והפלט תמיד זהים. האפשרות «— ירושה (ריק) —» יורשת מהגוף או מהרמה שמעל."
+  },
+  "en": {
+   "what": "“General TOC — level 1 — line font (empty = heading font)” — the table of contents — structure, displayed levels, fonts and numbering.",
+   "body": "Pick a font family from the embedded library (439 families) and the extended catalog, or from locally imported fonts (marked “local”). The font is truly measured before layout and embedded in the PDF — preview and output always match. The “— inherit (empty) —” option inherits from the body or the parent level."
+  }
+ },
+ "toc-level-2-show": {
+  "he": {
+   "what": "«רמת תוכן 2 — הצגה» — תוכן העניינים — מבנהו, רמות התצוגה, הגופנים והמספור.",
+   "body": "מתג הפעלה/כיבוי בתחום תוכן העניינים — מבנהו, רמות התצוגה, הגופנים והמספור: כשההגדרה פעילה המנוע מיישם את הסעיף, וכשהיא כבויה — מדלג עליו. ברירת המחדל מוצגת בשורת העובדות שלהלן; שינוי הערך מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“TOC level 2 — show” — the table of contents — structure, displayed levels, fonts and numbering.",
+   "body": "An on/off switch within the table of contents — structure, displayed levels, fonts and numbering: enabled — the engine applies the behavior; disabled — it is skipped. The default is listed in the facts row below; changing the value re-applies the layout per the change policy."
+  }
+ },
+ "toc-level-2-inline": {
+  "he": {
+   "what": "«רמת תוכן 2 — שורה משורטטת (inline)» — תוכן העניינים — מבנהו, רמות התצוגה, הגופנים והמספור.",
+   "body": "מתג הפעלה/כיבוי בתחום תוכן העניינים — מבנהו, רמות התצוגה, הגופנים והמספור: כשההגדרה פעילה המנוע מיישם את הסעיף, וכשהיא כבויה — מדלג עליו. ברירת המחדל מוצגת בשורת העובדות שלהלן; שינוי הערך מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“TOC level 2 — inline entry (dotted line)” — the table of contents — structure, displayed levels, fonts and numbering.",
+   "body": "An on/off switch within the table of contents — structure, displayed levels, fonts and numbering: enabled — the engine applies the behavior; disabled — it is skipped. The default is listed in the facts row below; changing the value re-applies the layout per the change policy."
+  }
+ },
+ "toc-general-level-2-size-pt": {
+  "he": {
+   "what": "«תוכן כללי — רמה 2 — גודל שורה (pt)» — תוכן העניינים — מבנהו, רמות התצוגה, הגופנים והמספור.",
+   "body": "ערך מספרי — הטווח החוקי 6–24. ערכים מוצמדים אוטומטית לטווח; שדה מרוקן מבטל את השינוי ומשאיר את הערך הקודם. שינוי מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“General TOC — level 2 — line size (pt)” — the table of contents — structure, displayed levels, fonts and numbering.",
+   "body": "A numeric value — legal range 6–24. Values are clamped automatically; an emptied field cancels the change and keeps the previous value. Changes re-apply the layout per the change policy."
+  }
+ },
+ "toc-detail-level-2-size-pt": {
+  "he": {
+   "what": "«תוכן מפורט — רמה 2 — גודל שורה (pt)» — תוכן העניינים — מבנהו, רמות התצוגה, הגופנים והמספור.",
+   "body": "ערך מספרי — הטווח החוקי 6–24. ערכים מוצמדים אוטומטית לטווח; שדה מרוקן מבטל את השינוי ומשאיר את הערך הקודם. שינוי מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“Detailed TOC — level 2 — line size (pt)” — the table of contents — structure, displayed levels, fonts and numbering.",
+   "body": "A numeric value — legal range 6–24. Values are clamped automatically; an emptied field cancels the change and keeps the previous value. Changes re-apply the layout per the change policy."
+  }
+ },
+ "toc-general-level-2-font": {
+  "he": {
+   "what": "«תוכן כללי — רמה 2 — גופן שורה (ריק = גופן הכותרת)» — תוכן העניינים — מבנהו, רמות התצוגה, הגופנים והמספור.",
+   "body": "בחירת משפחת גופן מהספרייה המוטמעת (439 משפחות) ומהקטלוג המורחב, וכן מגופנים מקומיים שנקלטו (בסימון «מקומי»). הגופן נמדד במדידת אמת לפני העימוד ומוטמע בייצוא ה-PDF — התצוגה והפלט תמיד זהים. האפשרות «— ירושה (ריק) —» יורשת מהגוף או מהרמה שמעל."
+  },
+  "en": {
+   "what": "“General TOC — level 2 — line font (empty = heading font)” — the table of contents — structure, displayed levels, fonts and numbering.",
+   "body": "Pick a font family from the embedded library (439 families) and the extended catalog, or from locally imported fonts (marked “local”). The font is truly measured before layout and embedded in the PDF — preview and output always match. The “— inherit (empty) —” option inherits from the body or the parent level."
+  }
+ },
+ "toc-detail-level-2-font": {
+  "he": {
+   "what": "«תוכן מפורט — רמה 2 — גופן שורה (ריק = גופן הכותרת)» — תוכן העניינים — מבנהו, רמות התצוגה, הגופנים והמספור.",
+   "body": "בחירת משפחת גופן מהספרייה המוטמעת (439 משפחות) ומהקטלוג המורחב, וכן מגופנים מקומיים שנקלטו (בסימון «מקומי»). הגופן נמדד במדידת אמת לפני העימוד ומוטמע בייצוא ה-PDF — התצוגה והפלט תמיד זהים. האפשרות «— ירושה (ריק) —» יורשת מהגוף או מהרמה שמעל."
+  },
+  "en": {
+   "what": "“Detailed TOC — level 2 — line font (empty = heading font)” — the table of contents — structure, displayed levels, fonts and numbering.",
+   "body": "Pick a font family from the embedded library (439 families) and the extended catalog, or from locally imported fonts (marked “local”). The font is truly measured before layout and embedded in the PDF — preview and output always match. The “— inherit (empty) —” option inherits from the body or the parent level."
+  }
+ },
+ "toc-level-3-show": {
+  "he": {
+   "what": "«רמת תוכן 3 — הצגה» — תוכן העניינים — מבנהו, רמות התצוגה, הגופנים והמספור.",
+   "body": "מתג הפעלה/כיבוי בתחום תוכן העניינים — מבנהו, רמות התצוגה, הגופנים והמספור: כשההגדרה פעילה המנוע מיישם את הסעיף, וכשהיא כבויה — מדלג עליו. ברירת המחדל מוצגת בשורת העובדות שלהלן; שינוי הערך מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“TOC level 3 — show” — the table of contents — structure, displayed levels, fonts and numbering.",
+   "body": "An on/off switch within the table of contents — structure, displayed levels, fonts and numbering: enabled — the engine applies the behavior; disabled — it is skipped. The default is listed in the facts row below; changing the value re-applies the layout per the change policy."
+  }
+ },
+ "toc-level-3-inline": {
+  "he": {
+   "what": "«רמת תוכן 3 — שורה משורטטת (inline)» — תוכן העניינים — מבנהו, רמות התצוגה, הגופנים והמספור.",
+   "body": "מתג הפעלה/כיבוי בתחום תוכן העניינים — מבנהו, רמות התצוגה, הגופנים והמספור: כשההגדרה פעילה המנוע מיישם את הסעיף, וכשהיא כבויה — מדלג עליו. ברירת המחדל מוצגת בשורת העובדות שלהלן; שינוי הערך מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“TOC level 3 — inline entry (dotted line)” — the table of contents — structure, displayed levels, fonts and numbering.",
+   "body": "An on/off switch within the table of contents — structure, displayed levels, fonts and numbering: enabled — the engine applies the behavior; disabled — it is skipped. The default is listed in the facts row below; changing the value re-applies the layout per the change policy."
+  }
+ },
+ "toc-general-level-3-size-pt": {
+  "he": {
+   "what": "«תוכן כללי — רמה 3 — גודל שורה (pt)» — תוכן העניינים — מבנהו, רמות התצוגה, הגופנים והמספור.",
+   "body": "ערך מספרי — הטווח החוקי 6–24. ערכים מוצמדים אוטומטית לטווח; שדה מרוקן מבטל את השינוי ומשאיר את הערך הקודם. שינוי מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“General TOC — level 3 — line size (pt)” — the table of contents — structure, displayed levels, fonts and numbering.",
+   "body": "A numeric value — legal range 6–24. Values are clamped automatically; an emptied field cancels the change and keeps the previous value. Changes re-apply the layout per the change policy."
+  }
+ },
+ "toc-detail-level-3-size-pt": {
+  "he": {
+   "what": "«תוכן מפורט — רמה 3 — גודל שורה (pt)» — תוכן העניינים — מבנהו, רמות התצוגה, הגופנים והמספור.",
+   "body": "ערך מספרי — הטווח החוקי 6–24. ערכים מוצמדים אוטומטית לטווח; שדה מרוקן מבטל את השינוי ומשאיר את הערך הקודם. שינוי מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“Detailed TOC — level 3 — line size (pt)” — the table of contents — structure, displayed levels, fonts and numbering.",
+   "body": "A numeric value — legal range 6–24. Values are clamped automatically; an emptied field cancels the change and keeps the previous value. Changes re-apply the layout per the change policy."
+  }
+ },
+ "toc-general-level-3-font": {
+  "he": {
+   "what": "«תוכן כללי — רמה 3 — גופן שורה (ריק = גופן הכותרת)» — תוכן העניינים — מבנהו, רמות התצוגה, הגופנים והמספור.",
+   "body": "בחירת משפחת גופן מהספרייה המוטמעת (439 משפחות) ומהקטלוג המורחב, וכן מגופנים מקומיים שנקלטו (בסימון «מקומי»). הגופן נמדד במדידת אמת לפני העימוד ומוטמע בייצוא ה-PDF — התצוגה והפלט תמיד זהים. האפשרות «— ירושה (ריק) —» יורשת מהגוף או מהרמה שמעל."
+  },
+  "en": {
+   "what": "“General TOC — level 3 — line font (empty = heading font)” — the table of contents — structure, displayed levels, fonts and numbering.",
+   "body": "Pick a font family from the embedded library (439 families) and the extended catalog, or from locally imported fonts (marked “local”). The font is truly measured before layout and embedded in the PDF — preview and output always match. The “— inherit (empty) —” option inherits from the body or the parent level."
+  }
+ },
+ "toc-detail-level-3-font": {
+  "he": {
+   "what": "«תוכן מפורט — רמה 3 — גופן שורה (ריק = גופן הכותרת)» — תוכן העניינים — מבנהו, רמות התצוגה, הגופנים והמספור.",
+   "body": "בחירת משפחת גופן מהספרייה המוטמעת (439 משפחות) ומהקטלוג המורחב, וכן מגופנים מקומיים שנקלטו (בסימון «מקומי»). הגופן נמדד במדידת אמת לפני העימוד ומוטמע בייצוא ה-PDF — התצוגה והפלט תמיד זהים. האפשרות «— ירושה (ריק) —» יורשת מהגוף או מהרמה שמעל."
+  },
+  "en": {
+   "what": "“Detailed TOC — level 3 — line font (empty = heading font)” — the table of contents — structure, displayed levels, fonts and numbering.",
+   "body": "Pick a font family from the embedded library (439 families) and the extended catalog, or from locally imported fonts (marked “local”). The font is truly measured before layout and embedded in the PDF — preview and output always match. The “— inherit (empty) —” option inherits from the body or the parent level."
+  }
+ },
+ "toc-level-4-show": {
+  "he": {
+   "what": "«רמת תוכן 4 — הצגה» — תוכן העניינים — מבנהו, רמות התצוגה, הגופנים והמספור.",
+   "body": "מתג הפעלה/כיבוי בתחום תוכן העניינים — מבנהו, רמות התצוגה, הגופנים והמספור: כשההגדרה פעילה המנוע מיישם את הסעיף, וכשהיא כבויה — מדלג עליו. ברירת המחדל מוצגת בשורת העובדות שלהלן; שינוי הערך מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“TOC level 4 — show” — the table of contents — structure, displayed levels, fonts and numbering.",
+   "body": "An on/off switch within the table of contents — structure, displayed levels, fonts and numbering: enabled — the engine applies the behavior; disabled — it is skipped. The default is listed in the facts row below; changing the value re-applies the layout per the change policy."
+  }
+ },
+ "toc-level-4-inline": {
+  "he": {
+   "what": "«רמת תוכן 4 — שורה משורטטת (inline)» — תוכן העניינים — מבנהו, רמות התצוגה, הגופנים והמספור.",
+   "body": "מתג הפעלה/כיבוי בתחום תוכן העניינים — מבנהו, רמות התצוגה, הגופנים והמספור: כשההגדרה פעילה המנוע מיישם את הסעיף, וכשהיא כבויה — מדלג עליו. ברירת המחדל מוצגת בשורת העובדות שלהלן; שינוי הערך מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“TOC level 4 — inline entry (dotted line)” — the table of contents — structure, displayed levels, fonts and numbering.",
+   "body": "An on/off switch within the table of contents — structure, displayed levels, fonts and numbering: enabled — the engine applies the behavior; disabled — it is skipped. The default is listed in the facts row below; changing the value re-applies the layout per the change policy."
+  }
+ },
+ "toc-general-level-4-size-pt": {
+  "he": {
+   "what": "«תוכן כללי — רמה 4 — גודל שורה (pt)» — תוכן העניינים — מבנהו, רמות התצוגה, הגופנים והמספור.",
+   "body": "ערך מספרי — הטווח החוקי 6–24. ערכים מוצמדים אוטומטית לטווח; שדה מרוקן מבטל את השינוי ומשאיר את הערך הקודם. שינוי מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“General TOC — level 4 — line size (pt)” — the table of contents — structure, displayed levels, fonts and numbering.",
+   "body": "A numeric value — legal range 6–24. Values are clamped automatically; an emptied field cancels the change and keeps the previous value. Changes re-apply the layout per the change policy."
+  }
+ },
+ "toc-detail-level-4-size-pt": {
+  "he": {
+   "what": "«תוכן מפורט — רמה 4 — גודל שורה (pt)» — תוכן העניינים — מבנהו, רמות התצוגה, הגופנים והמספור.",
+   "body": "ערך מספרי — הטווח החוקי 6–24. ערכים מוצמדים אוטומטית לטווח; שדה מרוקן מבטל את השינוי ומשאיר את הערך הקודם. שינוי מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“Detailed TOC — level 4 — line size (pt)” — the table of contents — structure, displayed levels, fonts and numbering.",
+   "body": "A numeric value — legal range 6–24. Values are clamped automatically; an emptied field cancels the change and keeps the previous value. Changes re-apply the layout per the change policy."
+  }
+ },
+ "toc-general-level-4-font": {
+  "he": {
+   "what": "«תוכן כללי — רמה 4 — גופן שורה (ריק = גופן הכותרת)» — תוכן העניינים — מבנהו, רמות התצוגה, הגופנים והמספור.",
+   "body": "בחירת משפחת גופן מהספרייה המוטמעת (439 משפחות) ומהקטלוג המורחב, וכן מגופנים מקומיים שנקלטו (בסימון «מקומי»). הגופן נמדד במדידת אמת לפני העימוד ומוטמע בייצוא ה-PDF — התצוגה והפלט תמיד זהים. האפשרות «— ירושה (ריק) —» יורשת מהגוף או מהרמה שמעל."
+  },
+  "en": {
+   "what": "“General TOC — level 4 — line font (empty = heading font)” — the table of contents — structure, displayed levels, fonts and numbering.",
+   "body": "Pick a font family from the embedded library (439 families) and the extended catalog, or from locally imported fonts (marked “local”). The font is truly measured before layout and embedded in the PDF — preview and output always match. The “— inherit (empty) —” option inherits from the body or the parent level."
+  }
+ },
+ "toc-detail-level-4-font": {
+  "he": {
+   "what": "«תוכן מפורט — רמה 4 — גופן שורה (ריק = גופן הכותרת)» — תוכן העניינים — מבנהו, רמות התצוגה, הגופנים והמספור.",
+   "body": "בחירת משפחת גופן מהספרייה המוטמעת (439 משפחות) ומהקטלוג המורחב, וכן מגופנים מקומיים שנקלטו (בסימון «מקומי»). הגופן נמדד במדידת אמת לפני העימוד ומוטמע בייצוא ה-PDF — התצוגה והפלט תמיד זהים. האפשרות «— ירושה (ריק) —» יורשת מהגוף או מהרמה שמעל."
+  },
+  "en": {
+   "what": "“Detailed TOC — level 4 — line font (empty = heading font)” — the table of contents — structure, displayed levels, fonts and numbering.",
+   "body": "Pick a font family from the embedded library (439 families) and the extended catalog, or from locally imported fonts (marked “local”). The font is truly measured before layout and embedded in the PDF — preview and output always match. The “— inherit (empty) —” option inherits from the body or the parent level."
+  }
+ },
+ "toc-level-5-show": {
+  "he": {
+   "what": "«רמת תוכן 5 — הצגה» — תוכן העניינים — מבנהו, רמות התצוגה, הגופנים והמספור.",
+   "body": "מתג הפעלה/כיבוי בתחום תוכן העניינים — מבנהו, רמות התצוגה, הגופנים והמספור: כשההגדרה פעילה המנוע מיישם את הסעיף, וכשהיא כבויה — מדלג עליו. ברירת המחדל מוצגת בשורת העובדות שלהלן; שינוי הערך מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“TOC level 5 — show” — the table of contents — structure, displayed levels, fonts and numbering.",
+   "body": "An on/off switch within the table of contents — structure, displayed levels, fonts and numbering: enabled — the engine applies the behavior; disabled — it is skipped. The default is listed in the facts row below; changing the value re-applies the layout per the change policy."
+  }
+ },
+ "toc-level-5-inline": {
+  "he": {
+   "what": "«רמת תוכן 5 — שורה משורטטת (inline)» — תוכן העניינים — מבנהו, רמות התצוגה, הגופנים והמספור.",
+   "body": "מתג הפעלה/כיבוי בתחום תוכן העניינים — מבנהו, רמות התצוגה, הגופנים והמספור: כשההגדרה פעילה המנוע מיישם את הסעיף, וכשהיא כבויה — מדלג עליו. ברירת המחדל מוצגת בשורת העובדות שלהלן; שינוי הערך מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“TOC level 5 — inline entry (dotted line)” — the table of contents — structure, displayed levels, fonts and numbering.",
+   "body": "An on/off switch within the table of contents — structure, displayed levels, fonts and numbering: enabled — the engine applies the behavior; disabled — it is skipped. The default is listed in the facts row below; changing the value re-applies the layout per the change policy."
+  }
+ },
+ "toc-general-level-5-size-pt": {
+  "he": {
+   "what": "«תוכן כללי — רמה 5 — גודל שורה (pt)» — תוכן העניינים — מבנהו, רמות התצוגה, הגופנים והמספור.",
+   "body": "ערך מספרי — הטווח החוקי 6–24. ערכים מוצמדים אוטומטית לטווח; שדה מרוקן מבטל את השינוי ומשאיר את הערך הקודם. שינוי מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“General TOC — level 5 — line size (pt)” — the table of contents — structure, displayed levels, fonts and numbering.",
+   "body": "A numeric value — legal range 6–24. Values are clamped automatically; an emptied field cancels the change and keeps the previous value. Changes re-apply the layout per the change policy."
+  }
+ },
+ "toc-detail-level-5-size-pt": {
+  "he": {
+   "what": "«תוכן מפורט — רמה 5 — גודל שורה (pt)» — תוכן העניינים — מבנהו, רמות התצוגה, הגופנים והמספור.",
+   "body": "ערך מספרי — הטווח החוקי 6–24. ערכים מוצמדים אוטומטית לטווח; שדה מרוקן מבטל את השינוי ומשאיר את הערך הקודם. שינוי מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“Detailed TOC — level 5 — line size (pt)” — the table of contents — structure, displayed levels, fonts and numbering.",
+   "body": "A numeric value — legal range 6–24. Values are clamped automatically; an emptied field cancels the change and keeps the previous value. Changes re-apply the layout per the change policy."
+  }
+ },
+ "toc-general-level-5-font": {
+  "he": {
+   "what": "«תוכן כללי — רמה 5 — גופן שורה (ריק = גופן הכותרת)» — תוכן העניינים — מבנהו, רמות התצוגה, הגופנים והמספור.",
+   "body": "בחירת משפחת גופן מהספרייה המוטמעת (439 משפחות) ומהקטלוג המורחב, וכן מגופנים מקומיים שנקלטו (בסימון «מקומי»). הגופן נמדד במדידת אמת לפני העימוד ומוטמע בייצוא ה-PDF — התצוגה והפלט תמיד זהים. האפשרות «— ירושה (ריק) —» יורשת מהגוף או מהרמה שמעל."
+  },
+  "en": {
+   "what": "“General TOC — level 5 — line font (empty = heading font)” — the table of contents — structure, displayed levels, fonts and numbering.",
+   "body": "Pick a font family from the embedded library (439 families) and the extended catalog, or from locally imported fonts (marked “local”). The font is truly measured before layout and embedded in the PDF — preview and output always match. The “— inherit (empty) —” option inherits from the body or the parent level."
+  }
+ },
+ "toc-detail-level-5-font": {
+  "he": {
+   "what": "«תוכן מפורט — רמה 5 — גופן שורה (ריק = גופן הכותרת)» — תוכן העניינים — מבנהו, רמות התצוגה, הגופנים והמספור.",
+   "body": "בחירת משפחת גופן מהספרייה המוטמעת (439 משפחות) ומהקטלוג המורחב, וכן מגופנים מקומיים שנקלטו (בסימון «מקומי»). הגופן נמדד במדידת אמת לפני העימוד ומוטמע בייצוא ה-PDF — התצוגה והפלט תמיד זהים. האפשרות «— ירושה (ריק) —» יורשת מהגוף או מהרמה שמעל."
+  },
+  "en": {
+   "what": "“Detailed TOC — level 5 — line font (empty = heading font)” — the table of contents — structure, displayed levels, fonts and numbering.",
+   "body": "Pick a font family from the embedded library (439 families) and the extended catalog, or from locally imported fonts (marked “local”). The font is truly measured before layout and embedded in the PDF — preview and output always match. The “— inherit (empty) —” option inherits from the body or the parent level."
+  }
+ },
+ "toc-level-6-show": {
+  "he": {
+   "what": "«רמת תוכן 6 — הצגה» — תוכן העניינים — מבנהו, רמות התצוגה, הגופנים והמספור.",
+   "body": "מתג הפעלה/כיבוי בתחום תוכן העניינים — מבנהו, רמות התצוגה, הגופנים והמספור: כשההגדרה פעילה המנוע מיישם את הסעיף, וכשהיא כבויה — מדלג עליו. ברירת המחדל מוצגת בשורת העובדות שלהלן; שינוי הערך מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“TOC level 6 — show” — the table of contents — structure, displayed levels, fonts and numbering.",
+   "body": "An on/off switch within the table of contents — structure, displayed levels, fonts and numbering: enabled — the engine applies the behavior; disabled — it is skipped. The default is listed in the facts row below; changing the value re-applies the layout per the change policy."
+  }
+ },
+ "toc-level-6-inline": {
+  "he": {
+   "what": "«רמת תוכן 6 — שורה משורטטת (inline)» — תוכן העניינים — מבנהו, רמות התצוגה, הגופנים והמספור.",
+   "body": "מתג הפעלה/כיבוי בתחום תוכן העניינים — מבנהו, רמות התצוגה, הגופנים והמספור: כשההגדרה פעילה המנוע מיישם את הסעיף, וכשהיא כבויה — מדלג עליו. ברירת המחדל מוצגת בשורת העובדות שלהלן; שינוי הערך מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“TOC level 6 — inline entry (dotted line)” — the table of contents — structure, displayed levels, fonts and numbering.",
+   "body": "An on/off switch within the table of contents — structure, displayed levels, fonts and numbering: enabled — the engine applies the behavior; disabled — it is skipped. The default is listed in the facts row below; changing the value re-applies the layout per the change policy."
+  }
+ },
+ "toc-general-level-6-size-pt": {
+  "he": {
+   "what": "«תוכן כללי — רמה 6 — גודל שורה (pt)» — תוכן העניינים — מבנהו, רמות התצוגה, הגופנים והמספור.",
+   "body": "ערך מספרי — הטווח החוקי 6–24. ערכים מוצמדים אוטומטית לטווח; שדה מרוקן מבטל את השינוי ומשאיר את הערך הקודם. שינוי מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“General TOC — level 6 — line size (pt)” — the table of contents — structure, displayed levels, fonts and numbering.",
+   "body": "A numeric value — legal range 6–24. Values are clamped automatically; an emptied field cancels the change and keeps the previous value. Changes re-apply the layout per the change policy."
+  }
+ },
+ "toc-detail-level-6-size-pt": {
+  "he": {
+   "what": "«תוכן מפורט — רמה 6 — גודל שורה (pt)» — תוכן העניינים — מבנהו, רמות התצוגה, הגופנים והמספור.",
+   "body": "ערך מספרי — הטווח החוקי 6–24. ערכים מוצמדים אוטומטית לטווח; שדה מרוקן מבטל את השינוי ומשאיר את הערך הקודם. שינוי מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“Detailed TOC — level 6 — line size (pt)” — the table of contents — structure, displayed levels, fonts and numbering.",
+   "body": "A numeric value — legal range 6–24. Values are clamped automatically; an emptied field cancels the change and keeps the previous value. Changes re-apply the layout per the change policy."
+  }
+ },
+ "toc-general-level-6-font": {
+  "he": {
+   "what": "«תוכן כללי — רמה 6 — גופן שורה (ריק = גופן הכותרת)» — תוכן העניינים — מבנהו, רמות התצוגה, הגופנים והמספור.",
+   "body": "בחירת משפחת גופן מהספרייה המוטמעת (439 משפחות) ומהקטלוג המורחב, וכן מגופנים מקומיים שנקלטו (בסימון «מקומי»). הגופן נמדד במדידת אמת לפני העימוד ומוטמע בייצוא ה-PDF — התצוגה והפלט תמיד זהים. האפשרות «— ירושה (ריק) —» יורשת מהגוף או מהרמה שמעל."
+  },
+  "en": {
+   "what": "“General TOC — level 6 — line font (empty = heading font)” — the table of contents — structure, displayed levels, fonts and numbering.",
+   "body": "Pick a font family from the embedded library (439 families) and the extended catalog, or from locally imported fonts (marked “local”). The font is truly measured before layout and embedded in the PDF — preview and output always match. The “— inherit (empty) —” option inherits from the body or the parent level."
+  }
+ },
+ "toc-detail-level-6-font": {
+  "he": {
+   "what": "«תוכן מפורט — רמה 6 — גופן שורה (ריק = גופן הכותרת)» — תוכן העניינים — מבנהו, רמות התצוגה, הגופנים והמספור.",
+   "body": "בחירת משפחת גופן מהספרייה המוטמעת (439 משפחות) ומהקטלוג המורחב, וכן מגופנים מקומיים שנקלטו (בסימון «מקומי»). הגופן נמדד במדידת אמת לפני העימוד ומוטמע בייצוא ה-PDF — התצוגה והפלט תמיד זהים. האפשרות «— ירושה (ריק) —» יורשת מהגוף או מהרמה שמעל."
+  },
+  "en": {
+   "what": "“Detailed TOC — level 6 — line font (empty = heading font)” — the table of contents — structure, displayed levels, fonts and numbering.",
+   "body": "Pick a font family from the embedded library (439 families) and the extended catalog, or from locally imported fonts (marked “local”). The font is truly measured before layout and embedded in the PDF — preview and output always match. The “— inherit (empty) —” option inherits from the body or the parent level."
+  }
+ },
+ "toc-title-font": {
+  "he": {
+   "what": "«כותרת התוכן — גופן (ריק = כמו H2)» — תוכן העניינים — מבנהו, רמות התצוגה, הגופנים והמספור.",
+   "body": "בחירת משפחת גופן מהספרייה המוטמעת (439 משפחות) ומהקטלוג המורחב, וכן מגופנים מקומיים שנקלטו (בסימון «מקומי»). הגופן נמדד במדידת אמת לפני העימוד ומוטמע בייצוא ה-PDF — התצוגה והפלט תמיד זהים. האפשרות «— ירושה (ריק) —» יורשת מהגוף או מהרמה שמעל."
+  },
+  "en": {
+   "what": "“TOC title font (empty = as H2)” — the table of contents — structure, displayed levels, fonts and numbering.",
+   "body": "Pick a font family from the embedded library (439 families) and the extended catalog, or from locally imported fonts (marked “local”). The font is truly measured before layout and embedded in the PDF — preview and output always match. The “— inherit (empty) —” option inherits from the body or the parent level."
+  }
+ },
+ "toc-title-size-pt": {
+  "he": {
+   "what": "«כותרת התוכן — גודל (pt)» — תוכן העניינים — מבנהו, רמות התצוגה, הגופנים והמספור.",
+   "body": "ערך מספרי — הטווח החוקי 8–48. ערכים מוצמדים אוטומטית לטווח; שדה מרוקן מבטל את השינוי ומשאיר את הערך הקודם. שינוי מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“TOC title size (pt)” — the table of contents — structure, displayed levels, fonts and numbering.",
+   "body": "A numeric value — legal range 8–48. Values are clamped automatically; an emptied field cancels the change and keeps the previous value. Changes re-apply the layout per the change policy."
+  }
+ },
+ "background-color": {
+  "he": {
+   "what": "«צבע רקע העמוד» — ערכות הנושא — שערים, רקעים, עיצובים מוכנים מספריית IMUD וטקסטים קבועים.",
+   "body": "בחירת צבע בערך HEX (בורר צבע מובנה). הצבע חל על הרכיב גם בתצוגה המקדימה וגם בייצוא ה-PDF — אין פער בין מה שרואים למה שמודפס."
+  },
+  "en": {
+   "what": "“Page background color” — theme sets — title pages, backgrounds, ready-made IMUD designs and fixed texts.",
+   "body": "Pick a color as a HEX value (built-in picker). It applies to the element in both the preview and the PDF export — what you see is what prints."
+  }
+ },
+ "background-opacity": {
+  "he": {
+   "what": "«אטימות רקע» — ערכות הנושא — שערים, רקעים, עיצובים מוכנים מספריית IMUD וטקסטים קבועים.",
+   "body": "ערך מספרי — הטווח החוקי 0–1. ערכים מוצמדים אוטומטית לטווח; שדה מרוקן מבטל את השינוי ומשאיר את הערך הקודם. שינוי מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“Background opacity” — theme sets — title pages, backgrounds, ready-made IMUD designs and fixed texts.",
+   "body": "A numeric value — legal range 0–1. Values are clamped automatically; an emptied field cancels the change and keeps the previous value. Changes re-apply the layout per the change policy."
+  }
+ },
+ "theme-set-id": {
+  "he": {
+   "what": "«ערכת נושא פעילה» — ערכות הנושא — שערים, רקעים, עיצובים מוכנים מספריית IMUD וטקסטים קבועים.",
+   "body": "טקסט חופשי שמוזן למנוע כערך ההגדרה. ערך ריק בדרך כלל משמעו ירושה מברירת המחדל או ביטול הסעיף; הערך נשמר עם התבנית ובפרויקט השמור."
+  },
+  "en": {
+   "what": "“Active theme set” — theme sets — title pages, backgrounds, ready-made IMUD designs and fixed texts.",
+   "body": "Free text passed to the engine as the setting’s value. Empty usually means inheriting the default or disabling the behavior; the value persists with the template and the saved project."
+  }
+ },
+ "imud-theme-set": {
+  "he": {
+   "what": "ערכת שערים המוחלת אוטומטית בעליית התוכנה.",
+   "body": "מספר ערכה מהמקור (1–40); 40 — ברירת המחדל (שערים עם רקע מעוצב). 0 — בלי ערכה בעלייה. הערכה הפעילה נשמרת בהגדרה השמורה של המשתמש."
+  },
+  "en": {
+   "what": "The gate set applied automatically at app startup.",
+   "body": "A set number from the source (1–40); 40 — the default (gates with a designed background). 0 — no boot set. The active set persists in the user’s saved settings."
+  }
+ },
+ "shaar-main-image": {
+  "he": {
+   "what": "«תמונת שער ראשי» — ערכות הנושא — שערים, רקעים, עיצובים מוכנים מספריית IMUD וטקסטים קבועים.",
+   "body": "טקסט חופשי שמוזן למנוע כערך ההגדרה. ערך ריק בדרך כלל משמעו ירושה מברירת המחדל או ביטול הסעיף; הערך נשמר עם התבנית ובפרויקט השמור."
+  },
+  "en": {
+   "what": "“Main title page image” — theme sets — title pages, backgrounds, ready-made IMUD designs and fixed texts.",
+   "body": "Free text passed to the engine as the setting’s value. Empty usually means inheriting the default or disabling the behavior; the value persists with the template and the saved project."
+  }
+ },
+ "shaar-sub-image": {
+  "he": {
+   "what": "«תמונת שער משנה» — ערכות הנושא — שערים, רקעים, עיצובים מוכנים מספריית IMUD וטקסטים קבועים.",
+   "body": "טקסט חופשי שמוזן למנוע כערך ההגדרה. ערך ריק בדרך כלל משמעו ירושה מברירת המחדל או ביטול הסעיף; הערך נשמר עם התבנית ובפרויקט השמור."
+  },
+  "en": {
+   "what": "“Sub title page image” — theme sets — title pages, backgrounds, ready-made IMUD designs and fixed texts.",
+   "body": "Free text passed to the engine as the setting’s value. Empty usually means inheriting the default or disabling the behavior; the value persists with the template and the saved project."
+  }
+ },
+ "shaar-back-enabled": {
+  "he": {
+   "what": "«שער אחורי מופעל» — ערכות הנושא — שערים, רקעים, עיצובים מוכנים מספריית IMUD וטקסטים קבועים.",
+   "body": "מתג הפעלה/כיבוי בתחום ערכות הנושא — שערים, רקעים, עיצובים מוכנים מספריית IMUD וטקסטים קבועים: כשההגדרה פעילה המנוע מיישם את הסעיף, וכשהיא כבויה — מדלג עליו. ברירת המחדל מוצגת בשורת העובדות שלהלן; שינוי הערך מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“Back title page enabled” — theme sets — title pages, backgrounds, ready-made IMUD designs and fixed texts.",
+   "body": "An on/off switch within theme sets — title pages, backgrounds, ready-made IMUD designs and fixed texts: enabled — the engine applies the behavior; disabled — it is skipped. The default is listed in the facts row below; changing the value re-applies the layout per the change policy."
+  }
+ },
+ "background-page-type": {
+  "he": {
+   "what": "מחלקת העמוד שרקע העמוד (הכללי) חל עליה.",
+   "body": "הרקע הכללי יכול להתמקד בעמודי טקסט רגילים, בעמודי פתיחה של ההקדמה או בעמודי פתיחת פרקים; רקעים מדויקים יותר נשלטים בהגדרות page-bg שלהלן."
+  },
+  "en": {
+   "what": "The page class the (general) page background applies to.",
+   "body": "The general background can target regular text pages, foreword openings or chapter openings; finer backgrounds are controlled by the page-bg settings below."
+  }
+ },
+ "background-image": {
+  "he": {
+   "what": "«תמונת רקע» — ערכות הנושא — שערים, רקעים, עיצובים מוכנים מספריית IMUD וטקסטים קבועים.",
+   "body": "טקסט חופשי שמוזן למנוע כערך ההגדרה. ערך ריק בדרך כלל משמעו ירושה מברירת המחדל או ביטול הסעיף; הערך נשמר עם התבנית ובפרויקט השמור."
+  },
+  "en": {
+   "what": "“Background image” — theme sets — title pages, backgrounds, ready-made IMUD designs and fixed texts.",
+   "body": "Free text passed to the engine as the setting’s value. Empty usually means inheriting the default or disabling the behavior; the value persists with the template and the saved project."
+  }
+ },
+ "background-texture": {
+  "he": {
+   "what": "«טקסטורת רקע» — ערכות הנושא — שערים, רקעים, עיצובים מוכנים מספריית IMUD וטקסטים קבועים.",
+   "body": "טקסט חופשי שמוזן למנוע כערך ההגדרה. ערך ריק בדרך כלל משמעו ירושה מברירת המחדל או ביטול הסעיף; הערך נשמר עם התבנית ובפרויקט השמור."
+  },
+  "en": {
+   "what": "“Background texture” — theme sets — title pages, backgrounds, ready-made IMUD designs and fixed texts.",
+   "body": "Free text passed to the engine as the setting’s value. Empty usually means inheriting the default or disabling the behavior; the value persists with the template and the saved project."
+  }
+ },
+ "background-inset-mm": {
+  "he": {
+   "what": "«שקיעת רקע מהשוליים (מ״מ)» — ערכות הנושא — שערים, רקעים, עיצובים מוכנים מספריית IMUD וטקסטים קבועים.",
+   "body": "ערך מספרי — הטווח החוקי 0–30. ערכים מוצמדים אוטומטית לטווח; שדה מרוקן מבטל את השינוי ומשאיר את הערך הקודם. שינוי מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“Background inset from margins (mm)” — theme sets — title pages, backgrounds, ready-made IMUD designs and fixed texts.",
+   "body": "A numeric value — legal range 0–30. Values are clamped automatically; an emptied field cancels the change and keeps the previous value. Changes re-apply the layout per the change policy."
+  }
+ },
+ "page-bg-regular-mode": {
+  "he": {
+   "what": "סוג הרקע לעמודי טקסט רגילים.",
+   "body": "«צבע» — משטח צבע עדין מאחורי הטקסט; «טקסטורה» — מרקם חוזר; «תמונה» — נכס גרפי קבוע; «ללא» — נייר לבן נקי. שקיפות נמוכה (15%) שומרת על קריאות."
+  },
+  "en": {
+   "what": "The background kind for regular text pages.",
+   "body": "“Color” — a subtle wash behind the text; “Texture” — a repeating grain; “Image” — a fixed graphic; “None” — clean white paper. Low opacity (15%) preserves readability."
+  }
+ },
+ "page-bg-regular-color": {
+  "he": {
+   "what": "«רקע טקסט רגיל — צבע» — ערכות הנושא — שערים, רקעים, עיצובים מוכנים מספריית IMUD וטקסטים קבועים.",
+   "body": "בחירת צבע בערך HEX (בורר צבע מובנה). הצבע חל על הרכיב גם בתצוגה המקדימה וגם בייצוא ה-PDF — אין פער בין מה שרואים למה שמודפס."
+  },
+  "en": {
+   "what": "“Text page background — color” — theme sets — title pages, backgrounds, ready-made IMUD designs and fixed texts.",
+   "body": "Pick a color as a HEX value (built-in picker). It applies to the element in both the preview and the PDF export — what you see is what prints."
+  }
+ },
+ "page-bg-regular-image": {
+  "he": {
+   "what": "«רקע טקסט רגיל — נכס (תמונה/מרקם)» — ערכות הנושא — שערים, רקעים, עיצובים מוכנים מספריית IMUD וטקסטים קבועים.",
+   "body": "טקסט חופשי שמוזן למנוע כערך ההגדרה. ערך ריק בדרך כלל משמעו ירושה מברירת המחדל או ביטול הסעיף; הערך נשמר עם התבנית ובפרויקט השמור."
+  },
+  "en": {
+   "what": "“Text page background — asset (image/texture)” — theme sets — title pages, backgrounds, ready-made IMUD designs and fixed texts.",
+   "body": "Free text passed to the engine as the setting’s value. Empty usually means inheriting the default or disabling the behavior; the value persists with the template and the saved project."
+  }
+ },
+ "page-bg-regular-opacity": {
+  "he": {
+   "what": "«רקע טקסט רגיל — אטימות %» — ערכות הנושא — שערים, רקעים, עיצובים מוכנים מספריית IMUD וטקסטים קבועים.",
+   "body": "ערך מספרי — הטווח החוקי 0–100. ערכים מוצמדים אוטומטית לטווח; שדה מרוקן מבטל את השינוי ומשאיר את הערך הקודם. שינוי מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“Text page background — opacity %” — theme sets — title pages, backgrounds, ready-made IMUD designs and fixed texts.",
+   "body": "A numeric value — legal range 0–100. Values are clamped automatically; an emptied field cancels the change and keeps the previous value. Changes re-apply the layout per the change policy."
+  }
+ },
+ "page-bg-toc-first-mode": {
+  "he": {
+   "what": "«רקע תוכן — ראשון — מצב» — ערכות הנושא — שערים, רקעים, עיצובים מוכנים מספריית IMUD וטקסטים קבועים.",
+   "body": "בחירת ערך אחד מתוך 4 אפשרויות. כל האפשרויות ומשמעותן מפורטות להלן; האפשרות הפעילה מסומנת. ערך שאינו נתמך נופל בעדינות לברירת המחדל ומדווח ביומן."
+  },
+  "en": {
+   "what": "“TOC background — first page — mode” — theme sets — title pages, backgrounds, ready-made IMUD designs and fixed texts.",
+   "body": "Pick one of 4 options; every option and its meaning is listed below, with the active one marked. An unsupported value falls back gracefully to the default and is reported."
+  }
+ },
+ "page-bg-toc-first-color": {
+  "he": {
+   "what": "«רקע תוכן — ראשון — צבע» — ערכות הנושא — שערים, רקעים, עיצובים מוכנים מספריית IMUD וטקסטים קבועים.",
+   "body": "בחירת צבע בערך HEX (בורר צבע מובנה). הצבע חל על הרכיב גם בתצוגה המקדימה וגם בייצוא ה-PDF — אין פער בין מה שרואים למה שמודפס."
+  },
+  "en": {
+   "what": "“TOC background — first page — color” — theme sets — title pages, backgrounds, ready-made IMUD designs and fixed texts.",
+   "body": "Pick a color as a HEX value (built-in picker). It applies to the element in both the preview and the PDF export — what you see is what prints."
+  }
+ },
+ "page-bg-toc-first-image": {
+  "he": {
+   "what": "«רקע תוכן — ראשון — נכס (תמונה/מרקם)» — ערכות הנושא — שערים, רקעים, עיצובים מוכנים מספריית IMUD וטקסטים קבועים.",
+   "body": "טקסט חופשי שמוזן למנוע כערך ההגדרה. ערך ריק בדרך כלל משמעו ירושה מברירת המחדל או ביטול הסעיף; הערך נשמר עם התבנית ובפרויקט השמור."
+  },
+  "en": {
+   "what": "“TOC background — first page — asset” — theme sets — title pages, backgrounds, ready-made IMUD designs and fixed texts.",
+   "body": "Free text passed to the engine as the setting’s value. Empty usually means inheriting the default or disabling the behavior; the value persists with the template and the saved project."
+  }
+ },
+ "page-bg-toc-first-opacity": {
+  "he": {
+   "what": "«רקע תוכן — ראשון — אטימות %» — ערכות הנושא — שערים, רקעים, עיצובים מוכנים מספריית IMUD וטקסטים קבועים.",
+   "body": "ערך מספרי — הטווח החוקי 0–100. ערכים מוצמדים אוטומטית לטווח; שדה מרוקן מבטל את השינוי ומשאיר את הערך הקודם. שינוי מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“TOC background — first page — opacity %” — theme sets — title pages, backgrounds, ready-made IMUD designs and fixed texts.",
+   "body": "A numeric value — legal range 0–100. Values are clamped automatically; an emptied field cancels the change and keeps the previous value. Changes re-apply the layout per the change policy."
+  }
+ },
+ "page-bg-toc-last-mode": {
+  "he": {
+   "what": "«רקע תוכן — אחרון — מצב» — ערכות הנושא — שערים, רקעים, עיצובים מוכנים מספריית IMUD וטקסטים קבועים.",
+   "body": "בחירת ערך אחד מתוך 4 אפשרויות. כל האפשרויות ומשמעותן מפורטות להלן; האפשרות הפעילה מסומנת. ערך שאינו נתמך נופל בעדינות לברירת המחדל ומדווח ביומן."
+  },
+  "en": {
+   "what": "“TOC background — last page — mode” — theme sets — title pages, backgrounds, ready-made IMUD designs and fixed texts.",
+   "body": "Pick one of 4 options; every option and its meaning is listed below, with the active one marked. An unsupported value falls back gracefully to the default and is reported."
+  }
+ },
+ "page-bg-toc-last-color": {
+  "he": {
+   "what": "«רקע תוכן — אחרון — צבע» — ערכות הנושא — שערים, רקעים, עיצובים מוכנים מספריית IMUD וטקסטים קבועים.",
+   "body": "בחירת צבע בערך HEX (בורר צבע מובנה). הצבע חל על הרכיב גם בתצוגה המקדימה וגם בייצוא ה-PDF — אין פער בין מה שרואים למה שמודפס."
+  },
+  "en": {
+   "what": "“TOC background — last page — color” — theme sets — title pages, backgrounds, ready-made IMUD designs and fixed texts.",
+   "body": "Pick a color as a HEX value (built-in picker). It applies to the element in both the preview and the PDF export — what you see is what prints."
+  }
+ },
+ "page-bg-toc-last-image": {
+  "he": {
+   "what": "«רקע תוכן — אחרון — נכס (תמונה/מרקם)» — ערכות הנושא — שערים, רקעים, עיצובים מוכנים מספריית IMUD וטקסטים קבועים.",
+   "body": "טקסט חופשי שמוזן למנוע כערך ההגדרה. ערך ריק בדרך כלל משמעו ירושה מברירת המחדל או ביטול הסעיף; הערך נשמר עם התבנית ובפרויקט השמור."
+  },
+  "en": {
+   "what": "“TOC background — last page — asset” — theme sets — title pages, backgrounds, ready-made IMUD designs and fixed texts.",
+   "body": "Free text passed to the engine as the setting’s value. Empty usually means inheriting the default or disabling the behavior; the value persists with the template and the saved project."
+  }
+ },
+ "page-bg-toc-last-opacity": {
+  "he": {
+   "what": "«רקע תוכן — אחרון — אטימות %» — ערכות הנושא — שערים, רקעים, עיצובים מוכנים מספריית IMUD וטקסטים קבועים.",
+   "body": "ערך מספרי — הטווח החוקי 0–100. ערכים מוצמדים אוטומטית לטווח; שדה מרוקן מבטל את השינוי ומשאיר את הערך הקודם. שינוי מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“TOC background — last page — opacity %” — theme sets — title pages, backgrounds, ready-made IMUD designs and fixed texts.",
+   "body": "A numeric value — legal range 0–100. Values are clamped automatically; an emptied field cancels the change and keeps the previous value. Changes re-apply the layout per the change policy."
+  }
+ },
+ "page-bg-toc-regular-mode": {
+  "he": {
+   "what": "«רקע תוכן — רגיל — מצב» — ערכות הנושא — שערים, רקעים, עיצובים מוכנים מספריית IMUD וטקסטים קבועים.",
+   "body": "בחירת ערך אחד מתוך 4 אפשרויות. כל האפשרויות ומשמעותן מפורטות להלן; האפשרות הפעילה מסומנת. ערך שאינו נתמך נופל בעדינות לברירת המחדל ומדווח ביומן."
+  },
+  "en": {
+   "what": "“TOC background — regular pages — mode” — theme sets — title pages, backgrounds, ready-made IMUD designs and fixed texts.",
+   "body": "Pick one of 4 options; every option and its meaning is listed below, with the active one marked. An unsupported value falls back gracefully to the default and is reported."
+  }
+ },
+ "page-bg-toc-regular-color": {
+  "he": {
+   "what": "«רקע תוכן — רגיל — צבע» — ערכות הנושא — שערים, רקעים, עיצובים מוכנים מספריית IMUD וטקסטים קבועים.",
+   "body": "בחירת צבע בערך HEX (בורר צבע מובנה). הצבע חל על הרכיב גם בתצוגה המקדימה וגם בייצוא ה-PDF — אין פער בין מה שרואים למה שמודפס."
+  },
+  "en": {
+   "what": "“TOC background — regular pages — color” — theme sets — title pages, backgrounds, ready-made IMUD designs and fixed texts.",
+   "body": "Pick a color as a HEX value (built-in picker). It applies to the element in both the preview and the PDF export — what you see is what prints."
+  }
+ },
+ "page-bg-toc-regular-image": {
+  "he": {
+   "what": "«רקע תוכן — רגיל — נכס (תמונה/מרקם)» — ערכות הנושא — שערים, רקעים, עיצובים מוכנים מספריית IMUD וטקסטים קבועים.",
+   "body": "טקסט חופשי שמוזן למנוע כערך ההגדרה. ערך ריק בדרך כלל משמעו ירושה מברירת המחדל או ביטול הסעיף; הערך נשמר עם התבנית ובפרויקט השמור."
+  },
+  "en": {
+   "what": "“TOC background — regular pages — asset” — theme sets — title pages, backgrounds, ready-made IMUD designs and fixed texts.",
+   "body": "Free text passed to the engine as the setting’s value. Empty usually means inheriting the default or disabling the behavior; the value persists with the template and the saved project."
+  }
+ },
+ "page-bg-toc-regular-opacity": {
+  "he": {
+   "what": "«רקע תוכן — רגיל — אטימות %» — ערכות הנושא — שערים, רקעים, עיצובים מוכנים מספריית IMUD וטקסטים קבועים.",
+   "body": "ערך מספרי — הטווח החוקי 0–100. ערכים מוצמדים אוטומטית לטווח; שדה מרוקן מבטל את השינוי ומשאיר את הערך הקודם. שינוי מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“TOC background — regular pages — opacity %” — theme sets — title pages, backgrounds, ready-made IMUD designs and fixed texts.",
+   "body": "A numeric value — legal range 0–100. Values are clamped automatically; an emptied field cancels the change and keeps the previous value. Changes re-apply the layout per the change policy."
+  }
+ },
+ "page-bg-h0-open-mode": {
+  "he": {
+   "what": "«רקע פתיחת H0 — מצב» — ערכות הנושא — שערים, רקעים, עיצובים מוכנים מספריית IMUD וטקסטים קבועים.",
+   "body": "בחירת ערך אחד מתוך 4 אפשרויות. כל האפשרויות ומשמעותן מפורטות להלן; האפשרות הפעילה מסומנת. ערך שאינו נתמך נופל בעדינות לברירת המחדל ומדווח ביומן."
+  },
+  "en": {
+   "what": "“H0 foreword opening — background mode” — theme sets — title pages, backgrounds, ready-made IMUD designs and fixed texts.",
+   "body": "Pick one of 4 options; every option and its meaning is listed below, with the active one marked. An unsupported value falls back gracefully to the default and is reported."
+  }
+ },
+ "page-bg-h0-open-color": {
+  "he": {
+   "what": "«רקע פתיחת H0 — צבע» — ערכות הנושא — שערים, רקעים, עיצובים מוכנים מספריית IMUD וטקסטים קבועים.",
+   "body": "בחירת צבע בערך HEX (בורר צבע מובנה). הצבע חל על הרכיב גם בתצוגה המקדימה וגם בייצוא ה-PDF — אין פער בין מה שרואים למה שמודפס."
+  },
+  "en": {
+   "what": "“H0 foreword opening — background color” — theme sets — title pages, backgrounds, ready-made IMUD designs and fixed texts.",
+   "body": "Pick a color as a HEX value (built-in picker). It applies to the element in both the preview and the PDF export — what you see is what prints."
+  }
+ },
+ "page-bg-h0-open-image": {
+  "he": {
+   "what": "«רקע פתיחת H0 — נכס (תמונה/מרקם)» — ערכות הנושא — שערים, רקעים, עיצובים מוכנים מספריית IMUD וטקסטים קבועים.",
+   "body": "טקסט חופשי שמוזן למנוע כערך ההגדרה. ערך ריק בדרך כלל משמעו ירושה מברירת המחדל או ביטול הסעיף; הערך נשמר עם התבנית ובפרויקט השמור."
+  },
+  "en": {
+   "what": "“H0 foreword opening — background asset” — theme sets — title pages, backgrounds, ready-made IMUD designs and fixed texts.",
+   "body": "Free text passed to the engine as the setting’s value. Empty usually means inheriting the default or disabling the behavior; the value persists with the template and the saved project."
+  }
+ },
+ "page-bg-h0-open-opacity": {
+  "he": {
+   "what": "«רקע פתיחת H0 — אטימות %» — ערכות הנושא — שערים, רקעים, עיצובים מוכנים מספריית IMUD וטקסטים קבועים.",
+   "body": "ערך מספרי — הטווח החוקי 0–100. ערכים מוצמדים אוטומטית לטווח; שדה מרוקן מבטל את השינוי ומשאיר את הערך הקודם. שינוי מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“H0 foreword opening — opacity %” — theme sets — title pages, backgrounds, ready-made IMUD designs and fixed texts.",
+   "body": "A numeric value — legal range 0–100. Values are clamped automatically; an emptied field cancels the change and keeps the previous value. Changes re-apply the layout per the change policy."
+  }
+ },
+ "page-bg-h2-open-mode": {
+  "he": {
+   "what": "«רקע פתיחת H2 — מצב» — ערכות הנושא — שערים, רקעים, עיצובים מוכנים מספריית IMUD וטקסטים קבועים.",
+   "body": "בחירת ערך אחד מתוך 4 אפשרויות. כל האפשרויות ומשמעותן מפורטות להלן; האפשרות הפעילה מסומנת. ערך שאינו נתמך נופל בעדינות לברירת המחדל ומדווח ביומן."
+  },
+  "en": {
+   "what": "“H2 opening — background mode” — theme sets — title pages, backgrounds, ready-made IMUD designs and fixed texts.",
+   "body": "Pick one of 4 options; every option and its meaning is listed below, with the active one marked. An unsupported value falls back gracefully to the default and is reported."
+  }
+ },
+ "page-bg-h2-open-color": {
+  "he": {
+   "what": "«רקע פתיחת H2 — צבע» — ערכות הנושא — שערים, רקעים, עיצובים מוכנים מספריית IMUD וטקסטים קבועים.",
+   "body": "בחירת צבע בערך HEX (בורר צבע מובנה). הצבע חל על הרכיב גם בתצוגה המקדימה וגם בייצוא ה-PDF — אין פער בין מה שרואים למה שמודפס."
+  },
+  "en": {
+   "what": "“H2 opening — background color” — theme sets — title pages, backgrounds, ready-made IMUD designs and fixed texts.",
+   "body": "Pick a color as a HEX value (built-in picker). It applies to the element in both the preview and the PDF export — what you see is what prints."
+  }
+ },
+ "page-bg-h2-open-image": {
+  "he": {
+   "what": "«רקע פתיחת H2 — נכס (תמונה/מרקם)» — ערכות הנושא — שערים, רקעים, עיצובים מוכנים מספריית IMUD וטקסטים קבועים.",
+   "body": "טקסט חופשי שמוזן למנוע כערך ההגדרה. ערך ריק בדרך כלל משמעו ירושה מברירת המחדל או ביטול הסעיף; הערך נשמר עם התבנית ובפרויקט השמור."
+  },
+  "en": {
+   "what": "“H2 opening — background asset” — theme sets — title pages, backgrounds, ready-made IMUD designs and fixed texts.",
+   "body": "Free text passed to the engine as the setting’s value. Empty usually means inheriting the default or disabling the behavior; the value persists with the template and the saved project."
+  }
+ },
+ "page-bg-h2-open-opacity": {
+  "he": {
+   "what": "«רקע פתיחת H2 — אטימות %» — ערכות הנושא — שערים, רקעים, עיצובים מוכנים מספריית IMUD וטקסטים קבועים.",
+   "body": "ערך מספרי — הטווח החוקי 0–100. ערכים מוצמדים אוטומטית לטווח; שדה מרוקן מבטל את השינוי ומשאיר את הערך הקודם. שינוי מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“H2 opening — opacity %” — theme sets — title pages, backgrounds, ready-made IMUD designs and fixed texts.",
+   "body": "A numeric value — legal range 0–100. Values are clamped automatically; an emptied field cancels the change and keeps the previous value. Changes re-apply the layout per the change policy."
+  }
+ },
+ "imud-shaar-main": {
+  "he": {
+   "what": "עיצוב שער ראשי מספריית IMUD המוטמעת.",
+   "body": "הפניה חיה (imud:shaar-main:…) לאחד מ-32 השערים הראשיים של הפרויקט המקורי — בחירה מהבורר בפאנל «ספריית העיצובים» רושמת את העיצוב בשני צדדי המערכת ומפעילה אותו בעימוד. אין להקליד ידנית — השתמשו בבורר."
+  },
+  "en": {
+   "what": "A main title page design from the embedded IMUD library.",
+   "body": "A live reference (imud:shaar-main:…) to one of the source project’s 32 main gates — picking from the picker in the “Design library” panel registers the design on both sides and activates it in layout. Do not type manually — use the picker."
+  }
+ },
+ "imud-shaar-sub": {
+  "he": {
+   "what": "«עיצוב שער משנה (ספריית IMUD)» — ערכות הנושא — שערים, רקעים, עיצובים מוכנים מספריית IMUD וטקסטים קבועים.",
+   "body": "טקסט חופשי שמוזן למנוע כערך ההגדרה. ערך ריק בדרך כלל משמעו ירושה מברירת המחדל או ביטול הסעיף; הערך נשמר עם התבנית ובפרויקט השמור."
+  },
+  "en": {
+   "what": "“Sub title page design (IMUD library)” — theme sets — title pages, backgrounds, ready-made IMUD designs and fixed texts.",
+   "body": "Free text passed to the engine as the setting’s value. Empty usually means inheriting the default or disabling the behavior; the value persists with the template and the saved project."
+  }
+ },
+ "imud-shaar-back": {
+  "he": {
+   "what": "«עיצוב שער אחורי (ספריית IMUD)» — ערכות הנושא — שערים, רקעים, עיצובים מוכנים מספריית IMUD וטקסטים קבועים.",
+   "body": "טקסט חופשי שמוזן למנוע כערך ההגדרה. ערך ריק בדרך כלל משמעו ירושה מברירת המחדל או ביטול הסעיף; הערך נשמר עם התבנית ובפרויקט השמור."
+  },
+  "en": {
+   "what": "“Back title page design (IMUD library)” — theme sets — title pages, backgrounds, ready-made IMUD designs and fixed texts.",
+   "body": "Free text passed to the engine as the setting’s value. Empty usually means inheriting the default or disabling the behavior; the value persists with the template and the saved project."
+  }
+ },
+ "imud-orn-top": {
+  "he": {
+   "what": "«עיטור עליון H2 (IMUD)» — העיטורים והגרפיקה — קישוטים לכותרות, לסימנים ולסיום פרקים.",
+   "body": "טקסט חופשי שמוזן למנוע כערך ההגדרה. ערך ריק בדרך כלל משמעו ירושה מברירת המחדל או ביטול הסעיף; הערך נשמר עם התבנית ובפרויקט השמור."
+  },
+  "en": {
+   "what": "“H2 top ornament (IMUD)” — ornaments and graphics — decorations for headings, simanim and chapter ends.",
+   "body": "Free text passed to the engine as the setting’s value. Empty usually means inheriting the default or disabling the behavior; the value persists with the template and the saved project."
+  }
+ },
+ "imud-orn-bottom": {
+  "he": {
+   "what": "«עיטור תחתון H2 (IMUD)» — העיטורים והגרפיקה — קישוטים לכותרות, לסימנים ולסיום פרקים.",
+   "body": "טקסט חופשי שמוזן למנוע כערך ההגדרה. ערך ריק בדרך כלל משמעו ירושה מברירת המחדל או ביטול הסעיף; הערך נשמר עם התבנית ובפרויקט השמור."
+  },
+  "en": {
+   "what": "“H2 bottom ornament (IMUD)” — ornaments and graphics — decorations for headings, simanim and chapter ends.",
+   "body": "Free text passed to the engine as the setting’s value. Empty usually means inheriting the default or disabling the behavior; the value persists with the template and the saved project."
+  }
+ },
+ "imud-orn-side": {
+  "he": {
+   "what": "«עיטור צדדי (IMUD)» — העיטורים והגרפיקה — קישוטים לכותרות, לסימנים ולסיום פרקים.",
+   "body": "טקסט חופשי שמוזן למנוע כערך ההגדרה. ערך ריק בדרך כלל משמעו ירושה מברירת המחדל או ביטול הסעיף; הערך נשמר עם התבנית ובפרויקט השמור."
+  },
+  "en": {
+   "what": "“Side ornament (IMUD)” — ornaments and graphics — decorations for headings, simanim and chapter ends.",
+   "body": "Free text passed to the engine as the setting’s value. Empty usually means inheriting the default or disabling the behavior; the value persists with the template and the saved project."
+  }
+ },
+ "imud-chapter-end": {
+  "he": {
+   "what": "«עיטור סיום פרק (IMUD)» — העיטורים והגרפיקה — קישוטים לכותרות, לסימנים ולסיום פרקים.",
+   "body": "טקסט חופשי שמוזן למנוע כערך ההגדרה. ערך ריק בדרך כלל משמעו ירושה מברירת המחדל או ביטול הסעיף; הערך נשמר עם התבנית ובפרויקט השמור."
+  },
+  "en": {
+   "what": "“Chapter-end ornament (IMUD)” — ornaments and graphics — decorations for headings, simanim and chapter ends.",
+   "body": "Free text passed to the engine as the setting’s value. Empty usually means inheriting the default or disabling the behavior; the value persists with the template and the saved project."
+  }
+ },
+ "imud-book-title": {
+  "he": {
+   "what": "עקיפה של כותרת הספר בשער.",
+   "body": "ריק — כותרת הספר נלקחת ממסמך השער/ההגדרות; מילוי טקסט כאן יציג אותו דווקא כן בכל השערים. שימושי לגרסאות מוקדות של אותו עימוד."
+  },
+  "en": {
+   "what": "An override of the book title on the title page.",
+   "body": "Empty — the title comes from the gate document/settings; text filled here displays it instead on all gates. Useful for targeted variants of the same layout."
+  }
+ },
+ "imud-book-subtitle": {
+  "he": {
+   "what": "«כותרת־משנה בשער» — ערכות הנושא — שערים, רקעים, עיצובים מוכנים מספריית IMUD וטקסטים קבועים.",
+   "body": "טקסט חופשי שמוזן למנוע כערך ההגדרה. ערך ריק בדרך כלל משמעו ירושה מברירת המחדל או ביטול הסעיף; הערך נשמר עם התבנית ובפרויקט השמור."
+  },
+  "en": {
+   "what": "“Book subtitle on the title page” — theme sets — title pages, backgrounds, ready-made IMUD designs and fixed texts.",
+   "body": "Free text passed to the engine as the setting’s value. Empty usually means inheriting the default or disabling the behavior; the value persists with the template and the saved project."
+  }
+ },
+ "imud-book-back-copyright": {
+  "he": {
+   "what": "«imud-book-back-copyright» — ערכות הנושא — שערים, רקעים, עיצובים מוכנים מספריית IMUD וטקסטים קבועים.",
+   "body": "טקסט חופשי שמוזן למנוע כערך ההגדרה. ערך ריק בדרך כלל משמעו ירושה מברירת המחדל או ביטול הסעיף; הערך נשמר עם התבנית ובפרויקט השמור."
+  },
+  "en": {
+   "what": "“Back title page — copyright text” — theme sets — title pages, backgrounds, ready-made IMUD designs and fixed texts.",
+   "body": "Free text passed to the engine as the setting’s value. Empty usually means inheriting the default or disabling the behavior; the value persists with the template and the saved project."
+  }
+ },
+ "imud-book-back-publishing": {
+  "he": {
+   "what": "«imud-book-back-publishing» — ערכות הנושא — שערים, רקעים, עיצובים מוכנים מספריית IMUD וטקסטים קבועים.",
+   "body": "טקסט חופשי שמוזן למנוע כערך ההגדרה. ערך ריק בדרך כלל משמעו ירושה מברירת המחדל או ביטול הסעיף; הערך נשמר עם התבנית ובפרויקט השמור."
+  },
+  "en": {
+   "what": "“Back title page — publisher line” — theme sets — title pages, backgrounds, ready-made IMUD designs and fixed texts.",
+   "body": "Free text passed to the engine as the setting’s value. Empty usually means inheriting the default or disabling the behavior; the value persists with the template and the saved project."
+  }
+ },
+ "imud-book-back-contact": {
+  "he": {
+   "what": "«imud-book-back-contact» — ערכות הנושא — שערים, רקעים, עיצובים מוכנים מספריית IMUD וטקסטים קבועים.",
+   "body": "טקסט חופשי שמוזן למנוע כערך ההגדרה. ערך ריק בדרך כלל משמעו ירושה מברירת המחדל או ביטול הסעיף; הערך נשמר עם התבנית ובפרויקט השמור."
+  },
+  "en": {
+   "what": "“Back title page — contact details” — theme sets — title pages, backgrounds, ready-made IMUD designs and fixed texts.",
+   "body": "Free text passed to the engine as the setting’s value. Empty usually means inheriting the default or disabling the behavior; the value persists with the template and the saved project."
+  }
+ },
+ "imud-book-back-extra": {
+  "he": {
+   "what": "«imud-book-back-extra» — ערכות הנושא — שערים, רקעים, עיצובים מוכנים מספריית IMUD וטקסטים קבועים.",
+   "body": "טקסט חופשי שמוזן למנוע כערך ההגדרה. ערך ריק בדרך כלל משמעו ירושה מברירת המחדל או ביטול הסעיף; הערך נשמר עם התבנית ובפרויקט השמור."
+  },
+  "en": {
+   "what": "“Back title page — free text” — theme sets — title pages, backgrounds, ready-made IMUD designs and fixed texts.",
+   "body": "Free text passed to the engine as the setting’s value. Empty usually means inheriting the default or disabling the behavior; the value persists with the template and the saved project."
+  }
+ },
+ "shaar-main-enabled": {
+  "he": {
+   "what": "«שער ראשי מופעל (כמקור)» — ערכות הנושא — שערים, רקעים, עיצובים מוכנים מספריית IMUD וטקסטים קבועים.",
+   "body": "מתג הפעלה/כיבוי בתחום ערכות הנושא — שערים, רקעים, עיצובים מוכנים מספריית IMUD וטקסטים קבועים: כשההגדרה פעילה המנוע מיישם את הסעיף, וכשהיא כבויה — מדלג עליו. ברירת המחדל מוצגת בשורת העובדות שלהלן; שינוי הערך מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“Main title page enabled (as in source)” — theme sets — title pages, backgrounds, ready-made IMUD designs and fixed texts.",
+   "body": "An on/off switch within theme sets — title pages, backgrounds, ready-made IMUD designs and fixed texts: enabled — the engine applies the behavior; disabled — it is skipped. The default is listed in the facts row below; changing the value re-applies the layout per the change policy."
+  }
+ },
+ "shaar-sub-enabled": {
+  "he": {
+   "what": "«שער־משנה לכל חלק (כמקור)» — ערכות הנושא — שערים, רקעים, עיצובים מוכנים מספריית IMUD וטקסטים קבועים.",
+   "body": "מתג הפעלה/כיבוי בתחום ערכות הנושא — שערים, רקעים, עיצובים מוכנים מספריית IMUD וטקסטים קבועים: כשההגדרה פעילה המנוע מיישם את הסעיף, וכשהיא כבויה — מדלג עליו. ברירת המחדל מוצגת בשורת העובדות שלהלן; שינוי הערך מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“Sub title page for every part (as in source)” — theme sets — title pages, backgrounds, ready-made IMUD designs and fixed texts.",
+   "body": "An on/off switch within theme sets — title pages, backgrounds, ready-made IMUD designs and fixed texts: enabled — the engine applies the behavior; disabled — it is skipped. The default is listed in the facts row below; changing the value re-applies the layout per the change policy."
+  }
+ },
+ "enable-shaar-box-editor": {
+  "he": {
+   "what": "עורך תיבות שער אינטראקטיבי בתצוגה (גרירה).",
+   "body": "מציג ידיות גרירה על תיבות השער בתצוגה המקדימה; מיקומים נשמרים בהגדרת JSON ייעודית ונאכפים בעימוד. כיבוי — הגיאומטריה מההגדרות/הערכה בלבד."
+  },
+  "en": {
+   "what": "The interactive title-box editor in preview (drag).",
+   "body": "Shows drag handles on the title boxes in the preview; positions persist in a dedicated JSON setting and are enforced in layout. Disable — geometry from settings/the set only."
+  }
+ },
+ "shaar-box-positions": {
+  "he": {
+   "what": "«מיקומי תיבות שער (JSON — עורך בתצוגה)» — ערכות הנושא — שערים, רקעים, עיצובים מוכנים מספריית IMUD וטקסטים קבועים.",
+   "body": "טקסט חופשי שמוזן למנוע כערך ההגדרה. ערך ריק בדרך כלל משמעו ירושה מברירת המחדל או ביטול הסעיף; הערך נשמר עם התבנית ובפרויקט השמור."
+  },
+  "en": {
+   "what": "“Title box positions (JSON — in-preview editor)” — theme sets — title pages, backgrounds, ready-made IMUD designs and fixed texts.",
+   "body": "Free text passed to the engine as the setting’s value. Empty usually means inheriting the default or disabling the behavior; the value persists with the template and the saved project."
+  }
+ },
+ "shaar-title-font": {
+  "he": {
+   "what": "«שער — גופן כותרת הספר» — ערכות הנושא — שערים, רקעים, עיצובים מוכנים מספריית IMUD וטקסטים קבועים.",
+   "body": "בחירת משפחת גופן מהספרייה המוטמעת (439 משפחות) ומהקטלוג המורחב, וכן מגופנים מקומיים שנקלטו (בסימון «מקומי»). הגופן נמדד במדידת אמת לפני העימוד ומוטמע בייצוא ה-PDF — התצוגה והפלט תמיד זהים. האפשרות «— ירושה (ריק) —» יורשת מהגוף או מהרמה שמעל."
+  },
+  "en": {
+   "what": "“Title page — book title font” — theme sets — title pages, backgrounds, ready-made IMUD designs and fixed texts.",
+   "body": "Pick a font family from the embedded library (439 families) and the extended catalog, or from locally imported fonts (marked “local”). The font is truly measured before layout and embedded in the PDF — preview and output always match. The “— inherit (empty) —” option inherits from the body or the parent level."
+  }
+ },
+ "shaar-title-color": {
+  "he": {
+   "what": "«שער — צבע כותרת הספר» — ערכות הנושא — שערים, רקעים, עיצובים מוכנים מספריית IMUD וטקסטים קבועים.",
+   "body": "בחירת צבע בערך HEX (בורר צבע מובנה). הצבע חל על הרכיב גם בתצוגה המקדימה וגם בייצוא ה-PDF — אין פער בין מה שרואים למה שמודפס."
+  },
+  "en": {
+   "what": "“Title page — book title color” — theme sets — title pages, backgrounds, ready-made IMUD designs and fixed texts.",
+   "body": "Pick a color as a HEX value (built-in picker). It applies to the element in both the preview and the PDF export — what you see is what prints."
+  }
+ },
+ "shaar-title-size-pt": {
+  "he": {
+   "what": "«שער — גודל כותרת הספר (pt)» — ערכות הנושא — שערים, רקעים, עיצובים מוכנים מספריית IMUD וטקסטים קבועים.",
+   "body": "ערך מספרי — הטווח החוקי 20–90. ערכים מוצמדים אוטומטית לטווח; שדה מרוקן מבטל את השינוי ומשאיר את הערך הקודם. שינוי מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“Title page — book title size (pt)” — theme sets — title pages, backgrounds, ready-made IMUD designs and fixed texts.",
+   "body": "A numeric value — legal range 20–90. Values are clamped automatically; an emptied field cancels the change and keeps the previous value. Changes re-apply the layout per the change policy."
+  }
+ },
+ "shaar-subtitle-font": {
+  "he": {
+   "what": "«שער — גופן כותרת־משנה» — ערכות הנושא — שערים, רקעים, עיצובים מוכנים מספריית IMUD וטקסטים קבועים.",
+   "body": "בחירת משפחת גופן מהספרייה המוטמעת (439 משפחות) ומהקטלוג המורחב, וכן מגופנים מקומיים שנקלטו (בסימון «מקומי»). הגופן נמדד במדידת אמת לפני העימוד ומוטמע בייצוא ה-PDF — התצוגה והפלט תמיד זהים. האפשרות «— ירושה (ריק) —» יורשת מהגוף או מהרמה שמעל."
+  },
+  "en": {
+   "what": "“Title page — subtitle font” — theme sets — title pages, backgrounds, ready-made IMUD designs and fixed texts.",
+   "body": "Pick a font family from the embedded library (439 families) and the extended catalog, or from locally imported fonts (marked “local”). The font is truly measured before layout and embedded in the PDF — preview and output always match. The “— inherit (empty) —” option inherits from the body or the parent level."
+  }
+ },
+ "shaar-subtitle-color": {
+  "he": {
+   "what": "«שער — צבע כותרת־משנה» — ערכות הנושא — שערים, רקעים, עיצובים מוכנים מספריית IMUD וטקסטים קבועים.",
+   "body": "בחירת צבע בערך HEX (בורר צבע מובנה). הצבע חל על הרכיב גם בתצוגה המקדימה וגם בייצוא ה-PDF — אין פער בין מה שרואים למה שמודפס."
+  },
+  "en": {
+   "what": "“Title page — subtitle color” — theme sets — title pages, backgrounds, ready-made IMUD designs and fixed texts.",
+   "body": "Pick a color as a HEX value (built-in picker). It applies to the element in both the preview and the PDF export — what you see is what prints."
+  }
+ },
+ "shaar-subtitle-size-pt": {
+  "he": {
+   "what": "«שער — גודל כותרת־משנה (pt)» — ערכות הנושא — שערים, רקעים, עיצובים מוכנים מספריית IMUD וטקסטים קבועים.",
+   "body": "ערך מספרי — הטווח החוקי 10–40. ערכים מוצמדים אוטומטית לטווח; שדה מרוקן מבטל את השינוי ומשאיר את הערך הקודם. שינוי מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“Title page — subtitle size (pt)” — theme sets — title pages, backgrounds, ready-made IMUD designs and fixed texts.",
+   "body": "A numeric value — legal range 10–40. Values are clamped automatically; an emptied field cancels the change and keeps the previous value. Changes re-apply the layout per the change policy."
+  }
+ },
+ "shaar-desc-font": {
+  "he": {
+   "what": "«שער — גופן התיאור» — ערכות הנושא — שערים, רקעים, עיצובים מוכנים מספריית IMUD וטקסטים קבועים.",
+   "body": "בחירת משפחת גופן מהספרייה המוטמעת (439 משפחות) ומהקטלוג המורחב, וכן מגופנים מקומיים שנקלטו (בסימון «מקומי»). הגופן נמדד במדידת אמת לפני העימוד ומוטמע בייצוא ה-PDF — התצוגה והפלט תמיד זהים. האפשרות «— ירושה (ריק) —» יורשת מהגוף או מהרמה שמעל."
+  },
+  "en": {
+   "what": "“Title page — description font” — theme sets — title pages, backgrounds, ready-made IMUD designs and fixed texts.",
+   "body": "Pick a font family from the embedded library (439 families) and the extended catalog, or from locally imported fonts (marked “local”). The font is truly measured before layout and embedded in the PDF — preview and output always match. The “— inherit (empty) —” option inherits from the body or the parent level."
+  }
+ },
+ "shaar-desc-color": {
+  "he": {
+   "what": "«שער — צבע התיאור» — ערכות הנושא — שערים, רקעים, עיצובים מוכנים מספריית IMUD וטקסטים קבועים.",
+   "body": "בחירת צבע בערך HEX (בורר צבע מובנה). הצבע חל על הרכיב גם בתצוגה המקדימה וגם בייצוא ה-PDF — אין פער בין מה שרואים למה שמודפס."
+  },
+  "en": {
+   "what": "“Title page — description color” — theme sets — title pages, backgrounds, ready-made IMUD designs and fixed texts.",
+   "body": "Pick a color as a HEX value (built-in picker). It applies to the element in both the preview and the PDF export — what you see is what prints."
+  }
+ },
+ "shaar-desc-size-pt": {
+  "he": {
+   "what": "«שער — גודל התיאור (pt)» — ערכות הנושא — שערים, רקעים, עיצובים מוכנים מספריית IMUD וטקסטים קבועים.",
+   "body": "ערך מספרי — הטווח החוקי 8–20. ערכים מוצמדים אוטומטית לטווח; שדה מרוקן מבטל את השינוי ומשאיר את הערך הקודם. שינוי מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“Title page — description size (pt)” — theme sets — title pages, backgrounds, ready-made IMUD designs and fixed texts.",
+   "body": "A numeric value — legal range 8–20. Values are clamped automatically; an emptied field cancels the change and keeps the previous value. Changes re-apply the layout per the change policy."
+  }
+ },
+ "shaar-sections-font": {
+  "he": {
+   "what": "«שער — גופן פרטי מהדורא» — ערכות הנושא — שערים, רקעים, עיצובים מוכנים מספריית IMUD וטקסטים קבועים.",
+   "body": "בחירת משפחת גופן מהספרייה המוטמעת (439 משפחות) ומהקטלוג המורחב, וכן מגופנים מקומיים שנקלטו (בסימון «מקומי»). הגופן נמדד במדידת אמת לפני העימוד ומוטמע בייצוא ה-PDF — התצוגה והפלט תמיד זהים. האפשרות «— ירושה (ריק) —» יורשת מהגוף או מהרמה שמעל."
+  },
+  "en": {
+   "what": "“Title page — edition details font” — theme sets — title pages, backgrounds, ready-made IMUD designs and fixed texts.",
+   "body": "Pick a font family from the embedded library (439 families) and the extended catalog, or from locally imported fonts (marked “local”). The font is truly measured before layout and embedded in the PDF — preview and output always match. The “— inherit (empty) —” option inherits from the body or the parent level."
+  }
+ },
+ "shaar-sections-color": {
+  "he": {
+   "what": "«שער — צבע פרטי מהדורא» — ערכות הנושא — שערים, רקעים, עיצובים מוכנים מספריית IMUD וטקסטים קבועים.",
+   "body": "בחירת צבע בערך HEX (בורר צבע מובנה). הצבע חל על הרכיב גם בתצוגה המקדימה וגם בייצוא ה-PDF — אין פער בין מה שרואים למה שמודפס."
+  },
+  "en": {
+   "what": "“Title page — edition details color” — theme sets — title pages, backgrounds, ready-made IMUD designs and fixed texts.",
+   "body": "Pick a color as a HEX value (built-in picker). It applies to the element in both the preview and the PDF export — what you see is what prints."
+  }
+ },
+ "shaar-sections-size-pt": {
+  "he": {
+   "what": "«שער — גודל פרטי מהדורא (pt)» — ערכות הנושא — שערים, רקעים, עיצובים מוכנים מספריית IMUD וטקסטים קבועים.",
+   "body": "ערך מספרי — הטווח החוקי 8–20. ערכים מוצמדים אוטומטית לטווח; שדה מרוקן מבטל את השינוי ומשאיר את הערך הקודם. שינוי מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“Title page — edition details size (pt)” — theme sets — title pages, backgrounds, ready-made IMUD designs and fixed texts.",
+   "body": "A numeric value — legal range 8–20. Values are clamped automatically; an emptied field cancels the change and keeps the previous value. Changes re-apply the layout per the change policy."
+  }
+ },
+ "shaar-author-font": {
+  "he": {
+   "what": "«שער — גופן שם המחבר» — ערכות הנושא — שערים, רקעים, עיצובים מוכנים מספריית IMUD וטקסטים קבועים.",
+   "body": "בחירת משפחת גופן מהספרייה המוטמעת (439 משפחות) ומהקטלוג המורחב, וכן מגופנים מקומיים שנקלטו (בסימון «מקומי»). הגופן נמדד במדידת אמת לפני העימוד ומוטמע בייצוא ה-PDF — התצוגה והפלט תמיד זהים. האפשרות «— ירושה (ריק) —» יורשת מהגוף או מהרמה שמעל."
+  },
+  "en": {
+   "what": "“Title page — author name font” — theme sets — title pages, backgrounds, ready-made IMUD designs and fixed texts.",
+   "body": "Pick a font family from the embedded library (439 families) and the extended catalog, or from locally imported fonts (marked “local”). The font is truly measured before layout and embedded in the PDF — preview and output always match. The “— inherit (empty) —” option inherits from the body or the parent level."
+  }
+ },
+ "shaar-author-color": {
+  "he": {
+   "what": "«שער — צבע שם המחבר» — ערכות הנושא — שערים, רקעים, עיצובים מוכנים מספריית IMUD וטקסטים קבועים.",
+   "body": "בחירת צבע בערך HEX (בורר צבע מובנה). הצבע חל על הרכיב גם בתצוגה המקדימה וגם בייצוא ה-PDF — אין פער בין מה שרואים למה שמודפס."
+  },
+  "en": {
+   "what": "“Title page — author name color” — theme sets — title pages, backgrounds, ready-made IMUD designs and fixed texts.",
+   "body": "Pick a color as a HEX value (built-in picker). It applies to the element in both the preview and the PDF export — what you see is what prints."
+  }
+ },
+ "shaar-author-size-pt": {
+  "he": {
+   "what": "«שער — גודל שם המחבר (pt)» — ערכות הנושא — שערים, רקעים, עיצובים מוכנים מספריית IMUD וטקסטים קבועים.",
+   "body": "ערך מספרי — הטווח החוקי 8–24. ערכים מוצמדים אוטומטית לטווח; שדה מרוקן מבטל את השינוי ומשאיר את הערך הקודם. שינוי מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“Title page — author name size (pt)” — theme sets — title pages, backgrounds, ready-made IMUD designs and fixed texts.",
+   "body": "A numeric value — legal range 8–24. Values are clamped automatically; an emptied field cancels the change and keeps the previous value. Changes re-apply the layout per the change policy."
+  }
+ },
+ "shaar-year-font": {
+  "he": {
+   "what": "«שער — גופן מקום ושנה» — ערכות הנושא — שערים, רקעים, עיצובים מוכנים מספריית IMUD וטקסטים קבועים.",
+   "body": "בחירת משפחת גופן מהספרייה המוטמעת (439 משפחות) ומהקטלוג המורחב, וכן מגופנים מקומיים שנקלטו (בסימון «מקומי»). הגופן נמדד במדידת אמת לפני העימוד ומוטמע בייצוא ה-PDF — התצוגה והפלט תמיד זהים. האפשרות «— ירושה (ריק) —» יורשת מהגוף או מהרמה שמעל."
+  },
+  "en": {
+   "what": "“Title page — place & year font” — theme sets — title pages, backgrounds, ready-made IMUD designs and fixed texts.",
+   "body": "Pick a font family from the embedded library (439 families) and the extended catalog, or from locally imported fonts (marked “local”). The font is truly measured before layout and embedded in the PDF — preview and output always match. The “— inherit (empty) —” option inherits from the body or the parent level."
+  }
+ },
+ "shaar-year-color": {
+  "he": {
+   "what": "«שער — צבע מקום ושנה» — ערכות הנושא — שערים, רקעים, עיצובים מוכנים מספריית IMUD וטקסטים קבועים.",
+   "body": "בחירת צבע בערך HEX (בורר צבע מובנה). הצבע חל על הרכיב גם בתצוגה המקדימה וגם בייצוא ה-PDF — אין פער בין מה שרואים למה שמודפס."
+  },
+  "en": {
+   "what": "“Title page — place & year color” — theme sets — title pages, backgrounds, ready-made IMUD designs and fixed texts.",
+   "body": "Pick a color as a HEX value (built-in picker). It applies to the element in both the preview and the PDF export — what you see is what prints."
+  }
+ },
+ "shaar-year-size-pt": {
+  "he": {
+   "what": "«שער — גודל מקום ושנה (pt)» — ערכות הנושא — שערים, רקעים, עיצובים מוכנים מספריית IMUD וטקסטים קבועים.",
+   "body": "ערך מספרי — הטווח החוקי 8–20. ערכים מוצמדים אוטומטית לטווח; שדה מרוקן מבטל את השינוי ומשאיר את הערך הקודם. שינוי מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“Title page — place & year size (pt)” — theme sets — title pages, backgrounds, ready-made IMUD designs and fixed texts.",
+   "body": "A numeric value — legal range 8–20. Values are clamped automatically; an emptied field cancels the change and keeps the previous value. Changes re-apply the layout per the change policy."
+  }
+ },
+ "shaar-back-text-font": {
+  "he": {
+   "what": "«שער אחורי — גופן הטקסט» — ערכות הנושא — שערים, רקעים, עיצובים מוכנים מספריית IMUD וטקסטים קבועים.",
+   "body": "בחירת משפחת גופן מהספרייה המוטמעת (439 משפחות) ומהקטלוג המורחב, וכן מגופנים מקומיים שנקלטו (בסימון «מקומי»). הגופן נמדד במדידת אמת לפני העימוד ומוטמע בייצוא ה-PDF — התצוגה והפלט תמיד זהים. האפשרות «— ירושה (ריק) —» יורשת מהגוף או מהרמה שמעל."
+  },
+  "en": {
+   "what": "“Back title page — text font” — theme sets — title pages, backgrounds, ready-made IMUD designs and fixed texts.",
+   "body": "Pick a font family from the embedded library (439 families) and the extended catalog, or from locally imported fonts (marked “local”). The font is truly measured before layout and embedded in the PDF — preview and output always match. The “— inherit (empty) —” option inherits from the body or the parent level."
+  }
+ },
+ "shaar-back-text-color": {
+  "he": {
+   "what": "«שער אחורי — צבע הטקסט» — ערכות הנושא — שערים, רקעים, עיצובים מוכנים מספריית IMUD וטקסטים קבועים.",
+   "body": "בחירת צבע בערך HEX (בורר צבע מובנה). הצבע חל על הרכיב גם בתצוגה המקדימה וגם בייצוא ה-PDF — אין פער בין מה שרואים למה שמודפס."
+  },
+  "en": {
+   "what": "“Back title page — text color” — theme sets — title pages, backgrounds, ready-made IMUD designs and fixed texts.",
+   "body": "Pick a color as a HEX value (built-in picker). It applies to the element in both the preview and the PDF export — what you see is what prints."
+  }
+ },
+ "imud-book-desc": {
+  "he": {
+   "what": "«תיאור (שער — נושא מפורט)» — ערכות הנושא — שערים, רקעים, עיצובים מוכנים מספריית IMUD וטקסטים קבועים.",
+   "body": "טקסט חופשי שמוזן למנוע כערך ההגדרה. ערך ריק בדרך כלל משמעו ירושה מברירת המחדל או ביטול הסעיף; הערך נשמר עם התבנית ובפרויקט השמור."
+  },
+  "en": {
+   "what": "“Description (title page — detailed subject)” — theme sets — title pages, backgrounds, ready-made IMUD designs and fixed texts.",
+   "body": "Free text passed to the engine as the setting’s value. Empty usually means inheriting the default or disabling the behavior; the value persists with the template and the saved project."
+  }
+ },
+ "imud-book-sections": {
+  "he": {
+   "what": "«פרטי מהדורא (שער)» — ערכות הנושא — שערים, רקעים, עיצובים מוכנים מספריית IMUD וטקסטים קבועים.",
+   "body": "טקסט חופשי שמוזן למנוע כערך ההגדרה. ערך ריק בדרך כלל משמעו ירושה מברירת המחדל או ביטול הסעיף; הערך נשמר עם התבנית ובפרויקט השמור."
+  },
+  "en": {
+   "what": "“Edition details (title page)” — theme sets — title pages, backgrounds, ready-made IMUD designs and fixed texts.",
+   "body": "Free text passed to the engine as the setting’s value. Empty usually means inheriting the default or disabling the behavior; the value persists with the template and the saved project."
+  }
+ },
+ "imud-book-author": {
+  "he": {
+   "what": "«שם המחבר (שער)» — ערכות הנושא — שערים, רקעים, עיצובים מוכנים מספריית IMUD וטקסטים קבועים.",
+   "body": "טקסט חופשי שמוזן למנוע כערך ההגדרה. ערך ריק בדרך כלל משמעו ירושה מברירת המחדל או ביטול הסעיף; הערך נשמר עם התבנית ובפרויקט השמור."
+  },
+  "en": {
+   "what": "“Author name (title page)” — theme sets — title pages, backgrounds, ready-made IMUD designs and fixed texts.",
+   "body": "Free text passed to the engine as the setting’s value. Empty usually means inheriting the default or disabling the behavior; the value persists with the template and the saved project."
+  }
+ },
+ "imud-book-year": {
+  "he": {
+   "what": "«מקום ושנת הוצאה (שער)» — ערכות הנושא — שערים, רקעים, עיצובים מוכנים מספריית IMUD וטקסטים קבועים.",
+   "body": "טקסט חופשי שמוזן למנוע כערך ההגדרה. ערך ריק בדרך כלל משמעו ירושה מברירת המחדל או ביטול הסעיף; הערך נשמר עם התבנית ובפרויקט השמור."
+  },
+  "en": {
+   "what": "“Place and year of publication (title page)” — theme sets — title pages, backgrounds, ready-made IMUD designs and fixed texts.",
+   "body": "Free text passed to the engine as the setting’s value. Empty usually means inheriting the default or disabling the behavior; the value persists with the template and the saved project."
+  }
+ },
+ "shaar-back-text": {
+  "he": {
+   "what": "הטקסט הקבוע בשער האחורי (זכויות/קולופון).",
+   "body": "בדרך כלל הצהרת זכויות יוצרים, שנת ההדפסה ופרטי מהדורה. מוצג בגופן/צבע ייעודיים לשער האחורי."
+  },
+  "en": {
+   "what": "The fixed text on the back title page (copyright/colophon).",
+   "body": "Usually the copyright notice, print year and edition details. Rendered in the back-gate’s dedicated font and color."
+  }
+ },
+ "en-line-prefix": {
+  "he": {
+   "what": "קידומת שמסמנת הערת-סיום בשורה עצמאית.",
+   "body": "שורה שנפתחת בקידומת זו נאספת כולה כהערה (ברירת המחדל «הערת סיום - »). ריק — המנגנון כבוי; הערות מזוהות רק בתוחמים."
+  },
+  "en": {
+   "what": "A prefix marking an endnote on its own line.",
+   "body": "A line opening with this prefix is collected whole as a note (the default “הערת סיום - ”). Empty — the mechanism is off; notes are recognized only via delimiters."
+  }
+ },
+ "fn-delim-open": {
+  "he": {
+   "what": "תו הפתיחה של הערת שוליים בטקסט המקור.",
+   "body": "ברירת המחדל «[» — כל תוכן בתוחמים אלה נחשב הערה ומוצב לפי מצב ההערות. ניתן להחליף לתו אחר (כמו «{») אם הטקסט משתמש בסוגריים מרובעים לצרכים אחרים."
+  },
+  "en": {
+   "what": "The opening delimiter of a footnote in the source text.",
+   "body": "The default “[” — content within these delimiters is treated as a note and placed per the notes mode. Swap to another character (e.g. “{”) if the text uses brackets for other purposes."
+  }
+ },
+ "fn-delim-close": {
+  "he": {
+   "what": "תו הסגירה של הערת שוליים בטקסט המקור.",
+   "body": "תואם לתו הפתיחה; זוג לא תואם לא יזוהה כהערה. ברירת המחדל «]»."
+  },
+  "en": {
+   "what": "The closing delimiter of a footnote in the source text.",
+   "body": "Must pair with the opening one; an unpaired delimiter is not recognized as a note. The default is “]”."
+  }
+ },
+ "trace-verbosity": {
+  "he": {
+   "what": "רמת תיעוד המסלול (trace) של הנועד לניפוי באגים.",
+   "body": "התיעוד נכתב ליומן ההרצה; «מלא» מפרט כל שלב — שימושי לאבחון עומק אך מכביד. בשיגרה — «רגיל»."
+  },
+  "en": {
+   "what": "The trace logging level, for debugging.",
+   "body": "Logs go to the run log; “Full” details every stage — deep diagnosis but heavy. Day-to-day — “Standard”."
+  }
+ },
+ "diagnostics-enabled": {
+  "he": {
+   "what": "הפעלת אבחון העימוד (דוח ממצאים).",
+   "body": "האבחון אוסף ממצאים (תווים חסרים, נפילות, החלטות מנוע) ומוצג בלשונית הבדיקה. כיבוי חוסך זיכרון בעימודים ענקיים, במחיר דיווח מופחת."
+  },
+  "en": {
+   "what": "Enable layout diagnostics (the findings report).",
+   "body": "Diagnostics collects findings (missing glyphs, fallbacks, engine decisions) shown in the testing tab. Disabling saves memory on giant layouts at the cost of less reporting."
+  }
+ },
+ "audit-stage-snapshots": {
+  "he": {
+   "what": "«צילומי-מצב בנקודות הביקורת (אבחון סיבתי)» — ההגדרות המתקדמות — מנוע, מדידה, אבחון ומדיניות שינויים.",
+   "body": "מתג הפעלה/כיבוי בתחום ההגדרות המתקדמות — מנוע, מדידה, אבחון ומדיניות שינויים: כשההגדרה פעילה המנוע מיישם את הסעיף, וכשהיא כבויה — מדלג עליו. ברירת המחדל מוצגת בשורת העובדות שלהלן; שינוי הערך מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“Stage snapshots at checkpoints (causal diagnostics)” — advanced settings — engine, measurement, diagnostics and change policy.",
+   "body": "An on/off switch within advanced settings — engine, measurement, diagnostics and change policy: enabled — the engine applies the behavior; disabled — it is skipped. The default is listed in the facts row below; changing the value re-applies the layout per the change policy."
+  }
+ },
+ "offline-guard": {
+  "he": {
+   "what": "שומר הנתק-מהרשת (exit 7) — אוכף פעולה אופליין מלאה.",
+   "body": "אם רכיב כלשהו מנסה לגשת לרשת החיצונית בזמן עימוד, הפעולה נפסקת בהודעה מפורשת במקום בקשה שקטה. כיבוי — לניפוי באגים בלבד."
+  },
+  "en": {
+   "what": "The offline guard (exit 7) — enforces fully offline operation.",
+   "body": "If any component attempts external network access during typesetting, the run halts with an explicit notice rather than a silent request. Disable — debugging only."
+  }
+ },
+ "debounce-light-change-ms": {
+  "he": {
+   "what": "«השהיית שינויים קלים (ms)» — ההגדרות המתקדמות — מנוע, מדידה, אבחון ומדיניות שינויים.",
+   "body": "ערך מספרי — הטווח החוקי 50–2000. ערכים מוצמדים אוטומטית לטווח; שדה מרוקן מבטל את השינוי ומשאיר את הערך הקודם. שינוי מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“Light changes debounce (ms)” — advanced settings — engine, measurement, diagnostics and change policy.",
+   "body": "A numeric value — legal range 50–2000. Values are clamped automatically; an emptied field cancels the change and keeps the previous value. Changes re-apply the layout per the change policy."
+  }
+ },
+ "underfill-threshold": {
+  "he": {
+   "what": "סף «עמוד דליל» באחוזים; 0 — כיבוי הבדיקה.",
+   "body": "עמוד שנגמר מוקדם מהסף מסומן כדליל בדוח — רמז לפסקה שנדחפה או לפרק שנפתח במקום הלא נכון. כלי בקרת איכות גלוי, לא תיקון אוטומטי."
+  },
+  "en": {
+   "what": "The “sparse page” threshold in percent; 0 — check off.",
+   "body": "A page ending above the threshold is flagged as sparse in the report — a hint at a pushed paragraph or a wrongly opened chapter. A visible quality gate, not an auto fix."
+  }
+ },
+ "apply-mode": {
+  "he": {
+   "what": "מתי שינוי הגדרה מיושם על התוצאה.",
+   "body": "«ידני» — רק לחיצת ⚡ מעמדת מחדש (מומלץ למסמכים גדולים); «חי-קל» — שינויים חזותיים (צבע/גודל תצוגה) נכנסים מיד; «חי-מלא» — כל שינוי מפעיל עימוד אוטומטי — נוח לניסויים, כבד לספרים שלמים."
+  },
+  "en": {
+   "what": "When a setting change is applied to the result.",
+   "body": "“Manual” — only the ⚡ button re-typesets (recommended for large documents); “Live-light” — visual changes (colors/zoom) apply at once; “Live-all” — every change auto-typesets — great for experimentation, heavy for whole books."
+  }
+ },
+ "ui-panels-default": {
+  "he": {
+   "what": "מצב המדורים של לוח ההגדרות בעלייה.",
+   "body": "«מקופלים» — כל המדורים סגורים (הפריסה נקייה, מתאים לטור הסמלים); «פתוחים» — המדורים פרוסים מיד בפתיחה."
+  },
+  "en": {
+   "what": "The state of the settings sections on startup.",
+   "body": "“Collapsed” — all sections closed (a clean panel, suits the icon rail); “Open” — sections expanded on opening."
+  }
+ },
+ "editor-startup": {
+  "he": {
+   "what": "במה ייפתח העורך בהפעלת התוכנה.",
+   "body": "«ריק» — מסמך חדש (ברירת המחדל); «מסמך לדוגמה» — טוען מסמך בדיקה קבוע ומעמד אותו מיד — נוח לבדיקת מראה והתקנה."
+  },
+  "en": {
+   "what": "What the editor opens with at app launch.",
+   "body": "“Empty” — a fresh document (the default); “Sample” — loads a fixed test document and typesets it immediately — handy for checking looks and setup."
+  }
+ },
+ "measure-impl": {
+  "he": {
+   "what": "«measure-impl» — ההגדרות המתקדמות — מנוע, מדידה, אבחון ומדיניות שינויים.",
+   "body": "בחירת ערך אחד מתוך 3 אפשרויות. כל האפשרויות ומשמעותן מפורטות להלן; האפשרות הפעילה מסומנת. ערך שאינו נתמך נופל בעדינות לברירת המחדל ומדווח ביומן."
+  },
+  "en": {
+   "what": "“Measurement implementation (internal)” — advanced settings — engine, measurement, diagnostics and change policy.",
+   "body": "Pick one of 3 options; every option and its meaning is listed below, with the active one marked. An unsupported value falls back gracefully to the default and is reported."
+  }
+ },
+ "pdf-crop-marks": {
+  "he": {
+   "what": "«pdf-crop-marks» — ההגדרות המתקדמות — מנוע, מדידה, אבחון ומדיניות שינויים.",
+   "body": "מתג הפעלה/כיבוי בתחום ההגדרות המתקדמות — מנוע, מדידה, אבחון ומדיניות שינויים: כשההגדרה פעילה המנוע מיישם את הסעיף, וכשהיא כבויה — מדלג עליו. ברירת המחדל מוצגת בשורת העובדות שלהלן; שינוי הערך מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“PDF crop marks (internal)” — advanced settings — engine, measurement, diagnostics and change policy.",
+   "body": "An on/off switch within advanced settings — engine, measurement, diagnostics and change policy: enabled — the engine applies the behavior; disabled — it is skipped. The default is listed in the facts row below; changing the value re-applies the layout per the change policy."
+  }
+ },
+ "export-bleed-mm": {
+  "he": {
+   "what": "«export-bleed-mm» — ההגדרות המתקדמות — מנוע, מדידה, אבחון ומדיניות שינויים.",
+   "body": "ערך מספרי — הטווח החוקי 0–6. ערכים מוצמדים אוטומטית לטווח; שדה מרוקן מבטל את השינוי ומשאיר את הערך הקודם. שינוי מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“Export bleed (mm) (internal)” — advanced settings — engine, measurement, diagnostics and change policy.",
+   "body": "A numeric value — legal range 0–6. Values are clamped automatically; an emptied field cancels the change and keeps the previous value. Changes re-apply the layout per the change policy."
+  }
+ },
+ "export-html-page-rules": {
+  "he": {
+   "what": "«export-html-page-rules» — הייצוא — הגדרות HTML, PDF ו-ZIP.",
+   "body": "מתג הפעלה/כיבוי בתחום הייצוא — הגדרות HTML, PDF ו-ZIP: כשההגדרה פעילה המנוע מיישם את הסעיף, וכשהיא כבויה — מדלג עליו. ברירת המחדל מוצגת בשורת העובדות שלהלן; שינוי הערך מפעיל עימוד מחדש לפי מדיניות השינויים."
+  },
+  "en": {
+   "what": "“Standalone HTML page rules (internal)” — export — HTML, PDF and ZIP settings.",
+   "body": "An on/off switch within export — HTML, PDF and ZIP settings: enabled — the engine applies the behavior; disabled — it is skipped. The default is listed in the facts row below; changing the value re-applies the layout per the change policy."
+  }
+ }
+};
+
+const OPT_HELP = {
+ "1": {
+  "he": "מילה ראשונה אחת.",
+  "en": "A single first word."
+ },
+ "2": {
+  "he": "שתי המילים הראשונות.",
+  "en": "The first two words."
+ },
+ "A4": {
+  "he": "210×297 מ״מ — התקן; ברירת המחדל של הפרויקט.",
+  "en": "210×297 mm — the standard; the project default."
+ },
+ "A5": {
+  "he": "148×210 מ״מ — ספר כיס; מוגדר כמגבלה בפרופיל IMUD.",
+  "en": "148×210 mm — pocket book; limited under the IMUD profile."
+ },
+ "16x16": {
+  "he": "ריבוע 16×16 ס״מ.",
+  "en": "16×16 cm square."
+ },
+ "custom": {
+  "he": "מותאם אישית — מקורות הסלוטים נקבעים ידנית להלן.",
+  "en": "Custom — slot sources are set manually below."
+ },
+ "17x24": {
+  "he": "170×240 מ״מ — A4 שהוקטן באופן אחיד (כולל הגופן) לפורמט ספר מסחרי; TrimBox 170×240.",
+  "en": "170×240 mm — A4 uniformly scaled down (font included) to a commercial book format; TrimBox 170×240."
+ },
+ "none": {
+  "he": "ללא — הרכיב אינו מוצג.",
+  "en": "None — the element is not drawn."
+ },
+ "thin": {
+  "he": "קו דק אחיד.",
+  "en": "A single thin line."
+ },
+ "dashed": {
+  "he": "קו מקווקו.",
+  "en": "A dashed line."
+ },
+ "double": {
+  "he": "קו כפול (שני קווים מקבילים).",
+  "en": "A double rule (two parallel lines)."
+ },
+ "hebrew": {
+  "he": "אותיות עבריות — א, ב, ג…",
+  "en": "Hebrew letters — Alef, Bet, Gimel…"
+ },
+ "decimal": {
+  "he": "ספרות 1, 2, 3…",
+  "en": "Arabic numerals 1, 2, 3…"
+ },
+ "daf-hebrew": {
+  "he": "מספור דף־עברי (א מול ב באותו הגיליון, כמסורת הש״ס).",
+  "en": "Talmudic leaf numbering (Alef/Bet share one folio, as in the Talmud)."
+ },
+ "gematria": {
+  "he": "גימטריה — אותיות בערך מספרי (דף קנ״א וכדומה).",
+  "en": "Gematria — letters as numeric values (page Kaf-Nun-Alef etc.)."
+ },
+ "geresh": {
+  "he": "צירוף גרש גרמי (״) אחרי המספר — אופן ספרדי.",
+  "en": "Gershayim (״) after the number — the Sephardic convention."
+ },
+ "circle": {
+  "he": "המספר בתוך עיגול.",
+  "en": "The number inside a circle."
+ },
+ "square": {
+  "he": "המספר בתוך ריבוע.",
+  "en": "The number inside a square."
+ },
+ "parenthesis": {
+  "he": "המספר בתוך סוגריים (12).",
+  "en": "The number in parentheses (12)."
+ },
+ "squares": {
+  "he": "המספר בין שני ריבועים קטנים.",
+  "en": "The number between two small squares."
+ },
+ "floral": {
+  "he": "מסגרת מעוטרת בתבנית פרחונית.",
+  "en": "A frame decorated with a floral pattern."
+ },
+ "diamond": {
+  "he": "שורת מעוינים.",
+  "en": "A row of diamonds."
+ },
+ "bottom-center": {
+  "he": "מרכז השוליים התחתונים.",
+  "en": "Bottom margin, centered."
+ },
+ "outer-left": {
+  "he": "בשוליים החיצוניים, מוכוון לצד שמאל של העמוד.",
+  "en": "Outer margin, anchored to the page’s left side."
+ },
+ "outer-right": {
+  "he": "בשוליים החיצוניים, מוכוון לצד ימין של העמוד.",
+  "en": "Outer margin, anchored to the page’s right side."
+ },
+ "outer": {
+  "he": "בשוליים החיצוניים (צד הנחתת אוטומטי לפי ימין/שמאל של הגיליון).",
+  "en": "Outer margin (side flips automatically with recto/verso)."
+ },
+ "top": {
+  "he": "בראש העמוד, במרכז.",
+  "en": "At the top of the page, centered."
+ },
+ "in-header": {
+  "he": "בתוך שורת הכותרת העליונה.",
+  "en": "Inside the running-head line."
+ },
+ "center": {
+  "he": "מרוכז.",
+  "en": "Centered."
+ },
+ "right": {
+  "he": "מיושר לימין (פתיחת שורה בעברית).",
+  "en": "Right-aligned (line opening in RTL text)."
+ },
+ "left": {
+  "he": "מיושר לשמאל.",
+  "en": "Left-aligned."
+ },
+ "stretch": {
+  "he": "מתיחה — השורה האחרונה נפרשת על רוחב הטור (כיישור מלא).",
+  "en": "Stretched — the last line spreads across the column (full justification)."
+ },
+ "mirror": {
+  "he": "יישור מראה — מותאם אוטומטית לצד העמוד (ימין/שמאל).",
+  "en": "Mirror — flips automatically with the page side."
+ },
+ "full-width": {
+  "he": "רוחב מלא — הכותרת פרוסה על פני כל הטורים, מעליהם.",
+  "en": "Full width — the heading spans all columns, above them."
+ },
+ "regular": {
+  "he": "עמוד טקסט רגיל.",
+  "en": "A regular text page."
+ },
+ "side-note": {
+  "he": "כותרת־צד — הכותרת מוצבת בטור הצדדי (כפרשנות).",
+  "en": "Side-note — the heading is placed in the side column (commentary style)."
+ },
+ "new-page": {
+  "he": "עמוד חדש — הכותרת פותחת עמוד חדש (עם שער משנה במידת הצורך).",
+  "en": "New page — the heading starts a fresh page (with a sub title page when needed)."
+ },
+ "sub-shaar": {
+  "he": "שער משנה — עמוד שער ייעודי לפני הפרק, בסגנון המקור.",
+  "en": "Sub title page — a dedicated gate page before the chapter, in the source style."
+ },
+ "drop": {
+  "he": "חלון פתיחה — המילה הראשונה מוגדלת ופורשת בראש הפסקה (כמליונית).",
+  "en": "Drop — the first word is enlarged and spans the paragraph opening."
+ },
+ "inline": {
+  "he": "בתוך הטקסט — ההערה מוצגת מיד אחרי הסמן (קונטרס).",
+  "en": "Inline — the note appears right after the marker (pamphlet style)."
+ },
+ "bold": {
+  "he": "הדגשה — המילה הראשונה מודגשת בלבד (1–2 מילים, יישור עליון).",
+  "en": "Bold — only the first word(s) are bolded (1–2 words, cap-aligned)."
+ },
+ "pyramid": {
+  "he": "עיטור מדורג בצורת פירמידה.",
+  "en": "A stepped pyramid-shaped ornament."
+ },
+ "lance": {
+  "he": "עיטור חנית מוארך.",
+  "en": "An elongated lance ornament."
+ },
+ "shoshanta": {
+  "he": "עיטור שושנת — פרח מסוגנן.",
+  "en": "A stylized rosette ornament."
+ },
+ "scroll": {
+  "he": "עיטור מגילה מסולסלת.",
+  "en": "A curled scroll ornament."
+ },
+ "image": {
+  "he": "תמונה — נכס גרפי קבוע.",
+  "en": "Image — a fixed graphic asset."
+ },
+ "above": {
+  "he": "העיטור מעל הסימן.",
+  "en": "The ornament above the siman."
+ },
+ "sides": {
+  "he": "עיטורים משני צידי הסימן.",
+  "en": "Ornaments on both sides of the siman."
+ },
+ "above-below": {
+  "he": "עיטור מעל ועיטור מתחת לסימן.",
+  "en": "An ornament above and below the siman."
+ },
+ "book-name": {
+  "he": "שם הספר (מהגדרות השער).",
+  "en": "The book title (from the title page settings)."
+ },
+ "book-name-rest": {
+  "he": "שם הספר — ההמשך (מילת ההמשך שלא בחצי הראשון).",
+  "en": "Book title — the remainder (not in the first half)."
+ },
+ "book-name-split": {
+  "he": "שם הספר מפוצל — חציו בכל צד של הספר.",
+  "en": "Book title split — half on each side of the spread."
+ },
+ "book-name-first-half": {
+  "he": "שם הספר — החצי הראשון (צד ימין של העמוד).",
+  "en": "Book title — first half (right side of the page)."
+ },
+ "book-name-second-half": {
+  "he": "שם הספר — החצי השני (צד שמאל של העמוד).",
+  "en": "Book title — second half (left side of the page)."
+ },
+ "h1": {
+  "he": "כותרת החלק (H1) האחרונה שלפני העמוד.",
+  "en": "The latest part heading (H1) before the page."
+ },
+ "h2": {
+  "he": "כותרת הפרק (H2) האחרונה שלפני העמוד.",
+  "en": "The latest chapter heading (H2) before the page."
+ },
+ "two-headings": {
+  "he": "תבנית שתי כותרות — ספר בצד אחד ופרק (H2) בצד שני.",
+  "en": "Two-headings preset — book on one side, chapter (H2) on the other."
+ },
+ "split-title": {
+  "he": "תבנית פיצול — שם הספר מפוצל בין צידי הספר, ופרק במרכז.",
+  "en": "Split preset — the book title split across sides, chapter in the center."
+ },
+ "gray": {
+  "he": "קו אפור עדין מתחת לכותרת.",
+  "en": "A subtle gray line under the head."
+ },
+ "black": {
+  "he": "קו שחור מלא מתחת לכותרת.",
+  "en": "A solid black line under the head."
+ },
+ "footnotes": {
+  "he": "הערות שוליים — בתחתית העמוד שבו הסמן מופיע.",
+  "en": "Footnotes — at the bottom of the page holding the marker."
+ },
+ "endnotes": {
+  "he": "הערות סיום — בסוף הספר (עמודי הערות ייעודיים).",
+  "en": "Endnotes — at the end of the book (dedicated note pages)."
+ },
+ "hebrew-geresh": {
+  "he": "אותיות עבריות בסוגריים (א).",
+  "en": "Hebrew letters in parentheses (Alef)."
+ },
+ "asterisk": {
+  "he": "כוכביות — *, **, ***…",
+  "en": "Asterisks — *, **, ***…"
+ },
+ "continuous": {
+  "he": "רציף — הערות זורמות ברצף בתחתית העמוד.",
+  "en": "Continuous — notes flow one after another at the bottom."
+ },
+ "page": {
+  "he": "איפוס בכל עמוד.",
+  "en": "Reset on every page."
+ },
+ "section": {
+  "he": "איפוס בכל פרק (H2).",
+  "en": "Reset on every chapter (H2)."
+ },
+ "part": {
+  "he": "איפוס בכל חלק (H1).",
+  "en": "Reset on every part (H1)."
+ },
+ "circles": {
+  "he": "שרשרת עיגולים קטנים.",
+  "en": "A chain of small circles."
+ },
+ "sparkle": {
+  "he": "קו ניצוצות מנצנץ.",
+  "en": "A sparkled line."
+ },
+ "star": {
+  "he": "קו כוכבים.",
+  "en": "A line of stars."
+ },
+ "symbols-circles": {
+  "he": "סמלים ועיגולים לסירוגין.",
+  "en": "Symbols alternating with circles."
+ },
+ "symbols-diamonds": {
+  "he": "סמלים ומעוינים לסירוגין.",
+  "en": "Symbols alternating with diamonds."
+ },
+ "block": {
+  "he": "בלוק — סרגל ההערות בלוק אחיד מתחת לטקסט.",
+  "en": "Block — the note bar is one uniform block under the text."
+ },
+ "body-first": {
+  "he": "גוף תחילה — המנוע מציב את גוף העמוד ואז את סרגל ההערות (מדויק יותר).",
+  "en": "Body-first — the engine places the body, then the note bar (more accurate)."
+ },
+ "legacy": {
+  "he": "מנגנון ישן — סדר ההצבה של המקור (לתאימות לאחור).",
+  "en": "Legacy — the source placement order (for backward compatibility)."
+ },
+ "split": {
+  "he": "פיצול — הערה ארוכה נחצית בין עמודים.",
+  "en": "Split — a long note is divided across pages."
+ },
+ "move-whole": {
+  "he": "העברה שלמה — הערה ארוכה עוברת כולה לעמוד הבא.",
+  "en": "Move whole — a long note moves entirely to the next page."
+ },
+ "reject-to-body": {
+  "he": "דחייה לגוף — הערה שאינה נכנסת חוזרת לטקסט הראשי (מצב קונטרס).",
+  "en": "Reject to body — a note that does not fit returns to the main text (pamphlet mode)."
+ },
+ "balance": {
+  "he": "איזון — הטורים בעמוד האחרון של הפרק מתמלאים בגובה שווה.",
+  "en": "Balance — the last page’s columns are equalized in height."
+ },
+ "natural": {
+  "he": "טבעי — הטורים נגמרים כמו שהם, בלי איזון.",
+  "en": "Natural — columns end as-is, without balancing."
+ },
+ "relaxed": {
+  "he": "מקלה — מותרות אלמנות/יתומים כדי לשמר זרימה.",
+  "en": "Relaxed — widows/orphans allowed to keep the flow."
+ },
+ "normal": {
+  "he": "רגילה — המניעה הסטנדרטית (מונעת שורה בודדת בקצה).",
+  "en": "Normal — the standard prevention (no lone line at an edge)."
+ },
+ "strict": {
+  "he": "מחמירה — אוכפת זוגות שורות לפחות בקצוות העמוד.",
+  "en": "Strict — enforces at least pairs of lines at page edges."
+ },
+ "current": {
+  "he": "טווחים נוכחיים — המדיניות שנקבעה בשאלון הזה (AQ).",
+  "en": "Current ranges — the policy set in this questionnaire (AQ)."
+ },
+ "spec-85-120": {
+  "he": "מפרט 85–120% — טווח יישור מחמיר (85% עד 120% מרוחב המילה).",
+  "en": "Spec 85–120% — a strict justification range."
+ },
+ "sign": {
+  "he": "סימן — העיטור מלווה את סימן הפרק בלבד.",
+  "en": "Sign — the ornament accompanies the chapter sign only."
+ },
+ "title": {
+  "he": "כותרת — העיטור מלווה את כותרת H2 בלבד.",
+  "en": "Title — the ornament accompanies the H2 title only."
+ },
+ "both": {
+  "he": "סימן וכותרת — העיטור מלווה את שניהם.",
+  "en": "Both — the ornament accompanies the sign and the title."
+ },
+ "preface-open": {
+  "he": "עמוד פתיחת ההקדמה (H0).",
+  "en": "The foreword (H0) opening page."
+ },
+ "sign-open": {
+  "he": "עמוד פתיחת פרק (H2).",
+  "en": "A chapter (H2) opening page."
+ },
+ "color": {
+  "he": "צבע אחיד (נבחר להלן).",
+  "en": "A solid color (chosen below)."
+ },
+ "texture": {
+  "he": "טקסטורה — נכס מרקם חוזר.",
+  "en": "Texture — a repeating texture asset."
+ },
+ "off": {
+  "he": "כבוי — אין תיעוד מסלול.",
+  "en": "Off — no tracing."
+ },
+ "minimal": {
+  "he": "מזערי — אבני דרך בלבד.",
+  "en": "Minimal — milestones only."
+ },
+ "standard": {
+  "he": "רגיל — שלבי העימוד המרכזיים.",
+  "en": "Standard — the main layout stages."
+ },
+ "full": {
+  "he": "מלא — כל שלב וכל החלטה (קבצים גדולים).",
+  "en": "Full — every stage and decision (large logs)."
+ },
+ "manual": {
+  "he": "ידני — עימוד רק בלחיצת ⚡ (הברירה הבטוחה).",
+  "en": "Manual — re-typeset only via the ⚡ button (the safe default)."
+ },
+ "live-light": {
+  "he": "חי-קל — שינויים קלים (צבע וכדומה) מיושמים מיד ללא עימוד מלא.",
+  "en": "Live-light — light changes (colors etc.) apply immediately without a full re-typeset."
+ },
+ "live-all": {
+  "he": "חי-מלא — כל שינוי מפעיל עימוד אוטומטי (כבד במסמכים גדולים).",
+  "en": "Live-all — every change triggers automatic re-typesetting (heavy on large documents)."
+ },
+ "collapsed": {
+  "he": "מקופלים — המדורים סגורים בעלייה.",
+  "en": "Collapsed — sections closed on startup."
+ },
+ "open": {
+  "he": "פתוחים — המדורים פרוסים בעלייה.",
+  "en": "Open — sections expanded on startup."
+ },
+ "empty": {
+  "he": "ריק — העורך נפתח ריק.",
+  "en": "Empty — the editor opens empty."
+ },
+ "sample": {
+  "he": "מסמך לדוגמה — נטען ומתעמד מיד בעלייה.",
+  "en": "Sample — a test document loads and typesets at startup."
+ },
+ "table": {
+  "he": "טבלאות מכוילות — מדידה לפי טבלת רוחבים (מהיר, קירוב).",
+  "en": "Tables — measurement via width tables (fast, approximate)."
+ },
+ "font-metrics": {
+  "he": "מדדי גופן — מדידה מטבלאות הגופן עצמו.",
+  "en": "Font metrics — measurement from the font’s own tables."
+ },
+ "shaped": {
+  "he": "מעוצב — מדידת HarfBuzz מלאה (מדויקת ביותר, כולל קירנינג וניקוד).",
+  "en": "Shaped — full HarfBuzz measurement (most accurate, incl. kerning and niqqud)."
+ },
+ "column": {
+  "he": "לפי הטור — יישור כלפי טור ההערות.",
+  "en": "Column — aligned toward the notes column."
+ },
+ "page-num": {
+  "he": "מספר העמוד הנוכחי.",
+  "en": "The current page number."
+ },
+ "first-word": {
+  "he": "המילה הראשונה של הפרק (H2) הנוכחי.",
+  "en": "The first word of the current chapter (H2)."
+ },
+ "last-word": {
+  "he": "המילה האחרונה של הפרק (H2) הנוכחי.",
+  "en": "The last word of the current chapter (H2)."
+ },
+ "first-last-words": {
+  "he": "המילה הראשונה והאחרונה של הפרק (בסגנון «מ־עד»).",
+  "en": "The first and last words of the chapter (an “from…to” style)."
+ }
+};
+
+const EN_LABELS = {
+ "page-size": "Page size",
+ "grid-col-width-pct": "Column width (%)",
+ "grid-margin-side-pct": "Side margins (%)",
+ "grid-gutter-pct": "Gutter between columns (%)",
+ "grid-block-gap-pct": "Gap between blocks (%)",
+ "margin-top-px": "Top margins (px)",
+ "margin-bottom-px": "Bottom margins (px)",
+ "binding-offset-px": "Binding offset (px)",
+ "h2-top-offset": "H2 top offset (px)",
+ "column-divider-style": "Column divider style",
+ "page-num-format": "Page numbering format",
+ "gematria-geresh": "Geresh in gematria numbering (folio & note markers)",
+ "page-num-frame": "Page number frame",
+ "page-num-position": "Page number position",
+ "page-num-initial-value": "Numbering initial value",
+ "page-num-font": "Page number font (empty = body)",
+ "page-num-size-pt": "Page number size (pt)",
+ "page-num-color": "Page number color",
+ "page-num-start-idx": "Folio display start page (internal)",
+ "count-shaar-pages": "Main title page — counted in numbering",
+ "count-shaar-back-pages": "Back title page — counted in numbering",
+ "count-shaar-sub-pages": "Sub title page — counted in numbering",
+ "count-toc-pages": "Table of contents — counted in numbering",
+ "count-blank-pages": "Blank pages — counted in numbering",
+ "show-folio-shaar-main": "Main title page — show folio (when counted)",
+ "show-folio-shaar-back": "Back title page — show folio (when counted)",
+ "show-folio-shaar-sub": "Sub title page — show folio (when counted)",
+ "show-folio-blank": "Blank pages — show folio (when counted)",
+ "odd-start-h0": "Foreword (H0) — start on an odd page",
+ "odd-start-h1": "Part / sub title page (H1) — start on an odd page",
+ "odd-start-h2": "H2 — start on an odd page",
+ "odd-start-toc": "Table of contents — start on an odd page",
+ "count-endnote-pages": "Count endnote pages in numbering",
+ "body-font": "Body text font",
+ "body-color": "Body text color",
+ "body-font-size-pt": "Body text size (pt)",
+ "body-line-height": "Line height (ratio)",
+ "paren-style-scale": "Parentheses scale",
+ "paren-font": "Parenthesized text font (empty = body)",
+ "first-word-mode": "First word mode",
+ "first-word-length": "First word length (words)",
+ "first-word-threshold-lines": "Minimum paragraph lines for a window",
+ "first-word-align-cap-top": "Align first word cap to body baseline",
+ "first-word-size-em": "First word size (em)",
+ "first-word-font": "First word font",
+ "first-word-color": "First word color",
+ "dh-auto-detect": "Auto-detect the opening quote (dibur hamatchil)",
+ "dh-font": "Opening quote font",
+ "dh-color": "Opening quote color",
+ "heading-0-body-font": "Foreword body font",
+ "heading-0-body-size-pt": "Foreword body size (pt)",
+ "endnote-title-font": "Endnote pages title font",
+ "body-last-line-align": "Last line alignment in a paragraph",
+ "heading-0-mode": "Heading 0 — mode",
+ "heading-0-font": "Heading 0 — font",
+ "heading-0-color": "Heading 0 — color",
+ "heading-0-size-pt": "Heading 0 — size (pt)",
+ "heading-1-mode": "Heading 1 — mode",
+ "heading-1-font": "Heading 1 — font",
+ "heading-1-size-pt": "Heading 1 — size (pt)",
+ "heading-2-mode": "Heading 2 — mode",
+ "heading-2-font": "Heading 2 — font",
+ "heading-2-color": "Heading 2 — color",
+ "heading-2-size-pt": "Heading 2 — size (pt)",
+ "heading-3-mode": "Heading 3 — mode",
+ "heading-3-font": "Heading 3 — font",
+ "heading-3-color": "Heading 3 — color",
+ "heading-3-size-pt": "Heading 3 — size (pt)",
+ "heading-4-mode": "Heading 4 — mode",
+ "heading-4-font": "Heading 4 — font",
+ "heading-4-color": "Heading 4 — color",
+ "heading-4-size-pt": "Heading 4 — size (pt)",
+ "heading-5-mode": "Heading 5 — mode",
+ "heading-5-font": "Heading 5 — font",
+ "heading-5-color": "Heading 5 — color",
+ "heading-5-size-pt": "Heading 5 — size (pt)",
+ "heading-6-mode": "Heading 6 — mode",
+ "heading-6-font": "Heading 6 — font",
+ "heading-6-color": "Heading 6 — color",
+ "heading-6-size-pt": "Heading 6 — size (pt)",
+ "heading-7-mode": "Heading 7 — mode",
+ "heading-7-font": "Heading 7 — font",
+ "heading-7-color": "Heading 7 — color",
+ "heading-7-size-pt": "Heading 7 — size (pt)",
+ "siman-enabled": "Automatic “Siman” above every H2",
+ "siman-reset-on-part": "“Siman” — reset the counter each part",
+ "siman-font": "“Siman” — font",
+ "siman-orn-kind": "“Siman” — separate ornament (none = no ornament)",
+ "siman-orn-position": "“Siman” — ornament position",
+ "siman-size-pt": "“Siman” — size (pt)",
+ "header-enabled": "Running heads enabled",
+ "header-recto-right-source": "Recto page — right slot source",
+ "header-recto-center-source": "Recto page — center slot source",
+ "header-recto-left-source": "Recto page — left slot source",
+ "header-verso-right-source": "Verso page — right slot source",
+ "header-verso-center-source": "Verso page — center slot source",
+ "header-verso-left-source": "Verso page — left slot source",
+ "header-verso-same-as-recto": "Verso head identical to recto",
+ "header-preset": "Running heads preset",
+ "split-book-title": "Split book title across pages (half on each side)",
+ "header-separator-line": "Separator line under the running head",
+ "header-opening-dedicated": "Dedicated head for opening pages",
+ "header-opening-right-source": "Opening pages — right slot source",
+ "header-opening-center-source": "Opening pages — center slot source",
+ "header-opening-left-source": "Opening pages — left slot source",
+ "header-recto-right-align": "Recto page — right slot — alignment",
+ "header-recto-right-width-pct": "Recto page — right slot — width (%)",
+ "header-recto-right-font": "Recto page — right slot — font",
+ "header-recto-right-color": "Recto page — right slot — color",
+ "header-recto-right-size-pt": "Recto page — right slot — size (pt)",
+ "header-recto-right-custom-text": "Recto page — right slot — custom text",
+ "header-recto-center-align": "Recto page — center slot — alignment",
+ "header-recto-center-width-pct": "Recto page — center slot — width (%)",
+ "header-recto-center-font": "Recto page — center slot — font",
+ "header-recto-center-color": "Recto page — center slot — color",
+ "header-recto-center-size-pt": "Recto page — center slot — size (pt)",
+ "header-recto-center-custom-text": "Recto page — center slot — custom text",
+ "header-recto-left-align": "Recto page — left slot — alignment",
+ "header-recto-left-width-pct": "Recto page — left slot — width (%)",
+ "header-recto-left-font": "Recto page — left slot — font",
+ "header-recto-left-color": "Recto page — left slot — color",
+ "header-recto-left-size-pt": "Recto page — left slot — size (pt)",
+ "header-recto-left-custom-text": "Recto page — left slot — custom text",
+ "header-verso-right-align": "Verso page — right slot — alignment",
+ "header-verso-right-width-pct": "Verso page — right slot — width (%)",
+ "header-verso-right-font": "Verso page — right slot — font",
+ "header-verso-right-color": "Verso page — right slot — color",
+ "header-verso-right-size-pt": "Verso page — right slot — size (pt)",
+ "header-verso-right-custom-text": "Verso page — right slot — custom text",
+ "header-verso-center-align": "Verso page — center slot — alignment",
+ "header-verso-center-width-pct": "Verso page — center slot — width (%)",
+ "header-verso-center-font": "Verso page — center slot — font",
+ "header-verso-center-color": "Verso page — center slot — color",
+ "header-verso-center-size-pt": "Verso page — center slot — size (pt)",
+ "header-verso-center-custom-text": "Verso page — center slot — custom text",
+ "header-verso-left-align": "Verso page — left slot — alignment",
+ "header-verso-left-width-pct": "Verso page — left slot — width (%)",
+ "header-verso-left-font": "Verso page — left slot — font",
+ "header-verso-left-color": "Verso page — left slot — color",
+ "header-verso-left-size-pt": "Verso page — left slot — size (pt)",
+ "header-verso-left-custom-text": "Verso page — left slot — custom text",
+ "note-placement-mode": "Note placement mode",
+ "footnotes-enabled": "Footnotes enabled",
+ "footnote-marker-style": "Note marker style",
+ "footnote-marker-superscript": "Marker in body — superscript",
+ "footnote-marker-body-size-pt": "Marker size in body (pt)",
+ "footnote-marker-list-size-pt": "Marker size in list (pt; 0 = as note body)",
+ "footnote-reset-policy": "Note counter reset policy",
+ "footnote-columns": "Footnote columns",
+ "footnote-body-size-pt": "Footnote body size (pt)",
+ "footnote-separator-rule": "Footnote bar separator rule",
+ "pdf-note-links": "Marker ↔ note links in PDF",
+ "fn-layout-mode": "Notes layout mode (block / continuous)",
+ "footnote-run-on": "Run-on notes — next note continues the previous",
+ "fn-placement-mode": "Notes placement mechanism (body-first / legacy)",
+ "endnote-title-text": "Endnote pages title",
+ "endnote-columns": "Endnote columns",
+ "f-note-body-font": "Footnote body font",
+ "s-note-body-font": "Side-note body font",
+ "side-note-align": "Side-note headings alignment",
+ "f-note-body-color": "Footnote body color",
+ "s-note-body-color": "Side-note body color",
+ "fn-bar-max-height-px": "Footnote bar max height (px)",
+ "long-footnote-policy": "Long note policy",
+ "prevent-widows-top": "Prevent widows at top of page",
+ "prevent-widows-bottom": "Prevent widows at bottom of page",
+ "prevent-orphans-top": "Prevent orphans at top of page",
+ "prevent-orphans-bottom": "Prevent orphans at bottom of page",
+ "widow-strictness": "Widow/orphan strictness",
+ "runt-min-width-pct": "Minimum width for a runt line (%)",
+ "balance-chapter-end": "Chapter-end balancing",
+ "allow-terminal-residual-fallback": "Terminal residual allowed as fallback",
+ "imbalance-max-delta-px": "Column imbalance threshold (px)",
+ "aq-enabled": "Automatic quality (AQ) enabled",
+ "balance-profile": "Balancing ranges profile (AQ)",
+ "aq-word-spacing-min": "AQ — minimum word spacing",
+ "aq-word-spacing-max": "AQ — maximum word spacing",
+ "aq-stretch-to-bottom": "AQ — stretch to bottom",
+ "aq-compress-first": "AQ — compress before stretching",
+ "h2-orn-scope": "H2 ornament scope",
+ "h2-orn-top": "H2 top ornament",
+ "h2-orn-bottom": "H2 bottom ornament",
+ "h2-orn-side": "H2 side ornament",
+ "h2-orn-fit-to-text": "Fit H2 ornament to text",
+ "h3-side-orn": "H3 side ornaments",
+ "h3-side-orn-height-em": "H3 side ornament height (em)",
+ "chapter-end-ornament": "Chapter-end ornament",
+ "chapter-end-ornament-w-em": "Chapter-end ornament width (em)",
+ "chapter-end-ornament-h-em": "Chapter-end ornament height (em)",
+ "heading-dividers-h3-h6": "H3–H6 heading dividers",
+ "shaar-main-divider": "Main title page divider line",
+ "shaar-sub-divider": "Sub title page divider line",
+ "toc-general-enabled": "General table of contents enabled",
+ "toc-detail-enabled": "Detailed table of contents enabled",
+ "general-toc-count-numbering": "Count TOC lines in general numbering",
+ "detailed-toc-count-numbering": "Count TOC lines in detailed numbering",
+ "general-toc-show-numbering": "Show folio on general TOC pages",
+ "toc-count-row-numbers": "TOC row numbers (internal)",
+ "detailed-toc-show-numbering": "Show folio on detailed TOC pages",
+ "toc-level-1-show": "TOC level 1 — show",
+ "toc-level-1-inline": "TOC level 1 — inline entry (dotted line)",
+ "toc-general-level-1-size-pt": "General TOC — level 1 — line size (pt)",
+ "toc-general-level-1-font": "General TOC — level 1 — line font (empty = heading font)",
+ "toc-level-2-show": "TOC level 2 — show",
+ "toc-level-2-inline": "TOC level 2 — inline entry (dotted line)",
+ "toc-general-level-2-size-pt": "General TOC — level 2 — line size (pt)",
+ "toc-detail-level-2-size-pt": "Detailed TOC — level 2 — line size (pt)",
+ "toc-general-level-2-font": "General TOC — level 2 — line font (empty = heading font)",
+ "toc-detail-level-2-font": "Detailed TOC — level 2 — line font (empty = heading font)",
+ "toc-level-3-show": "TOC level 3 — show",
+ "toc-level-3-inline": "TOC level 3 — inline entry (dotted line)",
+ "toc-general-level-3-size-pt": "General TOC — level 3 — line size (pt)",
+ "toc-detail-level-3-size-pt": "Detailed TOC — level 3 — line size (pt)",
+ "toc-general-level-3-font": "General TOC — level 3 — line font (empty = heading font)",
+ "toc-detail-level-3-font": "Detailed TOC — level 3 — line font (empty = heading font)",
+ "toc-level-4-show": "TOC level 4 — show",
+ "toc-level-4-inline": "TOC level 4 — inline entry (dotted line)",
+ "toc-general-level-4-size-pt": "General TOC — level 4 — line size (pt)",
+ "toc-detail-level-4-size-pt": "Detailed TOC — level 4 — line size (pt)",
+ "toc-general-level-4-font": "General TOC — level 4 — line font (empty = heading font)",
+ "toc-detail-level-4-font": "Detailed TOC — level 4 — line font (empty = heading font)",
+ "toc-level-5-show": "TOC level 5 — show",
+ "toc-level-5-inline": "TOC level 5 — inline entry (dotted line)",
+ "toc-general-level-5-size-pt": "General TOC — level 5 — line size (pt)",
+ "toc-detail-level-5-size-pt": "Detailed TOC — level 5 — line size (pt)",
+ "toc-general-level-5-font": "General TOC — level 5 — line font (empty = heading font)",
+ "toc-detail-level-5-font": "Detailed TOC — level 5 — line font (empty = heading font)",
+ "toc-level-6-show": "TOC level 6 — show",
+ "toc-level-6-inline": "TOC level 6 — inline entry (dotted line)",
+ "toc-general-level-6-size-pt": "General TOC — level 6 — line size (pt)",
+ "toc-detail-level-6-size-pt": "Detailed TOC — level 6 — line size (pt)",
+ "toc-general-level-6-font": "General TOC — level 6 — line font (empty = heading font)",
+ "toc-detail-level-6-font": "Detailed TOC — level 6 — line font (empty = heading font)",
+ "toc-title-font": "TOC title font (empty = as H2)",
+ "toc-title-size-pt": "TOC title size (pt)",
+ "background-color": "Page background color",
+ "background-opacity": "Background opacity",
+ "theme-set-id": "Active theme set",
+ "imud-theme-set": "Boot title-page set (number; 0 = none)",
+ "shaar-main-image": "Main title page image",
+ "shaar-sub-image": "Sub title page image",
+ "shaar-back-enabled": "Back title page enabled",
+ "background-page-type": "Page class for the background",
+ "background-image": "Background image",
+ "background-texture": "Background texture",
+ "background-inset-mm": "Background inset from margins (mm)",
+ "page-bg-regular-mode": "Text page background — mode",
+ "page-bg-regular-color": "Text page background — color",
+ "page-bg-regular-image": "Text page background — asset (image/texture)",
+ "page-bg-regular-opacity": "Text page background — opacity %",
+ "page-bg-toc-first-mode": "TOC background — first page — mode",
+ "page-bg-toc-first-color": "TOC background — first page — color",
+ "page-bg-toc-first-image": "TOC background — first page — asset",
+ "page-bg-toc-first-opacity": "TOC background — first page — opacity %",
+ "page-bg-toc-last-mode": "TOC background — last page — mode",
+ "page-bg-toc-last-color": "TOC background — last page — color",
+ "page-bg-toc-last-image": "TOC background — last page — asset",
+ "page-bg-toc-last-opacity": "TOC background — last page — opacity %",
+ "page-bg-toc-regular-mode": "TOC background — regular pages — mode",
+ "page-bg-toc-regular-color": "TOC background — regular pages — color",
+ "page-bg-toc-regular-image": "TOC background — regular pages — asset",
+ "page-bg-toc-regular-opacity": "TOC background — regular pages — opacity %",
+ "page-bg-h0-open-mode": "H0 foreword opening — background mode",
+ "page-bg-h0-open-color": "H0 foreword opening — background color",
+ "page-bg-h0-open-image": "H0 foreword opening — background asset",
+ "page-bg-h0-open-opacity": "H0 foreword opening — opacity %",
+ "page-bg-h2-open-mode": "H2 opening — background mode",
+ "page-bg-h2-open-color": "H2 opening — background color",
+ "page-bg-h2-open-image": "H2 opening — background asset",
+ "page-bg-h2-open-opacity": "H2 opening — opacity %",
+ "imud-shaar-main": "Main title page design (IMUD library)",
+ "imud-shaar-sub": "Sub title page design (IMUD library)",
+ "imud-shaar-back": "Back title page design (IMUD library)",
+ "imud-orn-top": "H2 top ornament (IMUD)",
+ "imud-orn-bottom": "H2 bottom ornament (IMUD)",
+ "imud-orn-side": "Side ornament (IMUD)",
+ "imud-chapter-end": "Chapter-end ornament (IMUD)",
+ "imud-book-title": "Book title on the title page (override)",
+ "imud-book-subtitle": "Book subtitle on the title page",
+ "imud-book-back-copyright": "Back title page — copyright text",
+ "imud-book-back-publishing": "Back title page — publisher line",
+ "imud-book-back-contact": "Back title page — contact details",
+ "imud-book-back-extra": "Back title page — free text",
+ "shaar-main-enabled": "Main title page enabled (as in source)",
+ "shaar-sub-enabled": "Sub title page for every part (as in source)",
+ "enable-shaar-box-editor": "Title box editor in preview (drag)",
+ "shaar-box-positions": "Title box positions (JSON — in-preview editor)",
+ "shaar-title-font": "Title page — book title font",
+ "shaar-title-color": "Title page — book title color",
+ "shaar-title-size-pt": "Title page — book title size (pt)",
+ "shaar-subtitle-font": "Title page — subtitle font",
+ "shaar-subtitle-color": "Title page — subtitle color",
+ "shaar-subtitle-size-pt": "Title page — subtitle size (pt)",
+ "shaar-desc-font": "Title page — description font",
+ "shaar-desc-color": "Title page — description color",
+ "shaar-desc-size-pt": "Title page — description size (pt)",
+ "shaar-sections-font": "Title page — edition details font",
+ "shaar-sections-color": "Title page — edition details color",
+ "shaar-sections-size-pt": "Title page — edition details size (pt)",
+ "shaar-author-font": "Title page — author name font",
+ "shaar-author-color": "Title page — author name color",
+ "shaar-author-size-pt": "Title page — author name size (pt)",
+ "shaar-year-font": "Title page — place & year font",
+ "shaar-year-color": "Title page — place & year color",
+ "shaar-year-size-pt": "Title page — place & year size (pt)",
+ "shaar-back-text-font": "Back title page — text font",
+ "shaar-back-text-color": "Back title page — text color",
+ "imud-book-desc": "Description (title page — detailed subject)",
+ "imud-book-sections": "Edition details (title page)",
+ "imud-book-author": "Author name (title page)",
+ "imud-book-year": "Place and year of publication (title page)",
+ "shaar-back-text": "Back title page text (copyright notice)",
+ "en-line-prefix": "Endnote line prefix (empty = disabled)",
+ "fn-delim-open": "Footnote opening delimiter",
+ "fn-delim-close": "Footnote closing delimiter",
+ "trace-verbosity": "Trace logging level",
+ "diagnostics-enabled": "Diagnostics enabled",
+ "audit-stage-snapshots": "Stage snapshots at checkpoints (causal diagnostics)",
+ "offline-guard": "Offline guard (exit 7)",
+ "debounce-light-change-ms": "Light changes debounce (ms)",
+ "underfill-threshold": "Sparse page threshold (%) — 0 = off",
+ "apply-mode": "Change application mode (live typesetting)",
+ "ui-panels-default": "Settings panels on startup (collapsed / open)",
+ "editor-startup": "Editor startup (empty / sample document)",
+ "measure-impl": "Measurement implementation (internal)",
+ "pdf-crop-marks": "PDF crop marks (internal)",
+ "export-bleed-mm": "Export bleed (mm) (internal)",
+ "export-html-page-rules": "Standalone HTML page rules (internal)"
+};
+
+module.exports = { HELP, OPT_HELP, EN_LABELS };
+
+};
 __modules["src/ui/extensions-panel.js"] = function (require, module, exports) {
 // src/ui/extensions-panel.js — סקציית הרחבות מסמך (S11.1-1, §8.3 import/export/share)
 'use strict';
 
+const i18n = require('./i18n'); // **D-193:** תרגום ממשק
 /**
  * פאנל הרחבות ברמת המסמך (מנותק מ־12 פאנלי הרישום — אלו נכסי מסמך, לא הגדרות מנוע).
  * ייבוא חבילה (JSON) / ייצוא / שיתוף — כולל הצגת שגיאות האימות העבריות של המנוע.
@@ -12734,16 +18111,16 @@ const { createUiIcon } = require('./appearance-manager');
 function buildExtensionsPanel(doc, opts) {
   const root = doc.createElement('section');
   root.className = 'extensions-panel';
-  root.setAttribute('aria-label', 'הרחבות מסמך — סגנונות מותאמים, עמודים ותמונות');
+  root.setAttribute('aria-label', i18n.t('הרחבות מסמך — סגנונות מותאמים, עמודים ותמונות'));
 
   const title = doc.createElement('h3');
   title.className = 'extensions-title';
-  title.textContent = 'הרחבות מסמך (סגנונות מותאמים · עמודים · תמונות)';
+  title.textContent = i18n.t('הרחבות מסמך (סגנונות מותאמים · עמודים · תמונות)');
   root.appendChild(title);
 
   const desc = doc.createElement('p');
   desc.className = 'extensions-desc';
-  desc.textContent = 'חבילת JSON: סגנונות טקסט מותאמים (טריגר, מצב פריסה, מונה, עיטורים מקושרים), עמודים מותאמים ותמונות מוטמעות. שינוי הרחבות דורש ⚡ — אין עימוד אוטומטי.';
+  desc.textContent = i18n.t('חבילת JSON: סגנונות טקסט מותאמים (טריגר, מצב פריסה, מונה, עיטורים מקושרים), עמודים מותאמים ותמונות מוטמעות. שינוי הרחבות דורש ⚡ — אין עימוד אוטומטי.');
   root.appendChild(desc);
 
   // ---- סרגל פעולות ----
@@ -12751,23 +18128,23 @@ function buildExtensionsPanel(doc, opts) {
   bar.className = 'extensions-bar';
   const btnImport = doc.createElement('button');
   btnImport.type = 'button'; btnImport.className = 'btn btn--icon-label';
-  btnImport.appendChild(createUiIcon(doc, 'import', 14)); btnImport.appendChild(doc.createTextNode(' ייבוא חבילה'));
-  btnImport.setAttribute('aria-label', 'ייבוא חבילת הרחבות מקובץ JSON');
+  btnImport.appendChild(createUiIcon(doc, 'import', 14)); btnImport.appendChild(doc.createTextNode(i18n.t(' ייבוא חבילה')));
+  btnImport.setAttribute('aria-label', i18n.t('ייבוא חבילת הרחבות מקובץ JSON'));
   btnImport.addEventListener('click', () => opts.onRequestImport && opts.onRequestImport());
   const btnExport = doc.createElement('button');
   btnExport.type = 'button'; btnExport.className = 'btn btn--icon-label';
-  btnExport.appendChild(createUiIcon(doc, 'exportAll', 14)); btnExport.appendChild(doc.createTextNode(' ייצוא חבילה'));
-  btnExport.setAttribute('aria-label', 'ייצוא חבילת ההרחבות הפעילה');
+  btnExport.appendChild(createUiIcon(doc, 'exportAll', 14)); btnExport.appendChild(doc.createTextNode(i18n.t(' ייצוא חבילה')));
+  btnExport.setAttribute('aria-label', i18n.t('ייצוא חבילת ההרחבות הפעילה'));
   btnExport.addEventListener('click', () => opts.onExport && opts.onExport());
   const btnShare = doc.createElement('button');
   btnShare.type = 'button'; btnShare.className = 'btn btn--ghost btn--icon-label';
-  btnShare.appendChild(createUiIcon(doc, 'link', 14)); btnShare.appendChild(doc.createTextNode(' תקציר לשיתוף'));
-  btnShare.setAttribute('aria-label', 'תקציר קריא של החבילה הפעילה');
+  btnShare.appendChild(createUiIcon(doc, 'link', 14)); btnShare.appendChild(doc.createTextNode(i18n.t(' תקציר לשיתוף')));
+  btnShare.setAttribute('aria-label', i18n.t('תקציר קריא של החבילה הפעילה'));
   btnShare.addEventListener('click', () => opts.onShare && opts.onShare());
   const btnClear = doc.createElement('button');
   btnClear.type = 'button'; btnClear.className = 'btn btn--ghost btn--icon-label';
-  btnClear.appendChild(createUiIcon(doc, 'trash', 14)); btnClear.appendChild(doc.createTextNode(' נקה הרחבות'));
-  btnClear.addEventListener('click', () => setBundle(null, 'ההרחבות הוסרו. עימוד מחדש דורש ⚡.'));
+  btnClear.appendChild(createUiIcon(doc, 'trash', 14)); btnClear.appendChild(doc.createTextNode(i18n.t(' נקה הרחבות')));
+  btnClear.addEventListener('click', () => setBundle(null, i18n.t('ההרחבות הוסרו. עימוד מחדש דורש ⚡.')));
   bar.appendChild(btnImport); bar.appendChild(btnExport); bar.appendChild(btnShare); bar.appendChild(btnClear);
   root.appendChild(bar);
 
@@ -12809,22 +18186,22 @@ function buildExtensionsPanel(doc, opts) {
     if (bundle) {
       const head = doc.createElement('div');
       head.className = 'extensions-active-head';
-      head.textContent = `פעיל: ${bundle.styles.length} סגנונות · ${bundle.pages.length} עמודים · ${bundle.images.length} תמונות`;
+      head.textContent = i18n.tF('פעיל: {bundle.styles.length} סגנונות · {bundle.pages.length} עמודים · {bundle.images.length} תמונות', { 'bundle.styles.length': bundle.styles.length, 'bundle.pages.length': bundle.pages.length, 'bundle.images.length': bundle.images.length });
       active.appendChild(head);
       for (const st of bundle.styles) {
         const row = doc.createElement('div');
         row.className = 'extensions-style-row';
         const modeHe = {
-          'regular': 'רגיל', 'full-width': 'רוחב מלא', 'side-note': 'הערת צד',
-          'footnote': 'הערת שוליים', 'endnote': 'הערת סיום', 'new-location': 'מיקום חדש'
+          'regular': i18n.t('רגיל'), 'full-width': i18n.t('רוחב מלא'), 'side-note': i18n.t('הערת צד'),
+          'footnote': i18n.t('הערת שוליים'), 'endnote': i18n.t('הערת סיום'), 'new-location': i18n.t('מיקום חדש')
         }[st.layoutMode] || st.layoutMode;
-        row.textContent = `«${st.name}» — ${modeHe}${st.counter && st.counter.enabled ? ' · מונה' : ''}${st.linkedOrnaments ? ' · עיטורים' : ''}`;
+        row.textContent = i18n.tF('«{name}» — {mode}{counter}{ornaments}', { name: st.name, mode: modeHe, counter: st.counter && st.counter.enabled ? i18n.t(' · מונה') : '', ornaments: st.linkedOrnaments ? i18n.t(' · עיטורים') : '' });
         active.appendChild(row);
       }
     } else {
       const none = doc.createElement('div');
       none.className = 'extensions-active-head';
-      none.textContent = 'אין הרחבות פעילות.';
+      none.textContent = i18n.t('אין הרחבות פעילות.');
       active.appendChild(none);
     }
     opts.onBundleChange && opts.onBundleChange(current);
@@ -12834,9 +18211,9 @@ function buildExtensionsPanel(doc, opts) {
   function importFromText(jsonText, fileNameForMessage) {
     const res = importExtensions(jsonText);
     if (res.ok) {
-      setBundle(res, `החבילה נטענה${fileNameForMessage ? ` («${fileNameForMessage}»)` : ''}: ${res.summary} עימוד מחדש דורש ⚡.`);
+      setBundle(res, i18n.tF('החבילה נטענה{file}: {summary} עימוד מחדש דורש ⚡.', { file: fileNameForMessage ? ` («${fileNameForMessage}»)` : '', summary: res.summary }));
     } else {
-      setBundle(null, `הייבוא נכשל — הקובץ לא נטען. ${res.summary}`, res.errors);
+      setBundle(null, i18n.tF('הייבוא נכשל — הקובץ לא נטען. {res.summary}', { 'res.summary': res.summary }), res.errors);
     }
     return res.ok;
   }
@@ -14674,6 +20051,7 @@ __modules["src/ui/preview-tab.js"] = function (require, module, exports) {
 // src/ui/preview-tab.js — לשונית התצוגה (REQ-UI-05/06: גלילה, זום, קפיצה, סנכרון, ⏬ דיבאג)
 'use strict';
 
+const i18n = require('./i18n'); // **D-193:** תרגום ממשק
 /**
  * קנבס כהה מאחורי העמודים (S10.1-8 — ריהוט מקצועי). העמודים עצמם נבנים
  * ע"י המקרין הטהור מה-PageModel — מקור יחיד; ה־UI רק עוטף (כפתור ⏬ לכל
@@ -14750,9 +20128,9 @@ function buildPreviewTab(doc, opts) {
   const spreadBtn = doc.createElement('button');
   spreadBtn.type = 'button'; spreadBtn.className = 'btn btn--toggle btn--icon';
   setBtnContent(spreadBtn, 'spread', '');
-  spreadBtn.setAttribute('aria-label', 'תצוגת כפולה — ספר פתוח, אי-זוגיים משמאל');
+  spreadBtn.setAttribute('aria-label', i18n.t('תצוגת כפולה — ספר פתוח, אי-זוגיים משמאל'));
   spreadBtn.setAttribute('aria-pressed', 'false');
-  spreadBtn.title = 'תצוגת כפולה — ספר פתוח (לחץ לעמודים בודדים)';
+  spreadBtn.title = i18n.t('תצוגת כפולה — ספר פתוח (לחץ לעמודים בודדים)');
   spreadBtn.addEventListener('click', () => {
     spread = !spread;
     canvas.classList.toggle('canvas--spread', spread);
@@ -14766,7 +20144,7 @@ function buildPreviewTab(doc, opts) {
       scrollMode.classList.remove('active');
       scrollMode.setAttribute('aria-pressed', 'false');
       setBtnContent(scrollMode, 'scrollV', '');
-      scrollMode.title = 'גלילה אנכית (לחץ לגלילה אופקית)';
+      scrollMode.title = i18n.t('גלילה אנכית (לחץ לגלילה אופקית)');
     }
     onVirtualScroll(); // חישוב טווח הרינדור מחדש לפריסה החדשה
   });
@@ -14774,9 +20152,9 @@ function buildPreviewTab(doc, opts) {
   const scrollMode = doc.createElement('button');
   scrollMode.type = 'button'; scrollMode.className = 'btn btn--toggle btn--icon';
   setBtnContent(scrollMode, 'scrollV', '');
-  scrollMode.setAttribute('aria-label', 'החלף מצב גלילה (אנכית/אופקית)');
+  scrollMode.setAttribute('aria-label', i18n.t('החלף מצב גלילה (אנכית/אופקית)'));
   scrollMode.setAttribute('aria-pressed', 'false');
-  scrollMode.title = 'גלילה אנכית (לחץ לגלילה אופקית)';
+  scrollMode.title = i18n.t('גלילה אנכית (לחץ לגלילה אופקית)');
   let horizontal = false;
   scrollMode.addEventListener('click', () => {
     horizontal = !horizontal;
@@ -14791,41 +20169,41 @@ function buildPreviewTab(doc, opts) {
       spreadBtn.classList.remove('active');
       spreadBtn.setAttribute('aria-pressed', 'false');
       setBtnContent(spreadBtn, 'spread', '');
-      spreadBtn.title = 'תצוגת כפולה — ספר פתוח (לחץ לעמודים בודדים)';
+      spreadBtn.title = i18n.t('תצוגת כפולה — ספר פתוח (לחץ לעמודים בודדים)');
     }
   });
 
   const zoomOut = doc.createElement('button');
   zoomOut.type = 'button'; zoomOut.className = 'btn btn--icon';
   setBtnContent(zoomOut, 'zoomOut', '');
-  zoomOut.setAttribute('aria-label', 'הקטן תצוגה');
+  zoomOut.setAttribute('aria-label', i18n.t('הקטן תצוגה'));
   const zoomPct = doc.createElement('span');
   zoomPct.className = 'zoom-pct'; zoomPct.textContent = '100%';
   const zoomIn = doc.createElement('button');
   zoomIn.type = 'button'; zoomIn.className = 'btn btn--icon';
   setBtnContent(zoomIn, 'zoomIn', '');
-  zoomIn.setAttribute('aria-label', 'הגדל תצוגה');
+  zoomIn.setAttribute('aria-label', i18n.t('הגדל תצוגה'));
   const zoomFit = doc.createElement('button');
   zoomFit.type = 'button'; zoomFit.className = 'btn btn--icon';
   setBtnContent(zoomFit, 'fitWidth', '');
-  zoomFit.setAttribute('aria-label', 'התאם תצוגה לרוחב החלון');
-  zoomFit.title = 'התאם לרוחב';
+  zoomFit.setAttribute('aria-label', i18n.t('התאם תצוגה לרוחב החלון'));
+  zoomFit.title = i18n.t('התאם לרוחב');
 
   const jumpInput = doc.createElement('input');
   jumpInput.setAttribute('type', 'text');
-  jumpInput.setAttribute('placeholder', 'דף… (א, כ״ב)');
-  jumpInput.setAttribute('aria-label', 'קפיצה לעמוד לפי מספר עברי');
+  jumpInput.setAttribute('placeholder', i18n.t('דף… (א, כ״ב)'));
+  jumpInput.setAttribute('aria-label', i18n.t('קפיצה לעמוד לפי מספר עברי'));
   jumpInput.className = 'jump-input';
   const jumpBtn = doc.createElement('button');
   jumpBtn.type = 'button'; jumpBtn.className = 'btn btn--icon';
   setBtnContent(jumpBtn, 'jump', '');
-  jumpBtn.setAttribute('aria-label', 'עבור לעמוד');
-  jumpBtn.title = 'עבור לעמוד (לפי מספר עברי או רגיל)';
+  jumpBtn.setAttribute('aria-label', i18n.t('עבור לעמוד'));
+  jumpBtn.title = i18n.t('עבור לעמוד (לפי מספר עברי או רגיל)');
 
   const pageIndicator = doc.createElement('span');
   pageIndicator.className = 'page-indicator';
   pageIndicator.setAttribute('aria-live', 'polite');
-  pageIndicator.textContent = 'אין עמודים';
+  pageIndicator.textContent = i18n.t('אין עמודים');
 
   // **S12 (REQ-EXP-01..04):** סרגל ייצוא — HTML עצמאי / PDF / חבילת ZIP.
   // הפעולות מועברות ל־app-shell (מקור יחיד לטקסט/הגדרות/הרחבות); אין עימוד
@@ -14833,7 +20211,7 @@ function buildPreviewTab(doc, opts) {
   const exportBar = doc.createElement('div');
   exportBar.className = 'export-bar';
   exportBar.setAttribute('role', 'group');
-  exportBar.setAttribute('aria-label', 'ייצוא מסמך');
+  exportBar.setAttribute('aria-label', i18n.t('ייצוא מסמך'));
   const mkExport = (id, iconName, label, aria) => {
     // **D-186:** אייקון בלבד — הכיתוב (label) עבר לטוליפ לצד ההסבר המלא (aria).
     const b = doc.createElement('button');
@@ -14869,7 +20247,7 @@ function buildPreviewTab(doc, opts) {
   const groupView = doc.createElement('div');
   groupView.className = 'preview-bar-group preview-bar-group--view';
   groupView.setAttribute('role', 'group');
-  groupView.setAttribute('aria-label', 'תצוגה וזום');
+  groupView.setAttribute('aria-label', i18n.t('תצוגה וזום'));
   const sepZoom = doc.createElement('span');
   sepZoom.className = 'preview-bar-sep';
   sepZoom.setAttribute('aria-hidden', 'true');
@@ -14879,7 +20257,7 @@ function buildPreviewTab(doc, opts) {
   const groupNav = doc.createElement('div');
   groupNav.className = 'preview-bar-group preview-bar-group--nav';
   groupNav.setAttribute('role', 'group');
-  groupNav.setAttribute('aria-label', 'ניווט עמודים');
+  groupNav.setAttribute('aria-label', i18n.t('ניווט עמודים'));
   groupNav.appendChild(jumpInput); groupNav.appendChild(jumpBtn); groupNav.appendChild(pageIndicator);
 
   const groupExport = doc.createElement('div');
@@ -14896,7 +20274,7 @@ function buildPreviewTab(doc, opts) {
   const canvas = doc.createElement('div');
   canvas.className = 'preview-canvas';
   canvas.setAttribute('role', 'region');
-  canvas.setAttribute('aria-label', 'תצוגה מקדימה של העמודים');
+  canvas.setAttribute('aria-label', i18n.t('תצוגה מקדימה של העמודים'));
   root.appendChild(canvas);
 
   let zoom = 100;
@@ -14953,8 +20331,8 @@ function buildPreviewTab(doc, opts) {
     dbg.type = 'button'; dbg.className = 'page-debug-btn';
     // **D-191:** ⏬ → debug (סוגריים מסולסלים { } עם נקודה).
     dbg.appendChild(createUiIcon(doc, 'debug', 12));
-    dbg.title = 'הורד פרטי עמוד (JSON)';
-    dbg.setAttribute('aria-label', `הורד פרטי עמוד ${page.index + 1}`);
+    dbg.title = i18n.t('הורד פרטי עמוד (JSON)');
+    dbg.setAttribute('aria-label', i18n.tF('הורד פרטי עמוד {page}', { page: page.index + 1 }));
     dbg.addEventListener('click', (ev) => {
       if (ev && ev.stopPropagation) ev.stopPropagation();
       opts.onDebugDownload && opts.onDebugDownload(page.index);
@@ -14963,7 +20341,7 @@ function buildPreviewTab(doc, opts) {
     // לחיצה על עמוד = גלילה אליו + סנכרון סמן (REQ-UI-05)
     el.addEventListener('click', () => {
       lastScrollTarget = page.index;
-      pageIndicator.textContent = `עמוד ${page.index + 1} מתוך ${virtual.pages.length || 0}`;
+      pageIndicator.textContent = i18n.tF('עמוד {page} מתוך {total}', { page: page.index + 1, total: virtual.pages.length || 0 });
       opts.onActivatePage && opts.onActivatePage(page.index);
     });
     // **D-03:** עורך תיבות השער — שכבת-על על תיבת השער של עמוד זה (אם הוא שער
@@ -15198,11 +20576,11 @@ function buildPreviewTab(doc, opts) {
       const pw = virtual.phW || 794;
       if (avail > 0 && pw > 0) {
         setZoom(Math.round((avail / pw) * 100));
-        zoomPct.textContent = 'רוחב';
+        zoomPct.textContent = i18n.t('רוחב');
       } else {
-        zoomPct.textContent = 'רוחב';
+        zoomPct.textContent = i18n.t('רוחב');
       }
-    } catch (e) { zoomPct.textContent = 'רוחב'; }
+    } catch (e) { zoomPct.textContent = i18n.t('רוחב'); }
   }
   // Ctrl+wheel = זום (REQ-UI-05)
   canvas.addEventListener('wheel', (ev) => {
@@ -15276,7 +20654,7 @@ function buildPreviewTab(doc, opts) {
       canvas.appendChild(errEl);
       virtual.on = false; virtual.pages = []; virtual.rendered = new Set();
       folioIndex = new Map(); // **9c.3:** אין עמודים — אין מפת גיליונות
-      pageIndicator.textContent = 'שגיאת פרופיל — אין מודל עמוד';
+      pageIndicator.textContent = i18n.t('שגיאת פרופיל — אין מודל עמוד');
       return;
     }
     // **9c.3 + W-2:** מקור העמודים הקנוני — עמודי ה-PageModel בלבד (ענף
@@ -15311,7 +20689,7 @@ function buildPreviewTab(doc, opts) {
       renderWindow(0, Math.min(2 * VIRTUAL_WINDOW, virtual.pages.length - 1));
     }
     pageIndicator.textContent = virtual.pages.length
-      ? `עמוד 1 מתוך ${virtual.pages.length}${virtual.on ? ' (תצוגת חלון)' : ''}` : 'אין עמודים';
+      ? i18n.tF('עמוד 1 מתוך {total}', { total: virtual.pages.length }) + (virtual.on ? i18n.t(' (תצוגת חלון)') : '') : i18n.t('אין עמודים');
     if (keepView) {
       // **S5.2 (7) + D-184:** שחזור הזום והיעד שנשמרו לפני פינוי הקנבס (scrollToPage
       // מעדכן גם את מחוון העמוד; קיטום לטווח העמודים החדש אם המסמך התקצר);
@@ -15330,7 +20708,7 @@ function buildPreviewTab(doc, opts) {
     const el = pageEls.get(pageIndex);
     if (el && el.scrollIntoView) el.scrollIntoView({ block: 'start' });
     // **9c.3:** המחוון מ-virtual.pages — מקור הקנוני (לא result.pages)
-    pageIndicator.textContent = `עמוד ${pageIndex + 1} מתוך ${virtual.pages.length}`;
+    pageIndicator.textContent = i18n.tF('עמוד {page} מתוך {total}', { page: pageIndex + 1, total: virtual.pages.length });
   }
 
   // קפיצה לפי מספר עברי — שקוף לפורמט המספור שנבחר (hebrew/daf-hebrew)
@@ -15341,13 +20719,13 @@ function buildPreviewTab(doc, opts) {
       const dec = String(text == null ? '' : text).trim();
       if (/^[0-9]+$/.test(dec)) n = Number(dec);
     }
-    if (n == null) { pageIndicator.textContent = 'מספר עברי לא תקין'; return null; }
+    if (n == null) { pageIndicator.textContent = i18n.t('מספר עברי לא תקין'); return null; }
     // **S5.2 (12):** גיליון אמיתי (folioDisplay) גובר על האינדקס הפיזי; עמודים
     // ללא גיליון נכנסו למפה תחת אינדקס+1 — מספר שאינו במפה ⇒ "אין עמוד".
     // **9c.3:** הבדיקה היא על virtual.pages (המקור הקנוני), לא על result.
     const idx = folioIndex.has(n) ? folioIndex.get(n) : null;
     if (idx == null || !virtual.pages.length) {
-      pageIndicator.textContent = `אין עמוד ${n}`; return null;
+      pageIndicator.textContent = i18n.tF('אין עמוד {n}', { n: n }); return null;
     }
     scrollToPage(idx);
     return idx;
@@ -20039,6 +25417,7 @@ __modules["src/ui/shaar-box-editor.js"] = function (require, module, exports) {
 // src/ui/shaar-box-editor.js — עורך תיבות השער בתצוגה (D-03 / G-3 / D-124ד / Q-N9)
 'use strict';
 
+const i18n = require('./i18n'); // **D-193:** תרגום ממשק
 /**
  * **D-03 — גרירת תיבות השער, 8 ידיות, שמירה בהגדרות ואיפוס:**
  *  - על כל עמוד שער בתצוגה (כש`enable-shaar-box-editor` פעיל) נבנה מסגרת
@@ -20142,7 +25521,7 @@ function createShaarBoxEditor(opts = {}) {
     const frame = doc.createElement('div');
     frame.className = 'shaar-box-edit';
     frame.dir = 'ltr';
-    frame.title = 'תיבת השער — גרר להזזה, ידיות לשינוי גודל';
+    frame.title = i18n.t('תיבת השער — גרר להזזה, ידיות לשינוי גודל');
     const applyBox = (b) => {
       frame.style.left = `${b.left}px`;
       frame.style.top = `${b.top}px`;
@@ -20160,8 +25539,8 @@ function createShaarBoxEditor(opts = {}) {
     reset.type = 'button';
     reset.className = 'shaar-box-reset';
     reset.textContent = '↺';
-    reset.title = 'איפס מיקום תיבה זו';
-    reset.setAttribute('aria-label', 'איפוס מיקום תיבת השער');
+    reset.title = i18n.t('איפס מיקום תיבה זו');
+    reset.setAttribute('aria-label', i18n.t('איפוס מיקום תיבת השער'));
     frame.appendChild(reset);
     host.appendChild(frame);
     entry.frame = frame;
@@ -20246,7 +25625,7 @@ function createShaarBoxEditor(opts = {}) {
       pos[k.category][k.id] = box2;
       pendingById.set(k.category + '/' + k.id, box2);
       get.commit(JSON.stringify(pos));
-      get.notice('מיקום תיבת השער נשמר — הפעילו עימוד (⚡) להחלה.');
+      get.notice(i18n.t('מיקום תיבת השער נשמר — הפעילו עימוד (⚡) להחלה.'));
       if (ev && ev.type === 'pointerup' && frame.releasePointerCapture) {
         try { frame.releasePointerCapture(ev.pointerId); } catch (e) { /* כבר שוחרר */ }
       }
@@ -20643,6 +26022,7 @@ __modules["src/ui/testing-tab.js"] = function (require, module, exports) {
 
 'use strict';
 
+const i18n = require('./i18n'); // **D-193:** תרגום ממשק
 /**
  * כלל 2 (Working_rules): **כל** נתיב שמציג ממצא — טבלה, מסלול, לוח כיסוי —
  * מפעיל את אותה פונקציה activateFinding אחת (jump + highlightIssue). שמות
@@ -20683,18 +26063,18 @@ function buildTestingTab(doc, opts) {
   const findingsSec = doc.createElement('div');
   findingsSec.className = 'testing-section';
   const findingsHead = doc.createElement('h3');
-  findingsHead.textContent = 'ממצאים';
+  findingsHead.textContent = i18n.t('ממצאים');
   findingsSec.appendChild(findingsHead);
 
   const filterRow = doc.createElement('div');
   filterRow.className = 'testing-filter-row';
   const filterInput = doc.createElement('input');
   filterInput.setAttribute('type', 'search');
-  filterInput.setAttribute('placeholder', 'סינון חופשי לפי סוג/עמוד/מזהה…');
-  filterInput.setAttribute('aria-label', 'סינון ממצאים');
+  filterInput.setAttribute('placeholder', i18n.t('סינון חופשי לפי סוג/עמוד/מזהה…'));
+  filterInput.setAttribute('aria-label', i18n.t('סינון ממצאים'));
   // **E-02 (V18):** סינון לפי סוג — רשימת כל הסוגים עם ספירות
   const kindSel = doc.createElement('select');
-  kindSel.setAttribute('aria-label', 'סינון לפי סוג ממצא');
+  kindSel.setAttribute('aria-label', i18n.t('סינון לפי סוג ממצא'));
   filterRow.appendChild(kindSel);
   filterRow.appendChild(filterInput);
   findingsSec.appendChild(filterRow);
@@ -20702,7 +26082,7 @@ function buildTestingTab(doc, opts) {
 
   const findingsTable = doc.createElement('table');
   findingsTable.className = 'findings-table';
-  findingsTable.setAttribute('aria-label', 'טבלת ממצאים');
+  findingsTable.setAttribute('aria-label', i18n.t('טבלת ממצאים'));
   const thead = doc.createElement('thead');
   const headRow = doc.createElement('tr');
   // **E-02 (V18):** מיון בלחיצה על כותרת העמודה — עמוד/סוג/חומרה/מצב (מתחלף בין עולה ליורד)
@@ -20717,7 +26097,7 @@ function buildTestingTab(doc, opts) {
       th.className = 'th-sortable';
       th.setAttribute('tabindex', '0');
       th.setAttribute('role', 'button');
-      th.setAttribute('aria-label', `מיון לפי ${h}`);
+      th.setAttribute('aria-label', i18n.tF('מיון לפי {h}', { h: h }));
       const applySort = () => {
         if (sortKey === k) sortDir = -sortDir; else { sortKey = k; sortDir = 1; }
         renderFindings();
@@ -20738,7 +26118,7 @@ function buildTestingTab(doc, opts) {
   findingsSec.appendChild(findingsSummary);
   const sourceNote = doc.createElement('div');
   sourceNote.className = 'testing-summary source-note';
-  sourceNote.textContent = 'מקור «מנוע» — מה-ledger (עמודי מתכנן; עשויים לחרוק מעט מהאינדקס הסופי אחרי הכנסת שערים ותוכן-עניינים). מקור «פלט» — ניתוח עצמאי של הפלט הסופי (אינדקסים מדויקים).';
+  sourceNote.textContent = i18n.t('מקור «מנוע» — מה-ledger (עמודי מתכנן; עשויים לחרוק מעט מהאינדקס הסופי אחרי הכנסת שערים ותוכן-עניינים). מקור «פלט» — ניתוח עצמאי של הפלט הסופי (אינדקסים מדויקים).');
   findingsSec.appendChild(sourceNote);
   root.appendChild(findingsSec);
 
@@ -20749,8 +26129,8 @@ function buildTestingTab(doc, opts) {
   exportBtn.className = 'btn btn--ghost btn--icon-label';
   exportBtn.dataset.action = 'export-findings-report';
   exportBtn.appendChild(createUiIcon(doc, 'html', 14));
-  exportBtn.appendChild(doc.createTextNode(' ייצוא דוח HTML'));
-  exportBtn.setAttribute('aria-label', 'ייצוא דוח הממצאים כקובץ HTML מסומן');
+  exportBtn.appendChild(doc.createTextNode(i18n.t(' ייצוא דוח HTML')));
+  exportBtn.setAttribute('aria-label', i18n.t('ייצוא דוח הממצאים כקובץ HTML מסומן'));
   exportBtn.addEventListener('click', exportHtmlReport);
   findingsSec.appendChild(exportBtn);
 
@@ -20823,7 +26203,7 @@ function buildTestingTab(doc, opts) {
       });
       tbody.appendChild(tr);
     }
-    findingsSummary.textContent = `${shown.length} ממצאים מוצגים מתוך ${findings.length}`;
+    findingsSummary.textContent = i18n.tF('{shown.length} ממצאים מוצגים מתוך {findings.length}', { 'shown.length': shown.length, 'findings.length': findings.length });
   }
   filterInput.addEventListener('input', renderFindings);
 
@@ -20834,7 +26214,7 @@ function buildTestingTab(doc, opts) {
     const prev = kindSel.value || '';
     kindSel.textContent = '';
     const all = doc.createElement('option');
-    all.setAttribute('value', ''); all.textContent = `כל הסוגים (${findings.length})`;
+    all.setAttribute('value', ''); all.textContent = i18n.tF('כל הסוגים ({findings.length})', { 'findings.length': findings.length });
     kindSel.appendChild(all);
     for (const [k, c] of sortedKinds) {
       const o = doc.createElement('option');
@@ -20848,11 +26228,11 @@ function buildTestingTab(doc, opts) {
   const chaptersSec = doc.createElement('div');
   chaptersSec.className = 'testing-section';
   const chaptersHead = doc.createElement('h3');
-  chaptersHead.textContent = 'מעקב לפי פרק';
+  chaptersHead.textContent = i18n.t('מעקב לפי פרק');
   chaptersSec.appendChild(chaptersHead);
   const chaptersTable = doc.createElement('table');
   chaptersTable.className = 'findings-table';
-  chaptersTable.setAttribute('aria-label', 'מעקב ממצאים לפי פרק');
+  chaptersTable.setAttribute('aria-label', i18n.t('מעקב ממצאים לפי פרק'));
   const chHeadRow = doc.createElement('tr');
   for (const h of ['פרק', 'עמודים', 'חמור (פלט)', 'בינוני (פלט)']) {
     const th = doc.createElement('th'); th.textContent = h; th.scope = 'col';
@@ -20866,7 +26246,7 @@ function buildTestingTab(doc, opts) {
   chaptersSec.appendChild(chaptersTable);
   const chaptersNote = doc.createElement('div');
   chaptersNote.className = 'testing-summary';
-  chaptersNote.textContent = 'הספירה לפי פרק מבוססת על ממצאי הפלט העצמאיים (אינדקסים סופיים מדויקים).';
+  chaptersNote.textContent = i18n.t('הספירה לפי פרק מבוססת על ממצאי הפלט העצמאיים (אינדקסים סופיים מדויקים).');
   chaptersSec.appendChild(chaptersNote);
   root.appendChild(chaptersSec);
 
@@ -20900,19 +26280,19 @@ function buildTestingTab(doc, opts) {
   const traceSec = doc.createElement('div');
   traceSec.className = 'testing-section';
   const traceHead = doc.createElement('h3');
-  traceHead.textContent = 'מסלול המנוע (trace)';
+  traceHead.textContent = i18n.t('מסלול המנוע (trace)');
   traceSec.appendChild(traceHead);
   const stageSel = doc.createElement('select');
-  stageSel.setAttribute('aria-label', 'סינון שלבי מסלול');
+  stageSel.setAttribute('aria-label', i18n.t('סינון שלבי מסלול'));
   {
     const o = doc.createElement('option');
-    o.setAttribute('value', ''); o.textContent = 'כל השלבים';
+    o.setAttribute('value', ''); o.textContent = i18n.t('כל השלבים');
     stageSel.appendChild(o);
   }
   traceSec.appendChild(stageSel);
   const traceTable = doc.createElement('table');
   traceTable.className = 'trace-table';
-  traceTable.setAttribute('aria-label', 'אירועי מסלול המנוע');
+  traceTable.setAttribute('aria-label', i18n.t('אירועי מסלול המנוע'));
   const ttHead = doc.createElement('thead');
   const ttRow = doc.createElement('tr');
   for (const h of ['#', 'שלב', 'תווית', 'עמוד', 'נתונים']) {
@@ -20949,7 +26329,7 @@ function buildTestingTab(doc, opts) {
       }
       ttBody.appendChild(tr);
     }
-    traceMeta.textContent = `${shown} אירועים מוצגים מתוך ${traceEvents.length}`;
+    traceMeta.textContent = i18n.tF('{shown} אירועים מוצגים מתוך {traceEvents.length}', { shown: shown, 'traceEvents.length': traceEvents.length });
   }
   stageSel.addEventListener('change', renderTrace);
 
@@ -20957,7 +26337,7 @@ function buildTestingTab(doc, opts) {
   const covSec = doc.createElement('div');
   covSec.className = 'testing-section';
   const covHead = doc.createElement('h3');
-  covHead.textContent = 'לוח כיסוי ואבחון';
+  covHead.textContent = i18n.t('לוח כיסוי ואבחון');
   covSec.appendChild(covHead);
   const covGrid = doc.createElement('div');
   covGrid.className = 'coverage-grid';
@@ -20990,7 +26370,7 @@ function buildTestingTab(doc, opts) {
     stageSel.textContent = '';
     {
       const o = doc.createElement('option');
-      o.setAttribute('value', ''); o.textContent = 'כל השלבים';
+      o.setAttribute('value', ''); o.textContent = i18n.t('כל השלבים');
       stageSel.appendChild(o);
     }
     for (const s of stages) {
@@ -21054,12 +26434,12 @@ function buildTestingTab(doc, opts) {
       const det = doc.createElement('details');
       det.className = 'coverage-details';
       const sum = doc.createElement('summary');
-      sum.textContent = `פירוט ${structuralReasons.length} עמודים פטורים מבדיקת זרימת גוף`;
+      sum.textContent = i18n.tF('פירוט {structuralReasons.length} עמודים פטורים מבדיקת זרימת גוף', { 'structuralReasons.length': structuralReasons.length });
       det.appendChild(sum);
       for (const r of structuralReasons) {
         const d = doc.createElement('div');
         d.className = 'coverage-reason';
-        d.textContent = `עמוד ${r.page + 1} (${r.type}): ${r.reason}`;
+        d.textContent = i18n.tF('עמוד {page} ({type}): {reason}', { page: r.page + 1, type: r.type, reason: r.reason });
         det.appendChild(d);
       }
       covGrid.appendChild(det);
@@ -21152,9 +26532,9 @@ th{background:#f2efe9}
   // ================= S11 + B-01 (D-134): המלצות עריכה עם הוכחה =================
   const recsWrap = doc.createElement('section');
   recsWrap.className = 'recommendations';
-  recsWrap.setAttribute('aria-label', 'המלצות עריכה עם הוכחה');
+  recsWrap.setAttribute('aria-label', i18n.t('המלצות עריכה עם הוכחה'));
   const recsTitle = doc.createElement('h3');
-  recsTitle.textContent = 'המלצות עריכה (עם הוכחת reflow חיה — בלי הוכחה לא מוצג)';
+  recsTitle.textContent = i18n.t('המלצות עריכה (עם הוכחת reflow חיה — בלי הוכחה לא מוצג)');
   recsWrap.appendChild(recsTitle);
 
   const recsControls = doc.createElement('div');
@@ -21163,16 +26543,16 @@ th{background:#f2efe9}
   recsComputeBtn.type = 'button';
   recsComputeBtn.className = 'btn';
   recsComputeBtn.dataset.action = 'compute-recommendations';
-  recsComputeBtn.textContent = 'חשב המלצות';
-  recsComputeBtn.setAttribute('aria-label', 'חשב המלצות עריכה על התוצאה האחרונה');
+  recsComputeBtn.textContent = i18n.t('חשב המלצות');
+  recsComputeBtn.setAttribute('aria-label', i18n.t('חשב המלצות עריכה על התוצאה האחרונה'));
   recsComputeBtn.addEventListener('click', () => opts.onComputeRecommendations && opts.onComputeRecommendations({ force: false }));
 
   const recsCancelBtn = doc.createElement('button');
   recsCancelBtn.type = 'button';
   recsCancelBtn.className = 'btn btn--cancel';
   recsCancelBtn.dataset.action = 'cancel-recommendations';
-  recsCancelBtn.textContent = 'בטל';
-  recsCancelBtn.setAttribute('aria-label', 'בטל חישוב המלצות עריכה');
+  recsCancelBtn.textContent = i18n.t('בטל');
+  recsCancelBtn.setAttribute('aria-label', i18n.t('בטל חישוב המלצות עריכה'));
   recsCancelBtn.hidden = true;
   recsCancelBtn.disabled = true;
   recsCancelBtn.addEventListener('click', () => opts.onCancelRecommendations && opts.onCancelRecommendations());
@@ -21222,12 +26602,12 @@ th{background:#f2efe9}
       return {
         isGuard: true,
         limit: Number(m[2]),
-        text: `המלצות אינן מחושבות אוטומטית מעל ${m[2]} עמודים (מסמך זה: ${m[1]} עמודים) — שומר ביצועים.`
+        text: i18n.tF('המלצות אינן מחושבות אוטומטית מעל {limit} עמודים (מסמך זה: {pages} עמודים) — שומר ביצועים.', { limit: m[2], pages: m[1] })
       };
     }
     if (r === 'cancelled') return { isGuard: false, text: 'חישוב ההמלצות בוטל.' };
     if (r === 'no-result') return { isGuard: false, text: 'אין תוצאת עימוד בזיכרון — הפעילו עימוד לפני חישוב המלצות.' };
-    return { isGuard: false, text: `המלצות לא חושבו (${r || 'לא ידוע'}). ניתן ללחוץ «חשב המלצות».` };
+    return { isGuard: false, text: i18n.tF('המלצות לא חושבו ({reason}). ניתן ללחוץ «חשב המלצות».', { reason: r || i18n.t('לא ידוע') }) };
   }
 
   function setRecommendations(recsResult) {
@@ -21235,7 +26615,7 @@ th{background:#f2efe9}
     if (!recsResult) {
       const d = doc.createElement('div');
       d.className = 'recommendations-none';
-      d.textContent = 'המלצות עריכה אינן רצות בזמן העימוד לשמירת מהירות. לחצו «חשב המלצות» לחישוב על התוצאה הנוכחית.';
+      d.textContent = i18n.t('המלצות עריכה אינן רצות בזמן העימוד לשמירת מהירות. לחצו «חשב המלצות» לחישוב על התוצאה הנוכחית.');
       recsList.appendChild(d);
       return;
     }
@@ -21244,9 +26624,9 @@ th{background:#f2efe9}
     head.setAttribute('role', 'status');
     let guardInfo = null;
     if (recsResult.computed && recsResult.recommendations.length) {
-      head.textContent = `חושבו ${recsResult.recommendations.length} המלצות מוכחות (${recsResult.dryRuns} הרצות בדיקה; ${recsResult.rejected} מועמדות נפסלו בהיעדר הוכחה).`;
+      head.textContent = i18n.tF('חושבו {recsResult.recommendations.length} המלצות מוכחות ({recsResult.dryRuns} הרצות בדיקה; {recsResult.rejected} מועמדות נפסלו בהיעדר הוכחה).', { 'recsResult.recommendations.length': recsResult.recommendations.length, 'recsResult.dryRuns': recsResult.dryRuns, 'recsResult.rejected': recsResult.rejected });
     } else if (recsResult.computed) {
-      head.textContent = 'אין המלצות עריכה כרגע — אין ממצאים המקבלים המלצה, או שאף עריכה לא עברה את מבחן ההוכחה.';
+      head.textContent = i18n.t('אין המלצות עריכה כרגע — אין ממצאים המקבלים המלצה, או שאף עריכה לא עברה את מבחן ההוכחה.');
     } else {
       guardInfo = formatNonComputedReasonHe(recsResult);
       head.textContent = guardInfo.text;
@@ -21257,7 +26637,7 @@ th{background:#f2efe9}
       forceBtn.type = 'button';
       forceBtn.className = 'btn btn--ghost';
       forceBtn.dataset.action = 'force-recommendations';
-      forceBtn.textContent = `חשב בכל זאת (עקיפת שומר ${guardInfo.limit} עמ׳)`;
+      forceBtn.textContent = i18n.tF('חשב בכל זאת (עקיפת שומר {guardInfo.limit} עמ׳)', { 'guardInfo.limit': guardInfo.limit });
       forceBtn.addEventListener('click', () => opts.onComputeRecommendations({ force: true }));
       recsList.appendChild(forceBtn);
     }
@@ -21269,17 +26649,17 @@ th{background:#f2efe9}
       const what = doc.createElement('div');
       what.className = 'recommendation-what';
       const kindHe = rec.finding.kind === 'runt-line' ? 'שורת שדון' : rec.finding.kind === 'column-imbalance' ? 'אי־איזון טורים' : 'הכלה';
-      what.textContent = `${kindHe} בעמוד ${(rec.finding.page || 0) + 1} → הצעה: ${rec.edit.description}`;
+      what.textContent = i18n.tF('{kind} בעמוד {page} → הצעה: {desc}', { kind: kindHe, page: (rec.finding.page || 0) + 1, desc: rec.edit.description });
       card.appendChild(what);
 
       const diff = doc.createElement('div');
       diff.className = 'recommendation-diff';
       const before = doc.createElement('div');
       before.className = 'recommendation-diff-side recommendation-diff-before';
-      before.textContent = `לפני: ${rec.edit.before}`;
+      before.textContent = i18n.tF('לפני: {rec.edit.before}', { 'rec.edit.before': rec.edit.before });
       const after = doc.createElement('div');
       after.className = 'recommendation-diff-side recommendation-diff-after';
-      after.textContent = `אחרי: ${rec.edit.after}`;
+      after.textContent = i18n.tF('אחרי: {rec.edit.after}', { 'rec.edit.after': rec.edit.after });
       diff.appendChild(before); diff.appendChild(after);
       card.appendChild(diff);
 
@@ -21292,8 +26672,8 @@ th{background:#f2efe9}
       // **D-191:** ✔ → check (וי קווי בעיגול).
       apply.type = 'button'; apply.className = 'btn btn--ghost btn--icon-label';
       apply.appendChild(createUiIcon(doc, 'check', 14));
-      apply.appendChild(doc.createTextNode(' החל עריכה במקור'));
-      apply.setAttribute('aria-label', 'החלת ההמלצה על טקסט המקור');
+      apply.appendChild(doc.createTextNode(i18n.t(' החל עריכה במקור')));
+      apply.setAttribute('aria-label', i18n.t('החלת ההמלצה על טקסט המקור'));
       apply.addEventListener('click', () => opts.onApplyRecommendation && opts.onApplyRecommendation(rec));
       card.appendChild(apply);
       recsList.appendChild(card);
@@ -28994,6 +34374,7 @@ __modules["src/ui/retypeset-policy.js"] = function (require, module, exports) {
 // src/ui/retypeset-policy.js — מדיניות עימוד־מחדש (REQ-UI-02, D-19/D-64; סגירת D-44)
 'use strict';
 
+const i18n = require('./i18n'); // **D-193:** תרגום ממשק
 /**
  * **D-64 — מחלקת שינוי קל/כבד:**
  * - **קל (light):** מפתחות שה־PageModel הקיים נשאר תקף עבורם, והמקרין המאוחד
@@ -29032,14 +34413,14 @@ function getDebounceMs(settings) {
 function policyTable() {
   return [
     {
-      cls: 'light', labelHe: 'שינוי קל — רינדור מחדש אוטומטי (מרוכז)',
+      cls: 'light', labelHe: i18n.t('שינוי קל — רינדור מחדש אוטומטי (מרוכז)'),
       keys: [...LIGHT_KEYS],
       behaviorHe: 'מרוכז לפי «השהיית שינויים קלים» (ברירת מחדל 350ms); רינדור בלבד — בלי הרצת מנוע; תקציב ≤ 2 שניות.'
     },
     {
-      cls: 'heavy', labelHe: 'שינוי כבד — כפתור ⚡ «עדכן ועמד מחדש»',
-      keys: ['(כל שאר ההגדרות — פריסה, טיפוגרפיה, מספור, כותרות, הערות, מבנה)'],
-      behaviorHe: 'אין עימוד אוטומטי משום בקרה (F-06); הכפתור מהבהב עד לחיצה; לחיצה = עימוד מיידי בלי debounce.'
+      cls: 'heavy', labelHe: i18n.t('שינוי כבד — כפתור ⚡ «עדכן ועמד מחדש»'),
+      keys: [i18n.t('(כל שאר ההגדרות — פריסה, טיפוגרפיה, מספור, כותרות, הערות, מבנה)')],
+      behaviorHe: i18n.t('אין עימוד אוטומטי משום בקרה (F-06); הכפתור מהבהב עד לחיצה; לחיצה = עימוד מיידי בלי debounce.')
     }
   ];
 }
@@ -29339,6 +34720,7 @@ __modules["src/ui/local-fonts.js"] = function (require, module, exports) {
 // src/ui/local-fonts.js — גופני מערכת/קבצים מקומיים (D-05 / U-9 / D-124ד)
 'use strict';
 
+const i18n = require('./i18n'); // **D-193:** תרגום ממשק
 /**
  * **D-05 — גופני מערכת ובחירת קובץ, ללא רשת:**
  *  - מקורות: (א) בחירת קובץ גופן מהדיסק (‏<input type=file>); ‏(ב) Local Font Access
@@ -29361,13 +34743,13 @@ const STORE = 'fonts';
 
 /** פרסור sfnt מינימלי — משפחה (name ID 1/2) ‏+ fsType (‏OS/2+8). אין תלות במנוע. */
 function readSfntMeta(u8) {
-  if (!(u8 && u8.length > 12)) return { ok: false, code: 'empty', message: 'קובץ ריק או קצר מדי' };
+  if (!(u8 && u8.length > 12)) return { ok: false, code: 'empty', message: i18n.t('קובץ ריק או קצר מדי') };
   const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
   const tag = dv.getUint32(0);
-  if (tag === 0x774F4632) return { ok: false, code: 'woff2', message: 'WOFF2 אינו נתמך לגופן מקומי (מדידה/הטמעה — מגבלה מתועדת); ניתן להמיר ל-TTF' };
-  if (tag === 0x774F4646) return { ok: false, code: 'woff', message: 'WOFF אינו נתמך לגופן מקומי; ניתן להמיר ל-TTF' };
-  if (tag === 0x4F54544F) return { ok: false, code: 'cff', message: 'גופן CFF/OTF אינו נתמך להטמעה ב-PDF (מגבלה מתועדת); ניתן להמיר ל-TTF (glyf)' };
-  if (tag !== 0x00010000 && tag !== 0x74727565) return { ok: false, code: 'not-sfnt', message: 'פורמט גופן לא מזוהה (sfnt/TrueType בלבד)' };
+  if (tag === 0x774F4632) return { ok: false, code: 'woff2', message: i18n.t('WOFF2 אינו נתמך לגופן מקומי (מדידה/הטמעה — מגבלה מתועדת); ניתן להמיר ל-TTF') };
+  if (tag === 0x774F4646) return { ok: false, code: 'woff', message: i18n.t('WOFF אינו נתמך לגופן מקומי; ניתן להמיר ל-TTF') };
+  if (tag === 0x4F54544F) return { ok: false, code: 'cff', message: i18n.t('גופן CFF/OTF אינו נתמך להטמעה ב-PDF (מגבלה מתועדת); ניתן להמיר ל-TTF (glyf)') };
+  if (tag !== 0x00010000 && tag !== 0x74727565) return { ok: false, code: 'not-sfnt', message: i18n.t('פורמט גופן לא מזוהה (sfnt/TrueType בלבד)') };
   const numTables = dv.getUint16(4);
   let nameOff = 0, os2Off = 0;
   for (let i = 0; i < numTables; i++) {
@@ -29411,7 +34793,7 @@ function readSfntMeta(u8) {
   }
   family = family || familyMac;
   subfamily = subfamily || subfamilyMac || '';
-  if (!family) return { ok: false, code: 'no-family-name', message: 'לא נמצא שם משפחה בטבלת השמות של הגופן' };
+  if (!family) return { ok: false, code: 'no-family-name', message: i18n.t('לא נמצא שם משפחה בטבלת השמות של הגופן') };
   const fsType = os2Off && os2Off + 10 <= u8.length ? dv.getUint16(os2Off + 8) : 0;
   return { ok: true, family, subfamily, fsType: fsType & 0x0F0F, noSubsetting: !!(fsType & 0x0100) };
 }
@@ -29419,24 +34801,24 @@ function readSfntMeta(u8) {
 /** מדיניות fsType (‏C-08 בשער הקליטה): 0=מותקן, ‏8=ניתן לעריכה ⇒ מותר. */
 function fsTypeVerdict(meta) {
   const t = meta.fsType;
-  if (t & 0x02) return { allowed: false, message: `הגופן «${meta.family}» מוגבל (fsType: Restricted License) — הטמעה אסורה; הגופן לא נקלט.` };
-  if (t & 0x04) return { allowed: false, message: `הגופן «${meta.family}» מוגבל (fsType: Preview & Print) — הטמעה לצורך עריכה אסורה; הגופן לא נקלט.` };
-  if (t & 0x0200) return { allowed: false, message: `הגופן «${meta.family}» מוגבל (fsType: Bitmap embedding only) — אין הטמעת קווים; הגופן לא נקלט.` };
-  if (t !== 0 && !(t & 0x08)) return { allowed: false, message: `הגופן «${meta.family}» מסמן fsType לא מוכר (${t}) — מתוך זהירות הוא לא נקלט.` };
-  return { allowed: true, warn: meta.noSubsetting ? `הערה: הגופן «${meta.family}» מסמן No-subsetting — הייצוא יטמיע את הגופן המלא (ללא צמצום).` : null };
+  if (t & 0x02) return { allowed: false, message: i18n.tF('הגופן «{family}» מוגבל (fsType: Restricted License) — הטמעה אסורה; הגופן לא נקלט.', { family: meta.family }) };
+  if (t & 0x04) return { allowed: false, message: i18n.tF('הגופן «{family}» מוגבל (fsType: Preview & Print) — הטמעה לצורך עריכה אסורה; הגופן לא נקלט.', { family: meta.family }) };
+  if (t & 0x0200) return { allowed: false, message: i18n.tF('הגופן «{family}» מוגבל (fsType: Bitmap embedding only) — אין הטמעת קווים; הגופן לא נקלט.', { family: meta.family }) };
+  if (t !== 0 && !(t & 0x08)) return { allowed: false, message: i18n.tF('הגופן «{family}» מסמן fsType לא מוכר ({t}) — מתוך זהירות הוא לא נקלט.', { family: meta.family, t: String(t) }) };
+  return { allowed: true, warn: meta.noSubsetting ? i18n.tF('הערה: הגופן «{family}» מסמן No-subsetting — הייצוא יטמיע את הגופן המלא (ללא צמצום).', { family: meta.family }) : null };
 }
 
 /** פתיחת IndexedDB (‏promise) — יצירה עצלה של המחסן. */
 function openDb() {
   return new Promise((resolve, reject) => {
-    if (typeof indexedDB === 'undefined') { reject(new Error('IndexedDB אינו זמין בסביבה זו')); return; }
+    if (typeof indexedDB === 'undefined') { reject(new Error(i18n.t('IndexedDB אינו זמין בסביבה זו'))); return; }
     const req = indexedDB.open(DB_NAME, DB_VERSION);
     req.onupgradeneeded = () => {
       const db = req.result;
       if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE, { keyPath: 'family' });
     };
     req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error || new Error('פתיחת IndexedDB נכשלה'));
+    req.onerror = () => reject(req.error || new Error(i18n.t('פתיחת IndexedDB נכשלה')));
   });
 }
 
@@ -29492,7 +34874,7 @@ function createLocalFonts(opts = {}) {
     if (!state.registered.has(family)) {
       const res = await engine.registerFont({ name: family, bytes: rec.bytes.slice(0) });
       if (!res || res.ok === false) {
-        onNotice(`רישום הגופן «${family}» במנוע נכשל${res && res.message ? ': ' + res.message : ''} — המדידה תיפול לטבלה.`);
+        onNotice(i18n.tF('רישום הגופן «{family}» במנוע נכשל{msg} — המדידה תיפול לטבלה.', { family, msg: res && res.message ? ': ' + res.message : '' }));
       } else {
         state.registered.add(family);
       }
@@ -29508,32 +34890,36 @@ function createLocalFonts(opts = {}) {
     return true;
   }
 
-  /** קליטת בתים: פרסור → fsType → בדיקת התנגשות → IndexedDB → רישום. */
-  async function addBytes(buf, sourceLabel) {
+  /** קליטת בתים: פרסור → fsType → בדיקת התנגשות → IndexedDB → רישום.
+   * **D-194:** מצב שקט (bulkOpts.quiet) לטעינה המרובה — ההודעות הפר-גופן
+   * מוחלפות בסיכום אחד; הסינון עצמו זהה לקליטה בודדת (שקיפות נשמרת). */
+  async function addBytes(buf, sourceLabel, bulkOpts) {
+    const quiet = !!(bulkOpts && bulkOpts.quiet);
+    const say = (msg) => { if (!quiet) onNotice(msg); };
     try {
       const u8 = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
       const meta = readSfntMeta(u8);
-      if (!meta.ok) { onNotice(`הגופן לא נקלט: ${meta.message}${sourceLabel ? ' (' + sourceLabel + ')' : ''}`); return { ok: false, code: meta.code }; }
+      if (!meta.ok) { say(i18n.tF('הגופן לא נקלט: {msg}{src}', { msg: meta.message, src: sourceLabel ? ' (' + sourceLabel + ')' : '' })); return { ok: false, code: meta.code }; }
       if (state.fonts.has(meta.family)) {
-        onNotice(`הגופן «${meta.family}» כבר קיים ברשימה המקומית — כדי להחליפו יש להסירו קודם.`);
+        say(i18n.tF('הגופן «{family}» כבר קיים ברשימה המקומית — כדי להחליפו יש להסירו קודם.', { family: meta.family }));
         return { ok: false, code: 'duplicate', family: meta.family };
       }
       if (typeof opts.isFamilyTaken === 'function' && opts.isFamilyTaken(meta.family)) {
-        onNotice(`המשפחה «${meta.family}» קיימת כבר בספרייה המוטמעת — לא ניתן להוסיפה כגופן מקומי.`);
+        say(i18n.tF('המשפחה «{family}» קיימת כבר בספרייה המוטמעת — לא ניתן להוסיפה כגופן מקומי.', { family: meta.family }));
         return { ok: false, code: 'taken', family: meta.family };
       }
       const verdict = fsTypeVerdict(meta);
-      if (!verdict.allowed) { onNotice(verdict.message); return { ok: false, code: 'fstype', family: meta.family }; }
+      if (!verdict.allowed) { say(i18n.t(verdict.message)); return { ok: false, code: 'fstype', family: meta.family }; }
       const bytes = u8.slice().buffer; // העתק בעלות מקומית
       const rec = { family: meta.family, subfamily: meta.subfamily, fsType: meta.fsType, sizeBytes: bytes.byteLength, addedAt: Date.now(), bytes };
       state.fonts.set(rec.family, rec);
-      if (state.db) { try { await idbPut(state.db, rec); } catch (e) { onNotice(`שמירת הגופן «${rec.family}» ב-IndexedDB נכשלה — הוא יישמר להפעלה זו בלבד.`); } }
+      if (state.db) { try { await idbPut(state.db, rec); } catch (e) { say(i18n.tF('שמירת הגופן «{family}» ב-IndexedDB נכשלה — הוא יישמר להפעלה זו בלבד.', { family: rec.family })); } }
       await registerOne(rec.family);
-      onNotice(`הגופן «${rec.family}» נקלט ונרשם (מדידה, תצוגה וייצוא)${verdict.warn ? '. ' + verdict.warn : '.'}`);
+      say(i18n.tF('הגופן «{family}» נקלט ונרשם (מדידה, תצוגה וייצוא){warn}', { family: rec.family, warn: verdict.warn ? '. ' + verdict.warn : '.' }));
       emitChange();
       return { ok: true, family: rec.family };
     } catch (e) {
-      onNotice(`קליטת הגופן נכשלה: ${e && e.message ? e.message : e}`);
+      say(i18n.tF('קליטת הגופן נכשלה: {err}', { err: e && e.message ? e.message : String(e) }));
       return { ok: false, code: 'error' };
     }
   }
@@ -29547,18 +34933,18 @@ function createLocalFonts(opts = {}) {
 
   /** ‏Local Font Access API — רשימת גופני המערכת (בהרשאת המשתמש). */
   async function querySystemFonts() {
-    if (typeof window === 'undefined' || typeof window.queryLocalFonts !== 'function') return { ok: false, code: 'unavailable', message: '‏Local Font Access אינו זמין בדפדפן זה (‏Chrome, בהרשאה).' };
+    if (typeof window === 'undefined' || typeof window.queryLocalFonts !== 'function') return { ok: false, code: 'unavailable', message: i18n.t('‏Local Font Access אינו זמין בדפדפן זה (‏Chrome, בהרשאה).') };
     try {
       const fonts = await window.queryLocalFonts();
       const seen = new Map();
       for (const fd of fonts || []) {
         const key = String(fd.family || '');
         if (!key || seen.has(key)) continue;
-        seen.set(key, { family: key, style: fd.style || '', fullName: fd.fullName || key });
+        seen.set(key, fd); // ה-FontData המקורי — נדרש ל-blob (D-194)
       }
       return { ok: true, fonts: Array.from(seen.values()) };
     } catch (e) {
-      return { ok: false, code: 'denied', message: 'הגישה לגופני המערכת נדחתה או נכשלה: ' + (e && e.message ? e.message : e) };
+      return { ok: false, code: 'denied', message: i18n.tF('הגישה לגופני המערכת נדחתה או נכשלה: {err}', { err: e && e.message ? e.message : String(e) }) };
     }
   }
 
@@ -29569,11 +34955,51 @@ function createLocalFonts(opts = {}) {
     return addBytes(await blob.arrayBuffer(), fontData.fullName || fontData.family);
   }
 
+  /** **D-194 (04.12 — בקשת משתמש):** טעינה אוטומטית של **כל** גופני המערכת
+   * בלחיצה אחת — לכל משפחה נקלט הפנים הראשון שמופיע ברשימת הדפדפן
+   * (הרישום במחסן ממילא לפי משפחה). קליטה שקטה (סיכום אחד בסוף)
+   * עם התקדמות חיה דרך onProgress(done, total, family). הסינון זהה
+   * לקליטה בודדת: פורמט (CFF/WOFF נדחים), רישוי (fsType), כפילוּת
+   * מקומית והתנגשות עם הספרייה המוטמעת — כל דחייה נספרת ומדווחת. */
+  async function addAllSystemFonts(onProgress) {
+    if (typeof window === 'undefined' || typeof window.queryLocalFonts !== 'function') {
+      return { ok: false, code: 'unavailable', message: i18n.t('‏Local Font Access אינו זמין בדפדפן זה (‏Chrome, בהרשאה).') };
+    }
+    let fonts;
+    try { fonts = await window.queryLocalFonts(); }
+    catch (e) {
+      return { ok: false, code: 'denied', message: i18n.tF('הגישה לגופני המערכת נדחתה או נכשלה: {err}', { err: e && e.message ? e.message : String(e) }) };
+    }
+    const seen = new Set(); // משפחות שכבר נקלטו/נוסו בריצה זו
+    let added = 0, skipped = 0, failed = 0;
+    const total = (fonts || []).length;
+    for (let i = 0; i < total; i++) {
+      const fd = fonts[i];
+      const fam = fd && fd.family ? String(fd.family) : '';
+      if (!fam || seen.has(fam)) { skipped++; continue; }
+      seen.add(fam);
+      try {
+        if (typeof fd.blob !== 'function') { failed++; continue; }
+        const blob = await fd.blob();
+        const res = await addBytes(await blob.arrayBuffer(), fd.fullName || fam, { quiet: true });
+        if (res && res.ok) added++;
+        else if (res && (res.code === 'duplicate' || res.code === 'taken')) skipped++;
+        else failed++;
+      } catch (e) { failed++; }
+      if (typeof onProgress === 'function') {
+        try { onProgress(i + 1, total, fam); } catch (e) { /* מאזין לא חוסם */ }
+      }
+    }
+    onNotice(i18n.tF('נטענו אוטומטית {added} גופני מערכת (דולגו {skipped}, נדחו {failed} — רישוי/פורמט). כולם זמינים בבוררי הגופנים.', { added: String(added), skipped: String(skipped), failed: String(failed) }));
+    if (added > 0) emitChange();
+    return { ok: true, added, skipped, failed, total };
+  }
+
   /** הסרה: מחיקה מ-IndexedDB (הרישום ב-Worker נשאר עד רענון — ללא השפעה). */
   async function remove(family) {
     state.fonts.delete(family);
     if (state.db) { try { await idbDelete(state.db, family); } catch (e) { /* כבר דווח */ } }
-    onNotice(`הגופן «${family}» הוסר מהרשימה המקומית.`);
+    onNotice(i18n.tF('הגופן «{family}» הוסר מהרשימה המקומית.', { family }));
     emitChange();
     return true;
   }
@@ -29603,7 +35029,7 @@ function createLocalFonts(opts = {}) {
     return Array.from(state.fonts.values()).map(r => ({ family: r.family, subfamily: r.subfamily, fsType: r.fsType, sizeBytes: r.sizeBytes, addedAt: r.addedAt }));
   }
   function entries() {
-    return list().map(r => ({ value: r.family, label: `${r.family} (מקומי)`, local: true }));
+    return list().map(r => ({ value: r.family, label: i18n.tF('{family} (מקומי)', { family: r.family }), local: true }));
   }
   /** הבטחת רישום לפני שימוש בהגדרה (עמיד לרענון Worker). */
   async function ensureRegistered(family) {
@@ -29613,7 +35039,7 @@ function createLocalFonts(opts = {}) {
     return state.fonts.get(f).bytes;
   }
 
-  return { addFromFile, addBytes, querySystemFonts, addSystemFont, remove, restore, has, list, entries, ensureRegistered, onChange, registerOne };
+  return { addFromFile, addBytes, querySystemFonts, addSystemFont, addAllSystemFonts, remove, restore, has, list, entries, ensureRegistered, onChange, registerOne };
 }
 
 module.exports = { createLocalFonts, readSfntMeta, fsTypeVerdict };
@@ -31983,6 +37409,7 @@ __modules["src/ui/imud-library.js"] = function (require, module, exports) {
 // src/ui/imud-library.js — ספריית נכסי IMUD בדפדפן (03.11, EXT-14)
 'use strict';
 
+const i18n = require('./i18n'); // **D-193:** תרגום ממשק
 /**
  * טעינה עצלה של נכסי הפרויקט המקורי המוטמעים (ui/assets/imud/):
  *  - imud-fonts.json — קטלוג 439 פונטי העדיפות (הומרו ל-TTF)
@@ -32279,7 +37706,7 @@ function createImudLibrary(engine) {
   /** טעינת ערכה וייבוא מלא דרך importImudSettings (עם קטלוג הגופנים —
    * כמו loadLegacyDefaults: מחסניות הגופן נפתרות למשפחות מוטמעות). */
   async function loadSettingSet(name) {
-    if (!SETTING_SETS.includes(name)) throw new Error(`ערכה לא מוכרת: ${name}`);
+    if (!SETTING_SETS.includes(name)) throw new Error(i18n.tF('ערכה לא מוכרת: {name}', { name: name }));
     if (!fontCatalog.loaded) await loadFontCatalog().catch(() => {});
     const legacy = await fetchJson(`${BASE}/setting_sets/${encodeURIComponent(name)}.json`);
     const { settings, unmapped, report } = importImudSettings(

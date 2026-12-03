@@ -1,6 +1,7 @@
 // src/ui/settings-panel.js — פאנל ההגדרות: פאנלים מהרישום (Z2; הספירה דינמית מ-PANELS), אקורדיון, חיפוש, איפוס, תבניות (REQ-UI-01/07)
 'use strict';
 
+const i18n = require('./i18n'); // **D-193:** תרגום ממשק
 /**
  * נבנה מ־bindings.generated.js בלבד (מקור יחיד — הרישום). DOM-agnostic:
  * מקבל doc דמוי־document (האותו חוזה כמו dom-renderer) ולכן נבדק גם ב־Node.
@@ -13,6 +14,9 @@
 const { BINDINGS, PANELS } = require('./bindings.generated');
 // **D-189:** סמלי SVG מקומיים לכפתורי טור הסמלים (דומיין-אגנוסטי — כמו המעטפת)
 const { createUiIcon } = require('./appearance-manager');
+// **D-192 (04.12 — בקשת משתמש):** רישום הסברי-העזרה (what/body דו-לשוני +
+// פירוט אפשרויות enum) — נוצר ע"י tools/gen-ui-help.js מהרישום.
+const { HELP, OPT_HELP } = require('./help-registry');
 
 /** **S6.2:** בוררי העיצובים החיים (מיוזרשים ב-refreshValues — כך הבחירה
  * הפעילה אחרי אתחול/טעינת ערכה מוצגת בבוררים גם כשנבנו מוקדם יותר). */
@@ -21,6 +25,118 @@ let imudPickerSelects = []; // [{ pick, sel }]
 /** גופני בסיס (לפני טעינת הקטלוג) — preserve-missing-value (IMUD port). */
 const KNOWN_FONTS = ['Frank Ruhl Libre', 'David HB', 'David', 'Narkisim', 'Nachlieli', 'Alef', 'Rubin'];
 let fontCatalogFamilies = null; // **03.11:** קטלוג 439 הפונטים של IMUD (ברגע שנטען)
+
+/** תג סוג ההגדרה לטוליפ (D-192) — עברית/אנגלית לפי השפה הפעילה. */
+const TYPE_BADGE = {
+  bool: { he: 'מתג פעיל/כבוי', en: 'On/off switch' },
+  enum: { he: 'בחירה מרובת אפשרויות', en: 'Multiple-choice' },
+  number: { he: 'ערך מספרי', en: 'Numeric value' },
+  font: { he: 'בחירת גופן', en: 'Font choice' },
+  color: { he: 'בחירת צבע', en: 'Color choice' },
+  string: { he: 'טקסט חופשי', en: 'Free text' }
+};
+
+/** **D-192:** בניית גוף הטוליפ (עצלה — בהצגה ראשונה) להגדרה אחת.
+ * מבנה: כותרת (תווית+תג סוג) ← שורת "מה זה" ← הסבר נרחב ← רשימת
+ * אפשרויות enum עם משמעות כ"א (הפעילה מסומנת) ← שורת עובדות
+ * (ברירת מחדל / טווח / מזהה פקד). הכל בשפה הפעילה. */
+function buildHelpTipContent(doc, b, currentValue) {
+  const lang = i18n.getLang();
+  const h = (HELP[b.id] && HELP[b.id][lang]) || (HELP[b.id] && HELP[b.id].he) || { what: '', body: '' };
+  const tip = doc.createElement('div');
+  tip.className = 'help-tip';
+  tip.setAttribute('role', 'tooltip');
+  const title = doc.createElement('div');
+  title.className = 'help-tip-title';
+  const tname = doc.createElement('strong');
+  tname.textContent = i18n.t(b.labelHe);
+  const badge = doc.createElement('span');
+  badge.className = 'help-tip-badge';
+  const tb = TYPE_BADGE[b.type] || TYPE_BADGE.string;
+  badge.textContent = tb[lang] || tb.he;
+  title.appendChild(tname); title.appendChild(badge);
+  tip.appendChild(title);
+  if (h.what) {
+    const what = doc.createElement('div');
+    what.className = 'help-tip-what';
+    what.textContent = h.what;
+    tip.appendChild(what);
+  }
+  if (h.body) {
+    const body = doc.createElement('div');
+    body.className = 'help-tip-body';
+    body.textContent = h.body;
+    tip.appendChild(body);
+  }
+  if (Array.isArray(b.enum) && b.enum.length) {
+    const opts = doc.createElement('div');
+    opts.className = 'help-tip-opts';
+    const optsTitle = doc.createElement('div');
+    optsTitle.className = 'help-tip-opts-title';
+    optsTitle.textContent = i18n.t('אפשרויות הבחירה:');
+    opts.appendChild(optsTitle);
+    for (const v of b.enum) {
+      const row = doc.createElement('div');
+      row.className = 'help-tip-opt' + (String(v) === String(currentValue) ? ' active' : '');
+      const val = doc.createElement('code');
+      val.textContent = String(v);
+      const desc = doc.createElement('span');
+      const oh = OPT_HELP[v];
+      desc.textContent = oh ? (oh[lang] || oh.he) : '';
+      row.appendChild(val); row.appendChild(desc);
+      opts.appendChild(row);
+    }
+    tip.appendChild(opts);
+  }
+  const facts = doc.createElement('div');
+  facts.className = 'help-tip-facts';
+  const defTxt = b.type === 'bool' ? (b.def ? i18n.t('פעיל') : i18n.t('כבוי')) : (b.def === '' ? i18n.t('ריק (ירושה)') : String(b.def));
+  facts.textContent = (b.min != null && b.max != null)
+    ? i18n.tF('ברירת מחדל: {v} · טווח: {a}–{z} · פקד: {c}', { v: defTxt, a: String(b.min), z: String(b.max), c: b.control })
+    : i18n.tF('ברירת מחדל: {v} · פקד: {c}', { v: defTxt, c: b.control });
+  tip.appendChild(facts);
+  return tip;
+}
+
+/** **D-192:** הצמדת כפתור-עזרה (?) לשורת הגדרה — טוליפ עשיר בריחוף/במיקוד.
+ * בניית התוכן עצלה (בהצגה ראשונה) — אפס עבודה בבניית הלוח (לקח D-188).
+ * DOM-agnostic: הכל דרך addEventListener. */
+function attachFieldHelp(doc, row, b, getValue) {
+  const btn = doc.createElement('button');
+  btn.type = 'button';
+  btn.className = 'field-help';
+  btn.appendChild(createUiIcon(doc, 'help', 13));
+  btn.setAttribute('aria-label', i18n.tF('עזרה: {label}', { label: i18n.t(b.labelHe) }));
+  let tip = null;
+  function ensureTip() {
+    if (tip) return tip;
+    tip = buildHelpTipContent(doc, b, getValue());
+    row.appendChild(tip);
+    return tip;
+  }
+  function show() {
+    const t = ensureTip();
+    if (t.classList) t.classList.add('open');
+  }
+  function hide() {
+    if (tip && tip.classList) tip.classList.remove('open');
+  }
+  btn.addEventListener('mouseenter', show);
+  btn.addEventListener('mouseleave', hide);
+  btn.addEventListener('focus', show);
+  btn.addEventListener('blur', hide);
+  btn.addEventListener('keydown', (ev) => {
+    if (ev && ev.key === 'Escape') { hide(); if (btn.blur) try { btn.blur(); } catch (e) { /* shim */ } }
+  });
+  // מגע: הקשה מחזיקה פתוח עד לחיצה חוזרת/Escape (מגע אין hover)
+  btn.addEventListener('click', () => {
+    const t = ensureTip();
+    const open = t.classList && t.classList.contains('open');
+    open ? hide() : show();
+  });
+  row.appendChild(btn);
+  return btn;
+}
 
 /** בניית בקרה אחת לפי סוג ההגדרה. מחזיר את אלמנט הבקרה (בלי שורת התווית). */
 function buildControl(doc, b, value, onChange) {
@@ -95,7 +211,7 @@ function buildControl(doc, b, value, onChange) {
   }
   el.dataset.key = b.id;
   el.dataset.control = b.control; // מזהה הפקד — חוזה הרישום (three-layer)
-  el.setAttribute('aria-label', b.labelHe);
+  el.setAttribute('aria-label', i18n.t(b.labelHe));
   el.className = 'ctl';
   return el;
 }
@@ -119,20 +235,20 @@ function buildSettingsTab(doc, opts) {
   bar.className = 'settings-bar';
   const search = doc.createElement('input');
   search.setAttribute('type', 'search');
-  search.setAttribute('placeholder', 'חיפוש הגדרה לפי שם עברי, מזהה או פקד…');
-  search.setAttribute('aria-label', 'חיפוש הגדרות');
+  search.setAttribute('placeholder', i18n.t('חיפוש הגדרה לפי שם עברי, מזהה או פקד…'));
+  search.setAttribute('aria-label', i18n.t('חיפוש הגדרות'));
   search.className = 'settings-search';
   const saveBtn = doc.createElement('button');
   // **D-191:** 💾 → save (דיסקטה קווית) — אייקון-בלבד+טוליפ (D-189).
   saveBtn.type = 'button'; saveBtn.className = 'btn btn--ghost btn--icon'; saveBtn.appendChild(createUiIcon(doc, 'save', 15));
-  saveBtn.title = 'שמור תבנית — הורדת כל ההגדרות הנוכחיות כקובץ JSON';
-  saveBtn.setAttribute('aria-label', 'שמור תבנית הגדרות');
+  saveBtn.title = i18n.t('שמור תבנית — הורדת כל ההגדרות הנוכחיות כקובץ JSON');
+  saveBtn.setAttribute('aria-label', i18n.t('שמור תבנית הגדרות'));
   saveBtn.addEventListener('click', () => opts.onSaveTemplate && opts.onSaveTemplate());
   const loadBtn = doc.createElement('button');
   // **D-191:** 📂 → folderOpen (תיקייה פתוחה) — אייקון-בלבד+טוליפ (D-189).
   loadBtn.type = 'button'; loadBtn.className = 'btn btn--ghost btn--icon'; loadBtn.appendChild(createUiIcon(doc, 'folderOpen', 15));
-  loadBtn.title = 'טען תבנית — פתיחת קובץ JSON של הגדרות שיוצא בעבר';
-  loadBtn.setAttribute('aria-label', 'טען תבנית הגדרות');
+  loadBtn.title = i18n.t('טען תבנית — פתיחת קובץ JSON של הגדרות שיוצא בעבר');
+  loadBtn.setAttribute('aria-label', i18n.t('טען תבנית הגדרות'));
   loadBtn.addEventListener('click', () => opts.onLoadTemplate && opts.onLoadTemplate());
   bar.appendChild(search); bar.appendChild(saveBtn); bar.appendChild(loadBtn);
   root.appendChild(bar);
@@ -148,7 +264,7 @@ function buildSettingsTab(doc, opts) {
     lfHead.className = 'acc-header';
     // **D-191:** 📁 הוחלף בסמל folder הקווי לפני הכותרת.
     lfHead.appendChild(createUiIcon(doc, 'folder', 14));
-    lfHead.appendChild(doc.createTextNode(' גופנים מקומיים (דיסק / מערכת — נשמרים בדפדפן, לא עולים לרשת)'));
+    lfHead.appendChild(doc.createTextNode(i18n.t(' גופנים מקומיים (דיסק / מערכת — נשמרים בדפדפן, לא עולים לרשת)')));
     lf.appendChild(lfHead);
     const lfBody = doc.createElement('div');
     lfBody.className = 'acc-body local-fonts-body';
@@ -164,7 +280,7 @@ function buildSettingsTab(doc, opts) {
     // **D-191:** 📁 → folder (סמל+כיתוב).
     fileBtn.type = 'button'; fileBtn.className = 'btn btn--ghost btn--icon-label';
     fileBtn.appendChild(createUiIcon(doc, 'folder', 14));
-    fileBtn.appendChild(doc.createTextNode(' בחר קובץ גופן (TTF)…'));
+    fileBtn.appendChild(doc.createTextNode(i18n.t(' בחר קובץ גופן (TTF)…')));
     fileBtn.addEventListener('click', () => fileInput.click());
     fileInput.addEventListener('change', async () => {
       const f = fileInput.files && fileInput.files[0];
@@ -174,49 +290,59 @@ function buildSettingsTab(doc, opts) {
     actions.appendChild(fileBtn); actions.appendChild(fileInput);
 
     // גופני מערכת — Local Font Access API (בהרשאת המשתמש)
-    let systemFontData = new Map(); // family → FontData
+    // **D-194 (04.12 — בקשת משתמש, עדכון):** «לחיצה על טעינת גופנים מקומיים
+    // תטען אוטומטית את כל הגופנים» — במקום בורר-אחד-אחד: לחיצה אחת ⇒
+    // איתור כל גופני המערכת וקליטתם אוטומטית (משפחה אחת לכל פנים —
+    // הפנים הראשון לכל משפחה), עם שורת התקדמות חיה וסיכום בסיום.
     const sysBtn = doc.createElement('button');
-    // **D-191:** 🖥 → monitor (סמל+כיתוב; הכיתוב מתחלף בעת איתור — span נפרד).
     sysBtn.type = 'button'; sysBtn.className = 'btn btn--ghost btn--icon-label';
     sysBtn.appendChild(createUiIcon(doc, 'monitor', 14));
     const sysBtnTxt = doc.createElement('span');
-    sysBtnTxt.textContent = ' גופני מערכת…';
+    sysBtnTxt.textContent = i18n.t(' טען את כל גופני המערכת');
     sysBtn.appendChild(sysBtnTxt);
-    const sysSelect = doc.createElement('select');
-    sysSelect.className = 'ctl';
-    sysSelect.style.display = 'none';
-    const sysAdd = doc.createElement('button');
-    sysAdd.type = 'button'; sysAdd.className = 'btn btn--ghost';
-    sysAdd.textContent = 'הוסף את הנבחר';
-    sysAdd.style.display = 'none';
+    const sysProgress = doc.createElement('div');
+    sysProgress.className = 'local-fonts-progress';
+    sysProgress.setAttribute('role', 'status');
+    sysProgress.setAttribute('aria-live', 'polite');
     sysBtn.addEventListener('click', async () => {
-      sysBtn.disabled = true; sysBtnTxt.textContent = ' מאתר גופני מערכת…';
-      const r = await opts.localFonts.querySystemFonts();
-      sysBtn.disabled = false; sysBtnTxt.textContent = ' גופני מערכת…';
-      if (!r || !r.ok) {
-        const note = doc.createElement('div');
-        note.className = 'field-note';
-        note.textContent = (r && r.message) || 'איתור גופני המערכת נכשל.';
-        lfBody.querySelector('.local-fonts-note').textContent = note.textContent;
+      if (sysBtn.disabled) return;
+      sysBtn.disabled = true;
+      sysBtnTxt.textContent = i18n.t(' מאתר וטוען את כל גופני המערכת…');
+      sysProgress.textContent = i18n.t('מאתר גופנים מותקנים (בהרשאת הדפדפן)…');
+      let r = null;
+      try {
+        if (typeof opts.localFonts.addAllSystemFonts === 'function') {
+          r = await opts.localFonts.addAllSystemFonts((done, total, family) => {
+            sysProgress.textContent = i18n.tF('טוען גופנים: {done}/{total} — כעת: {family}', { done: String(done), total: String(total), family: family || '…' });
+          });
+        } else {
+          r = await opts.localFonts.querySystemFonts();
+        }
+      } catch (e) { r = null; }
+      sysBtn.disabled = false;
+      sysBtnTxt.textContent = i18n.t(' טען את כל גופני המערכת');
+      if (!r || r.ok !== true) {
+        sysProgress.textContent = (r && r.message) || i18n.t('איתור גופני המערכת נכשל.');
         return;
       }
-      systemFontData = new Map(r.fonts.map(fd => [fd.family, fd]));
-      sysSelect.innerHTML = '';
-      for (const fd of r.fonts) {
-        const o = doc.createElement('option');
-        o.setAttribute('value', fd.family);
-        o.textContent = fd.family + (fd.style ? ' (' + fd.style + ')' : '');
-        sysSelect.appendChild(o);
+      // נתיב ישן (המנהל ללא addAllSystemFonts): קליטה עצמית של כל הרשימה
+      if (r.added == null && Array.isArray(r.fonts) && opts.localFonts.addSystemFont) {
+        let added = 0;
+        const seen = new Set();
+        for (const fd of r.fonts) {
+          if (!fd || !fd.family || seen.has(fd.family)) continue;
+          seen.add(fd.family);
+          try { const one = await opts.localFonts.addSystemFont(fd); if (one && one.ok) added++; } catch (e) { /* נספר בסיכום */ }
+          sysProgress.textContent = i18n.tF('טוען גופנים: {done}/{total}', { done: String(seen.size), total: String(r.fonts.length) });
+        }
+        r = { ok: true, added, total: r.fonts.length, skipped: 0, failed: 0 };
       }
-      sysSelect.style.display = ''; sysAdd.style.display = '';
-    });
-    sysAdd.addEventListener('click', async () => {
-      const fam = sysSelect.value;
-      const fd = systemFontData.get(fam);
-      if (fd) { await opts.localFonts.addSystemFont(fd); renderList(); }
+      sysProgress.textContent = i18n.tF('נטענו {added} גופני מערכת (דולגו {skipped} כפולים/קיימים, {failed} נדחו — רישוי/פורמט). הרשימה המלאה בבוררי הגופנים.',
+        { added: String(r.added != null ? r.added : 0), skipped: String(r.skipped || 0), failed: String(r.failed || 0) });
+      renderList();
     });
     if (opts.localFonts.canQuerySystem) {
-      actions.appendChild(sysBtn); actions.appendChild(sysSelect); actions.appendChild(sysAdd);
+      actions.appendChild(sysBtn); actions.appendChild(sysProgress);
     }
 
     // רשימת הגופנים המקומיים
@@ -228,7 +354,7 @@ function buildSettingsTab(doc, opts) {
       if (!items.length) {
         listBox.appendChild(Object.assign(doc.createElement('div'), {
           className: 'field-note',
-          textContent: 'אין גופנים מקומיים. גופן שייקלט יופיע בכל בוררי הגופנים (בסימון «מקומי»), יימדד במדידת אמת ויוטמע בייצוא ה-PDF.'
+          textContent: i18n.t('אין גופנים מקומיים. גופן שייקלט יופיע בכל בוררי הגופנים (בסימון «מקומי»), יימדד במדידת אמת ויוטמע בייצוא ה-PDF.')
         }));
         return;
       }
@@ -236,7 +362,7 @@ function buildSettingsTab(doc, opts) {
         const row = doc.createElement('div');
         row.className = 'local-font-row';
         const name = doc.createElement('span');
-        name.textContent = `${it.family}${it.subfamily ? ' ' + it.subfamily : ''} (${(it.sizeBytes / 1024).toFixed(0)} ק״ב, fsType ${it.fsType})`;
+        name.textContent = `${it.family}${it.subfamily ? ' ' + it.subfamily : ''}${i18n.tF(' ({kb} ק״ב, fsType {fs})', { kb: (it.sizeBytes / 1024).toFixed(0), fs: it.fsType })}`;
         const del = doc.createElement('button');
         del.type = 'button'; del.className = 'btn btn--icon';
         // **D-191:** ✕ → close (הקיים) — אחידות.
@@ -251,7 +377,7 @@ function buildSettingsTab(doc, opts) {
 
     const lfNote = doc.createElement('div');
     lfNote.className = 'field-note local-fonts-note';
-    lfNote.textContent = 'הגופנים נשמרים ב-IndexedDB של הדפדפן בלבד, שורדים רענון, ולעולם לא נשלחים לרשת. פרויקט ZIP שומר הפניה בשם המשפחה בלבד (לא את הקובץ); ייצוא HTML עצמאי אינו מטמיע גופן מקומי (מגבלה מתועדת).';
+    lfNote.textContent = i18n.t('הגופנים נשמרים ב-IndexedDB של הדפדפן בלבד, שורדים רענון, ולעולם לא נשלחים לרשת. פרויקט ZIP שומר הפניה בשם המשפחה בלבד (לא את הקובץ); ייצוא HTML עצמאי אינו מטמיע גופן מקומי (מגבלה מתועדת).');
     lfBody.appendChild(actions);
     lfBody.appendChild(listBox);
     lfBody.appendChild(lfNote);
@@ -287,7 +413,7 @@ function buildSettingsTab(doc, opts) {
     const items = p.kind === 'settings' ? (byPanel.get(p.label) || []) : [];
     const title = doc.createElement('span');
     title.className = 'acc-title';
-    title.textContent = `${p.label}${items.length ? ` (${items.length})` : ''}`;
+    title.textContent = i18n.t(p.label) + (items.length ? ' (' + items.length + ')' : '');
     const chev = doc.createElement('span');
     // **D-191:** ▾ → chevron (סמל SVG קווי; מסתובב בפתיחה — CSS קיים).
     chev.className = 'acc-chevron'; chev.appendChild(createUiIcon(doc, 'chevron', 13));
@@ -296,7 +422,7 @@ function buildSettingsTab(doc, opts) {
     const body = doc.createElement('div');
     body.className = 'acc-body';
     body.setAttribute('role', 'group');
-    body.setAttribute('aria-label', p.label);
+    body.setAttribute('aria-label', i18n.t(p.label));
 
     if (p.kind === 'action') {
       // פאנלי־פעולה (Z2): בורר עיצובים (BUILDER) / ייבוא תוספים (IMPORTS)
@@ -304,9 +430,9 @@ function buildSettingsTab(doc, opts) {
       // + כפתור ברירות המחדל המקוריות (default_settings.json מלא 264 מפתחות).
       const info = doc.createElement('p');
       info.className = 'action-info';
-      info.textContent = p.key === 'BUILDER'
+      info.textContent = i18n.t(p.key === 'BUILDER'
         ? 'ספריית הפרויקט המקורי: 32 שערים ראשיים, 27 משנה, 27 אחוריים, 302 עיטורי למעלה-למטה, 302 עיטורי צד, 323 מפרידים וערכות סגנון (תלמוד/פרשנות/קונטרס). הגופנים (427 משפחות מוטמעות) נגישים בבוררי הגופנים בפאנלים "טיפוגרפיה" ו"כותרות 0–7". הבחירה נשמרת כהפניית imud: ומופעלת בעימוד.'
-        : 'ייבוא תוספים — עמודים מותאמים, סגנונות טקסט ותמונות (JSON). מנוע ההרחבות המלא נבנה ב־S11; הכניסה נעולה בהתאם.';
+        : 'ייבוא תוספים — עמודים מותאמים, סגנונות טקסט ותמונות (JSON). מנוע ההרחבות המלא נבנה ב־S11; הכניסה נעולה בהתאם.');
       body.appendChild(info);
       if (p.key === 'BUILDER' && opts.imudLibrary) {
         body.appendChild(buildImudPicker(doc, opts));
@@ -333,7 +459,8 @@ function buildSettingsTab(doc, opts) {
         row.dataset.key = b.id;
         const lbl = doc.createElement('label');
         lbl.className = 'field-label';
-        lbl.textContent = b.labelHe;
+        // **D-193:** התווית מתורגמת בזמן רינדור — הרישום בעברית הוא המפתח
+        lbl.textContent = i18n.t(b.labelHe);
         lbl.setAttribute('for', `ctl-${b.control}`);
         const ctl = buildControl(doc, b, value, (v) => opts.onSettingChanged(b.id, v));
         ctl.setAttribute('id', `ctl-${b.control}`);
@@ -342,16 +469,17 @@ function buildSettingsTab(doc, opts) {
         reset.className = 'btn btn--icon field-reset';
         // **D-191:** ↺ → reset (הקיים) — התו הגולמי הוחלף בסמל SVG.
         reset.appendChild(createUiIcon(doc, 'reset', 13));
-        reset.title = `אפס לברירת המחדל (${b.def})`;
-        reset.setAttribute('aria-label', `אפס ${b.labelHe} לברירת המחדל`);
+        reset.title = i18n.tF('איפוס לברירת המחדל ({v})', { v: b.def === '' ? i18n.t('ריק') : String(b.def) });
+        reset.setAttribute('aria-label', i18n.tF('אפס {label} לברירת המחדל', { label: i18n.t(b.labelHe) }));
         reset.addEventListener('click', () => opts.onResetField && opts.onResetField(b.id));
         row.appendChild(lbl); row.appendChild(ctl); row.appendChild(reset);
-        if (b.note) {
-          const note = doc.createElement('div');
-          note.className = 'field-note';
-          note.textContent = b.note;
-          row.appendChild(note);
-        }
+        // **D-192 (04.12 — בקשת משתמש):** סמל עזרה לכל הגדרה — בריחוף מופיע
+        // הסבר נרחב להגדרה ולאפשרויות הבחירה. הפתק שהיה מתחת לשורה הוסר
+        // (התוכן עבר לטוליפ בניסוח משתמש-פנים, מקור הנתונים נשאר הרישום).
+        attachFieldHelp(doc, row, b, () => {
+          const c = row.querySelector('.ctl');
+          return c ? (c.type === 'checkbox' ? c.checked : c.value) : value;
+        });
         body.appendChild(row);
         fieldRows.push({ row, label: b.labelHe, id: b.id, control: b.control, body, header, section });
       }
@@ -385,7 +513,7 @@ function buildSettingsTab(doc, opts) {
   shell.className = 'settings-shell';
   const rail = doc.createElement('nav');
   rail.className = 'settings-rail';
-  rail.setAttribute('aria-label', 'קבוצות ההגדרות — טור סמלים');
+  rail.setAttribute('aria-label', i18n.t('קבוצות ההגדרות — טור סמלים'));
   const railMain = doc.createElement('div');
   railMain.className = 'settings-main';
   shell.appendChild(rail);
@@ -421,7 +549,7 @@ function buildSettingsTab(doc, opts) {
     btn.type = 'button';
     btn.className = 'settings-rail-btn';
     btn.title = label;
-    btn.setAttribute('aria-label', `קבוצת הגדרות: ${label}`);
+    btn.setAttribute('aria-label', i18n.tF('קבוצת הגדרות: {label}', { label: label }));
     btn.setAttribute('aria-pressed', 'false');
     const ico = createUiIcon(doc, iconName, 17);
     btn.appendChild(ico);
@@ -452,7 +580,7 @@ function buildSettingsTab(doc, opts) {
     shell.removeAttribute('data-rail-search'); // יציאה ממצב חיפוש
     return found;
   }
-  if (localFontsSection) addRailGroup('LOCAL_FONTS', 'גופנים מקומיים (דיסק / מערכת)', localFontsSection, RAIL_ICONS.LOCAL_FONTS);
+  if (localFontsSection) addRailGroup('LOCAL_FONTS', i18n.t('גופנים מקומיים (דיסק / מערכת)'), localFontsSection, RAIL_ICONS.LOCAL_FONTS);
   railMain.appendChild(accordion); // סדר המדורים נשמר בתוך האקורדיון
   for (const p of PANELS) {
     const sec = panelSections.find((s) => s.dataset.panelKey === p.key);
@@ -468,7 +596,7 @@ function buildSettingsTab(doc, opts) {
   // האפליקציה כבר משתמשות בתפקיד הזה; זהו סרגל ניווט פנימי (toolbar).
   const tabsStrip = doc.createElement('nav');
   tabsStrip.className = 'settings-tabs';
-  tabsStrip.setAttribute('aria-label', 'מדורי ההגדרות — ניווט מהיר');
+  tabsStrip.setAttribute('aria-label', i18n.t('מדורי ההגדרות — ניווט מהיר'));
   const tabStripBtns = new Map();
   for (const p of PANELS) {
     const tb = doc.createElement('button');
@@ -640,7 +768,7 @@ function buildSettingsTab(doc, opts) {
   }
 
   // **D-189:** שורת הספירה — באזור התוכן (מתחת למדורים), גלויה בכל הצורות
-  railMain.appendChild(Object.assign(doc.createElement('div'), { className: 'settings-count', textContent: `${BINDINGS.length} הגדרות ב־${PANELS.length} פאנלים` }));
+  railMain.appendChild(Object.assign(doc.createElement('div'), { className: 'settings-count', textContent: i18n.tF('{BINDINGS.length} הגדרות ב־{PANELS.length} פאנלים', { 'BINDINGS.length': BINDINGS.length, 'PANELS.length': PANELS.length }) }));
 
   // ---- **T8.3 (30.11 — AC-U4):** פאנל מגבלות ידועות — מוצג בממשק לפני כל
   // השמטה/נפילה (מסמך המטרה §8: מגבלה מותרת רק אם מוצגת ומתועדת). מקור
@@ -653,7 +781,7 @@ function buildSettingsTab(doc, opts) {
   limHead.className = 'acc-header';
   // **D-191:** ℹ → info (הקיים — כמו בטור הסמלים).
   limHead.appendChild(createUiIcon(doc, 'info', 14));
-  limHead.appendChild(doc.createTextNode(' מגבלות ידועות (מוצהרות — שום דבר לא נופל בשקט)'));
+  limHead.appendChild(doc.createTextNode(i18n.t(' מגבלות ידועות (מוצהרות — שום דבר לא נופל בשקט)')));
   lim.appendChild(limHead);
   const limBody = doc.createElement('div');
   limBody.className = 'acc-body limitations-list';
@@ -694,7 +822,7 @@ function buildImudPicker(doc, opts) {
   wrap.className = 'imud-picker';
   const note = doc.createElement('div');
   note.className = 'action-info';
-  note.textContent = 'טוען את רשימות העיצוב מהספרייה המוטמעת…';
+  note.textContent = i18n.t('טוען את רשימות העיצוב מהספרייה המוטמעת…');
   wrap.appendChild(note);
 
   const PICKS = [
@@ -715,11 +843,11 @@ function buildImudPicker(doc, opts) {
     row.className = 'field-row';
     const lbl = doc.createElement('label');
     lbl.className = 'field-label';
-    lbl.textContent = pick.label;
+    lbl.textContent = i18n.t(pick.label); // **D-193**
     const sel = doc.createElement('select');
     sel.className = 'ctl';
-    sel.setAttribute('aria-label', pick.label);
-    sel.appendChild(Object.assign(doc.createElement('option'), { textContent: '— ללא —', value: '' }));
+    sel.setAttribute('aria-label', i18n.t(pick.label));
+    sel.appendChild(Object.assign(doc.createElement('option'), { textContent: i18n.t('— ללא —'), value: '' }));
     sel.addEventListener('change', async () => {
       const id = sel.value;
       if (!id) { opts.onSettingChanged(pick.setting, ''); return; }
@@ -745,12 +873,12 @@ function buildImudPicker(doc, opts) {
   const setsWrap = doc.createElement('div');
   setsWrap.className = 'row';
   const setsLbl = doc.createElement('label');
-  setsLbl.textContent = 'סגנון ספר (מהמקור):';
+  setsLbl.textContent = i18n.t('סגנון ספר (מהמקור):');
   setsWrap.appendChild(setsLbl);
   const setsSel = doc.createElement('select');
   setsSel.className = 'ctl';
-  setsSel.setAttribute('aria-label', 'בחירת ערכת סגנון ספר מהמקור');
-  setsSel.appendChild(Object.assign(doc.createElement('option'), { textContent: '— ברירת המחדל המלאה —', value: '' }));
+  setsSel.setAttribute('aria-label', i18n.t('בחירת ערכת סגנון ספר מהמקור'));
+  setsSel.appendChild(Object.assign(doc.createElement('option'), { textContent: i18n.t('— ברירת המחדל המלאה —'), value: '' }));
   setsSel.addEventListener('change', async () => {
     const name = setsSel.value;
     if (!name) return; // ברירת המחדל המלאה — דרך הכפתור הייעודי למעלה
@@ -759,7 +887,7 @@ function buildImudPicker(doc, opts) {
       // **F-07:** ההחלה עשויה להיבטל באישור (הגדרות של המשתמש שיוחלפו) — ההודעה רק אם הוחלה
       const r = opts.onApplyLegacyDefaults ? await opts.onApplyLegacyDefaults(settings) : null;
       if (r && r.applied === false) { setsSel.value = ''; return; }
-      if (opts.onNotice) opts.onNotice(`ערכת «${name}» הוחלה — ${report.mapped} הגדרות מופו, ${report.uiState} ערכי UI נשמרו.`);
+      if (opts.onNotice) opts.onNotice(i18n.tF('ערכת «{name}» הוחלה — {report.mapped} הגדרות מופו, {report.uiState} ערכי UI נשמרו.', { name: name, 'report.mapped': report.mapped, 'report.uiState': report.uiState }));
     } catch (e) {
       setsSel.value = '';
       if (opts.onNotice) opts.onNotice('טעינת הערכה נכשלה: ' + (e && e.message ? e.message : e));
@@ -773,14 +901,14 @@ function buildImudPicker(doc, opts) {
   // **D-191:** 📖 → book (ספר פתוח קווי).
   defaultsBtn.type = 'button'; defaultsBtn.className = 'btn btn--icon-label';
   defaultsBtn.appendChild(createUiIcon(doc, 'book', 14));
-  defaultsBtn.appendChild(doc.createTextNode(' החל ברירות מחדל מקוריות (IMUD)'));
-  defaultsBtn.setAttribute('aria-label', 'החלת ברירות המחדל של הפרויקט המקורי');
+  defaultsBtn.appendChild(doc.createTextNode(i18n.t(' החל ברירות מחדל מקוריות (IMUD)')));
+  defaultsBtn.setAttribute('aria-label', i18n.t('החלת ברירות המחדל של הפרויקט המקורי'));
   defaultsBtn.addEventListener('click', async () => {
     try {
       const { settings, report } = await opts.imudLibrary.loadLegacyDefaults();
       const r = opts.onApplyLegacyDefaults ? await opts.onApplyLegacyDefaults(settings) : null; // **F-07**
       if (r && r.applied === false) return;
-      if (opts.onNotice) opts.onNotice(`ברירות המקור הוחלו — ${report.mapped} הגדרות מופו, ${report.merged} אוחדו, ${report.removed} במעקב מתועד.`);
+      if (opts.onNotice) opts.onNotice(i18n.tF('ברירות המקור הוחלו — {report.mapped} הגדרות מופו, {report.merged} אוחדו, {report.removed} במעקב מתועד.', { 'report.mapped': report.mapped, 'report.merged': report.merged, 'report.removed': report.removed }));
     } catch (e) {
       if (opts.onNotice) opts.onNotice('טעינת ברירות המקור נכשלה: ' + (e && e.message ? e.message : e));
     }
@@ -817,7 +945,7 @@ function buildImudPicker(doc, opts) {
         const activeId = activeRef.startsWith(`imud:${pick.collection}:`) ? activeRef.split(':')[2] : '';
         if (activeId && items.some((it) => it.id === activeId)) sel.value = activeId;
       }
-      note.textContent = `${selects.length} בוררי עיצוב מהספרייה המוטמעת.`;
+      note.textContent = i18n.tF('{selects.length} בוררי עיצוב מהספרייה המוטמעת.', { 'selects.length': selects.length });
     } catch (e) {
       note.textContent = 'ספריית העיצובים לא נטענה: ' + (e && e.message ? e.message : e);
     }

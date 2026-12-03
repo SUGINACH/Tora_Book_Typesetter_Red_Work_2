@@ -1,6 +1,7 @@
 // src/ui/browser-entry.js — כניסת הדפדפן (מרוכז ל־ui/app.bundle.js ע"י הבונה)
 'use strict';
 
+const i18n = require('./i18n'); // **D-193:** תרגום ממשק
 /**
  * מריץ את createApp עם Worker אמיתי (engine-worker.bundle.js) ומחבר את
  * יכולות הדפדפן בלבד: קובץ־פתוח לייבוא TXT/תבנית, הורדות Blob, מצב גופנים.
@@ -94,10 +95,13 @@ async function fetchBuildInfo() {
 }
 
 function boot() {
+  // **D-193 (04.12 — בקשת משתמש):** שפת הממשק — עברית (ברירת המחדל) או
+  // אנגלית מה-localStorage; חייב לרוץ לפני יצירת האפליקציה.
+  i18n.init();
   const mount = document.getElementById('app');
   if (!mount) return;
   injectPageBaseCss();
-  const ASSET_VERSION = '2026-12-04-d24'; // cache-busting: מנע גרסה מיושנת מהמטמון אחרי פריסה
+  const ASSET_VERSION = '2026-12-04-d25'; // cache-busting: מנע גרסה מיושנת מהמטמון אחרי פריסה
   // **S5.2:** התעבורה מקבלת מפעל () => new Worker(url) במקום מופע קיים —
   // cancel/קריסה (terminate) נטרלו בעבר את המנוע לצמיתות; עכשיו הפוסט הבא
   // בונה מופע חדש מאותו URL (כולל ?v=). בלי זה כל בקשה אחרי ביטול הוחברה
@@ -239,7 +243,7 @@ function boot() {
       .then((res) => {
         if (res && res.applied === false && res.reason === 'project-already-opened') return;
         // אישור גלוי שהאתחול הושלם (S6.2 תיקון D).
-        app.status.setNotice('ברירות המחדל הוחלו — גופנים, שערים וכותרות.');
+        app.status.setNotice(i18n.t('ברירות המחדל הוחלו — גופנים, שערים וכותרות.'));
       });
   }).then(() => {
     // **D-176 (BOOT-RACE-01):** אם המשתמש כבר פתח פרויקט ZIP לפני סיום העלייה,
@@ -250,10 +254,36 @@ function boot() {
     // מוחלות תמיד (כלל הברזל) ובחירות המשתמש שורדות ריענון (SRS §17.1).
     const restored = app.restorePersistedSettings();
     if (restored && restored.restored > 0) {
-      app.status.setNotice(`הוחלו ${restored.restored} הגדרות שמורות מהסשן הקודם.`);
+      app.status.setNotice(i18n.tF('הוחלו {restored.restored} הגדרות שמורות מהסשן הקודם.', { 'restored.restored': restored.restored }));
     }
   }).then(() => {
     if (typeof app.hasOpenedProject === 'function' && app.hasOpenedProject()) return;
+    // **D-193 (04.12):** שחזור handoff החלפת שפה — המסמך שהיה בעורך בעת
+    // ההחלפה מוחזר ומתעמד מחדש (ההגדרות שוחזרו כבר מה-localStorage).
+    // רץ לפני בדיקת editor-startup: handoff חי חד-פעמי גובר על מסמך לדוגמה.
+    try {
+      if (window.sessionStorage) {
+        const handoffText = window.sessionStorage.getItem('imudify-lang-text-handoff');
+        const handoffTab = window.sessionStorage.getItem('imudify-lang-tab-handoff');
+        const handoffSplit = window.sessionStorage.getItem('imudify-lang-scroll-handoff');
+        window.sessionStorage.removeItem('imudify-lang-text-handoff');
+        window.sessionStorage.removeItem('imudify-lang-tab-handoff');
+        window.sessionStorage.removeItem('imudify-lang-scroll-handoff');
+        if (handoffText && handoffText.trim()) {
+          app.setText(handoffText);
+          if (handoffTab && typeof app.switchTab === 'function') {
+            try { app.switchTab(handoffTab); } catch (e) { /* לשונית לא נמצאה — עורך */ }
+          }
+          if (handoffSplit && typeof app.setSplitPct === 'function') {
+            const pct = parseFloat(handoffSplit);
+            if (Number.isFinite(pct)) { try { app.setSplitPct(pct); } catch (e) { /* ברירת מחדל */ } }
+          }
+          app.status.setNotice(i18n.t('השפה הוחלפה — המסמך שוחזר והוגדש מחדש.'));
+          retypesetWhenIdle();
+          return;
+        }
+      }
+    } catch (e) { /* sessionStorage חסום — עלייה רגילה (מתועד) */ }
     // **D-10 / X-20:** פתיחת העורך — empty (ברירת המחדל, כמו היום) או sample:
     // מסמך הבדיקה הקבוע נטען ומתעמד מיד בעלייה (פעולת מסמך מפורשת — נתיב F-06).
     if (String(app.getSettings()['editor-startup']) === 'sample' && !(app.getText() || '').trim()) {

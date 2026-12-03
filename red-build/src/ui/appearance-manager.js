@@ -7,6 +7,7 @@
 // אפשרות במגירה בלבד); 15 סמלי SVG חדשים לקבוצות ההגדרות.
 'use strict';
 
+const i18n = require('./i18n'); // **D-193:** תרגום ממשק
 /**
  * מודול עצמאי לניהול 35 אפשרויות עיצוב ומראה הממשק בזמן אמת דרך תכונות data-ui-*
  * על אלמנט השורש (.app). השינויים חזותיים בלבד (CSS), נשמרים ב-localStorage
@@ -504,7 +505,9 @@ const ICON_PATHS = {
   debug: '<path d="M9 4.5c-2.2 0-2.5 1.8-2.5 3.2 0 2.6-.8 3.3-2.3 4.3 1.5 1 2.3 1.7 2.3 4.3 0 1.4.3 3.2 2.5 3.2"/><path d="M15 4.5c2.2 0 2.5 1.8 2.5 3.2 0 2.6.8 3.3 2.3 4.3-1.5 1-2.3 1.7-2.3 4.3 0 1.4-.3 3.2-2.5 3.2"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/>',
   check: '<circle cx="12" cy="12" r="9" class="ico-fill"/><path d="m8 12.2 2.7 2.7L16.2 9.5"/>',
   chevron: '<path d="m6 9 6 6 6-6"/>',
-  clock: '<circle cx="12" cy="12" r="9" class="ico-fill"/><path d="M12 7v5.2l3.4 2"/>'
+  clock: '<circle cx="12" cy="12" r="9" class="ico-fill"/><path d="M12 7v5.2l3.4 2"/>',
+  // **D-192:** סמל העזרה (?) — קווי-מתאר לסמלי העזרה שבלוח ההגדרות
+  help: '<circle cx="12" cy="12" r="9" class="ico-fill"/><path d="M9.3 9.2a2.75 2.75 0 0 1 5.4.7c0 1.8-2.7 2.1-2.7 4"/><circle cx="12" cy="17" r="0.9" fill="currentColor" stroke="none"/>'
 };
 
 /** יוצר אלמנט span עם אייקון SVG מקומי (תואם גם Node DOM-shim). */
@@ -574,7 +577,7 @@ function deriveDesc(cfg) {
   const vibeHe = { editorial: 'הוצאה תורנית', linear: 'סטודיו הייטקי', indesign: 'תחנת דפוס', hybrid: 'שילוב' }[cfg.vibe] || 'מראה';
   const modeHe = cfg.mode === 'dark' ? 'כהה' : 'בהיר';
   const formHe = { accordion: 'אקורדיון', tabs: 'כרטיסיות', window: 'חלון צף' }[cfg.panelForm] || 'אקורדיון';
-  return `סט אישי · ${vibeHe} · ${modeHe} · לוח: ${formHe}`;
+  return i18n.tF('סט אישי · {vibe} · {mode} · לוח: {form}', { vibe: i18n.t(vibeHe), mode: i18n.t(modeHe), form: i18n.t(formHe) }); // **D-193**
 }
 
 /** ולידציה של רשימת סטים אישיים מהאחסון (מבנה וגודל). */
@@ -649,13 +652,13 @@ function createAppearanceManager(doc, opts = {}) {
     for (const [key, fn] of controlSyncers) fn(config[key]);
     if (modeQuickBtn) {
       const dark = config.mode === 'dark';
-      modeQuickBtn.setAttribute('aria-label', dark ? 'מעבר למצב בהיר' : 'מעבר למצב כהה');
-      modeQuickBtn.title = dark ? 'מעבר למצב בהיר' : 'מעבר למצב כהה';
+      modeQuickBtn.setAttribute('aria-label', i18n.t(dark ? 'מעבר למצב בהיר' : 'מעבר למצב כהה'));
+      modeQuickBtn.title = i18n.t(dark ? 'מעבר למצב בהיר' : 'מעבר למצב כהה');
       modeQuickBtn.textContent = '';
       modeQuickBtn.appendChild(createUiIcon(doc, dark ? 'sun' : 'moon', 15));
       const lbl = doc.createElement('span');
       lbl.className = 'btn-label';
-      lbl.textContent = dark ? 'בהיר' : 'כהה';
+      lbl.textContent = i18n.t(dark ? 'בהיר' : 'כהה');
       modeQuickBtn.appendChild(lbl);
     }
   }
@@ -709,7 +712,7 @@ function createAppearanceManager(doc, opts = {}) {
     const parsed = typeof jsonText === 'string' ? JSON.parse(jsonText) : jsonText;
     const raw = (parsed && parsed.appearance && typeof parsed.appearance === 'object') ? parsed.appearance : parsed;
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
-      throw new Error('מבנה JSON לא תקין');
+      throw new Error(i18n.t('מבנה JSON לא תקין'));
     }
     config = sanitizeConfig(raw);
     applyToDom();
@@ -769,16 +772,16 @@ function createAppearanceManager(doc, opts = {}) {
   button.className = 'tabbtn tabbtn--appearance';
   button.dataset.action = 'open-appearance';
   button.setAttribute('role', 'tab');
-  button.setAttribute('aria-label', 'הגדרות מראה ועיצוב הממשק');
+  button.setAttribute('aria-label', i18n.t('הגדרות מראה ועיצוב הממשק'));
   button.setAttribute('aria-haspopup', 'dialog');
   button.setAttribute('aria-expanded', 'false');
-  button.title = 'מראה — התאמת מראה הממשק (צבעים, גופנים, צפיפות, פריסה ועוד)';
+  button.title = i18n.t('מראה — התאמת מראה הממשק (צבעים, גופנים, צפיפות, פריסה ועוד)');
   const btnIco = createUiIcon(doc, 'palette', 15);
   btnIco.classList.add('tab-icon');
   button.appendChild(btnIco);
   const btnLbl = doc.createElement('span');
   btnLbl.className = 'tab-label';
-  btnLbl.textContent = 'מראה';
+  btnLbl.textContent = i18n.t('מראה');
   button.appendChild(btnLbl);
 
   // ---- רקע הצללה + מגירה צדדית ----
@@ -789,7 +792,7 @@ function createAppearanceManager(doc, opts = {}) {
   const drawer = doc.createElement('aside');
   drawer.className = 'appearance-drawer';
   drawer.setAttribute('role', 'dialog');
-  drawer.setAttribute('aria-label', 'הגדרות מראה ועיצוב הממשק');
+  drawer.setAttribute('aria-label', i18n.t('הגדרות מראה ועיצוב הממשק'));
   drawer.setAttribute('aria-hidden', 'true');
   drawer.dir = 'rtl';
 
@@ -800,10 +803,10 @@ function createAppearanceManager(doc, opts = {}) {
   headTitleWrap.className = 'appearance-title-wrap';
   const headTitle = doc.createElement('h2');
   headTitle.className = 'appearance-title';
-  headTitle.textContent = 'הגדרות מראה הממשק';
+  headTitle.textContent = i18n.t('הגדרות מראה הממשק');
   const headSub = doc.createElement('div');
   headSub.className = 'appearance-sub';
-  headSub.textContent = '39 אפשרויות בזמן אמת · 7 סטים מוכנים + "הסטים שלי" · נשמר בדפדפן (לא משנה עימוד)';
+  headSub.textContent = i18n.t('39 אפשרויות בזמן אמת · 7 סטים מוכנים + "הסטים שלי" · נשמר בדפדפן (לא משנה עימוד)');
   headTitleWrap.appendChild(headTitle);
   headTitleWrap.appendChild(headSub);
 
@@ -818,19 +821,19 @@ function createAppearanceManager(doc, opts = {}) {
   const resetBtn = doc.createElement('button');
   resetBtn.type = 'button';
   resetBtn.className = 'btn btn--ghost btn--icon';
-  resetBtn.setAttribute('aria-label', 'איפוס מראה לברירת המחדל');
-  resetBtn.title = 'איפוס כל הגדרות המראה לברירת המחדל';
+  resetBtn.setAttribute('aria-label', i18n.t('איפוס מראה לברירת המחדל'));
+  resetBtn.title = i18n.t('איפוס כל הגדרות המראה לברירת המחדל');
   resetBtn.appendChild(createUiIcon(doc, 'reset', 15));
   resetBtn.addEventListener('click', () => {
     reset();
-    setDrawerStatus('כל הגדרות המראה אופסו לברירת המחדל.');
+    setDrawerStatus(i18n.t('כל הגדרות המראה אופסו לברירת המחדל.'));
   });
 
   const closeBtn = doc.createElement('button');
   closeBtn.type = 'button';
   closeBtn.className = 'btn btn--ghost btn--icon';
-  closeBtn.setAttribute('aria-label', 'סגור הגדרות מראה');
-  closeBtn.title = 'סגירה (Escape)';
+  closeBtn.setAttribute('aria-label', i18n.t('סגור הגדרות מראה'));
+  closeBtn.title = i18n.t('סגירה (Escape)');
   closeBtn.appendChild(createUiIcon(doc, 'close', 15));
   closeBtn.addEventListener('click', () => close());
 
@@ -845,12 +848,53 @@ function createAppearanceManager(doc, opts = {}) {
   const body = doc.createElement('div');
   body.className = 'appearance-body';
 
+  // ---- **D-193 (04.12 — בקשת משתמש): בורר שפת הממשק — בראש המגירה.**
+  // עברית = ברירת המחדל; החלפה לאנגלית נשמרת ב-localStorage ומרעננת את
+  // הממשק כולו (מסמך+הגדרות שרדים דרך handoff — ראה browser-entry).
+  const langWrap = doc.createElement('div');
+  langWrap.className = 'appearance-lang-row';
+  const langLbl = doc.createElement('label');
+  langLbl.className = 'appearance-lang-label';
+  langLbl.setAttribute('for', 'ui-lang-select');
+  langLbl.textContent = i18n.t('שפה / Language');
+  langWrap.appendChild(langLbl);
+  const langSel = doc.createElement('select');
+  langSel.className = 'appearance-select';
+  langSel.setAttribute('id', 'ui-lang-select');
+  langSel.setAttribute('aria-label', i18n.t('שפת הממשק / Interface language'));
+  const LANG_OPTIONS = [
+    ['he', 'עברית'],
+    ['en', 'English']
+  ];
+  for (const [code, name] of LANG_OPTIONS) {
+    const o = doc.createElement('option');
+    o.setAttribute('value', code);
+    o.textContent = name; // שמות השפות בשפתן — לא מתורגמים
+    langSel.appendChild(o);
+  }
+  langSel.value = i18n.getLang();
+  langSel.addEventListener('change', () => {
+    const next = langSel.value === 'en' ? 'en' : 'he';
+    if (next === i18n.getLang()) return;
+    if (typeof opts.onLanguageChange === 'function') {
+      opts.onLanguageChange(next); // app-shell: שמירת handoff + ריענון
+    } else {
+      i18n.setLang(next);
+    }
+  });
+  langWrap.appendChild(langSel);
+  const langNote = doc.createElement('div');
+  langNote.className = 'appearance-lang-note';
+  langNote.textContent = i18n.t('ברירת המחדל — עברית. החלפת השפה מרעננת את הממשק; המסמך וההגדרות נשמרים.');
+  langWrap.appendChild(langNote);
+  body.appendChild(langWrap);
+
   // ---- פריסטים מהירים ----
   const presetsWrap = doc.createElement('div');
   presetsWrap.className = 'appearance-presets-wrap';
   const presetsLabel = doc.createElement('div');
   presetsLabel.className = 'appearance-section-label';
-  presetsLabel.textContent = 'ערכות עיצוב מוכנות (לחיצה אחת)';
+  presetsLabel.textContent = i18n.t('ערכות עיצוב מוכנות (לחיצה אחת)');
   presetsWrap.appendChild(presetsLabel);
 
   const presetsGrid = doc.createElement('div');
@@ -860,7 +904,7 @@ function createAppearanceManager(doc, opts = {}) {
     card.type = 'button';
     card.className = 'appearance-preset';
     card.dataset.preset = p.id;
-    card.setAttribute('aria-label', `החל ערכת מראה: ${p.label} — ${p.desc}`);
+    card.setAttribute('aria-label', i18n.tF('החל ערכת מראה: {p.label} — {p.desc}', { 'p.label': p.label, 'p.desc': p.desc }));
     const dots = doc.createElement('span');
     dots.className = 'appearance-swatches';
     dots.setAttribute('aria-hidden', 'true');
@@ -872,16 +916,16 @@ function createAppearanceManager(doc, opts = {}) {
     }
     const name = doc.createElement('span');
     name.className = 'appearance-preset-name';
-    name.textContent = p.label;
+    name.textContent = i18n.t(p.label); // **D-193:** תרגום בזמן רינדור
     const desc = doc.createElement('span');
     desc.className = 'appearance-preset-desc';
-    desc.textContent = p.desc;
+    desc.textContent = i18n.t(p.desc);
     card.appendChild(dots);
     card.appendChild(name);
     card.appendChild(desc);
     card.addEventListener('click', () => {
       applyPreset(p.id);
-      setDrawerStatus(`הוחלה ערכת «${p.label}».`);
+      setDrawerStatus(i18n.tF('הוחלה ערכת «{p.label}».', { 'p.label': p.label }));
     });
     presetsGrid.appendChild(card);
   }
@@ -893,7 +937,7 @@ function createAppearanceManager(doc, opts = {}) {
   customWrap.className = 'appearance-custom-wrap';
   const customLabel = doc.createElement('div');
   customLabel.className = 'appearance-section-label';
-  customLabel.textContent = 'הסטים שלי — יצירת סטים חדשים מהמראה הנוכחי';
+  customLabel.textContent = i18n.t('הסטים שלי — יצירת סטים חדשים מהמראה הנוכחי');
   customWrap.appendChild(customLabel);
 
   const saveRow = doc.createElement('div');
@@ -902,18 +946,18 @@ function createAppearanceManager(doc, opts = {}) {
   saveInput.setAttribute('type', 'text');
   saveInput.setAttribute('maxlength', '40');
   saveInput.className = 'appearance-save-input';
-  saveInput.setAttribute('aria-label', 'שם לסט האישי החדש');
-  saveInput.setAttribute('placeholder', 'שם הסט החדש (למשל: סט מגיה)…');
+  saveInput.setAttribute('aria-label', i18n.t('שם לסט האישי החדש'));
+  saveInput.setAttribute('placeholder', i18n.t('שם הסט החדש (למשל: סט מגיה)…'));
   const saveBtn = doc.createElement('button');
   saveBtn.type = 'button';
   saveBtn.className = 'btn';
-  saveBtn.textContent = 'שמור כסט חדש';
-  saveBtn.setAttribute('aria-label', 'שמור את המראה הנוכחי כסט אישי חדש');
+  saveBtn.textContent = i18n.t('שמור כסט חדש');
+  saveBtn.setAttribute('aria-label', i18n.t('שמור את המראה הנוכחי כסט אישי חדש'));
   saveBtn.addEventListener('click', () => {
     const s = saveCurrentAsCustomSet(saveInput.value);
-    if (!s) { setDrawerStatus('יש להזין שם לסט החדש כדי לשמור.'); return; }
+    if (!s) { setDrawerStatus(i18n.t('יש להזין שם לסט החדש כדי לשמור.')); return; }
     saveInput.value = '';
-    setDrawerStatus(`הסט «${s.label}» נשמר והתווסף לרשימה (נשמר בדפדפן).`);
+    setDrawerStatus(i18n.tF('הסט «{s.label}» נשמר והתווסף לרשימה (נשמר בדפדפן).', { 's.label': s.label }));
   });
   saveInput.addEventListener('keydown', (ev) => {
     if (ev && ev.key === 'Enter') { if (ev.preventDefault) ev.preventDefault(); saveBtn.click(); }
@@ -927,7 +971,7 @@ function createAppearanceManager(doc, opts = {}) {
   customWrap.appendChild(customGrid);
   const customEmpty = doc.createElement('div');
   customEmpty.className = 'appearance-custom-empty';
-  customEmpty.textContent = 'טרם נשמרו סטים אישיים — כוונו את המראה, תנו שם ושמרו.';
+  customEmpty.textContent = i18n.t('טרם נשמרו סטים אישיים — כוונו את המראה, תנו שם ושמרו.');
   customWrap.appendChild(customEmpty);
   body.appendChild(customWrap);
 
@@ -944,7 +988,7 @@ function createAppearanceManager(doc, opts = {}) {
       const main = doc.createElement('button');
       main.type = 'button';
       main.className = 'appearance-custom-main';
-      main.setAttribute('aria-label', `החל סט אישי: ${s.label} — ${s.desc}`);
+      main.setAttribute('aria-label', i18n.tF('החל סט אישי: {s.label} — {s.desc}', { 's.label': s.label, 's.desc': s.desc }));
       const dots = doc.createElement('span');
       dots.className = 'appearance-swatches';
       dots.setAttribute('aria-hidden', 'true');
@@ -960,7 +1004,7 @@ function createAppearanceManager(doc, opts = {}) {
       name.textContent = s.label;
       const badge = doc.createElement('span');
       badge.className = 'appearance-custom-badge';
-      badge.textContent = 'שלי';
+      badge.textContent = i18n.t('שלי');
       const desc = doc.createElement('span');
       desc.className = 'appearance-preset-desc';
       desc.textContent = s.desc;
@@ -969,17 +1013,17 @@ function createAppearanceManager(doc, opts = {}) {
       main.appendChild(badge);
       main.appendChild(desc);
       main.addEventListener('click', () => {
-        if (applyCustomSet(s.id)) setDrawerStatus(`הוחל הסט האישי «${s.label}».`);
+        if (applyCustomSet(s.id)) setDrawerStatus(i18n.tF('הוחל הסט האישי «{s.label}».', { 's.label': s.label }));
       });
       const del = doc.createElement('button');
       del.type = 'button';
       del.className = 'appearance-custom-del';
       del.appendChild(createUiIcon(doc, 'close', 13)); // **D-191:** ✕ → close (הקיים)
-      del.setAttribute('aria-label', `מחק את הסט האישי «${s.label}»`);
-      del.title = 'מחיקת הסט האישי';
+      del.setAttribute('aria-label', i18n.tF('מחק את הסט האישי «{s.label}»', { 's.label': s.label }));
+      del.title = i18n.t('מחיקת הסט האישי');
       del.addEventListener('click', (ev) => {
         if (ev && ev.stopPropagation) ev.stopPropagation();
-        if (deleteCustomSet(s.id)) setDrawerStatus(`הסט «${s.label}» נמחק.`);
+        if (deleteCustomSet(s.id)) setDrawerStatus(i18n.tF('הסט «{s.label}» נמחק.', { 's.label': s.label }));
       });
       card.appendChild(main);
       card.appendChild(del);
@@ -998,7 +1042,7 @@ function createAppearanceManager(doc, opts = {}) {
     if (sec.open) det.open = true;
     const sum = doc.createElement('summary');
     sum.className = 'appearance-group-head';
-    sum.textContent = sec.title;
+    sum.textContent = i18n.t(sec.title); // **D-193**
     det.appendChild(sum);
 
     const list = doc.createElement('div');
@@ -1010,7 +1054,7 @@ function createAppearanceManager(doc, opts = {}) {
 
       const lbl = doc.createElement('label');
       lbl.className = 'appearance-field-label';
-      lbl.textContent = ctl.label;
+      lbl.textContent = i18n.t(ctl.label);
       const inputId = `ui-opt-${ctl.key}`;
 
       if (ctl.type === 'select') {
@@ -1019,11 +1063,11 @@ function createAppearanceManager(doc, opts = {}) {
         const sel = doc.createElement('select');
         sel.className = 'appearance-select';
         sel.setAttribute('id', inputId);
-        sel.setAttribute('aria-label', ctl.label);
+        sel.setAttribute('aria-label', i18n.t(ctl.label));
         for (const [val, txt] of ctl.options) {
           const o = doc.createElement('option');
           o.setAttribute('value', val);
-          o.textContent = txt;
+          o.textContent = i18n.t(txt); // **D-193**
           sel.appendChild(o);
         }
         sel.value = config[ctl.key];
@@ -1035,7 +1079,7 @@ function createAppearanceManager(doc, opts = {}) {
         const seg = doc.createElement('div');
         seg.className = 'appearance-seg';
         seg.setAttribute('role', 'group');
-        seg.setAttribute('aria-label', ctl.label);
+        seg.setAttribute('aria-label', i18n.t(ctl.label));
         const segBtns = [];
         for (const [val, txt] of ctl.options) {
           const b = doc.createElement('button');
@@ -1072,15 +1116,15 @@ function createAppearanceManager(doc, opts = {}) {
   ioDet.className = 'appearance-group appearance-io';
   const ioSum = doc.createElement('summary');
   ioSum.className = 'appearance-group-head';
-  ioSum.textContent = 'העתקה / העברה בין מחשבים (JSON)';
+  ioSum.textContent = i18n.t('העתקה / העברה בין מחשבים (JSON)');
   ioDet.appendChild(ioSum);
 
   const ioBody = doc.createElement('div');
   ioBody.className = 'appearance-group-body';
   const ioArea = doc.createElement('textarea');
   ioArea.className = 'appearance-json';
-  ioArea.setAttribute('aria-label', 'הגדרות מראה בפורמט JSON');
-  ioArea.setAttribute('placeholder', 'לחץ «ייצא נוכחי» כדי להציג JSON, או הדבק כאן JSON ולחץ «החל»');
+  ioArea.setAttribute('aria-label', i18n.t('הגדרות מראה בפורמט JSON'));
+  ioArea.setAttribute('placeholder', i18n.t('לחץ «ייצא נוכחי» כדי להציג JSON, או הדבק כאן JSON ולחץ «החל»'));
   ioArea.dir = 'ltr';
 
   const ioBar = doc.createElement('div');
@@ -1088,8 +1132,8 @@ function createAppearanceManager(doc, opts = {}) {
   const btnDump = doc.createElement('button');
   btnDump.type = 'button';
   btnDump.className = 'btn btn--ghost';
-  btnDump.textContent = 'ייצא נוכחי';
-  btnDump.setAttribute('aria-label', 'הצג והעתק JSON של הגדרות המראה הנוכחיות');
+  btnDump.textContent = i18n.t('ייצא נוכחי');
+  btnDump.setAttribute('aria-label', i18n.t('הצג והעתק JSON של הגדרות המראה הנוכחיות'));
   btnDump.addEventListener('click', () => {
     const json = exportJson();
     ioArea.value = json;
@@ -1098,18 +1142,18 @@ function createAppearanceManager(doc, opts = {}) {
         navigator.clipboard.writeText(json).catch(() => {});
       }
     } catch (e) { /* clipboard אופציונלי */ }
-    setDrawerStatus('הגדרות המראה יוצאו לתיבה (והועתקו אם הדפדפן מתיר).');
+    setDrawerStatus(i18n.t('הגדרות המראה יוצאו לתיבה (והועתקו אם הדפדפן מתיר).'));
   });
 
   const btnApplyJson = doc.createElement('button');
   btnApplyJson.type = 'button';
   btnApplyJson.className = 'btn';
-  btnApplyJson.textContent = 'החל JSON';
-  btnApplyJson.setAttribute('aria-label', 'החל הגדרות מראה מה-JSON שבתיבה');
+  btnApplyJson.textContent = i18n.t('החל JSON');
+  btnApplyJson.setAttribute('aria-label', i18n.t('החל הגדרות מראה מה-JSON שבתיבה'));
   btnApplyJson.addEventListener('click', () => {
     try {
       importJson(ioArea.value);
-      setDrawerStatus('הגדרות המראה מה-JSON הוחלו ונשמרו.');
+      setDrawerStatus(i18n.t('הגדרות המראה מה-JSON הוחלו ונשמרו.'));
     } catch (e) {
       setDrawerStatus('ייבוא JSON נכשל: ' + (e && e.message ? e.message : 'טקסט לא תקין'));
     }

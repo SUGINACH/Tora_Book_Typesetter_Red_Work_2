@@ -1,6 +1,7 @@
 // src/ui/preview-tab.js — לשונית התצוגה (REQ-UI-05/06: גלילה, זום, קפיצה, סנכרון, ⏬ דיבאג)
 'use strict';
 
+const i18n = require('./i18n'); // **D-193:** תרגום ממשק
 /**
  * קנבס כהה מאחורי העמודים (S10.1-8 — ריהוט מקצועי). העמודים עצמם נבנים
  * ע"י המקרין הטהור מה-PageModel — מקור יחיד; ה־UI רק עוטף (כפתור ⏬ לכל
@@ -77,9 +78,9 @@ function buildPreviewTab(doc, opts) {
   const spreadBtn = doc.createElement('button');
   spreadBtn.type = 'button'; spreadBtn.className = 'btn btn--toggle btn--icon';
   setBtnContent(spreadBtn, 'spread', '');
-  spreadBtn.setAttribute('aria-label', 'תצוגת כפולה — ספר פתוח, אי-זוגיים משמאל');
+  spreadBtn.setAttribute('aria-label', i18n.t('תצוגת כפולה — ספר פתוח, אי-זוגיים משמאל'));
   spreadBtn.setAttribute('aria-pressed', 'false');
-  spreadBtn.title = 'תצוגת כפולה — ספר פתוח (לחץ לעמודים בודדים)';
+  spreadBtn.title = i18n.t('תצוגת כפולה — ספר פתוח (לחץ לעמודים בודדים)');
   spreadBtn.addEventListener('click', () => {
     spread = !spread;
     canvas.classList.toggle('canvas--spread', spread);
@@ -93,7 +94,7 @@ function buildPreviewTab(doc, opts) {
       scrollMode.classList.remove('active');
       scrollMode.setAttribute('aria-pressed', 'false');
       setBtnContent(scrollMode, 'scrollV', '');
-      scrollMode.title = 'גלילה אנכית (לחץ לגלילה אופקית)';
+      scrollMode.title = i18n.t('גלילה אנכית (לחץ לגלילה אופקית)');
     }
     onVirtualScroll(); // חישוב טווח הרינדור מחדש לפריסה החדשה
   });
@@ -101,9 +102,9 @@ function buildPreviewTab(doc, opts) {
   const scrollMode = doc.createElement('button');
   scrollMode.type = 'button'; scrollMode.className = 'btn btn--toggle btn--icon';
   setBtnContent(scrollMode, 'scrollV', '');
-  scrollMode.setAttribute('aria-label', 'החלף מצב גלילה (אנכית/אופקית)');
+  scrollMode.setAttribute('aria-label', i18n.t('החלף מצב גלילה (אנכית/אופקית)'));
   scrollMode.setAttribute('aria-pressed', 'false');
-  scrollMode.title = 'גלילה אנכית (לחץ לגלילה אופקית)';
+  scrollMode.title = i18n.t('גלילה אנכית (לחץ לגלילה אופקית)');
   let horizontal = false;
   scrollMode.addEventListener('click', () => {
     horizontal = !horizontal;
@@ -118,41 +119,41 @@ function buildPreviewTab(doc, opts) {
       spreadBtn.classList.remove('active');
       spreadBtn.setAttribute('aria-pressed', 'false');
       setBtnContent(spreadBtn, 'spread', '');
-      spreadBtn.title = 'תצוגת כפולה — ספר פתוח (לחץ לעמודים בודדים)';
+      spreadBtn.title = i18n.t('תצוגת כפולה — ספר פתוח (לחץ לעמודים בודדים)');
     }
   });
 
   const zoomOut = doc.createElement('button');
   zoomOut.type = 'button'; zoomOut.className = 'btn btn--icon';
   setBtnContent(zoomOut, 'zoomOut', '');
-  zoomOut.setAttribute('aria-label', 'הקטן תצוגה');
+  zoomOut.setAttribute('aria-label', i18n.t('הקטן תצוגה'));
   const zoomPct = doc.createElement('span');
   zoomPct.className = 'zoom-pct'; zoomPct.textContent = '100%';
   const zoomIn = doc.createElement('button');
   zoomIn.type = 'button'; zoomIn.className = 'btn btn--icon';
   setBtnContent(zoomIn, 'zoomIn', '');
-  zoomIn.setAttribute('aria-label', 'הגדל תצוגה');
+  zoomIn.setAttribute('aria-label', i18n.t('הגדל תצוגה'));
   const zoomFit = doc.createElement('button');
   zoomFit.type = 'button'; zoomFit.className = 'btn btn--icon';
   setBtnContent(zoomFit, 'fitWidth', '');
-  zoomFit.setAttribute('aria-label', 'התאם תצוגה לרוחב החלון');
-  zoomFit.title = 'התאם לרוחב';
+  zoomFit.setAttribute('aria-label', i18n.t('התאם תצוגה לרוחב החלון'));
+  zoomFit.title = i18n.t('התאם לרוחב');
 
   const jumpInput = doc.createElement('input');
   jumpInput.setAttribute('type', 'text');
-  jumpInput.setAttribute('placeholder', 'דף… (א, כ״ב)');
-  jumpInput.setAttribute('aria-label', 'קפיצה לעמוד לפי מספר עברי');
+  jumpInput.setAttribute('placeholder', i18n.t('דף… (א, כ״ב)'));
+  jumpInput.setAttribute('aria-label', i18n.t('קפיצה לעמוד לפי מספר עברי'));
   jumpInput.className = 'jump-input';
   const jumpBtn = doc.createElement('button');
   jumpBtn.type = 'button'; jumpBtn.className = 'btn btn--icon';
   setBtnContent(jumpBtn, 'jump', '');
-  jumpBtn.setAttribute('aria-label', 'עבור לעמוד');
-  jumpBtn.title = 'עבור לעמוד (לפי מספר עברי או רגיל)';
+  jumpBtn.setAttribute('aria-label', i18n.t('עבור לעמוד'));
+  jumpBtn.title = i18n.t('עבור לעמוד (לפי מספר עברי או רגיל)');
 
   const pageIndicator = doc.createElement('span');
   pageIndicator.className = 'page-indicator';
   pageIndicator.setAttribute('aria-live', 'polite');
-  pageIndicator.textContent = 'אין עמודים';
+  pageIndicator.textContent = i18n.t('אין עמודים');
 
   // **S12 (REQ-EXP-01..04):** סרגל ייצוא — HTML עצמאי / PDF / חבילת ZIP.
   // הפעולות מועברות ל־app-shell (מקור יחיד לטקסט/הגדרות/הרחבות); אין עימוד
@@ -160,7 +161,7 @@ function buildPreviewTab(doc, opts) {
   const exportBar = doc.createElement('div');
   exportBar.className = 'export-bar';
   exportBar.setAttribute('role', 'group');
-  exportBar.setAttribute('aria-label', 'ייצוא מסמך');
+  exportBar.setAttribute('aria-label', i18n.t('ייצוא מסמך'));
   const mkExport = (id, iconName, label, aria) => {
     // **D-186:** אייקון בלבד — הכיתוב (label) עבר לטוליפ לצד ההסבר המלא (aria).
     const b = doc.createElement('button');
@@ -196,7 +197,7 @@ function buildPreviewTab(doc, opts) {
   const groupView = doc.createElement('div');
   groupView.className = 'preview-bar-group preview-bar-group--view';
   groupView.setAttribute('role', 'group');
-  groupView.setAttribute('aria-label', 'תצוגה וזום');
+  groupView.setAttribute('aria-label', i18n.t('תצוגה וזום'));
   const sepZoom = doc.createElement('span');
   sepZoom.className = 'preview-bar-sep';
   sepZoom.setAttribute('aria-hidden', 'true');
@@ -206,7 +207,7 @@ function buildPreviewTab(doc, opts) {
   const groupNav = doc.createElement('div');
   groupNav.className = 'preview-bar-group preview-bar-group--nav';
   groupNav.setAttribute('role', 'group');
-  groupNav.setAttribute('aria-label', 'ניווט עמודים');
+  groupNav.setAttribute('aria-label', i18n.t('ניווט עמודים'));
   groupNav.appendChild(jumpInput); groupNav.appendChild(jumpBtn); groupNav.appendChild(pageIndicator);
 
   const groupExport = doc.createElement('div');
@@ -223,7 +224,7 @@ function buildPreviewTab(doc, opts) {
   const canvas = doc.createElement('div');
   canvas.className = 'preview-canvas';
   canvas.setAttribute('role', 'region');
-  canvas.setAttribute('aria-label', 'תצוגה מקדימה של העמודים');
+  canvas.setAttribute('aria-label', i18n.t('תצוגה מקדימה של העמודים'));
   root.appendChild(canvas);
 
   let zoom = 100;
@@ -280,8 +281,8 @@ function buildPreviewTab(doc, opts) {
     dbg.type = 'button'; dbg.className = 'page-debug-btn';
     // **D-191:** ⏬ → debug (סוגריים מסולסלים { } עם נקודה).
     dbg.appendChild(createUiIcon(doc, 'debug', 12));
-    dbg.title = 'הורד פרטי עמוד (JSON)';
-    dbg.setAttribute('aria-label', `הורד פרטי עמוד ${page.index + 1}`);
+    dbg.title = i18n.t('הורד פרטי עמוד (JSON)');
+    dbg.setAttribute('aria-label', i18n.tF('הורד פרטי עמוד {page}', { page: page.index + 1 }));
     dbg.addEventListener('click', (ev) => {
       if (ev && ev.stopPropagation) ev.stopPropagation();
       opts.onDebugDownload && opts.onDebugDownload(page.index);
@@ -290,7 +291,7 @@ function buildPreviewTab(doc, opts) {
     // לחיצה על עמוד = גלילה אליו + סנכרון סמן (REQ-UI-05)
     el.addEventListener('click', () => {
       lastScrollTarget = page.index;
-      pageIndicator.textContent = `עמוד ${page.index + 1} מתוך ${virtual.pages.length || 0}`;
+      pageIndicator.textContent = i18n.tF('עמוד {page} מתוך {total}', { page: page.index + 1, total: virtual.pages.length || 0 });
       opts.onActivatePage && opts.onActivatePage(page.index);
     });
     // **D-03:** עורך תיבות השער — שכבת-על על תיבת השער של עמוד זה (אם הוא שער
@@ -525,11 +526,11 @@ function buildPreviewTab(doc, opts) {
       const pw = virtual.phW || 794;
       if (avail > 0 && pw > 0) {
         setZoom(Math.round((avail / pw) * 100));
-        zoomPct.textContent = 'רוחב';
+        zoomPct.textContent = i18n.t('רוחב');
       } else {
-        zoomPct.textContent = 'רוחב';
+        zoomPct.textContent = i18n.t('רוחב');
       }
-    } catch (e) { zoomPct.textContent = 'רוחב'; }
+    } catch (e) { zoomPct.textContent = i18n.t('רוחב'); }
   }
   // Ctrl+wheel = זום (REQ-UI-05)
   canvas.addEventListener('wheel', (ev) => {
@@ -603,7 +604,7 @@ function buildPreviewTab(doc, opts) {
       canvas.appendChild(errEl);
       virtual.on = false; virtual.pages = []; virtual.rendered = new Set();
       folioIndex = new Map(); // **9c.3:** אין עמודים — אין מפת גיליונות
-      pageIndicator.textContent = 'שגיאת פרופיל — אין מודל עמוד';
+      pageIndicator.textContent = i18n.t('שגיאת פרופיל — אין מודל עמוד');
       return;
     }
     // **9c.3 + W-2:** מקור העמודים הקנוני — עמודי ה-PageModel בלבד (ענף
@@ -638,7 +639,7 @@ function buildPreviewTab(doc, opts) {
       renderWindow(0, Math.min(2 * VIRTUAL_WINDOW, virtual.pages.length - 1));
     }
     pageIndicator.textContent = virtual.pages.length
-      ? `עמוד 1 מתוך ${virtual.pages.length}${virtual.on ? ' (תצוגת חלון)' : ''}` : 'אין עמודים';
+      ? i18n.tF('עמוד 1 מתוך {total}', { total: virtual.pages.length }) + (virtual.on ? i18n.t(' (תצוגת חלון)') : '') : i18n.t('אין עמודים');
     if (keepView) {
       // **S5.2 (7) + D-184:** שחזור הזום והיעד שנשמרו לפני פינוי הקנבס (scrollToPage
       // מעדכן גם את מחוון העמוד; קיטום לטווח העמודים החדש אם המסמך התקצר);
@@ -657,7 +658,7 @@ function buildPreviewTab(doc, opts) {
     const el = pageEls.get(pageIndex);
     if (el && el.scrollIntoView) el.scrollIntoView({ block: 'start' });
     // **9c.3:** המחוון מ-virtual.pages — מקור הקנוני (לא result.pages)
-    pageIndicator.textContent = `עמוד ${pageIndex + 1} מתוך ${virtual.pages.length}`;
+    pageIndicator.textContent = i18n.tF('עמוד {page} מתוך {total}', { page: pageIndex + 1, total: virtual.pages.length });
   }
 
   // קפיצה לפי מספר עברי — שקוף לפורמט המספור שנבחר (hebrew/daf-hebrew)
@@ -668,13 +669,13 @@ function buildPreviewTab(doc, opts) {
       const dec = String(text == null ? '' : text).trim();
       if (/^[0-9]+$/.test(dec)) n = Number(dec);
     }
-    if (n == null) { pageIndicator.textContent = 'מספר עברי לא תקין'; return null; }
+    if (n == null) { pageIndicator.textContent = i18n.t('מספר עברי לא תקין'); return null; }
     // **S5.2 (12):** גיליון אמיתי (folioDisplay) גובר על האינדקס הפיזי; עמודים
     // ללא גיליון נכנסו למפה תחת אינדקס+1 — מספר שאינו במפה ⇒ "אין עמוד".
     // **9c.3:** הבדיקה היא על virtual.pages (המקור הקנוני), לא על result.
     const idx = folioIndex.has(n) ? folioIndex.get(n) : null;
     if (idx == null || !virtual.pages.length) {
-      pageIndicator.textContent = `אין עמוד ${n}`; return null;
+      pageIndicator.textContent = i18n.tF('אין עמוד {n}', { n: n }); return null;
     }
     scrollToPage(idx);
     return idx;

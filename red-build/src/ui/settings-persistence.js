@@ -1,6 +1,7 @@
 // src/ui/settings-persistence.js — השתמרות הגדרות משתמש ב-localStorage (פער 2: SRS §17.1)
 'use strict';
 
+const i18n = require('./i18n'); // **D-193:** תרגום ממשק
 /**
  * **הדרישה (SRS §17.1):** "User settings MUST persist in localStorage across
  * page refreshes, text imports, and preset toggles." — וב"סיכום בקשות מAI"
