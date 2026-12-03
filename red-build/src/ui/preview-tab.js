@@ -277,7 +277,9 @@ function buildPreviewTab(doc, opts) {
     el.classList.add('preview-page');
     // כפתור דיבאג פר־עמוד (V21): גיאומטריה + פרוסת ledger — בלי לגעת ברינדור
     const dbg = doc.createElement('button');
-    dbg.type = 'button'; dbg.className = 'page-debug-btn'; dbg.textContent = '⏬';
+    dbg.type = 'button'; dbg.className = 'page-debug-btn';
+    // **D-191:** ⏬ → debug (סוגריים מסולסלים { } עם נקודה).
+    dbg.appendChild(createUiIcon(doc, 'debug', 12));
     dbg.title = 'הורד פרטי עמוד (JSON)';
     dbg.setAttribute('aria-label', `הורד פרטי עמוד ${page.index + 1}`);
     dbg.addEventListener('click', (ev) => {

@@ -1,8 +1,8 @@
 {
  "profile": "unified",
- "branch": "feature/ui-editor-markers-settings-20261204",
- "commit": "6dd6a455",
- "builtAt": "2026-12-03T18:58:28Z",
+ "branch": "fix/cancel-d188-adopt-icons-20261204",
+ "commit": "d991c8de69200b6cced6b620e0f03780346be082",
+ "builtAt": "2026-12-03T20:28:30Z",
  "mode": "manual-deploy-no-workflows",
- "note": "D-187..D-189 (ASSET_VERSION 2026-12-04-d23): global frame-text centering (H+V, all chips/buttons/tabs); editor page breaks as full-width separator rules with final folio numbers (computed at end of typesetting via folioDisplay/pageNumber) + structural page labels; colored text-type markers (main/back/sub shaar, heading N, footnote, endnote) per engine syntax rules + legend; settings: single-line search bar, icon-only save/load template buttons, icon rail panelForm=rail replacing accordion (16 groups, 15 new SVG icons) on all 7 sets; extensions attached via attachRailSection; zero control-contract change; engine-worker bit-identical to 2026-12-04-d22. Code commit 6dd6a455."
+ "note": "D-190..D-191 (ASSET_VERSION 2026-12-04-d24): full cancellation of D-188 (editor page-break bars + final folio numbering + colored text-type markers caused site freeze during typesetting and longer layout) — editor restored to pre-D-188 AC-X7 small ⏎ badges + physical numbering; task moved to future implementation with performance budget. Full adoption of icon replacements: 21 new local SVG icons (textFile/docx/image/trash/save/folderOpen/folder/monitor/book/link/stop/plug/warning/pages/hash/model/bolt/debug/check/chevron/clock) + existing ones (zip/reset/close/library/info/import/exportAll/font/html/cpu) — zero picture-emoji across the UI; engine chip states (cpu pulse/red accent); plug/warning swap for offline guard; hash/model icons in run info. Zero control-contract change (338 .ctl); engine-worker bit-identical to 2026-12-04-d22/d23 (9a9476ac). Verified 76/76 Node + 28/28 live browser (11 pages in 1027ms — freeze gone)."
 }

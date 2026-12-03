@@ -16,15 +16,35 @@
  */
 
 function buildStatusStrip(doc, opts) {
+  // **D-191:** סמלי SVG מקומיים במקום אימוג'י — מ-appearance-manager
+  // (אותה שפה כמו 34+21 הסמלים; stroke=currentColor, לא-צבעוניים).
+  const { createUiIcon } = require('./appearance-manager');
+  /** צ'יפ = סמל + span טקסט; העדכונים נוגעים לטקסט-בן בלבד (הסמל קבוע). */
+  const mkChip = (cls, iconName, text) => {
+    const chip = doc.createElement('span');
+    chip.className = 'chip ' + cls;
+    if (iconName) chip.appendChild(createUiIcon(doc, iconName, 13));
+    const t = doc.createElement('span');
+    t.className = 'chip-txt';
+    t.textContent = text || '';
+    chip.appendChild(t);
+    return { chip, txt: t };
+  };
   const root = doc.createElement('div');
   root.className = 'status-strip';
   root.setAttribute('role', 'status');
 
   // ---- מצב מנוע + התקדמות ----
-  const engine = doc.createElement('span');
-  engine.className = 'chip chip--engine';
-  engine.setAttribute('aria-live', 'polite');
-  engine.textContent = '⏳ מנוע: פנוי';
+  // **D-191 (04.12 — אימוץ החלפות הסמלים):** כל האימוג'י בפס המצב הוחלפו
+  // בסמלי SVG מקומיים (stroke=currentColor — מותאמים למצב כהה/בהיר
+  // ולאפשרות 9). צ'יפ = סמל + טקסט; הטקסט מתעדכן בטקסט-בן בלבד — הסמל
+  // נשאר (אין ריצוד). מצבי מנוע: פנוי=cpu קווי; עמל=cpu+פעימה; שגיאה=cpu
+  // אדום (accent סמנטי בלבד, כהחלטת מלאי-הסמלים).
+  const engine = mkChip('chip--engine', 'cpu', 'מנוע: פנוי');
+  const setEngine = (state, text) => {
+    engine.txt.textContent = text;
+    engine.chip.dataset.state = state; // CSS: עמל=פעימה; שגיאה=accent אדום
+  };
 
   const progress = doc.createElement('span');
   progress.className = 'chip chip--progress';
@@ -32,16 +52,17 @@ function buildStatusStrip(doc, opts) {
   progress.textContent = '';
 
   // ---- שינויים ממתינים + ⚡ ----
-  const pending = doc.createElement('span');
-  pending.className = 'chip chip--pending';
-  pending.textContent = 'אין שינויים ממתינים';
+  // **D-191:** ⏳ הוחלף בסמל שעון (clock) — סמל חדש באותה שפת SVG.
+  const pending = mkChip('chip--pending', 'clock', 'אין שינויים ממתינים');
 
   // **D-186:** ⚡ אייקון-בלבד; אינו נצמד לפס המצב — הוא מוצג בשורה המרחפת
   // של התצוגה (buildPreviewTab מקבל אותו דרך retypesetButton ב-app-shell).
   const bolt = doc.createElement('button');
   bolt.type = 'button';
   bolt.className = 'btn btn--bolt btn--icon';
-  bolt.textContent = '⚡';
+  // **D-191:** האימוג'י ⚡ הוחלף בסמל bolt הקווי (currentColor — יורש את
+  // צבע הכפתור בכל 3 סגנונות ה-⚡ ובשני מצבי התאורה).
+  bolt.appendChild(createUiIcon(doc, 'bolt', 16));
   bolt.setAttribute('aria-label', 'עדכן ועמד מחדש — נתיב מיידי בלי השהיה');
   bolt.title = 'עדכן ועמד מחדש — שינויים כבדים ממתינים; לחיצה מריצה עימוד מלא מיידי (בלי debounce)';
   bolt.addEventListener('click', () => opts.onExplicitRetypeset && opts.onExplicitRetypeset());
@@ -50,48 +71,67 @@ function buildStatusStrip(doc, opts) {
   // ---- כפתור ביטול העבודה הפעילה (S1-ה/U-1 — אודיט תפעולי סוכן 1) ----
   // גלוי רק כשהמנוע עמל (setEngineState מסתיר/מציג). הביטול עצמו חי ב-app-shell
   // (engine.cancel — terminate+respawn בדפדפן; סימון+הודעה ב-inline) — כאן רק UI.
+  // **D-191:** ⏹ הוחלף בסמל stop הקווי.
   const cancelBtn = doc.createElement('button');
   cancelBtn.type = 'button';
-  cancelBtn.className = 'btn btn--cancel';
-  cancelBtn.textContent = '⏹ בטל';
+  cancelBtn.className = 'btn btn--cancel btn--icon-label';
+  cancelBtn.appendChild(createUiIcon(doc, 'stop', 13));
+  cancelBtn.appendChild(doc.createTextNode('בטל'));
   cancelBtn.setAttribute('aria-label', 'ביטול העימוד הפעיל');
   cancelBtn.title = 'קטיעת העימוד הרץ — המנוע יופעל מחדש אוטומטית בפעולה הבאה';
   cancelBtn.style.display = 'none';
   cancelBtn.addEventListener('click', () => opts.onCancel && opts.onCancel());
 
   // ---- שומר נתק־מהרשת ----
-  const offline = doc.createElement('span');
-  offline.className = 'chip chip--offline';
-  offline.textContent = '🔌 שומר נתק: פעיל';
+  // **D-191:** 🔌 → plug; כבוי/אזהרה → warning (החלפת סמל לפי מצב).
+  const offline = mkChip('chip--offline', 'plug', 'שומר נתק: פעיל');
+  const setOfflineIcon = (active) => {
+    const old = offline.chip.querySelector('.ui-ico');
+    const ico = createUiIcon(doc, active ? 'plug' : 'warning', 13);
+    if (old && old.replaceWith) old.replaceWith(ico); else offline.chip.insertBefore(ico, offline.txt);
+  };
 
   // ---- גופנים ----
-  const fonts = doc.createElement('span');
-  fonts.className = 'chip chip--fonts';
-  fonts.textContent = '🔤 גופנים: מוכנים';
+  // **D-191:** 🔤 → font (הקיים).
+  const fonts = mkChip('chip--fonts', 'font', 'גופנים: מוכנים');
 
   // ---- עמודים ----
-  const pages = doc.createElement('span');
-  pages.className = 'chip chip--pages';
-  pages.textContent = '📄 0 עמודים';
+  // **D-191:** 📄 → pages (שני עמודים מוסתרים).
+  const pages = mkChip('chip--pages', 'pages', '0 עמודים');
 
   // ---- מידע ריצה (S1-ה/U-2 — תכנית אב §7.1: "כל תוצאת עימוד מציגה hash,
   // סטטוס שימור תוכן, מספר עמודים, זמן ריצה") ----
   // גלוי לאחר כל עימוד שהושלם; הפרטים המלאים (מזהה ריצה, hash קלט/פריסה
   // במלואם, גרסת נכסים) ב-tooltip (title). מתרוקן בניקוי המסמך.
+  // **D-191:** 🔒 → hash; 🧬 → model — סמלים קוויים מקומיים.
   const runInfo = doc.createElement('span');
   runInfo.className = 'chip chip--runinfo';
   runInfo.setAttribute('role', 'status');
   runInfo.setAttribute('aria-live', 'polite');
   runInfo.textContent = '';
+  /** מרוקן את הצ'יפ ובונה אותו מחדש: סמל hash + hash קצר (+ סמל model +
+   *  hash מודל) + יתר החלקים כטקסט. */
+  const setRunInfoContent = (parts, modelHash) => {
+    runInfo.textContent = '';
+    runInfo.appendChild(createUiIcon(doc, 'hash', 13));
+    runInfo.appendChild(doc.createTextNode(' ' + parts[0]));
+    if (modelHash) {
+      runInfo.appendChild(doc.createTextNode(' · '));
+      runInfo.appendChild(createUiIcon(doc, 'model', 13));
+      runInfo.appendChild(doc.createTextNode(' ' + modelHash));
+    }
+    for (let i = 1; i < parts.length; i++) {
+      runInfo.appendChild(doc.createTextNode(' · ' + parts[i]));
+    }
+  };
 
   // ---- **T1.2 (30.11 — Stage G/AC-T5):** מונה אבחוני הקרנה (pmr-*) ----
   // גלוי רק כשיש אבחונים; מתאפס בכל עימוד חדש. הפירוט המלא ב-tooltip.
-  const diag = doc.createElement('span');
-  diag.className = 'chip chip--diag';
-  diag.setAttribute('role', 'status');
-  diag.setAttribute('aria-live', 'polite');
-  diag.style.display = 'none';
-  diag.textContent = '';
+  // **D-191:** ⚠️ הוחלף בסמל warning הקווי.
+  const diag = mkChip('chip--diag', 'warning', '');
+  diag.chip.setAttribute('role', 'status');
+  diag.chip.setAttribute('aria-live', 'polite');
+  diag.chip.style.display = 'none';
 
   // ---- הודעות חולפות (S11: ייבוא/סירוב פורמט/החלת המלצה — חוק 14 בלי חלונות) ----
   const notice = doc.createElement('span');
@@ -102,21 +142,21 @@ function buildStatusStrip(doc, opts) {
   let noticeTimer = null;
 
   // **D-186:** ה-bolt אינו חלק מהפס — app-shell מעביר אותו לשורה המרחפת.
-  for (const el of [engine, progress, pending, cancelBtn, offline, fonts, pages, runInfo, diag, notice]) root.appendChild(el);
+  for (const el of [engine.chip, progress, pending.chip, cancelBtn, offline.chip, fonts.chip, pages.chip, runInfo, diag.chip, notice]) root.appendChild(el);
 
   return {
     root, bolt, cancelBtn,
     setEngineState(state, info) {
       if (state === 'working') {
-        engine.textContent = '⚙️ מנוע: עמל…';
+        setEngine('working', 'מנוע: עמל…');
         progress.textContent = info && info.label ? info.label : '';
         cancelBtn.style.display = ''; // **S1-ה/U-1:** הביטול נגיש רק בזמן עבודה
       } else if (state === 'error') {
-        engine.textContent = '❌ מנוע: שגיאה';
+        setEngine('error', 'מנוע: שגיאה');
         progress.textContent = (info && info.message) || '';
         cancelBtn.style.display = 'none';
       } else {
-        engine.textContent = '⏳ מנוע: פנוי';
+        setEngine('idle', 'מנוע: פנוי');
         progress.textContent = '';
         cancelBtn.style.display = 'none';
       }
@@ -125,7 +165,7 @@ function buildStatusStrip(doc, opts) {
       const parts = [];
       if (light) parts.push('קלים (רינדור בקרוב)');
       if (heavy) parts.push('כבדים — נדרש ⚡');
-      pending.textContent = parts.length ? `⏳ שינויים ממתינים: ${parts.join(' · ')}` : 'אין שינויים ממתינים';
+      pending.txt.textContent = parts.length ? `שינויים ממתינים: ${parts.join(' · ')}` : 'אין שינויים ממתינים';
       this.setBlink(!!heavy);
     },
     setBlink(on) {
@@ -135,14 +175,15 @@ function buildStatusStrip(doc, opts) {
     },
     getBlink() { return blinking; },
     setOffline(active) {
-      offline.textContent = active ? '🔌 שומר נתק: פעיל' : '⚠️ שומר נתק: כבוי';
-      offline.classList.toggle('chip--warn', !active);
+      setOfflineIcon(active);
+      offline.txt.textContent = active ? 'שומר נתק: פעיל' : 'שומר נתק: כבוי';
+      offline.chip.classList.toggle('chip--warn', !active);
     },
-    setFonts(status) {
-      const map = { loading: '🔤 גופנים: נטענים…', ready: '🔤 גופנים: מוכנים', error: '🔤 גופנים: שגיאת טעינה' };
-      fonts.textContent = map[status] || map.ready;
+    setFonts(fstate) {
+      const map = { loading: 'גופנים: נטענים…', ready: 'גופנים: מוכנים', error: 'גופנים: שגיאת טעינה' };
+      fonts.txt.textContent = map[fstate] || map.ready;
     },
-    setPages(n) { pages.textContent = `📄 ${n} עמודים`; },
+    setPages(n) { pages.txt.textContent = `${n} עמודים`; },
     /** **S1-ה/U-2:** מידע הריצה שהושלמה — hash מקוצר + שימור + עמודים + זמן בצ'יפ;
      * הפרטים המלאים ב-tooltip. אובייקט ריק/בלי layoutHash ⇒ פינוי הצ'יפ. */
     setRunInfo(info) {
@@ -156,14 +197,15 @@ function buildStatusStrip(doc, opts) {
       const short = String(info.layoutHash).slice(0, 8);
       // **B-05 (30.11):** חתימת המודל המלאה לצד ה-layoutHash — מכסה גם גאומטריה/
       // גופנים/כותרות/קישורים (להשוואות A/B ו-Node↔דפדפן); null בתוצאות ישנות.
-      const mShort = info.modelHash ? ` 🧬 ${String(info.modelHash).slice(0, 8)}` : '';
-      const parts = [`🔒 ${short}${mShort}`];
+      // **D-191:** 🔒/🧬 הוחלפו בסמלי hash/model הקוויים (setRunInfoContent).
+      const mShort = info.modelHash ? String(info.modelHash).slice(0, 8) : '';
+      const parts = [short];
       if (info.contentPreserved != null) parts.push(info.contentPreserved ? 'שימור ✓' : 'שימור ✗');
       if (info.pages != null) parts.push(`${info.pages} עמ׳`);
       if (info.ms != null && Number.isFinite(info.ms)) {
         parts.push(info.ms < 1000 ? `${Math.max(1, Math.round(info.ms))} מ״ש` : `${(info.ms / 1000).toFixed(1)} שנ׳`);
       }
-      runInfo.textContent = parts.join(' · ');
+      setRunInfoContent(parts, mShort);
       runInfo.classList.toggle('chip--warn', info.contentPreserved === false);
       const tip = [];
       if (info.jobId) tip.push(`מזהה ריצה: ${info.jobId}`);
@@ -179,11 +221,11 @@ function buildStatusStrip(doc, opts) {
      * detail — סיכום ל-tooltip (סוגים ופירוט מקוצר). */
     setDiagnostics(count, detail) {
       const n = Math.max(0, Number(count) || 0);
-      if (!n) { diag.style.display = 'none'; diag.textContent = ''; diag.title = ''; diag.classList.remove('chip--warn'); return; }
-      diag.style.display = '';
-      diag.textContent = `⚠️ אבחוני הקרנה: ${n}`;
-      diag.title = String(detail || 'אבחוני pmr-* מהמקרין — ראה דוח בדיקה/ייצוא');
-      diag.classList.add('chip--warn');
+      if (!n) { diag.chip.style.display = 'none'; diag.txt.textContent = ''; diag.chip.title = ''; diag.chip.classList.remove('chip--warn'); return; }
+      diag.chip.style.display = '';
+      diag.txt.textContent = `אבחוני הקרנה: ${n}`;
+      diag.chip.title = String(detail || 'אבחוני pmr-* מהמקרין — ראה דוח בדיקה/ייצוא');
+      diag.chip.classList.add('chip--warn');
     },
     setNotice(text) {
       notice.textContent = String(text != null ? text : '');

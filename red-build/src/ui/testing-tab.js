@@ -15,6 +15,9 @@
 const { GEOM_KIND_NAMES, SEVERITY_HE, SEVERITY_ORDER, severityOf } = require('../audit/report-schema');
 const { analyzeOutputFindings } = require('../audit/output-findings');
 const { LIFECYCLE_STATES } = require('../engine/core/ledger');
+// **D-191 (04.12 — אימוץ החלפות הסמלים):** ⬇→html, ✔→check — סמלי SVG
+// מקומיים (שפה אחידה, לא-צבעוניים).
+const { createUiIcon } = require('./appearance-manager');
 
 const STATUS_HE = {
   created: 'נוצר', 'correction-blocked': 'תיקון נחסם', 'correction-reverted': 'תיקון שוחזר',
@@ -104,10 +107,12 @@ function buildTestingTab(doc, opts) {
 
   // **E-02 (V18):** ייצוא HTML ממורקר של הדוח
   const exportBtn = doc.createElement('button');
+  // **D-191:** ⬇ → html (סוגריים זוויתיים עם קו — מדויק מהחץ).
   exportBtn.type = 'button';
-  exportBtn.className = 'btn btn--ghost';
+  exportBtn.className = 'btn btn--ghost btn--icon-label';
   exportBtn.dataset.action = 'export-findings-report';
-  exportBtn.textContent = '⬇ ייצוא דוח HTML';
+  exportBtn.appendChild(createUiIcon(doc, 'html', 14));
+  exportBtn.appendChild(doc.createTextNode(' ייצוא דוח HTML'));
   exportBtn.setAttribute('aria-label', 'ייצוא דוח הממצאים כקובץ HTML מסומן');
   exportBtn.addEventListener('click', exportHtmlReport);
   findingsSec.appendChild(exportBtn);
@@ -647,8 +652,10 @@ th{background:#f2efe9}
       card.appendChild(proof);
 
       const apply = doc.createElement('button');
-      apply.type = 'button'; apply.className = 'btn btn--ghost';
-      apply.textContent = '✔ החל עריכה במקור';
+      // **D-191:** ✔ → check (וי קווי בעיגול).
+      apply.type = 'button'; apply.className = 'btn btn--ghost btn--icon-label';
+      apply.appendChild(createUiIcon(doc, 'check', 14));
+      apply.appendChild(doc.createTextNode(' החל עריכה במקור'));
       apply.setAttribute('aria-label', 'החלת ההמלצה על טקסט המקור');
       apply.addEventListener('click', () => opts.onApplyRecommendation && opts.onApplyRecommendation(rec));
       card.appendChild(apply);

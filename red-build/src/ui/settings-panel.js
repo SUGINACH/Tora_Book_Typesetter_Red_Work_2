@@ -123,12 +123,14 @@ function buildSettingsTab(doc, opts) {
   search.setAttribute('aria-label', 'חיפוש הגדרות');
   search.className = 'settings-search';
   const saveBtn = doc.createElement('button');
-  saveBtn.type = 'button'; saveBtn.className = 'btn btn--ghost btn--icon'; saveBtn.textContent = '💾';
+  // **D-191:** 💾 → save (דיסקטה קווית) — אייקון-בלבד+טוליפ (D-189).
+  saveBtn.type = 'button'; saveBtn.className = 'btn btn--ghost btn--icon'; saveBtn.appendChild(createUiIcon(doc, 'save', 15));
   saveBtn.title = 'שמור תבנית — הורדת כל ההגדרות הנוכחיות כקובץ JSON';
   saveBtn.setAttribute('aria-label', 'שמור תבנית הגדרות');
   saveBtn.addEventListener('click', () => opts.onSaveTemplate && opts.onSaveTemplate());
   const loadBtn = doc.createElement('button');
-  loadBtn.type = 'button'; loadBtn.className = 'btn btn--ghost btn--icon'; loadBtn.textContent = '📂';
+  // **D-191:** 📂 → folderOpen (תיקייה פתוחה) — אייקון-בלבד+טוליפ (D-189).
+  loadBtn.type = 'button'; loadBtn.className = 'btn btn--ghost btn--icon'; loadBtn.appendChild(createUiIcon(doc, 'folderOpen', 15));
   loadBtn.title = 'טען תבנית — פתיחת קובץ JSON של הגדרות שיוצא בעבר';
   loadBtn.setAttribute('aria-label', 'טען תבנית הגדרות');
   loadBtn.addEventListener('click', () => opts.onLoadTemplate && opts.onLoadTemplate());
@@ -144,7 +146,9 @@ function buildSettingsTab(doc, opts) {
     lf.setAttribute('dir', 'rtl');
     const lfHead = doc.createElement('summary');
     lfHead.className = 'acc-header';
-    lfHead.textContent = '📁 גופנים מקומיים (דיסק / מערכת — נשמרים בדפדפן, לא עולים לרשת)';
+    // **D-191:** 📁 הוחלף בסמל folder הקווי לפני הכותרת.
+    lfHead.appendChild(createUiIcon(doc, 'folder', 14));
+    lfHead.appendChild(doc.createTextNode(' גופנים מקומיים (דיסק / מערכת — נשמרים בדפדפן, לא עולים לרשת)'));
     lf.appendChild(lfHead);
     const lfBody = doc.createElement('div');
     lfBody.className = 'acc-body local-fonts-body';
@@ -157,8 +161,10 @@ function buildSettingsTab(doc, opts) {
     fileInput.setAttribute('accept', '.ttf,.otf');
     fileInput.style.display = 'none';
     const fileBtn = doc.createElement('button');
-    fileBtn.type = 'button'; fileBtn.className = 'btn btn--ghost';
-    fileBtn.textContent = '📁 בחר קובץ גופן (TTF)…';
+    // **D-191:** 📁 → folder (סמל+כיתוב).
+    fileBtn.type = 'button'; fileBtn.className = 'btn btn--ghost btn--icon-label';
+    fileBtn.appendChild(createUiIcon(doc, 'folder', 14));
+    fileBtn.appendChild(doc.createTextNode(' בחר קובץ גופן (TTF)…'));
     fileBtn.addEventListener('click', () => fileInput.click());
     fileInput.addEventListener('change', async () => {
       const f = fileInput.files && fileInput.files[0];
@@ -170,8 +176,12 @@ function buildSettingsTab(doc, opts) {
     // גופני מערכת — Local Font Access API (בהרשאת המשתמש)
     let systemFontData = new Map(); // family → FontData
     const sysBtn = doc.createElement('button');
-    sysBtn.type = 'button'; sysBtn.className = 'btn btn--ghost';
-    sysBtn.textContent = '🖥 גופני מערכת…';
+    // **D-191:** 🖥 → monitor (סמל+כיתוב; הכיתוב מתחלף בעת איתור — span נפרד).
+    sysBtn.type = 'button'; sysBtn.className = 'btn btn--ghost btn--icon-label';
+    sysBtn.appendChild(createUiIcon(doc, 'monitor', 14));
+    const sysBtnTxt = doc.createElement('span');
+    sysBtnTxt.textContent = ' גופני מערכת…';
+    sysBtn.appendChild(sysBtnTxt);
     const sysSelect = doc.createElement('select');
     sysSelect.className = 'ctl';
     sysSelect.style.display = 'none';
@@ -180,9 +190,9 @@ function buildSettingsTab(doc, opts) {
     sysAdd.textContent = 'הוסף את הנבחר';
     sysAdd.style.display = 'none';
     sysBtn.addEventListener('click', async () => {
-      sysBtn.disabled = true; sysBtn.textContent = '🖥 מאתר גופני מערכת…';
+      sysBtn.disabled = true; sysBtnTxt.textContent = ' מאתר גופני מערכת…';
       const r = await opts.localFonts.querySystemFonts();
-      sysBtn.disabled = false; sysBtn.textContent = '🖥 גופני מערכת…';
+      sysBtn.disabled = false; sysBtnTxt.textContent = ' גופני מערכת…';
       if (!r || !r.ok) {
         const note = doc.createElement('div');
         note.className = 'field-note';
@@ -229,7 +239,8 @@ function buildSettingsTab(doc, opts) {
         name.textContent = `${it.family}${it.subfamily ? ' ' + it.subfamily : ''} (${(it.sizeBytes / 1024).toFixed(0)} ק״ב, fsType ${it.fsType})`;
         const del = doc.createElement('button');
         del.type = 'button'; del.className = 'btn btn--icon';
-        del.textContent = '✕';
+        // **D-191:** ✕ → close (הקיים) — אחידות.
+        del.appendChild(createUiIcon(doc, 'close', 13));
         del.title = 'הסר את «' + it.family + '» מהרשימה המקומית';
         del.addEventListener('click', async () => { await opts.localFonts.remove(it.family); renderList(); });
         row.appendChild(name); row.appendChild(del);
@@ -278,7 +289,8 @@ function buildSettingsTab(doc, opts) {
     title.className = 'acc-title';
     title.textContent = `${p.label}${items.length ? ` (${items.length})` : ''}`;
     const chev = doc.createElement('span');
-    chev.className = 'acc-chevron'; chev.textContent = '▾';
+    // **D-191:** ▾ → chevron (סמל SVG קווי; מסתובב בפתיחה — CSS קיים).
+    chev.className = 'acc-chevron'; chev.appendChild(createUiIcon(doc, 'chevron', 13));
     header.appendChild(title); header.appendChild(chev);
 
     const body = doc.createElement('div');
@@ -300,8 +312,10 @@ function buildSettingsTab(doc, opts) {
         body.appendChild(buildImudPicker(doc, opts));
       } else {
         const act = doc.createElement('button');
-        act.type = 'button'; act.className = 'btn';
-        act.textContent = p.key === 'BUILDER' ? '🛠 פתח את הבונה' : '📦 פתח את הייבוא';
+        // **D-191:** 🛠 → library; 📦 → zip (סמל+כיתוב).
+        act.type = 'button'; act.className = 'btn btn--icon-label';
+        act.appendChild(createUiIcon(doc, p.key === 'BUILDER' ? 'library' : 'zip', 14));
+        act.appendChild(doc.createTextNode(p.key === 'BUILDER' ? ' פתח את הבונה' : ' פתח את הייבוא'));
         act.disabled = p.key === 'IMPORTS' || p.key === 'BUILDER'; // בורר IMUD חי לעיל; ייבוא — מוזרק חיצונית
         act.setAttribute('aria-label', p.label);
         act.addEventListener('click', () => {
@@ -326,7 +340,8 @@ function buildSettingsTab(doc, opts) {
         const reset = doc.createElement('button');
         reset.type = 'button';
         reset.className = 'btn btn--icon field-reset';
-        reset.textContent = '↺';
+        // **D-191:** ↺ → reset (הקיים) — התו הגולמי הוחלף בסמל SVG.
+        reset.appendChild(createUiIcon(doc, 'reset', 13));
         reset.title = `אפס לברירת המחדל (${b.def})`;
         reset.setAttribute('aria-label', `אפס ${b.labelHe} לברירת המחדל`);
         reset.addEventListener('click', () => opts.onResetField && opts.onResetField(b.id));
@@ -636,7 +651,9 @@ function buildSettingsTab(doc, opts) {
   lim.setAttribute('dir', 'rtl');
   const limHead = doc.createElement('summary');
   limHead.className = 'acc-header';
-  limHead.textContent = 'ℹ מגבלות ידועות (מוצהרות — שום דבר לא נופל בשקט)';
+  // **D-191:** ℹ → info (הקיים — כמו בטור הסמלים).
+  limHead.appendChild(createUiIcon(doc, 'info', 14));
+  limHead.appendChild(doc.createTextNode(' מגבלות ידועות (מוצהרות — שום דבר לא נופל בשקט)'));
   lim.appendChild(limHead);
   const limBody = doc.createElement('div');
   limBody.className = 'acc-body limitations-list';
@@ -753,8 +770,10 @@ function buildImudPicker(doc, opts) {
 
   // כפתור ברירות המחדל המקוריות — ייבוא 264 המפתחות דרך טבלת ה-disposition
   const defaultsBtn = doc.createElement('button');
-  defaultsBtn.type = 'button'; defaultsBtn.className = 'btn';
-  defaultsBtn.textContent = '📖 החל ברירות מחדל מקוריות (IMUD)';
+  // **D-191:** 📖 → book (ספר פתוח קווי).
+  defaultsBtn.type = 'button'; defaultsBtn.className = 'btn btn--icon-label';
+  defaultsBtn.appendChild(createUiIcon(doc, 'book', 14));
+  defaultsBtn.appendChild(doc.createTextNode(' החל ברירות מחדל מקוריות (IMUD)'));
   defaultsBtn.setAttribute('aria-label', 'החלת ברירות המחדל של הפרויקט המקורי');
   defaultsBtn.addEventListener('click', async () => {
     try {
