@@ -1,8 +1,8 @@
 {
  "profile": "unified",
  "branch": "feature/ui-style-sets-20261203",
- "commit": "bfb9036",
- "builtAt": "2026-12-02T22:17:01Z",
+ "commit": "f5b6a48",
+ "builtAt": "2026-12-03T17:57:53Z",
  "mode": "manual-deploy-no-workflows",
- "note": "D-185 UI style-sets completion (ASSET_VERSION 2026-12-03-d21): 7 ready sets + personal sets ('My Sets', localStorage, JSON v2) + panelForm (accordion/tabs/window) + fieldCols (one/two) + testingFlow (stack/cards); engine-worker bit-identical to 2026-12-02-d20 (9a9476ac). Code commit bfb9036."
+ "note": "D-186 top-bar teardown (ASSET_VERSION 2026-12-04-d22): logo moved to tabbar (right of labels), appearance button converted to 4th tab, bolt ⚡ moved to floating preview bar (icon-only), status strip as thin bottom row of preview, policy help + engine chip deleted, editor genbar removed, icon-only+tooltip buttons, fixed 40px no-wrap preview bar; headerLayout option removed from all 7 sets; engine-worker bit-identical to 2026-12-03-d21. Code commit f5b6a48."
 }
