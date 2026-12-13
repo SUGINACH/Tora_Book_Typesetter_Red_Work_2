@@ -1,6 +1,6 @@
 // ui/engine-worker.bundle.js — **נוצר אוטומטית** ע"י tools/build-worker-bundle.js (אין לערוך ידנית)
 // חבילת ה־Worker (המנוע המלא — אין לטעון בחוט ה־UI)
-// מודולים: 113 · בלי חותמות זמן (דטרמיניזם)
+// מודולים: 114 · בלי חותמות זמן (דטרמיניזם)
 'use strict';
 
 var __crypto = (function () {
@@ -632,8 +632,10 @@ var __paths = {
   "src/engine/output/pagemodel-dom-renderer.js|../decoration/asset-registry": "src/engine/decoration/asset-registry.js",
   "src/engine/output/pagemodel-dom-renderer.js|./line-font": "src/engine/output/line-font.js",
   "src/engine/output/pagemodel-dom-renderer.js|../typography/glyph-outlines": "src/engine/typography/glyph-outlines.js",
+  "src/engine/output/pagemodel-dom-renderer.js|../typography/glyph-paint-order": "src/engine/typography/glyph-paint-order.js",
   "src/engine/typography/glyph-outlines.js|./font-metrics": "src/engine/typography/font-metrics.js",
   "src/engine/typography/font-subset.js|./font-metrics": "src/engine/typography/font-metrics.js",
+  "src/engine/output/pdf-writer.js|../typography/glyph-paint-order": "src/engine/typography/glyph-paint-order.js",
   "src/engine/output/zip-writer.js|../import/zip-reader": "src/engine/import/zip-reader.js",
   "src/engine/output/project-io.js|../core/settings-registry": "src/engine/core/settings-registry.js",
   "src/engine/output/project-io.js|../core/legacy-settings-map": "src/engine/core/legacy-settings-map.js",
@@ -36589,7 +36591,7 @@ __modules["src/engine/output/export-api.js"] = function (require, module, export
 // גם על require רגיל ⇒ קריסת ייצוא בדפדפן. הזיהוי כעת קפדני: אותה שורה בלבד.)
 const getDefaultSettings = require('../core/settings-registry').getDefaultSettings;
 // **W-2 (שארית cutover):** dom-renderer אינו נצרך עוד כאן — renderPage שייך לנתיב exportHtml המורשתי (export-api-legacy)
-const { buildStandaloneHtml } = require('./html-export');
+const { buildStandaloneHtml, buildStandaloneShell, assertOfflineSafe } = require('./html-export');
 // **פרוסה 4 (§3):** המקרין הטהור מה-PageModel — אותו מקור גיאומטריה כמו
 // התצוגה החיה בפרופיל המאוחד. הייצוא הוא צילום-מצב של המודל: אין typeset
 // נוסף, אין Parser/Planner, אין מדידה, אין חלוקת הערות — רק הקרנה.
@@ -36657,6 +36659,25 @@ function exportHtmlFromModel(model, settings, doc, meta = {}) {
   // בקובץ העצמאי האופליין. אין אבחונים ⇒ הפלט זהה-ביטים לקודם.
   const exportDiags = [];
   const onDiag = (d) => exportDiags.push(d);
+  // **M1.2 (13.12):** רישום סמלים משותף לכל העמודים — <symbol> אחד לכל גליפ;
+  // ה-<defs> מסודר בתחילת הקובץ (לפני העמודים) ומופיע פעם אחת בלבד.
+  const glyphRegistry = { map: new Map(), defs: null, next: 1 };
+  const fontClasses = new Map();
+  // **M1.2 (13.12 — very_long):** סף מורכבות — מעל 300k גליפים מיוצאים ייצוג
+  // ה-SVG מפיל את Chrome (נמדד: 194 עמ'/410k גליפים קורס; 129 עמ'/231k נפתח).
+  // במצב טקסטואלי הקובץ נפתח (very_long: 45.9MB/658 עמ'), ואילו ה-PDF נשאר
+  // נתיב הדיוק הגרפי. ההחלטה מתועדת ב-D-195.
+  let glyphCount = 0;
+  for (const mp of model.pages) {
+    for (const ln of (mp.lines || [])) {
+      for (const wd of (ln.words || [])) {
+        if (wd.sg && Array.isArray(wd.sg.segs)) {
+          for (const seg of wd.sg.segs) glyphCount += Array.isArray(seg.g) ? seg.g.length : 0;
+        }
+      }
+    }
+  }
+  const textOnly = meta.textOnly != null ? !!meta.textOnly : glyphCount > 300000;
   for (const mp of model.pages) {
     // **שלב G (29.11 — TYP-SHAPING-01):** ספק הגופנים המעוצבים עובר למקרין —
     // מילים עם רשומות sg (measure-impl='shaped') מוקרנות כאן גם הן ממתארי
@@ -36666,8 +36687,15 @@ function exportHtmlFromModel(model, settings, doc, meta = {}) {
     pagesHtml.push(elementOuterHtml(renderModelPage(mp, settings, doc, {
       tocLinks, shapedGlyphs: meta.shapedGlyphs || null,
       resolveDocumentAsset: typeof meta.resolveDocumentAsset === 'function' ? meta.resolveDocumentAsset : null,
+      glyphRegistry, // **M1.2:** שימוש חוזר במתארי גליפים
+      fontClasses, // **M1.2:** מחלקות גופן (חיסכון בכל מילה)
+      textOnly, // **M1.2 (very_long):** ייצוא טקסטואלי למסמכי ענק
       onDiagnostic: onDiag // **T1.2:** איסוף לדוח הייצוא
     })));
+  }
+  if (glyphRegistry.defs) {
+    // הסמלים בתחילת הספר — לפני כל העמודים; hidden, 0x0, אינו משנה גאומטריה.
+    pagesHtml.unshift(elementOuterHtml(glyphRegistry.defs));
   }
   if (exportDiags.length) {
     const byKind = new Map();
@@ -36690,10 +36718,34 @@ function exportHtmlFromModel(model, settings, doc, meta = {}) {
       + `.page{width:${Math.round(sizeMm.w * MM_TO_PX)}px;height:${Math.round(sizeMm.h * MM_TO_PX)}px}\n`
       + `.toc-link{display:block}\n`
     : '';
+  let fontClassCss = '';
+  for (const [fam, cls] of fontClasses) fontClassCss += `.${cls}{font-family:${fam}}\n`;
+  const shell = buildStandaloneShell(settings, {
+    title: meta.title || 'ספר',
+    pageRules,
+    fontCss: meta.fontCss || '',
+    extraCss: fontClassCss
+  });
+  // **M1.2 (13.12 — very_long):** ייצוא גושים — כל עמוד הופך מיד ל-Blob ומשתחרר
+  // מה-heap; הקובץ הסופי מורכב מחלקים בלי מחרוזת ענקה אחת. זה מאפשר ל-very_long
+  // (658 עמודים, ~120MB) להיבנות בלי קריסת זיכרון, ותוכן הקובץ זהה בתיטים.
+  if (meta.chunked && typeof Blob !== 'undefined') {
+    const parts = [];
+    if (settings['offline-guard']) assertOfflineSafe(shell.head);
+    parts.push(new Blob([shell.head], { type: 'text/html' }));
+    for (let i = 0; i < pagesHtml.length; i++) {
+      if (settings['offline-guard']) assertOfflineSafe(pagesHtml[i]);
+      parts.push(new Blob([pagesHtml[i] + (i < pagesHtml.length - 1 ? '\n' : '')], { type: 'text/html' }));
+    }
+    if (settings['offline-guard']) assertOfflineSafe(shell.tail);
+    parts.push(new Blob([shell.tail], { type: 'text/html' }));
+    return new Blob(parts, { type: 'text/html' });
+  }
   const html = buildStandaloneHtml(pagesHtml, settings, {
     title: meta.title || 'ספר',
     pageRules,
-    fontCss: meta.fontCss || ''
+    fontCss: meta.fontCss || '',
+    extraCss: fontClassCss
   });
   return html;
 }
@@ -37420,6 +37472,11 @@ html,body,.page,.line,.rh,.band,.footnote,.footnotes,.endnote-note,.endnote-list
 .columns{position:absolute;top:0;left:0;right:0;bottom:0}
 .column{position:absolute;top:0;bottom:0}
 .line{white-space:normal;text-align:justify;text-justify:inter-word}
+/* **M1.2 (13.12):** סגנונות השלד עברו לכאן מה-DOM (אותו עיצוב בדיוק; חיסכון ניכב ב-HTML המיוצא). */
+.line{position:absolute}
+.line>span{position:absolute;white-space:pre;top:0}
+.ws>span{color:transparent}
+.ws>svg{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
 .line--last{text-align:center}
 /* **S4.23 (דיווח משתמש — יישור שורות בתצוגה/ייצוא):** שורה בודדת בבלוק
    נחשבת "השורה האחרונה" לפי הוראת CSS — ו-justify לעולם אינו מותח אותה.
@@ -37546,8 +37603,10 @@ html,body,.page,.line,.rh,.band,.footnote,.footnotes,.endnote-note,.endnote-list
 .footnotes-flow .footnote.fn--inline{display:inline}
 `;
 
-/** בניית מסמך HTML עצמאי מעמודי ה‑DOM שכבר רוכמו (string-level; עובד גם Node-side). */
-function buildStandaloneHtml(pagesHtml, settings, meta = {}) {
+/** בניית מסמך HTML עצמאי מעמודי ה‑DOM שכבר רוכמו (string-level; עובד גם Node-side).
+ *  **M1.2 (13.12):** פוצל ל-shell + גוף כדי לאפשר ייצוא גושים (Blob parts) למסמכי
+ *  ענק — בלי להחזיק את כל המחרוזת בזיכרון ה-JS. התוכן זהה בתיטים לנתיב המחרוזת. */
+function buildStandaloneShell(settings, meta = {}) {
   // **W-7 (F-4.1, 27.11):** 'book-name' הוא מפתח-רפאים (מעולם לא נרשם/הוצב) —
   // המקור הרשום לשם הספר הוא imud-book-title.
   const title = meta.title || settings['imud-book-title'] || 'ספר';
@@ -37555,17 +37614,26 @@ function buildStandaloneHtml(pagesHtml, settings, meta = {}) {
   const pageRules = meta.pageRules || '';
   // **03.11:** @font-face מוטמעים (data-URI) — מסופקים מה-UI; עוברים את offline-guard (אין http)
   const fontCss = meta.fontCss || '';
-  const html = `<!DOCTYPE html>
+  const extraCss = meta.extraCss || '';
+  return {
+    head: `<!DOCTYPE html>
 <html lang="he" dir="rtl">
 <head>
 <meta charset="utf-8"/>
 <title>${escapeHtml(title)}</title>
-<style>${pageRules}${fontCss}${BASE_CSS}</style>
+<style>${pageRules}${fontCss}${BASE_CSS}${extraCss}</style>
 </head>
 <body>
-<main class="book">${pagesHtml.join('\n')}</main>
+<main class="book">`,
+    tail: `</main>
 </body>
-</html>`;
+</html>`
+  };
+}
+
+function buildStandaloneHtml(pagesHtml, settings, meta = {}) {
+  const shell = buildStandaloneShell(settings, meta);
+  const html = shell.head + pagesHtml.join('\n') + shell.tail;
   if (settings['offline-guard']) assertOfflineSafe(html);
   return html;
 }
@@ -37574,7 +37642,7 @@ function escapeHtml(s) {
   return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
-module.exports = { buildStandaloneHtml, assertOfflineSafe, BASE_CSS };
+module.exports = { buildStandaloneHtml, buildStandaloneShell, assertOfflineSafe, BASE_CSS };
 
 };
 __modules["src/engine/output/pagemodel-dom-renderer.js"] = function (require, module, exports) {
@@ -37605,9 +37673,83 @@ const { PT_CLASS, bgRgba, fontStack } = require('./line-font'); // **W-2 (שאר
 // **TYP-SHAPING-01 שלב G (29.11):** מקור מתארי הגליף לציור GID נאמן ב-DOM/HTML
 // (רינדר מתווי-גליף — הדפדפן אינו מעצב עוד את ה-Unicode של מילים מעוצבות).
 const { outlineSourceFor } = require('../typography/glyph-outlines');
+const { paintOrderForSegment } = require('../typography/glyph-paint-order'); // **M1.3 (BIDI-NUMPREFIX-01)**
 
 const PT_TO_PX = 96 / 72;
 const px2 = (v) => Math.round(v * 100) / 100;
+
+// ─── M1.2 (13.12): שימוש חוזר במתארי גליפים — <symbol> אחד לכל (גופן, גליף) ───
+// לפני התיקון כל מופע של גליף שכפל את מחרוזת ה-path המלאה (95,138 <path> =
+// 36MB ב-no_long; 48MB סה"כ). כעת המתאר נכתב פעם אחת ב-<symbol>, וכל מופע
+// מפנה אליו ב-<use href="#pmr-gN">. תצוגה=ייצוא=PDF — אותם מסלולים ואותן
+// קואורדינטות; רק הייצוג בקובץ השתנה.
+const GLYPH_DEFS_CLASS = 'pmr-glyph-defs';
+const previewRegistries = typeof WeakMap !== 'undefined' ? new WeakMap() : null;
+
+/** רישום סמלים משותף למסמך (תצוגה חיה: לפי doc; ייצוא: מועבר מהמייצא). */
+function registryForDoc(doc) {
+  if (previewRegistries) {
+    let reg = previewRegistries.get(doc);
+    if (!reg) { reg = { map: new Map(), defs: null, next: 1 }; previewRegistries.set(doc, reg); }
+    return reg;
+  }
+  return { map: new Map(), defs: null, next: 1 };
+}
+
+/** יצירת/אחזור מכל ה-<symbol> — מוסתר ומחוץ לזרימה; בתצוגה החיה מוצמד ל-body. */
+function ensureGlyphDefs(doc, registry, attach) {
+  if (registry.defs) return registry.defs;
+  if (!doc || typeof doc.createElementNS !== 'function') return null;
+  const svg = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('class', GLYPH_DEFS_CLASS);
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('focusable', 'false');
+  svg.setAttribute('width', '0');
+  svg.setAttribute('height', '0');
+  if (svg.style) {
+    svg.style.position = 'absolute';
+    svg.style.width = '0';
+    svg.style.height = '0';
+    svg.style.overflow = 'hidden';
+    svg.style.pointerEvents = 'none';
+  }
+  registry.defs = svg;
+  if (attach) {
+    const host = doc.body || doc.documentElement || null;
+    if (host && typeof host.appendChild === 'function') {
+      try { host.appendChild(svg); } catch (e) { /* shim בלי body — נשאר מנותק */ }
+    }
+  }
+  return svg;
+}
+
+/** מזהה <symbol> ל-(גופן, גליף, סקאלה) — יצירה עצלה במפגש הראשון.
+ *  הסקאלה קבועה בתוך הסמל (scale(s,-s) על ה-path), ולכן כל מופע ממוקם רק ב-x/y
+ *  קצרים — הייצוג הקומפקטי ביותר ששומר על הגאומטריה בדיוק. */
+function glyphSymbolId(doc, sctx, key, d, scale) {
+  if (!sctx.glyphRegistry) sctx.glyphRegistry = { map: new Map(), defs: null, next: 1 };
+  const reg = sctx.glyphRegistry;
+  const fullKey = key + '|' + scale;
+  const existing = reg.map.get(fullKey);
+  if (existing != null) return existing;
+  const defs = ensureGlyphDefs(doc, reg, !sctx.exportMode);
+  if (!defs) return null;
+  const id = 'g' + (reg.next++).toString(36);
+  const sym = doc.createElementNS('http://www.w3.org/2000/svg', 'symbol');
+  sym.setAttribute('id', id);
+  sym.setAttribute('overflow', 'visible'); // דיו חורג (ניקוד עליון) אינו נחתך — כמו ה-PDF
+  const g = doc.createElementNS('http://www.w3.org/2000/svg', 'g');
+  g.setAttribute('transform', `scale(${scale} ${-scale})`);
+  const path = doc.createElementNS('http://www.w3.org/2000/svg', 'path');
+  path.setAttribute('d', d);
+  path.setAttribute('fill', 'currentColor');
+  // vector-effect ל-faux-bold נקבע על ה-<use> למילים מודגשות בלבד (לא בכל סמל)
+  g.appendChild(path);
+  sym.appendChild(g);
+  defs.appendChild(sym);
+  reg.map.set(fullKey, id);
+  return id;
+}
 
 /** צבע שאינו שחור — null אחרת (כמו הרנדרר הקיים; שחור ⇒ ירושת ברירת מחדל). */
 function nonBlack(c) {
@@ -37671,6 +37813,7 @@ function appendLineSep(container, doc, isFirstLogicalLine) {
 function appendShapedWord(span, wd, ml, doc, sctx) {
   const sg = wd.sg;
   if (!sg || sg.v !== 1 || !Array.isArray(sg.segs) || !sg.segs.length) return false;
+  if (sctx && sctx.textOnly) return false; // ייצוא טקסטואלי — המילה נשארת טקסט גלוי
   if (!sctx || typeof sctx.provider !== 'function') {
     if (sctx) sctx.diags.push({ kind: 'pmr-shaped-provider-missing' });
     return false;
@@ -37757,18 +37900,13 @@ function appendShapedWord(span, wd, ml, doc, sctx) {
   const baselineRel = baselineAbs - ml.y; // ה-span יושב ב-top:0 של השורה
   const NS = 'http://www.w3.org/2000/svg';
   const svg = doc.createElementNS(NS, 'svg');
-  svg.setAttribute('class', 'w-glyphs');
-  svg.setAttribute('aria-hidden', 'true'); // הטקסט הסמנטי בשכבה השקופה — המסלולים דקורטיביים
+  // **M1.2 (13.12):** אין טקסט בתוך ה-SVG (הטקסט הסמנטי בשכבה השקופה) — אין צורך
+  // ב-aria-hidden; המיקום/גלימה בכלל `.w--shaped>svg` ב-BASE_CSS.
   svg.setAttribute('width', String(px2(wd.w)));
   svg.setAttribute('height', String(px2(ml.h)));
+  // **M1.2 (13.12):** ה-viewBox חובה לזהות פיקסלים מול הייצוא הקודם (בלעדיו
+  // Chrome מרסטר את ה-SVG בפאזת-תת-פיקסל אחרת); המיקום/גלימה עברו ל-CSS.
   svg.setAttribute('viewBox', `0 0 ${px2(wd.w)} ${px2(ml.h)}`);
-  if (svg.style) {
-    svg.style.position = 'absolute';
-    svg.style.left = '0';
-    svg.style.top = '0';
-    svg.style.overflow = 'visible'; // דיו חורג (ניקוד עליון) אינו נחתך — כמו ב-PDF
-    svg.style.pointerEvents = 'none';
-  }
   let painted = 0;
   for (let si = 0; si < sg.segs.length; si++) {
     const seg = sg.segs[si];
@@ -37780,7 +37918,9 @@ function appendShapedWord(span, wd, ml, doc, sctx) {
     // **C-01 (תיקון שורש תצוגה=ייצוא):** HarfBuzz פולט את גליפי ריצת RTL כבר בסדר
     // חזותי (שמאל→ימין, כולל סימני ניקוד לפני האות המארחת שלהם). היפוך חוזר הפך
     // את האותיות גם ב-SVG של התצוגה החיה וגם ב-PDF.
-    const glyphsPaint = seg.g;
+    // **M1.3 (BIDI-NUMPREFIX-01):** סדר ציור חזותי למילה עם ריצת מספרים בסוף —
+    // החלפת בלוקים ברמת הציור בלבד; המודל ו-modelSha אינם משתנים.
+    const glyphsPaint = paintOrderForSegment(seg, wd.text);
     let flowPx = seg.o;
     for (const g of glyphsPaint) {
       const gid = g[0];
@@ -37790,30 +37930,38 @@ function appendShapedWord(span, wd, ml, doc, sctx) {
       // ריק חוקי (רווח/בקרה) שאין לו דיו, כמו ב-PDF; אין מקרה "חסר" בכלל.
       const d = src.pathOf(gid);
       if (d) {
-        const path = doc.createElementNS(NS, 'path');
-        path.setAttribute('d', d);
+        // **M1.2 (13.12):** המתאר עצמו נכתב פעם אחת ב-<symbol>; כאן רק הפניה
+        // והמיקום. אותה גאומטריה בדיוק (transform זהה), צבע מ-currentColor של המילה.
         const s6 = Math.round(scale * 1e6) / 1e6;
-        path.setAttribute('transform', `translate(${px2(originX)} ${px2(originY)}) scale(${s6} ${-s6})`);
-        path.setAttribute('fill', 'currentColor'); // צבע המילה מה-CSS של ה-span
-        if (wd.bold || ml.bold) {
-          const boldSizePt = wd.sizePt != null ? wd.sizePt : (ml.sizePt != null ? ml.sizePt : 12);
-          path.setAttribute('stroke', 'currentColor');
-          path.setAttribute('stroke-width', String(px2(boldSizePt * 0.025 * PT_TO_PX)));
-          path.setAttribute('stroke-linejoin', 'round');
-          path.setAttribute('vector-effect', 'non-scaling-stroke');
+        const symId = glyphSymbolId(doc, sctx, String(segFonts[si].fontId) + '|' + String(segFonts[si].sourceHash) + '|' + String(gid), d, s6);
+        if (symId) {
+          const use = doc.createElementNS(NS, 'use');
+          use.setAttribute('href', '#' + symId);
+          // **M1.2 (13.12):** הסקאלה אפויה בסמל; כאן רק הזזה ב-x/y — הגאומטריה
+          // שקולה בדיוק ל-translate+scale, בייצוג הקצר ביותר.
+          const gx = px2(originX);
+          if (gx !== 0) use.setAttribute('x', String(gx));
+          use.setAttribute('y', String(px2(originY)));
+          if (wd.bold || ml.bold) {
+            const boldSizePt = wd.sizePt != null ? wd.sizePt : (ml.sizePt != null ? ml.sizePt : 12);
+            use.setAttribute('stroke', 'currentColor');
+            use.setAttribute('stroke-width', String(px2(boldSizePt * 0.025 * PT_TO_PX)));
+            use.setAttribute('stroke-linejoin', 'round');
+            use.setAttribute('vector-effect', 'non-scaling-stroke');
+          }
+          svg.appendChild(use);
+          painted++;
         }
-        svg.appendChild(path);
-        painted++;
       }
       flowPx += g[2] * scale; // התקדמות המודל — אחרי קביעת המיקום (כמו ה-PDF)
     }
   }
   // שכבת-טקסט שקופה — בחירה/העתקה/נגישות; הדיו מהמסלולים בלבד
   const txt = doc.createElement('span');
-  txt.className = 'w-text';
-  if (txt.style) txt.style.color = 'transparent';
+  // **M1.2 (13.12):** בלי מחלקה — הצבע השקוף בא מ-`.w--shaped>span` ב-BASE_CSS
+  // (חיסכון של ~0.4MB ב-no_long); הטקסט הסמנטי נשאר בדיוק באותו מקום.
   txt.textContent = scrubPUAText(wd.text);
-  span.classList.add('w--shaped');
+  span.classList.add('ws');
   if (span.style) span.style.width = `${px2(wd.w)}px`; // תיבת המילה מהמודל (לא מהדפדפן)
   span.appendChild(svg);
   span.appendChild(txt);
@@ -37838,26 +37986,29 @@ function renderModelLine(ml, doc, relX, relY, sctx) {
     // עצמה כבר מצומצמת במודל (w=colW−windowW, עוגן שמאלי בשפת הטור).
     + (ml.window && !ml.windowWords && ml.windowW ? ' line--window-wrap' : '');
   el.setAttribute('dir', 'rtl');
-  el.style.position = 'absolute';
   el.style.left = `${px2(ml.x - relX)}px`;
   el.style.top = `${px2(ml.y - relY)}px`;
   el.style.width = `${px2(ml.w)}px`;
   el.style.height = `${px2(ml.h)}px`;
   el.style.lineHeight = `${px2(ml.h)}px`;
-  if (ml.align) el.style.textAlign = ml.align === 'stretch' ? 'justify' : ml.align;
+  if (ml.align && !(ml.align === 'center' && ml.isLast)) el.style.textAlign = ml.align === 'stretch' ? 'justify' : ml.align;
   if (ml.sizePt != null) el.style.fontSize = `${px2(ml.sizePt * PT_TO_PX)}px`;
   if (ml.bold) el.style.fontWeight = '700';
   if (ml.letterSpacingPx) el.style.letterSpacing = `${px2(ml.letterSpacingPx)}px`;
   // Diagnostic provenance from the immutable PageModel; no layout behavior changes.
-  el.dataset.modelY = String(ml.y);
-  el.dataset.modelH = String(ml.h);
-  el.dataset.modelAQ = String(ml.aqStretch != null ? ml.aqStretch : 1);
-  el.dataset.modelGap = String(ml.gapBeforePx != null ? ml.gapBeforePx : 0);
-  if (ml.sourceTokenId != null) el.dataset.sourceTokenId = String(ml.sourceTokenId);
-  if (ml.styleClass) el.dataset.styleClass = ml.styleClass;
-  if (ml.id) el.dataset.id = ml.id;
-  const tok = ml.sourceTokenId != null ? ml.sourceTokenId : null;
-  if (tok != null) el.dataset.token = tok;
+  // **M1.2 (13.12):** בייצוא הקובץ העצמאי אין אודיט חי — מאפייני ה-data אינם
+  // נכתבים (חיסכון של ~0.6MB ב-no_long); בתצוגה החיה הם נשמרים כספר.
+  if (!sctx.exportMode) {
+    el.dataset.modelY = String(ml.y);
+    el.dataset.modelH = String(ml.h);
+    el.dataset.modelAQ = String(ml.aqStretch != null ? ml.aqStretch : 1);
+    el.dataset.modelGap = String(ml.gapBeforePx != null ? ml.gapBeforePx : 0);
+    if (ml.sourceTokenId != null) el.dataset.sourceTokenId = String(ml.sourceTokenId);
+    if (ml.styleClass) el.dataset.styleClass = ml.styleClass;
+    if (ml.id) el.dataset.id = ml.id;
+    const tok = ml.sourceTokenId != null ? ml.sourceTokenId : null;
+    if (tok != null) el.dataset.token = tok;
+  }
   // **תוויות רווח בין המילים:** המילים ממוקמות-מוחלט ולכן אין רווחי-זרימה
   // ביניהן; בלי צומת רווח מפורשת textContent מתמזג למילה אחת — שובר
   // ספירת נפח (רצפת האודיט), העתקה ונגישות. הרווח אינו נראה.
@@ -37873,21 +38024,33 @@ function renderModelLine(ml, doc, relX, relY, sctx) {
     // **Iteration-006 (RC-W1):** מילת-החלון (fontKey 'window') מסומנת
     // w--window — כמו במקרין המורשת; האודיט החי בודק את מיקומה (צמודה
     // לקצה הימני, הדיו הראשון בשורה) דרך המחלקה הזו בדיוק.
-    span.className = 'w' + (wd.mk ? ' w--fnmarker' : '') + (wd.fontKey === 'window' ? ' w--window' : '');
-    span.style.position = 'absolute';
+    // **M1.2 (13.12):** מחלקת-בסיס `w` הוסרה — המילים הן span ישירים של `.line`
+    // (ה-CSS תופס אותן); מילה מעוצבת מסומנת במחלקה הקצרה `ws`.
+    span.className = (wd.mk ? 'w--fnmarker' : '') + (wd.fontKey === 'window' ? (wd.mk ? ' w--window' : 'w--window') : '');
     span.style.left = `${px2(wd.x - ml.x)}px`;
-    span.style.top = '0';
+    // **M1.2 (13.12):** top=0 הוא ברירת המחדל של `.w` ב-CSS; נכתב רק כשהוא שונה
+    // (חיסכון בכל מילה ב-HTML המיוצא).
     // **D-02 (N-6) + D-173:** סמן בכתב עילי או מילת חלון עם יישור בסיס מותאם
     // (first-word-align-cap-top=false) — נתיב הגליפים (wd.sg) כבר קורא את baselineY של המילה.
     if (!wd.sg && wd.baselineY != null && ml.baselineY != null) {
       if (wd.mk) span.style.top = `${px2(wd.baselineY - ml.baselineY)}px`;
       else if (wd.fontKey === 'window' && wd.baselineY !== ml.baselineY + 2) span.style.top = `${px2(wd.baselineY - ml.baselineY)}px`;
     }
-    span.style.whiteSpace = 'pre';
-    if (wd.sizePt != null) span.style.fontSize = `${px2(wd.sizePt * PT_TO_PX)}px`;
-    if (wd.bold) span.style.fontWeight = '700';
+    // **M1.2 (13.12):** גודל/משקל זהים לשורה אינם נכתבים — השורה קובעת אותם והמילה יורשת.
+    if (wd.sizePt != null && !(ml.sizePt != null && Math.abs(wd.sizePt - ml.sizePt) < 1e-9)) {
+      span.style.fontSize = `${px2(wd.sizePt * PT_TO_PX)}px`;
+    }
+    if (wd.bold && !ml.bold) span.style.fontWeight = '700';
     const fam = familyOf(wd.fontKey);
-    if (fam) span.style.fontFamily = fam;
+    if (fam) {
+      if (sctx.fontClasses) {
+        let cls = sctx.fontClasses.get(fam);
+        if (cls == null) { cls = 'f' + sctx.fontClasses.size; sctx.fontClasses.set(fam, cls); }
+        span.classList.add(cls);
+      } else {
+        span.style.fontFamily = fam;
+      }
+    }
     const col = nonBlack(wd.color);
     if (col) span.style.color = col;
     // **שלב G (29.11):** מילה מעוצבת — דיו מהגליפים שבמודל (wd.sg) ולא
@@ -37896,7 +38059,7 @@ function renderModelLine(ml, doc, relX, relY, sctx) {
     if (wd.sg) {
       const shapedOk = appendShapedWord(span, wd, ml, doc, sctx);
       if (!shapedOk) {
-        span.dataset.shapedInk = 'fallback';
+        if (!sctx.textOnly) span.dataset.shapedInk = 'fallback';
         span.textContent = scrubPUAText(wd.text);
       }
     } else if (Array.isArray(wd.parts) && wd.parts.length) {
@@ -38046,7 +38209,19 @@ function renderModelPage(mp, settings, doc, opts = {}) {
   // **תיקון חסם שלב G (29.11 §5.3):** outlineErrors לדה-דופ של אבחוני
   // pmr-shaped-gid-outline-error (fontId|gid|error) — כמו missingGids, מנע
   // הצפה כשאותו גליף שגוי חוזר במילים רבות. ה-fallback עצמו פר-מילה.
-  const sctx = { provider: typeof opts.shapedGlyphs === 'function' ? opts.shapedGlyphs : null, sources: new Map(), missingGids: new Set(), outlineErrors: new Set(), diags };
+  const sctx = {
+    provider: typeof opts.shapedGlyphs === 'function' ? opts.shapedGlyphs : null,
+    sources: new Map(), missingGids: new Set(), outlineErrors: new Set(), diags,
+    // **M1.2:** רישום סמלים משותף — בייצוא מועבר מהמייצא (attach=false), בתצוגה החיה לפי doc.
+    glyphRegistry: opts.glyphRegistry || registryForDoc(doc),
+    exportMode: !!opts.glyphRegistry,
+    // **M1.2 (13.12 — very_long):** מצב טקסטואלי למסמכי ענק — בלי שכבת SVG
+    // (הקובץ נפתח בדפדפן; ה-PDF נשאר נתיב הדיוק).
+    textOnly: !!opts.textOnly,
+    // **M1.2 (13.12):** מחלקות גופן לייצוא — מחרוזת font-family אחת לכל משפחה
+    // במקום חזרה עליה בכל מילה (חיסכון ~140KB ב-no_long).
+    fontClasses: opts.fontClasses || null
+  };
   const geo = mp.geometry || {};
   const root = doc.createElement('article');
   root.className = (PT_CLASS[mp.type] || 'page') + ' pmr-page';
@@ -38388,7 +38563,7 @@ function renderModelPage(mp, settings, doc, opts = {}) {
           if (!firstFnWord && typeof doc.createTextNode === 'function') row.appendChild(doc.createTextNode(' '));
           firstFnWord = false;
           const span = doc.createElement('span');
-          span.className = 'w' + (wd.mk ? ' w--fnmarker' : '');
+          span.className = wd.mk ? 'w--fnmarker' : '';
           span.style.position = 'absolute';
           span.style.left = `${px2(wd.x - (n.x != null ? n.x : 0))}px`;
           span.style.top = '0';
@@ -38792,6 +38967,44 @@ function outlineSourceFor(bytes) {
 }
 
 module.exports = { createGlyphOutlineSource, outlineSourceFor, contoursToPath };
+
+};
+__modules["src/engine/typography/glyph-paint-order.js"] = function (require, module, exports) {
+// src/engine/typography/glyph-paint-order.js — סדר ציור גליפים למילה מעוצבת (M1.3, 13.12)
+'use strict';
+
+/**
+ * **BIDI-NUMPREFIX-01 (M1.3, 13.12):** HarfBuzz מחזיר את גליפי המילה כשהם מסודרים
+ * לפי ריצות ה-bidi: ריצת RTL הפוכה לסדר חזותי, ואחריה ריצת המספרים (LTR) בסדר
+ * לוגי. כששתי הריצות חולקות **אותו גופן** (פרוסה אחת) הסדר הזה מצויר משמאל
+ * לימין כמו שהוא, והתוצאה היא «וג3.14-» במקום «וג-3.14» — המפריד נשאר בקצה
+ * השמאלי במקום בין העברית למספר.
+ *
+ * התיקון ברמת הציור בלבד (המודל ו-modelSha אינם משתנים — התנאי שדחה את
+ * הניסיון הקודם ב-D-176): אם המילה מכילה עברית **ומסתיימת** בריצת ספרות, שני
+ * הבלוקים מוחלפים — ריצת המספרים מצוירת בצד שמאל (הסדר החזותי הנכון), וריצת
+ * ה-RTL (שכבר הפוכה לסדר חזותי) אחריה. מילים עם כמה פרוסות (F-08, «ו-abc1»)
+ * אינן מושפעות: הפרוסה העברית קצרה ממספר התווים הלועזיים, ולכן לא מתבצעת
+ * החלפה; הסדר בין הפרוסות כבר נכון דרך המיקומים (seg.o).
+ *
+ * @param {{g?:Array}} seg — פרוסה מהמודל (seg.g = [gid, ?, xAdv, ?, dx, dy])
+ * @param {string} text — טקסט המילה
+ * @returns {Array} סדר הגליפים לציור (אותו מערך או עותק מסודר)
+ */
+function paintOrderForSegment(seg, text) {
+  const g = seg && Array.isArray(seg.g) ? seg.g : null;
+  if (!g || g.length < 2) return g || [];
+  const s = String(text == null ? '' : text);
+  if (!/[\u0590-\u05FF]/.test(s)) return g; // אין עברית — אין ריצת RTL להחליף
+  const m = /[0-9][0-9.,]*$/.exec(s);
+  if (!m || m.index === 0) return g; // אין ריצת מספרים בסוף המילה
+  const n = m[0].length;
+  if (n <= 0 || n >= g.length) return g; // הריצה הלועזית היא כל הפרוסה — אין מה להחליף
+  // החלפת בלוקים: [RTL חזותי][LTR לוגי] → [LTR לוגי][RTL חזותי]
+  return g.slice(g.length - n).concat(g.slice(0, g.length - n));
+}
+
+module.exports = { paintOrderForSegment };
 
 };
 __modules["src/engine/output/pdf-mark-policy.js"] = function (require, module, exports) {
@@ -39480,6 +39693,8 @@ __modules["src/engine/output/pdf-writer.js"] = function (require, module, export
 
 const PX_TO_PT = 72 / 96;
 const MM_TO_PT = 72 / 25.4;
+// **M1.3 (BIDI-NUMPREFIX-01):** סדר ציור חזותי משותף ל-DOM ול-PDF (בלי שינוי מודל)
+const { paintOrderForSegment } = require('../typography/glyph-paint-order');
 
 /** כתיבת מסמך PDF — אוסף אובייקטים ומרכיב xref מדויק. */
 class PdfBuilder {
@@ -39946,7 +40161,7 @@ function writePdf(opts) {
      * סדר ציור: שמאל→ימין לפי הסדר החזותי שנקבע בשלב E (UAX#9 L2) ופלט
      * HarfBuzz (שכבר פולט סדר חזותי שמאל→ימין בריצת RTL — בלי היפוך נוסף).
      * מיקום פר-גליף אבסולוטי דרך התקנות TJ/Ts — אין סחיפה של עיגולים. */
-    const emitShapedWord = (sg, lnShapedFonts, xPx, yPx, color, bold) => {
+    const emitShapedWord = (sg, lnShapedFonts, xPx, yPx, color, bold, wordText) => {
       // **C-01 (TXT-LAYER-01 — תיקון שורש):**
       // 1. HarfBuzz פולט את גליפי ריצת RTL כבר בסדר חזותי (שמאל→ימין) — אסור להפוך
       //    את seg.g (ההיפוך הכפול הפך גם את הדיו וגם את שכבת הטקסט).
@@ -39974,8 +40189,11 @@ function writePdf(opts) {
           throw err;
         }
         const f = entry.font;
+        // **M1.3 (BIDI-NUMPREFIX-01):** אותו סדר ציור חזותי כמו ב-DOM — החלפת
+        // הבלוקים בציור בלבד; המודל ו-modelSha אינם משתנים (תצוגה = PDF).
+        const paintGlyphs = paintOrderForSegment(seg, wordText != null ? wordText : sg.t);
         let totalUnits = 0;
-        for (const g of seg.g) totalUnits += g[2];
+        for (const g of paintGlyphs) totalUnits += g[2];
         if (!(totalUnits > 0) || !(seg.w > 0)) continue; // פרוסה של תווי-בקרה — אפס דיו
         const scale = seg.w / totalUnits;             // px ליחידת גופן (מהמודל)
         const sizePtOut = Math.round(scale * fnt.unitsPerEm * PX_TO_PT * 10000) / 10000;
@@ -39988,7 +40206,7 @@ function writePdf(opts) {
         const flushTj = () => {
           if (tj.length) { ops.push(`[${tj.join(' ')}] TJ`); tj.length = 0; }
         };
-        for (const g of seg.g) {
+        for (const g of paintGlyphs) {
           const gid = g[0];
           const axUnits = g[2];
           const dxUnits = g[4];
@@ -40035,7 +40253,7 @@ function writePdf(opts) {
       // CID=GID של תת-הגופן), התקדמויות/היסטים מה-shaping, ActualText
       // לנאמנות החילוץ. אין פילבק שקט: גופן מעוצב חסר = שגיאה מקודדת.
       if (sg && sg.v === 1 && Array.isArray(sg.segs) && sg.segs.length && Array.isArray(lnShapedFonts)) {
-        emitShapedWord(sg, lnShapedFonts, xPx, yPx, color, bold);
+        emitShapedWord(sg, lnShapedFonts, xPx, yPx, color, bold, text);
         return;
       }
       // **S4.15:** מילת-חלון בגופן המשני (FrankReal-Bold) — כמו המקור;
