@@ -621,7 +621,7 @@ function boot() {
   const mount = document.getElementById('app');
   if (!mount) return;
   injectPageBaseCss();
-  const ASSET_VERSION = '2026-12-13-d26'; // cache-busting: מנע גרסה מיושנת מהמטמון אחרי פריסה
+  const ASSET_VERSION = '2026-12-13-d27'; // cache-busting: מנע גרסה מיושנת מהמטמון אחרי פריסה
   // **S5.2:** התעבורה מקבלת מפעל () => new Worker(url) במקום מופע קיים —
   // cancel/קריסה (terminate) נטרלו בעבר את המנוע לצמיתות; עכשיו הפוסט הבא
   // בונה מופע חדש מאותו URL (כולל ?v=). בלי זה כל בקשה אחרי ביטול הוחברה
@@ -706,6 +706,33 @@ function boot() {
     onOpenBuilder: () => { /* הבורר חי בפאנל ההגדרות (settings-panel) מאז 03.11 */ }
   });
   localFontsApi = app.localFonts || null; // **D-05:** לייצוא PDF בגופן גוף מקומי
+  // **M6 (13.12 — Windows/Electron):** גופני מערכת בלי לחיצה — ה-preload מספק
+  // את רשימת המשפחות ואת טבלת ההחלפה; רושמים את הגופנים הנבחרים במנהל
+  // המקומי (מדידה אמיתית ב-Worker) ומחילים את ההחלפה על ההגדרות.
+  if (window.__toraDesktop && typeof window.__toraDesktop.getFonts === 'function') {
+    (async () => {
+      try {
+        const env = await window.__toraDesktop.getFonts();
+        if (env && env.replacements) {
+          for (const [from, to] of Object.entries(env.replacements)) {
+            const bytes = await window.__toraDesktop.readFont(to.family);
+            if (bytes && localFontsApi) {
+              await localFontsApi.addBytes(new Uint8Array(bytes), to.family, { quiet: true });
+            }
+          }
+          const map = {};
+          for (const [from, to] of Object.entries(env.replacements)) map[from] = to.family;
+          const n = app.applyFontReplacements(map);
+          if (n > 0) app.status.setNotice('גופני Windows הוחלו על ' + n + ' הגדרות (טבלת החלפה דו-שלבית).');
+          if (Array.isArray(env.missing) && env.missing.length) {
+            app.status.setNotice('גופנים ללא חלופה מותקנת: ' + env.missing.join(', ') + ' — הם נשארו כפי שהם.');
+          }
+        }
+      } catch (e) {
+        app.status.setNotice('טעינת גופני המערכת נכשלה: ' + (e && e.message ? e.message : String(e)));
+      }
+    })();
+  }
   mount.appendChild(app.root);
   // **S5.2:** נתיב כשל טעינה של ה-Worker — בעבר לא היה כלל: הסטטוס היה תקוע
   // ב"עמל…" לנצח בלי הודעה. הלקוח כבר דחה את ההבטחות שבטיסה (reject in-flight);
@@ -1116,6 +1143,12 @@ const EN = {
   'אחרי: {rec.edit.after}': 'After: {rec.edit.after}',
   'אטימות רקע': 'Background opacity',
   'איזון סוף פרק': 'Chapter-end balancing',
+  'איזון שאריות — מצב': 'Residual balancing — mode',
+  'איזון שאריות — מינימום שורות': 'Residual balancing — minimum lines',
+  'איזון שאריות — הידוק מקסימלי': 'Residual balancing — maximum tighten',
+  'איזון שאריות — מתיחה מקסימלית': 'Residual balancing — maximum stretch',
+  'איזון שאריות — בסוף פרק': 'Residual balancing — at chapter end',
+  'איזון שאריות — מעל פס טור אחד': 'Residual balancing — before a single-column band',
   'אייקון + שם': 'Icon + name',
   'איכות אוטומטית (AQ) מופעלת': 'Automatic quality (AQ) enabled',
   'איכות עימוד': 'Typesetting quality',
@@ -3435,6 +3468,25 @@ function createApp(doc, opts = {}) {
     }
   }
 
+  /** **M6 (13.12 — Windows):** החלת טבלת החלפת הגופנים על כל הגדרות הגופן.
+   *  הטבלה מגיעה מה-preload (גופני מערכת מותקנים); כל ערך font שמכיל
+   *  משפחת-ריפו מוחלף במשפחה המותקנת. אין נפילה שקטה — המפה מדווחת. */
+  function applyFontReplacements(map) {
+    if (!map || typeof map !== 'object') return 0;
+    let n = 0;
+    for (const key of Object.keys(settings)) {
+      const def = findKey(key);
+      if (!def || def.type !== 'font') continue;
+      const v = settings[key];
+      if (typeof v !== 'string' || !v) continue;
+      let nv = v;
+      for (const [from, to] of Object.entries(map)) nv = nv.split(from).join(to);
+      if (nv !== v) { settings[key] = nv; n++; }
+    }
+    try { settingsPanel.refreshValues && settingsPanel.refreshValues(); } catch (e) { /* best-effort */ }
+    return n;
+  }
+
   function onExportRequest(kind) {
     if (!result) { status.setNotice(i18n.t('אין תוצאה לייצוא — העמוד עוד לא בוצע.')); return null; }
     // **S5.2 (3):** ייצוא = צילום מצב אחד. בעבר, PDF/ZIP הוזרמו למנוע עם הטקסט/ההגדרות
@@ -3775,6 +3827,7 @@ function createApp(doc, opts = {}) {
     openProjectZipFile, // **29.11 (§7.4.1):** פתיחת פרויקט ZIP (מסמך+הגדרות+הרחבות+תמונות)
     hasOpenedProject: () => userOpenedProject, // **D-176 (BOOT-RACE-01)**
     exportRequest: onExportRequest, // **S12:** ייצוא (html/pdf/zip) — קריאה בלבד
+    applyFontReplacements, // **M6:** החלפת גופנים ל-Windows
     refreshFontCatalog: (families) => { // **03.11 + ‏D-05:** הבוררים מקבלים את הספרייה המוטמעת + הגופנים המקומיים
       catalogFontFamilies = Array.isArray(families) ? families.slice() : [];
       settingsPanel.refreshFontCatalog && settingsPanel.refreshFontCatalog(catalogFontFamilies.concat(localFonts.entries()));
@@ -4057,6 +4110,16 @@ const registry = [
   K('balance-chapter-end', 'enum', 'balance', P.QUALITY, 'sel-balance-chapter', ['layout/balancing', 'core/pipeline'], 'fx:balance-chapter', { enum: ['balance', 'stretch', 'natural'], note: 'REQUIRE: מנגנון מלא (שוחזר מ‑Green, REQ-BAL-03); נצרך בפועל ב‑pipeline בסוף כל חלק' }),
   K('allow-terminal-residual-fallback', 'bool', true, P.QUALITY, 'chk-terminal-residual', ['layout/dp-planner'], 'fx:terminal-residual', { note: 'שוחזר מ‑Green (REQ-BAL-04)' }),
   K('imbalance-max-delta-px', 'number', 5, P.QUALITY, 'rng-imbalance-max', ['layout/balancing'], 'fx:imbalance-max'),
+  // **M2 (13.12 — איזון שאריות, D-196):** סולם אחד לשארית סוף פרק ולשארית מעל פס
+  // טור אחד: זיהוי → הידוק → הרחבה → איזון במקום → אבחון מוצהר. ברירת המחדל
+  // 'off' בקומיט הראשון (V-3 זהה); ההעברה ל-'tighten-then-loosen' בקומיט השני
+  // לאחר V-7 ואישור המשתמש.
+  K('residual-balance-mode', 'enum', 'tighten-then-loosen', P.QUALITY, 'sel-residual-mode', ['layout/dp-planner'], 'fx:residual-mode', { enum: ['tighten-then-loosen', 'loosen-only', 'tighten-only', 'balance-only', 'off'], note: 'D-196 (13.12): סולם איזון שאריות — tighten-then-loosen (ברירת המחדל, אושרה 13.12), loosen-only, tighten-only, balance-only, off (כמו היום).' }),
+  K('residual-min-lines', 'number', 4, P.QUALITY, 'rng-residual-min-lines', ['layout/dp-planner'], 'fx:residual-min-lines', { min: 2, max: 8, note: 'D-196: שארית = פחות מ-this שורות בשני הטורים יחד, או טור ריק.' }),
+  K('residual-max-tighten', 'number', 0.95, P.QUALITY, 'rng-residual-max-tighten', ['layout/dp-planner'], 'fx:residual-tighten', { min: 0.9, max: 1, note: 'D-196: הידוק אנכי מקסימלי (aqStretch) בעמוד הקודם.' }),
+  K('residual-max-stretch', 'number', 1.05, P.QUALITY, 'rng-residual-max-stretch', ['layout/dp-planner'], 'fx:residual-stretch', { min: 1, max: 1.08, note: 'D-196: מתיחה מקסימלית (aqStretch) בעמוד הקודם בדחיפה קדימה.' }),
+  K('residual-scope-chapter-end', 'bool', true, P.QUALITY, 'chk-residual-scope-chapter-end', ['layout/dp-planner'], 'fx:residual-scope-chapter', { note: 'D-196: הפעלת הסולם בסוף פרק (לפני H0/H2).' }),
+  K('residual-scope-before-band', 'bool', true, P.QUALITY, 'chk-residual-scope-before-band', ['layout/dp-planner'], 'fx:residual-scope-band', { note: 'D-196: הפעלת הסולם מעל פס טור אחד (H3 באמצע עמוד).' }),
   K('aq-enabled', 'bool', true, P.QUALITY, 'chk-aq', ['layout/balancing', 'core/pipeline'], 'fx:aq-on', { note: 'AutoQuality מ‑Gold — שלוש שכבות יחד (REQ-BAL-06); נקרא בפועל מהpipeline (תיקון P1-1)' }),
   // **D-10 / X-07 (V2 סתירה):** פרופיל איזון — ברירת המחדל current = מפתחות aq-*
   // כפי שהם (הטווחים השמרניים של היום: מילים 95–105, אותיות 97–103).
@@ -11677,6 +11740,96 @@ const BINDINGS = [
     "note": null
   },
   {
+    "id": "residual-balance-mode",
+    "control": "sel-residual-mode",
+    "panel": "איכות עימוד",
+    "panelKey": "QUALITY",
+    "labelHe": "איזון שאריות — מצב",
+    "type": "enum",
+    "def": "tighten-then-loosen",
+    "enum": [
+      "tighten-then-loosen",
+      "loosen-only",
+      "tighten-only",
+      "balance-only",
+      "off"
+    ],
+    "min": null,
+    "max": null,
+    "step": null,
+    "note": "D-196 (13.12): סולם איזון שאריות — tighten-then-loosen (ברירת המחדל, אושרה 13.12), loosen-only, tighten-only, balance-only, off (כמו היום)."
+  },
+  {
+    "id": "residual-min-lines",
+    "control": "rng-residual-min-lines",
+    "panel": "איכות עימוד",
+    "panelKey": "QUALITY",
+    "labelHe": "איזון שאריות — מינימום שורות",
+    "type": "number",
+    "def": 4,
+    "enum": null,
+    "min": 2,
+    "max": 8,
+    "step": null,
+    "note": "D-196: שארית = פחות מ-this שורות בשני הטורים יחד, או טור ריק."
+  },
+  {
+    "id": "residual-max-tighten",
+    "control": "rng-residual-max-tighten",
+    "panel": "איכות עימוד",
+    "panelKey": "QUALITY",
+    "labelHe": "איזון שאריות — הידוק מקסימלי",
+    "type": "number",
+    "def": 0.95,
+    "enum": null,
+    "min": 0.9,
+    "max": 1,
+    "step": null,
+    "note": "D-196: הידוק אנכי מקסימלי (aqStretch) בעמוד הקודם."
+  },
+  {
+    "id": "residual-max-stretch",
+    "control": "rng-residual-max-stretch",
+    "panel": "איכות עימוד",
+    "panelKey": "QUALITY",
+    "labelHe": "איזון שאריות — מתיחה מקסימלית",
+    "type": "number",
+    "def": 1.05,
+    "enum": null,
+    "min": 1,
+    "max": 1.08,
+    "step": null,
+    "note": "D-196: מתיחה מקסימלית (aqStretch) בעמוד הקודם בדחיפה קדימה."
+  },
+  {
+    "id": "residual-scope-chapter-end",
+    "control": "chk-residual-scope-chapter-end",
+    "panel": "איכות עימוד",
+    "panelKey": "QUALITY",
+    "labelHe": "איזון שאריות — בסוף פרק",
+    "type": "bool",
+    "def": true,
+    "enum": null,
+    "min": null,
+    "max": null,
+    "step": null,
+    "note": "D-196: הפעלת הסולם בסוף פרק (לפני H0/H2)."
+  },
+  {
+    "id": "residual-scope-before-band",
+    "control": "chk-residual-scope-before-band",
+    "panel": "איכות עימוד",
+    "panelKey": "QUALITY",
+    "labelHe": "איזון שאריות — מעל פס טור אחד",
+    "type": "bool",
+    "def": true,
+    "enum": null,
+    "min": null,
+    "max": null,
+    "step": null,
+    "note": "D-196: הפעלת הסולם מעל פס טור אחד (H3 באמצע עמוד)."
+  },
+  {
     "id": "aq-enabled",
     "control": "chk-aq",
     "panel": "איכות עימוד",
@@ -15762,6 +15915,66 @@ const HELP = {
    "body": "The engine aims at equal columns; a difference up to this threshold (in pixels) is considered fine and needs no intervention. Lowering it tightens balancing (may force pushes)."
   }
  },
+ "residual-balance-mode": {
+  "he": {
+   "what": "אופן איזון השאריות בסוף פרק ומעל פס טור אחד.",
+   "body": "שארית היא 1–3 שורות שנותרו בטור אחד בעמוד האחרון של פרק או מעל פס. הסולם: זיהוי → הידוק העמוד הקודם → דחיפת שורות ממנו → איזון השארית בין הטורים → אבחון מוצהר. tighten-then-loosen (מומלץ): כל השלבים לפי הסדר; loosen-only: רק דחיפה; tighten-only: רק הידוק; balance-only: רק איזון במקום; off: כמו היום (הידוק ואז דחיפה, ללא איזון ואבחון חדש)."
+  },
+  "en": {
+   "what": "How residual lines are balanced at a chapter end or above a single-column band.",
+   "body": "A residual is 1–3 lines left in one column on the last page of a chapter or above a band. The ladder: detect → tighten the previous page → push lines from it → balance the residual across columns → declared diagnostic. tighten-then-loosen (recommended): all stages in order; loosen-only: push only; tighten-only: tighten only; balance-only: balance in place only; off: today’s behavior (tighten then push, without the new balance and diagnostic)."
+  }
+ },
+ "residual-min-lines": {
+  "he": {
+   "what": "מספר השורות המזערי בשני הטורים יחד.",
+   "body": "אם בעמוד האחרון של הקטע יש פחות שורות מזה (או טור ריק) — זו שארית שמפעילה את הסולם. טווח 2–8; ברירת מחדל 4 (שקול ל-2+2 שורות)."
+  },
+  "en": {
+   "what": "The minimum number of lines across both columns.",
+   "body": "If the last page of the section has fewer lines than this (or an empty column), it is a residual that triggers the ladder. Range 2–8; default 4 (equivalent to 2+2 lines)."
+  }
+ },
+ "residual-max-tighten": {
+  "he": {
+   "what": "שיעור ההידוק האנכי המקסימלי בעמוד הקודם.",
+   "body": "בשלב ההידוק מצמצמים ריווחי פסקאות וכותרות וריווח שורות עד ערך זה (יחס לגובה הטבעי). טווח 0.90–1.00; ברירת מחדל 0.95."
+  },
+  "en": {
+   "what": "The maximum vertical tightening on the previous page.",
+   "body": "The tighten stage compresses paragraph and heading gaps and line spacing down to this ratio of the natural height. Range 0.90–1.00; default 0.95."
+  }
+ },
+ "residual-max-stretch": {
+  "he": {
+   "what": "שיעור המתיחה המקסימלי בעמוד הקודם בדחיפה קדימה.",
+   "body": "כשדוחפים שורות מהעמוד הקודם, מרווחים את העמוד עד ערך זה. טווח 1.00–1.08; ברירת מחדל 1.05."
+  },
+  "en": {
+   "what": "The maximum stretch on the previous page when pushing lines forward.",
+   "body": "When lines are pushed from the previous page, its spacing is stretched up to this ratio. Range 1.00–1.08; default 1.05."
+  }
+ },
+ "residual-scope-chapter-end": {
+  "he": {
+   "what": "הפעלת איזון השאריות בסוף פרק.",
+   "body": "כאשר מופעל, הסולם רץ לפני פתיחת H0/H2 ובסוף המסמך. כבוי — נשארת ההתנהגות הקיימת בנקודות אלו."
+  },
+  "en": {
+   "what": "Enable residual balancing at chapter ends.",
+   "body": "When on, the ladder runs before H0/H2 openings and at the end of the document. Off — the existing behavior is kept at those points."
+  }
+ },
+ "residual-scope-before-band": {
+  "he": {
+   "what": "הפעלת איזון השאריות מעל פס טור אחד.",
+   "body": "כאשר מופעל, הסולם רץ גם מעל פס H3 באמצע עמוד (האזור שמעל הפס). כבוי — נשארת ההתנהגות הקיימת."
+  },
+  "en": {
+   "what": "Enable residual balancing above a single-column band.",
+   "body": "When on, the ladder also runs above an H3 band in the middle of a page (the area above the band). Off — the existing behavior is kept."
+  }
+ },
  "aq-enabled": {
   "he": {
    "what": "הפעלת «איכות אוטומטית» — כוונון ריווח-המילים בשורה.",
@@ -17323,6 +17536,26 @@ const OPT_HELP = {
   "he": "שתי המילים הראשונות.",
   "en": "The first two words."
  },
+ "tighten-then-loosen": {
+  "he": "הידוק, ואז דחיפה, ואז איזון — הסולם המלא (מומלץ).",
+  "en": "Tighten, then push, then balance — the full ladder (recommended)."
+ },
+ "loosen-only": {
+  "he": "רק דחיפת שורות מהעמוד הקודם (מתיחה עד המקסימום).",
+  "en": "Push lines from the previous page only (stretching up to the maximum)."
+ },
+ "tighten-only": {
+  "he": "רק הידוק העמוד הקודם (עד שיעור ההידוק).",
+  "en": "Tighten the previous page only (down to the tighten ratio)."
+ },
+ "balance-only": {
+  "he": "רק איזון השארית בין הטורים, בלי לגעת בעמוד הקודם.",
+  "en": "Balance the residual across columns only, without touching the previous page."
+ },
+ "off": {
+  "he": "כבוי — אין תיעוד מסלול.",
+  "en": "Off — no tracing."
+ },
  "A4": {
   "he": "210×297 מ״מ — התקן; ברירת המחדל של הפרויקט.",
   "en": "210×297 mm — the standard; the project default."
@@ -17687,10 +17920,6 @@ const OPT_HELP = {
   "he": "טקסטורה — נכס מרקם חוזר.",
   "en": "Texture — a repeating texture asset."
  },
- "off": {
-  "he": "כבוי — אין תיעוד מסלול.",
-  "en": "Off — no tracing."
- },
  "minimal": {
   "he": "מזערי — אבני דרך בלבד.",
   "en": "Minimal — milestones only."
@@ -17937,6 +18166,12 @@ const EN_LABELS = {
  "widow-strictness": "Widow/orphan strictness",
  "runt-min-width-pct": "Minimum width for a runt line (%)",
  "balance-chapter-end": "Chapter-end balancing",
+ "residual-balance-mode": "Residual balancing — mode",
+ "residual-min-lines": "Residual balancing — minimum lines",
+ "residual-max-tighten": "Residual balancing — maximum tighten",
+ "residual-max-stretch": "Residual balancing — maximum stretch",
+ "residual-scope-chapter-end": "Residual balancing — at chapter end",
+ "residual-scope-before-band": "Residual balancing — before a single-column band",
  "allow-terminal-residual-fallback": "Terminal residual allowed as fallback",
  "imbalance-max-delta-px": "Column imbalance threshold (px)",
  "aq-enabled": "Automatic quality (AQ) enabled",
@@ -28118,14 +28353,14 @@ function planPages(blocks, settings, eventLog, ledger = new Ledger(), env = {}) 
   // הפער בפתיחת בלוק — חוזה ה-PagePlan — אינה נעלמת); היתרה מריווח השורות.
   const CHAPTER_END_GAP_MIN_SCALE_COMPLEMENT = 0.5;
   const hasNoteAnchor = (ln) => Boolean(ln && (ln.words || []).some(w => String(w).includes(MARK_TAG)));
-  function chapterEndPullBack(prev, body) {
+  function chapterEndPullBack(prev, body, tightenMin = CHAPTER_END_TIGHTEN_MIN) {
     const s0 = tailStartOf(prev.columns[0]), s1 = tailStartOf(prev.columns[1]);
     const pre0 = prev.columns[0].slice(0, s0), pre1 = prev.columns[1].slice(0, s1);
     const t0 = prev.columns[0].slice(s0), t1 = prev.columns[1].slice(s1);
     const preMax = Math.max(planningUsedHeight(pre0), planningUsedHeight(pre1));
     const capT = colCapacity(prev.template, prev) - preMax;
     if (!(capT > 0)) return null;
-    const best = optimalSplit([t0, [...t1, ...body]], { cap: capT / CHAPTER_END_TIGHTEN_MIN });
+    const best = optimalSplit([t0, [...t1, ...body]], { cap: capT / tightenMin });
     if (!best || !best.clean) return null;
     const seq = [...t0, ...t1, ...body];
     const tighten = (col) => {
@@ -28135,10 +28370,10 @@ function planPages(blocks, settings, eventLog, ledger = new Ledger(), env = {}) 
       const nat = R + G;
       const need = nat - capT;
       if (need <= CM.CAPACITY_EPS) return { lines, gapScale: 1, factor: 1, need: 0 };
-      if (need > nat * (1 - CHAPTER_END_TIGHTEN_MIN) + 1e-6) return null;
+      if (need > nat * (1 - tightenMin) + 1e-6) return null;
       const gapTake = Math.min(need, G * CHAPTER_END_GAP_MIN_SCALE_COMPLEMENT);
       const factor = R > 0 ? (R - (need - gapTake)) / R : 1;
-      if (factor < CHAPTER_END_TIGHTEN_MIN - 1e-9) return null;
+      if (factor < tightenMin - 1e-9) return null;
       return { lines, gapScale: G > 0 ? (G - gapTake) / G : 1, factor, need };
     };
     const A = tighten(seq.slice(0, best.k)), B = tighten(seq.slice(best.k));
@@ -28403,8 +28638,8 @@ function planPages(blocks, settings, eventLog, ledger = new Ledger(), env = {}) 
     return expanded;
   }
 
-  function chapterEndPushForward(prev, body) {
-    const minNeed = Math.max(1, 4 - body.length);
+  function chapterEndPushForward(prev, body, spreadMax = CHAPTER_END_SPREAD_MAX, minLines = 4) {
+    const minNeed = Math.max(1, minLines - body.length);
     const lastCol = prev.columns[1].length ? 1 : 0;
     const col = prev.columns[lastCol];
     const ts = tailStartOf(col);
@@ -28529,7 +28764,7 @@ function planPages(blocks, settings, eventLog, ledger = new Ledger(), env = {}) 
       const tail = cc.slice(ts2);
       let R = 0, G = 0;
       for (const ln of tail) { R += ln.heightPx || 0; G += ln.gapBeforePx || 0; }
-      const f = R > 0 ? Math.min(CHAPTER_END_SPREAD_MAX, (capPrev - preH - G) / R) : 1;
+      const f = R > 0 ? Math.min(spreadMax, (capPrev - preH - G) / R) : 1;
       factors.push(Number(f.toFixed(4)));
       if (f > 1 + 1e-4) prev.columns[c] = cc.slice(0, ts2).concat(tail.map((ln) => ({ ...ln, aqStretch: f })));
     }
@@ -28549,27 +28784,74 @@ function planPages(blocks, settings, eventLog, ledger = new Ledger(), env = {}) 
     const prev = pages[pages.length - 1];
     if (!prev || !prev.columns || prev.columns.length !== 2) return;
     const body = [...cur.columns[0], ...cur.columns[1]];
-    if (!body.length || body.length >= 4) return;
+    if (!body.length) return;
+    // **M2 (13.12 — D-196, איזון שאריות):** סולם אחד — זיהוי → הידוק → הרחבה →
+    // איזון במקום → אבחון מוצהר. 'off' שומר בדיוק את ההתנהגות הקודמת (הידוק
+    // ואז דחיפה, מינימום 4 שורות, ספי 0.95/1.05) — V-3 זהה בקומיט הראשון.
+    const mode = settings['residual-balance-mode'] || 'off';
+    const minLines = Number(settings['residual-min-lines']);
+    const maxTighten = Number(settings['residual-max-tighten']);
+    const maxStretch = Number(settings['residual-max-stretch']);
+    const minLinesEff = Number.isFinite(minLines) && minLines >= 2 && minLines <= 8 ? minLines : 4;
+    const tightenEff = Number.isFinite(maxTighten) && maxTighten >= 0.9 && maxTighten <= 1 ? maxTighten : CHAPTER_END_TIGHTEN_MIN;
+    const stretchEff = Number.isFinite(maxStretch) && maxStretch >= 1 && maxStretch <= 1.08 ? maxStretch : CHAPTER_END_SPREAD_MAX;
+    const isBand = /-band$/.test(String(at));
+    const scopeOn = isBand
+      ? settings['residual-scope-before-band'] !== false
+      : settings['residual-scope-chapter-end'] !== false;
+    if (mode !== 'off' && !scopeOn) return;
+    if (body.length >= (mode === 'off' ? 4 : minLinesEff)) return;
     if (cur.spanning || (cur.sideNotes && cur.sideNotes.length) || (cur.headingsOnPage && cur.headingsOnPage.length)) return;
     if (body.some(ln => isBandRec(ln) || ln.kind === 'heading')) return;
     const pullable = !(cur.footnotes && cur.footnotes.length) && !body.some(hasNoteAnchor);
-    const pulled = pullable ? chapterEndPullBack(prev, body) : null;
+    const pullAllowed = mode === 'off' || mode === 'tighten-then-loosen' || mode === 'tighten-only';
+    const pushAllowed = mode === 'off' || mode === 'tighten-then-loosen' || mode === 'loosen-only';
+    const balanceAllowed = mode === 'tighten-then-loosen' || mode === 'balance-only';
+    const pulled = pullAllowed && pullable ? chapterEndPullBack(prev, body, tightenEff) : null;
     if (pulled) {
       cur.columns[0] = [];
       cur.columns[1] = [];
-      eventLog.emit('page-plan', 'chapter-end-pull-back', { page: prev.index, lines: body.length, at, ...pulled }, prev.index);
-      trace.emit(prev.index, 'chapter-end-pull-back', { lines: body.length, at, ...pulled });
+      eventLog.emit('page-plan', 'chapter-end-pull-back', { page: prev.index, lines: body.length, at, mode, ...pulled }, prev.index);
+      trace.emit(prev.index, 'chapter-end-pull-back', { lines: body.length, at, mode, ...pulled });
       return;
     }
-    const pushed = chapterEndPushForward(prev, body);
+    const pushed = pushAllowed ? chapterEndPushForward(prev, body, stretchEff, minLinesEff) : null;
     if (pushed) {
-      eventLog.emit('page-plan', 'chapter-end-push-forward', { page: cur.index, lines: body.length, at, ...pushed }, cur.index);
-      trace.emit(cur.index, 'chapter-end-push-forward', { lines: body.length, at, ...pushed });
+      eventLog.emit('page-plan', 'chapter-end-push-forward', { page: cur.index, lines: body.length, at, mode, ...pushed }, cur.index);
+      trace.emit(cur.index, 'chapter-end-push-forward', { lines: body.length, at, mode, ...pushed });
       return;
     }
-    const rec = ledger.create('chapter-end-residual', `page#${cur.index}`, cur.index, { severity: 'high', lines: body.length, at, pullable }, 'page-plan');
-    ledger.transition(rec.issue_id, 'persists', 'page-plan', `שארית סוף פרק: ${body.length} שורות בטור אחד — משיכה לאחור (95%) ודחיפה קדימה (2+2, 105%) נכשלו`);
-    trace.emit(cur.index, 'chapter-end-residual', { lines: body.length, at });
+    // **שלב 3 — איזון במקום:** חלוקת השארית בין הטורים, מיושרת למעלה, בלי טור ריק.
+    // אין גישה לעמוד הקודם (מקרה ב' — שארית מושרית); נשמרים כל הסמנים וההערות.
+    if (balanceAllowed && body.length >= 2) {
+      const k = Math.ceil(body.length / 2);
+      const a = body.slice(0, k).map((ln, i) => (i === 0 && ln.gapBeforePx ? { ...ln, gapBeforePx: 0 } : ln));
+      const b = body.slice(k).map((ln, i) => (i === 0 && ln.gapBeforePx ? { ...ln, gapBeforePx: 0 } : ln));
+      if (a.length && b.length) {
+        cur.columns[0] = a;
+        cur.columns[1] = b;
+        normalizeColumnGaps(cur.columns[0]);
+        normalizeColumnGaps(cur.columns[1]);
+        eventLog.emit('page-plan', 'residual-balanced', { page: cur.index, lines: body.length, at, mode, split: [a.length, b.length] }, cur.index);
+        trace.emit(cur.index, 'residual-balanced', { lines: body.length, at, mode, split: [a.length, b.length] });
+        return;
+      }
+    }
+    if (mode === 'off') {
+      const rec = ledger.create('chapter-end-residual', `page#${cur.index}`, cur.index, { severity: 'high', lines: body.length, at, pullable }, 'page-plan');
+      ledger.transition(rec.issue_id, 'persists', 'page-plan', `שארית סוף פרק: ${body.length} שורות בטור אחד — משיכה לאחור (95%) ודחיפה קדימה (2+2, 105%) נכשלו`);
+      trace.emit(cur.index, 'chapter-end-residual', { lines: body.length, at });
+      return;
+    }
+    // **שלב 4 — נפילה מוצהרת:** לא כישלון שקט. הסיבה בעברית בלשונית הבדיקה.
+    const reason = body.length < 2
+      ? 'שארית של שורה אחת — אי אפשר למלא שני טורים; נדרש הידוק/הרחבה של העמוד הקודם'
+      : (mode === 'balance-only'
+        ? 'איזון במקום לא אפשרי (מעט מדי שורות או שורת פתיחה חסומה)'
+        : 'הידוק והרחבה של העמוד הקודם נכשלו בתקציב, ואיזון במקום לא אפשרי');
+    const rec = ledger.create('residual-unresolved', `page#${cur.index}`, cur.index, { severity: 'medium', lines: body.length, at, mode, reason }, 'page-plan');
+    ledger.transition(rec.issue_id, 'persists', 'page-plan', `שארית לא אוזנה: ${body.length} שורות (${mode}) — ${reason}`);
+    trace.emit(cur.index, 'residual-unresolved', { lines: body.length, at, mode, reason });
   }
   /** הצבת פס H3 באמצע העמוד — רשומות לכל שורות הכותרת בטור 0 (עם טקסט)
    *  וצל זהה בטור 1 (רזרבציה ללא טקסט; אותו seq של רשומת הטקסט).

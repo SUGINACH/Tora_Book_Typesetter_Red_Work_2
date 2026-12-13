@@ -1,13 +1,13 @@
 {
   "profile": "unified",
   "branch": "fix/pdf-header-baseline-20261127",
-  "commit": "cebaa78dcc39cc429131338c9764939633cd1d2a",
-  "builtAt": "2026-12-13T09:57:12Z",
+  "commit": "03f9bf6b91b08d78b595c9465dffdc03937b9ff8",
+  "builtAt": "2026-12-13T10:50:32Z",
   "mode": "manual-deploy-no-workflows",
-  "assetVersion": "2026-12-13-d26",
+  "assetVersion": "2026-12-13-d27",
   "bundleSha": {
-    "app": "e5244f10b2160de4685ec3454b8cd5dceabd5466724a194fc7121fb9feaf58d3",
-    "worker": "d79a4fb21b514cb948f0a0b91366a4a4715d36bd0bf964a1512e7e069c8c1996"
+    "app": "2275a004595890c316a91828a2805bd91a0202f17e17ba5cabf2772bc0b7a4e3",
+    "worker": "6436fefe90dd97ead4db7e14dcc63bf424c49f4f1f56dcc42c7c0b84a36b7133"
   },
-  "note": "2026-12-13-d26: M1.1 streaming DOCX import (45MB/6.7M events, spaces preserved); M1.2 HTML export symbol/use + chunked Blob + text-only large-export mode (D-195; no_long 48.1MB -> 9.5MB, 50/50 pixels identical); M1.3 BIDI-NUMPREFIX-01 paint order (PDF+DOM, modelSha unchanged); settings audit 347/328 (19 hidden documented). V-3 6/6 identical to D-174."
+  "note": "2026-12-13-d27: M2 residual balancing (6 settings, default tighten-then-loosen, V-3 6/6 identical); M6 Windows/Electron shell + system font scanner + two-pass replacement table; version 1.0.0; 353 settings with help/EN. V-3 6/6 identical to D-174."
 }
