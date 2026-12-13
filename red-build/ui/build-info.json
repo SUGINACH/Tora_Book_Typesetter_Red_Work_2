@@ -1,13 +1,13 @@
 {
   "profile": "unified",
-  "branch": "fix/pdf-header-baseline-20261127",
-  "commit": "92b2c5217b1039cc1a29c7faf0ac7e8c0efcd659",
-  "builtAt": "2026-12-13T12:16:27Z",
-  "mode": "manual-deploy-no-workflows",
-  "assetVersion": "2026-12-13-d28",
+  "branch": "main",
+  "commit": "84fb92697227a0d17106cb5cebebf65744f8ea0e",
+  "builtAt": "2026-12-13T13:10:00Z",
+  "mode": "manual-deploy-source-snapshot",
+  "assetVersion": "2026-12-13-d29",
   "bundleSha": {
-    "app": "b090c5801bcafd5c298515f5af39caeb2a451709b14cf73859a9aa8b39e60f44",
-    "worker": "6436fefe90dd97ead4db7e14dcc63bf424c49f4f1f56dcc42c7c0b84a36b7133"
+    "app": "212ece37a7133daf1090aceae4d8204fcf6464ab4c2dc6f818653589929a9572",
+    "worker": "3034da61b205979ae40a86bb45ee48f25fd50b77521366533e563ef1fed08121"
   },
-  "note": "2026-12-13-d28: TXT download button in the editor import row (downloads the editor text with all prefixes); Tauri Windows target added alongside Electron; version 1.0.0 tagged. V-3 6/6 identical to D-174."
+  "note": "2026-12-13-d29: demo document loads by default; Tauri runtime assets use no-store and the Tauri build rebuilds app/Worker bundles before packaging. No layout acceptance claim."
 }
