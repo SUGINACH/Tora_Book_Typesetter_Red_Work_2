@@ -1,6 +1,6 @@
 // ui/app.bundle.js — **נוצר אוטומטית** ע"י tools/build-worker-bundle.js (אין לערוך ידנית)
 // חבילת מעטפת ה־UI (המנוע רץ ב־Worker הנפרד)
-// מודולים: 88 · בלי חותמות זמן (דטרמיניזם)
+// מודולים: 89 · בלי חותמות זמן (דטרמיניזם)
 'use strict';
 
 var __crypto = (function () {
@@ -426,6 +426,7 @@ var __paths = {
   "src/engine/output/pagemodel-dom-renderer.js|../decoration/asset-registry": "src/engine/decoration/asset-registry.js",
   "src/engine/output/pagemodel-dom-renderer.js|./line-font": "src/engine/output/line-font.js",
   "src/engine/output/pagemodel-dom-renderer.js|../typography/glyph-outlines": "src/engine/typography/glyph-outlines.js",
+  "src/engine/output/pagemodel-dom-renderer.js|../typography/glyph-paint-order": "src/engine/typography/glyph-paint-order.js",
   "src/engine/typography/font-keys.js|./measure-api": "src/engine/typography/measure-api.js",
   "src/engine/typography/measure-api.js|./measure-table": "src/engine/typography/measure-table.js",
   "src/engine/typography/measure-api.js|./font-metrics": "src/engine/typography/font-metrics.js",
@@ -620,7 +621,7 @@ function boot() {
   const mount = document.getElementById('app');
   if (!mount) return;
   injectPageBaseCss();
-  const ASSET_VERSION = '2026-12-04-d25'; // cache-busting: מנע גרסה מיושנת מהמטמון אחרי פריסה
+  const ASSET_VERSION = '2026-12-13-d26'; // cache-busting: מנע גרסה מיושנת מהמטמון אחרי פריסה
   // **S5.2:** התעבורה מקבלת מפעל () => new Worker(url) במקום מופע קיים —
   // cancel/קריסה (terminate) נטרלו בעבר את המנוע לצמיתות; עכשיו הפוסט הבא
   // בונה מופע חדש מאותו URL (כולל ?v=). בלי זה כל בקשה אחרי ביטול הוחברה
@@ -819,7 +820,10 @@ function boot() {
 }
 
 function downloadText(name, text, mime) {
-  const blob = new Blob([text], { type: mime || 'text/plain' });
+  // **M1.2 (13.12):** ייצוא HTML גדול מגיע כ-Blob מוכן (גושים) — אין העתקה נוספת.
+  const blob = (typeof Blob !== 'undefined' && text instanceof Blob)
+    ? text
+    : new Blob([text], { type: mime || 'text/plain' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = name;
@@ -3463,7 +3467,10 @@ function createApp(doc, opts = {}) {
           // **שלב G (29.11 — TYP-SHAPING-01):** אותו ספק גופנים מעוצבים כמו התצוגה
           // החיה — ה-HTML המיוצא מקרין את אותם GID-ים/מיקומים מאותו PageModel.
           shapedGlyphs: (opts.imudLibrary && typeof opts.imudLibrary.shapedFontProvider === 'function')
-            ? opts.imudLibrary.shapedFontProvider() : null
+            ? opts.imudLibrary.shapedFontProvider() : null,
+          // **M1.2 (13.12 — very_long):** ייצוא בגושים — כל עמוד משתחרר מיד
+          // מה-heap; הקובץ הסופי הוא Blob (לא מחרוזת ענקה אחת).
+          chunked: true
         });
         if (opts.onExportFile) opts.onExportFile('html', html, 'book.html');
         status.setNotice(i18n.t('יוצא HTML עצמאי מה-PageModel (חד־קובץ, offline, אין עימוד שני).'));
@@ -18883,7 +18890,7 @@ __modules["src/engine/import/docx-import.js"] = function (require, module, expor
  */
 
 const { readZip, utf8Decode, zipErrorHe } = require('./zip-reader');
-const { parseXml } = require('./xml-lite');
+const { parseXml, parseXmlStream } = require('./xml-lite');
 
 /** מיפוי סגנונות Word → רמות כותרת של המנוע. */
 const HEADING_STYLE_RE = /^Heading([1-7])$/i;
@@ -19176,24 +19183,57 @@ function imageMarkerOf(img, ctx) {
   return { marker: `#${resourcePath}${suffix ? `.${suffix}` : ''}#` };
 }
 
+/** תגי document.xml שרק להם נדרשים מאפיינים בזרם הייבוא (חיסכון בקבצים ענקיים). */
+const DOCX_STREAM_ATTR_TAGS = new Set([
+  'w:pStyle', 'w:outlineLvl', 'w:footnoteReference', 'w:footnote',
+  'w:sectPr', 'w:pgSz', 'w:pgMar',
+  'w:drawing', 'w:pict', 'w:object',
+  'a:blip', 'wp:extent', 'a:ext', 'wp:anchor', 'wp:inline', 'wp:align',
+  'wp:wrapSquare', 'wp:wrapTight', 'wp:wrapThrough', 'wp:wrapTopAndBottom', 'wp:wrapNone',
+  'v:imagedata', 'v:fill', 'v:shape', 'v:rect', 'v:oval'
+]);
+
+/**
+ * **M1.1 (13.12):** רוחב-שימוש מה-sectPr הראשון בלי פענוח מלא של document.xml.
+ * סורק ממוקד: מוצא את תחילת ה-sectPr, קובע אם הוא סוגר-עצמו או מכיל ילדים,
+ * ומפענח רק את הקטע הקטן (אותה סמנטיקה כמו usableWidthPxOf על מסמך מלא).
+ * @param {string} docXml
+ * @returns {number|null}
+ */
+function usableWidthPxOfXml(docXml) {
+  const src = String(docXml || '');
+  const start = src.indexOf('<w:sectPr');
+  if (start < 0) return null;
+  const gt = src.indexOf('>', start);
+  if (gt < 0) return null;
+  let chunk;
+  if (src[gt - 1] === '/') {
+    chunk = src.slice(start, gt + 1);
+  } else {
+    const close = src.indexOf('</w:sectPr>', gt);
+    if (close < 0) return null;
+    chunk = src.slice(start, close + 11);
+  }
+  const res = parseXml(chunk);
+  if (res.error && res.error !== 'truncated') return null;
+  return usableWidthPxOf(res);
+}
+
 /**
  * המרה מלאה של document.xml + footnotes.xml לטקסט מנוע.
+ * **M1.1 (13.12 — ייבוא DOCX גדול):** document.xml מפוענח בזרם (parseXmlStream)
+ * ולא למערך אירועים; בכל רגע מאוחסן רק תת-העץ של הפסקה הנוכחית. לפני כן
+ * 45MB / ≈6.7M אירועים חרגו מ-MAX_EVENTS=200000 והקובץ נדחה בטעות «XML פגום».
  * @param {string} docXml, {string|null} fnXml
- * @param {object} [opts] — ייבוא תמונות: {rels:Map, media:Map, usablePx:number|null}.
+ * @param {object} [opts] — ייבוא תמונות: {rels:Map, media:Map, usablePx:number|null, styles:Map}.
  *   בלי opts — התנהגות היסטורית מילולית (אין פרסוס תמונות בכלל).
  * @returns {{ok:boolean, text:string, stats:object, assets:Array, error:string|null}}
  */
 function convert(docXml, fnXml, opts) {
-  const docRes = parseXml(docXml);
-  if (docRes.error && docRes.error !== 'truncated') return { ok: false, text: '', stats: {}, assets: [], error: `docxml:${docRes.error}` };
-  // **S6.0 (R9 — קיטוע שקט):** XML קטוע התקבל בעבר כהצלחה עם ספר קצר
-  // יותר בלי אזהרה. כעת הקיטוע מדווח במפורש ב-stats.warnings (הפריטים
-  // שאחרי נקודת הקטיעה אבדו).
-  const warnings = docRes.error === 'truncated' ? ['docxml:truncated'] : [];
-
   // 0) בדיקת מבנה WordML: חייב להיות אלמנט w:body (או לפחות w:p) — אחרת אינו מסמך
   //     וורד תקין (קלט XML לא מסמך ⇒ דחייה «XML פגום», לא טעינה שקטה של מסמך ריק).
-  if (!docRes.events.some(e => e.type === 'start' && (e.tag === 'w:body' || e.tag === 'w:p'))) {
+  //     בדיקת הקדם-זולה לפני פענוח ההערות — שומרת את סדר הדחיות ההיסטורי.
+  if (!/<w:(?:body|p)[\s/>]/.test(docXml)) {
     return { ok: false, text: '', stats: {}, assets: [], error: 'not-wordml' };
   }
 
@@ -19210,81 +19250,135 @@ function convert(docXml, fnXml, opts) {
     }
     : null;
 
-  // 1) מפתח הערות: id → טקסט
+  // 1) מפתח הערות: id → טקסט (footnotes.xml קטן — פענוח מערך רגיל)
   const fnMap = new Map(); // id → text
   let fnStats = 0;
   if (fnXml) {
     const fnRes = parseXml(fnXml);
     if (fnRes.error && fnRes.error !== 'truncated') return { ok: false, text: '', stats: {}, assets: [], error: `footnotes:${fnRes.error}` };
-    const evs = fnRes.events;
-    for (let i = 0; i < evs.length; i++) {
-      const ev = evs[i];
+    const fevs = fnRes.events;
+    for (let i = 0; i < fevs.length; i++) {
+      const ev = fevs[i];
       if (ev.type === 'start' && ev.tag === 'w:footnote' && ev.attrs && ev.attrs['w:id'] != null) {
         const id = String(ev.attrs['w:id']);
         if (id !== '0' && id !== '-1') { // 0/-1 = separator/continuation (מוסתרים)
           if (imgCtx) {
             // תמונות בתוך הערות וורד — נספרות ומדווחות (אין הטמעה בגוף ההערה; לא השלכה שקטה)
-            const fnEnd = endIndexOf(evs, i, 'w:footnote', ev.depth);
+            const fnEnd = endIndexOf(fevs, i, 'w:footnote', ev.depth);
             for (let k = i + 1; k < fnEnd; k++) {
-              if (evs[k].type === 'start' && (evs[k].tag === 'w:drawing' || evs[k].tag === 'w:pict' || evs[k].tag === 'w:object')) {
+              if (fevs[k].type === 'start' && (fevs[k].tag === 'w:drawing' || fevs[k].tag === 'w:pict' || fevs[k].tag === 'w:object')) {
                 imgCtx.imageStats.footnoteImages++;
                 break;
               }
             }
           }
-          const { text } = collectFootnoteText(evs, i);
+          const { text } = collectFootnoteText(fevs, i);
           fnMap.set(id, text); fnStats++;
         }
       }
     }
   }
 
-  // 2) המרת הפסקאות — הערות וורד מוכנסות **במקום ההפניה** (בסדר הופעתן): footnotes→[...]
+  // 2) המרת הפסקאות בזרם — הערות וורד מוכנסות **במקום ההפניה** (בסדר הופעתן):
+  //    footnotes→[...]. בכל רגע מאוחסן רק תת-העץ של הפסקה העליונה הנוכחית
+  //    (ופסקאות מקוננות מעובדות ממנו, כמו במערך המלא ההיסטורי).
   const lines = [];
   let headings = 0, paragraphs = 0, footnotes = 0, skipped = 0, tooDeep = 0;
   const styleMap = opts && opts.styles instanceof Map ? opts.styles : new Map();
-  const evs = docRes.events;
-  for (let i = 0; i < evs.length; i++) {
-    const ev = evs[i];
-    if (ev.type !== 'start' || ev.tag !== 'w:p') continue;
-    const paraEnd = paraEndIndex(evs, i);
-    const { styleVal, outlineLvl, seq } = paraParts(evs, i, paraEnd, !!imgCtx);
-    // **F-01 / C-7:** מזהה הסגנון, שמו ורמת המתאר (styles.xml) — גם בוורד בעברית
-    let lvl = headingLevelForPara(styleVal, outlineLvl, styleMap);
-    if (lvl === 'too-deep') { tooDeep++; lvl = null; }
-    // בניית השורה: רצף מסודר של טקסט, הפניות ותמונות — ההערה/התמונה נכנסת במקומה (לא בסוף)
-    let flat = '';
-    const refIds = [];
-    for (const item of seq) {
-      if (item.kind === 'text') { flat += item.text; continue; }
-      if (item.kind === 'image') {
-        if (!imgCtx) continue; // בלי opts — התנהגות היסטורית (טקסט בלבד)
-        const { marker } = imageMarkerOf(item, imgCtx);
-        if (marker) {
-          const needsSpace = flat.length > 0 && !/\s$/.test(flat);
-          flat += `${needsSpace ? ' ' : ''}${marker}`;
+  let seenWordMl = false;
+  let buffer = null;        // אירועי תת-העץ של הפסקה העליונה הפתוחה
+  const pStack = [];        // עומקי w:p פתוחים
+
+  function processParagraphBuffer() {
+    if (!buffer) return;
+    const evs = buffer;
+    buffer = null;
+    for (let i = 0; i < evs.length; i++) {
+      const ev = evs[i];
+      if (ev.type !== 'start' || ev.tag !== 'w:p') continue;
+      const paraEnd = paraEndIndex(evs, i);
+      const { styleVal, outlineLvl, seq } = paraParts(evs, i, paraEnd, !!imgCtx);
+      // **F-01 / C-7:** מזהה הסגנון, שמו ורמת המתאר (styles.xml) — גם בוורד בעברית
+      let lvl = headingLevelForPara(styleVal, outlineLvl, styleMap);
+      if (lvl === 'too-deep') { tooDeep++; lvl = null; }
+      // בניית השורה: רצף מסודר של טקסט, הפניות ותמונות — ההערה/התמונה נכנסת במקומה (לא בסוף)
+      let flat = '';
+      const refIds = [];
+      for (const item of seq) {
+        if (item.kind === 'text') { flat += item.text; continue; }
+        if (item.kind === 'image') {
+          if (!imgCtx) continue; // בלי opts — התנהגות היסטורית (טקסט בלבד)
+          const { marker } = imageMarkerOf(item, imgCtx);
+          if (marker) {
+            const needsSpace = flat.length > 0 && !/\s$/.test(flat);
+            flat += `${needsSpace ? ' ' : ''}${marker}`;
+          }
+          continue;
         }
-        continue;
+        refIds.push(item.id);
+        const noteText = item.id != null && fnMap.has(item.id) ? fnMap.get(item.id) : '';
+        if (noteText) {
+          footnotes++;
+          const needsSpace = flat.length > 0 && !/\s$/.test(flat); // רווח לפני הסוגריים אם אין
+          flat += `${needsSpace ? ' ' : ''}[${noteText}]`;
+        }
       }
-      refIds.push(item.id);
-      const noteText = item.id != null && fnMap.has(item.id) ? fnMap.get(item.id) : '';
-      if (noteText) {
-        footnotes++;
-        const needsSpace = flat.length > 0 && !/\s$/.test(flat); // רווח לפני הסוגריים אם אין
-        flat += `${needsSpace ? ' ' : ''}[${noteText}]`;
+      flat = flat.replace(/\u00A0/g, ' ').trim();
+      if (!flat && !refIds.length) { skipped++; continue; } // פסקה ריקה — מוסתרת (לא תוכן)
+      let line = flat;
+      if (lvl != null) {
+        headings++;
+        line = `כותרת ${lvl} - ${flat}`;
+      } else {
+        paragraphs++;
       }
+      lines.push(line);
     }
-    flat = flat.replace(/\u00A0/g, ' ').trim();
-    if (!flat && !refIds.length) { skipped++; continue; } // פסקה ריקה — מוסתרת (לא תוכן)
-    let line = flat;
-    if (lvl != null) {
-      headings++;
-      line = `כותרת ${lvl} - ${flat}`;
-    } else {
-      paragraphs++;
-    }
-    lines.push(line);
   }
+
+  const stream = parseXmlStream(docXml, (type, tag, attrs, depth, text) => {
+    if (type === 'start') {
+      if (!seenWordMl && (tag === 'w:body' || tag === 'w:p')) seenWordMl = true;
+      if (tag === 'w:p') {
+        pStack.push(depth);
+        if (pStack.length === 1) buffer = [];
+      }
+      if (buffer) buffer.push({ type, tag, attrs, depth });
+      return true;
+    }
+    if (type === 'end') {
+      if (buffer) buffer.push({ type, tag, attrs: null, depth });
+      if (tag === 'w:p' && pStack.length) {
+        if (pStack[pStack.length - 1] === depth) {
+          pStack.pop();
+          if (pStack.length === 0) processParagraphBuffer();
+        } else {
+          // סגירה לא מזווגת — סוגר עד ההתאמה במחסנית (אירועי ה-end כבר סונתזו)
+          const idx = pStack.lastIndexOf(depth);
+          if (idx >= 0) {
+            pStack.length = idx;
+            if (pStack.length === 0) processParagraphBuffer();
+          }
+        }
+      }
+      return true;
+    }
+    // text
+    if (buffer) buffer.push({ type: 'text', tag: null, attrs: null, depth, text });
+    return true;
+  }, { attrTags: DOCX_STREAM_ATTR_TAGS });
+
+  if (!seenWordMl) {
+    return { ok: false, text: '', stats: {}, assets: [], error: 'not-wordml' };
+  }
+  if (stream.error && stream.error !== 'truncated') {
+    return { ok: false, text: '', stats: {}, assets: [], error: `docxml:${stream.error}` };
+  }
+  // **S6.0 (R9 — קיטוע שקט):** XML קטוע התקבל בעבר כהצלחה עם ספר קצר
+  // יותר בלי אזהרה. כעת הקיטוע מדווח במפורש ב-stats.warnings (הפריטים
+  // שאחרי נקודת הקיטוע אבדו).
+  const warnings = stream.error === 'truncated' ? ['docxml:truncated'] : [];
+
   const stats = { headings, paragraphs, footnotes, skipped, footnoteDefs: fnStats, warnings, headingsTooDeep: tooDeep };
   if (imgCtx) stats.images = imgCtx.imageStats;
   return {
@@ -19433,12 +19527,10 @@ function importDocx(bytes, fileName) {
     }
   }
   const docXml = utf8Decode(doc.data);
+  // **M1.1 (13.12):** רוחב-שימוש מה-sectPr הראשון בסריקה ממוקדת — בלי פענוח
+  // מלא נוסף של document.xml (פענוח כפול של 45MB היה בזבוז זיכרון/זמן מיותר).
   const usablePx = (() => {
-    try {
-      const pre = parseXml(docXml);
-      if (pre.error && pre.error !== 'truncated') return null;
-      return usableWidthPxOf(pre);
-    } catch (e) { return null; }
+    try { return usableWidthPxOfXml(docXml); } catch (e) { return null; }
   })();
   // **F-01 / C-7:** מפת הסגנונות (styleId → שם/רמת מתאר) — מיפוי כותרות גם בוורד בעברית
   const stylesEntry = zip.entries.find(e => e.name === 'word/styles.xml');
@@ -19880,7 +19972,7 @@ function decodeEntities(s) {
 }
 
 const MAX_DEPTH = 64;
-const MAX_EVENTS = 200000;
+const MAX_EVENTS = 200000; // תקרת המערך של parseXml (קבצים קטנים); הזרם אינו מוגבל בה
 
 /**
  * @param {string} xml
@@ -19899,12 +19991,12 @@ function parseXml(xml) {
     const lt = src.indexOf('<', i);
     if (lt < 0) {
       const text = decodeEntities(src.slice(i));
-      if (text.trim()) events.push({ type: 'text', text, depth });
+      if (text.length) events.push({ type: 'text', text, depth });
       break;
     }
     if (lt > i) {
       const text = decodeEntities(src.slice(i, lt));
-      if (text.trim()) events.push({ type: 'text', text, depth });
+      if (text.length) events.push({ type: 'text', text, depth });
       i = lt;
     }
     if (src.startsWith('<?', i)) {
@@ -19921,7 +20013,7 @@ function parseXml(xml) {
       const end = src.indexOf(']]>', i);
       if (end < 0) return { events, error: 'unterminated-cdata' };
       const text = src.slice(i + 9, end);
-      if (text.trim()) events.push({ type: 'text', text, depth });
+      if (text.length) events.push({ type: 'text', text, depth });
       i = end + 3; continue;
     }
     if (src.startsWith('<!', i)) { // DOCTYPE והגדרות
@@ -19994,7 +20086,134 @@ function parseXml(xml) {
   return { events, error: null };
 }
 
-module.exports = { parseXml, decodeEntities };
+/**
+ * **M1.1 (ייבוא DOCX גדול — 13.12):** פענוח זורם. אותו סורק של parseXml, אך כל
+ * אירוע נמסר מיד ל-onEvent בלי להיאגר במערך — זיכרון קבוע (O(עומק)) במקום
+ * O(מספר האירועים). ל-document.xml של 45MB (≈6.7M אירועים) זה ההפרש בין
+ * קריסת זיכרון לטעינה תקינה. תקרת MAX_EVENTS אינה חלה כאן.
+ *
+ * חתימת onEvent: (type, tag, attrs, depth, text) → החזרת false עוצרת את הפענוח.
+ * opts.attrTags: Set של תגים שרק להם מפורטים מאפיינים (שאר התגים מקבלים
+ * attrs=null) — חיסכון מכריע בקבצים ענקיים (w:r/w:t חסרי מאפיינים רלוונטיים).
+ *
+ * @param {string} xml
+ * @param {function(string,string,string|null,number,string|null):(boolean|void)} onEvent
+ * @param {{attrTags?:Set<string>}} [opts]
+ * @returns {{error:string|null, aborted:boolean}}
+ */
+function parseXmlStream(xml, onEvent, opts) {
+  const src = String(xml || '');
+  const attrTags = opts && opts.attrTags instanceof Set ? opts.attrTags : null;
+  const stack = [];
+  let depth = 0;
+  let i = 0;
+  const len = src.length;
+
+  /** פענוח מאפייני תג פתיחה (בייס קטן; לא תגים שאינם ברשימת הסינון). */
+  function attrsOf(tag, rest) {
+    if (!rest) return null;
+    if (attrTags && !attrTags.has(tag)) return null;
+    const attrs = {};
+    const attrRe = /([^\s=]+)\s*=\s*("([^"]*)"|'([^']*)')/g;
+    let am;
+    while ((am = attrRe.exec(rest)) !== null) {
+      attrs[am[1]] = decodeEntities(am[3] !== undefined ? am[3] : am[4]);
+    }
+    return attrs;
+  }
+
+  while (i < len) {
+    const lt = src.indexOf('<', i);
+    if (lt < 0) {
+      const text = decodeEntities(src.slice(i));
+      if (text.length && onEvent('text', null, null, depth, text) === false) return { error: null, aborted: true };
+      break;
+    }
+    if (lt > i) {
+      const text = decodeEntities(src.slice(i, lt));
+      if (text.length && onEvent('text', null, null, depth, text) === false) return { error: null, aborted: true };
+      i = lt;
+    }
+    if (src.startsWith('<?', i)) {
+      const end = src.indexOf('?>', i);
+      if (end < 0) return { error: 'unterminated-pi', aborted: false };
+      i = end + 2; continue;
+    }
+    if (src.startsWith('<!--', i)) {
+      const end = src.indexOf('-->', i);
+      if (end < 0) return { error: 'unterminated-comment', aborted: false };
+      i = end + 3; continue;
+    }
+    if (src.startsWith('<![CDATA[', i)) {
+      const end = src.indexOf(']]>', i);
+      if (end < 0) return { error: 'unterminated-cdata', aborted: false };
+      const text = src.slice(i + 9, end);
+      if (text.length && onEvent('text', null, null, depth, text) === false) return { error: null, aborted: true };
+      i = end + 3; continue;
+    }
+    if (src.startsWith('<!', i)) {
+      let j = i + 2, inner = 0;
+      while (j < len) {
+        if (src[j] === '[') inner++;
+        else if (src[j] === ']') inner = Math.max(0, inner - 1);
+        else if (src[j] === '>' && inner === 0) break;
+        j++;
+      }
+      if (j >= len) return { error: 'unterminated-doctype', aborted: false };
+      i = j + 1; continue;
+    }
+    if (src[i + 1] === '/') {
+      const gt = src.indexOf('>', i);
+      if (gt < 0) return { error: 'unterminated-close', aborted: false };
+      const tag = src.slice(i + 2, gt).trim();
+      const top = stack.pop();
+      if (top !== tag) {
+        const idx = stack.lastIndexOf(tag);
+        if (idx < 0) return { error: `unmatched-close:${tag}`, aborted: false };
+        while (stack.length > idx) {
+          const t2 = stack.pop();
+          depth = Math.max(0, depth - 1);
+          if (onEvent('end', t2, null, depth, null) === false) return { error: null, aborted: true };
+        }
+      } else {
+        depth = Math.max(0, depth - 1);
+        if (onEvent('end', tag, null, depth, null) === false) return { error: null, aborted: true };
+      }
+      i = gt + 1; continue;
+    }
+    const gt = src.indexOf('>', i);
+    if (gt < 0) return { error: 'unterminated-tag', aborted: false };
+    const selfClosing = src[gt - 1] === '/';
+    const body = selfClosing ? src.slice(i + 1, gt - 1) : src.slice(i + 1, gt);
+    const m = body.match(/^([^\s/>]+)([\s\S]*)$/);
+    if (!m || !m[1]) return { error: 'bad-tag', aborted: false };
+    const tag = m[1];
+    const rest = m[2] || '';
+    const attrs = attrsOf(tag, rest);
+    if (selfClosing) {
+      if (onEvent('start', tag, attrs, depth, null) === false) return { error: null, aborted: true };
+      if (onEvent('end', tag, null, depth, null) === false) return { error: null, aborted: true };
+    } else {
+      if (depth >= MAX_DEPTH) return { error: 'too-deep', aborted: false };
+      if (onEvent('start', tag, attrs, depth, null) === false) return { error: null, aborted: true };
+      stack.push(tag);
+      depth++;
+    }
+    i = gt + 1;
+  }
+  if (stack.length) {
+    // קלט קטוע — סוגרים את הפתוחים כדי שהצרכן לא ייתקע (אירועי end מסונתזים)
+    while (stack.length) {
+      const tag = stack.pop();
+      depth = Math.max(0, depth - 1);
+      if (onEvent('end', tag, null, depth, null) === false) break;
+    }
+    return { error: 'truncated', aborted: false };
+  }
+  return { error: null, aborted: false };
+}
+
+module.exports = { parseXml, parseXmlStream, decodeEntities };
 
 };
 __modules["src/engine/audit/text-edits.js"] = function (require, module, exports) {
@@ -20823,9 +21042,83 @@ const { PT_CLASS, bgRgba, fontStack } = require('./line-font'); // **W-2 (שאר
 // **TYP-SHAPING-01 שלב G (29.11):** מקור מתארי הגליף לציור GID נאמן ב-DOM/HTML
 // (רינדר מתווי-גליף — הדפדפן אינו מעצב עוד את ה-Unicode של מילים מעוצבות).
 const { outlineSourceFor } = require('../typography/glyph-outlines');
+const { paintOrderForSegment } = require('../typography/glyph-paint-order'); // **M1.3 (BIDI-NUMPREFIX-01)**
 
 const PT_TO_PX = 96 / 72;
 const px2 = (v) => Math.round(v * 100) / 100;
+
+// ─── M1.2 (13.12): שימוש חוזר במתארי גליפים — <symbol> אחד לכל (גופן, גליף) ───
+// לפני התיקון כל מופע של גליף שכפל את מחרוזת ה-path המלאה (95,138 <path> =
+// 36MB ב-no_long; 48MB סה"כ). כעת המתאר נכתב פעם אחת ב-<symbol>, וכל מופע
+// מפנה אליו ב-<use href="#pmr-gN">. תצוגה=ייצוא=PDF — אותם מסלולים ואותן
+// קואורדינטות; רק הייצוג בקובץ השתנה.
+const GLYPH_DEFS_CLASS = 'pmr-glyph-defs';
+const previewRegistries = typeof WeakMap !== 'undefined' ? new WeakMap() : null;
+
+/** רישום סמלים משותף למסמך (תצוגה חיה: לפי doc; ייצוא: מועבר מהמייצא). */
+function registryForDoc(doc) {
+  if (previewRegistries) {
+    let reg = previewRegistries.get(doc);
+    if (!reg) { reg = { map: new Map(), defs: null, next: 1 }; previewRegistries.set(doc, reg); }
+    return reg;
+  }
+  return { map: new Map(), defs: null, next: 1 };
+}
+
+/** יצירת/אחזור מכל ה-<symbol> — מוסתר ומחוץ לזרימה; בתצוגה החיה מוצמד ל-body. */
+function ensureGlyphDefs(doc, registry, attach) {
+  if (registry.defs) return registry.defs;
+  if (!doc || typeof doc.createElementNS !== 'function') return null;
+  const svg = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('class', GLYPH_DEFS_CLASS);
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('focusable', 'false');
+  svg.setAttribute('width', '0');
+  svg.setAttribute('height', '0');
+  if (svg.style) {
+    svg.style.position = 'absolute';
+    svg.style.width = '0';
+    svg.style.height = '0';
+    svg.style.overflow = 'hidden';
+    svg.style.pointerEvents = 'none';
+  }
+  registry.defs = svg;
+  if (attach) {
+    const host = doc.body || doc.documentElement || null;
+    if (host && typeof host.appendChild === 'function') {
+      try { host.appendChild(svg); } catch (e) { /* shim בלי body — נשאר מנותק */ }
+    }
+  }
+  return svg;
+}
+
+/** מזהה <symbol> ל-(גופן, גליף, סקאלה) — יצירה עצלה במפגש הראשון.
+ *  הסקאלה קבועה בתוך הסמל (scale(s,-s) על ה-path), ולכן כל מופע ממוקם רק ב-x/y
+ *  קצרים — הייצוג הקומפקטי ביותר ששומר על הגאומטריה בדיוק. */
+function glyphSymbolId(doc, sctx, key, d, scale) {
+  if (!sctx.glyphRegistry) sctx.glyphRegistry = { map: new Map(), defs: null, next: 1 };
+  const reg = sctx.glyphRegistry;
+  const fullKey = key + '|' + scale;
+  const existing = reg.map.get(fullKey);
+  if (existing != null) return existing;
+  const defs = ensureGlyphDefs(doc, reg, !sctx.exportMode);
+  if (!defs) return null;
+  const id = 'g' + (reg.next++).toString(36);
+  const sym = doc.createElementNS('http://www.w3.org/2000/svg', 'symbol');
+  sym.setAttribute('id', id);
+  sym.setAttribute('overflow', 'visible'); // דיו חורג (ניקוד עליון) אינו נחתך — כמו ה-PDF
+  const g = doc.createElementNS('http://www.w3.org/2000/svg', 'g');
+  g.setAttribute('transform', `scale(${scale} ${-scale})`);
+  const path = doc.createElementNS('http://www.w3.org/2000/svg', 'path');
+  path.setAttribute('d', d);
+  path.setAttribute('fill', 'currentColor');
+  // vector-effect ל-faux-bold נקבע על ה-<use> למילים מודגשות בלבד (לא בכל סמל)
+  g.appendChild(path);
+  sym.appendChild(g);
+  defs.appendChild(sym);
+  reg.map.set(fullKey, id);
+  return id;
+}
 
 /** צבע שאינו שחור — null אחרת (כמו הרנדרר הקיים; שחור ⇒ ירושת ברירת מחדל). */
 function nonBlack(c) {
@@ -20889,6 +21182,7 @@ function appendLineSep(container, doc, isFirstLogicalLine) {
 function appendShapedWord(span, wd, ml, doc, sctx) {
   const sg = wd.sg;
   if (!sg || sg.v !== 1 || !Array.isArray(sg.segs) || !sg.segs.length) return false;
+  if (sctx && sctx.textOnly) return false; // ייצוא טקסטואלי — המילה נשארת טקסט גלוי
   if (!sctx || typeof sctx.provider !== 'function') {
     if (sctx) sctx.diags.push({ kind: 'pmr-shaped-provider-missing' });
     return false;
@@ -20975,18 +21269,13 @@ function appendShapedWord(span, wd, ml, doc, sctx) {
   const baselineRel = baselineAbs - ml.y; // ה-span יושב ב-top:0 של השורה
   const NS = 'http://www.w3.org/2000/svg';
   const svg = doc.createElementNS(NS, 'svg');
-  svg.setAttribute('class', 'w-glyphs');
-  svg.setAttribute('aria-hidden', 'true'); // הטקסט הסמנטי בשכבה השקופה — המסלולים דקורטיביים
+  // **M1.2 (13.12):** אין טקסט בתוך ה-SVG (הטקסט הסמנטי בשכבה השקופה) — אין צורך
+  // ב-aria-hidden; המיקום/גלימה בכלל `.w--shaped>svg` ב-BASE_CSS.
   svg.setAttribute('width', String(px2(wd.w)));
   svg.setAttribute('height', String(px2(ml.h)));
+  // **M1.2 (13.12):** ה-viewBox חובה לזהות פיקסלים מול הייצוא הקודם (בלעדיו
+  // Chrome מרסטר את ה-SVG בפאזת-תת-פיקסל אחרת); המיקום/גלימה עברו ל-CSS.
   svg.setAttribute('viewBox', `0 0 ${px2(wd.w)} ${px2(ml.h)}`);
-  if (svg.style) {
-    svg.style.position = 'absolute';
-    svg.style.left = '0';
-    svg.style.top = '0';
-    svg.style.overflow = 'visible'; // דיו חורג (ניקוד עליון) אינו נחתך — כמו ב-PDF
-    svg.style.pointerEvents = 'none';
-  }
   let painted = 0;
   for (let si = 0; si < sg.segs.length; si++) {
     const seg = sg.segs[si];
@@ -20998,7 +21287,9 @@ function appendShapedWord(span, wd, ml, doc, sctx) {
     // **C-01 (תיקון שורש תצוגה=ייצוא):** HarfBuzz פולט את גליפי ריצת RTL כבר בסדר
     // חזותי (שמאל→ימין, כולל סימני ניקוד לפני האות המארחת שלהם). היפוך חוזר הפך
     // את האותיות גם ב-SVG של התצוגה החיה וגם ב-PDF.
-    const glyphsPaint = seg.g;
+    // **M1.3 (BIDI-NUMPREFIX-01):** סדר ציור חזותי למילה עם ריצת מספרים בסוף —
+    // החלפת בלוקים ברמת הציור בלבד; המודל ו-modelSha אינם משתנים.
+    const glyphsPaint = paintOrderForSegment(seg, wd.text);
     let flowPx = seg.o;
     for (const g of glyphsPaint) {
       const gid = g[0];
@@ -21008,30 +21299,38 @@ function appendShapedWord(span, wd, ml, doc, sctx) {
       // ריק חוקי (רווח/בקרה) שאין לו דיו, כמו ב-PDF; אין מקרה "חסר" בכלל.
       const d = src.pathOf(gid);
       if (d) {
-        const path = doc.createElementNS(NS, 'path');
-        path.setAttribute('d', d);
+        // **M1.2 (13.12):** המתאר עצמו נכתב פעם אחת ב-<symbol>; כאן רק הפניה
+        // והמיקום. אותה גאומטריה בדיוק (transform זהה), צבע מ-currentColor של המילה.
         const s6 = Math.round(scale * 1e6) / 1e6;
-        path.setAttribute('transform', `translate(${px2(originX)} ${px2(originY)}) scale(${s6} ${-s6})`);
-        path.setAttribute('fill', 'currentColor'); // צבע המילה מה-CSS של ה-span
-        if (wd.bold || ml.bold) {
-          const boldSizePt = wd.sizePt != null ? wd.sizePt : (ml.sizePt != null ? ml.sizePt : 12);
-          path.setAttribute('stroke', 'currentColor');
-          path.setAttribute('stroke-width', String(px2(boldSizePt * 0.025 * PT_TO_PX)));
-          path.setAttribute('stroke-linejoin', 'round');
-          path.setAttribute('vector-effect', 'non-scaling-stroke');
+        const symId = glyphSymbolId(doc, sctx, String(segFonts[si].fontId) + '|' + String(segFonts[si].sourceHash) + '|' + String(gid), d, s6);
+        if (symId) {
+          const use = doc.createElementNS(NS, 'use');
+          use.setAttribute('href', '#' + symId);
+          // **M1.2 (13.12):** הסקאלה אפויה בסמל; כאן רק הזזה ב-x/y — הגאומטריה
+          // שקולה בדיוק ל-translate+scale, בייצוג הקצר ביותר.
+          const gx = px2(originX);
+          if (gx !== 0) use.setAttribute('x', String(gx));
+          use.setAttribute('y', String(px2(originY)));
+          if (wd.bold || ml.bold) {
+            const boldSizePt = wd.sizePt != null ? wd.sizePt : (ml.sizePt != null ? ml.sizePt : 12);
+            use.setAttribute('stroke', 'currentColor');
+            use.setAttribute('stroke-width', String(px2(boldSizePt * 0.025 * PT_TO_PX)));
+            use.setAttribute('stroke-linejoin', 'round');
+            use.setAttribute('vector-effect', 'non-scaling-stroke');
+          }
+          svg.appendChild(use);
+          painted++;
         }
-        svg.appendChild(path);
-        painted++;
       }
       flowPx += g[2] * scale; // התקדמות המודל — אחרי קביעת המיקום (כמו ה-PDF)
     }
   }
   // שכבת-טקסט שקופה — בחירה/העתקה/נגישות; הדיו מהמסלולים בלבד
   const txt = doc.createElement('span');
-  txt.className = 'w-text';
-  if (txt.style) txt.style.color = 'transparent';
+  // **M1.2 (13.12):** בלי מחלקה — הצבע השקוף בא מ-`.w--shaped>span` ב-BASE_CSS
+  // (חיסכון של ~0.4MB ב-no_long); הטקסט הסמנטי נשאר בדיוק באותו מקום.
   txt.textContent = scrubPUAText(wd.text);
-  span.classList.add('w--shaped');
+  span.classList.add('ws');
   if (span.style) span.style.width = `${px2(wd.w)}px`; // תיבת המילה מהמודל (לא מהדפדפן)
   span.appendChild(svg);
   span.appendChild(txt);
@@ -21056,26 +21355,29 @@ function renderModelLine(ml, doc, relX, relY, sctx) {
     // עצמה כבר מצומצמת במודל (w=colW−windowW, עוגן שמאלי בשפת הטור).
     + (ml.window && !ml.windowWords && ml.windowW ? ' line--window-wrap' : '');
   el.setAttribute('dir', 'rtl');
-  el.style.position = 'absolute';
   el.style.left = `${px2(ml.x - relX)}px`;
   el.style.top = `${px2(ml.y - relY)}px`;
   el.style.width = `${px2(ml.w)}px`;
   el.style.height = `${px2(ml.h)}px`;
   el.style.lineHeight = `${px2(ml.h)}px`;
-  if (ml.align) el.style.textAlign = ml.align === 'stretch' ? 'justify' : ml.align;
+  if (ml.align && !(ml.align === 'center' && ml.isLast)) el.style.textAlign = ml.align === 'stretch' ? 'justify' : ml.align;
   if (ml.sizePt != null) el.style.fontSize = `${px2(ml.sizePt * PT_TO_PX)}px`;
   if (ml.bold) el.style.fontWeight = '700';
   if (ml.letterSpacingPx) el.style.letterSpacing = `${px2(ml.letterSpacingPx)}px`;
   // Diagnostic provenance from the immutable PageModel; no layout behavior changes.
-  el.dataset.modelY = String(ml.y);
-  el.dataset.modelH = String(ml.h);
-  el.dataset.modelAQ = String(ml.aqStretch != null ? ml.aqStretch : 1);
-  el.dataset.modelGap = String(ml.gapBeforePx != null ? ml.gapBeforePx : 0);
-  if (ml.sourceTokenId != null) el.dataset.sourceTokenId = String(ml.sourceTokenId);
-  if (ml.styleClass) el.dataset.styleClass = ml.styleClass;
-  if (ml.id) el.dataset.id = ml.id;
-  const tok = ml.sourceTokenId != null ? ml.sourceTokenId : null;
-  if (tok != null) el.dataset.token = tok;
+  // **M1.2 (13.12):** בייצוא הקובץ העצמאי אין אודיט חי — מאפייני ה-data אינם
+  // נכתבים (חיסכון של ~0.6MB ב-no_long); בתצוגה החיה הם נשמרים כספר.
+  if (!sctx.exportMode) {
+    el.dataset.modelY = String(ml.y);
+    el.dataset.modelH = String(ml.h);
+    el.dataset.modelAQ = String(ml.aqStretch != null ? ml.aqStretch : 1);
+    el.dataset.modelGap = String(ml.gapBeforePx != null ? ml.gapBeforePx : 0);
+    if (ml.sourceTokenId != null) el.dataset.sourceTokenId = String(ml.sourceTokenId);
+    if (ml.styleClass) el.dataset.styleClass = ml.styleClass;
+    if (ml.id) el.dataset.id = ml.id;
+    const tok = ml.sourceTokenId != null ? ml.sourceTokenId : null;
+    if (tok != null) el.dataset.token = tok;
+  }
   // **תוויות רווח בין המילים:** המילים ממוקמות-מוחלט ולכן אין רווחי-זרימה
   // ביניהן; בלי צומת רווח מפורשת textContent מתמזג למילה אחת — שובר
   // ספירת נפח (רצפת האודיט), העתקה ונגישות. הרווח אינו נראה.
@@ -21091,21 +21393,33 @@ function renderModelLine(ml, doc, relX, relY, sctx) {
     // **Iteration-006 (RC-W1):** מילת-החלון (fontKey 'window') מסומנת
     // w--window — כמו במקרין המורשת; האודיט החי בודק את מיקומה (צמודה
     // לקצה הימני, הדיו הראשון בשורה) דרך המחלקה הזו בדיוק.
-    span.className = 'w' + (wd.mk ? ' w--fnmarker' : '') + (wd.fontKey === 'window' ? ' w--window' : '');
-    span.style.position = 'absolute';
+    // **M1.2 (13.12):** מחלקת-בסיס `w` הוסרה — המילים הן span ישירים של `.line`
+    // (ה-CSS תופס אותן); מילה מעוצבת מסומנת במחלקה הקצרה `ws`.
+    span.className = (wd.mk ? 'w--fnmarker' : '') + (wd.fontKey === 'window' ? (wd.mk ? ' w--window' : 'w--window') : '');
     span.style.left = `${px2(wd.x - ml.x)}px`;
-    span.style.top = '0';
+    // **M1.2 (13.12):** top=0 הוא ברירת המחדל של `.w` ב-CSS; נכתב רק כשהוא שונה
+    // (חיסכון בכל מילה ב-HTML המיוצא).
     // **D-02 (N-6) + D-173:** סמן בכתב עילי או מילת חלון עם יישור בסיס מותאם
     // (first-word-align-cap-top=false) — נתיב הגליפים (wd.sg) כבר קורא את baselineY של המילה.
     if (!wd.sg && wd.baselineY != null && ml.baselineY != null) {
       if (wd.mk) span.style.top = `${px2(wd.baselineY - ml.baselineY)}px`;
       else if (wd.fontKey === 'window' && wd.baselineY !== ml.baselineY + 2) span.style.top = `${px2(wd.baselineY - ml.baselineY)}px`;
     }
-    span.style.whiteSpace = 'pre';
-    if (wd.sizePt != null) span.style.fontSize = `${px2(wd.sizePt * PT_TO_PX)}px`;
-    if (wd.bold) span.style.fontWeight = '700';
+    // **M1.2 (13.12):** גודל/משקל זהים לשורה אינם נכתבים — השורה קובעת אותם והמילה יורשת.
+    if (wd.sizePt != null && !(ml.sizePt != null && Math.abs(wd.sizePt - ml.sizePt) < 1e-9)) {
+      span.style.fontSize = `${px2(wd.sizePt * PT_TO_PX)}px`;
+    }
+    if (wd.bold && !ml.bold) span.style.fontWeight = '700';
     const fam = familyOf(wd.fontKey);
-    if (fam) span.style.fontFamily = fam;
+    if (fam) {
+      if (sctx.fontClasses) {
+        let cls = sctx.fontClasses.get(fam);
+        if (cls == null) { cls = 'f' + sctx.fontClasses.size; sctx.fontClasses.set(fam, cls); }
+        span.classList.add(cls);
+      } else {
+        span.style.fontFamily = fam;
+      }
+    }
     const col = nonBlack(wd.color);
     if (col) span.style.color = col;
     // **שלב G (29.11):** מילה מעוצבת — דיו מהגליפים שבמודל (wd.sg) ולא
@@ -21114,7 +21428,7 @@ function renderModelLine(ml, doc, relX, relY, sctx) {
     if (wd.sg) {
       const shapedOk = appendShapedWord(span, wd, ml, doc, sctx);
       if (!shapedOk) {
-        span.dataset.shapedInk = 'fallback';
+        if (!sctx.textOnly) span.dataset.shapedInk = 'fallback';
         span.textContent = scrubPUAText(wd.text);
       }
     } else if (Array.isArray(wd.parts) && wd.parts.length) {
@@ -21264,7 +21578,19 @@ function renderModelPage(mp, settings, doc, opts = {}) {
   // **תיקון חסם שלב G (29.11 §5.3):** outlineErrors לדה-דופ של אבחוני
   // pmr-shaped-gid-outline-error (fontId|gid|error) — כמו missingGids, מנע
   // הצפה כשאותו גליף שגוי חוזר במילים רבות. ה-fallback עצמו פר-מילה.
-  const sctx = { provider: typeof opts.shapedGlyphs === 'function' ? opts.shapedGlyphs : null, sources: new Map(), missingGids: new Set(), outlineErrors: new Set(), diags };
+  const sctx = {
+    provider: typeof opts.shapedGlyphs === 'function' ? opts.shapedGlyphs : null,
+    sources: new Map(), missingGids: new Set(), outlineErrors: new Set(), diags,
+    // **M1.2:** רישום סמלים משותף — בייצוא מועבר מהמייצא (attach=false), בתצוגה החיה לפי doc.
+    glyphRegistry: opts.glyphRegistry || registryForDoc(doc),
+    exportMode: !!opts.glyphRegistry,
+    // **M1.2 (13.12 — very_long):** מצב טקסטואלי למסמכי ענק — בלי שכבת SVG
+    // (הקובץ נפתח בדפדפן; ה-PDF נשאר נתיב הדיוק).
+    textOnly: !!opts.textOnly,
+    // **M1.2 (13.12):** מחלקות גופן לייצוא — מחרוזת font-family אחת לכל משפחה
+    // במקום חזרה עליה בכל מילה (חיסכון ~140KB ב-no_long).
+    fontClasses: opts.fontClasses || null
+  };
   const geo = mp.geometry || {};
   const root = doc.createElement('article');
   root.className = (PT_CLASS[mp.type] || 'page') + ' pmr-page';
@@ -21606,7 +21932,7 @@ function renderModelPage(mp, settings, doc, opts = {}) {
           if (!firstFnWord && typeof doc.createTextNode === 'function') row.appendChild(doc.createTextNode(' '));
           firstFnWord = false;
           const span = doc.createElement('span');
-          span.className = 'w' + (wd.mk ? ' w--fnmarker' : '');
+          span.className = wd.mk ? 'w--fnmarker' : '';
           span.style.position = 'absolute';
           span.style.left = `${px2(wd.x - (n.x != null ? n.x : 0))}px`;
           span.style.top = '0';
@@ -25411,6 +25737,44 @@ function outlineSourceFor(bytes) {
 }
 
 module.exports = { createGlyphOutlineSource, outlineSourceFor, contoursToPath };
+
+};
+__modules["src/engine/typography/glyph-paint-order.js"] = function (require, module, exports) {
+// src/engine/typography/glyph-paint-order.js — סדר ציור גליפים למילה מעוצבת (M1.3, 13.12)
+'use strict';
+
+/**
+ * **BIDI-NUMPREFIX-01 (M1.3, 13.12):** HarfBuzz מחזיר את גליפי המילה כשהם מסודרים
+ * לפי ריצות ה-bidi: ריצת RTL הפוכה לסדר חזותי, ואחריה ריצת המספרים (LTR) בסדר
+ * לוגי. כששתי הריצות חולקות **אותו גופן** (פרוסה אחת) הסדר הזה מצויר משמאל
+ * לימין כמו שהוא, והתוצאה היא «וג3.14-» במקום «וג-3.14» — המפריד נשאר בקצה
+ * השמאלי במקום בין העברית למספר.
+ *
+ * התיקון ברמת הציור בלבד (המודל ו-modelSha אינם משתנים — התנאי שדחה את
+ * הניסיון הקודם ב-D-176): אם המילה מכילה עברית **ומסתיימת** בריצת ספרות, שני
+ * הבלוקים מוחלפים — ריצת המספרים מצוירת בצד שמאל (הסדר החזותי הנכון), וריצת
+ * ה-RTL (שכבר הפוכה לסדר חזותי) אחריה. מילים עם כמה פרוסות (F-08, «ו-abc1»)
+ * אינן מושפעות: הפרוסה העברית קצרה ממספר התווים הלועזיים, ולכן לא מתבצעת
+ * החלפה; הסדר בין הפרוסות כבר נכון דרך המיקומים (seg.o).
+ *
+ * @param {{g?:Array}} seg — פרוסה מהמודל (seg.g = [gid, ?, xAdv, ?, dx, dy])
+ * @param {string} text — טקסט המילה
+ * @returns {Array} סדר הגליפים לציור (אותו מערך או עותק מסודר)
+ */
+function paintOrderForSegment(seg, text) {
+  const g = seg && Array.isArray(seg.g) ? seg.g : null;
+  if (!g || g.length < 2) return g || [];
+  const s = String(text == null ? '' : text);
+  if (!/[\u0590-\u05FF]/.test(s)) return g; // אין עברית — אין ריצת RTL להחליף
+  const m = /[0-9][0-9.,]*$/.exec(s);
+  if (!m || m.index === 0) return g; // אין ריצת מספרים בסוף המילה
+  const n = m[0].length;
+  if (n <= 0 || n >= g.length) return g; // הריצה הלועזית היא כל הפרוסה — אין מה להחליף
+  // החלפת בלוקים: [RTL חזותי][LTR לוגי] → [LTR לוגי][RTL חזותי]
+  return g.slice(g.length - n).concat(g.slice(0, g.length - n));
+}
+
+module.exports = { paintOrderForSegment };
 
 };
 __modules["src/ui/shaar-box-editor.js"] = function (require, module, exports) {
@@ -36351,7 +36715,7 @@ __modules["src/engine/output/export-api.js"] = function (require, module, export
 // גם על require רגיל ⇒ קריסת ייצוא בדפדפן. הזיהוי כעת קפדני: אותה שורה בלבד.)
 const getDefaultSettings = require('../core/settings-registry').getDefaultSettings;
 // **W-2 (שארית cutover):** dom-renderer אינו נצרך עוד כאן — renderPage שייך לנתיב exportHtml המורשתי (export-api-legacy)
-const { buildStandaloneHtml } = require('./html-export');
+const { buildStandaloneHtml, buildStandaloneShell, assertOfflineSafe } = require('./html-export');
 // **פרוסה 4 (§3):** המקרין הטהור מה-PageModel — אותו מקור גיאומטריה כמו
 // התצוגה החיה בפרופיל המאוחד. הייצוא הוא צילום-מצב של המודל: אין typeset
 // נוסף, אין Parser/Planner, אין מדידה, אין חלוקת הערות — רק הקרנה.
@@ -36419,6 +36783,25 @@ function exportHtmlFromModel(model, settings, doc, meta = {}) {
   // בקובץ העצמאי האופליין. אין אבחונים ⇒ הפלט זהה-ביטים לקודם.
   const exportDiags = [];
   const onDiag = (d) => exportDiags.push(d);
+  // **M1.2 (13.12):** רישום סמלים משותף לכל העמודים — <symbol> אחד לכל גליפ;
+  // ה-<defs> מסודר בתחילת הקובץ (לפני העמודים) ומופיע פעם אחת בלבד.
+  const glyphRegistry = { map: new Map(), defs: null, next: 1 };
+  const fontClasses = new Map();
+  // **M1.2 (13.12 — very_long):** סף מורכבות — מעל 300k גליפים מיוצאים ייצוג
+  // ה-SVG מפיל את Chrome (נמדד: 194 עמ'/410k גליפים קורס; 129 עמ'/231k נפתח).
+  // במצב טקסטואלי הקובץ נפתח (very_long: 45.9MB/658 עמ'), ואילו ה-PDF נשאר
+  // נתיב הדיוק הגרפי. ההחלטה מתועדת ב-D-195.
+  let glyphCount = 0;
+  for (const mp of model.pages) {
+    for (const ln of (mp.lines || [])) {
+      for (const wd of (ln.words || [])) {
+        if (wd.sg && Array.isArray(wd.sg.segs)) {
+          for (const seg of wd.sg.segs) glyphCount += Array.isArray(seg.g) ? seg.g.length : 0;
+        }
+      }
+    }
+  }
+  const textOnly = meta.textOnly != null ? !!meta.textOnly : glyphCount > 300000;
   for (const mp of model.pages) {
     // **שלב G (29.11 — TYP-SHAPING-01):** ספק הגופנים המעוצבים עובר למקרין —
     // מילים עם רשומות sg (measure-impl='shaped') מוקרנות כאן גם הן ממתארי
@@ -36428,8 +36811,15 @@ function exportHtmlFromModel(model, settings, doc, meta = {}) {
     pagesHtml.push(elementOuterHtml(renderModelPage(mp, settings, doc, {
       tocLinks, shapedGlyphs: meta.shapedGlyphs || null,
       resolveDocumentAsset: typeof meta.resolveDocumentAsset === 'function' ? meta.resolveDocumentAsset : null,
+      glyphRegistry, // **M1.2:** שימוש חוזר במתארי גליפים
+      fontClasses, // **M1.2:** מחלקות גופן (חיסכון בכל מילה)
+      textOnly, // **M1.2 (very_long):** ייצוא טקסטואלי למסמכי ענק
       onDiagnostic: onDiag // **T1.2:** איסוף לדוח הייצוא
     })));
+  }
+  if (glyphRegistry.defs) {
+    // הסמלים בתחילת הספר — לפני כל העמודים; hidden, 0x0, אינו משנה גאומטריה.
+    pagesHtml.unshift(elementOuterHtml(glyphRegistry.defs));
   }
   if (exportDiags.length) {
     const byKind = new Map();
@@ -36452,10 +36842,34 @@ function exportHtmlFromModel(model, settings, doc, meta = {}) {
       + `.page{width:${Math.round(sizeMm.w * MM_TO_PX)}px;height:${Math.round(sizeMm.h * MM_TO_PX)}px}\n`
       + `.toc-link{display:block}\n`
     : '';
+  let fontClassCss = '';
+  for (const [fam, cls] of fontClasses) fontClassCss += `.${cls}{font-family:${fam}}\n`;
+  const shell = buildStandaloneShell(settings, {
+    title: meta.title || 'ספר',
+    pageRules,
+    fontCss: meta.fontCss || '',
+    extraCss: fontClassCss
+  });
+  // **M1.2 (13.12 — very_long):** ייצוא גושים — כל עמוד הופך מיד ל-Blob ומשתחרר
+  // מה-heap; הקובץ הסופי מורכב מחלקים בלי מחרוזת ענקה אחת. זה מאפשר ל-very_long
+  // (658 עמודים, ~120MB) להיבנות בלי קריסת זיכרון, ותוכן הקובץ זהה בתיטים.
+  if (meta.chunked && typeof Blob !== 'undefined') {
+    const parts = [];
+    if (settings['offline-guard']) assertOfflineSafe(shell.head);
+    parts.push(new Blob([shell.head], { type: 'text/html' }));
+    for (let i = 0; i < pagesHtml.length; i++) {
+      if (settings['offline-guard']) assertOfflineSafe(pagesHtml[i]);
+      parts.push(new Blob([pagesHtml[i] + (i < pagesHtml.length - 1 ? '\n' : '')], { type: 'text/html' }));
+    }
+    if (settings['offline-guard']) assertOfflineSafe(shell.tail);
+    parts.push(new Blob([shell.tail], { type: 'text/html' }));
+    return new Blob(parts, { type: 'text/html' });
+  }
   const html = buildStandaloneHtml(pagesHtml, settings, {
     title: meta.title || 'ספר',
     pageRules,
-    fontCss: meta.fontCss || ''
+    fontCss: meta.fontCss || '',
+    extraCss: fontClassCss
   });
   return html;
 }
@@ -37182,6 +37596,11 @@ html,body,.page,.line,.rh,.band,.footnote,.footnotes,.endnote-note,.endnote-list
 .columns{position:absolute;top:0;left:0;right:0;bottom:0}
 .column{position:absolute;top:0;bottom:0}
 .line{white-space:normal;text-align:justify;text-justify:inter-word}
+/* **M1.2 (13.12):** סגנונות השלד עברו לכאן מה-DOM (אותו עיצוב בדיוק; חיסכון ניכב ב-HTML המיוצא). */
+.line{position:absolute}
+.line>span{position:absolute;white-space:pre;top:0}
+.ws>span{color:transparent}
+.ws>svg{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
 .line--last{text-align:center}
 /* **S4.23 (דיווח משתמש — יישור שורות בתצוגה/ייצוא):** שורה בודדת בבלוק
    נחשבת "השורה האחרונה" לפי הוראת CSS — ו-justify לעולם אינו מותח אותה.
@@ -37308,8 +37727,10 @@ html,body,.page,.line,.rh,.band,.footnote,.footnotes,.endnote-note,.endnote-list
 .footnotes-flow .footnote.fn--inline{display:inline}
 `;
 
-/** בניית מסמך HTML עצמאי מעמודי ה‑DOM שכבר רוכמו (string-level; עובד גם Node-side). */
-function buildStandaloneHtml(pagesHtml, settings, meta = {}) {
+/** בניית מסמך HTML עצמאי מעמודי ה‑DOM שכבר רוכמו (string-level; עובד גם Node-side).
+ *  **M1.2 (13.12):** פוצל ל-shell + גוף כדי לאפשר ייצוא גושים (Blob parts) למסמכי
+ *  ענק — בלי להחזיק את כל המחרוזת בזיכרון ה-JS. התוכן זהה בתיטים לנתיב המחרוזת. */
+function buildStandaloneShell(settings, meta = {}) {
   // **W-7 (F-4.1, 27.11):** 'book-name' הוא מפתח-רפאים (מעולם לא נרשם/הוצב) —
   // המקור הרשום לשם הספר הוא imud-book-title.
   const title = meta.title || settings['imud-book-title'] || 'ספר';
@@ -37317,17 +37738,26 @@ function buildStandaloneHtml(pagesHtml, settings, meta = {}) {
   const pageRules = meta.pageRules || '';
   // **03.11:** @font-face מוטמעים (data-URI) — מסופקים מה-UI; עוברים את offline-guard (אין http)
   const fontCss = meta.fontCss || '';
-  const html = `<!DOCTYPE html>
+  const extraCss = meta.extraCss || '';
+  return {
+    head: `<!DOCTYPE html>
 <html lang="he" dir="rtl">
 <head>
 <meta charset="utf-8"/>
 <title>${escapeHtml(title)}</title>
-<style>${pageRules}${fontCss}${BASE_CSS}</style>
+<style>${pageRules}${fontCss}${BASE_CSS}${extraCss}</style>
 </head>
 <body>
-<main class="book">${pagesHtml.join('\n')}</main>
+<main class="book">`,
+    tail: `</main>
 </body>
-</html>`;
+</html>`
+  };
+}
+
+function buildStandaloneHtml(pagesHtml, settings, meta = {}) {
+  const shell = buildStandaloneShell(settings, meta);
+  const html = shell.head + pagesHtml.join('\n') + shell.tail;
   if (settings['offline-guard']) assertOfflineSafe(html);
   return html;
 }
@@ -37336,7 +37766,7 @@ function escapeHtml(s) {
   return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
-module.exports = { buildStandaloneHtml, assertOfflineSafe, BASE_CSS };
+module.exports = { buildStandaloneHtml, buildStandaloneShell, assertOfflineSafe, BASE_CSS };
 
 };
 __modules["src/engine/output/pdf-mark-policy.js"] = function (require, module, exports) {
