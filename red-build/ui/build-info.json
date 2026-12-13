@@ -1,13 +1,13 @@
 {
   "profile": "unified",
-  "branch": "feature/ui-help-i18n-langpack-20261204",
-  "commit": "93ca744ee682c09a00be8970398c3b8789be9c56",
-  "builtAt": "2026-12-03T21:56:25Z",
+  "branch": "fix/pdf-header-baseline-20261127",
+  "commit": "cebaa78dcc39cc429131338c9764939633cd1d2a",
+  "builtAt": "2026-12-13T09:57:12Z",
   "mode": "manual-deploy-no-workflows",
-  "assetVersion": "2026-12-04-d25",
+  "assetVersion": "2026-12-13-d26",
   "bundleSha": {
-    "app": "867f36ba911113796b072ae2c3f9300b1e6fa9e5ac79f098c8bed81100b4e416",
-    "worker": "9a9476ac5e2ee65949fbef09eb4042fe7ba4c19ba9321ff201769c1fd366e679"
+    "app": "e5244f10b2160de4685ec3454b8cd5dceabd5466724a194fc7121fb9feaf58d3",
+    "worker": "d79a4fb21b514cb948f0a0b91366a4a4715d36bd0bf964a1512e7e069c8c1996"
   },
-  "note": "D-192..D-194 (ASSET_VERSION 2026-12-04-d25): settings help system — all field-notes under setting rows removed + a (?) help icon on each of the 328 settings with a rich lazy-built hover tooltip (fluent Hebrew + English what/body, per-option enum explanations via OPT_HELP, default/range/control facts; zero layout cost — D-188 lesson). English language pack for the entire software (D-193): i18n.js + lang-en.js (930 entries) — 328 setting labels, 13 panels, full chrome + status messages; language picker at the top of the Appearance drawer; Hebrew default; RTL layout preserved (documented decision); switch = sessionStorage handoff (document+tab+split preserved) + full rebuild + auto re-typeset. Local fonts (D-194): one click loads ALL system fonts automatically (addAllSystemFonts, live progress, family-per-face, CFF/WOFF/fsType filtering unchanged, summary notice). app.bundle.js 88 modules (was 85: +i18n, +lang-en, +help-registry). engine-worker.bundle.js bit-identical to d22/d23/d24 (9a9476ac). Verified 48/48 Node + 30/30 live browser (Hebrew + English + back, document preserved, 72-page typeset 0.7s)."
+  "note": "2026-12-13-d26: M1.1 streaming DOCX import (45MB/6.7M events, spaces preserved); M1.2 HTML export symbol/use + chunked Blob + text-only large-export mode (D-195; no_long 48.1MB -> 9.5MB, 50/50 pixels identical); M1.3 BIDI-NUMPREFIX-01 paint order (PDF+DOM, modelSha unchanged); settings audit 347/328 (19 hidden documented). V-3 6/6 identical to D-174."
 }
