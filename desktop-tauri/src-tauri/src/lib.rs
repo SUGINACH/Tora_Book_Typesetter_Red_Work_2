@@ -78,19 +78,19 @@ fn scan(state: &FontState) -> Vec<FontMeta> {
                     for name in face.names() {
                         match name.name_id {
                             ttf_parser::name_id::TYPOGRAPHIC_FAMILY => {
-                                family = Some(name.to_string())
+                                family = name.to_string()
                             }
                             ttf_parser::name_id::FAMILY => {
                                 if family.is_none() {
-                                    family = Some(name.to_string())
+                                    family = name.to_string()
                                 }
                             }
                             ttf_parser::name_id::TYPOGRAPHIC_SUBFAMILY => {
-                                sub = Some(name.to_string())
+                                sub = name.to_string()
                             }
                             ttf_parser::name_id::SUBFAMILY => {
                                 if sub.is_none() {
-                                    sub = Some(name.to_string())
+                                    sub = name.to_string()
                                 }
                             }
                             _ => {}
