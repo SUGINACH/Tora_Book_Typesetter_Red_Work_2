@@ -1,0 +1,32 @@
+name: Tauri build (Windows)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install Tauri CLI
+        working-directory: desktop-tauri
+        run: npm install
+      - name: Build frontend + Tauri installers
+        working-directory: desktop-tauri
+        run: npm run tauri:build
+      - name: Verify no repo fonts in frontend tree
+        working-directory: desktop-tauri
+        run: |
+          $bad = Get-ChildItem -Recurse ..\desktop\app | Where-Object { $_.Extension -match '^\.(ttf|otf|ttc|woff2?)$' }
+          if ($bad) { $bad | ForEach-Object { Write-Error $_.FullName }; exit 1 }
+          Write-Host "0 font files in Tauri frontend tree"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: imudify-tauri-windows
+          path: desktop-tauri/src-tauri/target/release/bundle/**
+          if-no-files-found: error

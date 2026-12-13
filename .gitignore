@@ -13,3 +13,7 @@ red-build/tests/
 desktop/app/
 desktop/dist/
 desktop/node_modules/
+
+# Tauri build artifacts
+desktop-tauri/src-tauri/target/
+desktop-tauri/node_modules/

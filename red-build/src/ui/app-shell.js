@@ -436,6 +436,7 @@ function createApp(doc, opts = {}) {
     onDocumentAction: (action, payload) => onDocumentAction(action, payload),
     onImportTxt: () => opts.onRequestTxtImport && opts.onRequestTxtImport(),
     onImportDocx: () => opts.onRequestDocxImport && opts.onRequestDocxImport(),
+    onDownloadTxt: () => opts.onDownloadText && opts.onDownloadText(),
     onClearDocument: () => onDocumentAction('clear', ''),
     onCaretMove: (charIndex) => onCaretMove(charIndex),
     onJumpToPage: (pageIndex) => { switchTab('preview'); preview.scrollToPage(pageIndex); },

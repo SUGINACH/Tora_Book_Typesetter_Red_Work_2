@@ -392,6 +392,8 @@ const EN = {
   'יוצאה חבילת פרויקט ZIP (מסמך+הגדרות+הרחבות+ערכה).': 'A project ZIP bundle was exported (document+settings+extensions+set).',
   'יוצאה חבילת פרויקט ZIP (מסמך+הגדרות+הרחבות+ערכה+{docAssets.length} תמונות).': 'A project ZIP bundle was exported (document+settings+extensions+set+{docAssets.length} images).',
   'ייבוא DOCX: כותרות וורד → כותרות המנוע; הערות וורד → הערות סוגריים; פסקאות → טקסט': 'DOCX import: Word headings → engine headings; Word notes → bracket notes; paragraphs → text',
+  'הורד את הטקסט כקובץ TXT — הטקסט כפי שהוא בעורך, כולל התחיליות שנוספו בייבוא Word': 'Download the text as a TXT file — exactly as in the editor, including the prefixes added by Word import',
+  'הורדת הטקסט כקובץ TXT': 'Download text as TXT',
   'ייבוא JSON נכשל: {msg}': 'JSON import failed: {msg}',
   'ייבוא TXT — פתיחת קובץ טקסט לעורך': 'TXT import — open a text file into the editor',
   'ייבוא הקובץ נכשל: שגיאה פנימית ({err}). המסמך הנוכחי לא שונה.': 'Importing the file failed: internal error ({err}). The current document was not changed.',

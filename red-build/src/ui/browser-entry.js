@@ -162,6 +162,8 @@ function boot() {
     imudLibrary: imud,
     onRequestTxtImport: () => pickFile('.txt,text/plain', (text) => app.onDocumentAction('import-txt', text)),
     onRequestDocxImport: () => pickBinaryFile('.docx', (bytes, name) => app.importDocxFile(bytes, name)), // **S11**
+    // **M6.1 (13.12):** הורדת הטקסט כפי שהוא בעורך (כולל תחיליות ייבוא Word) כקובץ TXT.
+    onDownloadText: () => downloadText('book.txt', '\uFEFF' + app.getText(), 'text/plain;charset=utf-8'),
     // **29.11 (השלמת D-121 — §7.4.1):** פתיחת פרויקט ZIP — חבילה מלאה כולל
     // תמונות המסמך; הפענוח ב-Worker, ההחלה ב-app-shell.
     onRequestProjectImport: () => pickBinaryFile('.zip,application/zip', (bytes, name) => app.openProjectZipFile(bytes, name)),

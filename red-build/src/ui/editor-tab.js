@@ -48,6 +48,14 @@ function buildEditorTab(doc, opts) {
   btnDocx.setAttribute('aria-label', i18n.t('ייבוא מסמך וורד'));
   btnDocx.title = i18n.t('ייבוא DOCX: כותרות וורד → כותרות המנוע; הערות וורד → הערות סוגריים; פסקאות → טקסט');
   btnDocx.addEventListener('click', () => opts.onImportDocx && opts.onImportDocx()); // **S11:** נפתח — המנוע נבנה
+  // **M6.1 (13.12 — בקשת משתמש):** הורדת הטקסט כקובץ TXT — הטקסט כפי שהוא
+  // בעורך, כולל כל התחיליות שנוספו בייבוא Word (כותרת N, הערות סוגריים וכו').
+  const btnDownloadTxt = doc.createElement('button');
+  btnDownloadTxt.type = 'button'; btnDownloadTxt.className = 'btn btn--icon';
+  btnDownloadTxt.appendChild(createUiIcon(doc, 'exportAll', 16));
+  btnDownloadTxt.title = i18n.t('הורד את הטקסט כקובץ TXT — הטקסט כפי שהוא בעורך, כולל התחיליות שנוספו בייבוא Word');
+  btnDownloadTxt.setAttribute('aria-label', i18n.t('הורדת הטקסט כקובץ TXT'));
+  btnDownloadTxt.addEventListener('click', () => opts.onDownloadTxt && opts.onDownloadTxt());
   // **D-121 (הכרעה #5 — יכולת הוספת תמונות למסמך):** כפתור בחירת תמונה
   // (PNG/JPG/JPEG). F-06: הכפתור קורא ל-callback בלבד; הלוגיקה — קריאת
   // הבתים, נתיב בטוח, רישום נכס והזרקת התחביר `#images/<name>.c50#` — ב-app-shell.
@@ -78,7 +86,7 @@ function buildEditorTab(doc, opts) {
   btnClear.title = i18n.t('נקה — ניקוי העורך');
   btnClear.setAttribute('aria-label', i18n.t('ניקוי העורך'));
   btnClear.addEventListener('click', () => opts.onClearDocument && opts.onClearDocument());
-  bar.appendChild(btnTxt); bar.appendChild(btnDocx); bar.appendChild(btnImg); bar.appendChild(btnProj); bar.appendChild(btnClear);
+  bar.appendChild(btnTxt); bar.appendChild(btnDocx); bar.appendChild(btnDownloadTxt); bar.appendChild(btnImg); bar.appendChild(btnProj); bar.appendChild(btnClear);
   root.appendChild(bar);
 
   // ---- מונים (תווים/מילים/שורות/פסקאות) — חי ----
@@ -264,7 +272,7 @@ function buildEditorTab(doc, opts) {
   }
 
   setText('');
-  return { root, setText, getText, setPageBreaks, updateCounters, setCaret, insertAtCursor, refreshBreakOverlay: scheduleOverlayRender, textarea: area, docxButton: btnDocx }; // **D-186:** generateFixed/RandomButton הוסרו עם סרגל מסמכי הבדיקה
+  return { root, setText, getText, setPageBreaks, updateCounters, setCaret, insertAtCursor, refreshBreakOverlay: scheduleOverlayRender, textarea: area, docxButton: btnDocx, downloadTxtButton: btnDownloadTxt }; // **D-186:** generateFixed/RandomButton הוסרו עם סרגל מסמכי הבדיקה
 }
 
 module.exports = { buildEditorTab };
