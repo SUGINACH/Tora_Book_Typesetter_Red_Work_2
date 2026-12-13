@@ -186,6 +186,33 @@ function boot() {
     onOpenBuilder: () => { /* הבורר חי בפאנל ההגדרות (settings-panel) מאז 03.11 */ }
   });
   localFontsApi = app.localFonts || null; // **D-05:** לייצוא PDF בגופן גוף מקומי
+  // **M6 (13.12 — Windows/Electron):** גופני מערכת בלי לחיצה — ה-preload מספק
+  // את רשימת המשפחות ואת טבלת ההחלפה; רושמים את הגופנים הנבחרים במנהל
+  // המקומי (מדידה אמיתית ב-Worker) ומחילים את ההחלפה על ההגדרות.
+  if (window.__toraDesktop && typeof window.__toraDesktop.getFonts === 'function') {
+    (async () => {
+      try {
+        const env = await window.__toraDesktop.getFonts();
+        if (env && env.replacements) {
+          for (const [from, to] of Object.entries(env.replacements)) {
+            const bytes = await window.__toraDesktop.readFont(to.family);
+            if (bytes && localFontsApi) {
+              await localFontsApi.addBytes(new Uint8Array(bytes), to.family, { quiet: true });
+            }
+          }
+          const map = {};
+          for (const [from, to] of Object.entries(env.replacements)) map[from] = to.family;
+          const n = app.applyFontReplacements(map);
+          if (n > 0) app.status.setNotice('גופני Windows הוחלו על ' + n + ' הגדרות (טבלת החלפה דו-שלבית).');
+          if (Array.isArray(env.missing) && env.missing.length) {
+            app.status.setNotice('גופנים ללא חלופה מותקנת: ' + env.missing.join(', ') + ' — הם נשארו כפי שהם.');
+          }
+        }
+      } catch (e) {
+        app.status.setNotice('טעינת גופני המערכת נכשלה: ' + (e && e.message ? e.message : String(e)));
+      }
+    })();
+  }
   mount.appendChild(app.root);
   // **S5.2:** נתיב כשל טעינה של ה-Worker — בעבר לא היה כלל: הסטטוס היה תקוע
   // ב"עמל…" לנצח בלי הודעה. הלקוח כבר דחה את ההבטחות שבטיסה (reject in-flight);

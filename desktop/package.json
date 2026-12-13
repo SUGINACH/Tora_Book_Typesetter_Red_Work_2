@@ -1,0 +1,18 @@
+{
+  "name": "tora-book-typesetter-desktop",
+  "productName": "Imudify",
+  "version": "1.0.0",
+  "description": "Tora Book Typesetter — Windows desktop (Electron)",
+  "main": "main.js",
+  "private": true,
+  "license": "UNLICENSED",
+  "scripts": {
+    "build:app": "node ../tools/build-desktop.js",
+    "start": "electron .",
+    "dist:win": "npm run build:app && electron-builder --win --config electron-builder.yml"
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.0.0"
+  }
+}

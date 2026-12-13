@@ -1532,6 +1532,25 @@ function createApp(doc, opts = {}) {
     }
   }
 
+  /** **M6 (13.12 — Windows):** החלת טבלת החלפת הגופנים על כל הגדרות הגופן.
+   *  הטבלה מגיעה מה-preload (גופני מערכת מותקנים); כל ערך font שמכיל
+   *  משפחת-ריפו מוחלף במשפחה המותקנת. אין נפילה שקטה — המפה מדווחת. */
+  function applyFontReplacements(map) {
+    if (!map || typeof map !== 'object') return 0;
+    let n = 0;
+    for (const key of Object.keys(settings)) {
+      const def = findKey(key);
+      if (!def || def.type !== 'font') continue;
+      const v = settings[key];
+      if (typeof v !== 'string' || !v) continue;
+      let nv = v;
+      for (const [from, to] of Object.entries(map)) nv = nv.split(from).join(to);
+      if (nv !== v) { settings[key] = nv; n++; }
+    }
+    try { settingsPanel.refreshValues && settingsPanel.refreshValues(); } catch (e) { /* best-effort */ }
+    return n;
+  }
+
   function onExportRequest(kind) {
     if (!result) { status.setNotice(i18n.t('אין תוצאה לייצוא — העמוד עוד לא בוצע.')); return null; }
     // **S5.2 (3):** ייצוא = צילום מצב אחד. בעבר, PDF/ZIP הוזרמו למנוע עם הטקסט/ההגדרות
@@ -1872,6 +1891,7 @@ function createApp(doc, opts = {}) {
     openProjectZipFile, // **29.11 (§7.4.1):** פתיחת פרויקט ZIP (מסמך+הגדרות+הרחבות+תמונות)
     hasOpenedProject: () => userOpenedProject, // **D-176 (BOOT-RACE-01)**
     exportRequest: onExportRequest, // **S12:** ייצוא (html/pdf/zip) — קריאה בלבד
+    applyFontReplacements, // **M6:** החלפת גופנים ל-Windows
     refreshFontCatalog: (families) => { // **03.11 + ‏D-05:** הבוררים מקבלים את הספרייה המוטמעת + הגופנים המקומיים
       catalogFontFamilies = Array.isArray(families) ? families.slice() : [];
       settingsPanel.refreshFontCatalog && settingsPanel.refreshFontCatalog(catalogFontFamilies.concat(localFonts.entries()));

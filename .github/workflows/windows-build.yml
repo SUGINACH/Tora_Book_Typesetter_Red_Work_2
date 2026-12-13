@@ -1,0 +1,31 @@
+name: Windows build
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install desktop deps
+        working-directory: desktop
+        run: npm install
+      - name: Build app tree + Windows installers
+        working-directory: desktop
+        run: npm run dist:win
+      - name: Verify no repo fonts in asar tree
+        working-directory: desktop
+        run: |
+          $bad = Get-ChildItem -Recurse app | Where-Object { $_.Extension -match '^\.(ttf|otf|ttc|woff2?)$' }
+          if ($bad) { $bad | ForEach-Object { Write-Error $_.FullName }; exit 1 }
+          Write-Host "0 font files in app tree"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: imudify-windows
+          path: desktop/dist/*
+          if-no-files-found: error

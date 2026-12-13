@@ -1,0 +1,24 @@
+appId: il.suginach.imudify
+productName: Imudify
+directories:
+  output: dist
+  buildResources: build
+files:
+  - app/**/*
+  - main.js
+  - preload.js
+  - font-scanner.js
+  - font-replacements.json
+  - package.json
+asar: true
+npmRebuild: false
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+    - target: portable
+      arch: [x64]
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
