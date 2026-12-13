@@ -45,6 +45,11 @@ html,body,.page,.line,.rh,.band,.footnote,.footnotes,.endnote-note,.endnote-list
 .columns{position:absolute;top:0;left:0;right:0;bottom:0}
 .column{position:absolute;top:0;bottom:0}
 .line{white-space:normal;text-align:justify;text-justify:inter-word}
+/* **M1.2 (13.12):** סגנונות השלד עברו לכאן מה-DOM (אותו עיצוב בדיוק; חיסכון ניכב ב-HTML המיוצא). */
+.line{position:absolute}
+.line>span{position:absolute;white-space:pre;top:0}
+.ws>span{color:transparent}
+.ws>svg{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
 .line--last{text-align:center}
 /* **S4.23 (דיווח משתמש — יישור שורות בתצוגה/ייצוא):** שורה בודדת בבלוק
    נחשבת "השורה האחרונה" לפי הוראת CSS — ו-justify לעולם אינו מותח אותה.
@@ -171,8 +176,10 @@ html,body,.page,.line,.rh,.band,.footnote,.footnotes,.endnote-note,.endnote-list
 .footnotes-flow .footnote.fn--inline{display:inline}
 `;
 
-/** בניית מסמך HTML עצמאי מעמודי ה‑DOM שכבר רוכמו (string-level; עובד גם Node-side). */
-function buildStandaloneHtml(pagesHtml, settings, meta = {}) {
+/** בניית מסמך HTML עצמאי מעמודי ה‑DOM שכבר רוכמו (string-level; עובד גם Node-side).
+ *  **M1.2 (13.12):** פוצל ל-shell + גוף כדי לאפשר ייצוא גושים (Blob parts) למסמכי
+ *  ענק — בלי להחזיק את כל המחרוזת בזיכרון ה-JS. התוכן זהה בתיטים לנתיב המחרוזת. */
+function buildStandaloneShell(settings, meta = {}) {
   // **W-7 (F-4.1, 27.11):** 'book-name' הוא מפתח-רפאים (מעולם לא נרשם/הוצב) —
   // המקור הרשום לשם הספר הוא imud-book-title.
   const title = meta.title || settings['imud-book-title'] || 'ספר';
@@ -180,17 +187,26 @@ function buildStandaloneHtml(pagesHtml, settings, meta = {}) {
   const pageRules = meta.pageRules || '';
   // **03.11:** @font-face מוטמעים (data-URI) — מסופקים מה-UI; עוברים את offline-guard (אין http)
   const fontCss = meta.fontCss || '';
-  const html = `<!DOCTYPE html>
+  const extraCss = meta.extraCss || '';
+  return {
+    head: `<!DOCTYPE html>
 <html lang="he" dir="rtl">
 <head>
 <meta charset="utf-8"/>
 <title>${escapeHtml(title)}</title>
-<style>${pageRules}${fontCss}${BASE_CSS}</style>
+<style>${pageRules}${fontCss}${BASE_CSS}${extraCss}</style>
 </head>
 <body>
-<main class="book">${pagesHtml.join('\n')}</main>
+<main class="book">`,
+    tail: `</main>
 </body>
-</html>`;
+</html>`
+  };
+}
+
+function buildStandaloneHtml(pagesHtml, settings, meta = {}) {
+  const shell = buildStandaloneShell(settings, meta);
+  const html = shell.head + pagesHtml.join('\n') + shell.tail;
   if (settings['offline-guard']) assertOfflineSafe(html);
   return html;
 }
@@ -199,4 +215,4 @@ function escapeHtml(s) {
   return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
-module.exports = { buildStandaloneHtml, assertOfflineSafe, BASE_CSS };
+module.exports = { buildStandaloneHtml, buildStandaloneShell, assertOfflineSafe, BASE_CSS };

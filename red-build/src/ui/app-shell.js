@@ -1564,7 +1564,10 @@ function createApp(doc, opts = {}) {
           // **שלב G (29.11 — TYP-SHAPING-01):** אותו ספק גופנים מעוצבים כמו התצוגה
           // החיה — ה-HTML המיוצא מקרין את אותם GID-ים/מיקומים מאותו PageModel.
           shapedGlyphs: (opts.imudLibrary && typeof opts.imudLibrary.shapedFontProvider === 'function')
-            ? opts.imudLibrary.shapedFontProvider() : null
+            ? opts.imudLibrary.shapedFontProvider() : null,
+          // **M1.2 (13.12 — very_long):** ייצוא בגושים — כל עמוד משתחרר מיד
+          // מה-heap; הקובץ הסופי הוא Blob (לא מחרוזת ענקה אחת).
+          chunked: true
         });
         if (opts.onExportFile) opts.onExportFile('html', html, 'book.html');
         status.setNotice(i18n.t('יוצא HTML עצמאי מה-PageModel (חד־קובץ, offline, אין עימוד שני).'));

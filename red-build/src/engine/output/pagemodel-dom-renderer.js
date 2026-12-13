@@ -29,6 +29,79 @@ const { outlineSourceFor } = require('../typography/glyph-outlines');
 const PT_TO_PX = 96 / 72;
 const px2 = (v) => Math.round(v * 100) / 100;
 
+// ─── M1.2 (13.12): שימוש חוזר במתארי גליפים — <symbol> אחד לכל (גופן, גליף) ───
+// לפני התיקון כל מופע של גליף שכפל את מחרוזת ה-path המלאה (95,138 <path> =
+// 36MB ב-no_long; 48MB סה"כ). כעת המתאר נכתב פעם אחת ב-<symbol>, וכל מופע
+// מפנה אליו ב-<use href="#pmr-gN">. תצוגה=ייצוא=PDF — אותם מסלולים ואותן
+// קואורדינטות; רק הייצוג בקובץ השתנה.
+const GLYPH_DEFS_CLASS = 'pmr-glyph-defs';
+const previewRegistries = typeof WeakMap !== 'undefined' ? new WeakMap() : null;
+
+/** רישום סמלים משותף למסמך (תצוגה חיה: לפי doc; ייצוא: מועבר מהמייצא). */
+function registryForDoc(doc) {
+  if (previewRegistries) {
+    let reg = previewRegistries.get(doc);
+    if (!reg) { reg = { map: new Map(), defs: null, next: 1 }; previewRegistries.set(doc, reg); }
+    return reg;
+  }
+  return { map: new Map(), defs: null, next: 1 };
+}
+
+/** יצירת/אחזור מכל ה-<symbol> — מוסתר ומחוץ לזרימה; בתצוגה החיה מוצמד ל-body. */
+function ensureGlyphDefs(doc, registry, attach) {
+  if (registry.defs) return registry.defs;
+  if (!doc || typeof doc.createElementNS !== 'function') return null;
+  const svg = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('class', GLYPH_DEFS_CLASS);
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('focusable', 'false');
+  svg.setAttribute('width', '0');
+  svg.setAttribute('height', '0');
+  if (svg.style) {
+    svg.style.position = 'absolute';
+    svg.style.width = '0';
+    svg.style.height = '0';
+    svg.style.overflow = 'hidden';
+    svg.style.pointerEvents = 'none';
+  }
+  registry.defs = svg;
+  if (attach) {
+    const host = doc.body || doc.documentElement || null;
+    if (host && typeof host.appendChild === 'function') {
+      try { host.appendChild(svg); } catch (e) { /* shim בלי body — נשאר מנותק */ }
+    }
+  }
+  return svg;
+}
+
+/** מזהה <symbol> ל-(גופן, גליף, סקאלה) — יצירה עצלה במפגש הראשון.
+ *  הסקאלה קבועה בתוך הסמל (scale(s,-s) על ה-path), ולכן כל מופע ממוקם רק ב-x/y
+ *  קצרים — הייצוג הקומפקטי ביותר ששומר על הגאומטריה בדיוק. */
+function glyphSymbolId(doc, sctx, key, d, scale) {
+  if (!sctx.glyphRegistry) sctx.glyphRegistry = { map: new Map(), defs: null, next: 1 };
+  const reg = sctx.glyphRegistry;
+  const fullKey = key + '|' + scale;
+  const existing = reg.map.get(fullKey);
+  if (existing != null) return existing;
+  const defs = ensureGlyphDefs(doc, reg, !sctx.exportMode);
+  if (!defs) return null;
+  const id = 'g' + (reg.next++).toString(36);
+  const sym = doc.createElementNS('http://www.w3.org/2000/svg', 'symbol');
+  sym.setAttribute('id', id);
+  sym.setAttribute('overflow', 'visible'); // דיו חורג (ניקוד עליון) אינו נחתך — כמו ה-PDF
+  const g = doc.createElementNS('http://www.w3.org/2000/svg', 'g');
+  g.setAttribute('transform', `scale(${scale} ${-scale})`);
+  const path = doc.createElementNS('http://www.w3.org/2000/svg', 'path');
+  path.setAttribute('d', d);
+  path.setAttribute('fill', 'currentColor');
+  // vector-effect ל-faux-bold נקבע על ה-<use> למילים מודגשות בלבד (לא בכל סמל)
+  g.appendChild(path);
+  sym.appendChild(g);
+  defs.appendChild(sym);
+  reg.map.set(fullKey, id);
+  return id;
+}
+
 /** צבע שאינו שחור — null אחרת (כמו הרנדרר הקיים; שחור ⇒ ירושת ברירת מחדל). */
 function nonBlack(c) {
   if (!c || typeof c !== 'string') return null;
@@ -91,6 +164,7 @@ function appendLineSep(container, doc, isFirstLogicalLine) {
 function appendShapedWord(span, wd, ml, doc, sctx) {
   const sg = wd.sg;
   if (!sg || sg.v !== 1 || !Array.isArray(sg.segs) || !sg.segs.length) return false;
+  if (sctx && sctx.textOnly) return false; // ייצוא טקסטואלי — המילה נשארת טקסט גלוי
   if (!sctx || typeof sctx.provider !== 'function') {
     if (sctx) sctx.diags.push({ kind: 'pmr-shaped-provider-missing' });
     return false;
@@ -177,18 +251,13 @@ function appendShapedWord(span, wd, ml, doc, sctx) {
   const baselineRel = baselineAbs - ml.y; // ה-span יושב ב-top:0 של השורה
   const NS = 'http://www.w3.org/2000/svg';
   const svg = doc.createElementNS(NS, 'svg');
-  svg.setAttribute('class', 'w-glyphs');
-  svg.setAttribute('aria-hidden', 'true'); // הטקסט הסמנטי בשכבה השקופה — המסלולים דקורטיביים
+  // **M1.2 (13.12):** אין טקסט בתוך ה-SVG (הטקסט הסמנטי בשכבה השקופה) — אין צורך
+  // ב-aria-hidden; המיקום/גלימה בכלל `.w--shaped>svg` ב-BASE_CSS.
   svg.setAttribute('width', String(px2(wd.w)));
   svg.setAttribute('height', String(px2(ml.h)));
+  // **M1.2 (13.12):** ה-viewBox חובה לזהות פיקסלים מול הייצוא הקודם (בלעדיו
+  // Chrome מרסטר את ה-SVG בפאזת-תת-פיקסל אחרת); המיקום/גלימה עברו ל-CSS.
   svg.setAttribute('viewBox', `0 0 ${px2(wd.w)} ${px2(ml.h)}`);
-  if (svg.style) {
-    svg.style.position = 'absolute';
-    svg.style.left = '0';
-    svg.style.top = '0';
-    svg.style.overflow = 'visible'; // דיו חורג (ניקוד עליון) אינו נחתך — כמו ב-PDF
-    svg.style.pointerEvents = 'none';
-  }
   let painted = 0;
   for (let si = 0; si < sg.segs.length; si++) {
     const seg = sg.segs[si];
@@ -210,30 +279,38 @@ function appendShapedWord(span, wd, ml, doc, sctx) {
       // ריק חוקי (רווח/בקרה) שאין לו דיו, כמו ב-PDF; אין מקרה "חסר" בכלל.
       const d = src.pathOf(gid);
       if (d) {
-        const path = doc.createElementNS(NS, 'path');
-        path.setAttribute('d', d);
+        // **M1.2 (13.12):** המתאר עצמו נכתב פעם אחת ב-<symbol>; כאן רק הפניה
+        // והמיקום. אותה גאומטריה בדיוק (transform זהה), צבע מ-currentColor של המילה.
         const s6 = Math.round(scale * 1e6) / 1e6;
-        path.setAttribute('transform', `translate(${px2(originX)} ${px2(originY)}) scale(${s6} ${-s6})`);
-        path.setAttribute('fill', 'currentColor'); // צבע המילה מה-CSS של ה-span
-        if (wd.bold || ml.bold) {
-          const boldSizePt = wd.sizePt != null ? wd.sizePt : (ml.sizePt != null ? ml.sizePt : 12);
-          path.setAttribute('stroke', 'currentColor');
-          path.setAttribute('stroke-width', String(px2(boldSizePt * 0.025 * PT_TO_PX)));
-          path.setAttribute('stroke-linejoin', 'round');
-          path.setAttribute('vector-effect', 'non-scaling-stroke');
+        const symId = glyphSymbolId(doc, sctx, String(segFonts[si].fontId) + '|' + String(segFonts[si].sourceHash) + '|' + String(gid), d, s6);
+        if (symId) {
+          const use = doc.createElementNS(NS, 'use');
+          use.setAttribute('href', '#' + symId);
+          // **M1.2 (13.12):** הסקאלה אפויה בסמל; כאן רק הזזה ב-x/y — הגאומטריה
+          // שקולה בדיוק ל-translate+scale, בייצוג הקצר ביותר.
+          const gx = px2(originX);
+          if (gx !== 0) use.setAttribute('x', String(gx));
+          use.setAttribute('y', String(px2(originY)));
+          if (wd.bold || ml.bold) {
+            const boldSizePt = wd.sizePt != null ? wd.sizePt : (ml.sizePt != null ? ml.sizePt : 12);
+            use.setAttribute('stroke', 'currentColor');
+            use.setAttribute('stroke-width', String(px2(boldSizePt * 0.025 * PT_TO_PX)));
+            use.setAttribute('stroke-linejoin', 'round');
+            use.setAttribute('vector-effect', 'non-scaling-stroke');
+          }
+          svg.appendChild(use);
+          painted++;
         }
-        svg.appendChild(path);
-        painted++;
       }
       flowPx += g[2] * scale; // התקדמות המודל — אחרי קביעת המיקום (כמו ה-PDF)
     }
   }
   // שכבת-טקסט שקופה — בחירה/העתקה/נגישות; הדיו מהמסלולים בלבד
   const txt = doc.createElement('span');
-  txt.className = 'w-text';
-  if (txt.style) txt.style.color = 'transparent';
+  // **M1.2 (13.12):** בלי מחלקה — הצבע השקוף בא מ-`.w--shaped>span` ב-BASE_CSS
+  // (חיסכון של ~0.4MB ב-no_long); הטקסט הסמנטי נשאר בדיוק באותו מקום.
   txt.textContent = scrubPUAText(wd.text);
-  span.classList.add('w--shaped');
+  span.classList.add('ws');
   if (span.style) span.style.width = `${px2(wd.w)}px`; // תיבת המילה מהמודל (לא מהדפדפן)
   span.appendChild(svg);
   span.appendChild(txt);
@@ -258,26 +335,29 @@ function renderModelLine(ml, doc, relX, relY, sctx) {
     // עצמה כבר מצומצמת במודל (w=colW−windowW, עוגן שמאלי בשפת הטור).
     + (ml.window && !ml.windowWords && ml.windowW ? ' line--window-wrap' : '');
   el.setAttribute('dir', 'rtl');
-  el.style.position = 'absolute';
   el.style.left = `${px2(ml.x - relX)}px`;
   el.style.top = `${px2(ml.y - relY)}px`;
   el.style.width = `${px2(ml.w)}px`;
   el.style.height = `${px2(ml.h)}px`;
   el.style.lineHeight = `${px2(ml.h)}px`;
-  if (ml.align) el.style.textAlign = ml.align === 'stretch' ? 'justify' : ml.align;
+  if (ml.align && !(ml.align === 'center' && ml.isLast)) el.style.textAlign = ml.align === 'stretch' ? 'justify' : ml.align;
   if (ml.sizePt != null) el.style.fontSize = `${px2(ml.sizePt * PT_TO_PX)}px`;
   if (ml.bold) el.style.fontWeight = '700';
   if (ml.letterSpacingPx) el.style.letterSpacing = `${px2(ml.letterSpacingPx)}px`;
   // Diagnostic provenance from the immutable PageModel; no layout behavior changes.
-  el.dataset.modelY = String(ml.y);
-  el.dataset.modelH = String(ml.h);
-  el.dataset.modelAQ = String(ml.aqStretch != null ? ml.aqStretch : 1);
-  el.dataset.modelGap = String(ml.gapBeforePx != null ? ml.gapBeforePx : 0);
-  if (ml.sourceTokenId != null) el.dataset.sourceTokenId = String(ml.sourceTokenId);
-  if (ml.styleClass) el.dataset.styleClass = ml.styleClass;
-  if (ml.id) el.dataset.id = ml.id;
-  const tok = ml.sourceTokenId != null ? ml.sourceTokenId : null;
-  if (tok != null) el.dataset.token = tok;
+  // **M1.2 (13.12):** בייצוא הקובץ העצמאי אין אודיט חי — מאפייני ה-data אינם
+  // נכתבים (חיסכון של ~0.6MB ב-no_long); בתצוגה החיה הם נשמרים כספר.
+  if (!sctx.exportMode) {
+    el.dataset.modelY = String(ml.y);
+    el.dataset.modelH = String(ml.h);
+    el.dataset.modelAQ = String(ml.aqStretch != null ? ml.aqStretch : 1);
+    el.dataset.modelGap = String(ml.gapBeforePx != null ? ml.gapBeforePx : 0);
+    if (ml.sourceTokenId != null) el.dataset.sourceTokenId = String(ml.sourceTokenId);
+    if (ml.styleClass) el.dataset.styleClass = ml.styleClass;
+    if (ml.id) el.dataset.id = ml.id;
+    const tok = ml.sourceTokenId != null ? ml.sourceTokenId : null;
+    if (tok != null) el.dataset.token = tok;
+  }
   // **תוויות רווח בין המילים:** המילים ממוקמות-מוחלט ולכן אין רווחי-זרימה
   // ביניהן; בלי צומת רווח מפורשת textContent מתמזג למילה אחת — שובר
   // ספירת נפח (רצפת האודיט), העתקה ונגישות. הרווח אינו נראה.
@@ -293,21 +373,33 @@ function renderModelLine(ml, doc, relX, relY, sctx) {
     // **Iteration-006 (RC-W1):** מילת-החלון (fontKey 'window') מסומנת
     // w--window — כמו במקרין המורשת; האודיט החי בודק את מיקומה (צמודה
     // לקצה הימני, הדיו הראשון בשורה) דרך המחלקה הזו בדיוק.
-    span.className = 'w' + (wd.mk ? ' w--fnmarker' : '') + (wd.fontKey === 'window' ? ' w--window' : '');
-    span.style.position = 'absolute';
+    // **M1.2 (13.12):** מחלקת-בסיס `w` הוסרה — המילים הן span ישירים של `.line`
+    // (ה-CSS תופס אותן); מילה מעוצבת מסומנת במחלקה הקצרה `ws`.
+    span.className = (wd.mk ? 'w--fnmarker' : '') + (wd.fontKey === 'window' ? (wd.mk ? ' w--window' : 'w--window') : '');
     span.style.left = `${px2(wd.x - ml.x)}px`;
-    span.style.top = '0';
+    // **M1.2 (13.12):** top=0 הוא ברירת המחדל של `.w` ב-CSS; נכתב רק כשהוא שונה
+    // (חיסכון בכל מילה ב-HTML המיוצא).
     // **D-02 (N-6) + D-173:** סמן בכתב עילי או מילת חלון עם יישור בסיס מותאם
     // (first-word-align-cap-top=false) — נתיב הגליפים (wd.sg) כבר קורא את baselineY של המילה.
     if (!wd.sg && wd.baselineY != null && ml.baselineY != null) {
       if (wd.mk) span.style.top = `${px2(wd.baselineY - ml.baselineY)}px`;
       else if (wd.fontKey === 'window' && wd.baselineY !== ml.baselineY + 2) span.style.top = `${px2(wd.baselineY - ml.baselineY)}px`;
     }
-    span.style.whiteSpace = 'pre';
-    if (wd.sizePt != null) span.style.fontSize = `${px2(wd.sizePt * PT_TO_PX)}px`;
-    if (wd.bold) span.style.fontWeight = '700';
+    // **M1.2 (13.12):** גודל/משקל זהים לשורה אינם נכתבים — השורה קובעת אותם והמילה יורשת.
+    if (wd.sizePt != null && !(ml.sizePt != null && Math.abs(wd.sizePt - ml.sizePt) < 1e-9)) {
+      span.style.fontSize = `${px2(wd.sizePt * PT_TO_PX)}px`;
+    }
+    if (wd.bold && !ml.bold) span.style.fontWeight = '700';
     const fam = familyOf(wd.fontKey);
-    if (fam) span.style.fontFamily = fam;
+    if (fam) {
+      if (sctx.fontClasses) {
+        let cls = sctx.fontClasses.get(fam);
+        if (cls == null) { cls = 'f' + sctx.fontClasses.size; sctx.fontClasses.set(fam, cls); }
+        span.classList.add(cls);
+      } else {
+        span.style.fontFamily = fam;
+      }
+    }
     const col = nonBlack(wd.color);
     if (col) span.style.color = col;
     // **שלב G (29.11):** מילה מעוצבת — דיו מהגליפים שבמודל (wd.sg) ולא
@@ -316,7 +408,7 @@ function renderModelLine(ml, doc, relX, relY, sctx) {
     if (wd.sg) {
       const shapedOk = appendShapedWord(span, wd, ml, doc, sctx);
       if (!shapedOk) {
-        span.dataset.shapedInk = 'fallback';
+        if (!sctx.textOnly) span.dataset.shapedInk = 'fallback';
         span.textContent = scrubPUAText(wd.text);
       }
     } else if (Array.isArray(wd.parts) && wd.parts.length) {
@@ -466,7 +558,19 @@ function renderModelPage(mp, settings, doc, opts = {}) {
   // **תיקון חסם שלב G (29.11 §5.3):** outlineErrors לדה-דופ של אבחוני
   // pmr-shaped-gid-outline-error (fontId|gid|error) — כמו missingGids, מנע
   // הצפה כשאותו גליף שגוי חוזר במילים רבות. ה-fallback עצמו פר-מילה.
-  const sctx = { provider: typeof opts.shapedGlyphs === 'function' ? opts.shapedGlyphs : null, sources: new Map(), missingGids: new Set(), outlineErrors: new Set(), diags };
+  const sctx = {
+    provider: typeof opts.shapedGlyphs === 'function' ? opts.shapedGlyphs : null,
+    sources: new Map(), missingGids: new Set(), outlineErrors: new Set(), diags,
+    // **M1.2:** רישום סמלים משותף — בייצוא מועבר מהמייצא (attach=false), בתצוגה החיה לפי doc.
+    glyphRegistry: opts.glyphRegistry || registryForDoc(doc),
+    exportMode: !!opts.glyphRegistry,
+    // **M1.2 (13.12 — very_long):** מצב טקסטואלי למסמכי ענק — בלי שכבת SVG
+    // (הקובץ נפתח בדפדפן; ה-PDF נשאר נתיב הדיוק).
+    textOnly: !!opts.textOnly,
+    // **M1.2 (13.12):** מחלקות גופן לייצוא — מחרוזת font-family אחת לכל משפחה
+    // במקום חזרה עליה בכל מילה (חיסכון ~140KB ב-no_long).
+    fontClasses: opts.fontClasses || null
+  };
   const geo = mp.geometry || {};
   const root = doc.createElement('article');
   root.className = (PT_CLASS[mp.type] || 'page') + ' pmr-page';
@@ -808,7 +912,7 @@ function renderModelPage(mp, settings, doc, opts = {}) {
           if (!firstFnWord && typeof doc.createTextNode === 'function') row.appendChild(doc.createTextNode(' '));
           firstFnWord = false;
           const span = doc.createElement('span');
-          span.className = 'w' + (wd.mk ? ' w--fnmarker' : '');
+          span.className = wd.mk ? 'w--fnmarker' : '';
           span.style.position = 'absolute';
           span.style.left = `${px2(wd.x - (n.x != null ? n.x : 0))}px`;
           span.style.top = '0';

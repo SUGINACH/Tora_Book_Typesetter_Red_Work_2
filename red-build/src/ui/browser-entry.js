@@ -300,7 +300,10 @@ function boot() {
 }
 
 function downloadText(name, text, mime) {
-  const blob = new Blob([text], { type: mime || 'text/plain' });
+  // **M1.2 (13.12):** ייצוא HTML גדול מגיע כ-Blob מוכן (גושים) — אין העתקה נוספת.
+  const blob = (typeof Blob !== 'undefined' && text instanceof Blob)
+    ? text
+    : new Blob([text], { type: mime || 'text/plain' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = name;

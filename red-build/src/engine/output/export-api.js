@@ -19,7 +19,7 @@
 // גם על require רגיל ⇒ קריסת ייצוא בדפדפן. הזיהוי כעת קפדני: אותה שורה בלבד.)
 const getDefaultSettings = require('../core/settings-registry').getDefaultSettings;
 // **W-2 (שארית cutover):** dom-renderer אינו נצרך עוד כאן — renderPage שייך לנתיב exportHtml המורשתי (export-api-legacy)
-const { buildStandaloneHtml } = require('./html-export');
+const { buildStandaloneHtml, buildStandaloneShell, assertOfflineSafe } = require('./html-export');
 // **פרוסה 4 (§3):** המקרין הטהור מה-PageModel — אותו מקור גיאומטריה כמו
 // התצוגה החיה בפרופיל המאוחד. הייצוא הוא צילום-מצב של המודל: אין typeset
 // נוסף, אין Parser/Planner, אין מדידה, אין חלוקת הערות — רק הקרנה.
@@ -87,6 +87,25 @@ function exportHtmlFromModel(model, settings, doc, meta = {}) {
   // בקובץ העצמאי האופליין. אין אבחונים ⇒ הפלט זהה-ביטים לקודם.
   const exportDiags = [];
   const onDiag = (d) => exportDiags.push(d);
+  // **M1.2 (13.12):** רישום סמלים משותף לכל העמודים — <symbol> אחד לכל גליפ;
+  // ה-<defs> מסודר בתחילת הקובץ (לפני העמודים) ומופיע פעם אחת בלבד.
+  const glyphRegistry = { map: new Map(), defs: null, next: 1 };
+  const fontClasses = new Map();
+  // **M1.2 (13.12 — very_long):** סף מורכבות — מעל 300k גליפים מיוצאים ייצוג
+  // ה-SVG מפיל את Chrome (נמדד: 194 עמ'/410k גליפים קורס; 129 עמ'/231k נפתח).
+  // במצב טקסטואלי הקובץ נפתח (very_long: 45.9MB/658 עמ'), ואילו ה-PDF נשאר
+  // נתיב הדיוק הגרפי. ההחלטה מתועדת ב-D-195.
+  let glyphCount = 0;
+  for (const mp of model.pages) {
+    for (const ln of (mp.lines || [])) {
+      for (const wd of (ln.words || [])) {
+        if (wd.sg && Array.isArray(wd.sg.segs)) {
+          for (const seg of wd.sg.segs) glyphCount += Array.isArray(seg.g) ? seg.g.length : 0;
+        }
+      }
+    }
+  }
+  const textOnly = meta.textOnly != null ? !!meta.textOnly : glyphCount > 300000;
   for (const mp of model.pages) {
     // **שלב G (29.11 — TYP-SHAPING-01):** ספק הגופנים המעוצבים עובר למקרין —
     // מילים עם רשומות sg (measure-impl='shaped') מוקרנות כאן גם הן ממתארי
@@ -96,8 +115,15 @@ function exportHtmlFromModel(model, settings, doc, meta = {}) {
     pagesHtml.push(elementOuterHtml(renderModelPage(mp, settings, doc, {
       tocLinks, shapedGlyphs: meta.shapedGlyphs || null,
       resolveDocumentAsset: typeof meta.resolveDocumentAsset === 'function' ? meta.resolveDocumentAsset : null,
+      glyphRegistry, // **M1.2:** שימוש חוזר במתארי גליפים
+      fontClasses, // **M1.2:** מחלקות גופן (חיסכון בכל מילה)
+      textOnly, // **M1.2 (very_long):** ייצוא טקסטואלי למסמכי ענק
       onDiagnostic: onDiag // **T1.2:** איסוף לדוח הייצוא
     })));
+  }
+  if (glyphRegistry.defs) {
+    // הסמלים בתחילת הספר — לפני כל העמודים; hidden, 0x0, אינו משנה גאומטריה.
+    pagesHtml.unshift(elementOuterHtml(glyphRegistry.defs));
   }
   if (exportDiags.length) {
     const byKind = new Map();
@@ -120,10 +146,34 @@ function exportHtmlFromModel(model, settings, doc, meta = {}) {
       + `.page{width:${Math.round(sizeMm.w * MM_TO_PX)}px;height:${Math.round(sizeMm.h * MM_TO_PX)}px}\n`
       + `.toc-link{display:block}\n`
     : '';
+  let fontClassCss = '';
+  for (const [fam, cls] of fontClasses) fontClassCss += `.${cls}{font-family:${fam}}\n`;
+  const shell = buildStandaloneShell(settings, {
+    title: meta.title || 'ספר',
+    pageRules,
+    fontCss: meta.fontCss || '',
+    extraCss: fontClassCss
+  });
+  // **M1.2 (13.12 — very_long):** ייצוא גושים — כל עמוד הופך מיד ל-Blob ומשתחרר
+  // מה-heap; הקובץ הסופי מורכב מחלקים בלי מחרוזת ענקה אחת. זה מאפשר ל-very_long
+  // (658 עמודים, ~120MB) להיבנות בלי קריסת זיכרון, ותוכן הקובץ זהה בתיטים.
+  if (meta.chunked && typeof Blob !== 'undefined') {
+    const parts = [];
+    if (settings['offline-guard']) assertOfflineSafe(shell.head);
+    parts.push(new Blob([shell.head], { type: 'text/html' }));
+    for (let i = 0; i < pagesHtml.length; i++) {
+      if (settings['offline-guard']) assertOfflineSafe(pagesHtml[i]);
+      parts.push(new Blob([pagesHtml[i] + (i < pagesHtml.length - 1 ? '\n' : '')], { type: 'text/html' }));
+    }
+    if (settings['offline-guard']) assertOfflineSafe(shell.tail);
+    parts.push(new Blob([shell.tail], { type: 'text/html' }));
+    return new Blob(parts, { type: 'text/html' });
+  }
   const html = buildStandaloneHtml(pagesHtml, settings, {
     title: meta.title || 'ספר',
     pageRules,
-    fontCss: meta.fontCss || ''
+    fontCss: meta.fontCss || '',
+    extraCss: fontClassCss
   });
   return html;
 }
