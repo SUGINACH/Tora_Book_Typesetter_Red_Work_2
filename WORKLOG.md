@@ -1,4 +1,11 @@
 # WORKLOG.md — יומן עבודה לפי שלב · Tora Book Typesetter Red
+## 13.12.2026 — G-06 מוזג/תויג; כפתור הורדת TXT; Tauri בנוסף ל-Electron — דווח
+
+- **G-06:** המשתמש אישר «מזג!» — main מכיל את המועמד; תג **`v1.0.0`** נוצר ונדחף על `bf55eea3`. (המיזוג בפועל נעשה ב-fast-forward לאורך העבודה, כמו D-187..D-194; התג מסמן את השחרור.)
+- **כפתור הורדת TXT (בקשת משתמש):** בשורת לחצני הייבוא בעורך, אחרי ייבוא Word, נוסף כפתור (סמל הורדה) שמוריד את **הטקסט כפי שהוא בעורך** — כולל כל התחיליות שנוספו בייבוא DOCX — כקובץ `book.txt` (UTF-8 עם BOM). נבדק בדפדפן: ההורדה מכילה `כותרת 1 - …`, 0 שגיאות.
+- **Tauri (בנוסף ל-Electron):** `desktop-tauri/` — `src-tauri` (Rust) עם פקודות `system_fonts`/`font_bytes`, סריקת `%WINDIR%\Fonts` + `%LOCALAPPDATA%\Microsoft\Windows\Fonts`, קריאת טבלת שמות (ttf-parser, כולל TTC), אותה טבלת החלפה דו-שלבית; `tauri.conf.json` (frontendDist `../desktop/app`, CSP ללא רשת, חלון 1440×960); `tauri-bridge.js` חושף `window.__toraDesktop`; `tools/build-tauri.js` בונה את ה-frontend בלי גופנים ומזריק את הגשר; workflow `tauri-build.yml`. **לא קומפל בסנדבוקס (אין Rust); הבנייה ב-workflow/אצל המשתמש.**
+- **פריסה `2026-12-13-d28`:** app `b090c580…`, worker `6436fefe…` (זהה ל-d27); build-info מצביע לקומיט הקוד `92b2c521`. פריסה ל-gh-pages ואימות חי בהמשך.
+
 ## 13.12.2026 — שלב 4 (מטריצה ייצוגית), שלב 6 (Windows) ו-G-01..G-04 — דווח
 
 - **שלב 4 — מטריצה ייצוגית:** מסמך «כל הסוגים» (כותרות 1–2, ניקוד, לועזית ומספרים, סוגריים, הערה) — **Node = Chrome**: `layoutHash=22a6c1f9…`, `modelHash=749d8ef1…`, 8 עמ׳, `cp=true`, 0 שגיאות Console; V-4 `not_embedded=[]`; V-5 `replacement_chars=0`, `glued=[]`; V-6 `empty-column pages 0`. **תמונות:** DOCX עם PNG — «1 תמונות שולבו», מסמן `#images/image1.png.25#`, 0 שגיאות. **ZIP הלוך-חזור ומטריצת הסוגים המלאה (JPG ברוחבים, טבלאות, הערות run-on, עוין) — לא הושלמו; פתוח.**
