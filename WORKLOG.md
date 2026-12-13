@@ -1,4 +1,11 @@
 # WORKLOG.md — יומן עבודה לפי שלב · Tora Book Typesetter Red
+## 13.12.2026 — Tauri: שגיאת «Runtime asset byte length differs» אצל המשתמש — דווח
+
+- **דיווח המשתמש:** «ניסתי לעמד בתוכנת Tauri (כמה גדלים של קבצי טקסט) ותמיד יש שגיאה (המופיע בשורת המצב): engine: Runtime asset byte length differs from its pinned size: harfbuzzjs/dist/harfbuzz.js».
+- **אבחון:** הפעלת הבדיקה בקוד — `production-typography-runtime.js:173` (`readBytes` + `EXPECTED_FILES`): כל 8 נכסי ה-runtime נטענים מ-`./assets/shaping-runtime/` יחסית ל-Worker, ואורכם חייב להיות זהה ביטית ל-pin (harfbuzz.js: 32099 בתים). אומת בריפו: **כל 8 הקבצים בדיוק בגדלים הנעוצים** (32099/444394/85257/1079/1112/37186/151361), וללא שינוי מאז ה-vendoring (`14614697`). Tauri מגיש קבצים לא-HTML כבתים-כבתים (תוקן בתיעוד Tauri v2.8) — אין מקור לעיוות בזמן ריצה.
+- **שורש הבעיה:** **המשתמש התקין את ה-artifact מ-12:31** (run `49109885358` על `1e0223ef`) — שנבנה **לפני** תיקוני 15:00 של הסשן הקודם (`80c9bb34` — ביטול `force-cache`, הודעה מפורטת; `1c057572` — בניית app/Worker מחדש לפני האריזה; `3a7b848f` — שימוש ב-d29 ולא ב-d27 הקשיח). הציטוט של המשתמש («engine: Runtime asset byte length differs…») הוא בפורמט **ההודעה הישן** (בלי expected/received/URL) — עדות נוספת שההתקנה שלו מקדימה את התיקונים. **אומת מול הקומיטים:** ב-`1e0223ef` (ההתקנה של המשתמש) — `cache: 'force-cache'` ב-`readBytes` (שורה 125); ב-`89b782ae` (הבנייה החדשה) — `cache: 'no-store'` + הודעה עם expected/received/URL. כלומר: ה-WebView החזיר עותק מטומפן/חלקי של `harfbuzz.js` בשל `force-cache`, ואורכו לא היה 32099 — זהו **הגורם האמיתי**, ותוקן עוד בסשן הקודם; ההתקנה של המשתמש פשוט קדמה לתיקון.
+- **בניות חדשות — הצלחה (89b782ae):** Tauri [run 49126377935](https://github.com/SUGINACH/Tora_Book_Typesetter_Red_Work_2/actions/runs/49126377935) — artifact `imudify-tauri-windows` 13.1MB; Electron [run 49126380618](https://github.com/SUGINACH/Tora_Book_Typesetter_Red_Work_2/actions/runs/49126380618) — artifact `imudify-windows` 280.7MB. ההתקנה הנדרשת: **רק ה-artifacts מ-13.12 15:19 ואילך** (על `89b782ae`).
+
 ## 13.12.2026 — G-06 מוזג/תויג; כפתור הורדת TXT; Tauri בנוסף ל-Electron — דווח
 
 - **G-06:** המשתמש אישר «מזג!» — main מכיל את המועמד; תג **`v1.0.0`** נוצר ונדחף על `bf55eea3`. (המיזוג בפועל נעשה ב-fast-forward לאורך העבודה, כמו D-187..D-194; התג מסמן את השחרור.)
