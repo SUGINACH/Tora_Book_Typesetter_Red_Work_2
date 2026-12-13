@@ -6,10 +6,15 @@ const path = require('path');
 const { execFileSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
-// 1) עץ האפליקציה המשותף (גם ל-Electron) — בלי assets/imud/fonts ובלי *.ttf/otf/ttc/woff*
+// 1) בנה מחדש את שני ה-bundles מקוד המקור הנוכחי לפני העתקת ה-frontend.
+//    בלי השלב הזה Tauri עלול לארוז app/Worker ישנים לצד נכסי shaping מעודכנים,
+//    וליצור חוסר התאמה בין גדלי/חתימות HarfBuzz המוצמדים לבין הקבצים שבחבילה.
+execFileSync(process.execPath, [path.join(ROOT, 'tools', 'build-worker-bundle.js')], { stdio: 'inherit' });
+
+// 2) עץ האפליקציה המשותף (גם ל-Electron) — בלי assets/imud/fonts ובלי *.ttf/otf/ttc/woff*
 execFileSync(process.execPath, [path.join(ROOT, 'tools', 'build-desktop.js')], { stdio: 'inherit' });
 
-// 2) גשר Tauri + הזרקה לפני הבאנדל
+// 3) גשר Tauri + הזרקה לפני הבאנדל
 const appDir = path.join(ROOT, 'desktop', 'app');
 fs.copyFileSync(path.join(ROOT, 'desktop-tauri', 'tauri-bridge.js'), path.join(appDir, 'tauri-bridge.js'));
 const idx = path.join(appDir, 'index.html');
