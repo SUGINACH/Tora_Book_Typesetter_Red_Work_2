@@ -5043,7 +5043,7 @@ const BINDINGS = [
     "panelKey": "ADVANCED",
     "labelHe": "פתיחת העורך (ריק / מסמך לדוגמה)",
     "type": "enum",
-    "def": "empty",
+    "def": "sample",
     "enum": [
       "empty",
       "sample"
