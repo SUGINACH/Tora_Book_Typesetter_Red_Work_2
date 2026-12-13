@@ -1,4 +1,12 @@
 # WORKLOG.md — יומן עבודה לפי שלב · Tora Book Typesetter Red
+## 13.12.2026 — Tauri: «byte length differs» שנית — **אומת: המרת LF→CRLF ב-checkout של Windows** — תוקן, נדחף, בנייה מחדש — דווח
+
+- **דיווח המשתמש (הודעת השגיאה החדשה, הפעם בפורמט המפורט):** «Runtime asset byte length differs from its pinned size: harfbuzzjs/dist/harfbuzz.js **(expected 32099, received 32101**, URL http://tauri.localhost/assets/shaping-runtime/harfbuzzjs/dist/harfbuzz.js)». ההתקנה החדשה (`89b782ae`) פועלת; הפורמט המפורט עשה את עבודתו.
+- **אבחון (מאומת מתמטית + שוחזר אמפירית):** 32101 = 32099 + 2; ל-`harfbuzz.js` בריפו בדיוק **2** שורות LF (0 CRLF). כלומר — **המרת LF→CRLF ב-checkout של Windows** (ברירת המחדל `core.autocrlf=true` ב-Git for Windows / ב-runner) הוסיפה ביית `\r` לכל שורה. שוחזר: `git clone -c core.autocrlf=true` מפיק `harfbuzz.js` בן 32101 בתים עם 2 זוגות CRLF. **הערכת האבחון הקודמת (force-cache) הייתה שגויה** — החבילה מ-12:31 הכילה כבר אז קבצים עם CRLF; ההודעה הישנה פשוט לא הציגה מספרים. נכסים נוספים נפגעים באותו checkout (index.mjs 85257→87624; package.json 1112→1164; unicode18-bidi-runtime.js 37186→38115; LICENSE 1079→1098); ה-wasm לא נפגע (מזוהה כבינארי).
+- **תיקון (קומיט `e5f9e1a7`):** (1) **`.gitattributes`** מצהיר על `red-build/ui/assets/shaping-runtime/**` כ-`binary` — העץ מוגש בתים-כבתים בכל checkout, בכל פלטפורמה. (2) **שער ב-`tools/build-desktop.js`** (רץ גם ב-Electron וגם ב-Tauri): לכל 7 הנכסים הנעוצים — גודל + SHA-256 מול `manifest.json`; קלט מעוות מפיל את הבנייה ברעש (exit 1) עם expected/received.
+- **אימות התיקון (כולו בסשן הזה):** clone טרייה עם `core.autocrlf=true` → **כל 7 הנכסים: בתים-כבתים (גודל+SHA-256) — התאמה מלאה**; שער הבנייה: קלט תקין → «shaping-runtime: all 7 pinned assets match bytes+sha256», exit 0; קלט מעוות CRLF → «PINNED RUNTIME ASSETS CORRUPTED… harfbuzz.js: expected 32099…, received 32101…», exit 1.
+- **בנייה מחדש:** הופעלו Tauri + Electron על `main`@`e5f9e1a7`. ההמתנה לסיום; יימסרו קישורי ה-artifacts. **ההתקנה הנדרשת: רק ה-artifacts שייבנו עכשיו (15:40+) — על `e5f9e1a7`.**
+
 ## 13.12.2026 — Tauri: שגיאת «Runtime asset byte length differs» אצל המשתמש — דווח
 
 - **דיווח המשתמש:** «ניסתי לעמד בתוכנת Tauri (כמה גדלים של קבצי טקסט) ותמיד יש שגיאה (המופיע בשורת המצב): engine: Runtime asset byte length differs from its pinned size: harfbuzzjs/dist/harfbuzz.js».
