@@ -1,4 +1,12 @@
 # WORKLOG.md — יומן עבודה לפי שלב · Tora Book Typesetter Red
+## 13.12.2026 — שלב 4 (מטריצה ייצוגית), שלב 6 (Windows) ו-G-01..G-04 — דווח
+
+- **שלב 4 — מטריצה ייצוגית:** מסמך «כל הסוגים» (כותרות 1–2, ניקוד, לועזית ומספרים, סוגריים, הערה) — **Node = Chrome**: `layoutHash=22a6c1f9…`, `modelHash=749d8ef1…`, 8 עמ׳, `cp=true`, 0 שגיאות Console; V-4 `not_embedded=[]`; V-5 `replacement_chars=0`, `glued=[]`; V-6 `empty-column pages 0`. **תמונות:** DOCX עם PNG — «1 תמונות שולבו», מסמן `#images/image1.png.25#`, 0 שגיאות. **ZIP הלוך-חזור ומטריצת הסוגים המלאה (JPG ברוחבים, טבלאות, הערות run-on, עוין) — לא הושלמו; פתוח.**
+- **שלב 6 — Windows/Electron:** `desktop/` — `main.js` (פרוטוקול `app://` עם MIME ל-WASM/JS, CSP בלי רשת, contextIsolation), `preload.js` (גשר contextBridge), `font-scanner.js` (סריקת `%WINDIR%\Fonts` ו-`%LOCALAPPDATA%\Microsoft\Windows\Fonts`, קריאת טבלת name כולל TTC, מטמון mtime), `font-replacements.json` (**שני מעברים לכל גופן: MS Word → Windows**, ניתנת לעריכה), `tools/build-desktop.js` (מעתיק את ה-UI בלי `assets/imud/fonts` ובלי שום `*.ttf/otf/ttc/woff*`; נכשל אם נשאר קובץ גופן), `electron-builder.yml` (NSIS + portable), workflow `windows-build.yml` (`workflow_dispatch` בלבד). **ההרצה בפועל ב-Windows לא בוצעה בסנדבוקס — פתוח ל-workflow/למשתמש.** גשר ההחלפה נוסף ל-`browser-entry.js` + `applyFontReplacements` ב-app-shell; בלי `__toraDesktop` הקוד אינו פעיל (V-3 זהה).
+- **G-01:** `red-build/package.json` → גרסה `1.0.0`; רישיון נשאר `UNLICENSED` (אין החלטת Q-N10). **G-02:** `RELEASE_NOTES.md` (1.0.0, עברית, בלי מונחי קוד) + `docs/USER_GUIDE_HE.md` — **ממתינים לקריאה/אישור המשתמש**.
+- **G-03 — מועמד:** `03f9bf6b` (קוד d27). **V-3 6/6 זהה**; **V-4** `not_embedded=[]` ב-3 הקורפוסים; **V-5** `replacement_chars=0`, `glued=[]`; **V-6** `empty-column pages 0`; **V-11** `missing_with_marks=5/446/474` — זהה לבסיס C-01 (פיצול Poppler על ניקוד GPOS, לא אובדן); **V-12** `reversed_examples=[]`, `glued_count=0`; **V-10** (תצוגה=PDF) לא הורץ בסבב זה. **G-04:** פריסת d27 (להלן).
+- **G-05/G-06:** **עוצרים לאישור כתוב של המשתמש** — קבלה על ספר אמיתי (המועמד: הקובץ «הקדמה - הוצאה - רשויות - תחומין - חצירות», 521 עמ׳) ומיזוג `v1.0.0` ל-main.
+
 ## 13.12.2026 — שלב 2: איזון שאריות — סולם, הגדרות וברירת מחדל (D-196) — דווח
 
 - **SHA לפני:** `989af903` · **אחרי:** `<pending>` (קומיט M2.2).
