@@ -15,6 +15,7 @@ const { createImudLibrary } = require('./imud-library');
 const { createSettingsPersistence } = require('./settings-persistence'); // **S6.1 (פער 2):** SRS §17.1
 const { BASE_CSS } = require('../engine/output/html-export');
 const { getDefaultSettings } = require('../engine/core/settings-registry'); // **C-09 / D-131:** ערכת השערים בעלייה
+const { DEMO_DOCUMENT } = require('./demo-document'); // מסמך ההדגמה הקבוע לעלייה
 
 /** **03.11(ג) תיקון קטסטרופת התצוגה:** הזרקת BASE_CSS — מקור הכללים של העמודים
  * (טורים/שורות/פסים/עיטורים/שערים) המשמש את הייצוא העצמאי — גם לתצוגה החיה.
@@ -316,7 +317,8 @@ function boot() {
     // **D-10 / X-20:** פתיחת העורך — empty (ברירת המחדל, כמו היום) או sample:
     // מסמך הבדיקה הקבוע נטען ומתעמד מיד בעלייה (פעולת מסמך מפורשת — נתיב F-06).
     if (String(app.getSettings()['editor-startup']) === 'sample' && !(app.getText() || '').trim()) {
-      app.onGenerateTestDocument('fixed');
+      app.onDocumentAction('open', DEMO_DOCUMENT);
+      app.status.setNotice(i18n.t('מסמך ההדגמה נטען. אפשר לערוך אותו או להחליפו במסמך משלך.'));
       return;
     }
     // עימוד מפורש רק אם כבר יש טקסט בעורך (עלייה עם מסמך שמור)
