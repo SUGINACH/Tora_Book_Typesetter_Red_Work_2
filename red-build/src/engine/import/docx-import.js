@@ -24,7 +24,7 @@
  */
 
 const { readZip, utf8Decode, zipErrorHe } = require('./zip-reader');
-const { parseXml } = require('./xml-lite');
+const { parseXml, parseXmlStream } = require('./xml-lite');
 
 /** מיפוי סגנונות Word → רמות כותרת של המנוע. */
 const HEADING_STYLE_RE = /^Heading([1-7])$/i;
@@ -317,24 +317,57 @@ function imageMarkerOf(img, ctx) {
   return { marker: `#${resourcePath}${suffix ? `.${suffix}` : ''}#` };
 }
 
+/** תגי document.xml שרק להם נדרשים מאפיינים בזרם הייבוא (חיסכון בקבצים ענקיים). */
+const DOCX_STREAM_ATTR_TAGS = new Set([
+  'w:pStyle', 'w:outlineLvl', 'w:footnoteReference', 'w:footnote',
+  'w:sectPr', 'w:pgSz', 'w:pgMar',
+  'w:drawing', 'w:pict', 'w:object',
+  'a:blip', 'wp:extent', 'a:ext', 'wp:anchor', 'wp:inline', 'wp:align',
+  'wp:wrapSquare', 'wp:wrapTight', 'wp:wrapThrough', 'wp:wrapTopAndBottom', 'wp:wrapNone',
+  'v:imagedata', 'v:fill', 'v:shape', 'v:rect', 'v:oval'
+]);
+
+/**
+ * **M1.1 (13.12):** רוחב-שימוש מה-sectPr הראשון בלי פענוח מלא של document.xml.
+ * סורק ממוקד: מוצא את תחילת ה-sectPr, קובע אם הוא סוגר-עצמו או מכיל ילדים,
+ * ומפענח רק את הקטע הקטן (אותה סמנטיקה כמו usableWidthPxOf על מסמך מלא).
+ * @param {string} docXml
+ * @returns {number|null}
+ */
+function usableWidthPxOfXml(docXml) {
+  const src = String(docXml || '');
+  const start = src.indexOf('<w:sectPr');
+  if (start < 0) return null;
+  const gt = src.indexOf('>', start);
+  if (gt < 0) return null;
+  let chunk;
+  if (src[gt - 1] === '/') {
+    chunk = src.slice(start, gt + 1);
+  } else {
+    const close = src.indexOf('</w:sectPr>', gt);
+    if (close < 0) return null;
+    chunk = src.slice(start, close + 11);
+  }
+  const res = parseXml(chunk);
+  if (res.error && res.error !== 'truncated') return null;
+  return usableWidthPxOf(res);
+}
+
 /**
  * המרה מלאה של document.xml + footnotes.xml לטקסט מנוע.
+ * **M1.1 (13.12 — ייבוא DOCX גדול):** document.xml מפוענח בזרם (parseXmlStream)
+ * ולא למערך אירועים; בכל רגע מאוחסן רק תת-העץ של הפסקה הנוכחית. לפני כן
+ * 45MB / ≈6.7M אירועים חרגו מ-MAX_EVENTS=200000 והקובץ נדחה בטעות «XML פגום».
  * @param {string} docXml, {string|null} fnXml
- * @param {object} [opts] — ייבוא תמונות: {rels:Map, media:Map, usablePx:number|null}.
+ * @param {object} [opts] — ייבוא תמונות: {rels:Map, media:Map, usablePx:number|null, styles:Map}.
  *   בלי opts — התנהגות היסטורית מילולית (אין פרסוס תמונות בכלל).
  * @returns {{ok:boolean, text:string, stats:object, assets:Array, error:string|null}}
  */
 function convert(docXml, fnXml, opts) {
-  const docRes = parseXml(docXml);
-  if (docRes.error && docRes.error !== 'truncated') return { ok: false, text: '', stats: {}, assets: [], error: `docxml:${docRes.error}` };
-  // **S6.0 (R9 — קיטוע שקט):** XML קטוע התקבל בעבר כהצלחה עם ספר קצר
-  // יותר בלי אזהרה. כעת הקיטוע מדווח במפורש ב-stats.warnings (הפריטים
-  // שאחרי נקודת הקטיעה אבדו).
-  const warnings = docRes.error === 'truncated' ? ['docxml:truncated'] : [];
-
   // 0) בדיקת מבנה WordML: חייב להיות אלמנט w:body (או לפחות w:p) — אחרת אינו מסמך
   //     וורד תקין (קלט XML לא מסמך ⇒ דחייה «XML פגום», לא טעינה שקטה של מסמך ריק).
-  if (!docRes.events.some(e => e.type === 'start' && (e.tag === 'w:body' || e.tag === 'w:p'))) {
+  //     בדיקת הקדם-זולה לפני פענוח ההערות — שומרת את סדר הדחיות ההיסטורי.
+  if (!/<w:(?:body|p)[\s/>]/.test(docXml)) {
     return { ok: false, text: '', stats: {}, assets: [], error: 'not-wordml' };
   }
 
@@ -351,81 +384,135 @@ function convert(docXml, fnXml, opts) {
     }
     : null;
 
-  // 1) מפתח הערות: id → טקסט
+  // 1) מפתח הערות: id → טקסט (footnotes.xml קטן — פענוח מערך רגיל)
   const fnMap = new Map(); // id → text
   let fnStats = 0;
   if (fnXml) {
     const fnRes = parseXml(fnXml);
     if (fnRes.error && fnRes.error !== 'truncated') return { ok: false, text: '', stats: {}, assets: [], error: `footnotes:${fnRes.error}` };
-    const evs = fnRes.events;
-    for (let i = 0; i < evs.length; i++) {
-      const ev = evs[i];
+    const fevs = fnRes.events;
+    for (let i = 0; i < fevs.length; i++) {
+      const ev = fevs[i];
       if (ev.type === 'start' && ev.tag === 'w:footnote' && ev.attrs && ev.attrs['w:id'] != null) {
         const id = String(ev.attrs['w:id']);
         if (id !== '0' && id !== '-1') { // 0/-1 = separator/continuation (מוסתרים)
           if (imgCtx) {
             // תמונות בתוך הערות וורד — נספרות ומדווחות (אין הטמעה בגוף ההערה; לא השלכה שקטה)
-            const fnEnd = endIndexOf(evs, i, 'w:footnote', ev.depth);
+            const fnEnd = endIndexOf(fevs, i, 'w:footnote', ev.depth);
             for (let k = i + 1; k < fnEnd; k++) {
-              if (evs[k].type === 'start' && (evs[k].tag === 'w:drawing' || evs[k].tag === 'w:pict' || evs[k].tag === 'w:object')) {
+              if (fevs[k].type === 'start' && (fevs[k].tag === 'w:drawing' || fevs[k].tag === 'w:pict' || fevs[k].tag === 'w:object')) {
                 imgCtx.imageStats.footnoteImages++;
                 break;
               }
             }
           }
-          const { text } = collectFootnoteText(evs, i);
+          const { text } = collectFootnoteText(fevs, i);
           fnMap.set(id, text); fnStats++;
         }
       }
     }
   }
 
-  // 2) המרת הפסקאות — הערות וורד מוכנסות **במקום ההפניה** (בסדר הופעתן): footnotes→[...]
+  // 2) המרת הפסקאות בזרם — הערות וורד מוכנסות **במקום ההפניה** (בסדר הופעתן):
+  //    footnotes→[...]. בכל רגע מאוחסן רק תת-העץ של הפסקה העליונה הנוכחית
+  //    (ופסקאות מקוננות מעובדות ממנו, כמו במערך המלא ההיסטורי).
   const lines = [];
   let headings = 0, paragraphs = 0, footnotes = 0, skipped = 0, tooDeep = 0;
   const styleMap = opts && opts.styles instanceof Map ? opts.styles : new Map();
-  const evs = docRes.events;
-  for (let i = 0; i < evs.length; i++) {
-    const ev = evs[i];
-    if (ev.type !== 'start' || ev.tag !== 'w:p') continue;
-    const paraEnd = paraEndIndex(evs, i);
-    const { styleVal, outlineLvl, seq } = paraParts(evs, i, paraEnd, !!imgCtx);
-    // **F-01 / C-7:** מזהה הסגנון, שמו ורמת המתאר (styles.xml) — גם בוורד בעברית
-    let lvl = headingLevelForPara(styleVal, outlineLvl, styleMap);
-    if (lvl === 'too-deep') { tooDeep++; lvl = null; }
-    // בניית השורה: רצף מסודר של טקסט, הפניות ותמונות — ההערה/התמונה נכנסת במקומה (לא בסוף)
-    let flat = '';
-    const refIds = [];
-    for (const item of seq) {
-      if (item.kind === 'text') { flat += item.text; continue; }
-      if (item.kind === 'image') {
-        if (!imgCtx) continue; // בלי opts — התנהגות היסטורית (טקסט בלבד)
-        const { marker } = imageMarkerOf(item, imgCtx);
-        if (marker) {
-          const needsSpace = flat.length > 0 && !/\s$/.test(flat);
-          flat += `${needsSpace ? ' ' : ''}${marker}`;
+  let seenWordMl = false;
+  let buffer = null;        // אירועי תת-העץ של הפסקה העליונה הפתוחה
+  const pStack = [];        // עומקי w:p פתוחים
+
+  function processParagraphBuffer() {
+    if (!buffer) return;
+    const evs = buffer;
+    buffer = null;
+    for (let i = 0; i < evs.length; i++) {
+      const ev = evs[i];
+      if (ev.type !== 'start' || ev.tag !== 'w:p') continue;
+      const paraEnd = paraEndIndex(evs, i);
+      const { styleVal, outlineLvl, seq } = paraParts(evs, i, paraEnd, !!imgCtx);
+      // **F-01 / C-7:** מזהה הסגנון, שמו ורמת המתאר (styles.xml) — גם בוורד בעברית
+      let lvl = headingLevelForPara(styleVal, outlineLvl, styleMap);
+      if (lvl === 'too-deep') { tooDeep++; lvl = null; }
+      // בניית השורה: רצף מסודר של טקסט, הפניות ותמונות — ההערה/התמונה נכנסת במקומה (לא בסוף)
+      let flat = '';
+      const refIds = [];
+      for (const item of seq) {
+        if (item.kind === 'text') { flat += item.text; continue; }
+        if (item.kind === 'image') {
+          if (!imgCtx) continue; // בלי opts — התנהגות היסטורית (טקסט בלבד)
+          const { marker } = imageMarkerOf(item, imgCtx);
+          if (marker) {
+            const needsSpace = flat.length > 0 && !/\s$/.test(flat);
+            flat += `${needsSpace ? ' ' : ''}${marker}`;
+          }
+          continue;
         }
-        continue;
+        refIds.push(item.id);
+        const noteText = item.id != null && fnMap.has(item.id) ? fnMap.get(item.id) : '';
+        if (noteText) {
+          footnotes++;
+          const needsSpace = flat.length > 0 && !/\s$/.test(flat); // רווח לפני הסוגריים אם אין
+          flat += `${needsSpace ? ' ' : ''}[${noteText}]`;
+        }
       }
-      refIds.push(item.id);
-      const noteText = item.id != null && fnMap.has(item.id) ? fnMap.get(item.id) : '';
-      if (noteText) {
-        footnotes++;
-        const needsSpace = flat.length > 0 && !/\s$/.test(flat); // רווח לפני הסוגריים אם אין
-        flat += `${needsSpace ? ' ' : ''}[${noteText}]`;
+      flat = flat.replace(/\u00A0/g, ' ').trim();
+      if (!flat && !refIds.length) { skipped++; continue; } // פסקה ריקה — מוסתרת (לא תוכן)
+      let line = flat;
+      if (lvl != null) {
+        headings++;
+        line = `כותרת ${lvl} - ${flat}`;
+      } else {
+        paragraphs++;
       }
+      lines.push(line);
     }
-    flat = flat.replace(/\u00A0/g, ' ').trim();
-    if (!flat && !refIds.length) { skipped++; continue; } // פסקה ריקה — מוסתרת (לא תוכן)
-    let line = flat;
-    if (lvl != null) {
-      headings++;
-      line = `כותרת ${lvl} - ${flat}`;
-    } else {
-      paragraphs++;
-    }
-    lines.push(line);
   }
+
+  const stream = parseXmlStream(docXml, (type, tag, attrs, depth, text) => {
+    if (type === 'start') {
+      if (!seenWordMl && (tag === 'w:body' || tag === 'w:p')) seenWordMl = true;
+      if (tag === 'w:p') {
+        pStack.push(depth);
+        if (pStack.length === 1) buffer = [];
+      }
+      if (buffer) buffer.push({ type, tag, attrs, depth });
+      return true;
+    }
+    if (type === 'end') {
+      if (buffer) buffer.push({ type, tag, attrs: null, depth });
+      if (tag === 'w:p' && pStack.length) {
+        if (pStack[pStack.length - 1] === depth) {
+          pStack.pop();
+          if (pStack.length === 0) processParagraphBuffer();
+        } else {
+          // סגירה לא מזווגת — סוגר עד ההתאמה במחסנית (אירועי ה-end כבר סונתזו)
+          const idx = pStack.lastIndexOf(depth);
+          if (idx >= 0) {
+            pStack.length = idx;
+            if (pStack.length === 0) processParagraphBuffer();
+          }
+        }
+      }
+      return true;
+    }
+    // text
+    if (buffer) buffer.push({ type: 'text', tag: null, attrs: null, depth, text });
+    return true;
+  }, { attrTags: DOCX_STREAM_ATTR_TAGS });
+
+  if (!seenWordMl) {
+    return { ok: false, text: '', stats: {}, assets: [], error: 'not-wordml' };
+  }
+  if (stream.error && stream.error !== 'truncated') {
+    return { ok: false, text: '', stats: {}, assets: [], error: `docxml:${stream.error}` };
+  }
+  // **S6.0 (R9 — קיטוע שקט):** XML קטוע התקבל בעבר כהצלחה עם ספר קצר
+  // יותר בלי אזהרה. כעת הקיטוע מדווח במפורש ב-stats.warnings (הפריטים
+  // שאחרי נקודת הקיטוע אבדו).
+  const warnings = stream.error === 'truncated' ? ['docxml:truncated'] : [];
+
   const stats = { headings, paragraphs, footnotes, skipped, footnoteDefs: fnStats, warnings, headingsTooDeep: tooDeep };
   if (imgCtx) stats.images = imgCtx.imageStats;
   return {
@@ -574,12 +661,10 @@ function importDocx(bytes, fileName) {
     }
   }
   const docXml = utf8Decode(doc.data);
+  // **M1.1 (13.12):** רוחב-שימוש מה-sectPr הראשון בסריקה ממוקדת — בלי פענוח
+  // מלא נוסף של document.xml (פענוח כפול של 45MB היה בזבוז זיכרון/זמן מיותר).
   const usablePx = (() => {
-    try {
-      const pre = parseXml(docXml);
-      if (pre.error && pre.error !== 'truncated') return null;
-      return usableWidthPxOf(pre);
-    } catch (e) { return null; }
+    try { return usableWidthPxOfXml(docXml); } catch (e) { return null; }
   })();
   // **F-01 / C-7:** מפת הסגנונות (styleId → שם/רמת מתאר) — מיפוי כותרות גם בוורד בעברית
   const stylesEntry = zip.entries.find(e => e.name === 'word/styles.xml');
