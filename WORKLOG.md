@@ -1,4 +1,14 @@
 # WORKLOG.md — יומן עבודה לפי שלב · Tora Book Typesetter Red
+## 13.12.2026 — המשך מסירה: סנכרון ענף, תוצרי Windows, ותיקון היקף ביקורת ההגדרות — דווח
+
+- **HEAD:** `92ef4f39a3c6bdc0bbb4c619b0055e23509fd9bc`; ענף הביצוע `fix/pdf-header-baseline-20261127` סונכרן ל־main ב־fast-forward בלבד. אין force-push.
+- **Tauri/Electron:** Tauri run [49133429821](https://github.com/SUGINACH/Tora_Book_Typesetter_Red_Work_2/actions/runs/49133429821), artifact `16684013888`, 13,748,603 bytes; Electron run [49133431917](https://github.com/SUGINACH/Tora_Book_Typesetter_Red_Work_2/actions/runs/49133431917), artifact `16684725252`, 294,312,328 bytes. שני ה־runs הצליחו על `e5f9e1a7`. ZIP נפתחו ונבדקו מבנית; המתקינים חולצו ו־SHA-256 שלהם נרשם.
+- **בדיקת התקנה:** לא בוצעה התקנה/הרצה של EXE/MSI. הוכחו בנייה ב־Windows ותקינות ZIP, לא שימוש בפועל. המשתמש דיווח ששגיאת המנוע תוקנה; אין כאן אימות עצמאי במחשב המשתמש.
+- **תיעוד:** נמצאה ערכת ZIP קודמת עם ארבעה צילומי ממשק אמיתיים ומסמך עומס בן 73 כותרות. התמונות אינן הוכחת פלט; בחלקן התצוגה ריקה. נוצרה ערכת תיעוד מעודכנת מקומית, בנפרד מחבילת המתקינים.
+- **הגדרות:** רישום 353; UI bindings/help/EN ‏334; 19 פנימיים. E-05 ההיסטורי מדד 347; שש הגדרות D-196 נוספו לאחריו ולא נמדדו. אודיט ההגדרות ו־E-05-TAB עודכנו ל־347/353.
+- **לא בוצעו:** בדיקת browser חיה, very_long, PDF חדש, ניתוח PDF ב־Python, 73 תרחישים בפועל או סוויטות אוטומטיות.
+- **Pages/tag:** gh-pages נשאר d29; תג `v1.0.0` עדיין מצביע ל־`bf55eea3`; לא שונה.
+
 ## 13.12.2026 — Tauri: «byte length differs» שנית — **אומת: המרת LF→CRLF ב-checkout של Windows** — תוקן, נדחף, בנייה מחדש — דווח
 
 - **דיווח המשתמש (הודעת השגיאה החדשה, הפעם בפורמט המפורט):** «Runtime asset byte length differs from its pinned size: harfbuzzjs/dist/harfbuzz.js **(expected 32099, received 32101**, URL http://tauri.localhost/assets/shaping-runtime/harfbuzzjs/dist/harfbuzz.js)». ההתקנה החדשה (`89b782ae`) פועלת; הפורמט המפורט עשה את עבודתו.
