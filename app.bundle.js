@@ -621,7 +621,7 @@ function boot() {
   const mount = document.getElementById('app');
   if (!mount) return;
   injectPageBaseCss();
-  const ASSET_VERSION = '2026-12-13-d27'; // cache-busting: מנע גרסה מיושנת מהמטמון אחרי פריסה
+  const ASSET_VERSION = '2026-12-13-d28'; // cache-busting: מנע גרסה מיושנת מהמטמון אחרי פריסה
   // **S5.2:** התעבורה מקבלת מפעל () => new Worker(url) במקום מופע קיים —
   // cancel/קריסה (terminate) נטרלו בעבר את המנוע לצמיתות; עכשיו הפוסט הבא
   // בונה מופע חדש מאותו URL (כולל ?v=). בלי זה כל בקשה אחרי ביטול הוחברה
@@ -682,6 +682,8 @@ function boot() {
     imudLibrary: imud,
     onRequestTxtImport: () => pickFile('.txt,text/plain', (text) => app.onDocumentAction('import-txt', text)),
     onRequestDocxImport: () => pickBinaryFile('.docx', (bytes, name) => app.importDocxFile(bytes, name)), // **S11**
+    // **M6.1 (13.12):** הורדת הטקסט כפי שהוא בעורך (כולל תחיליות ייבוא Word) כקובץ TXT.
+    onDownloadText: () => downloadText('book.txt', '\uFEFF' + app.getText(), 'text/plain;charset=utf-8'),
     // **29.11 (השלמת D-121 — §7.4.1):** פתיחת פרויקט ZIP — חבילה מלאה כולל
     // תמונות המסמך; הפענוח ב-Worker, ההחלה ב-app-shell.
     onRequestProjectImport: () => pickBinaryFile('.zip,application/zip', (bytes, name) => app.openProjectZipFile(bytes, name)),
@@ -1379,6 +1381,8 @@ const EN = {
   'יוצאה חבילת פרויקט ZIP (מסמך+הגדרות+הרחבות+ערכה).': 'A project ZIP bundle was exported (document+settings+extensions+set).',
   'יוצאה חבילת פרויקט ZIP (מסמך+הגדרות+הרחבות+ערכה+{docAssets.length} תמונות).': 'A project ZIP bundle was exported (document+settings+extensions+set+{docAssets.length} images).',
   'ייבוא DOCX: כותרות וורד → כותרות המנוע; הערות וורד → הערות סוגריים; פסקאות → טקסט': 'DOCX import: Word headings → engine headings; Word notes → bracket notes; paragraphs → text',
+  'הורד את הטקסט כקובץ TXT — הטקסט כפי שהוא בעורך, כולל התחיליות שנוספו בייבוא Word': 'Download the text as a TXT file — exactly as in the editor, including the prefixes added by Word import',
+  'הורדת הטקסט כקובץ TXT': 'Download text as TXT',
   'ייבוא JSON נכשל: {msg}': 'JSON import failed: {msg}',
   'ייבוא TXT — פתיחת קובץ טקסט לעורך': 'TXT import — open a text file into the editor',
   'ייבוא הקובץ נכשל: שגיאה פנימית ({err}). המסמך הנוכחי לא שונה.': 'Importing the file failed: internal error ({err}). The current document was not changed.',
@@ -2372,6 +2376,7 @@ function createApp(doc, opts = {}) {
     onDocumentAction: (action, payload) => onDocumentAction(action, payload),
     onImportTxt: () => opts.onRequestTxtImport && opts.onRequestTxtImport(),
     onImportDocx: () => opts.onRequestDocxImport && opts.onRequestDocxImport(),
+    onDownloadTxt: () => opts.onDownloadText && opts.onDownloadText(),
     onClearDocument: () => onDocumentAction('clear', ''),
     onCaretMove: (charIndex) => onCaretMove(charIndex),
     onJumpToPage: (pageIndex) => { switchTab('preview'); preview.scrollToPage(pageIndex); },
@@ -7188,6 +7193,14 @@ function buildEditorTab(doc, opts) {
   btnDocx.setAttribute('aria-label', i18n.t('ייבוא מסמך וורד'));
   btnDocx.title = i18n.t('ייבוא DOCX: כותרות וורד → כותרות המנוע; הערות וורד → הערות סוגריים; פסקאות → טקסט');
   btnDocx.addEventListener('click', () => opts.onImportDocx && opts.onImportDocx()); // **S11:** נפתח — המנוע נבנה
+  // **M6.1 (13.12 — בקשת משתמש):** הורדת הטקסט כקובץ TXT — הטקסט כפי שהוא
+  // בעורך, כולל כל התחיליות שנוספו בייבוא Word (כותרת N, הערות סוגריים וכו').
+  const btnDownloadTxt = doc.createElement('button');
+  btnDownloadTxt.type = 'button'; btnDownloadTxt.className = 'btn btn--icon';
+  btnDownloadTxt.appendChild(createUiIcon(doc, 'exportAll', 16));
+  btnDownloadTxt.title = i18n.t('הורד את הטקסט כקובץ TXT — הטקסט כפי שהוא בעורך, כולל התחיליות שנוספו בייבוא Word');
+  btnDownloadTxt.setAttribute('aria-label', i18n.t('הורדת הטקסט כקובץ TXT'));
+  btnDownloadTxt.addEventListener('click', () => opts.onDownloadTxt && opts.onDownloadTxt());
   // **D-121 (הכרעה #5 — יכולת הוספת תמונות למסמך):** כפתור בחירת תמונה
   // (PNG/JPG/JPEG). F-06: הכפתור קורא ל-callback בלבד; הלוגיקה — קריאת
   // הבתים, נתיב בטוח, רישום נכס והזרקת התחביר `#images/<name>.c50#` — ב-app-shell.
@@ -7218,7 +7231,7 @@ function buildEditorTab(doc, opts) {
   btnClear.title = i18n.t('נקה — ניקוי העורך');
   btnClear.setAttribute('aria-label', i18n.t('ניקוי העורך'));
   btnClear.addEventListener('click', () => opts.onClearDocument && opts.onClearDocument());
-  bar.appendChild(btnTxt); bar.appendChild(btnDocx); bar.appendChild(btnImg); bar.appendChild(btnProj); bar.appendChild(btnClear);
+  bar.appendChild(btnTxt); bar.appendChild(btnDocx); bar.appendChild(btnDownloadTxt); bar.appendChild(btnImg); bar.appendChild(btnProj); bar.appendChild(btnClear);
   root.appendChild(bar);
 
   // ---- מונים (תווים/מילים/שורות/פסקאות) — חי ----
@@ -7404,7 +7417,7 @@ function buildEditorTab(doc, opts) {
   }
 
   setText('');
-  return { root, setText, getText, setPageBreaks, updateCounters, setCaret, insertAtCursor, refreshBreakOverlay: scheduleOverlayRender, textarea: area, docxButton: btnDocx }; // **D-186:** generateFixed/RandomButton הוסרו עם סרגל מסמכי הבדיקה
+  return { root, setText, getText, setPageBreaks, updateCounters, setCaret, insertAtCursor, refreshBreakOverlay: scheduleOverlayRender, textarea: area, docxButton: btnDocx, downloadTxtButton: btnDownloadTxt }; // **D-186:** generateFixed/RandomButton הוסרו עם סרגל מסמכי הבדיקה
 }
 
 module.exports = { buildEditorTab };

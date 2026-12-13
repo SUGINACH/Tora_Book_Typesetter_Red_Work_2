@@ -1,13 +1,13 @@
 {
   "profile": "unified",
   "branch": "fix/pdf-header-baseline-20261127",
-  "commit": "03f9bf6b91b08d78b595c9465dffdc03937b9ff8",
-  "builtAt": "2026-12-13T10:50:32Z",
+  "commit": "92b2c5217b1039cc1a29c7faf0ac7e8c0efcd659",
+  "builtAt": "2026-12-13T12:16:27Z",
   "mode": "manual-deploy-no-workflows",
-  "assetVersion": "2026-12-13-d27",
+  "assetVersion": "2026-12-13-d28",
   "bundleSha": {
-    "app": "2275a004595890c316a91828a2805bd91a0202f17e17ba5cabf2772bc0b7a4e3",
+    "app": "b090c5801bcafd5c298515f5af39caeb2a451709b14cf73859a9aa8b39e60f44",
     "worker": "6436fefe90dd97ead4db7e14dcc63bf424c49f4f1f56dcc42c7c0b84a36b7133"
   },
-  "note": "2026-12-13-d27: M2 residual balancing (6 settings, default tighten-then-loosen, V-3 6/6 identical); M6 Windows/Electron shell + system font scanner + two-pass replacement table; version 1.0.0; 353 settings with help/EN. V-3 6/6 identical to D-174."
+  "note": "2026-12-13-d28: TXT download button in the editor import row (downloads the editor text with all prefixes); Tauri Windows target added alongside Electron; version 1.0.0 tagged. V-3 6/6 identical to D-174."
 }
