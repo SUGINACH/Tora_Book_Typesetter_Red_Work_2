@@ -25,6 +25,7 @@ const { PT_CLASS, bgRgba, fontStack } = require('./line-font'); // **W-2 (שאר
 // **TYP-SHAPING-01 שלב G (29.11):** מקור מתארי הגליף לציור GID נאמן ב-DOM/HTML
 // (רינדר מתווי-גליף — הדפדפן אינו מעצב עוד את ה-Unicode של מילים מעוצבות).
 const { outlineSourceFor } = require('../typography/glyph-outlines');
+const { paintOrderForSegment } = require('../typography/glyph-paint-order'); // **M1.3 (BIDI-NUMPREFIX-01)**
 
 const PT_TO_PX = 96 / 72;
 const px2 = (v) => Math.round(v * 100) / 100;
@@ -269,7 +270,9 @@ function appendShapedWord(span, wd, ml, doc, sctx) {
     // **C-01 (תיקון שורש תצוגה=ייצוא):** HarfBuzz פולט את גליפי ריצת RTL כבר בסדר
     // חזותי (שמאל→ימין, כולל סימני ניקוד לפני האות המארחת שלהם). היפוך חוזר הפך
     // את האותיות גם ב-SVG של התצוגה החיה וגם ב-PDF.
-    const glyphsPaint = seg.g;
+    // **M1.3 (BIDI-NUMPREFIX-01):** סדר ציור חזותי למילה עם ריצת מספרים בסוף —
+    // החלפת בלוקים ברמת הציור בלבד; המודל ו-modelSha אינם משתנים.
+    const glyphsPaint = paintOrderForSegment(seg, wd.text);
     let flowPx = seg.o;
     for (const g of glyphsPaint) {
       const gid = g[0];

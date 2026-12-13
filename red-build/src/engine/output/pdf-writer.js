@@ -20,6 +20,8 @@
 
 const PX_TO_PT = 72 / 96;
 const MM_TO_PT = 72 / 25.4;
+// **M1.3 (BIDI-NUMPREFIX-01):** סדר ציור חזותי משותף ל-DOM ול-PDF (בלי שינוי מודל)
+const { paintOrderForSegment } = require('../typography/glyph-paint-order');
 
 /** כתיבת מסמך PDF — אוסף אובייקטים ומרכיב xref מדויק. */
 class PdfBuilder {
@@ -486,7 +488,7 @@ function writePdf(opts) {
      * סדר ציור: שמאל→ימין לפי הסדר החזותי שנקבע בשלב E (UAX#9 L2) ופלט
      * HarfBuzz (שכבר פולט סדר חזותי שמאל→ימין בריצת RTL — בלי היפוך נוסף).
      * מיקום פר-גליף אבסולוטי דרך התקנות TJ/Ts — אין סחיפה של עיגולים. */
-    const emitShapedWord = (sg, lnShapedFonts, xPx, yPx, color, bold) => {
+    const emitShapedWord = (sg, lnShapedFonts, xPx, yPx, color, bold, wordText) => {
       // **C-01 (TXT-LAYER-01 — תיקון שורש):**
       // 1. HarfBuzz פולט את גליפי ריצת RTL כבר בסדר חזותי (שמאל→ימין) — אסור להפוך
       //    את seg.g (ההיפוך הכפול הפך גם את הדיו וגם את שכבת הטקסט).
@@ -514,8 +516,11 @@ function writePdf(opts) {
           throw err;
         }
         const f = entry.font;
+        // **M1.3 (BIDI-NUMPREFIX-01):** אותו סדר ציור חזותי כמו ב-DOM — החלפת
+        // הבלוקים בציור בלבד; המודל ו-modelSha אינם משתנים (תצוגה = PDF).
+        const paintGlyphs = paintOrderForSegment(seg, wordText != null ? wordText : sg.t);
         let totalUnits = 0;
-        for (const g of seg.g) totalUnits += g[2];
+        for (const g of paintGlyphs) totalUnits += g[2];
         if (!(totalUnits > 0) || !(seg.w > 0)) continue; // פרוסה של תווי-בקרה — אפס דיו
         const scale = seg.w / totalUnits;             // px ליחידת גופן (מהמודל)
         const sizePtOut = Math.round(scale * fnt.unitsPerEm * PX_TO_PT * 10000) / 10000;
@@ -528,7 +533,7 @@ function writePdf(opts) {
         const flushTj = () => {
           if (tj.length) { ops.push(`[${tj.join(' ')}] TJ`); tj.length = 0; }
         };
-        for (const g of seg.g) {
+        for (const g of paintGlyphs) {
           const gid = g[0];
           const axUnits = g[2];
           const dxUnits = g[4];
@@ -575,7 +580,7 @@ function writePdf(opts) {
       // CID=GID של תת-הגופן), התקדמויות/היסטים מה-shaping, ActualText
       // לנאמנות החילוץ. אין פילבק שקט: גופן מעוצב חסר = שגיאה מקודדת.
       if (sg && sg.v === 1 && Array.isArray(sg.segs) && sg.segs.length && Array.isArray(lnShapedFonts)) {
-        emitShapedWord(sg, lnShapedFonts, xPx, yPx, color, bold);
+        emitShapedWord(sg, lnShapedFonts, xPx, yPx, color, bold, text);
         return;
       }
       // **S4.15:** מילת-חלון בגופן המשני (FrankReal-Bold) — כמו המקור;
