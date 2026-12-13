@@ -845,14 +845,14 @@ function planPages(blocks, settings, eventLog, ledger = new Ledger(), env = {}) 
   // הפער בפתיחת בלוק — חוזה ה-PagePlan — אינה נעלמת); היתרה מריווח השורות.
   const CHAPTER_END_GAP_MIN_SCALE_COMPLEMENT = 0.5;
   const hasNoteAnchor = (ln) => Boolean(ln && (ln.words || []).some(w => String(w).includes(MARK_TAG)));
-  function chapterEndPullBack(prev, body) {
+  function chapterEndPullBack(prev, body, tightenMin = CHAPTER_END_TIGHTEN_MIN) {
     const s0 = tailStartOf(prev.columns[0]), s1 = tailStartOf(prev.columns[1]);
     const pre0 = prev.columns[0].slice(0, s0), pre1 = prev.columns[1].slice(0, s1);
     const t0 = prev.columns[0].slice(s0), t1 = prev.columns[1].slice(s1);
     const preMax = Math.max(planningUsedHeight(pre0), planningUsedHeight(pre1));
     const capT = colCapacity(prev.template, prev) - preMax;
     if (!(capT > 0)) return null;
-    const best = optimalSplit([t0, [...t1, ...body]], { cap: capT / CHAPTER_END_TIGHTEN_MIN });
+    const best = optimalSplit([t0, [...t1, ...body]], { cap: capT / tightenMin });
     if (!best || !best.clean) return null;
     const seq = [...t0, ...t1, ...body];
     const tighten = (col) => {
@@ -862,10 +862,10 @@ function planPages(blocks, settings, eventLog, ledger = new Ledger(), env = {}) 
       const nat = R + G;
       const need = nat - capT;
       if (need <= CM.CAPACITY_EPS) return { lines, gapScale: 1, factor: 1, need: 0 };
-      if (need > nat * (1 - CHAPTER_END_TIGHTEN_MIN) + 1e-6) return null;
+      if (need > nat * (1 - tightenMin) + 1e-6) return null;
       const gapTake = Math.min(need, G * CHAPTER_END_GAP_MIN_SCALE_COMPLEMENT);
       const factor = R > 0 ? (R - (need - gapTake)) / R : 1;
-      if (factor < CHAPTER_END_TIGHTEN_MIN - 1e-9) return null;
+      if (factor < tightenMin - 1e-9) return null;
       return { lines, gapScale: G > 0 ? (G - gapTake) / G : 1, factor, need };
     };
     const A = tighten(seq.slice(0, best.k)), B = tighten(seq.slice(best.k));
@@ -1130,8 +1130,8 @@ function planPages(blocks, settings, eventLog, ledger = new Ledger(), env = {}) 
     return expanded;
   }
 
-  function chapterEndPushForward(prev, body) {
-    const minNeed = Math.max(1, 4 - body.length);
+  function chapterEndPushForward(prev, body, spreadMax = CHAPTER_END_SPREAD_MAX, minLines = 4) {
+    const minNeed = Math.max(1, minLines - body.length);
     const lastCol = prev.columns[1].length ? 1 : 0;
     const col = prev.columns[lastCol];
     const ts = tailStartOf(col);
@@ -1256,7 +1256,7 @@ function planPages(blocks, settings, eventLog, ledger = new Ledger(), env = {}) 
       const tail = cc.slice(ts2);
       let R = 0, G = 0;
       for (const ln of tail) { R += ln.heightPx || 0; G += ln.gapBeforePx || 0; }
-      const f = R > 0 ? Math.min(CHAPTER_END_SPREAD_MAX, (capPrev - preH - G) / R) : 1;
+      const f = R > 0 ? Math.min(spreadMax, (capPrev - preH - G) / R) : 1;
       factors.push(Number(f.toFixed(4)));
       if (f > 1 + 1e-4) prev.columns[c] = cc.slice(0, ts2).concat(tail.map((ln) => ({ ...ln, aqStretch: f })));
     }
@@ -1276,27 +1276,74 @@ function planPages(blocks, settings, eventLog, ledger = new Ledger(), env = {}) 
     const prev = pages[pages.length - 1];
     if (!prev || !prev.columns || prev.columns.length !== 2) return;
     const body = [...cur.columns[0], ...cur.columns[1]];
-    if (!body.length || body.length >= 4) return;
+    if (!body.length) return;
+    // **M2 (13.12 — D-196, איזון שאריות):** סולם אחד — זיהוי → הידוק → הרחבה →
+    // איזון במקום → אבחון מוצהר. 'off' שומר בדיוק את ההתנהגות הקודמת (הידוק
+    // ואז דחיפה, מינימום 4 שורות, ספי 0.95/1.05) — V-3 זהה בקומיט הראשון.
+    const mode = settings['residual-balance-mode'] || 'off';
+    const minLines = Number(settings['residual-min-lines']);
+    const maxTighten = Number(settings['residual-max-tighten']);
+    const maxStretch = Number(settings['residual-max-stretch']);
+    const minLinesEff = Number.isFinite(minLines) && minLines >= 2 && minLines <= 8 ? minLines : 4;
+    const tightenEff = Number.isFinite(maxTighten) && maxTighten >= 0.9 && maxTighten <= 1 ? maxTighten : CHAPTER_END_TIGHTEN_MIN;
+    const stretchEff = Number.isFinite(maxStretch) && maxStretch >= 1 && maxStretch <= 1.08 ? maxStretch : CHAPTER_END_SPREAD_MAX;
+    const isBand = /-band$/.test(String(at));
+    const scopeOn = isBand
+      ? settings['residual-scope-before-band'] !== false
+      : settings['residual-scope-chapter-end'] !== false;
+    if (mode !== 'off' && !scopeOn) return;
+    if (body.length >= (mode === 'off' ? 4 : minLinesEff)) return;
     if (cur.spanning || (cur.sideNotes && cur.sideNotes.length) || (cur.headingsOnPage && cur.headingsOnPage.length)) return;
     if (body.some(ln => isBandRec(ln) || ln.kind === 'heading')) return;
     const pullable = !(cur.footnotes && cur.footnotes.length) && !body.some(hasNoteAnchor);
-    const pulled = pullable ? chapterEndPullBack(prev, body) : null;
+    const pullAllowed = mode === 'off' || mode === 'tighten-then-loosen' || mode === 'tighten-only';
+    const pushAllowed = mode === 'off' || mode === 'tighten-then-loosen' || mode === 'loosen-only';
+    const balanceAllowed = mode === 'tighten-then-loosen' || mode === 'balance-only';
+    const pulled = pullAllowed && pullable ? chapterEndPullBack(prev, body, tightenEff) : null;
     if (pulled) {
       cur.columns[0] = [];
       cur.columns[1] = [];
-      eventLog.emit('page-plan', 'chapter-end-pull-back', { page: prev.index, lines: body.length, at, ...pulled }, prev.index);
-      trace.emit(prev.index, 'chapter-end-pull-back', { lines: body.length, at, ...pulled });
+      eventLog.emit('page-plan', 'chapter-end-pull-back', { page: prev.index, lines: body.length, at, mode, ...pulled }, prev.index);
+      trace.emit(prev.index, 'chapter-end-pull-back', { lines: body.length, at, mode, ...pulled });
       return;
     }
-    const pushed = chapterEndPushForward(prev, body);
+    const pushed = pushAllowed ? chapterEndPushForward(prev, body, stretchEff, minLinesEff) : null;
     if (pushed) {
-      eventLog.emit('page-plan', 'chapter-end-push-forward', { page: cur.index, lines: body.length, at, ...pushed }, cur.index);
-      trace.emit(cur.index, 'chapter-end-push-forward', { lines: body.length, at, ...pushed });
+      eventLog.emit('page-plan', 'chapter-end-push-forward', { page: cur.index, lines: body.length, at, mode, ...pushed }, cur.index);
+      trace.emit(cur.index, 'chapter-end-push-forward', { lines: body.length, at, mode, ...pushed });
       return;
     }
-    const rec = ledger.create('chapter-end-residual', `page#${cur.index}`, cur.index, { severity: 'high', lines: body.length, at, pullable }, 'page-plan');
-    ledger.transition(rec.issue_id, 'persists', 'page-plan', `שארית סוף פרק: ${body.length} שורות בטור אחד — משיכה לאחור (95%) ודחיפה קדימה (2+2, 105%) נכשלו`);
-    trace.emit(cur.index, 'chapter-end-residual', { lines: body.length, at });
+    // **שלב 3 — איזון במקום:** חלוקת השארית בין הטורים, מיושרת למעלה, בלי טור ריק.
+    // אין גישה לעמוד הקודם (מקרה ב' — שארית מושרית); נשמרים כל הסמנים וההערות.
+    if (balanceAllowed && body.length >= 2) {
+      const k = Math.ceil(body.length / 2);
+      const a = body.slice(0, k).map((ln, i) => (i === 0 && ln.gapBeforePx ? { ...ln, gapBeforePx: 0 } : ln));
+      const b = body.slice(k).map((ln, i) => (i === 0 && ln.gapBeforePx ? { ...ln, gapBeforePx: 0 } : ln));
+      if (a.length && b.length) {
+        cur.columns[0] = a;
+        cur.columns[1] = b;
+        normalizeColumnGaps(cur.columns[0]);
+        normalizeColumnGaps(cur.columns[1]);
+        eventLog.emit('page-plan', 'residual-balanced', { page: cur.index, lines: body.length, at, mode, split: [a.length, b.length] }, cur.index);
+        trace.emit(cur.index, 'residual-balanced', { lines: body.length, at, mode, split: [a.length, b.length] });
+        return;
+      }
+    }
+    if (mode === 'off') {
+      const rec = ledger.create('chapter-end-residual', `page#${cur.index}`, cur.index, { severity: 'high', lines: body.length, at, pullable }, 'page-plan');
+      ledger.transition(rec.issue_id, 'persists', 'page-plan', `שארית סוף פרק: ${body.length} שורות בטור אחד — משיכה לאחור (95%) ודחיפה קדימה (2+2, 105%) נכשלו`);
+      trace.emit(cur.index, 'chapter-end-residual', { lines: body.length, at });
+      return;
+    }
+    // **שלב 4 — נפילה מוצהרת:** לא כישלון שקט. הסיבה בעברית בלשונית הבדיקה.
+    const reason = body.length < 2
+      ? 'שארית של שורה אחת — אי אפשר למלא שני טורים; נדרש הידוק/הרחבה של העמוד הקודם'
+      : (mode === 'balance-only'
+        ? 'איזון במקום לא אפשרי (מעט מדי שורות או שורת פתיחה חסומה)'
+        : 'הידוק והרחבה של העמוד הקודם נכשלו בתקציב, ואיזון במקום לא אפשרי');
+    const rec = ledger.create('residual-unresolved', `page#${cur.index}`, cur.index, { severity: 'medium', lines: body.length, at, mode, reason }, 'page-plan');
+    ledger.transition(rec.issue_id, 'persists', 'page-plan', `שארית לא אוזנה: ${body.length} שורות (${mode}) — ${reason}`);
+    trace.emit(cur.index, 'residual-unresolved', { lines: body.length, at, mode, reason });
   }
   /** הצבת פס H3 באמצע העמוד — רשומות לכל שורות הכותרת בטור 0 (עם טקסט)
    *  וצל זהה בטור 1 (רזרבציה ללא טקסט; אותו seq של רשומת הטקסט).

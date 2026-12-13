@@ -257,6 +257,16 @@ const registry = [
   K('balance-chapter-end', 'enum', 'balance', P.QUALITY, 'sel-balance-chapter', ['layout/balancing', 'core/pipeline'], 'fx:balance-chapter', { enum: ['balance', 'stretch', 'natural'], note: 'REQUIRE: מנגנון מלא (שוחזר מ‑Green, REQ-BAL-03); נצרך בפועל ב‑pipeline בסוף כל חלק' }),
   K('allow-terminal-residual-fallback', 'bool', true, P.QUALITY, 'chk-terminal-residual', ['layout/dp-planner'], 'fx:terminal-residual', { note: 'שוחזר מ‑Green (REQ-BAL-04)' }),
   K('imbalance-max-delta-px', 'number', 5, P.QUALITY, 'rng-imbalance-max', ['layout/balancing'], 'fx:imbalance-max'),
+  // **M2 (13.12 — איזון שאריות, D-196):** סולם אחד לשארית סוף פרק ולשארית מעל פס
+  // טור אחד: זיהוי → הידוק → הרחבה → איזון במקום → אבחון מוצהר. ברירת המחדל
+  // 'off' בקומיט הראשון (V-3 זהה); ההעברה ל-'tighten-then-loosen' בקומיט השני
+  // לאחר V-7 ואישור המשתמש.
+  K('residual-balance-mode', 'enum', 'off', P.QUALITY, 'sel-residual-mode', ['layout/dp-planner'], 'fx:residual-mode', { enum: ['tighten-then-loosen', 'loosen-only', 'tighten-only', 'balance-only', 'off'], note: 'D-196 (13.12): סולם איזון שאריות — tighten-then-loosen (המלצה), loosen-only, tighten-only, balance-only, off (כמו היום). ברירת המחדל הסופית: tighten-then-loosen.' }),
+  K('residual-min-lines', 'number', 4, P.QUALITY, 'rng-residual-min-lines', ['layout/dp-planner'], 'fx:residual-min-lines', { min: 2, max: 8, note: 'D-196: שארית = פחות מ-this שורות בשני הטורים יחד, או טור ריק.' }),
+  K('residual-max-tighten', 'number', 0.95, P.QUALITY, 'rng-residual-max-tighten', ['layout/dp-planner'], 'fx:residual-tighten', { min: 0.9, max: 1, note: 'D-196: הידוק אנכי מקסימלי (aqStretch) בעמוד הקודם.' }),
+  K('residual-max-stretch', 'number', 1.05, P.QUALITY, 'rng-residual-max-stretch', ['layout/dp-planner'], 'fx:residual-stretch', { min: 1, max: 1.08, note: 'D-196: מתיחה מקסימלית (aqStretch) בעמוד הקודם בדחיפה קדימה.' }),
+  K('residual-scope-chapter-end', 'bool', true, P.QUALITY, 'chk-residual-scope-chapter-end', ['layout/dp-planner'], 'fx:residual-scope-chapter', { note: 'D-196: הפעלת הסולם בסוף פרק (לפני H0/H2).' }),
+  K('residual-scope-before-band', 'bool', true, P.QUALITY, 'chk-residual-scope-before-band', ['layout/dp-planner'], 'fx:residual-scope-band', { note: 'D-196: הפעלת הסולם מעל פס טור אחד (H3 באמצע עמוד).' }),
   K('aq-enabled', 'bool', true, P.QUALITY, 'chk-aq', ['layout/balancing', 'core/pipeline'], 'fx:aq-on', { note: 'AutoQuality מ‑Gold — שלוש שכבות יחד (REQ-BAL-06); נקרא בפועל מהpipeline (תיקון P1-1)' }),
   // **D-10 / X-07 (V2 סתירה):** פרופיל איזון — ברירת המחדל current = מפתחות aq-*
   // כפי שהם (הטווחים השמרניים של היום: מילים 95–105, אותיות 97–103).

@@ -198,6 +198,12 @@ const EN_LABELS = {
   'widow-strictness': 'Widow/orphan strictness',
   'runt-min-width-pct': 'Minimum width for a runt line (%)',
   'balance-chapter-end': 'Chapter-end balancing',
+  'residual-balance-mode': 'Residual balancing — mode',
+  'residual-min-lines': 'Residual balancing — minimum lines',
+  'residual-max-tighten': 'Residual balancing — maximum tighten',
+  'residual-max-stretch': 'Residual balancing — maximum stretch',
+  'residual-scope-chapter-end': 'Residual balancing — at chapter end',
+  'residual-scope-before-band': 'Residual balancing — before a single-column band',
   'allow-terminal-residual-fallback': 'Terminal residual allowed as fallback',
   'imbalance-max-delta-px': 'Column imbalance threshold (px)',
   'aq-enabled': 'Automatic quality (AQ) enabled',
@@ -417,6 +423,11 @@ const PANEL_CONTEXT = {
 //    הטוליפ מציג את הרשימה המלאה של האפשרויות עם ההסברים האלה.
 // ---------------------------------------------------------------------------
 const OPT_HELP = {
+  'tighten-then-loosen': { he: 'הידוק, ואז דחיפה, ואז איזון — הסולם המלא (מומלץ).', en: 'Tighten, then push, then balance — the full ladder (recommended).' },
+  'loosen-only': { he: 'רק דחיפת שורות מהעמוד הקודם (מתיחה עד המקסימום).', en: 'Push lines from the previous page only (stretching up to the maximum).' },
+  'tighten-only': { he: 'רק הידוק העמוד הקודם (עד שיעור ההידוק).', en: 'Tighten the previous page only (down to the tighten ratio).' },
+  'balance-only': { he: 'רק איזון השארית בין הטורים, בלי לגעת בעמוד הקודם.', en: 'Balance the residual across columns only, without touching the previous page.' },
+  'off': { he: 'כמו היום — הידוק ואז דחיפה, ללא איזון ואבחון חדש.', en: 'As today — tighten then push, without the new balance and diagnostic.' },
   // page-size
   'A4': { he: '210×297 מ״מ — התקן; ברירת המחדל של הפרויקט.', en: '210×297 mm — the standard; the project default.' },
   'A5': { he: '148×210 מ״מ — ספר כיס; מוגדר כמגבלה בפרופיל IMUD.', en: '148×210 mm — pocket book; limited under the IMUD profile.' },
@@ -813,6 +824,30 @@ const ID_HELP = {
   'balance-chapter-end': {
     he: { what: 'אופן סיום הפרק בעמוד האחרון שלו.', body: '«איזון» — הטורים בעמוד האחרון מתמלאים לגובה שווה (מראה מוקפד); «מתיחה» — הטורים נמתחים בריווח עד תחתית; «טבעי» — הטורים נגמרים כפי שנפלו.' },
     en: { what: 'How a chapter ends on its final page.', body: '“Balance” — the last page’s columns fill to equal heights (a polished look); “Stretch” — columns stretch by spacing to the bottom; “Natural” — columns end where they fall.' }
+  },
+  'residual-balance-mode': {
+    he: { what: 'אופן איזון השאריות בסוף פרק ומעל פס טור אחד.', body: 'שארית היא 1–3 שורות שנותרו בטור אחד בעמוד האחרון של פרק או מעל פס. הסולם: זיהוי → הידוק העמוד הקודם → דחיפת שורות ממנו → איזון השארית בין הטורים → אבחון מוצהר. tighten-then-loosen (מומלץ): כל השלבים לפי הסדר; loosen-only: רק דחיפה; tighten-only: רק הידוק; balance-only: רק איזון במקום; off: כמו היום (הידוק ואז דחיפה, ללא איזון ואבחון חדש).' },
+    en: { what: 'How residual lines are balanced at a chapter end or above a single-column band.', body: 'A residual is 1–3 lines left in one column on the last page of a chapter or above a band. The ladder: detect → tighten the previous page → push lines from it → balance the residual across columns → declared diagnostic. tighten-then-loosen (recommended): all stages in order; loosen-only: push only; tighten-only: tighten only; balance-only: balance in place only; off: today’s behavior (tighten then push, without the new balance and diagnostic).' }
+  },
+  'residual-min-lines': {
+    he: { what: 'מספר השורות המזערי בשני הטורים יחד.', body: 'אם בעמוד האחרון של הקטע יש פחות שורות מזה (או טור ריק) — זו שארית שמפעילה את הסולם. טווח 2–8; ברירת מחדל 4 (שקול ל-2+2 שורות).' },
+    en: { what: 'The minimum number of lines across both columns.', body: 'If the last page of the section has fewer lines than this (or an empty column), it is a residual that triggers the ladder. Range 2–8; default 4 (equivalent to 2+2 lines).' }
+  },
+  'residual-max-tighten': {
+    he: { what: 'שיעור ההידוק האנכי המקסימלי בעמוד הקודם.', body: 'בשלב ההידוק מצמצמים ריווחי פסקאות וכותרות וריווח שורות עד ערך זה (יחס לגובה הטבעי). טווח 0.90–1.00; ברירת מחדל 0.95.' },
+    en: { what: 'The maximum vertical tightening on the previous page.', body: 'The tighten stage compresses paragraph and heading gaps and line spacing down to this ratio of the natural height. Range 0.90–1.00; default 0.95.' }
+  },
+  'residual-max-stretch': {
+    he: { what: 'שיעור המתיחה המקסימלי בעמוד הקודם בדחיפה קדימה.', body: 'כשדוחפים שורות מהעמוד הקודם, מרווחים את העמוד עד ערך זה. טווח 1.00–1.08; ברירת מחדל 1.05.' },
+    en: { what: 'The maximum stretch on the previous page when pushing lines forward.', body: 'When lines are pushed from the previous page, its spacing is stretched up to this ratio. Range 1.00–1.08; default 1.05.' }
+  },
+  'residual-scope-chapter-end': {
+    he: { what: 'הפעלת איזון השאריות בסוף פרק.', body: 'כאשר מופעל, הסולם רץ לפני פתיחת H0/H2 ובסוף המסמך. כבוי — נשארת ההתנהגות הקיימת בנקודות אלו.' },
+    en: { what: 'Enable residual balancing at chapter ends.', body: 'When on, the ladder runs before H0/H2 openings and at the end of the document. Off — the existing behavior is kept at those points.' }
+  },
+  'residual-scope-before-band': {
+    he: { what: 'הפעלת איזון השאריות מעל פס טור אחד.', body: 'כאשר מופעל, הסולם רץ גם מעל פס H3 באמצע עמוד (האזור שמעל הפס). כבוי — נשארת ההתנהגות הקיימת.' },
+    en: { what: 'Enable residual balancing above a single-column band.', body: 'When on, the ladder also runs above an H3 band in the middle of a page (the area above the band). Off — the existing behavior is kept.' }
   },
   'imbalance-max-delta-px': {
     he: { what: 'הסט המרבי המותר בין גובה הטורים.', body: 'המנוע שואף לטורים שווים; הפרש עד לסף הזה (בפיקסלים) נחשב תקין ולא מצדיק התערבות. הקטנת הסף מחמירה את האיזון (עלול לגרור דחיקות).' },

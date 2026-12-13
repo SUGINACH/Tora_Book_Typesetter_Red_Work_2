@@ -75,6 +75,10 @@ const L = {
   'prevent-orphans-top': 'מנע יתומים בראש עמוד', 'prevent-orphans-bottom': 'מנע יתומים בסוף עמוד',
   'widow-strictness': 'מחמירות אלמנות/יתומים', 'runt-min-width-pct': 'רוחב מזערי לשורת־שדון (%)',
   'balance-chapter-end': 'איזון סוף פרק', 'allow-terminal-residual-fallback': 'שארית סופית מותרת כנפילה',
+  // **M2 (D-196 — איזון שאריות):**
+  'residual-balance-mode': 'איזון שאריות — מצב', 'residual-min-lines': 'איזון שאריות — מינימום שורות',
+  'residual-max-tighten': 'איזון שאריות — הידוק מקסימלי', 'residual-max-stretch': 'איזון שאריות — מתיחה מקסימלית',
+  'residual-scope-chapter-end': 'איזון שאריות — בסוף פרק', 'residual-scope-before-band': 'איזון שאריות — מעל פס טור אחד',
   'imbalance-max-delta-px': 'סף אי־איזון טורים (px)', 'aq-enabled': 'איכות אוטומטית (AQ) מופעלת',
   'aq-word-spacing-min': 'AQ — ריווח מילים מזערי', 'aq-word-spacing-max': 'AQ — ריווח מילים מקסימלי',
   'aq-letter-spacing-min': 'AQ — ריווח אותיות מזערי', 'aq-letter-spacing-max': 'AQ — ריווח אותיות מקסימלי',
