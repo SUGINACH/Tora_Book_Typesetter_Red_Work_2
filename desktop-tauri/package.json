@@ -6,7 +6,7 @@
   "scripts": {
     "tauri": "tauri",
     "build:frontend": "node ../tools/build-tauri.js",
-    "tauri:build": "npm run build:frontend && tauri build"
+    "tauri:build": "tauri build"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.0.0"

@@ -34,7 +34,9 @@
 - `tools/build-tauri.js` בונה קודם את שני ה־bundles באמצעות `build-worker-bundle.js`, אחר כך מריץ `build-desktop.js`, ואז מעתיק את גשר Tauri ומזריק אותו ל־index.
 - ה־manifest עדיין מסמן את חבילת נכסי העיצוב כ־`staged-runtime-assets-not-production-enabled`; אין להסיק מכך שכל מסלול shaping פעיל בפרודקשן.
 
-**לא נבנה ולא הותקן מתקין Tauri.** לא נבדקו כמה קובצי TXT ביישום Windows ולא נבדק ייצוא PDF מתוך היישום. לכן תיקון שגיאת HarfBuzz טרם הוכח בפועל.
+**תיקון נוסף בבניית Tauri:** `tauri:build` מפעיל כעת רק `tauri build`; פקודת Tauri עצמה מריצה את `beforeBuildCommand`, ולכן `tools/build-tauri.js` לא ירוץ פעמיים. `build:frontend` נשארת פקודה עצמאית.
+
+**לא נבנה ולא הותקן מתקין Tauri.** workflow `tauri-build.yml` הוא `workflow_dispatch` בלבד; אין בפעולות GitHub הזמינות כאן אפשרות לשלוח dispatch. לא נבדקו כמה קובצי TXT ביישום Windows ולא נבדק ייצוא PDF מתוך היישום. לכן תיקון שגיאת HarfBuzz טרם הוכח בפועל.
 
 ## 4. מדריך וקטלוג
 
@@ -60,7 +62,7 @@
 | `very_long_test_text.txt` | לא נטען ולא עומד |
 | ייצוא HTML/PDF/ZIP בפועל | לא נבדק |
 | בדיקת PDF ב־Python | לא נבדקה |
-| בניית Tauri והתקנת Windows | לא נבדקה |
+| בניית Tauri והתקנת Windows | לא נבדקה — workflow ידני בלבד ולא הופעל |
 | סוויטות בדיקה | לא הורצו |
 | 73 תרחישי עומס | לא אומתו |
 
