@@ -32634,7 +32634,7 @@ function validateManifest(manifest) {
 async function readBytes(fetchImpl, url, pathLabel) {
   let response;
   try {
-    response = await fetchImpl(url, { credentials: 'same-origin', cache: 'force-cache' });
+    response = await fetchImpl(url, { credentials: 'same-origin', cache: 'no-store' });
   } catch (error) {
     fail('runtime-asset-fetch-failed', 'Could not fetch runtime asset ' + pathLabel, error);
   }
@@ -32682,7 +32682,7 @@ async function loadProductionTypographyRuntime(options = {}) {
     const bytes = await readBytes(fetchImpl, url, path);
     const expected = EXPECTED_FILES[path];
     if (bytes.length !== expected.bytes) {
-      fail('runtime-asset-size-mismatch', 'Runtime asset byte length differs from its pinned size: ' + path);
+      fail('runtime-asset-size-mismatch', 'Runtime asset byte length differs from its pinned size: ' + path + ' (expected ' + expected.bytes + ', received ' + bytes.length + ', URL ' + url + ')');
     }
     const digest = sha256Hex(bytes);
     if (digest !== expected.sha256) {
