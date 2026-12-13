@@ -37,8 +37,32 @@ if (bad.length) {
 const count = (function countFiles(dir) {
   let n = 0;
   for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
-    if (ent.isDirectory()) n += countFiles(path.join(dir, ent.name)); else n++;
+    if (ent.isDirectory()) n += countFiles(dir + path.sep + ent.name); else n++;
   }
   return n;
 })(DEST);
 console.log('desktop/app built:', count, 'files; 0 font files');
+
+// **13.12 — שער שלמות נכסי ה-runtime (טעינת Tauri):** בנייה שנעשתה מעץ שעבר
+// המרת LF→CRLF ב-checkout של Windows (core.autocrlf) הפיקה חבילת התקנה שנכשלה
+// בזמן ריצה: «Runtime asset byte length differs from its pinned size: … harfbuzz.js
+// (expected 32099, received 32101)». הגורם תוקן בשורש (.gitattributes — עץ ה-runtime
+// מוגש בתים-כבתים); השער הזה אוסר על המצב לחזור בכל בנייה עתידית.
+const RUNTIME_DIR = path.join(DEST, 'assets', 'shaping-runtime');
+const manifest = JSON.parse(fs.readFileSync(path.join(RUNTIME_DIR, 'manifest.json'), 'utf8'));
+const crypto = require('crypto');
+const pinFailures = [];
+for (const entry of manifest.files) {
+  const fp = path.join(RUNTIME_DIR, entry.path);
+  const bytes = fs.readFileSync(fp);
+  const sha = crypto.createHash('sha256').update(bytes).digest('hex');
+  if (bytes.length !== entry.bytes || sha !== entry.sha256) {
+    pinFailures.push(`${entry.path}: expected ${entry.bytes} bytes / ${entry.sha256.slice(0, 12)}…, received ${bytes.length} bytes / ${sha.slice(0, 12)}…`);
+  }
+}
+if (pinFailures.length) {
+  console.error('PINNED RUNTIME ASSETS CORRUPTED IN DESKTOP TREE (CRLF? .gitattributes missing?):');
+  for (const f of pinFailures) console.error('  ' + f);
+  process.exit(1);
+}
+console.log('shaping-runtime: all', manifest.files.length, 'pinned assets match bytes+sha256');
