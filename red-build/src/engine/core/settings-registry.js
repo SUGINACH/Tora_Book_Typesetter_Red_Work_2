@@ -261,7 +261,7 @@ const registry = [
   // טור אחד: זיהוי → הידוק → הרחבה → איזון במקום → אבחון מוצהר. ברירת המחדל
   // 'off' בקומיט הראשון (V-3 זהה); ההעברה ל-'tighten-then-loosen' בקומיט השני
   // לאחר V-7 ואישור המשתמש.
-  K('residual-balance-mode', 'enum', 'off', P.QUALITY, 'sel-residual-mode', ['layout/dp-planner'], 'fx:residual-mode', { enum: ['tighten-then-loosen', 'loosen-only', 'tighten-only', 'balance-only', 'off'], note: 'D-196 (13.12): סולם איזון שאריות — tighten-then-loosen (המלצה), loosen-only, tighten-only, balance-only, off (כמו היום). ברירת המחדל הסופית: tighten-then-loosen.' }),
+  K('residual-balance-mode', 'enum', 'tighten-then-loosen', P.QUALITY, 'sel-residual-mode', ['layout/dp-planner'], 'fx:residual-mode', { enum: ['tighten-then-loosen', 'loosen-only', 'tighten-only', 'balance-only', 'off'], note: 'D-196 (13.12): סולם איזון שאריות — tighten-then-loosen (ברירת המחדל, אושרה 13.12), loosen-only, tighten-only, balance-only, off (כמו היום).' }),
   K('residual-min-lines', 'number', 4, P.QUALITY, 'rng-residual-min-lines', ['layout/dp-planner'], 'fx:residual-min-lines', { min: 2, max: 8, note: 'D-196: שארית = פחות מ-this שורות בשני הטורים יחד, או טור ריק.' }),
   K('residual-max-tighten', 'number', 0.95, P.QUALITY, 'rng-residual-max-tighten', ['layout/dp-planner'], 'fx:residual-tighten', { min: 0.9, max: 1, note: 'D-196: הידוק אנכי מקסימלי (aqStretch) בעמוד הקודם.' }),
   K('residual-max-stretch', 'number', 1.05, P.QUALITY, 'rng-residual-max-stretch', ['layout/dp-planner'], 'fx:residual-stretch', { min: 1, max: 1.08, note: 'D-196: מתיחה מקסימלית (aqStretch) בעמוד הקודם בדחיפה קדימה.' }),

@@ -2754,7 +2754,7 @@ const BINDINGS = [
     "panelKey": "QUALITY",
     "labelHe": "איזון שאריות — מצב",
     "type": "enum",
-    "def": "off",
+    "def": "tighten-then-loosen",
     "enum": [
       "tighten-then-loosen",
       "loosen-only",
@@ -2765,7 +2765,7 @@ const BINDINGS = [
     "min": null,
     "max": null,
     "step": null,
-    "note": "D-196 (13.12): סולם איזון שאריות — tighten-then-loosen (המלצה), loosen-only, tighten-only, balance-only, off (כמו היום). ברירת המחדל הסופית: tighten-then-loosen."
+    "note": "D-196 (13.12): סולם איזון שאריות — tighten-then-loosen (ברירת המחדל, אושרה 13.12), loosen-only, tighten-only, balance-only, off (כמו היום)."
   },
   {
     "id": "residual-min-lines",
